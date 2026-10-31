@@ -23,7 +23,7 @@ export function MatchRailDeck({ children }: { children: ReactNode }) {
     <div className="relative w-full overflow-hidden" data-rail-deck={open ? 'card' : 'match'}>
       <div
         aria-hidden={open || undefined}
-        className={`transition-transform duration-300 ease-out motion-reduce:transition-none ${
+        className={`flex flex-col gap-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${
           open ? '-translate-x-full' : 'translate-x-0'
         }`}
       >

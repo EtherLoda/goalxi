@@ -38,6 +38,7 @@ import { extractSnapshots, resolveAutoSnapIndex } from './snapshot-stats';
 import { playerIdsToHighlight } from './involved-players';
 import { LIVE_TYPING_WINDOW_MS, newestTypedEventId } from './live-typing';
 import { computeCurrentInGameMinute } from '@/lib/live-clock';
+import { isAtBottom } from '@/lib/scroll-follow';
 
 const MATCH_END_REDIRECT_DELAY_MS = 2500;
 
@@ -246,6 +247,31 @@ export function MatchLiveView({
     [visibleEvents, selectedEventId, typingEventId],
   );
 
+  /**
+   * The highlights rail grows downward inside its own scroll box. While the
+   * match runs the reader is looking at the bottom of that list, so a new
+   * goal appended below the fold reads as "the list is not updating". We
+   * follow the newest row — but only while the reader is already at the
+   * bottom. Scrolling up to re-read an earlier moment stops the follow;
+   * scrolling back down resumes it.
+   */
+  const keyEventsScrollRef = useRef<HTMLDivElement>(null);
+  const followKeyEvents = useRef(true);
+
+  const handleKeyEventsScroll = useCallback(() => {
+    const el = keyEventsScrollRef.current;
+    if (!el) return;
+    followKeyEvents.current = isAtBottom(el);
+  }, []);
+
+  // `visibleEvents.length` is the arrival signal: it grows each time the
+  // reveal scheduler puts another moment on screen.
+  useEffect(() => {
+    const el = keyEventsScrollRef.current;
+    if (!el || !followKeyEvents.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [visibleEvents.length]);
+
   // String-keyed roster map for MatchKeyEvents.
   // MatchEvent.playerId is a string but Player.id is a number, so we
   // stringify at lookup time. Without this, the key events panel
@@ -427,7 +453,11 @@ export function MatchLiveView({
                 label={showChances ? t('highlightsOnly') : t('showChances')}
               />
             </h3>
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <div
+              ref={keyEventsScrollRef}
+              onScroll={handleKeyEventsScroll}
+              className="flex-1 min-h-0 overflow-y-auto"
+            >
               <MatchKeyEvents
                 events={visibleEvents}
                 rosterById={rosterByIdForKeys}
