@@ -234,7 +234,7 @@ export function withGoalBadge(
     return (
       <span className={`relative inline-flex ${className ?? ''}`}>
         {React.createElement(icon, { size, color })}
-        <span className="absolute -right-1.5 -bottom-1 inline-flex rounded-full bg-ink-1000 p-[1px]">
+        <span className="absolute -right-1.5 -bottom-1 inline-flex">
           <MiniGoalIcon size={badge} />
         </span>
       </span>
