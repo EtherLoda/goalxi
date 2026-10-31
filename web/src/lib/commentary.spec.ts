@@ -1620,19 +1620,93 @@ describe('set-piece and turnover outcome copy', () => {
     expect(seen.some((k) => k.startsWith('goal.center'))).toBe(false);
   });
 
-  it('a scored free kick goes to goal.free_kick', () => {
+  it('a direct free kick credits the taker who shot', () => {
     const { t, seen } = keysT();
     formatEventCommentary(
       baseEvent({
         type: 'goal',
         typeName: 'goal',
-        data: { setPieceType: 'direct_free_kick', result: 'goal', playerName: 'Kun Xu' },
+        data: {
+          setPieceType: 'direct_free_kick',
+          result: 'goal',
+          playerName: 'Kun Xu',
+          takerName: 'Kun Xu',
+          finish: 'direct',
+        },
       }),
       'Home',
       'Away',
       t,
     );
-    expect(seen.some((k) => k.startsWith('goal.free_kick.tpl_'))).toBe(true);
+    expect(seen.some((k) => k.startsWith('goal.free_kick_direct.tpl_'))).toBe(true);
+  });
+
+  it('a corner names the taker and the player who finished it', () => {
+    const { t, seen } = keysT();
+    const copy = formatEventCommentary(
+      baseEvent({
+        type: 'goal',
+        typeName: 'goal',
+        data: {
+          setPieceType: 'corner',
+          result: 'goal',
+          playerName: 'Bo Han',
+          takerName: 'Lai Peng',
+          finish: 'header',
+          assistName: 'Lai Peng',
+        },
+      }),
+      'Home',
+      'Away',
+      t,
+    );
+    expect(seen.some((k) => k.startsWith('goal.corner.tpl_'))).toBe(true);
+    expect(copy).toContain('Bo Han');
+    expect(copy).toContain('Lai Peng');
+  });
+
+  it('a corner that bent straight in uses the direct section', () => {
+    const { t, seen } = keysT();
+    formatEventCommentary(
+      baseEvent({
+        type: 'goal',
+        typeName: 'goal',
+        data: {
+          setPieceType: 'corner',
+          result: 'goal',
+          playerName: 'Bo Han',
+          takerName: 'Bo Han',
+          finish: 'direct',
+        },
+      }),
+      'Home',
+      'Away',
+      t,
+    );
+    expect(seen.some((k) => k.startsWith('goal.corner_direct.tpl_'))).toBe(true);
+  });
+
+  it('an indirect free kick names the taker and the player on the end of it', () => {
+    const { t, seen } = keysT();
+    const copy = formatEventCommentary(
+      baseEvent({
+        type: 'goal',
+        typeName: 'goal',
+        data: {
+          setPieceType: 'indirect_free_kick',
+          result: 'goal',
+          playerName: 'Bo Han',
+          takerName: 'Kun Xu',
+          finish: 'volley',
+        },
+      }),
+      'Home',
+      'Away',
+      t,
+    );
+    expect(seen.some((k) => k.startsWith('goal.free_kick_indirect.tpl_'))).toBe(true);
+    expect(copy).toContain('Bo Han');
+    expect(copy).toContain('Kun Xu');
   });
 
   it('an interception promises the counter-attack it actually triggers', () => {

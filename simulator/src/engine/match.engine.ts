@@ -495,6 +495,22 @@ const PUSH_DEFENDER_WEIGHT: Record<Lane, Record<string, number>> = {
   },
 };
 
+/** How a set-piece delivery ended up in the net. */
+type SetPieceFinish = 'header' | 'volley' | 'tap_in' | 'direct';
+
+/**
+ * The outcome of one set-piece delivery, as the payload and the stat sheet
+ * both need it. `scorer` is the player credited with the goal; `targetId` is
+ * the player who attacked the cross (`null` when the delivery went in
+ * directly, i.e. `finish === 'direct'`).
+ */
+interface SetPieceAttack {
+  scorer: Player;
+  targetId: number | null;
+  finish: SetPieceFinish;
+  data: Record<string, unknown>;
+}
+
 export class MatchEngine {
   private time: number = 0;
   private events: MatchEvent[] = [];
@@ -5040,6 +5056,149 @@ export class MatchEngine {
   // ==================== SET PIECE METHODS ====================
 
   /**
+   * How a set-piece delivery was finished.
+   *
+   * `direct` is the exception, not the rule: a corner or an indirect free
+   * kick is a cross, so the ball normally has to be headed/volleyed home by
+   * somebody in the box. Only `direct` means the taker scored it himself.
+   */
+  private pickSetPieceTarget(
+    attackingTeam: Team,
+    taker: TacticalPlayer,
+  ): { slot: TacticalPlayer; finish: SetPieceFinish } {
+    const takerId = (taker.player as Player).id;
+    const candidates = attackingTeam.players.filter(
+      (p) => !p.isSentOff && !p.positionKey.includes('GK'),
+    );
+
+    let best: TacticalPlayer | undefined;
+    let bestScore = -Infinity;
+    for (const p of candidates) {
+      const player = p.player as Player;
+      if (player.id === takerId) continue;
+      // Attributes are flattened onto the player by
+      // `SimulationPlayerAttributes` — no physical/mental/technical nesting.
+      const strength = player.attributes.strength ?? 10;
+      const positioning = player.attributes.positioning ?? 10;
+      const finishing = player.attributes.finishing ?? 10;
+      // Heading a corner is strength + timing first, finishing second —
+      // that is why centre-backs score as many as strikers do.
+      let score = strength * 1.4 + positioning * 1.0 + finishing * 0.5;
+      const key = p.positionKey;
+      if (key.startsWith('CF') || key.startsWith('ST')) score *= 1.3;
+      else if (key.startsWith('CB')) score *= 1.15;
+      else if (key.startsWith('WB') || key.startsWith('DM')) score *= 0.85;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    // Nobody else on the pitch (all sent off): the taker's ball is the goal.
+    if (!best) return { slot: taker, finish: 'direct' };
+
+    // Who gets on the end of it decides the verb: centre-backs head corners,
+    // strikers mix in volleys and tap-ins, everyone else is a header first.
+    const key = best.positionKey;
+    const roll = Math.random();
+    let finish: SetPieceFinish = 'header';
+    if (key.startsWith('CB')) {
+      finish = roll < 0.85 ? 'header' : 'volley';
+    } else if (key.startsWith('CF') || key.startsWith('ST')) {
+      finish = roll < 0.55 ? 'header' : roll < 0.85 ? 'volley' : 'tap_in';
+    } else {
+      finish = roll < 0.75 ? 'header' : roll < 0.92 ? 'volley' : 'tap_in';
+    }
+    return { slot: best, finish };
+  }
+
+  /**
+   * Resolve who finishes a corner / indirect free kick, and build the payload
+   * the commentary needs.
+   *
+   * The taker used to be credited with the goal, which produced lines like
+   * "Bo Han's corner curls in off the post" every few matches. A delivery is
+   * a pass, so on a goal the target is the scorer and the taker is the
+   * assister; `finish: 'direct'` is reserved for the rare ball that beats
+   * everyone on its own.
+   */
+  private resolveSetPieceFinish(
+    attackingTeam: Team,
+    taker: TacticalPlayer,
+    isGoal: boolean,
+    directChance = 0.02,
+  ): SetPieceAttack {
+    const takerPlayer = taker.player as Player;
+    const target = this.pickSetPieceTarget(attackingTeam, taker);
+
+    const baseData = {
+      takerName: takerPlayer.name,
+      takerId: takerPlayer.id,
+    };
+
+    // Either the delivery beat everyone on its way in, or the taker is the
+    // only player left: both end with the corner-taker scoring himself.
+    if (
+      target.finish === 'direct' ||
+      (isGoal && Math.random() < directChance)
+    ) {
+      return {
+        scorer: takerPlayer,
+        targetId: null,
+        finish: 'direct',
+        data: {
+          ...baseData,
+          playerName: takerPlayer.name,
+          finish: 'direct',
+        },
+      };
+    }
+
+    const scorer = target.slot.player as Player;
+    return {
+      scorer,
+      targetId: scorer.id,
+      finish: target.finish,
+      data: {
+        ...baseData,
+        playerName: scorer.name,
+        finish: target.finish,
+        ...(isGoal
+          ? { assistName: takerPlayer.name, assistId: takerPlayer.id }
+          : {}),
+      },
+    };
+  }
+
+  /**
+   * Credit a set-piece goal to its scorer.
+   *
+   * Open-play goals get their stats inside `recordAttackSequence`; set pieces
+   * never pass through there, so before this the corner/FK/penalty scorer was
+   * credited with nothing at all — the scoreboard moved and no player's
+   * `goals` column did.
+   */
+  private recordSetPieceGoal(attack: SetPieceAttack, taker: Player): void {
+    const scorerStats = this.playerMatchStats.get(attack.scorer.id);
+    if (scorerStats) {
+      scorerStats.goals++;
+      scorerStats.shots++;
+      if (scorerStats.goals === 3) {
+        this.pendingHatTricks.push({
+          playerId: attack.scorer.id,
+          playerName: attack.scorer.name,
+          goals: scorerStats.goals,
+          minute: this.time,
+        });
+      }
+    }
+    if (taker.id !== attack.scorer.id) {
+      const assistStats = this.playerMatchStats.get(taker.id);
+      if (assistStats) assistStats.assists++;
+    }
+    this.knownPlayerIds.add(attack.scorer.id);
+  }
+
+  /**
    * Resolve a corner kick.
    *
    * 公式：duelProbability(attackScore, defenseScore, { amplification: 2.0, baseline: 0.10 })
@@ -5070,21 +5229,36 @@ export class MatchEngine {
     const isGoal = Math.random() < probability;
 
     const kickerPlayer = kicker.player as Player;
+    const attack = this.resolveSetPieceFinish(attackingTeam, kicker, isGoal);
 
     this.events.push({
       minute: this.time,
       clockSeconds: this.currentClockSeconds,
       type: isGoal ? 'goal' : 'corner',
       teamName: attackingTeam.name,
-      playerId: kickerPlayer.id,
+      // A corner is a cross, so the *event actor* is whoever it lands on:
+      // the scorer on a goal, the taker when it is cleared/saved. The
+      // taker is always named in `data.takerName` (and is the assister on
+      // a goal) so nothing downstream has to guess who swung it in.
+      playerId: isGoal ? attack.scorer.id : kickerPlayer.id,
+      relatedPlayerId: isGoal
+        ? attack.scorer.id === kickerPlayer.id
+          ? undefined
+          : kickerPlayer.id
+        : (attack.targetId ?? undefined),
       data: {
         setPieceType: 'corner',
-        attackScore: Math.round((attackScore) * 100) / 100,
-        defenseScore: Math.round((defenseScore) * 100) / 100,
-        probability: Math.round((probability) * 100) / 100,
+        attackScore: Math.round(attackScore * 100) / 100,
+        defenseScore: Math.round(defenseScore * 100) / 100,
+        probability: Math.round(probability * 100) / 100,
         result: isGoal ? 'goal' : 'save',
+        ...attack.data,
       },
     });
+
+    if (isGoal) {
+      this.recordSetPieceGoal(attack, kickerPlayer);
+    }
 
     // Corner-driven goal also triggers a snapshot (the open-play
     // goal emit in `recordAttackSequence` doesn't cover set-piece
@@ -5136,21 +5310,34 @@ export class MatchEngine {
     const isGoal = Math.random() < probability;
 
     const kickerPlayer = kicker.player as Player;
+    // An indirect free kick is a cross too — the law says somebody else has
+    // to touch it before it counts, so the taker should never be the scorer.
+    const attack = this.resolveSetPieceFinish(attackingTeam, kicker, isGoal, 0);
 
     this.events.push({
       minute: this.time,
       clockSeconds: this.currentClockSeconds,
       type: isGoal ? 'goal' : 'free_kick',
       teamName: attackingTeam.name,
-      playerId: kickerPlayer.id,
+      playerId: isGoal ? attack.scorer.id : kickerPlayer.id,
+      relatedPlayerId: isGoal
+        ? attack.scorer.id === kickerPlayer.id
+          ? undefined
+          : kickerPlayer.id
+        : attack.targetId ?? undefined,
       data: {
         setPieceType: 'indirect_free_kick',
         attackScore: Math.round((attackScore) * 100) / 100,
         defenseScore: Math.round((defenseScore) * 100) / 100,
         probability: Math.round((probability) * 100) / 100,
         result: isGoal ? 'goal' : 'save',
+        ...attack.data,
       },
     });
+
+    if (isGoal) {
+      this.recordSetPieceGoal(attack, kickerPlayer);
+    }
 
     // See the corner-driven goal branch above for the rationale.
     if (isGoal) {
@@ -5232,6 +5419,13 @@ export class MatchEngine {
         defenseScore: Math.round((defenseScore) * 100) / 100,
         probability: Math.round((probability) * 100) / 100,
         result: isGoal ? 'goal' : 'save',
+        // A direct free kick is the one set piece the taker *shoots*: the
+        // commentary says so, and the scorer is the taker rather than a
+        // header in the box.
+        takerName: kickerP.name,
+        takerId: kickerP.id,
+        playerName: kickerP.name,
+        finish: 'direct',
       },
       // RFC 0003 — Specialty Attribution.
       ...this.resolveSpecialtyAttribution(
@@ -5243,6 +5437,10 @@ export class MatchEngine {
 
     // See the corner-driven goal branch above for the rationale.
     if (isGoal) {
+      this.recordSetPieceGoal(
+        { scorer: kickerP, targetId: null, finish: 'direct', data: {} },
+        kickerP,
+      );
       this.generateSnapshotEvent(this.time);
     }
 
@@ -5332,6 +5530,12 @@ export class MatchEngine {
         defenseScore: Math.round((defenseScore) * 100) / 100,
         probability: Math.round((probability) * 100) / 100,
         result: isGoal ? 'goal' : 'save',
+        // Same shape as the other set pieces so the commentary can name the
+        // taker without special-casing penalties.
+        takerName: kickerP.name,
+        takerId: kickerP.id,
+        playerName: kickerP.name,
+        finish: 'direct',
       },
       // RFC 0003 — Specialty Attribution. `eventType` is
       // 'goal' on success (shooter primary) and 'penalty_miss'
@@ -5346,6 +5550,10 @@ export class MatchEngine {
 
     // See the corner-driven goal branch above for the rationale.
     if (isGoal) {
+      this.recordSetPieceGoal(
+        { scorer: kickerP, targetId: null, finish: 'direct', data: {} },
+        kickerP,
+      );
       this.generateSnapshotEvent(this.time);
     }
 

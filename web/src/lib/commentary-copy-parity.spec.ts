@@ -24,7 +24,9 @@ const VARIANT_SECTIONS = [
   'free_kick_indirect_saved',
   'foul',
   'goal.corner',
-  'goal.free_kick',
+  'goal.corner_direct',
+  'goal.free_kick_direct',
+  'goal.free_kick_indirect',
   'injury',
   'injury_minor',
   'interception',
@@ -91,8 +93,17 @@ describe('commentary copy parity (zh vs en)', () => {
     expect(mismatches).toEqual([]);
   });
 
-  it('never repeats the same line inside a section', () => {
-    const duplicates: string[] = [];
+  it('names every set-piece finish in both locales', () => {
+    // `getFinishText` looks these up by the engine's `finish` enum value, so a
+    // missing key would leak the literal `finish.header` into the feed.
+    for (const locale of [zhTree, enTree]) {
+      for (const finish of ['header', 'volley', 'tap_in', 'direct']) {
+        expect(String((locale.finish as Tree)[finish])).not.toBe('undefined');
+      }
+    }
+  });
+
+  it('never repeats the same line inside a section', () => {    const duplicates: string[] = [];
 
     const walk = (locale: string, path: string, node: Tree): void => {
       const entries = Object.entries(node);

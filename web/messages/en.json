@@ -1201,16 +1201,28 @@
         "tpl_3": "Chaos in the box! The initial effort is blocked, the ball loops back to {shooter} who volleys it into the empty net! {tackler} can only watch. Poacher's instinct."
       },
       "corner": {
-        "tpl_0": "{player}'s corner swings straight in — the keeper never moved!",
-        "tpl_1": "Straight from the corner flag, {player} finds the net!",
-        "tpl_2": "The corner from {player} bends towards the near post and goes straight in — what a delivery!",
-        "tpl_3": "{player} scores straight from the corner flag, and the keeper has no answer at all!"
+        "tpl_0": "{taker} swings the corner in and {player} {finish}!",
+        "tpl_1": "{taker} drops the corner into the six-yard box, where {player} {finish}.",
+        "tpl_2": "{taker} bends the corner towards the near post and {player} {finish} before the keeper can react.",
+        "tpl_3": "The corner from {taker} finds {player}, who {finish} and buries it."
       },
-      "free_kick": {
-        "tpl_0": "{player} bends the free kick over the wall and into the top corner!",
-        "tpl_1": "{player} whips the free kick around the wall and inside the near post!",
-        "tpl_2": "{player} clips it over the wall and it dips under the bar — the keeper is beaten.",
-        "tpl_3": "Perfect curve from {player}: off the post and in!"
+      "corner_direct": {
+        "tpl_0": "{taker}'s corner bends straight in! The keeper never moved.",
+        "tpl_1": "{taker} swings the corner in and it curls all the way into the net!",
+        "tpl_2": "{taker}'s corner clips the post on its way in — nobody could have read that.",
+        "tpl_3": "Unbelievable! {taker} scores straight from the corner, keeper and all."
+      },
+      "free_kick_direct": {
+        "tpl_0": "{player}'s free kick clears the wall and dips into the top corner!",
+        "tpl_1": "{player} whips the free kick around the wall and into the bottom corner!",
+        "tpl_2": "{player}'s free kick skims off the wall, then dips in — the keeper is beaten.",
+        "tpl_3": "What a strike! {player} bends the free kick in off the post."
+      },
+      "free_kick_indirect": {
+        "tpl_0": "{taker} floats the free kick into the box and {player} {finish}!",
+        "tpl_1": "{taker} picks out {player} at the far post, who {finish}!",
+        "tpl_2": "{taker} drives the free kick into the crowd and {player} reacts first — {finish}!",
+        "tpl_3": "A worked free kick: {taker} delivers, {player} {finish}, and it is in!"
       }
     },
     "shot_on_target": {
@@ -1483,10 +1495,10 @@
       "snapshot": "Snapshot"
     },
     "corner_saved": {
-      "tpl_0": "Corner from {player} — the header is turned away by the keeper.",
-      "tpl_1": "{player} swings it to the far post; the header is pushed wide. Nothing comes of the corner.",
-      "tpl_2": "{player} puts it in a good area, but the keeper comes through the crowd and claims it.",
-      "tpl_3": "Near-post corner from {player}; the flick-on is straight at the keeper."
+      "tpl_0": "{taker} swings the corner in and the keeper claws away the effort from {player}.",
+      "tpl_1": "{taker} bends it to the far post but {player} is denied by a fine save.",
+      "tpl_2": "{taker} puts in a good corner and {player} gets there — the keeper is out bravely to smother it.",
+      "tpl_3": "Corner to the near post: {player} wins it but the effort is straight at the keeper. {taker} can only shake his head."
     },
     "free_kick_direct_saved": {
       "tpl_0": "{player} goes for goal from the free kick — the keeper gets across to push it away.",
@@ -1495,10 +1507,10 @@
       "tpl_3": "{player} keeps the free kick low and hard; the keeper gets down to push it round the post."
     },
     "free_kick_indirect_saved": {
-      "tpl_0": "{player} floats the free kick into the box; the header is gathered by the keeper.",
-      "tpl_1": "{player} picks out the far post, but the header is kept out.",
-      "tpl_2": "The free kick from {player} goes into the mixer; the poke through the crowd is blocked by the keeper's legs.",
-      "tpl_3": "The free kick from {player} causes chaos — two bites at it, and neither gets through."
+      "tpl_0": "{taker} floats the free kick in and the keeper gathers the effort from {player}.",
+      "tpl_1": "{taker} finds {player} at the far post, but the header is saved.",
+      "tpl_2": "{taker} drops the free kick into the crowd and the keeper blocks {player} from close range.",
+      "tpl_3": "The free kick causes chaos: {player} has two goes at it and both are blocked on the line. {taker} holds his head."
     },
     "turnover_counter": {
       "tpl_0": "{tackler} wins it back — {team} break immediately!",
@@ -1511,6 +1523,12 @@
       "tpl_1": "The attack is broken up by {tackler}; {team} have to start again.",
       "tpl_2": "{tackler} shepherds it away smartly and the {team} attack fizzles out.",
       "tpl_3": "{tackler} takes it off them; {team} have to drop back and start again."
+    },
+    "finish": {
+      "header": "heads it home",
+      "volley": "volleys it in",
+      "tap_in": "bundles it over the line",
+      "direct": "curls it straight in"
     }
   },
   "tactics": {

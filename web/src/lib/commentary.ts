@@ -245,7 +245,30 @@ function getShooterName(data: any): string {
 }
 
 function getAssistName(data: any): string {
-  return data?.sequence?.shot?.assist ?? '';
+  return data?.sequence?.shot?.assist ?? data?.assistName ?? '';
+}
+
+/** The player who delivered a set piece (the engine writes `takerName`). */
+function getTakerName(data: Record<string, unknown> | null | undefined): string {
+  const taker = data?.takerName;
+  return typeof taker === 'string' ? taker : '';
+}
+
+/**
+ * The verb for how a set-piece delivery was finished — "头球" / "volley" /
+ * "补射" — so the copy can describe the goal instead of crediting it to the
+ * taker. Unknown values resolve to an empty string.
+ */
+const FINISH_KEYS: Record<string, string> = {
+  header: 'finish.header',
+  volley: 'finish.volley',
+  tap_in: 'finish.tap_in',
+  direct: 'finish.direct',
+};
+
+function getFinishText(t: TranslationFunction, finish: string): string {
+  const key = FINISH_KEYS[finish];
+  return key ? t(key) : '';
 }
 
 function getShotType(data: any): string {
@@ -346,12 +369,16 @@ export function formatGoalCommentary(
     // so it never reaches `formatCornerCommentary`. Without this branch it
     // fell through to `goal.center_no_assist`, which named the corner taker
     // as the shooter.
-    section = 'goal.corner';
-  } else if (
-    data?.setPieceType === 'direct_free_kick' ||
-    data?.setPieceType === 'indirect_free_kick'
-  ) {
-    section = 'goal.free_kick';
+    //
+    // The engine now picks somebody in the box to finish the delivery, so the
+    // taker is the assister — unless `finish === 'direct'`, the rare ball that
+    // beats everyone on its way in.
+    section = data?.finish === 'direct' ? 'goal.corner_direct' : 'goal.corner';
+  } else if (data?.setPieceType === 'direct_free_kick') {
+    // A direct free kick is the one set piece the taker shoots himself.
+    section = 'goal.free_kick_direct';
+  } else if (data?.setPieceType === 'indirect_free_kick') {
+    section = 'goal.free_kick_indirect';
   } else {
     const shotSection = getShotTypeSection(data);
     if (shotSection === 'header' || shotSection === 'one_on_one'
@@ -372,10 +399,16 @@ export function formatGoalCommentary(
   const pusher = getPusherName(data);
   const tackler = getTacklerName(data);
   const assist = getAssistName(data);
+  // Set-piece deliveries name the taker separately from the player who got on
+  // the end of the ball, so the copy can say "A's corner, B heads it home".
+  const taker = getTakerName(data) || (assist ?? '') || shooter;
+  const finish = (data?.finish as string | undefined) ?? '';
 
   const params: Record<string, string | number> = {
     player: shooter,
     shooter,
+    taker,
+    finish: getFinishText(t, finish),
     pusher: pusher || shooter,
     tackler: tackler || t('fallback.defender'),
     assist: assist || t('fallback.teammate'),
@@ -715,15 +748,21 @@ export function formatFreeKickCommentary(
         : 'commentary.free_kick';
 
   const templateIdx = templateIndexFor(event) % 4;
-  return interpolate(
-    getTemplate(t, section, templateIdx, {
-      team: teamName,
-      foulingTeam,
-      player: player ?? '',
-      setPieceType: setPieceType ?? '',
-    }),
-    { team: teamName, foulingTeam, player: player ?? '', setPieceType: setPieceType ?? '' },
-  );
+  // For a delivered free kick `playerName` is the player who attacked the
+  // cross; the taker is named separately so the copy can distinguish
+  // "X swings it in, Y gets a head to it" from "X goes for goal himself".
+  const taker = getTakerName(data) || player || '';
+  const attacker = (data?.playerName as string | undefined) ?? '';
+  const params = {
+    team: teamName,
+    foulingTeam,
+    player: player ?? '',
+    taker,
+    attacker: attacker || player || '',
+    finish: getFinishText(t, (data?.finish as string | undefined) ?? ''),
+    setPieceType: setPieceType ?? '',
+  };
+  return interpolate(getTemplate(t, section, templateIdx, params), params);
 }
 
 export function formatFoulCommentary(
@@ -780,24 +819,24 @@ export function formatCornerCommentary(
   // `'save'` for a corner that produced a saved header, and a converted one
   // arrives as `type: 'goal'`. The old templates asked "will this create
   // anything?" and left the reader hanging.
+  //
+  // `playerName` is the player who attacked the delivery and `takerName` is
+  // the player who swung it in, so both get named.
   const player = (data?.playerName as string | undefined) ?? t('fallback.player');
+  const taker = getTakerName(data) || player;
   const section = 'commentary.corner_saved';
   const templateIdx = templateIndexFor(event) % 4;
 
-  return interpolate(
-    getTemplate(t, section, templateIdx, {
-      team: teamName,
-      player,
-      lane: getLaneText(t, lane),
-      tackler: tackler || t('fallback.defender'),
-    }),
-    {
-      team: teamName,
-      player,
-      lane: getLaneText(t, lane),
-      tackler: tackler || t('fallback.defender'),
-    },
-  );
+  const params = {
+    team: teamName,
+    player,
+    taker,
+    finish: getFinishText(t, (data?.finish as string | undefined) ?? ''),
+    lane: getLaneText(t, lane),
+    tackler: tackler || t('fallback.defender'),
+  };
+
+  return interpolate(getTemplate(t, section, templateIdx, params), params);
 }
 
 export function formatYellowCardCommentary(
