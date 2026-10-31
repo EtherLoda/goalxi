@@ -185,12 +185,20 @@ function MatchesPageContent() {
 
   const isHomeMatch = (match: MatchWithResult) => match.homeTeamId === currentTeam?.id;
 
-  // Get latest completed match
-  const latestCompleted = recentMatches[0] || null;
-  // Get next upcoming match
+  // Hero priority: what the manager is living through right now — the live
+  // match, else a result from today, else the next fixture. A result from
+  // last week is not "today's news", so it no longer takes the card.
+  const isSameDay = (iso: string, ref: number) => {
+    const a = new Date(iso);
+    const b = new Date(ref);
+    return (
+      a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate()
+    );
+  };
+  const completedToday = recentMatches.find((m) => isSameDay(m.scheduledAt, now)) ?? null;
   const nextUpcoming = upcomingMatches[0] || null;
-  // Live match takes priority over next upcoming
-  const featuredRight = liveMatch || nextUpcoming;
 
   // Recent form chips (last 5 results, oldest → newest)
   const formResults: FormResult[] = recentMatches
@@ -214,7 +222,7 @@ function MatchesPageContent() {
     );
   }
 
-  const showHero = latestCompleted || featuredRight;
+  const showHero = liveMatch || completedToday || nextUpcoming;
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto w-full">
@@ -293,8 +301,9 @@ function MatchesPageContent() {
       {/* Stadium hero — replaces the two-up featured cards */}
       {showHero && (
         <MatchdayHero
-          latestCompleted={latestCompleted}
-          featuredRight={featuredRight}
+          liveMatch={liveMatch}
+          completedToday={completedToday}
+          nextMatch={nextUpcoming}
           currentTeam={currentTeam}
           leagueName={leagueName}
           locale={locale}
@@ -459,7 +468,6 @@ function MatchesPageContent() {
                   match={match}
                   isHome={isHomeMatch(match)}
                   currentTeam={currentTeam}
-                  leagueName={leagueName}
                   locale={locale}
                   now={now}
                 />

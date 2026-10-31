@@ -291,14 +291,16 @@
       "fullTime": "Full Time",
       "kickOff": "Kick Off",
       "venueTbd": "Venue TBD",
-      "viewUpcoming": "View match"
+      "viewUpcoming": "View match",
+      "todayResult": "Today's result"
     },
     "ticket": {
       "home": "HOME",
       "away": "AWAY",
       "round": "Round {round}",
       "match": "Match",
-      "league": "League"
+      "league": "League",
+      "seasonLine": "Season {season} · Round {round}"
     },
     "verdict": {
       "title": "Verdict",

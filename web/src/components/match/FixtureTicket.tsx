@@ -12,7 +12,6 @@ interface FixtureTicketProps {
   match: Match;
   isHome: boolean;
   currentTeam: Team | null | undefined;
-  leagueName: string;
   locale: string;
   /** Live `now` so the embedded TacticsEntryButton can re-render its lock countdown. */
   now: number;
@@ -26,7 +25,6 @@ export function FixtureTicket({
   match,
   isHome,
   currentTeam,
-  leagueName,
   locale,
   now,
 }: FixtureTicketProps) {
@@ -98,24 +96,18 @@ export function FixtureTicket({
           <span className="text-on-surface-variant/60 whitespace-nowrap shrink-0">
             {timeLabel}
           </span>
-          {match.round && match.type !== 'cup' ? (
-            <>
-              <span className="text-on-surface-variant/40">•</span>
-              <span className="whitespace-nowrap shrink-0">
-                {tCommon('round', { round: match.round })}
-              </span>
-            </>
-          ) : null}
+          {/* "Which season, which matchday" — the one fact that changes row
+              to row. The competition name used to sit here too, repeated
+              identically on every ticket of the same league. */}
           <span className="text-on-surface-variant/40">•</span>
-          {/* For cup matches the leagueName is empty; the type badge
-              already says "Cup R0", so just leave the slot blank
-              instead of falling back to a misleading "match". */}
-          <span className="truncate">
-            {match.type === 'cup'
-              ? (match.cupRound !== undefined && match.cupRound !== null
-                  ? tCommon('round', { round: match.cupRound + 1 })
-                  : '')
-              : (leagueName || t('match'))}
+          <span className="whitespace-nowrap shrink-0">
+            {t('seasonLine', {
+              season: match.season,
+              round:
+                match.type === 'cup' && match.cupRound != null
+                  ? match.cupRound + 1
+                  : (match.round ?? match.week),
+            })}
           </span>
         </div>
         <div className="font-headline text-base font-bold text-on-surface truncate">

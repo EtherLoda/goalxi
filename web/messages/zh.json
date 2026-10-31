@@ -291,14 +291,16 @@
       "fullTime": "全场结束",
       "kickOff": "开球",
       "venueTbd": "场地待定",
-      "viewUpcoming": "查看比赛"
+      "viewUpcoming": "查看比赛",
+      "todayResult": "今日战果"
     },
     "ticket": {
       "home": "主场",
       "away": "客场",
       "round": "第 {round} 轮",
       "match": "比赛",
-      "league": "联赛"
+      "league": "联赛",
+      "seasonLine": "第 {season} 赛季 · 第 {round} 轮"
     },
     "verdict": {
       "title": "比赛结论",

@@ -4,14 +4,16 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { clsx } from 'clsx';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { MATCH_STATUS, type Match, type Team } from '@/lib/api';
+import type { Match, Team } from '@/lib/api';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
 
 interface MatchdayHeroProps {
-  /** Latest completed match (left side of the original two-up layout). */
-  latestCompleted?: Match | null;
-  /** Live match takes priority; otherwise the next upcoming fixture. */
-  featuredRight?: Match | null;
+  /** In-progress match — the most important thing a manager can see. */
+  liveMatch?: Match | null;
+  /** A match that finished earlier today. */
+  completedToday?: Match | null;
+  /** Fallback: the next fixture on the calendar. */
+  nextMatch?: Match | null;
   currentTeam: Team | null | undefined;
   leagueName: string;
   locale: string;
@@ -24,14 +26,17 @@ interface MatchdayHeroProps {
 /**
  * Single-slot Matchday hero card.
  *
- * Picks the most important match (live > next upcoming > latest completed)
- * and renders a stadium-pitch background with a floating glass scoreboard.
- * Mirrors the visual language of TacticalMatchDetail so the match list
- * feels like a control center instead of a flat list.
+ * Priority is what the manager is living through right now: the live match,
+ * else a result from today, else the next fixture. The card used to pick
+ * "next fixture, else any old result" and label itself from a second,
+ * independent condition — which is how it ended up titled "上一场战果" while
+ * showing a match that had not kicked off. One `kind` now drives the badge,
+ * the action link and the footer button together.
  */
 export function MatchdayHero({
-  latestCompleted,
-  featuredRight,
+  liveMatch,
+  completedToday,
+  nextMatch,
   currentTeam,
   leagueName,
   locale,
@@ -41,12 +46,14 @@ export function MatchdayHero({
   const t = useTranslations('matches.hero');
   const tCommon = useTranslations('common');
   const format = useFormatter();
-  const pick: Match | null | undefined = featuredRight ?? latestCompleted;
+  const pick: Match | null | undefined = liveMatch ?? completedToday ?? nextMatch;
   if (!pick) {
     return null;
   }
 
-  const isLive = pick.status === MATCH_STATUS.IN_PROGRESS;
+  const kind: 'live' | 'result' | 'next' = liveMatch ? 'live' : completedToday ? 'result' : 'next';
+  const isLive = kind === 'live';
+  const isResult = kind === 'result';
   // A live card used to print `currentMinute ?? pick.round`, so a round-6
   // fixture badged "LIVE · 6'" from kickoff — the round number wearing a
   // minute's clothes. The list now says how far the match actually is; when
@@ -121,7 +128,7 @@ export function MatchdayHero({
                 {liveMinute != null ? `${t('liveLabel')} · ${liveMinute}'` : t('liveLabel')}
               </span>
             </span>
-          ) : pick === featuredRight ? (
+          ) : kind === 'next' ? (
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tertiary/10 border border-tertiary/30">
               <AppIcon name="event" className="text-title text-tertiary" />
               <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-tertiary">
@@ -132,7 +139,7 @@ export function MatchdayHero({
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10">
               <AppIcon name="history" className="text-title text-on-surface-variant" />
               <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-on-surface-variant">
-                {t('latest')}
+                {t('todayResult')}
               </span>
             </span>
           )}
@@ -146,7 +153,7 @@ export function MatchdayHero({
         >
           {isLive
             ? t('enterLive')
-            : pick.status === MATCH_STATUS.COMPLETED
+            : isResult
               ? t('viewReport')
               : t('viewUpcoming')}
           <AppIcon name="arrow_forward" className="text-base" />
@@ -187,7 +194,7 @@ export function MatchdayHero({
 
             {/* Score / VS */}
             <div className="flex flex-col items-center gap-2 min-w-[180px]">
-              {isLive || pick.status === MATCH_STATUS.COMPLETED ? (
+              {isLive || isResult ? (
                 <div className="flex items-center gap-5">
                   <span
                     className="font-headline text-5xl md:text-6xl font-black text-on-surface tracking-tighter"
@@ -219,7 +226,7 @@ export function MatchdayHero({
                 </div>
               )}
               <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-on-surface-variant/60">
-                {isLive ? t('inProgress') : pick.status === MATCH_STATUS.COMPLETED ? t('fullTime') : t('kickOff')}
+                {isLive ? t('inProgress') : isResult ? t('fullTime') : t('kickOff')}
               </span>
             </div>
 
@@ -254,7 +261,7 @@ export function MatchdayHero({
                   <span className="w-1.5 h-1.5 rounded-full bg-on-primary animate-pulse" />
                   {t('enterLive')}
                 </Link>
-              ) : pick.status === MATCH_STATUS.COMPLETED ? (
+              ) : isResult ? (
                 /* A finished match has no tactics entry (the button renders
                    null), so without this the footer's action slot went empty
                    and the report was reachable only via the small link above. */
