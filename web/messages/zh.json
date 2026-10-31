@@ -249,16 +249,6 @@
   "matches": {
     "title": "比赛",
     "archive": "归档",
-    "kpi": {
-      "recentForm": "近期战绩",
-      "fixtures": "{count} 场比赛",
-      "nextOpponent": "下一场",
-      "noMatchScheduled": "暂无比赛",
-      "formEmpty": "暂无比赛",
-      "W": "胜",
-      "D": "平",
-      "L": "负"
-    },
     "filter": {
       "all": "全部",
       "league": "联赛",
@@ -323,7 +313,7 @@
     "empty": {
       "noRecent": "近 30 天内没有已完成的比赛",
       "noUpcoming": "暂无未来赛程",
-      "noUpcomingForType": "本月没有{type}赛程",
+      "noUpcomingForType": "未来半个月没有{type}赛程",
       "showAllTypes": "查看全部赛事",
       "browseArchive": "浏览归档赛果"
     },

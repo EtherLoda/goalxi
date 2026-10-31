@@ -11,7 +11,6 @@ import { clsx } from "clsx";
 import { useGameStore } from "@/stores/gameStore";
 import { MatchdayHero } from "@/components/match/MatchdayHero";
 import { FixtureTicket } from "@/components/match/FixtureTicket";
-import { FormChipStrip, type FormResult } from "@/components/match/FormChipStrip";
 import MatchTypeBadge from "@/components/match/MatchTypeBadge";
 
 interface MatchWithResult extends Match {
@@ -19,7 +18,15 @@ interface MatchWithResult extends Match {
   isUserHome?: boolean;
 }
 
-const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far back the results rail looks. */
+const RECENT_WINDOW_MS = 30 * DAY_MS;
+/**
+ * How far ahead the fixtures rail looks by default. Fixtures arrive every
+ * two or three game days, so a month's worth was 24 rows of a list nobody
+ * reads to the end; a fortnight is roughly the next six matches.
+ */
+const UPCOMING_WINDOW_MS = 15 * DAY_MS;
 
 function MatchesPageContent() {
   const { team: myTeam } = useAuth();
@@ -96,15 +103,15 @@ function MatchesPageContent() {
         setLeagueName(leagueData.name);
 
         const now = Date.now();
-        const oneMonthAgo = now - ONE_MONTH_MS;
-        const oneMonthLater = now + ONE_MONTH_MS;
+        const recentCutoff = now - RECENT_WINDOW_MS;
+        const upcomingCutoff = now + UPCOMING_WINDOW_MS;
 
         // Process completed matches and filter to last month.
         // No type filter here — the "recent results" rail is a
         // dense at-a-glance summary, and the form chip strip
         // already shows the W/D/L shape regardless of type.
         const processedRecent = (completedData?.data || [])
-          .filter((m: Match) => new Date(m.scheduledAt).getTime() >= oneMonthAgo)
+          .filter((m: Match) => new Date(m.scheduledAt).getTime() >= recentCutoff)
           .sort((a: Match, b: Match) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime())
           .slice(0, 5)
           .map((match: Match) => {
@@ -130,9 +137,9 @@ function MatchesPageContent() {
             isUserHome: match.homeTeamId === currentTeam.id,
           }));
 
-        // Filter to next month for display
-        const upcomingThisMonth = processedUpcoming.filter(
-          (m: MatchWithResult) => new Date(m.scheduledAt).getTime() <= oneMonthLater
+        // Filter to the next fortnight for display
+        const upcomingInWindow = processedUpcoming.filter(
+          (m: MatchWithResult) => new Date(m.scheduledAt).getTime() <= upcomingCutoff
         );
 
         // Process live match
@@ -141,7 +148,7 @@ function MatchesPageContent() {
           : null;
 
         setAllUpcomingMatches(processedUpcoming);
-        setUpcomingMatches(upcomingThisMonth);
+        setUpcomingMatches(upcomingInWindow);
         setRecentMatches(processedRecent);
         setLiveMatch(processedLive);
       } catch (error) {
@@ -179,10 +186,6 @@ function MatchesPageContent() {
     });
   };
 
-  const getOpponentName = (match: MatchWithResult) => {
-    return match.homeTeamId === currentTeam?.id ? match.awayTeam?.name : match.homeTeam?.name;
-  };
-
   const isHomeMatch = (match: MatchWithResult) => match.homeTeamId === currentTeam?.id;
 
   // Hero priority: what the manager is living through right now — the live
@@ -207,17 +210,6 @@ function MatchesPageContent() {
   const upcomingRows = filteredUpcoming.filter((m) => m.id !== heroMatchId);
   const allUpcomingRows = filteredAllUpcoming.filter((m) => m.id !== heroMatchId);
 
-  // Recent form chips (last 5 results, oldest → newest)
-  const formResults: FormResult[] = recentMatches
-    .slice()
-    .reverse()
-    .map((m) => m.result ?? 'pending');
-
-  // Mini KPIs for the header strip
-  const wins = recentMatches.filter((m) => m.result === 'W').length;
-  const draws = recentMatches.filter((m) => m.result === 'D').length;
-  const losses = recentMatches.filter((m) => m.result === 'L').length;
-
   if (isLoading) {
     return (
       <div className="p-6 md:p-8 max-w-6xl mx-auto w-full">
@@ -233,77 +225,21 @@ function MatchesPageContent() {
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto w-full">
-      {/* Page Header */}
-      <header className="flex flex-col gap-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="font-label text-[10px] font-black uppercase tracking-[0.3em] text-primary">
-              {leagueName || t('title')}
-            </span>
-            <h1 className="font-headline text-4xl md:text-5xl font-black tracking-tighter text-on-surface uppercase italic mt-1">
-              {t('title')}
-            </h1>
-          </div>
-          <Link
-            href={`/${locale}/matches/archive`}
-            className="group inline-flex items-center gap-2 h-10 px-4 rounded-full glass-panel hover:border-white/20 hover:shadow-[0_0_18px_rgba(0,228,121,0.15)] transition-all"
-          >
-            <AppIcon name="library_books" className="text-[18px] text-primary" />
-            <span className="font-headline text-xs font-black uppercase tracking-[0.2em] text-on-surface">
-              {t('archiveCta')}
-            </span>
-            <AppIcon name="arrow_forward" className="text-base text-on-surface-variant opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
-          </Link>
-        </div>
+      <div className="flex items-center justify-end">
+        <Link
+          href={`/${locale}/matches/archive`}
+          className="group inline-flex items-center gap-2 h-10 px-4 rounded-full glass-panel hover:border-white/20 hover:shadow-[0_0_18px_rgba(0,228,121,0.15)] transition-all"
+        >
+          <AppIcon name="library_books" className="text-[18px] text-primary" />
+          <span className="font-headline text-xs font-black uppercase tracking-[0.2em] text-on-surface">
+            {t('archiveCta')}
+          </span>
+          <AppIcon name="arrow_forward" className="text-base text-on-surface-variant opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
+        </Link>
+      </div>
 
-        {/* KPI strip — recent form + record */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* Recent form */}
-          <div className="glass-panel rounded-2xl p-4 flex items-center gap-4">
-            <div className="flex-1 min-w-0">
-              <p className="font-label text-[9px] uppercase tracking-[0.25em] text-primary font-black mb-2">
-                {t('kpi.recentForm')}
-              </p>
-              <FormChipStrip results={formResults} />
-            </div>
-          </div>
-          {/* W / D / L record */}
-          <div className="glass-panel rounded-2xl p-4 grid grid-cols-3 divide-x divide-white/5">
-            <div className="px-2 text-center">
-              <p className="font-label text-[9px] uppercase tracking-[0.25em] text-primary font-black">
-                W
-              </p>
-              <p className="font-headline text-2xl font-black text-on-surface">{wins}</p>
-            </div>
-            <div className="px-2 text-center">
-              <p className="font-label text-[9px] uppercase tracking-[0.25em] text-on-surface-variant font-black">
-                D
-              </p>
-              <p className="font-headline text-2xl font-black text-on-surface">{draws}</p>
-            </div>
-            <div className="px-2 text-center">
-              <p className="font-label text-[9px] uppercase tracking-[0.25em] text-error font-black">
-                L
-              </p>
-              <p className="font-headline text-2xl font-black text-on-surface">{losses}</p>
-            </div>
-          </div>
-          {/* Upcoming count + next opponent */}
-          <div className="glass-panel rounded-2xl p-4 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-              <AppIcon name="event" className="text-primary" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-label text-[9px] uppercase tracking-[0.25em] text-primary font-black">
-                {t('kpi.fixtures', { count: allUpcomingMatches.length })}
-              </p>
-              <p className="font-headline text-sm font-bold text-on-surface truncate">
-                {t('kpi.nextOpponent')}: {nextUpcoming ? getOpponentName(nextUpcoming) : t('kpi.noMatchScheduled')}
-              </p>
-            </div>
-          </div>
-        </div>
-      </header>
+      {/* The page title lives in the nav bar; keep a heading for screen readers. */}
+      <h1 className="sr-only">{t('title')}</h1>
 
       {/* Stadium hero — replaces the two-up featured cards */}
       {showHero && (
