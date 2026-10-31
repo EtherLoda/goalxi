@@ -41,6 +41,13 @@ export class OnboardingTeamSummaryDto {
    */
   @Expose()
   stadiumId!: string | null;
+
+  /**
+   * Crest art in object storage. Carried on the summary so the nav shell and
+   * the dashboard can draw the club badge without fetching the full team row.
+   */
+  @Expose()
+  logoUrl?: string | null;
 }
 
 /**

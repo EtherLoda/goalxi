@@ -144,6 +144,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Carried through so the sidebar can link straight to /stadium/:id
           // instead of resolving the ground on every navigation.
           stadiumId: onboardingState.team.stadiumId ?? null,
+          // The crest rides along with the same summary, so pages that draw
+          // the auth team (dashboard) show the uploaded badge without a refetch.
+          logoUrl: onboardingState.team.logoUrl ?? "",
         });
         useGameStore.getState().setTeam({
           teamId: onboardingState.team.id,

@@ -320,7 +320,7 @@ function DashboardPageContent() {
                       logo={currentTeam?.logoUrl}
                       tone="home"
                       shape="round"
-                      size={64}
+                      size={72}
                       className="mx-auto"
                     />
                     <span className="font-label text-[10px] font-black text-primary uppercase tracking-widest">
@@ -334,7 +334,7 @@ function DashboardPageContent() {
                       logo={upcomingOpponentLogo}
                       tone="away"
                       shape="round"
-                      size={64}
+                      size={72}
                       className="mx-auto"
                     />
                     <span className="font-label text-[10px] font-black text-secondary uppercase tracking-widest">

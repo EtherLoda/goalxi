@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 
 import { AppIcon } from '@/components/icons/AppIcon';
 import CrestUploader from '@/components/team/CrestUploader';
+import { useAuth } from '@/contexts/AuthContext';
 import { api, type Team } from '@/lib/api';
 import { teamInitials } from '@/lib/team-initials';
 
@@ -19,10 +20,15 @@ interface CrestFieldProps {
  * Uploads go through `POST /teams/me/logo`, which puts the file in object
  * storage and writes the resulting URL onto the team itself — the client never
  * sends a URL, so there is no way to point `logoUrl` at somebody else's host.
+ *
+ * The auth team is refreshed too: it is the copy the dashboard and the sidebar
+ * draw, and it comes from the onboarding summary rather than this page's fetch,
+ * so without the refresh a new crest would only appear after a page reload.
  */
 export default function CrestField({ team, onSaved }: CrestFieldProps) {
   const t = useTranslations('settings.team.crest');
   const tCommon = useTranslations('common');
+  const { refreshOnboarding } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -32,6 +38,7 @@ export default function CrestField({ team, onSaved }: CrestFieldProps) {
     setError(null);
     const updated = await api.teams.uploadLogo(file);
     onSaved(updated);
+    await refreshOnboarding();
   };
 
   const handleRemove = async () => {
@@ -40,6 +47,7 @@ export default function CrestField({ team, onSaved }: CrestFieldProps) {
     try {
       const updated = await api.teams.updateMine({ logoUrl: '' });
       onSaved(updated);
+      await refreshOnboarding();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : tCommon('error'));
     } finally {
@@ -49,7 +57,7 @@ export default function CrestField({ team, onSaved }: CrestFieldProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-5">
-      <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-outline-variant/20 bg-surface-container">
+      <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-outline-variant/20 bg-surface-container">
         {team.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -58,7 +66,7 @@ export default function CrestField({ team, onSaved }: CrestFieldProps) {
             className="h-full w-full object-cover"
           />
         ) : (
-          <span className="font-headline text-xl font-black tracking-wide text-primary">
+          <span className="font-headline text-2xl font-black tracking-wide text-primary">
             {teamInitials(team.name)}
           </span>
         )}

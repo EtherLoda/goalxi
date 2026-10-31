@@ -31,6 +31,8 @@ interface OnboardingTeamSummary {
   botLevel: number;
   /** The club's ground — the id `/stadium/:id` is addressed by. */
   stadiumId: string | null;
+  /** Crest art, already uploaded to object storage. */
+  logoUrl?: string | null;
 }
 
 interface OnboardingState {

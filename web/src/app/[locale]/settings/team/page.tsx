@@ -21,15 +21,27 @@ export default function TeamSettingsPage() {
 
     useEffect(() => {
         if (!currentTeamId) return;
-        setIsLoading(true);
-        setError(null);
+        // No `setIsLoading(true)` here: it starts true and this effect runs once
+        // per team id, so flipping it synchronously would only add a render
+        // pass — and React 19 flags it as a cascading update.
+        let cancelled = false;
         api.teams
             .getById(currentTeamId)
-            .then(setTeam)
+            .then((next) => {
+                if (cancelled) return;
+                setTeam(next);
+                setError(null);
+            })
             .catch((err: unknown) => {
+                if (cancelled) return;
                 setError(err instanceof Error ? err.message : tCommon("common.error"));
             })
-            .finally(() => setIsLoading(false));
+            .finally(() => {
+                if (!cancelled) setIsLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [currentTeamId, tCommon]);
 
     if (authLoading) {

@@ -104,6 +104,7 @@ export class OnboardingService {
             eloRating: team.eloRating,
             botLevel: team.botLevel,
             stadiumId: stadium?.id ?? null,
+            logoUrl: team.logoUrl || null,
           },
         };
       }
