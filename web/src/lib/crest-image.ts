@@ -116,15 +116,20 @@ export function readImageFile(
   });
 }
 
-/** Draw the current crop into a square canvas and encode it as WebP. */
+/**
+ * Draw the current crop into a square canvas and encode it as WebP.
+ *
+ * `outputPx` defaults to the crest size; the avatar dialog asks for 256.
+ */
 export function exportCrestBlob(
   image: CanvasImageSource,
   geometry: CrestGeometry,
   viewportPx: number,
+  outputPx: number = CREST_OUTPUT_PX,
 ): Promise<Blob> {
   const canvas = document.createElement('canvas');
-  canvas.width = CREST_OUTPUT_PX;
-  canvas.height = CREST_OUTPUT_PX;
+  canvas.width = outputPx;
+  canvas.height = outputPx;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -132,7 +137,7 @@ export function exportCrestBlob(
   }
 
   // The window is square, so one ratio maps window pixels to output pixels.
-  const ratio = CREST_OUTPUT_PX / Math.max(1, viewportPx);
+  const ratio = outputPx / Math.max(1, viewportPx);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     image,

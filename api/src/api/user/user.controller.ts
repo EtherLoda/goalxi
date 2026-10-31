@@ -4,6 +4,7 @@ import { Uuid } from '@/common/types/common.type';
 import { CurrentUser } from '@/decorators/current-user.decorator';
 import { ApiAuth } from '@/decorators/http.decorators';
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -15,8 +16,13 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiParam, ApiTags } from '@nestjs/swagger';
+import { StorageService } from '@/api/storage/storage.service';
+import type { UploadedImage } from '@/api/team/dto/uploaded-image.type';
 import { ChangePasswordReqDto } from './dto/change-password.req.dto';
 import { CreateUserReqDto } from './dto/create-user.req.dto';
 import { ListUserReqDto } from './dto/list-user.req.dto';
@@ -32,7 +38,10 @@ import { UserService } from './user.service';
   version: '1',
 })
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly userService: UserService,
+    private readonly storageService: StorageService,
+  ) {}
 
   @ApiAuth({
     type: UserResDto,
@@ -123,6 +132,34 @@ export class UserController {
     // alive while killing every other one (see comment on
     // `UserService.changePassword`).
     await this.userService.changePassword(payload.id, payload.sessionId, dto);
+  }
+
+  /**
+   * Uploads a profile picture.
+   *
+   * The browser crops and re-encodes the picture to a 256×256 WebP before it
+   * ever reaches us (see `ImageCropDialog`), so this endpoint only checks what
+   * arrived and stores it. The client never sends a URL, which is what stops an
+   * avatar from pointing at somebody else's host.
+   */
+  @ApiAuth({ type: UserResDto, summary: 'Upload my avatar' })
+  @Post('me/avatar')
+  @UseInterceptors(FileInterceptor('file'))
+  @HttpCode(HttpStatus.OK)
+  async uploadMyAvatar(
+    @CurrentUser('id') userId: Uuid,
+    @UploadedFile() file: UploadedImage | undefined,
+  ): Promise<UserResDto> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('Attach the avatar as `file`');
+    }
+
+    const avatarUrl = await this.storageService.uploadUserAvatar(
+      userId,
+      file.buffer,
+    );
+
+    return this.userService.updateMe(userId, { avatar: avatarUrl });
   }
 
   @Patch(':id')

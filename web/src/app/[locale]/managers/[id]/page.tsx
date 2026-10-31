@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { initialsOf } from "@/components/player/profile/player-profile-primitives";
+import { UserAvatar } from "@/components/user/UserAvatar";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type ManagerPublic } from "@/lib/api";
 
@@ -117,20 +117,7 @@ export default function ManagerProfilePage() {
     <div className="mx-auto w-full max-w-[720px] p-4 md:p-6">
       <GlassPanel>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10">
-            {manager.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={manager.avatar}
-                alt={manager.displayName}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="font-headline text-2xl font-black text-primary">
-                {initialsOf(manager.displayName)}
-              </span>
-            )}
-          </div>
+          <UserAvatar name={manager.displayName} avatar={manager.avatar} size={96} />
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-headline text-2xl font-black tracking-tight text-on-surface">

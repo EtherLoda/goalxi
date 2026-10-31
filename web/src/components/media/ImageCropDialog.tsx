@@ -20,26 +20,39 @@ import {
 
 const VIEWPORT_PX = 288;
 
-interface CrestUploaderProps {
-  /** Existing crest, shown as the starting point of the dialog. */
+interface ImageCropDialogProps {
+  /** Existing picture, shown as the starting point of the dialog. */
   currentUrl?: string | null;
+  /**
+   * i18n namespace holding `title`/`hint`/`choose`/… — the crest and the avatar
+   * say the same things with different nouns, so the copy lives with the
+   * calling feature rather than here.
+   */
+  namespace?: string;
+  /** Edge length of the encoded square, in pixels. */
+  outputPx?: number;
   onUpload: (file: File) => Promise<void>;
   onClose: () => void;
   onError?: (message: string) => void;
 }
 
 /**
- * Crop dialog for the team crest: pick a file, drag to position, zoom with the
- * slider (or the wheel), then save. Everything is encoded client-side to a
- * 512×512 WebP, so what the API stores is exactly what the preview shows.
+ * Square crop dialog: pick a file, drag to position, zoom with the slider (or
+ * the wheel), then save. Everything is encoded client-side to an `outputPx`
+ * square WebP, so what the API stores is exactly what the preview shows.
+ *
+ * Shared by the team crest (512 px) and the user avatar (256 px) — the only
+ * differences are the size and the wording.
  */
-export default function CrestUploader({
+export default function ImageCropDialog({
   currentUrl,
+  namespace = 'settings.team.crest',
+  outputPx = CREST_OUTPUT_PX,
   onUpload,
   onClose,
   onError,
-}: CrestUploaderProps) {
-  const t = useTranslations('settings.team.crest');
+}: ImageCropDialogProps) {
+  const t = useTranslations(namespace);
   const tCommon = useTranslations('common');
 
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -137,7 +150,7 @@ export default function CrestUploader({
     if (!image || !geometry) return;
     setIsSaving(true);
     try {
-      const blob = await exportCrestBlob(image, geometry, VIEWPORT_PX);
+      const blob = await exportCrestBlob(image, geometry, VIEWPORT_PX, outputPx);
       const file = new File([blob], fileName?.replace(/\.\w+$/, '') + '.webp' || 'crest.webp', {
         type: 'image/webp',
       });
@@ -256,7 +269,7 @@ export default function CrestUploader({
 
             <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
               <span>
-                {t('output', { size: CREST_OUTPUT_PX })}
+                {t('output', { size: outputPx })}
                 {fileName ? ` · ${fileName}` : ''}
               </span>
               <button

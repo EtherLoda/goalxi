@@ -1183,6 +1183,34 @@ export const api = {
         body: JSON.stringify(data),
       });
     },
+    /**
+     * Uploads an avatar and returns the updated user.
+     *
+     * Like `teams.uploadLogo` this bypasses `request()`: that helper pins
+     * `Content-Type: application/json`, which would drop the multipart boundary
+     * and make the server see a malformed body. The browser has already cropped
+     * and encoded the picture to 256×256 WebP, so nothing is resized here.
+     */
+    uploadAvatar: async (file: File): Promise<User> => {
+      const token = getToken();
+      const body = new FormData();
+      body.append('file', file);
+
+      const response = await fetch(`${API_BASE_URL}/users/me/avatar`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        const message =
+          errorData?.message || response.statusText || `Error ${response.status}`;
+        throw new Error(Array.isArray(message) ? message.join(', ') : message);
+      }
+
+      return (await response.json()) as User;
+    },
   },
 
   teams: {

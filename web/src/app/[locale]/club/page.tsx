@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { TeamCrest } from "@/components/match/TeamCrest";
 import { api, type Team, type StadiumSummary } from "@/lib/api";
 import { useCurrentTeamId } from "@/stores/gameStore";
 
@@ -24,16 +25,20 @@ export default function ClubOverviewPage() {
 
     useEffect(() => {
         if (!currentTeamId) return;
-        setIsLoading(true);
+        let cancelled = false;
         Promise.all([
             api.teams.getById(currentTeamId).catch(() => null),
             api.stadium.getSummary(currentTeamId).catch(() => null),
         ])
             .then(([teamData, stadiumData]) => {
+                if (cancelled) return;
                 setTeam(teamData);
                 setStadium(stadiumData);
-            })
-            .finally(() => setIsLoading(false));
+                setIsLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [currentTeamId]);
 
     if (authLoading) {
@@ -58,17 +63,20 @@ export default function ClubOverviewPage() {
 
     return (
         <div className="px-6 py-8 lg:px-10 lg:py-10 max-w-7xl mx-auto">
-            <header className="mb-8">
-                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-primary/70 mb-3">
-                    <AppIcon name="apartment" className="text-base" />
-                    <span>{t("eyebrow")}</span>
+            <header className="mb-8 flex items-start gap-4">
+                {team && <TeamCrest name={team.name} logo={team.logoUrl} tone="home" shape="square" size={72} />}
+                <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-primary/70 mb-3">
+                        <AppIcon name="apartment" className="text-base" />
+                        <span>{t("eyebrow")}</span>
+                    </div>
+                    <h1 className="font-headline text-4xl font-black uppercase tracking-tight text-on-surface">
+                        {team?.name ?? t("fallbackName")}
+                    </h1>
+                    <p className="font-body text-sm text-on-surface-variant mt-2 max-w-2xl">
+                        {t("subtitle")}
+                    </p>
                 </div>
-                <h1 className="font-headline text-4xl font-black uppercase tracking-tight text-on-surface">
-                    {team?.name ?? t("fallbackName")}
-                </h1>
-                <p className="font-body text-sm text-on-surface-variant mt-2 max-w-2xl">
-                    {t("subtitle")}
-                </p>
             </header>
 
             {isLoading ? (

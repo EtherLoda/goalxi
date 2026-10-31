@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { AppIcon } from '@/components/icons/AppIcon';
-import CrestUploader from '@/components/team/CrestUploader';
+import ImageCropDialog from '@/components/media/ImageCropDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, type Team } from '@/lib/api';
 import { teamInitials } from '@/lib/team-initials';
@@ -101,7 +101,7 @@ export default function CrestField({ team, onSaved }: CrestFieldProps) {
       </div>
 
       {isOpen && (
-        <CrestUploader
+        <ImageCropDialog
           currentUrl={team.logoUrl}
           onUpload={handleUpload}
           onClose={() => setIsOpen(false)}

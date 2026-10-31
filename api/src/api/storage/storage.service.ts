@@ -11,12 +11,20 @@ import { StorageConfig } from './config/storage-config.type';
 import { amzDateOf, signR2Request } from './r2-signer';
 
 /**
- * Square crest, single canonical format. The browser crops and encodes; the
- * server only checks that what arrived is really a WebP of the agreed size, so
- * a stale client cannot quietly start storing 4 MB PNGs.
+ * One canonical format per picture, encoded by the browser. The server only
+ * checks that what arrived really is a WebP of the agreed size and weight, so a
+ * stale client cannot quietly start storing 4 MB PNGs.
+ *
+ * Sizes are picked from the largest place the picture is drawn, at 3× density:
+ * a crest tops out around 96 CSS px (288 device px), an avatar around 80
+ * (240), so 512 / 256 both leave headroom without storing dead pixels.
  */
-export const TEAM_LOGO_MAX_BYTES = 512 * 1024;
+export const IMAGE_MAX_BYTES = 512 * 1024;
 export const TEAM_LOGO_SIZE = 512;
+export const USER_AVATAR_SIZE = 256;
+
+/** @deprecated kept for callers that still name the crest limit. */
+export const TEAM_LOGO_MAX_BYTES = IMAGE_MAX_BYTES;
 
 const WEBP_MAGIC = Buffer.from('WEBP', 'ascii');
 
@@ -32,9 +40,9 @@ export function isWebp(buffer: Buffer): boolean {
 /**
  * WebP dimensions live in the VP8 / VP8L / VP8X chunk. Only VP8X stores the
  * size as plain 24-bit fields; VP8 (lossy) and VP8L (lossless) need bit
- * unpacking. Crest uploads come from our own canvas encoder, which produces
- * VP8 for a still image, so both lossy and extended headers are handled and an
- * unknown chunk returns null (the caller treats that as "cannot verify").
+ * unpacking. Uploads come from our own canvas encoder, which produces VP8 for a
+ * still image, so both lossy and extended headers are handled and an unknown
+ * chunk returns null (the caller treats that as "cannot verify").
  */
 export function webpSize(buffer: Buffer): { width: number; height: number } | null {
   if (!isWebp(buffer)) return null;
@@ -69,6 +77,18 @@ export function webpSize(buffer: Buffer): { width: number; height: number } | nu
   }
 
   return null;
+}
+
+interface StoreImageInput {
+  /** Bucket prefix — `logos` or `avatars`. */
+  folder: string;
+  /** Team or user id; becomes the second path segment. */
+  ownerId: string;
+  buffer: Buffer;
+  /** Required square edge, in pixels. */
+  size: number;
+  /** Used verbatim in validation messages ("Crest must be a WebP image"). */
+  label: string;
 }
 
 @Injectable()
@@ -107,7 +127,7 @@ export class StorageService {
 
     if (missing.length > 0) {
       throw new ServiceUnavailableException(
-        `Team crest uploads are not configured yet — set ${missing.join(', ')}`,
+        `Uploads are not configured yet — set ${missing.join(', ')}`,
       );
     }
 
@@ -120,34 +140,63 @@ export class StorageService {
     };
   }
 
+  /** Store one team crest and return its public URL. */
+  uploadTeamLogo(teamId: string, buffer: Buffer): Promise<string> {
+    return this.storeImage({
+      folder: 'logos',
+      ownerId: teamId,
+      buffer,
+      size: TEAM_LOGO_SIZE,
+      label: 'Crest',
+    });
+  }
+
+  /** Store one user avatar and return its public URL. */
+  uploadUserAvatar(userId: string, buffer: Buffer): Promise<string> {
+    return this.storeImage({
+      folder: 'avatars',
+      ownerId: userId,
+      buffer,
+      size: USER_AVATAR_SIZE,
+      label: 'Avatar',
+    });
+  }
+
   /**
-   * Store one crest and return its public URL. The key carries a random suffix
-   * so a re-upload never collides with a cached copy at the same URL — the
-   * browser and the CDN both cache aggressively, and a stable path would show
-   * the previous badge until the cache expired.
+   * Validate, sign and PUT one square WebP.
+   *
+   * The key carries a random suffix so a re-upload never collides with a cached
+   * copy at the same URL — the browser and the CDN both cache aggressively, and
+   * a stable path would show the previous picture until the cache expired.
    */
-  async uploadTeamLogo(teamId: string, buffer: Buffer): Promise<string> {
+  private async storeImage({
+    folder,
+    ownerId,
+    buffer,
+    size,
+    label,
+  }: StoreImageInput): Promise<string> {
     const config = this.assertConfigured();
 
     if (buffer.length === 0) {
       throw new BadRequestException('The uploaded file is empty');
     }
-    if (buffer.length > TEAM_LOGO_MAX_BYTES) {
+    if (buffer.length > IMAGE_MAX_BYTES) {
       throw new BadRequestException(
-        `Crest must be at most ${Math.round(TEAM_LOGO_MAX_BYTES / 1024)} KB`,
+        `${label} must be at most ${Math.round(IMAGE_MAX_BYTES / 1024)} KB`,
       );
     }
     if (!isWebp(buffer)) {
-      throw new BadRequestException('Crest must be a WebP image');
+      throw new BadRequestException(`${label} must be a WebP image`);
     }
-    const size = webpSize(buffer);
-    if (size && (size.width !== TEAM_LOGO_SIZE || size.height !== TEAM_LOGO_SIZE)) {
+    const actual = webpSize(buffer);
+    if (actual && (actual.width !== size || actual.height !== size)) {
       throw new BadRequestException(
-        `Crest must be ${TEAM_LOGO_SIZE}×${TEAM_LOGO_SIZE}, got ${size.width}×${size.height}`,
+        `${label} must be ${size}×${size}, got ${actual.width}×${actual.height}`,
       );
     }
 
-    const key = `logos/${teamId}/${randomUUID()}.webp`;
+    const key = `${folder}/${ownerId}/${randomUUID()}.webp`;
     const { amzDate, dateStamp } = amzDateOf(new Date());
     const signed = signR2Request(
       {
@@ -178,7 +227,7 @@ export class StorageService {
         `R2 PUT failed for ${key}: ${response.status} ${detail.slice(0, 300)}`,
       );
       throw new ServiceUnavailableException(
-        `Could not store the crest (storage responded ${response.status})`,
+        `Could not store the ${label.toLowerCase()} (storage responded ${response.status})`,
       );
     }
 
