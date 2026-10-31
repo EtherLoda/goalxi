@@ -2020,9 +2020,6 @@
       "fields": {
         "name": "Club Name",
         "nationality": "Country",
-        "logoUrl": "Logo URL",
-        "logoUrlHint": "HTTPS only. Use a trusted CDN (e.g. cdn.goalxi.com).",
-        "logoUrlInvalid": "Logo URL must be a valid HTTPS link.",
         "foundedYear": "Founded Year",
         "foundedYearHint": "Between {min} and {max}.",
         "foundedYearInvalid": "Year must be a whole number in range.",
@@ -2038,11 +2035,31 @@
         "jerseyColorPrimary": "Primary",
         "jerseyColorSecondary": "Secondary",
         "jerseyColorTertiary": "Tertiary",
-        "jerseyPreview": "Preview"
+        "jerseyPreview": "Preview",
+        "crest": "Crest",
+        "crestHint": "Upload, then drag and zoom in the dialog — it is cropped to a 512×512 WebP."
       },
       "lockedFields": {
         "sectionLabel": "Set at registration",
         "hint": "Country, city, and founding year are set when you claim your team and cannot be changed afterwards."
+      },
+      "crest": {
+        "label": "Crest",
+        "upload": "Upload crest",
+        "replace": "Change crest",
+        "remove": "Remove",
+        "previewAlt": "Crest of {team}",
+        "title": "Adjust the crest",
+        "hint": "Drag to position, scroll or use the slider to zoom. The frame is the final crop.",
+        "choose": "Choose an image",
+        "formats": "PNG / JPG / WebP in, 512×512 WebP out, 512 KB max.",
+        "replaceHint": "Saving replaces the current crest.",
+        "zoom": "Zoom",
+        "output": "Outputs {size}×{size}",
+        "change": "Pick another",
+        "save": "Save crest",
+        "saving": "Uploading…",
+        "readFailed": "That image could not be read — try another file."
       }
     },
     "nav": {

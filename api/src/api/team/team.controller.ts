@@ -1,5 +1,6 @@
 import { Uuid } from '@/common/types/common.type';
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,9 +12,13 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { CreateTeamReqDto } from './dto/create-team.req.dto';
+import type { UploadedImage } from './dto/uploaded-image.type';
 import { ListTeamReqDto } from './dto/list-team.req.dto';
 import { TeamResDto } from './dto/team.res.dto';
 import { TeamSummaryResDto } from './dto/team-summary.res.dto';
@@ -21,6 +26,7 @@ import { UpdateBenchConfigReqDto } from './dto/update-bench-config.req.dto';
 import { UpdateTeamReqDto } from './dto/update-team.req.dto';
 import { TeamService } from './team.service';
 
+import { StorageService } from '@/api/storage/storage.service';
 import { CurrentUser } from '@/decorators/current-user.decorator';
 import { Public } from '@/decorators/public.decorator';
 
@@ -30,7 +36,10 @@ import { Public } from '@/decorators/public.decorator';
   version: '1',
 })
 export class TeamController {
-  constructor(private readonly teamService: TeamService) {}
+  constructor(
+    private readonly teamService: TeamService,
+    private readonly storageService: StorageService,
+  ) {}
 
   @Public()
   @Get()
@@ -90,6 +99,38 @@ export class TeamController {
     @Body() dto: UpdateTeamReqDto,
   ): Promise<TeamResDto> {
     return this.teamService.updateByUserId(userId, dto);
+  }
+
+  /**
+   * Upload a crest for the caller's own team.
+   *
+   * The browser crops and encodes to a square WebP before sending (see
+   * `web/src/lib/crest-image.ts`), so this endpoint only verifies what arrived
+   * and puts it in object storage. It then writes the resulting public URL onto
+   * the team row — the client never hands us an arbitrary URL, so `logoUrl`
+   * keeps pointing at objects we host.
+   */
+  @Post('me/logo')
+  @UseInterceptors(FileInterceptor('file'))
+  @HttpCode(HttpStatus.OK)
+  async uploadMyTeamLogo(
+    @CurrentUser('id') userId: Uuid,
+    @UploadedFile() file: UploadedImage | undefined,
+  ): Promise<TeamResDto> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('Attach the crest as `file`');
+    }
+
+    const team = await this.teamService.findByUserId(userId);
+    if (!team) {
+      throw new BadRequestException('User does not own a team yet');
+    }
+
+    const logoUrl = await this.storageService.uploadTeamLogo(
+      team.id,
+      file.buffer,
+    );
+    return this.teamService.updateByUserId(userId, { logoUrl });
   }
 
   @Patch(':id')

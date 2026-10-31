@@ -2020,9 +2020,6 @@
       "fields": {
         "name": "俱乐部名称",
         "nationality": "国家",
-        "logoUrl": "队徽 URL",
-        "logoUrlHint": "仅支持 HTTPS,推荐使用可信 CDN (如 cdn.goalxi.com)。",
-        "logoUrlInvalid": "队徽 URL 必须是有效的 HTTPS 链接。",
         "foundedYear": "成立年份",
         "foundedYearHint": "范围 {min} - {max}。",
         "foundedYearInvalid": "年份必须是范围内的整数。",
@@ -2038,11 +2035,31 @@
         "jerseyColorPrimary": "主色",
         "jerseyColorSecondary": "客色",
         "jerseyColorTertiary": "第三色",
-        "jerseyPreview": "预览"
+        "jerseyPreview": "预览",
+        "crest": "队徽",
+        "crestHint": "上传后可在弹窗里拖动、缩放，自动裁成 512×512 的 WebP。"
       },
       "lockedFields": {
         "sectionLabel": "注册时设定",
         "hint": "国家、城市和成立年份在认领球队时设定,之后无法修改。"
+      },
+      "crest": {
+        "label": "队徽",
+        "upload": "上传队徽",
+        "replace": "更换队徽",
+        "remove": "移除",
+        "previewAlt": "{team} 的队徽",
+        "title": "调整队徽",
+        "hint": "拖动图片选择位置，滚轮或滑杆缩放，方框内即最终效果。",
+        "choose": "选择图片",
+        "formats": "支持 PNG / JPG / WebP，输出 512×512 WebP，最大 512 KB。",
+        "replaceHint": "保存后会替换现在的队徽。",
+        "zoom": "缩放",
+        "output": "输出 {size}×{size}",
+        "change": "换一张",
+        "save": "保存队徽",
+        "saving": "上传中…",
+        "readFailed": "这张图片读不出来，换一张试试。"
       }
     },
     "nav": {

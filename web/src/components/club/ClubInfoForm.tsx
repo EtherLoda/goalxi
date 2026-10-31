@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { api, type Team } from "@/lib/api";
 import JerseyColorPicker from "@/components/settings/JerseyColorPicker";
+import CrestField from "@/components/team/CrestField";
 
 interface ClubInfoFormProps {
     team: Team;
@@ -12,7 +13,6 @@ interface ClubInfoFormProps {
 
 interface FormState {
     name: string;
-    logoUrl: string;
     bio: string;
     jerseyColorPrimary: string;
     jerseyColorSecondary: string;
@@ -40,7 +40,6 @@ const HEX_RE = /^#[0-9A-F]{6}$/i;
 function stateFromTeam(team: Team): FormState {
     return {
         name: team.name,
-        logoUrl: team.logoUrl ?? "",
         bio: team.bio ?? "",
         jerseyColorPrimary: team.jerseyColorPrimary ?? "#FF0000",
         jerseyColorSecondary: team.jerseyColorSecondary ?? "#FFFFFF",
@@ -68,15 +67,6 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
         setState(stateFromTeam(team));
     }, [team]);
 
-    const logoUrlValid = (() => {
-        if (!state.logoUrl) return true;
-        try {
-            return new URL(state.logoUrl).protocol === "https:";
-        } catch {
-            return false;
-        }
-    })();
-
     const jerseyColorsValid =
         HEX_RE.test(state.jerseyColorPrimary) &&
         HEX_RE.test(state.jerseyColorSecondary) &&
@@ -87,7 +77,6 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
     const canSubmit =
         state.name.length >= 2 &&
         state.name.length <= 32 &&
-        logoUrlValid &&
         jerseyColorsValid &&
         bioValid &&
         !isSaving;
@@ -104,7 +93,6 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
             // are read-only here.
             const updated = await api.teams.update(team.id, {
                 name: state.name,
-                logoUrl: state.logoUrl || undefined,
                 bio: state.bio || null,
                 jerseyColorPrimary: state.jerseyColorPrimary,
                 jerseyColorSecondary: state.jerseyColorSecondary,
@@ -135,31 +123,11 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
                 />
             </Field>
 
-            {/* Logo — editable */}
-            <Field
-                label={t("logoUrl")}
-                hint={state.logoUrl && !logoUrlValid ? t("logoUrlInvalid") : t("logoUrlHint")}
-                error={state.logoUrl && !logoUrlValid ? t("logoUrlInvalid") : null}
-            >
-                <input
-                    type="url"
-                    value={state.logoUrl}
-                    onChange={(e) => setState((s) => ({ ...s, logoUrl: e.target.value }))}
-                    placeholder="https://cdn.goalxi.com/your-logo.png"
-                    className={inputClass}
-                />
-                {state.logoUrl && logoUrlValid && (
-                    <div className="mt-2 flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg bg-surface-container border border-outline-variant/20 flex items-center justify-center overflow-hidden">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={state.logoUrl}
-                                alt="logo preview"
-                                className="w-full h-full object-contain"
-                            />
-                        </div>
-                    </div>
-                )}
+            {/* Crest — cropped in the browser, uploaded, then the API writes
+                the resulting URL itself. The URL is deliberately not editable
+                here: the client never chooses where the image lives. */}
+            <Field label={t("crest")} hint={t("crestHint")}>
+                <CrestField team={team} onSaved={onSaved ?? (() => {})} />
             </Field>
 
             {/* Locked identity: nationality / city / founded year.

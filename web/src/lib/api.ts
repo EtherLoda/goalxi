@@ -1248,6 +1248,34 @@ export const api = {
         body: JSON.stringify({ benchConfig }),
       });
     },
+    /**
+     * Upload a crest for the caller's own team.
+     *
+     * Deliberately not routed through `request()`: that helper always sets
+     * `Content-Type: application/json`, which would drop the multipart
+     * boundary and make the server see a malformed body. The API answers with
+     * the updated team, including the `logoUrl` it just stored.
+     */
+    uploadLogo: async (file: File): Promise<Team> => {
+      const token = getToken();
+      const body = new FormData();
+      body.append('file', file);
+
+      const response = await fetch(`${API_BASE_URL}/teams/me/logo`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        const message =
+          errorData?.message || response.statusText || `Error ${response.status}`;
+        throw new Error(Array.isArray(message) ? message.join(', ') : message);
+      }
+
+      return (await response.json()) as Team;
+    },
   },
 
   fans: {
