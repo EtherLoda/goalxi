@@ -17,6 +17,7 @@ import { formatSpecialtyBonus } from '@/lib/specialty-bonus';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import { resolveMarkerMinute } from './match-timeline';
 import { injurySeverityOf } from '@/lib/injury';
+import { commentaryTooltipKeys } from '@/lib/commentary-tooltip';
 import {
   eventIcon,
   YellowCardIcon,
@@ -34,6 +35,12 @@ export type EventEntry = {
    * would collide on double bookings and two goals in the same minute.
    */
   eventId: string | null;
+  /**
+   * i18n keys (relative to the `commentary` namespace) for the icon hover
+   * label: lane, shot type, outcome — the same three facts the commentary
+   * feed reports, so both panels answer the glyph the same way.
+   */
+  tooltipKeys: string[];
   /**
    * The player the row is about — scorer, booked player, the man coming on,
    * the injured player. Drives the rail's player card on click; null when
@@ -264,6 +271,7 @@ export function extractKeyEvents(
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
+        tooltipKeys: commentaryTooltipKeys(ev),
         playerId: ev.playerId ?? null,
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
@@ -310,6 +318,7 @@ export function extractKeyEvents(
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
+        tooltipKeys: commentaryTooltipKeys(ev),
         playerId: ev.playerId ?? null,
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
@@ -331,6 +340,7 @@ export function extractKeyEvents(
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
+        tooltipKeys: commentaryTooltipKeys(ev),
         playerId: ev.playerId ?? null,
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
@@ -365,6 +375,7 @@ export function extractKeyEvents(
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
+        tooltipKeys: commentaryTooltipKeys(ev),
         playerId: ev.playerId ?? null,
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
@@ -391,6 +402,7 @@ export function extractKeyEvents(
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
+        tooltipKeys: commentaryTooltipKeys(ev),
         playerId: ev.playerId ?? null,
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,

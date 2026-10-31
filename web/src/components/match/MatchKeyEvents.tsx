@@ -37,7 +37,7 @@ import { formatMatchMinute, type InjuryWindow } from './match-timeline';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { usePlayerCardOptional } from './player-card-context';
-import { eventCodeOf } from '@/lib/event-code';
+import { useTranslations } from 'next-intl';
 
 interface MatchKeyEventsProps {
   events: MatchEvent[];
@@ -222,6 +222,13 @@ function KeyEventRow({
   const isCurrent = currentMinute != null && entry.minute === currentMinute;
   const stripe = entry.side === 'home' ? HOME_STRIPE : AWAY_STRIPE;
   const playerCard = usePlayerCardOptional();
+  const t = useTranslations('commentary');
+  // Same three facts the commentary feed reports on hover, so a glyph means
+  // the same thing in both panels.
+  const tooltipLabel = entry.tooltipKeys
+    .map((key) => t(key))
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <li>
@@ -254,18 +261,7 @@ function KeyEventRow({
         style={{ backgroundColor: stripe }}
       />
 
-      <Tooltip
-        side="top"
-        align="end"
-        label={
-          <span className="flex flex-col gap-0.5">
-            <span>{entry.label}</span>
-            <span className="font-mono text-[10px] tracking-wider text-on-surface/50">
-              {eventCodeOf(entry).code}
-            </span>
-          </span>
-        }
-      >
+      <Tooltip side="top" align="end" portal label={tooltipLabel}>
         <span className="inline-flex shrink-0">
           <entry.icon size={14} />
         </span>

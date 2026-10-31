@@ -43,6 +43,11 @@ const config: Config = {
   // Path alias mirror of tsconfig
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
+    // `next-intl` is ESM-only, so ts-jest cannot load it. Components that
+    // only call `useTranslations` inside their render body still get pulled
+    // in by the pure helpers under test, so stub the package. Specs never
+    // render, so an identity lookup is all they need.
+    '^next-intl$': '<rootDir>/__mocks__/next-intl.ts',
   },
   testTimeout: 10000,
 };

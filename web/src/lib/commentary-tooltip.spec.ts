@@ -49,6 +49,17 @@ describe('commentaryTooltipKeys', () => {
     ).toEqual(['label.penalty', 'outcome.miss']);
   });
 
+  it('names an interception as a turnover, not a shot off target', () => {
+    // Turnovers carry a lane for the duel that ended the move, but nothing
+    // was struck at goal — the row is a tackle, not a miss.
+    expect(
+      commentaryTooltipKeys({
+        typeName: 'turnover',
+        data: { lane: 'center', via: 'intercept', playerName: 'Kang Gue-sung' },
+      }),
+    ).toEqual(['label.turnover']);
+  });
+
   it('falls back to the event label for cards and substitutions', () => {
     expect(commentaryTooltipKeys({ typeName: 'yellow_card' })).toEqual(['label.yellow_card']);
     expect(commentaryTooltipKeys({ typeName: 'substitution' })).toEqual([

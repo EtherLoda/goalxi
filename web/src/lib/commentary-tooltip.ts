@@ -61,6 +61,11 @@ const SET_PIECE_LABELS: Record<string, string> = {
   penalty: 'penalty',
 };
 
+/** Types that describe a strike on goal. `TURNOVER`, `CORNER` and friends
+ *  carry a `lane` too, so the type is the only reliable "this was a shot"
+ *  signal when the payload has no `shot` object. */
+const SHOT_TYPES = /^(GOAL|SAVE|MISS|SHOT|PENALTY_GOAL|PENALTY_MISS|OWN_GOAL)/;
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
 }
@@ -97,8 +102,14 @@ export function commentaryTooltipKeys(event: CommentaryTooltipEvent): string[] {
   const result = readString(data.result)?.toLowerCase() ?? null;
 
   const scored = type.includes('GOAL') || result === 'goal';
-  const missed = /MISS|OFF_TARGET|TURNOVER|BLOCK/.test(type) || result === 'miss';
-  const outcome = scored ? 'goal' : /SAVE/.test(type) || result === 'save' ? 'save' : missed ? 'miss' : null;
+  // A lane alone does not make a shot: turnovers carry the lane of the duel
+  // that ended the move, and reading them as "centre · off target" labels an
+  // interception as a miss. Only a real shot object, or a shot-family event,
+  // qualifies.
+  const hasShot = Boolean(shot) || SHOT_TYPES.test(type);
+  const missed = hasShot && (/MISS|OFF_TARGET/.test(type) || result === 'miss');
+  const outcome =
+    scored ? 'goal' : /SAVE/.test(type) || result === 'save' ? 'save' : missed ? 'miss' : null;
 
   const keys: string[] = [];
 
@@ -112,11 +123,11 @@ export function commentaryTooltipKeys(event: CommentaryTooltipEvent): string[] {
     return keys;
   }
 
-  if (lane || shotType || outcome) {
+  if (hasShot) {
     if (lane) keys.push(`lane.${lane}`);
     if (shotType) keys.push(`shotType.${shotType}`);
     if (outcome) keys.push(`outcome.${outcome}`);
-    return keys;
+    if (keys.length) return keys;
   }
 
   const label = bareType(type);
