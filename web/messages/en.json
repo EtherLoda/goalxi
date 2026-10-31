@@ -534,7 +534,8 @@
         "INJURY": "Injury"
       }
     },
-    "showAllBeyondMonth": "{count} more · show all"
+    "showAllBeyondMonth": "{count} more · show all",
+    "archiveCta": "Results archive"
   },
   "squad": {
     "squad": "Squad",

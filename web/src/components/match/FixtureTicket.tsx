@@ -4,14 +4,13 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { clsx } from 'clsx';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { Match, Team } from '@/lib/api';
+import type { Match } from '@/lib/api';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
 import MatchTypeBadge from '@/components/match/MatchTypeBadge';
 
 interface FixtureTicketProps {
   match: Match;
   isHome: boolean;
-  currentTeam: Team | null | undefined;
   locale: string;
   /** Live `now` so the embedded TacticsEntryButton can re-render its lock countdown. */
   now: number;
@@ -24,7 +23,6 @@ interface FixtureTicketProps {
 export function FixtureTicket({
   match,
   isHome,
-  currentTeam,
   locale,
   now,
 }: FixtureTicketProps) {
@@ -33,7 +31,6 @@ export function FixtureTicket({
   const format = useFormatter();
   const date = new Date(match.scheduledAt);
   const opponentName = isHome ? match.awayTeam?.name : match.homeTeam?.name;
-  const teamColor = currentTeam?.jerseyColorPrimary || '#00E479';
 
   // Locale-aware so a Chinese UI doesn't print "SAT / OCT / 02:00 PM".
   const monthLabel = format.dateTime(date, { month: 'short' }).toUpperCase();
@@ -50,13 +47,16 @@ export function FixtureTicket({
         'transition-all duration-base',
       )}
     >
-      {/* Jersey-color vertical stripe (uses team primary) */}
+      {/* Left edge: home matches glow green, away matches glow in the warm
+          secondary. It used to take the jersey colour, which is a constant for
+          every row of one club and told the reader nothing. */}
       <div
-        className="w-1.5 shrink-0"
-        style={{
-          background: `linear-gradient(180deg, ${teamColor}, ${teamColor}55)`,
-          boxShadow: `0 0 18px ${teamColor}55`,
-        }}
+        className={clsx(
+          'w-1.5 shrink-0',
+          isHome
+            ? 'bg-gradient-to-b from-primary to-primary/20 shadow-[0_0_18px_rgba(0,228,121,0.35)]'
+            : 'bg-gradient-to-b from-secondary to-secondary/20 shadow-[0_0_18px_rgba(255,219,157,0.3)]',
+        )}
         aria-hidden
       />
 
@@ -66,8 +66,12 @@ export function FixtureTicket({
           {monthLabel}
         </span>
         <span
-          className="font-headline text-2xl font-black text-on-surface leading-none mt-0.5"
-          style={{ textShadow: `0 0 12px ${teamColor}66` }}
+          className={clsx(
+            'font-headline text-2xl font-black text-on-surface leading-none mt-0.5',
+            isHome
+              ? '[text-shadow:0_0_12px_rgba(0,228,121,0.4)]'
+              : '[text-shadow:0_0_12px_rgba(255,219,157,0.35)]',
+          )}
         >
           {date.getDate()}
         </span>
@@ -96,7 +100,7 @@ export function FixtureTicket({
               'px-1.5 py-0.5 rounded font-black whitespace-nowrap shrink-0 border',
               isHome
                 ? 'bg-primary/10 text-primary border-primary/25'
-                : 'bg-white/5 text-on-surface-variant border-white/10',
+                : 'bg-secondary/10 text-secondary border-secondary/25',
             )}
           >
             {isHome ? t('home') : t('away')}

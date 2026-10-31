@@ -4,7 +4,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { clsx } from 'clsx';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { Match, Team } from '@/lib/api';
+import type { Match } from '@/lib/api';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
 
 interface MatchdayHeroProps {
@@ -14,7 +14,6 @@ interface MatchdayHeroProps {
   completedToday?: Match | null;
   /** Fallback: the next fixture on the calendar. */
   nextMatch?: Match | null;
-  currentTeam: Team | null | undefined;
   leagueName: string;
   locale: string;
   /** Live `now` forwarded to TacticsEntryButton's lock countdown. */
@@ -37,7 +36,6 @@ export function MatchdayHero({
   liveMatch,
   completedToday,
   nextMatch,
-  currentTeam,
   leagueName,
   locale,
   now,
@@ -59,7 +57,6 @@ export function MatchdayHero({
   // minute's clothes. The list now says how far the match actually is; when
   // it can't (an old API), show the badge without a number rather than a lie.
   const liveMinute = currentMinute ?? pick.currentMinute ?? null;
-  const teamColor = currentTeam?.jerseyColorPrimary || '#00E479';
 
   const homeName = pick.homeTeam?.name || 'Home';
   const awayName = pick.awayTeam?.name || 'Away';
@@ -105,15 +102,16 @@ export function MatchdayHero({
         <div className="absolute right-0 top-1/2 -translate-y-1/2 h-[55%] w-[14%] border border-primary/10 border-r-0" />
       </div>
 
-      {/* Corner gradient glow in the team's jersey color */}
+      {/* Corner glows: one per side. Home is primary green, away is the warm
+          secondary — the same pairing the score hero and the key-events rail
+          use. Jersey colour is deliberately ignored so a row never turns red
+          just because the opponent wears red. */}
       <div
-        className="absolute -top-24 -left-24 w-72 h-72 rounded-full opacity-25 blur-3xl pointer-events-none"
-        style={{ background: teamColor }}
+        className="absolute -top-24 -left-24 w-72 h-72 rounded-full opacity-25 blur-3xl pointer-events-none bg-primary"
         aria-hidden
       />
       <div
-        className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full opacity-20 blur-3xl pointer-events-none"
-        style={{ background: teamColor }}
+        className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full opacity-20 blur-3xl pointer-events-none bg-secondary"
         aria-hidden
       />
 
@@ -174,18 +172,8 @@ export function MatchdayHero({
               <div className="font-headline text-2xl md:text-3xl lg:text-4xl font-black text-on-surface tracking-tight truncate w-full">
                 {homeName}
               </div>
-              <div
-                className="w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center border-2 mt-1"
-                style={{
-                  backgroundColor: `${teamColor}22`,
-                  borderColor: teamColor,
-                  boxShadow: `0 0 18px ${teamColor}55`,
-                }}
-              >
-                <span
-                  className="font-headline font-black text-sm md:text-base"
-                  style={{ color: teamColor }}
-                >
+              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center border-2 mt-1 bg-primary/10 border-primary/40 shadow-[0_0_18px_rgba(0,228,121,0.3)]">
+                <span className="font-headline font-black text-sm md:text-base text-primary">
                   {homeInitials}
                 </span>
               </div>
@@ -237,8 +225,8 @@ export function MatchdayHero({
               <div className="font-headline text-2xl md:text-3xl lg:text-4xl font-black text-on-surface tracking-tight truncate w-full">
                 {awayName}
               </div>
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-error/10 border-2 border-error/30 flex items-center justify-center mt-1 shadow-[0_0_18px_rgba(255,180,171,0.25)]">
-                <span className="font-headline font-black text-sm md:text-base text-error">
+              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-secondary/10 border-2 border-secondary/40 flex items-center justify-center mt-1 shadow-[0_0_18px_rgba(255,219,157,0.25)]">
+                <span className="font-headline font-black text-sm md:text-base text-secondary">
                   {awayInitials}
                 </span>
               </div>

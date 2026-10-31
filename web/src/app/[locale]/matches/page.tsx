@@ -248,9 +248,9 @@ function MatchesPageContent() {
             href={`/${locale}/matches/archive`}
             className="group inline-flex items-center gap-2 h-10 px-4 rounded-full glass-panel hover:border-white/20 hover:shadow-[0_0_18px_rgba(0,228,121,0.15)] transition-all"
           >
-            <AppIcon name="inventory_2" className="text-[18px] text-primary" />
+            <AppIcon name="library_books" className="text-[18px] text-primary" />
             <span className="font-headline text-xs font-black uppercase tracking-[0.2em] text-on-surface">
-              {t('archive')}
+              {t('archiveCta')}
             </span>
             <AppIcon name="arrow_forward" className="text-base text-on-surface-variant opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
           </Link>
@@ -311,7 +311,6 @@ function MatchesPageContent() {
           liveMatch={liveMatch}
           completedToday={completedToday}
           nextMatch={nextUpcoming}
-          currentTeam={currentTeam}
           leagueName={leagueName}
           locale={locale}
           now={now}
@@ -323,9 +322,12 @@ function MatchesPageContent() {
         {/* Recent Results List */}
         <div className="lg:col-span-5 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 px-1">
-            <h2 className="font-headline text-xs font-black uppercase tracking-[0.25em] text-primary flex items-center gap-2">
-              <AppIcon name="history" className="text-base" />
+            <h2 className="font-headline text-sm font-bold text-on-surface flex items-center gap-2">
+              <AppIcon name="history" className="text-base text-primary" />
               {t('sections.recentResults')}
+              <span className="font-label text-[10px] font-black tracking-widest text-on-surface-variant/60">
+                {recentRows.length}
+              </span>
             </h2>
             {recentRows.length > 0 && (
               <Link
@@ -382,7 +384,7 @@ function MatchesPageContent() {
                         <span
                           className={clsx(
                             'font-black',
-                            isHomeMatch(match) ? 'text-primary' : 'text-on-surface-variant',
+                            isHomeMatch(match) ? 'text-primary' : 'text-secondary',
                           )}
                         >
                           {isHomeMatch(match) ? 'H' : 'A'}
@@ -418,9 +420,12 @@ function MatchesPageContent() {
         {/* Upcoming Fixtures — stadium "departure board" */}
         <div className="lg:col-span-7 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 px-1">
-            <h2 className="font-headline text-xs font-black uppercase tracking-[0.25em] text-primary flex items-center gap-2">
-              <AppIcon name="event" className="text-base" />
+            <h2 className="font-headline text-sm font-bold text-on-surface flex items-center gap-2">
+              <AppIcon name="event" className="text-base text-primary" />
               {t('sections.upcomingFixtures')}
+              <span className="font-label text-[10px] font-black tracking-widest text-on-surface-variant/60">
+                {upcomingRows.length}
+              </span>
             </h2>
             {allUpcomingRows.length > upcomingRows.length && (
               <button
@@ -506,7 +511,6 @@ function MatchesPageContent() {
                   key={match.id}
                   match={match}
                   isHome={isHomeMatch(match)}
-                  currentTeam={currentTeam}
                   locale={locale}
                   now={now}
                 />

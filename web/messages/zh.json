@@ -534,7 +534,8 @@
         "INJURY": "伤病"
       }
     },
-    "showAllBeyondMonth": "还有 {count} 场 · 全部展开"
+    "showAllBeyondMonth": "还有 {count} 场 · 全部展开",
+    "archiveCta": "赛果归档"
   },
   "squad": {
     "squad": "球队",
