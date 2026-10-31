@@ -26,6 +26,7 @@ const VARIANT_SECTIONS = [
   'goal.corner',
   'goal.free_kick',
   'injury',
+  'injury_minor',
   'interception',
   'offside',
   'red_card',

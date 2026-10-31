@@ -16,12 +16,12 @@ import { resolveSide, type EventSide } from './match-event-side';
 import { formatSpecialtyBonus } from '@/lib/specialty-bonus';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import { resolveMarkerMinute } from './match-timeline';
+import { injurySeverityOf } from '@/lib/injury';
 import {
   eventIcon,
   YellowCardIcon,
   RedCardIcon,
   SubstitutionIcon,
-  InjuryIcon,
   type CommentaryIconProps,
 } from './commentary-icons';
 
@@ -369,12 +369,11 @@ export function extractKeyEvents(
       });
     } else if (category === 'injury') {
       const player = resolveName(ev, 'playerName');
-      // `severity` comes through as a number from the simulator; the
-      // existing InjuryBadge component handles the "minor"/"severe"
-      // bucketing. We just surface a short label here.
-      const severity = ev.data?.severity;
-      const sublabel =
-        severity === 'minor' || severity === 'severe' ? severity : undefined;
+      // The tier lives under `data.injuryData.severity` in the engine's
+      // payload; the old top-level read never matched, so every injury
+      // looked the same. `injurySeverityOf` also folds the retired
+      // minor/moderate vocabulary.
+      const tier = injurySeverityOf(ev.data as Record<string, unknown> | null);
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
@@ -382,14 +381,11 @@ export function extractKeyEvents(
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
         outcomeCode: ev.outcomeCode,
-        // D-style: red rounded box with white cross. Replaces the 🚑
-        // emoji so the row reads as medical attention (the cross
-        // icon is the international medical symbol, not an
-        // ambulance).
-        icon: InjuryIcon,
+        // A knock gets the plaster, a forced exit keeps the red cross.
+        icon: eventIcon('INJURY', ev.data as Record<string, unknown> | null),
         label: player,
         kind: 'injury',
-        sublabel,
+        sublabel: tier === 'mild' ? 'minor' : tier === 'severe' ? 'severe' : undefined,
         side,
       });
     }

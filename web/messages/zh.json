@@ -1333,6 +1333,16 @@
       "tpl_2": "比赛暂时中断，{player} 的伤情看起来有些反复{severity}。",
       "tpl_3": "{player} 捂着腿倒在地上，队医和担架同时入场{severity}。"
     },
+    "injury_minor": {
+      "tpl_0": "{team} 的 {player} 被撞了一下，队医简单处理后就重新站了起来{severity}。",
+      "tpl_1": "{team} 的 {player} 捂着被踢到的小腿活动了两下——没有大碍，可以继续比赛{severity}。",
+      "tpl_2": "一次碰撞让 {player} 短暂倒地，{team} 的队医喷了点药，他便跑回了自己的位置{severity}。",
+      "tpl_3": "{player} 一瘸一拐地走了两步，随后摆手示意自己没事，{team} 的进攻继续{severity}。"
+    },
+    "severitySuffix": {
+      "mild": "（轻伤）",
+      "severe": "（重伤）"
+    },
     "clearance": {
       "tpl_0": "{team} 禁区内大脚解围，化解了险情。",
       "tpl_1": "{team} 后卫抢先一步将球破坏出危险区。",

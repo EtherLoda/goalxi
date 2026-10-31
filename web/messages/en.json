@@ -1333,6 +1333,16 @@
       "tpl_2": "Play is stopped as {player} receives treatment{severity}.",
       "tpl_3": "{player} is down clutching his leg — the physio and the stretcher are on{severity}."
     },
+    "injury_minor": {
+      "tpl_0": "{player} of {team} takes a knock and hobbles — a quick word from the physio and he is back up{severity}.",
+      "tpl_1": "A clash puts {player} on the turf; {team} get the all-clear that he can continue{severity}.",
+      "tpl_2": "Nothing serious for {player} — {team} watch him shake off the knock and return to his position{severity}.",
+      "tpl_3": "{player} limps for a couple of strides, then signals he is fine — {team} keep the move going{severity}."
+    },
+    "severitySuffix": {
+      "mild": " (knock)",
+      "severe": " (injury)"
+    },
     "clearance": {
       "tpl_0": "{team} with a crucial clearance under pressure!",
       "tpl_1": "{team} defender gets there first and boots it to safety!",

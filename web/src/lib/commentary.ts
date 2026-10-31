@@ -7,6 +7,7 @@ import type { MatchEvent } from './api';
 // string (the FE MUST NOT show the raw decimal per D9).
 import { formatSpecialtyBonus } from './specialty-bonus';
 import { getSpecialtyLabel } from './specialties';
+import { injurySeverityOf } from './injury';
 
 type TranslationFunction = (key: string, params?: Record<string, string | number>) => string;
 
@@ -189,11 +190,6 @@ function getLaneText(t: TranslationFunction, lane: string | undefined): string {
 function getShotTypeText(t: TranslationFunction, shotType: string | undefined): string {
   if (!shotType) return '';
   return t(`shotType.${shotType.toLowerCase()}`);
-}
-
-function getSeverityText(severity: string | undefined): string {
-  if (!severity) return '';
-  return ` (${severity})`;
 }
 
 function getReasonText(reason: string | undefined): string {
@@ -886,10 +882,15 @@ export function formatInjuryCommentary(
   const teamName = isHome ? homeTeamName : awayTeamName;
 
   const player = data?.playerName || t('fallback.player');
-  const severity = getSeverityText(data?.severity);
+  // A knock (`mild`) and a forced exit (`severe`) are different moments:
+  // one is patched up on the touchline, the other ends the player's match.
+  // They used to share one section, so every knock read like a send-off.
+  const tier = injurySeverityOf(data);
+  const section = tier === 'mild' ? 'commentary.injury_minor' : 'commentary.injury';
+  const severity = tier ? t(`severitySuffix.${tier}`) : '';
 
   return interpolate(
-    getTemplate(t, 'commentary.injury', templateIdx, { player, severity, team: teamName }),
+    getTemplate(t, section, templateIdx, { player, severity, team: teamName }),
     { player, severity, team: teamName },
   );
 }

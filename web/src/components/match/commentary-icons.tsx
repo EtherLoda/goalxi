@@ -34,6 +34,7 @@
  */
 import React from 'react';
 import { signalGold } from '@/lib/design-tokens';
+import { injurySeverityOf } from '@/lib/injury';
 import { shotIcon, shotMarkerFor } from './ShotIcon';
 
 export interface CommentaryIconProps {
@@ -235,11 +236,40 @@ export const SubstitutionIcon: React.FC<CommentaryIconProps> = ({ size, classNam
   </svg>
 );
 
-// ── Injury: red box + white cross ──────────────────────────────────────
+// ── Injury: red box + white cross (severe — the player comes off) ──────
 export const InjuryIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
   <svg {...base(size)} className={className}>
     <rect x="3" y="3" width="18" height="18" rx="3" fill={RED} stroke={SLATE} strokeWidth="1.5" />
     <path d="M12 7 L12 17 M7 12 L17 12" stroke={WHITE} strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+);
+
+// ── Knock: a plaster across a neutral tile ─────────────────────────────
+// A mild injury never takes the player off — he is patched up and plays
+// on — so it must not borrow the red cross that means "substituted for
+// injury". The tan plaster reads as "treated, still out there".
+export const MinorInjuryIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
+  <svg {...base(size)} className={className}>
+    <rect x="3" y="3" width="18" height="18" rx="3" fill="#1e293b" stroke={SLATE} strokeWidth="1.5" />
+    <g transform="rotate(-38 12 12)">
+      <rect
+        x="2.6"
+        y="8.9"
+        width="18.8"
+        height="6.2"
+        rx="3.1"
+        fill="#e9bb84"
+        stroke={SLATE}
+        strokeWidth="1.3"
+      />
+      <rect x="9.3" y="8.9" width="5.4" height="6.2" fill={WHITE} opacity="0.92" />
+      <path d="M9.3 8.9 L9.3 15.1 M14.7 8.9 L14.7 15.1" stroke={SLATE} strokeWidth="1" opacity="0.4" />
+      <circle cx="10.6" cy="10.7" r="0.55" fill={SLATE} opacity="0.45" />
+      <circle cx="12" cy="12" r="0.55" fill={SLATE} opacity="0.45" />
+      <circle cx="13.4" cy="10.7" r="0.55" fill={SLATE} opacity="0.45" />
+      <circle cx="10.6" cy="13.3" r="0.55" fill={SLATE} opacity="0.45" />
+      <circle cx="13.4" cy="13.3" r="0.55" fill={SLATE} opacity="0.45" />
+    </g>
   </svg>
 );
 
@@ -553,8 +583,7 @@ export const TacticalChangeIcon: React.FC<CommentaryIconProps> = ({ size, classN
 export function eventIcon(
   type: CanonicalType,
   data?: Record<string, unknown> | null,
-): React.FC<CommentaryIconProps> {
-  const t = type.toUpperCase();
+): React.FC<CommentaryIconProps> {  const t = type.toUpperCase();
   // Direction-aware shot outcomes default to centre — the engine
   // doesn't track ball-side yet. When/if it does, the FE picks the
   // explicit L/C/R variant.
@@ -571,7 +600,12 @@ export function eventIcon(
   if (t === 'SUBSTITUTION') return SubstitutionIcon;
   if (t === 'YELLOW_CARD') return YellowCardIcon;
   if (CARD_RED_VARIANTS.has(t)) return RedCardIcon;
-  if (t === 'INJURY') return InjuryIcon;
+  // The engine's injury payload nests the tier under `injuryData`;
+  // older rows carried it at the top level. A `mild` injury is a knock
+  // the player runs off, so it gets the plaster instead of the red cross.
+  if (t === 'INJURY') {
+    return injurySeverityOf(data) === 'mild' ? MinorInjuryIcon : InjuryIcon;
+  }
   if (t === 'CORNER') return CornerIcon;
   if (t === 'OFFSIDE') return OffsideIcon;
   if (t === 'VAR_DECISION' || t === 'VAR') return VarIcon;
