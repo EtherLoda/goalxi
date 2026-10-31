@@ -160,15 +160,16 @@ export function extractTimelineMarkers(
     // at in-game 45'0" — not the engine's legacy 46. See
     // `resolveMarkerMinute` for the full rationale.
     const minute = resolveMarkerMinute(e);
-    // Dedupe on (canonical, in-game minute, team). The
-    // clockSeconds-aware in-game minute means the 1H whistle and
-    // 2H kickoff at clockSeconds=2700 share the same dedupe
-    // bucket IF they have the same canonical type — but they
-    // don't (`half_time` vs `second_half`), so this is
-    // belt-and-braces. The id-based `key` below is the
-    // authoritative dedupe if a future event type is added that
-    // DOES collide at 45'0".
-    const dedupeKey = `${canonical}-${minute}-${e.teamId ?? ''}`;
+    // Dedupe on (canonical, in-game minute, team) — but only for events that
+    // have no id. Two genuine events can share the same minute and team: a
+    // double substitution is always logged at the same clock second, and the
+    // old key collapsed the second one, so the strip showed one marker for a
+    // pair of changes while the highlights rail listed both. Persisted events
+    // carry a unique id, so keying on it keeps the defensive value (a live
+    // frame delivered twice still collapses) without hiding real events.
+    const dedupeKey = e.id
+      ? `id-${e.id}`
+      : `${canonical}-${minute}-${e.teamId ?? ''}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     out.push({

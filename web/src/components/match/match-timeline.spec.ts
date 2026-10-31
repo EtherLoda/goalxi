@@ -136,14 +136,41 @@ describe('extractTimelineMarkers', () => {
     expect(markers[0].playerName).toBeUndefined();
   });
 
-  it('dedupes events that share (type, minute, teamId)', () => {
+  it('dedupes events that share (type, minute, teamId) when neither carries an id', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true }),
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true }),
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'away', isHome: false }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true, id: undefined }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true, id: undefined }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 'away', isHome: false, id: undefined }),
     ];
     const markers = extractTimelineMarkers(events);
     expect(markers).toHaveLength(2);
+  });
+
+  it('keeps both changes of a double substitution in the same minute', () => {
+    // Regression: two subs by one team always share the clock second, so the
+    // old (type, minute, teamId) key collapsed them and the strip showed one
+    // marker while the highlights rail listed two.
+    const events: MatchEvent[] = [
+      mkEvent({
+        type: 'SUBSTITUTION',
+        minute: 65,
+        teamId: 'home',
+        isHome: true,
+        id: 'sub-a',
+        data: { playerInName: 'Javier Perez', playerOutName: 'Lei Peng' },
+      }),
+      mkEvent({
+        type: 'SUBSTITUTION',
+        minute: 65,
+        teamId: 'home',
+        isHome: true,
+        id: 'sub-b',
+        data: { playerInName: 'Tao Chen', playerOutName: 'Gang Wu' },
+      }),
+    ];
+    const markers = extractTimelineMarkers(events);
+    expect(markers).toHaveLength(2);
+    expect(markers.map((m) => m.eventId)).toEqual(['sub-a', 'sub-b']);
   });
 
   it('folds PENALTY_GOAL to GOAL via the canonical-event-type alias map', () => {
