@@ -279,7 +279,8 @@
     "sections": {
       "recentResults": "近期战果",
       "upcomingFixtures": "未来赛程",
-      "matchLog": "比赛记录"
+      "matchLog": "比赛记录",
+      "viewAllResults": "查看全部"
     },
     "hero": {
       "liveLabel": "直播中",

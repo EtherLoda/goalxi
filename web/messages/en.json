@@ -279,7 +279,8 @@
     "sections": {
       "recentResults": "Recent Results",
       "upcomingFixtures": "Upcoming Fixtures",
-      "matchLog": "Match Log"
+      "matchLog": "Match Log",
+      "viewAllResults": "View all"
     },
     "hero": {
       "liveLabel": "Live",

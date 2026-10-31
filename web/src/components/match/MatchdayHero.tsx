@@ -59,7 +59,6 @@ export function MatchdayHero({
   // minute's clothes. The list now says how far the match actually is; when
   // it can't (an old API), show the badge without a number rather than a lie.
   const liveMinute = currentMinute ?? pick.currentMinute ?? null;
-  const isHome = pick.homeTeamId === currentTeam?.id;
   const teamColor = currentTeam?.jerseyColorPrimary || '#00E479';
 
   const homeName = pick.homeTeam?.name || 'Home';
@@ -214,9 +213,6 @@ export function MatchdayHero({
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2">
-                  <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-on-surface-variant">
-                    {timeLabel} · {isHome ? tCommon('home') : tCommon('away')}
-                  </span>
                   <span
                     className="font-headline text-4xl md:text-5xl font-black text-on-surface-variant/40 tracking-tighter"
                     style={{ textShadow: '0 0 14px rgba(255,255,255,0.08)' }}
@@ -225,8 +221,11 @@ export function MatchdayHero({
                   </span>
                 </div>
               )}
+              {/* One caption slot under the score/VS: live state, full time,
+                  or the kick-off time. The kick-off time used to sit above VS
+                  as well, repeating the home/away word a third time. */}
               <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-on-surface-variant/60">
-                {isLive ? t('inProgress') : isResult ? t('fullTime') : t('kickOff')}
+                {isLive ? t('inProgress') : isResult ? t('fullTime') : timeLabel}
               </span>
             </div>
 

@@ -87,9 +87,17 @@ export function FixtureTicket({
             cupRound={match.cupRound ?? null}
             className="mr-0.5"
           />
+          {/* Home/away reads the same way here as in the results rail:
+              primary = you are the host, muted = you are the visitor. It used
+              to borrow the jersey colour, which made every away row red and
+              collided with the loss colour. */}
           <span
-            className="px-1.5 py-0.5 rounded font-black whitespace-nowrap shrink-0"
-            style={{ backgroundColor: `${teamColor}1a`, color: teamColor }}
+            className={clsx(
+              'px-1.5 py-0.5 rounded font-black whitespace-nowrap shrink-0 border',
+              isHome
+                ? 'bg-primary/10 text-primary border-primary/25'
+                : 'bg-white/5 text-on-surface-variant border-white/10',
+            )}
           >
             {isHome ? t('home') : t('away')}
           </span>

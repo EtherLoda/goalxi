@@ -200,6 +200,13 @@ function MatchesPageContent() {
   const completedToday = recentMatches.find((m) => isSameDay(m.scheduledAt, now)) ?? null;
   const nextUpcoming = upcomingMatches[0] || null;
 
+  // The hero already carries one match in full detail, so the lists below
+  // skip it rather than printing the same fixture twice on one screen.
+  const heroMatchId = (liveMatch ?? completedToday ?? nextUpcoming)?.id ?? null;
+  const recentRows = recentMatches.filter((m) => m.id !== heroMatchId);
+  const upcomingRows = filteredUpcoming.filter((m) => m.id !== heroMatchId);
+  const allUpcomingRows = filteredAllUpcoming.filter((m) => m.id !== heroMatchId);
+
   // Recent form chips (last 5 results, oldest → newest)
   const formResults: FormResult[] = recentMatches
     .slice()
@@ -315,19 +322,30 @@ function MatchesPageContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Recent Results List */}
         <div className="lg:col-span-5 flex flex-col gap-3">
-          <h2 className="font-headline text-xs font-black uppercase tracking-[0.25em] text-primary flex items-center gap-2 px-1">
-            <AppIcon name="history" className="text-base" />
-            {t('sections.recentResults')}
-          </h2>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="font-headline text-xs font-black uppercase tracking-[0.25em] text-primary flex items-center gap-2">
+              <AppIcon name="history" className="text-base" />
+              {t('sections.recentResults')}
+            </h2>
+            {recentRows.length > 0 && (
+              <Link
+                href={`/${locale}/matches/archive`}
+                className="flex items-center gap-1 text-[10px] font-label font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-colors"
+              >
+                {t('sections.viewAllResults')}
+                <AppIcon name="chevron_right" className="text-base" />
+              </Link>
+            )}
+          </div>
 
-          {recentMatches.length === 0 ? (
+          {recentRows.length === 0 ? (
             <div className="glass-panel rounded-2xl p-10 text-center">
               <AppIcon name="history" className="text-5xl text-on-surface-variant/30 mb-2 block" />
               <p className="text-on-surface-variant text-sm">{t('empty.noRecent')}</p>
             </div>
           ) : (
             <div className="space-y-2">
-              {recentMatches.map((match) => {
+              {recentRows.map((match) => {
                 const userScore = match.isUserHome ? match.homeScore : match.awayScore;
                 const opponentScore = match.isUserHome ? match.awayScore : match.homeScore;
                 return (
@@ -404,7 +422,7 @@ function MatchesPageContent() {
               <AppIcon name="event" className="text-base" />
               {t('sections.upcomingFixtures')}
             </h2>
-            {filteredAllUpcoming.length > filteredUpcoming.length && (
+            {allUpcomingRows.length > upcomingRows.length && (
               <button
                 onClick={() => setShowAllUpcoming(!showAllUpcoming)}
                 aria-expanded={showAllUpcoming}
@@ -417,7 +435,7 @@ function MatchesPageContent() {
                   </>
                 ) : (
                   <>
-                    {t('showAllBeyondMonth', { count: filteredAllUpcoming.length })}
+                    {t('showAllBeyondMonth', { count: allUpcomingRows.length })}
                     <AppIcon name="expand_more" className="text-base" />
                   </>
                 )}
@@ -448,7 +466,7 @@ function MatchesPageContent() {
             })}
           </div>
 
-          {filteredUpcoming.length === 0 ? (
+          {upcomingRows.length === 0 ? (
             <div className="glass-panel rounded-2xl p-10 text-center">
               <AppIcon name="event_busy" className="text-5xl text-on-surface-variant/30 mb-2 block" />
               {/* Two different truths: the calendar is empty, or this filter
@@ -462,7 +480,7 @@ function MatchesPageContent() {
             </div>
           ) : (
             <div className="space-y-2">
-              {(showAllUpcoming ? filteredAllUpcoming : filteredUpcoming).map((match) => (
+              {(showAllUpcoming ? allUpcomingRows : upcomingRows).map((match) => (
                 <FixtureTicket
                   key={match.id}
                   match={match}
