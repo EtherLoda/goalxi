@@ -477,6 +477,27 @@ function MatchesPageContent() {
                   ? t('empty.noUpcomingForType', { type: t(`filter.${typeFilter}`) })
                   : t('empty.noUpcoming')}
               </p>
+              {/* Give the empty state an exit: a filter that hid every
+                  fixture is one tap from being undone, and an empty calendar
+                  should point at the archive rather than dead-end. */}
+              {typeFilter !== 'all' && allUpcomingMatches.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('all')}
+                  className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-primary/40 bg-primary/10 text-primary font-headline text-xs font-black hover:bg-primary/15 transition-colors"
+                >
+                  {t('empty.showAllTypes')}
+                  <AppIcon name="arrow_forward" className="text-base" />
+                </button>
+              ) : (
+                <Link
+                  href={`/${locale}/matches/archive`}
+                  className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-white/10 bg-white/5 text-on-surface font-headline text-xs font-black hover:border-white/20 transition-colors"
+                >
+                  {t('empty.browseArchive')}
+                  <AppIcon name="arrow_forward" className="text-base" />
+                </Link>
+              )}
             </div>
           ) : (
             <div className="space-y-2">

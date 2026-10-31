@@ -323,7 +323,9 @@
     "empty": {
       "noRecent": "近 30 天内没有已完成的比赛",
       "noUpcoming": "暂无未来赛程",
-      "noUpcomingForType": "本月没有{type}赛程"
+      "noUpcomingForType": "本月没有{type}赛程",
+      "showAllTypes": "查看全部赛事",
+      "browseArchive": "浏览归档赛果"
     },
     "archivePage": {
       "kicker": "历史",

@@ -323,7 +323,9 @@
     "empty": {
       "noRecent": "No completed matches in the last 30 days",
       "noUpcoming": "No upcoming matches scheduled",
-      "noUpcomingForType": "No {type} fixtures this month"
+      "noUpcomingForType": "No {type} fixtures this month",
+      "showAllTypes": "Show all competitions",
+      "browseArchive": "Browse the archive"
     },
     "archivePage": {
       "kicker": "History",
