@@ -1,7 +1,7 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import { useEffect, useMemo, useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -71,14 +71,6 @@ function MatchesPageContent() {
   const [showAllUpcoming, setShowAllUpcoming] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [leagueName, setLeagueName] = useState<string>("");
-  /**
-   * Type filter for the matches list. `null` = show all (default).
-   * `cup` / `league` filter the upcoming and recent rows. The
-   * server already returns all types for the team; this is a
-   * client-side filter so the request is identical regardless of
-   * the active tab (one fetch, two display views).
-   */
-  const [typeFilter, setTypeFilter] = useState<"all" | "league" | "cup">("all");
   // Live `now` so the tactics entry button can re-render the lock countdown
   const [now, setNow] = useState<number>(Date.now());
 
@@ -161,22 +153,6 @@ function MatchesPageContent() {
     fetchMatches();
   }, [currentTeam?.id, currentTeam?.leagueId]);
 
-  /**
-   * Apply the active type filter to the upcoming list. The
-   * "all" tab is a no-op (returns the same array). The "league"
-   * / "cup" tabs hide the other type's rows. The recent-results
-   * rail stays unfiltered (see the comment in the fetch effect).
-   */
-  const filteredUpcoming = useMemo(() => {
-    if (typeFilter === "all") return upcomingMatches;
-    return upcomingMatches.filter((m) => m.type === typeFilter);
-  }, [upcomingMatches, typeFilter]);
-
-  const filteredAllUpcoming = useMemo(() => {
-    if (typeFilter === "all") return allUpcomingMatches;
-    return allUpcomingMatches.filter((m) => m.type === typeFilter);
-  }, [allUpcomingMatches, typeFilter]);
-
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return format.dateTime(date, {
@@ -207,8 +183,8 @@ function MatchesPageContent() {
   // skip it rather than printing the same fixture twice on one screen.
   const heroMatchId = (liveMatch ?? completedToday ?? nextUpcoming)?.id ?? null;
   const recentRows = recentMatches.filter((m) => m.id !== heroMatchId);
-  const upcomingRows = filteredUpcoming.filter((m) => m.id !== heroMatchId);
-  const allUpcomingRows = filteredAllUpcoming.filter((m) => m.id !== heroMatchId);
+  const upcomingRows = upcomingMatches.filter((m) => m.id !== heroMatchId);
+  const allUpcomingRows = allUpcomingMatches.filter((m) => m.id !== heroMatchId);
 
   if (isLoading) {
     return (
@@ -383,62 +359,17 @@ function MatchesPageContent() {
               </button>
             )}
           </div>
-          {/* Type filter tabs. Client-side filter — the API
-              already returns all types; this just narrows the
-              display without an extra round-trip. */}
-          <div className="flex gap-1 px-1">
-            {(["all", "league", "cup"] as const).map((f) => {
-              const active = typeFilter === f;
-              return (
-                <button
-                  key={f}
-                  onClick={() => setTypeFilter(f)}
-                  aria-pressed={active}
-                  className={clsx(
-                    "px-2.5 py-1 rounded-lg font-label text-[10px] font-black uppercase tracking-widest border transition-colors",
-                    active
-                      ? "bg-primary/10 border-primary/40 text-primary"
-                      : "bg-surface-container/30 border-outline-variant/10 text-on-surface-variant hover:text-on-surface hover:border-outline-variant/30",
-                  )}
-                >
-                  {t("filter." + f)}
-                </button>
-              );
-            })}
-          </div>
-
           {upcomingRows.length === 0 ? (
             <div className="glass-panel rounded-2xl p-10 text-center">
               <AppIcon name="event_busy" className="text-5xl text-on-surface-variant/30 mb-2 block" />
-              {/* Two different truths: the calendar is empty, or this filter
-                  hid every fixture that exists. Saying "no fixtures" while the
-                  expand button advertises 24 of them reads as a bug. */}
-              <p className="text-on-surface-variant text-sm">
-                {allUpcomingMatches.length > 0
-                  ? t('empty.noUpcomingForType', { type: t(`filter.${typeFilter}`) })
-                  : t('empty.noUpcoming')}
-              </p>
-              {/* Give the empty state an exit: a filter that hid every
-                  fixture is one tap from being undone, and an empty calendar
-                  should point at the archive rather than dead-end. */}
-              {typeFilter !== 'all' && allUpcomingMatches.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter('all')}
-                  className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-primary/40 bg-primary/10 text-primary font-headline text-xs font-black hover:bg-primary/15 transition-colors"
-                >
-                  {t('empty.showAllTypes')}
-                  <AppIcon name="arrow_forward" className="text-base" />
-                </button>
-              ) : (
-                <Link
-                  href={`/${locale}/matches/archive`}
-                  className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-white/10 bg-white/5 text-on-surface font-headline text-xs font-black hover:border-white/20 transition-colors"
-                >
-                  {t('empty.browseArchive')}
-                  <AppIcon name="arrow_forward" className="text-base" />
-                </Link>
-              )}
+              <p className="text-on-surface-variant text-sm">{t('empty.noUpcoming')}</p>
+              <Link
+                href={`/${locale}/matches/archive`}
+                className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-white/10 bg-white/5 text-on-surface font-headline text-xs font-black hover:border-white/20 transition-colors"
+              >
+                {t('empty.browseArchive')}
+                <AppIcon name="arrow_forward" className="text-base" />
+              </Link>
             </div>
           ) : (
             <div className="space-y-2">

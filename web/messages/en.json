@@ -249,11 +249,6 @@
   "matches": {
     "title": "Matches",
     "archive": "Archive",
-    "filter": {
-      "all": "All",
-      "league": "League",
-      "cup": "Cup"
-    },
     "matchType": {
       "league": "League",
       "cup": "Cup",
@@ -306,15 +301,16 @@
         "right": "Right"
       },
       "possessionShort": "Possession {home}%–{away}%",
-      "onTargetShort": "On target {home}–{away}"
+      "onTargetShort": "On target {home}–{away}",
+      "victory": "Won",
+      "defeat": "Lost",
+      "draw": "Drew"
     },
     "showAll": "All ({count})",
     "showLess": "Show Less",
     "empty": {
       "noRecent": "No completed matches in the last 30 days",
       "noUpcoming": "No upcoming matches scheduled",
-      "noUpcomingForType": "No {type} fixtures in the next fortnight",
-      "showAllTypes": "Show all competitions",
       "browseArchive": "Browse the archive"
     },
     "archivePage": {
