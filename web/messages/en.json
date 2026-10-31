@@ -1202,11 +1202,15 @@
       },
       "corner": {
         "tpl_0": "{player}'s corner swings straight in — the keeper never moved!",
-        "tpl_1": "Straight from the corner flag, {player} finds the net!"
+        "tpl_1": "Straight from the corner flag, {player} finds the net!",
+        "tpl_2": "The corner from {player} bends towards the near post and goes straight in — what a delivery!",
+        "tpl_3": "{player} scores straight from the corner flag, and the keeper has no answer at all!"
       },
       "free_kick": {
         "tpl_0": "{player} bends the free kick over the wall and into the top corner!",
-        "tpl_1": "{player} whips the free kick around the wall and inside the near post!"
+        "tpl_1": "{player} whips the free kick around the wall and inside the near post!",
+        "tpl_2": "{player} clips it over the wall and it dips under the bar — the keeper is beaten.",
+        "tpl_3": "Perfect curve from {player}: off the post and in!"
       }
     },
     "shot_on_target": {
@@ -1216,7 +1220,9 @@
       "tpl_3": "{player} forces the keeper into action with a powerful shot!",
       "long_shot": {
         "tpl_0": "{shooter} lets fly from distance — the keeper tips it over the bar!",
-        "tpl_1": "Watch {shooter} at the top of the D — a dipping, swerving effort, but the keeper reads it and tips it wide!"
+        "tpl_1": "Watch {shooter} at the top of the D — a dipping, swerving effort, but the keeper reads it and tips it wide!",
+        "tpl_2": "{shooter} strikes one out of nowhere and {tackler} tips it over the bar.",
+        "tpl_3": "Fierce effort from {shooter}, heading for the corner — {tackler} palms it away."
       },
       "header": {
         "tpl_0": "{pusher} swings it in from the {lane}, {shooter} meets it with his head — but the keeper tips it over!",
@@ -1240,10 +1246,12 @@
     "shot_off_target": {
       "tpl_0": "So close! {player}'s shot drifts just wide of the post!",
       "tpl_1": "{player} couldn't keep it down — over the bar!",
-      "tpl_2": " agony for {player}! The ball clips the post and goes out!",
+      "tpl_2": "agony for {player}! The ball clips the post and goes out!",
       "long_shot": {
         "tpl_0": "{shooter} tries his luck from 30 yards but drags it just wide!",
-        "tpl_1": "Watch {shooter} let fly from distance — the keeper watches it whistle past the post!"
+        "tpl_1": "Watch {shooter} let fly from distance — the keeper watches it whistle past the post!",
+        "tpl_2": "{shooter} lets fly from thirty yards — it keeps rising and lands in the stands. {tackler} can relax.",
+        "tpl_3": "{shooter} hits it first time from distance and it skids just wide of the post!"
       },
       "header": {
         "tpl_0": "{pusher} whips a cross in, {shooter} rises to meet it but heads over the bar!",
@@ -1262,7 +1270,8 @@
         "tpl_1": "Saved! {shooter} tries to convert the rebound but scoops it over the bar!",
         "tpl_2": "The ball breaks kindly to {shooter} in the six-yard box but he miscues and sends it wide!",
         "tpl_3": "Parried by the keeper, falls to {shooter} — but the angle is tight and he drags the rebound wide. Big let-off."
-      }
+      },
+      "tpl_3": "{player} lets fly from the edge of the box and it clears the bar; he knows he should have done better."
     },
     "save": {
       "tpl_0": "World-class save! The keeper bails out his team!",
@@ -1273,7 +1282,8 @@
     "foul": {
       "tpl_0": "{team} with a heavy challenge — the referee blows his whistle!",
       "tpl_1": "Foul on {team}! {player} is giving away a free kick.",
-      "tpl_2": "{team} caught pushing in the box — {player} the offender."
+      "tpl_2": "{team} caught pushing in the box — {player} the offender.",
+      "tpl_3": "Whistle! {player} of {team} goes through the back of his man and concedes a set piece."
     },
     "turnover": {
       "tpl_0": "{team} win the ball in midfield — possession changes hands.",
@@ -1289,7 +1299,9 @@
     },
     "offside": {
       "tpl_0": "The assistant's flag goes up — {team} caught offside.",
-      "tpl_1": "Clever play by the defense! {team} falls into the offside trap!"
+      "tpl_1": "Clever play by the defense! {team} falls into the offside trap!",
+      "tpl_2": "The flag goes up immediately — a {team} striker moved a beat too early.",
+      "tpl_3": "Good ball through from {team}, but the front man went too soon. Called back."
     },
     "corner": {
       "tpl_0": "{team} earns a corner kick. Let's see what they can create here.",
@@ -1299,29 +1311,39 @@
     },
     "yellow_card": {
       "tpl_0": "Yellow card! The referee shows a warning to {player}{reason}.",
-      "tpl_1": "{player} is booked for a tactical foul{reason}."
+      "tpl_1": "{player} is booked for a tactical foul{reason}.",
+      "tpl_2": "{player} again — this time a shirt pull, and the referee reaches for the card{reason}.",
+      "tpl_3": "{player} stops the counter with a foul and takes the booking{reason}."
     },
     "red_card": {
       "tpl_0": "RED CARD! {player} is sent off! Their team is in trouble now!",
-      "tpl_1": "No hesitation from the referee — straight red for {player}!"
+      "tpl_1": "No hesitation from the referee — straight red for {player}!",
+      "tpl_2": "Straight red for {player} — the referee did not hesitate, and the mood turns ugly.",
+      "tpl_3": "{player} is off! A red card leaves his side a man short for the rest of the match."
     },
     "substitution": {
       "tpl_0": "Substitution: {playerIn} gets ready to come on — {team} looking to freshen things up.",
       "tpl_1": "Change for {team} — {playerIn} is warming up to enter the pitch.",
-      "tpl_2": "The manager is making changes on the touchline."
+      "tpl_2": "The {team} manager is making changes on the touchline.",
+      "tpl_3": "The board goes up — {playerIn} comes on as {team} look for a late spark."
     },
     "injury": {
       "tpl_0": "Concern for {team} as {player} goes down{severity}.",
       "tpl_1": "{player} looks in pain as he stays down{severity}. Medical staff are coming on.",
-      "tpl_2": "Play is stopped as {player} receives treatment{severity}."
+      "tpl_2": "Play is stopped as {player} receives treatment{severity}.",
+      "tpl_3": "{player} is down clutching his leg — the physio and the stretcher are on{severity}."
     },
     "clearance": {
       "tpl_0": "{team} with a crucial clearance under pressure!",
-      "tpl_1": "{team} defender gets there first and boots it to safety!"
+      "tpl_1": "{team} defender gets there first and boots it to safety!",
+      "tpl_2": "{team} clear it properly this time — the ball ends up in the stands and the crowd applauds the let-off.",
+      "tpl_3": "Scramble in the box! {team} hack it clear before anyone can get a shot away."
     },
     "interception": {
       "tpl_0": "{team} reads that beautifully and intercepts the pass!",
-      "tpl_1": "Perfectly timed tackle by {team}! They've won the ball back!"
+      "tpl_1": "Perfectly timed tackle by {team}! They've won the ball back!",
+      "tpl_2": "{team} win it back high up the pitch and immediately look to go forward.",
+      "tpl_3": "Read like a book — {team} step in front of the pass and snuff the move out."
     },
     "penalty": {
       "tpl_0": "PENALTY! The referee points to the spot — what a chance for {team}!",
@@ -1348,7 +1370,9 @@
       "tpl_4": "Full-time! It's all square — {homeTeam} {homeScore}-{awayScore} {awayTeam}. A point apiece."
     },
     "kickoff": {
-      "tpl_0": "And we're off! The referee blows the whistle and we're underway!"
+      "tpl_0": "And we're off! The referee blows the whistle and we're underway!",
+      "tpl_1": "We are under way — both sides looking to make the early running.",
+      "tpl_2": "Kick-off! The stands are loud and the next ninety minutes are live."
     },
     "second_half_start": {
       "tpl_0": "Second half kicks off! Still level at {homeScore}-{awayScore} — the next 45 should be lively.",
@@ -1356,14 +1380,19 @@
       "tpl_2": "Second half underway. {homeTeam} trail {homeScore}-{awayScore} to {awayTeam} — a comeback is needed."
     },
     "extra_time_start": {
-      "tpl_0": "Thirty more minutes to decide this. Extra time begins!"
+      "tpl_0": "Thirty more minutes to decide this. Extra time begins!",
+      "tpl_1": "Still level after ninety — extra time, and the legs are getting heavy.",
+      "tpl_2": "Thirty more minutes to settle it. Both benches are on their feet."
     },
     "penalty_start": {
-      "tpl_0": "It's time for the ultimate test — penalty shootout! Nerves of steel needed now."
+      "tpl_0": "It's time for the ultimate test — penalty shootout! Nerves of steel needed now.",
+      "tpl_1": "A penalty shoot-out: twelve yards between glory and despair.",
+      "tpl_2": "The referee points to the spot — nerves, sweat, and a long walk from the halfway line."
     },
     "forfeit": {
       "tpl_0": "{forfeitingTeam} has forfeited the match. {winner} takes the three points by walkover.",
-      "tpl_1": "Match awarded to {winner}. {forfeitingTeam} failed to show."
+      "tpl_1": "Match awarded to {winner}. {forfeitingTeam} failed to show.",
+      "tpl_2": "{forfeitingTeam} never made it onto the pitch; the points go to {winner}."
     },
     "weather": {
       "sunny": "Perfect football weather! Clear skies and sunshine greet the players today.",
@@ -1391,10 +1420,14 @@
       "keeper": "the keeper"
     },
     "player_introduction": {
-      "tpl_0": "Both teams are out — here are the starting elevens."
+      "tpl_0": "Both teams are out — here are the starting elevens.",
+      "tpl_1": "The teams are on the pitch; the team sheets are in.",
+      "tpl_2": "Both sides line up for kick-off."
     },
     "injury_send_off": {
-      "tpl_0": "No replacement left on the bench — {player} limps off, and they finish the match a man down."
+      "tpl_0": "No replacement left on the bench — {player} limps off, and they finish the match a man down.",
+      "tpl_1": "{player} cannot carry on and there are no substitutions left — his side finish with ten.",
+      "tpl_2": "The physio shakes his head: {player} is done, and his side must see it out a man short."
     },
     "lane": {
       "left": "left wing",
@@ -1441,23 +1474,33 @@
     },
     "corner_saved": {
       "tpl_0": "Corner from {player} — the header is turned away by the keeper.",
-      "tpl_1": "{player} swings it to the far post; the header is pushed wide. Nothing comes of the corner."
+      "tpl_1": "{player} swings it to the far post; the header is pushed wide. Nothing comes of the corner.",
+      "tpl_2": "{player} puts it in a good area, but the keeper comes through the crowd and claims it.",
+      "tpl_3": "Near-post corner from {player}; the flick-on is straight at the keeper."
     },
     "free_kick_direct_saved": {
       "tpl_0": "{player} goes for goal from the free kick — the keeper gets across to push it away.",
-      "tpl_1": "Direct free kick from {player}, heading for the corner — the keeper tips it over."
+      "tpl_1": "Direct free kick from {player}, heading for the corner — the keeper tips it over.",
+      "tpl_2": "{player} takes a breath, goes for it — and the keeper throws himself across to keep it out.",
+      "tpl_3": "{player} keeps the free kick low and hard; the keeper gets down to push it round the post."
     },
     "free_kick_indirect_saved": {
       "tpl_0": "{player} floats the free kick into the box; the header is gathered by the keeper.",
-      "tpl_1": "{player} picks out the far post, but the header is kept out."
+      "tpl_1": "{player} picks out the far post, but the header is kept out.",
+      "tpl_2": "The free kick from {player} goes into the mixer; the poke through the crowd is blocked by the keeper's legs.",
+      "tpl_3": "The free kick from {player} causes chaos — two bites at it, and neither gets through."
     },
     "turnover_counter": {
       "tpl_0": "{tackler} wins it back — {team} break immediately!",
-      "tpl_1": "{tackler} strips the ball in midfield; {team} are straight onto the front foot."
+      "tpl_1": "{tackler} strips the ball in midfield; {team} are straight onto the front foot.",
+      "tpl_2": "{tackler} wins it and {team} break at speed — they are into the final third already.",
+      "tpl_3": "Turnover! {tackler} pokes it away and {team} launch the counter straight down the pitch."
     },
     "turnover_stopped": {
       "tpl_0": "{tackler} stops it — {team} lose the ball and the move dies here.",
-      "tpl_1": "The attack is broken up by {tackler}; {team} have to start again."
+      "tpl_1": "The attack is broken up by {tackler}; {team} have to start again.",
+      "tpl_2": "{tackler} shepherds it away smartly and the {team} attack fizzles out.",
+      "tpl_3": "{tackler} takes it off them; {team} have to drop back and start again."
     }
   },
   "tactics": {

@@ -737,7 +737,7 @@ export function formatFoulCommentary(
   t: TranslationFunction,
 ): string {
   const data = event.data as any;
-  const templateIdx = templateIndexFor(event) % 3;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -758,7 +758,7 @@ export function formatOffsideCommentary(
   awayTeamName: string,
   t: TranslationFunction,
 ): string {
-  const templateIdx = templateIndexFor(event) % 2;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -786,7 +786,7 @@ export function formatCornerCommentary(
   // anything?" and left the reader hanging.
   const player = (data?.playerName as string | undefined) ?? t('fallback.player');
   const section = 'commentary.corner_saved';
-  const templateIdx = templateIndexFor(event) % 2;
+  const templateIdx = templateIndexFor(event) % 4;
 
   return interpolate(
     getTemplate(t, section, templateIdx, {
@@ -811,7 +811,7 @@ export function formatYellowCardCommentary(
   t: TranslationFunction,
 ): string {
   const data = event.data as any;
-  const templateIdx = templateIndexFor(event) % 2;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -831,7 +831,7 @@ export function formatRedCardCommentary(
   t: TranslationFunction,
 ): string {
   const data = event.data as any;
-  const templateIdx = templateIndexFor(event) % 2;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -844,7 +844,7 @@ export function formatRedCardCommentary(
   // copy for that path.
   if (data?.reason === 'injury_no_sub') {
     return interpolate(
-      getTemplate(t, 'commentary.injury_send_off', 0, { player, team: teamName }),
+      getTemplate(t, 'commentary.injury_send_off', templateIndexFor(event) % 3, { player, team: teamName }),
       { player, team: teamName },
     );
   }
@@ -862,7 +862,7 @@ export function formatSubstitutionCommentary(
   t: TranslationFunction,
 ): string {
   const data = event.data as any;
-  const templateIdx = templateIndexFor(event) % 3;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -881,7 +881,7 @@ export function formatInjuryCommentary(
   t: TranslationFunction,
 ): string {
   const data = event.data as any;
-  const templateIdx = templateIndexFor(event) % 3;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -900,7 +900,7 @@ export function formatClearanceCommentary(
   awayTeamName: string,
   t: TranslationFunction,
 ): string {
-  const templateIdx = templateIndexFor(event) % 2;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -916,7 +916,7 @@ export function formatInterceptionCommentary(
   awayTeamName: string,
   t: TranslationFunction,
 ): string {
-  const templateIdx = templateIndexFor(event) % 2;
+  const templateIdx = templateIndexFor(event) % 4;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
@@ -1074,7 +1074,7 @@ export function formatPlayerIntroductionCommentary(
   // locale files can still use them, and so this stays compatible with
   // any locale that has not been updated yet.
   return interpolate(
-    getTemplate(t, 'commentary.player_introduction', 0, { homePlayers, awayPlayers }),
+    getTemplate(t, 'commentary.player_introduction', templateIndexFor(event) % 3, { homePlayers, awayPlayers }),
     { homePlayers, awayPlayers },
   );
 }
@@ -1239,7 +1239,7 @@ export function formatPeriodCommentary(
   // EXTRA_TIME_START, PENALTY_START). The 2H kickoff is handled
   // above under SECOND_HALF_START; this branch is for the ones
   // that have no score yet (or no score dependence).
-  return getTemplate(t, section, 0);
+  return getTemplate(t, section, templateIndexFor(event) % 3);
 }
 
 export function formatForfeitCommentary(
@@ -1249,7 +1249,7 @@ export function formatForfeitCommentary(
   const data = event.data as any;
   const forfeitingTeam = data?.forfeitingTeam ?? '';
   const winner = data?.winner ?? '';
-  const tplIdx = templateIndexFor(event) % 2;
+  const tplIdx = templateIndexFor(event) % 3;
 
   return interpolate(
     getTemplate(t, 'commentary.forfeit', tplIdx, { forfeitingTeam, winner }),
