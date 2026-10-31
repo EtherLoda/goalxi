@@ -18,18 +18,18 @@
  * result with `<entry.IconComponent size={...} />`.
  *
  * D-style additions vs. v1:
- *   - 3 GOAL direction variants (left/center/right) — green ◀▲▶ arrow
- *   - 3 MISS direction variants (left/center/right) — red ◀▲▶ arrow
  *   - 6 WEATHER_* variants (sunny/cloudy/rainy/windy/foggy/snowy)
  *   - TurnoverIcon (U-turn, red↓ + green↑) — was missing in v1
  *   - PlayerIntroIcon, ForfeitIcon, AttendanceIcon (D-style)
  *   - FoulIcon, FreeKickIcon, PenaltyIcon, OffsideIcon, VarIcon (D-style)
  *
- * Backwards-compat aliases:
- *   GoalIcon     = GoalCenterIcon
- *   MissIcon     = MissCenterIcon
+ * Shot outcomes live in `ShotIcon.tsx` (white ball + green halo for a goal,
+ * grey ball + red slash for a miss, plus a scene marker). The old green-arrow
+ * goal/miss glyphs were deleted once the feed moved to that set — a set piece
+ * that ends in a goal now keeps its own guide glyph and only badges the ball.
+ *
+ * Backwards-compat alias:
  *   WeatherIcon  = WeatherSunnyIcon (fallback)
- *   ShotOnTargetIcon — legacy outline ball (kept for SHOT_ON_TARGET)
  *   SaveIcon     — D-style glove
  */
 import React from 'react';
@@ -67,122 +67,6 @@ const YELLOW = signalGold;
 const BLUE = '#60a5fa';
 const GRAY = '#94a3b8';
 const PURPLE = '#a78bfa';
-
-// ── Soccer ball pattern (buckyball: 1 centre pentagon + 5 around) ───────
-// Reused by every goal/miss/shot variant. The 5 outer pentagons are the
-// same triangle path rotated 72° increments around (12, 14).
-const BALL_CENTER_PENTAGON = '12,11 14.5,12.7 13.6,15.7 10.4,15.7 9.5,12.7';
-const BALL_OUTER_TRIANGLE = '12,11 9,7 15,7';
-
-// ── Goal: ball + green ▲ / ◀ / ▶ arrow (3 directions) ──────────────────
-export const GoalCenterIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M12 0 L9 5.2 L15 5.2 Z" fill={GREEN} stroke={SLATE} strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={SLATE} />
-    <g fill={SLATE}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
-
-export const GoalLeftIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M1 3 L5 0.69 L5 5.31 Z" fill={GREEN} stroke={SLATE} strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={SLATE} />
-    <g fill={SLATE}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
-
-export const GoalRightIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M23 3 L19 0.69 L19 5.31 Z" fill={GREEN} stroke={SLATE} strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={SLATE} />
-    <g fill={SLATE}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
-
-// ── Miss: ball (gray pentagons) + red ▲ / ◀ / ▶ ────────────────────────
-export const MissCenterIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M12 0 L9 5.2 L15 5.2 Z" fill={RED} stroke={SLATE} strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={GRAY} />
-    <g fill={GRAY}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
-
-export const MissLeftIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M1 3 L5 0.69 L5 5.31 Z" fill={RED} stroke={SLATE} strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={GRAY} />
-    <g fill={GRAY}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
-
-export const MissRightIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M23 3 L19 0.69 L19 5.31 Z" fill={RED} stroke={SLATE} strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={GRAY} />
-    <g fill={GRAY}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
-
-// ── Shot on target (legacy, no direction): ball + motion lines ──────────
-// Kept for SHOT_ON_TARGET — when the engine records a save-able shot
-// that doesn't end in a goal. The miss/goal split handles the rest.
-export const ShotOnTargetIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
-  <svg {...base(size)} className={className}>
-    <path d="M3 4 L5 1 M8 2 L9 -0.5 M14 2 L13 -0.5" stroke={YELLOW} strokeWidth="1.8" strokeLinecap="round" />
-    <circle cx="12" cy="14" r="8.5" fill={WHITE} stroke={SLATE} strokeWidth="1.5" />
-    <polygon points={BALL_CENTER_PENTAGON} fill={SLATE} />
-    <g fill={SLATE}>
-      <polygon points={BALL_OUTER_TRIANGLE} />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(72 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(144 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(216 12 14)" />
-      <polygon points={BALL_OUTER_TRIANGLE} transform="rotate(288 12 14)" />
-    </g>
-  </svg>
-);
 
 // ── Save: glove (goalkeeper) ────────────────────────────────────────────
 export const SaveIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
@@ -333,32 +217,26 @@ export const PenaltyIcon: React.FC<CommentaryIconProps> = ({ size, className }) 
 
 // ── Set-piece goal badge ────────────────────────────────────────────────
 /**
- * Draw `Icon` with a small ball in the bottom-right corner.
+ * Draw `Icon` with a miniature of the goal glyph in the bottom-right corner.
  *
  * The feed showed a plain football for a corner that was headed in and a
  * yellow flag for a corner that was cleared — same delivery, two different
  * glyphs, so a reader could not tell a set piece had produced the goal.
  * A set piece is identified by how it started, so the guide glyph stays the
- * route (flag / spot / free kick) and the ball only marks the outcome.
+ * route (flag / spot / free kick) and the goal ball (`shotIcon('goal')`, the
+ * same glyph open-play goals draw) only marks the outcome.
  */
 export function withGoalBadge(
   icon: React.FC<CommentaryIconProps>,
 ): React.FC<CommentaryIconProps> {
   const Badged: React.FC<CommentaryIconProps> = ({ size = 18, className, color }) => {
-    const badge = Math.max(10, Math.round(size * 0.46));
+    const badge = Math.max(12, Math.round(size * 0.56));
     return (
       <span className={`relative inline-flex ${className ?? ''}`}>
         {React.createElement(icon, { size, color })}
-        <svg
-          width={badge}
-          height={badge}
-          viewBox="0 0 12 12"
-          aria-hidden
-          className="absolute -right-1 -bottom-0.5"
-        >
-          <circle cx="6" cy="6" r="5" fill={GREEN} stroke={SLATE} strokeWidth="1.6" />
-          <polygon points="6,3.6 7.7,4.8 7.1,6.8 4.9,6.8 4.3,4.8" fill={SLATE} />
-        </svg>
+        <span className="absolute -right-1.5 -bottom-1 inline-flex rounded-full bg-ink-1000 p-[1px]">
+          <MiniGoalIcon size={badge} />
+        </span>
       </span>
     );
   };
@@ -366,6 +244,7 @@ export function withGoalBadge(
   return Badged;
 }
 
+const MiniGoalIcon = shotIcon('goal', 'none');
 const CornerGoalIcon = withGoalBadge(CornerIcon);
 const FreeKickGoalIcon = withGoalBadge(FreeKickIcon);
 const PenaltyGoalBadgeIcon = withGoalBadge(PenaltyIcon);
@@ -563,10 +442,6 @@ export const WeatherSnowyIcon: React.FC<CommentaryIconProps> = ({ size, classNam
 // ── Backwards-compat aliases ──────────────────────────────────────────
 // Legacy callers imported these names; the D-style icon set keeps them
 // pointing at the most common direction (centre).
-/** @deprecated Use GoalCenterIcon directly. */
-export const GoalIcon = GoalCenterIcon;
-/** @deprecated Use MissCenterIcon directly. */
-export const MissIcon = MissCenterIcon;
 /** @deprecated Use WeatherSunnyIcon directly. */
 export const WeatherIcon = WeatherSunnyIcon;
 
