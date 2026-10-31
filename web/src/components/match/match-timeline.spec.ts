@@ -18,6 +18,7 @@ import {
   formatMatchMinute,
   minuteToPercent,
   phaseOfEvent,
+  preMatchRank,
   resolveMarkerMinute,
   resolveWhistleMinutes,
   timelineEnd,
@@ -1627,5 +1628,43 @@ describe('extractTimelineMarkers + formatMatchMinute — clockSeconds resolution
     expect(
       formatMatchMinute(resolveMarkerMinute(injury), windowsWith2H, (injury.data as any).period),
     ).toBe('90+1');
+  });
+});
+
+// ============================================================================
+// preMatchRank — the minute-0 build-up quartet has no DB tiebreak
+// ============================================================================
+
+describe('preMatchRank', () => {
+  const buildUp = (typeName: string, minute = 0) =>
+    mkEvent({ type: typeName, typeName, minute, data: { period: 'first_half' } });
+
+  it('orders the build-up the way a broadcast opens', () => {
+    // The engine pushes intro → weather → attendance → kickoff, but the API
+    // reads rows back on (phase, minute, second) and all four are (0,0,0) —
+    // a tie Postgres may return in any order.
+    const ranked = [
+      buildUp('kickoff'),
+      buildUp('attendance_announcement'),
+      buildUp('weather_announcement'),
+      buildUp('player_introduction'),
+    ]
+      .sort((a, b) => preMatchRank(a) - preMatchRank(b))
+      .map((e) => e.type);
+
+    expect(ranked).toEqual([
+      'player_introduction',
+      'weather_announcement',
+      'attendance_announcement',
+      'kickoff',
+    ]);
+  });
+
+  it('leaves every other minute and type alone', () => {
+    expect(preMatchRank(buildUp('goal', 23))).toBe(0);
+    expect(preMatchRank(buildUp('substitution', 65))).toBe(0);
+    // An unknown minute-0 event keeps rank 0 so it sorts with the intro
+    // instead of being pushed to the end.
+    expect(preMatchRank(buildUp('some_future_type'))).toBe(0);
   });
 });

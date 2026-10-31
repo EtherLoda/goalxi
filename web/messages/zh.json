@@ -1322,10 +1322,10 @@
       "tpl_3": "{player} 的比赛提前结束了——一张红牌让球队在人数上陷入劣势！"
     },
     "substitution": {
-      "tpl_0": "换人调整：{playerIn} 披挂上阵，{team} 试图加强进攻。",
-      "tpl_1": "{team} 做出人员变动，{playerIn} 替补登场。",
-      "tpl_2": "{team} 主教练在场边调兵遣将。",
-      "tpl_3": "换人牌举起：{playerIn} 走到场边，{team} 想在最后阶段再变一变。"
+      "tpl_0": "换人调整：{playerIn} 替下 {playerOut}，{team} 试图加强进攻。",
+      "tpl_1": "{team} 做出人员变动，{playerIn} 换下 {playerOut}。",
+      "tpl_2": "换人牌举起：{playerIn} 上，{playerOut} 下——{team} 调整阵容。",
+      "tpl_3": "{playerIn} 换下 {playerOut}，{team} 想在最后阶段再变一变。"
     },
     "injury": {
       "tpl_0": "突发状况：{team} 的 {player} 似乎受伤了{severity}。",

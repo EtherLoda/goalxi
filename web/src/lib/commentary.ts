@@ -862,11 +862,27 @@ export function formatSubstitutionCommentary(
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
 
-  const playerIn = data?.substitutePlayerName || data?.player?.name || 'Player';
+  // `playerInName` is what both engine sub paths write (`applyInstructions`
+  // spreads the instruction object, the injury branch builds the payload).
+  // The older keys stay as fallbacks for rows already in the database; the
+  // literal 'Player' fallback used to leak into the copy as "Player walks to
+  // the touchline", which told the reader nothing.
+  const playerIn =
+    data?.playerInName ||
+    data?.substitutePlayerName ||
+    data?.player?.name ||
+    t('fallback.player');
+
+  const playerOut =
+    data?.playerOutName || data?.playerOut || t('fallback.player');
 
   return interpolate(
-    getTemplate(t, 'commentary.substitution', templateIdx, { playerIn, team: teamName }),
-    { playerIn, team: teamName },
+    getTemplate(t, 'commentary.substitution', templateIdx, {
+      playerIn,
+      playerOut,
+      team: teamName,
+    }),
+    { playerIn, playerOut, team: teamName },
   );
 }
 

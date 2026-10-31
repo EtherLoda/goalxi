@@ -27,6 +27,7 @@ import {
   derivePeriodForMinute,
   formatMatchMinute,
   phaseOfEvent,
+  preMatchRank,
   useInjuryWindows,
 } from './match-timeline';
 
@@ -142,6 +143,7 @@ export function LiveCommentary({
         return (
           phaseA - phaseB ||
           a.minute - b.minute ||
+          preMatchRank(a) - preMatchRank(b) ||
           (a.second ?? 0) - (b.second ?? 0)
         );
       }),

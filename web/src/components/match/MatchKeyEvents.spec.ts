@@ -372,6 +372,31 @@ describe('MatchKeyEvents · two-axis event classification (RFC 0002)', () => {
     expect(result[0].sublabel).toBe('↔ 李雷');
   });
 
+  it('reads the sub names the engine actually writes', () => {
+    // Both engine sub paths set playerInName / playerOutName
+    // (applyInstructions spreads the instruction object; the injury branch
+    // builds the payload by hand). Reading only the retired
+    // substitutePlayerName / playerOut keys printed "Xiao Ming ↔ ?".
+    const result = extractKeyEvents(
+      [
+        ev({
+          eventClassId: 8,
+          outcomeId: 14,
+          outcomeCode: 'TACTICAL',
+          typeName: 'substitution',
+          minute: 65,
+          teamId: home,
+          data: { playerInName: '韩梅梅', playerOutName: '李雷', reason: 'tactical' },
+        }),
+      ],
+      roster,
+      home,
+      away,
+    );
+    expect(result[0].label).toBe('韩梅梅');
+    expect(result[0].note).toBe('↔ 李雷');
+  });
+
   it('classifies INJURY tuple (class=9) as an injury entry', () => {
     const result = extractKeyEvents(
       [

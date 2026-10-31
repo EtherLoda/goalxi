@@ -1053,3 +1053,27 @@ export function phaseOfEvent(event: MatchEvent, events: MatchEvent[]): number {
   if (event.minute > halfTimeMinute) return 1;
   return 0;
 }
+
+/**
+ * Canonical order for the minute-0 build-up events.
+ *
+ * The engine pushes them as intro → weather → attendance → kickoff, but the
+ * API reads rows back with `order: { phase, minute, second }` and all four
+ * share (phase 0, minute 0, second 0). That is a four-way tie Postgres may
+ * return in any order — the feed could open with "and we're off!" printed
+ * above the team sheets. Rank them explicitly rather than trust row order.
+ *
+ * Anything that is not one of the four build-up events keeps rank 0, so this
+ * is a no-op for every other minute.
+ */
+const PRE_MATCH_RANK: Record<string, number> = {
+  PLAYER_INTRODUCTION: 0,
+  WEATHER_ANNOUNCEMENT: 1,
+  ATTENDANCE_ANNOUNCEMENT: 2,
+  KICKOFF: 3,
+};
+
+export function preMatchRank(event: MatchEvent): number {
+  if (event.minute !== 0) return 0;
+  return PRE_MATCH_RANK[canonicalEventType(event.typeName ?? event.type)] ?? 0;
+}

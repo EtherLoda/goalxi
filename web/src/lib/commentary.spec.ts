@@ -1688,6 +1688,51 @@ describe('set-piece and turnover outcome copy', () => {
   });
 });
 
+describe('substitution copy names both players', () => {
+  /** Echoes the interpolation params so the assertion can read them back. */
+  function paramsT() {
+    const seen: string[] = [];
+    const t = ((key: string, params?: Record<string, unknown>) => {
+      seen.push(key);
+      if (!params) return key;
+      return Object.keys(params)
+        .map((name) => `${name}=${String(params[name])}`)
+        .join('|');
+    }) as never;
+    return { t, seen };
+  }
+
+  it('reads playerInName / playerOutName from the engine payload', () => {
+    const { t, seen } = paramsT();
+    const text = formatEventCommentary(
+      baseEvent({
+        type: 'substitution',
+        typeName: 'substitution',
+        minute: 65,
+        isHome: true,
+        data: { playerInName: 'Tao Chen', playerOutName: 'Javier Perez' },
+      }),
+      'Home',
+      'Away',
+      t,
+    );
+    expect(seen.some((k) => k.startsWith('substitution.tpl_'))).toBe(true);
+    expect(text).toContain('playerIn=Tao Chen');
+    expect(text).toContain('playerOut=Javier Perez');
+  });
+
+  it('falls back to the locale word, never the literal "Player"', () => {
+    const { t } = paramsT();
+    const text = formatEventCommentary(
+      baseEvent({ type: 'substitution', typeName: 'substitution', minute: 65, data: {} }),
+      'Home',
+      'Away',
+      t,
+    );
+    expect(text).not.toContain("playerIn=Player");
+  });
+});
+
 describe('turnover side resolution', () => {
   function keysT() {
     const seen: string[] = [];

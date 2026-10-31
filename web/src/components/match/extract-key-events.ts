@@ -195,10 +195,16 @@ export function extractKeyEvents(
   // because `Number.prototype.slice` doesn't exist.
   const resolveName = (
     ev: MatchEvent,
-    dataNameKey: 'playerName' | 'substitutePlayerName' | 'playerIn',
+    dataNameKeys: string | readonly string[],
   ): string => {
-    const fromData = ev.data?.[dataNameKey] as string | undefined;
-    if (fromData) return fromData;
+    // Keys are tried in order. Callers pass the engine's current key first and
+    // the retired ones behind it, so rows written before a payload rename still
+    // render instead of falling through to "?".
+    const keys = typeof dataNameKeys === 'string' ? [dataNameKeys] : dataNameKeys;
+    for (const key of keys) {
+      const fromData = ev.data?.[key] as string | undefined;
+      if (fromData) return fromData;
+    }
     const fromRoster = ev.playerId != null ? rosterById.get(String(ev.playerId))?.name : undefined;
     return fromRoster ?? '?';
   };
@@ -346,8 +352,16 @@ export function extractKeyEvents(
         side,
       });
     } else if (category === 'substitution') {
-      const playerIn = resolveName(ev, 'substitutePlayerName');
-      const playerOut = ev.data?.playerOut ?? '?';
+      // The engine writes `playerInName` / `playerOutName` on both sub paths
+      // (a manager-queued swap spreads the instruction object, an injury sub
+      // builds the payload by hand). `substitutePlayerName` / `playerOut`
+      // are older keys that no producer emits any more, so reading only them
+      // left every row as "Xiao Ming ↔ ?".
+      const playerIn = resolveName(ev, ['playerInName', 'substitutePlayerName', 'playerIn']);
+      const playerOut =
+        (ev.data?.playerOutName as string | undefined) ??
+        (ev.data?.playerOut as string | undefined) ??
+        '?';
       entries.push({
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,

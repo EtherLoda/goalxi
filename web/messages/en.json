@@ -1322,10 +1322,10 @@
       "tpl_3": "{player} is off! A red card leaves his side a man short for the rest of the match."
     },
     "substitution": {
-      "tpl_0": "Substitution: {playerIn} gets ready to come on — {team} looking to freshen things up.",
-      "tpl_1": "Change for {team} — {playerIn} is warming up to enter the pitch.",
-      "tpl_2": "The {team} manager is making changes on the touchline.",
-      "tpl_3": "The board goes up — {playerIn} comes on as {team} look for a late spark."
+      "tpl_0": "Substitution: {playerIn} replaces {playerOut} — {team} looking to freshen things up.",
+      "tpl_1": "Change for {team} — {playerIn} comes on for {playerOut}.",
+      "tpl_2": "The board goes up: {playerIn} on, {playerOut} off for {team}.",
+      "tpl_3": "{playerIn} replaces {playerOut} as {team} look for a late spark."
     },
     "injury": {
       "tpl_0": "Concern for {team} as {player} goes down{severity}.",
