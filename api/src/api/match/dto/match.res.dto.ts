@@ -83,4 +83,14 @@ export class MatchResDto {
   stadiumId?: string | null;
   /** Gate receipts credited to the home team at settlement. */
   ticketRevenue?: number | null;
+
+  /**
+   * Live clock, in in-game minutes. Only set while the match is
+   * IN_PROGRESS — the list served the final score of a running match
+   * (the row is written when the sim finishes, hours before the reveal
+   * timeline ends), so the dashboard card both leaked the result and had
+   * no clock. For a live row `homeScore`/`awayScore` are re-derived from
+   * revealed goals for the same reason.
+   */
+  currentMinute?: number | null;
 }

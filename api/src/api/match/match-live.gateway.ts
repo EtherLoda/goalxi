@@ -121,6 +121,13 @@ interface MatchStatePayload {
   currentMinute: number;
   status: string;
   scheduledAt: string;
+  /**
+   * Timing anchors the client needs to run the same clock formula locally
+   * (`web/src/lib/live-clock.ts`) so the minute advances between reveals.
+   */
+  firstHalfInjuryTime?: number | null;
+  secondHalfInjuryTime?: number | null;
+  hasExtraTime?: boolean | null;
   isComplete: boolean;
 }
 
@@ -528,6 +535,12 @@ export class MatchLiveGateway
       currentMinute,
       status: match.status,
       scheduledAt: match.scheduledAt.toISOString(),
+      // The FE mirrors `computeCurrentInGameMinute` locally so its clock keeps
+      // ticking between revelations; that needs the same anchors the server
+      // formula reads.
+      firstHalfInjuryTime: match.firstHalfInjuryTime ?? null,
+      secondHalfInjuryTime: match.secondHalfInjuryTime ?? null,
+      hasExtraTime: match.hasExtraTime ?? false,
       isComplete: match.status === MatchStatus.COMPLETED,
     };
   }

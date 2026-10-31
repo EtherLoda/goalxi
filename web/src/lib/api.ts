@@ -678,6 +678,13 @@ interface Match {
   scheduledAt: string;
   round?: number;
   /**
+   * Live clock for an `in_progress` match, in in-game minutes. The list
+   * endpoint computes it from the wall-clock anchors, so the dashboard card
+   * can print a real minute instead of falling back to the round number.
+   * Absent for scheduled/completed rows.
+   */
+  currentMinute?: number | null;
+  /**
    * League display name, returned by `GET /matches/:id` (null for cup ties
    * and for matches whose league row was deleted). Used by the match info
    * card so a league fixture doesn't fall back to the generic "League" label.

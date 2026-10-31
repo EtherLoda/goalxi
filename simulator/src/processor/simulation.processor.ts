@@ -1194,14 +1194,15 @@ export class SimulationProcessor extends WorkerHost {
               isHome: e.teamName ? e.teamName === match.homeTeam.name : null,
               data: { ...e.data, playerName, assistName },
               eventScheduledTime: e.eventScheduledTime,
-              // [RFC 0001] Per RFC §4.3 fog is a column on MatchEventEntity
-              // used by the live-match subscription to decide what to
-              // stream to each viewer. Both senior and youth matches
-              // start with isRevealed = true; the GET endpoints fog
-              // individual rows for unauthorized viewers. The player
-              // skill fog (PlayerEntity.revealedSkills) is a separate
-              // concern handled at the API/DTO layer.
-              isRevealed: true,
+              // Every row starts fogged. The API's `MatchLiveScheduler`
+              // flips `is_revealed` when `eventScheduledTime` passes, which
+              // is what makes the live page tick: the gateway streams only
+              // revealed rows and counts the live score off revealed goals.
+              // Inserting them revealed (the previous behaviour) published
+              // the whole match at kickoff — final score included.
+              // Completed matches ignore the flag entirely (`getMatchEvents`
+              // returns every row once `status === COMPLETED`).
+              isRevealed: false,
               // RFC 0002 — Two-Axis Event Coding. The lookup is O(1)
               // via `getEventTwoAxis` (TS map mirror of the SQL
               // backfill function — kept in sync by unit spec).
@@ -1850,7 +1851,9 @@ export class SimulationProcessor extends WorkerHost {
             isHome: null,
             data: e.data ?? {},
             eventScheduledTime: e.eventScheduledTime,
-            isRevealed: true,
+            // Fogged at insert for the same reason as the main path: the
+            // API's reveal scheduler publishes it when its time comes.
+            isRevealed: false,
             // RFC 0002 Phase 3 — same as the main bulk-insert
             // path. The legacy `type` int is gone; `typeName`
             // stays as the wire format.

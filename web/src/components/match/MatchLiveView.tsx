@@ -37,6 +37,7 @@ import { extractSidebarData } from './match-sidebar-data';
 import { extractSnapshots, resolveAutoSnapIndex } from './snapshot-stats';
 import { playerIdsToHighlight } from './involved-players';
 import { LIVE_TYPING_WINDOW_MS, newestTypedEventId } from './live-typing';
+import { computeCurrentInGameMinute } from '@/lib/live-clock';
 
 const MATCH_END_REDIRECT_DELAY_MS = 2500;
 
@@ -155,8 +156,33 @@ export function MatchLiveView({
 
   const homeTeamName = matchState?.homeTeam.name || 'Home';
   const awayTeamName = matchState?.awayTeam.name || 'Away';
-  const currentMinute = matchState?.currentMinute || 0;
   const isConnected = connectionStatus === 'connected';
+
+  // The server only broadcasts on revelation, so `currentMinute` would freeze
+  // between events (the user saw "29'" while the match was at 32'). Recompute
+  // it locally every second from the same wall-clock anchors instead, and
+  // never let it fall behind the last authoritative value.
+  const [wallClock, setWallClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!matchState || matchState.isComplete) return;
+    const timer = setInterval(() => setWallClock(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, [matchState?.isComplete, matchState?.matchId, matchState]);
+
+  const tickedMinute = matchState
+    ? computeCurrentInGameMinute(
+        {
+          scheduledAt: matchState.scheduledAt,
+          firstHalfInjuryTime: matchState.firstHalfInjuryTime,
+          secondHalfInjuryTime: matchState.secondHalfInjuryTime,
+          hasExtraTime: matchState.hasExtraTime,
+        },
+        wallClock,
+      )
+    : 0;
+  const currentMinute = matchState
+    ? Math.max(matchState.currentMinute, tickedMinute)
+    : 0;
 
   // Map WS events → API format and filter to visible minute window.
   // Before `matchState` arrives (WS not yet round-tripped) currentMinute

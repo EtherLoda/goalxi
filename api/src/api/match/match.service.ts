@@ -38,6 +38,7 @@ import { MatchResDto } from './dto/match.res.dto';
 import { SubmitTacticsReqDto } from './dto/submit-tactics.req.dto';
 import { TacticsResDto } from './dto/tactics.res.dto';
 import { UpdateMatchReqDto } from './dto/update-match.req.dto';
+import { computeCurrentInGameMinute } from './match-current-minute';
 import { LineupValidator } from './validators/lineup.validator';
 
 @Injectable()
@@ -156,6 +157,12 @@ export class MatchService {
     const dtos = matches.map((match) =>
       this.mapToResDto(match, { cupId: null, cupRound: null }),
     );
+
+    // A running match's row already holds the final score — the sim writes
+    // `home_score` when it finishes, hours before the reveal timeline ends.
+    // Serving that verbatim leaked the result onto the dashboard card, so
+    // live rows get the score of the goals revealed so far plus the clock.
+    await this.attachLiveScores(matches, dtos);
 
     const matchIds = matches.map((m) => m.id);
     if (matchIds.length > 0) {
@@ -745,6 +752,62 @@ export class MatchService {
       throw new ForbiddenException('User does not own this team');
     }
     return true;
+  }
+
+  /**
+   * Replace the score of every IN_PROGRESS row with the goals that have been
+   * revealed so far, and attach the live clock.
+   *
+   * One `GROUP BY matchId` query for the whole page instead of one per row —
+   * the matches list is a paged endpoint that can be called on every
+   * navigation. Completed and scheduled rows are left untouched: a completed
+   * match is fully revealed by definition, and a scheduled one has no goals.
+   */
+  private async attachLiveScores(
+    matches: MatchEntity[],
+    dtos: MatchResDto[],
+  ): Promise<void> {
+    const liveMatches = matches.filter(
+      (match) => match.status === MatchStatus.IN_PROGRESS,
+    );
+    if (liveMatches.length === 0) {
+      return;
+    }
+
+    const rows = await this.eventRepository
+      .createQueryBuilder('e')
+      .select('e.matchId', 'matchId')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE e.typeName IN ('goal', 'penalty_goal') AND e.isHome = true)`,
+        'homeGoals',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE e.typeName IN ('goal', 'penalty_goal') AND e.isHome = false)`,
+        'awayGoals',
+      )
+      .where('e.matchId IN (:...matchIds)', {
+        matchIds: liveMatches.map((match) => match.id),
+      })
+      .andWhere('e.isRevealed = :revealed', { revealed: true })
+      .groupBy('e.matchId')
+      .getRawMany<{ matchId: string; homeGoals: string; awayGoals: string }>();
+
+    const scoreByMatch = new Map(
+      rows.map((row) => [
+        row.matchId,
+        { home: Number(row.homeGoals), away: Number(row.awayGoals) },
+      ]),
+    );
+
+    const dtoById = new Map(dtos.map((dto) => [dto.id, dto]));
+    for (const match of liveMatches) {
+      const dto = dtoById.get(match.id);
+      if (!dto) continue;
+      const score = scoreByMatch.get(match.id);
+      dto.homeScore = score?.home ?? 0;
+      dto.awayScore = score?.away ?? 0;
+      dto.currentMinute = computeCurrentInGameMinute(match);
+    }
   }
 
   private mapToResDto(

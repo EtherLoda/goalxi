@@ -46,6 +46,11 @@ export function MatchdayHero({
   }
 
   const isLive = pick.status === MATCH_STATUS.IN_PROGRESS;
+  // A live card used to print `currentMinute ?? pick.round`, so a round-6
+  // fixture badged "LIVE · 6'" from kickoff — the round number wearing a
+  // minute's clothes. The list now says how far the match actually is; when
+  // it can't (an old API), show the badge without a number rather than a lie.
+  const liveMinute = currentMinute ?? pick.currentMinute ?? null;
   const isHome = pick.homeTeamId === currentTeam?.id;
   const teamColor = currentTeam?.jerseyColorPrimary || '#00E479';
 
@@ -110,7 +115,7 @@ export function MatchdayHero({
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-primary">
-                {t('liveLabel')} · {currentMinute ?? pick.round ?? '?'}&apos;
+                {liveMinute != null ? `${t('liveLabel')} · ${liveMinute}'` : t('liveLabel')}
               </span>
             </span>
           ) : featuredRight && pick === featuredRight && !latestCompleted ? (

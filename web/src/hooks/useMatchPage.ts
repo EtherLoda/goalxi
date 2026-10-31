@@ -35,6 +35,15 @@ export interface MatchState {
   currentMinute: number;
   status: string;
   scheduledAt: string;
+  /**
+   * Per-half injury minutes, published by the sim. The client mirrors the
+   * server's clock formula (`lib/live-clock.ts`) so the minute keeps ticking
+   * between event revelations instead of freezing on the last broadcast.
+   * Optional because older API builds didn't send them.
+   */
+  firstHalfInjuryTime?: number | null;
+  secondHalfInjuryTime?: number | null;
+  hasExtraTime?: boolean | null;
   isComplete: boolean;
 }
 
