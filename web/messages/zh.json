@@ -521,7 +521,12 @@
       }
     },
     "showAllBeyondMonth": "还有 {count} 场 · 全部展开",
-    "archiveCta": "赛果归档"
+    "archiveCta": "赛果归档",
+    "filter": {
+      "all": "全部",
+      "league": "联赛",
+      "cup": "杯赛"
+    }
   },
   "squad": {
     "squad": "球队",

@@ -130,8 +130,31 @@ describe("i18n coverage", () => {
     expect([...new Set(unresolved)]).toEqual([]);
   });
 
-  it("keeps the two locales on the same key set", () => {
-    const zhKeys = new Set(flatten(zh));
+  /**
+   * The test above only sees keys written as literals. A call site that does
+   * `t(f)` — a tab label, a status word — is invisible to it, so deleting a
+   * whole namespace still ships clean. `useTranslations("matches.filter")`
+   * does announce itself, though, so check the namespace itself resolves.
+   */
+  it("resolves every namespace handed to useTranslations", () => {
+    const namespaces = new Set<string>();
+    for (const file of walk(SRC_ROOT)) {
+      const source = fs.readFileSync(file, "utf8");
+      for (const match of source.matchAll(
+        /(?:useTranslations|getTranslations)\(\s*"([^"]+)"\s*\)/g,
+      )) {
+        namespaces.add(match[1]);
+      }
+    }
+
+    const unresolved = [...namespaces]
+      .filter((ns) => !resolves(zh, ns) || !resolves(en, ns))
+      .sort();
+
+    expect(unresolved).toEqual([]);
+  });
+
+  it("keeps the two locales on the same key set", () => {    const zhKeys = new Set(flatten(zh));
     const enKeys = new Set(flatten(en));
 
     const onlyZh = [...zhKeys].filter((key) => !enKeys.has(key));

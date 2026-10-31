@@ -521,7 +521,12 @@
       }
     },
     "showAllBeyondMonth": "{count} more · show all",
-    "archiveCta": "Results archive"
+    "archiveCta": "Results archive",
+    "filter": {
+      "all": "All",
+      "league": "League",
+      "cup": "Cup"
+    }
   },
   "squad": {
     "squad": "Squad",
