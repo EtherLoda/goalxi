@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { Match } from '@/lib/api';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
+import { TeamCrest } from '@/components/match/TeamCrest';
 
 interface MatchdayHeroProps {
   /** In-progress match — the most important thing a manager can see. */
@@ -60,8 +61,6 @@ export function MatchdayHero({
 
   const homeName = pick.homeTeam?.name || 'Home';
   const awayName = pick.awayTeam?.name || 'Away';
-  const homeInitials = homeName.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase();
-  const awayInitials = awayName.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 
   const date = new Date(pick.scheduledAt);
   // Locale-aware: a Chinese UI should read "10月31日 星期六", not
@@ -172,11 +171,7 @@ export function MatchdayHero({
               <div className="font-headline text-2xl md:text-3xl lg:text-4xl font-black text-on-surface tracking-tight truncate w-full">
                 {homeName}
               </div>
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center border-2 mt-1 bg-primary/10 border-primary/40 shadow-[0_0_18px_rgba(0,228,121,0.3)]">
-                <span className="font-headline font-black text-sm md:text-base text-primary">
-                  {homeInitials}
-                </span>
-              </div>
+              <TeamCrest name={homeName} logo={pick.homeTeam?.logo} tone="home" />
             </div>
 
             {/* Score / VS */}
@@ -225,11 +220,7 @@ export function MatchdayHero({
               <div className="font-headline text-2xl md:text-3xl lg:text-4xl font-black text-on-surface tracking-tight truncate w-full">
                 {awayName}
               </div>
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-secondary/10 border-2 border-secondary/40 flex items-center justify-center mt-1 shadow-[0_0_18px_rgba(255,219,157,0.25)]">
-                <span className="font-headline font-black text-sm md:text-base text-secondary">
-                  {awayInitials}
-                </span>
-              </div>
+              <TeamCrest name={awayName} logo={pick.awayTeam?.logo} tone="away" />
             </div>
           </div>
 
