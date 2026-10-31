@@ -4,6 +4,7 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
+import { TeamCrest } from '@/components/match/TeamCrest';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { api, type TeamSummary, type VisitList } from '@/lib/api';
@@ -79,7 +80,7 @@ export default function TeamPublicPage({ params }: PageProps) {
 
   if (!settled?.data) {
     return (
-      <div className="mx-auto w-full max-w-[1000px] p-4 md:p-6">
+      <div className="mx-auto w-full max-w-[720px] p-4 md:p-6">
         <GlassPanel>
           <div className="flex animate-pulse items-center gap-5 px-5 py-5">
             <div className="h-20 w-20 rounded-2xl bg-white/[0.05]" />
@@ -95,21 +96,12 @@ export default function TeamPublicPage({ params }: PageProps) {
 
   const team = settled.data;
   const visits = settled.visits ?? null;
-  const accent = team.jerseyColorPrimary || '#00e479';
 
   return (
-    <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-gutter p-4 md:p-6">
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-gutter p-4 md:p-6">
       <GlassPanel>
         <div className="flex flex-col gap-5 px-5 py-5 sm:flex-row sm:items-start">
-          <div
-            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl font-headline text-2xl font-black text-on-surface"
-            style={{
-              background: `linear-gradient(135deg, ${accent}26, ${accent}0a)`,
-            }}
-            aria-hidden
-          >
-            {team.name.slice(0, 2).toUpperCase()}
-          </div>
+          <TeamCrest name={team.name} logo={team.logoUrl} tone="home" size={80} />
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -144,87 +136,80 @@ export default function TeamPublicPage({ params }: PageProps) {
         </div>
       </GlassPanel>
 
-      <div className="flex flex-col gap-gutter lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-gutter">
-          <GlassPanel>
-            <div className="px-5 py-4">
-              <KickerLabel>{t('profile')}</KickerLabel>
+      <GlassPanel>
+        <div className="px-5 py-4">
+          <KickerLabel>{t('profile')}</KickerLabel>
 
-              <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-                <div>
-                  <dt className="text-kicker text-on-surface-variant">
-                    {t('manager')}
-                  </dt>
-                  <dd className="mt-0.5 text-label font-bold text-on-surface">
-                    {team.manager ? (
-                      <Link
-                        href={`/${locale}/managers/${team.manager.id}`}
-                        className="text-primary hover:underline"
-                      >
-                        {team.manager.name ?? t('unknownManager')}
-                      </Link>
-                    ) : (
-                      <span className="font-normal text-on-surface-variant">
-                        {t('noManager')}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-kicker text-on-surface-variant">
-                    {t('stadium')}
-                  </dt>
-                  <dd className="mt-0.5 text-label font-bold text-on-surface">
-                    {team.stadium ? (
-                      <>
-                        <Link
-                          // Stadium pages are addressed by the ground, not the
-                          // club; this entry point resolves and redirects.
-                          href={`/${locale}/club/stadium?team=${team.id}`}
-                          className="text-primary hover:underline"
-                        >
-                          {team.stadium.name}
-                        </Link>
-                        <span className="ml-1.5 font-normal tabular-nums text-on-surface-variant">
-                          {team.stadium.capacity.toLocaleString('en-US')}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="font-normal text-on-surface-variant">
-                        —
-                      </span>
-                    )}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-kicker text-on-surface-variant">
-                    {t('fans')}
-                  </dt>
-                  <dd className="mt-0.5 text-label font-bold tabular-nums text-on-surface">
-                    {team.fans ? (
-                      team.fans.totalFans.toLocaleString('en-US')
-                    ) : (
-                      <span className="font-normal text-on-surface-variant">
-                        —
-                      </span>
-                    )}
-                  </dd>
-                </div>
-
-              </dl>
+          <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div>
+              <dt className="text-kicker text-on-surface-variant">
+                {t('manager')}
+              </dt>
+              <dd className="mt-0.5 text-label font-bold text-on-surface">
+                {team.manager ? (
+                  <Link
+                    href={`/${locale}/managers/${team.manager.id}`}
+                    className="text-primary hover:underline"
+                  >
+                    {team.manager.name ?? t('unknownManager')}
+                  </Link>
+                ) : (
+                  <span className="font-normal text-on-surface-variant">
+                    {t('noManager')}
+                  </span>
+                )}
+              </dd>
             </div>
-          </GlassPanel>
 
+            <div>
+              <dt className="text-kicker text-on-surface-variant">
+                {t('stadium')}
+              </dt>
+              <dd className="mt-0.5 text-label font-bold text-on-surface">
+                {team.stadium ? (
+                  <>
+                    <Link
+                      // Stadium pages are addressed by the ground, not the
+                      // club; this entry point resolves and redirects.
+                      href={`/${locale}/club/stadium?team=${team.id}`}
+                      className="text-primary hover:underline"
+                    >
+                      {team.stadium.name}
+                    </Link>
+                    <span className="ml-1.5 font-normal tabular-nums text-on-surface-variant">
+                      {team.stadium.capacity.toLocaleString('en-US')}
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-normal text-on-surface-variant">
+                    —
+                  </span>
+                )}
+              </dd>
+            </div>
+
+            <div>
+              <dt className="text-kicker text-on-surface-variant">
+                {t('fans')}
+              </dt>
+              <dd className="mt-0.5 text-label font-bold tabular-nums text-on-surface">
+                {team.fans ? (
+                  team.fans.totalFans.toLocaleString('en-US')
+                ) : (
+                  <span className="font-normal text-on-surface-variant">
+                    —
+                  </span>
+                )}
+              </dd>
+            </div>
+
+          </dl>
         </div>
+      </GlassPanel>
 
-        <aside className="flex w-full flex-col gap-gutter lg:w-[300px]">
-          <GlassPanel>
-            <VisitorsPanel visits={visits} />
-          </GlassPanel>
-        </aside>
-      </div>
+      <GlassPanel>
+        <VisitorsPanel visits={visits} />
+      </GlassPanel>
 
       <VisitTracker subjectType="team" subjectId={teamId} />
     </div>
