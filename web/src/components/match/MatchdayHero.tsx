@@ -3,7 +3,7 @@
 import { AppIcon } from "@/components/icons/AppIcon";
 import { clsx } from 'clsx';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { MATCH_STATUS, type Match, type Team } from '@/lib/api';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
 
@@ -40,6 +40,7 @@ export function MatchdayHero({
 }: MatchdayHeroProps) {
   const t = useTranslations('matches.hero');
   const tCommon = useTranslations('common');
+  const format = useFormatter();
   const pick: Match | null | undefined = featuredRight ?? latestCompleted;
   if (!pick) {
     return null;
@@ -60,12 +61,14 @@ export function MatchdayHero({
   const awayInitials = awayName.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 
   const date = new Date(pick.scheduledAt);
-  const dateLabel = date.toLocaleDateString('en-US', {
+  // Locale-aware: a Chinese UI should read "10月31日 星期六", not
+  // "Saturday, October 31".
+  const dateLabel = format.dateTime(date, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
   });
-  const timeLabel = date.toLocaleTimeString('en-US', {
+  const timeLabel = format.dateTime(date, {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -118,7 +121,7 @@ export function MatchdayHero({
                 {liveMinute != null ? `${t('liveLabel')} · ${liveMinute}'` : t('liveLabel')}
               </span>
             </span>
-          ) : featuredRight && pick === featuredRight && !latestCompleted ? (
+          ) : pick === featuredRight ? (
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tertiary/10 border border-tertiary/30">
               <AppIcon name="event" className="text-title text-tertiary" />
               <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-tertiary">
@@ -141,7 +144,11 @@ export function MatchdayHero({
           href={detailHref}
           className="font-label text-kicker font-black uppercase tracking-[0.25em] text-primary hover:text-primary-fixed transition-colors flex items-center gap-1"
         >
-          {isLive ? t('enterLive') : t('viewReport')}
+          {isLive
+            ? t('enterLive')
+            : pick.status === MATCH_STATUS.COMPLETED
+              ? t('viewReport')
+              : t('viewUpcoming')}
           <AppIcon name="arrow_forward" className="text-base" />
         </Link>
       </div>
@@ -201,7 +208,7 @@ export function MatchdayHero({
               ) : (
                 <div className="flex flex-col items-center gap-2">
                   <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-on-surface-variant">
-                    {timeLabel} · {isHome ? 'Home' : 'Away'}
+                    {timeLabel} · {isHome ? tCommon('home') : tCommon('away')}
                   </span>
                   <span
                     className="font-headline text-4xl md:text-5xl font-black text-on-surface-variant/40 tracking-tighter"
@@ -245,7 +252,18 @@ export function MatchdayHero({
                   className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-lg text-sm font-bold uppercase tracking-wider hover:bg-primary-fixed transition-colors"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-on-primary animate-pulse" />
-                  Enter Live
+                  {t('enterLive')}
+                </Link>
+              ) : pick.status === MATCH_STATUS.COMPLETED ? (
+                /* A finished match has no tactics entry (the button renders
+                   null), so without this the footer's action slot went empty
+                   and the report was reachable only via the small link above. */
+                <Link
+                  href={detailHref}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-lg text-sm font-bold uppercase tracking-wider hover:bg-primary-fixed transition-colors"
+                >
+                  {t('viewReport')}
+                  <AppIcon name="arrow_forward" className="text-base" />
                 </Link>
               ) : (
                 <TacticsEntryButton

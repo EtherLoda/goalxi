@@ -44,34 +44,36 @@ interface ChipStyle {
 
 const STYLE_BY_TYPE: Record<string, ChipStyle> = {
   league: {
+    // Same glyph the sidebar uses for "League" — a trophy, not a numbered
+    // list (which read as "standings" to anyone who noticed it at all).
     label: "League",
-    icon: "format_list_numbered",
-    cls: "text-primary border-primary/30 bg-primary/10",
+    icon: "emoji_events",
+    cls: "text-primary border-primary/25 bg-primary/10",
   },
   cup: {
     label: "Cup",
     icon: "workspace_premium",
-    cls: "text-amber-300 border-signal-amber/30 bg-signal-amber/10",
+    cls: "text-amber-300 border-amber-300/30 bg-amber-300/10",
   },
   tournament: {
     label: "Tournament",
-    icon: "emoji_events",
-    cls: "text-amber-300 border-signal-amber/30 bg-signal-amber/10",
+    icon: "military_tech",
+    cls: "text-amber-300 border-amber-300/30 bg-amber-300/10",
   },
   playoff: {
     label: "Playoff",
     icon: "swap_vert",
-    cls: "text-blue-300 border-blue-500/30 bg-blue-500/10",
+    cls: "text-sky-300 border-sky-300/30 bg-sky-300/10",
   },
   friendly: {
     label: "Friendly",
     icon: "sports_handshake",
-    cls: "text-on-surface-variant border-outline-variant/30 bg-surface-container/50",
+    cls: "text-on-surface-variant border-outline-variant/25 bg-white/5",
   },
   national_team: {
     label: "National",
     icon: "flag",
-    cls: "text-red-300 border-danger/30 bg-danger/10",
+    cls: "text-danger border-danger/30 bg-danger/10",
   },
 };
 
@@ -95,30 +97,31 @@ export default function MatchTypeBadge({
 }: MatchTypeBadgeProps) {
   const t = useTranslations("matches.matchType");
   const style = (type && STYLE_BY_TYPE[type]) || DEFAULT_STYLE;
-  // For cup matches, the chip label is "Cup R0" (or similar) so
-  // the user can see which bracket round they're looking at. The
-  // round is 0-indexed in the wire — display as 1-indexed.
+  // The full name lives in the accessible label only — the row already
+  // prints the league and the round, so a visible chip just repeated them.
+  const base = t(style.label.toLowerCase()) || style.label;
   const label =
     type === "cup" && cupRound !== undefined && cupRound !== null
-      ? `${t(style.label.toLowerCase()) || style.label} R${cupRound + 1}`
-      : t(style.label.toLowerCase()) || style.label;
+      ? `${base} R${cupRound + 1}`
+      : base;
 
   const sizing =
-    size === "md"
-      ? "text-label px-2 py-0.5 gap-1.5"
-      : "text-kicker px-1.5 py-0.5 gap-1";
+    size === "md" ? "h-7 w-7 rounded-[9px]" : "h-5 w-5 rounded-md";
+  const glyph = size === "md" ? "text-[15px]" : "text-[12px]";
 
   return (
     <span
+      role="img"
+      aria-label={label}
+      title={label}
       className={clsx(
-        "inline-flex items-center rounded font-label font-black uppercase tracking-widest border shrink-0",
+        "inline-flex items-center justify-center border shrink-0 leading-none",
         sizing,
         style.cls,
         className,
       )}
     >
-      <AppIcon name={style.icon} className="text-label leading-none" />
-      <span className="leading-none">{label}</span>
+      <AppIcon name={style.icon} className={clsx(glyph, "leading-none")} />
     </span>
   );
 }

@@ -290,7 +290,8 @@
       "inProgress": "In Progress",
       "fullTime": "Full Time",
       "kickOff": "Kick Off",
-      "venueTbd": "Venue TBD"
+      "venueTbd": "Venue TBD",
+      "viewUpcoming": "View match"
     },
     "ticket": {
       "home": "HOME",
@@ -318,7 +319,8 @@
     "showLess": "Show Less",
     "empty": {
       "noRecent": "No completed matches in the last 30 days",
-      "noUpcoming": "No upcoming matches scheduled"
+      "noUpcoming": "No upcoming matches scheduled",
+      "noUpcomingForType": "No {type} fixtures this month"
     },
     "archivePage": {
       "kicker": "History",
@@ -526,7 +528,8 @@
         "RED_CARD": "Red",
         "INJURY": "Injury"
       }
-    }
+    },
+    "showAllBeyondMonth": "{count} more · show all"
   },
   "squad": {
     "squad": "Squad",

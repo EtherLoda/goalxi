@@ -290,7 +290,8 @@
       "inProgress": "进行中",
       "fullTime": "全场结束",
       "kickOff": "开球",
-      "venueTbd": "场地待定"
+      "venueTbd": "场地待定",
+      "viewUpcoming": "查看比赛"
     },
     "ticket": {
       "home": "主场",
@@ -318,7 +319,8 @@
     "showLess": "收起",
     "empty": {
       "noRecent": "近 30 天内没有已完成的比赛",
-      "noUpcoming": "暂无未来赛程"
+      "noUpcoming": "暂无未来赛程",
+      "noUpcomingForType": "本月没有{type}赛程"
     },
     "archivePage": {
       "kicker": "历史",
@@ -526,7 +528,8 @@
         "RED_CARD": "红牌",
         "INJURY": "伤病"
       }
-    }
+    },
+    "showAllBeyondMonth": "还有 {count} 场 · 全部展开"
   },
   "squad": {
     "squad": "球队",

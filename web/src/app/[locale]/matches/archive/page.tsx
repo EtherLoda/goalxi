@@ -4,7 +4,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { api, MATCH_STATUS, type Match } from "@/lib/api";
 import Link from "next/link";
 import { clsx } from "clsx";
@@ -21,6 +21,7 @@ export default function ArchivedMatchesPage() {
   const params = useParams();
   const locale = (params.locale as string) || "en";
   const t = useTranslations('matches.archivePage');
+  const format = useFormatter();
   const tSections = useTranslations('matches.sections');
   const tVerdict = useTranslations('matches.verdict');
   const tFilter = useTranslations('matches.filter');
@@ -105,7 +106,7 @@ export default function ArchivedMatchesPage() {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString("en-US", {
+    return format.dateTime(date, {
       weekday: "short",
       month: "short",
       day: "numeric",

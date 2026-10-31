@@ -3,7 +3,7 @@
 import { AppIcon } from "@/components/icons/AppIcon";
 import { clsx } from 'clsx';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { Match, Team } from '@/lib/api';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
 import MatchTypeBadge from '@/components/match/MatchTypeBadge';
@@ -17,12 +17,6 @@ interface FixtureTicketProps {
   /** Live `now` so the embedded TacticsEntryButton can re-render its lock countdown. */
   now: number;
 }
-
-const formatDay = (date: Date) =>
-  date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
-
-const formatMonth = (date: Date) =>
-  date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
 
 /**
  * Stadium "departure board" style upcoming fixture row.
@@ -38,9 +32,15 @@ export function FixtureTicket({
 }: FixtureTicketProps) {
   const t = useTranslations('matches.ticket');
   const tCommon = useTranslations('common');
+  const format = useFormatter();
   const date = new Date(match.scheduledAt);
   const opponentName = isHome ? match.awayTeam?.name : match.homeTeam?.name;
   const teamColor = currentTeam?.jerseyColorPrimary || '#00E479';
+
+  // Locale-aware so a Chinese UI doesn't print "SAT / OCT / 02:00 PM".
+  const monthLabel = format.dateTime(date, { month: 'short' }).toUpperCase();
+  const dayLabel = format.dateTime(date, { weekday: 'short' }).toUpperCase();
+  const timeLabel = format.dateTime(date, { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div
@@ -65,7 +65,7 @@ export function FixtureTicket({
       {/* Date block — neon glow on the day number */}
       <div className="flex flex-col items-center justify-center px-4 py-3 border-r border-white/5 shrink-0 w-20">
         <span className="font-label text-kicker font-black uppercase tracking-widest text-on-surface-variant">
-          {formatMonth(date)}
+          {monthLabel}
         </span>
         <span
           className="font-headline text-2xl font-black text-on-surface leading-none mt-0.5"
@@ -74,7 +74,7 @@ export function FixtureTicket({
           {date.getDate()}
         </span>
         <span className="font-label text-kicker font-bold uppercase tracking-widest text-on-surface-variant/70 mt-0.5">
-          {formatDay(date)}
+          {dayLabel}
         </span>
       </div>
 
@@ -90,18 +90,20 @@ export function FixtureTicket({
             className="mr-0.5"
           />
           <span
-            className="px-1.5 py-0.5 rounded font-black"
+            className="px-1.5 py-0.5 rounded font-black whitespace-nowrap shrink-0"
             style={{ backgroundColor: `${teamColor}1a`, color: teamColor }}
           >
             {isHome ? t('home') : t('away')}
           </span>
-          <span className="text-on-surface-variant/60">
-            {date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+          <span className="text-on-surface-variant/60 whitespace-nowrap shrink-0">
+            {timeLabel}
           </span>
           {match.round && match.type !== 'cup' ? (
             <>
               <span className="text-on-surface-variant/40">•</span>
-              <span>{tCommon('round', { round: match.round })}</span>
+              <span className="whitespace-nowrap shrink-0">
+                {tCommon('round', { round: match.round })}
+              </span>
             </>
           ) : null}
           <span className="text-on-surface-variant/40">•</span>

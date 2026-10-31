@@ -4,7 +4,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { useEffect, useMemo, useState, Suspense } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams, useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { api, MATCH_STATUS, type Match, type Team } from "@/lib/api";
 import Link from "next/link";
 import { clsx } from "clsx";
@@ -27,6 +27,7 @@ function MatchesPageContent() {
   const searchParams = useSearchParams();
   const locale = (params.locale as string) || "en";
   const t = useTranslations('matches');
+  const format = useFormatter();
   const { viewTeamId, teamId } = useGameStore();
 
   // Sync URL params to Zustand on mount. Read the store value via getState()
@@ -171,7 +172,7 @@ function MatchesPageContent() {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString("en-US", {
+    return format.dateTime(date, {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -204,7 +205,7 @@ function MatchesPageContent() {
 
   if (isLoading) {
     return (
-      <div className="p-6 md:p-8 max-w-7xl mx-auto w-full">
+      <div className="p-6 md:p-8 max-w-6xl mx-auto w-full">
         <div className="animate-pulse space-y-6">
           <div className="h-12 w-64 bg-surface-container rounded-lg" />
           <div className="h-[420px] bg-surface-container rounded-2xl" />
@@ -216,7 +217,7 @@ function MatchesPageContent() {
   const showHero = latestCompleted || featuredRight;
 
   return (
-    <div className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto w-full">
+    <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto w-full">
       {/* Page Header */}
       <header className="flex flex-col gap-5">
         <div className="flex items-center justify-between">
@@ -361,7 +362,8 @@ function MatchesPageContent() {
                         </span>
                       </div>
                       <div className="font-headline text-sm font-bold text-on-surface truncate">
-                        {match.homeTeam?.name} - {match.awayTeam?.name}
+                        {match.isUserHome ? match.homeTeam?.name : match.awayTeam?.name} -{' '}
+                        {match.isUserHome ? match.awayTeam?.name : match.homeTeam?.name}
                       </div>
                     </div>
                     {/* Right: score */}
@@ -396,6 +398,7 @@ function MatchesPageContent() {
             {filteredAllUpcoming.length > filteredUpcoming.length && (
               <button
                 onClick={() => setShowAllUpcoming(!showAllUpcoming)}
+                aria-expanded={showAllUpcoming}
                 className="flex items-center gap-1 text-[10px] font-label font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-colors"
               >
                 {showAllUpcoming ? (
@@ -405,7 +408,7 @@ function MatchesPageContent() {
                   </>
                 ) : (
                   <>
-                    {t('showAll', { count: filteredAllUpcoming.length })}
+                    {t('showAllBeyondMonth', { count: filteredAllUpcoming.length })}
                     <AppIcon name="expand_more" className="text-base" />
                   </>
                 )}
@@ -422,6 +425,7 @@ function MatchesPageContent() {
                 <button
                   key={f}
                   onClick={() => setTypeFilter(f)}
+                  aria-pressed={active}
                   className={clsx(
                     "px-2.5 py-1 rounded-lg font-label text-[10px] font-black uppercase tracking-widest border transition-colors",
                     active
@@ -438,7 +442,14 @@ function MatchesPageContent() {
           {filteredUpcoming.length === 0 ? (
             <div className="glass-panel rounded-2xl p-10 text-center">
               <AppIcon name="event_busy" className="text-5xl text-on-surface-variant/30 mb-2 block" />
-              <p className="text-on-surface-variant text-sm">{t('empty.noUpcoming')}</p>
+              {/* Two different truths: the calendar is empty, or this filter
+                  hid every fixture that exists. Saying "no fixtures" while the
+                  expand button advertises 24 of them reads as a bug. */}
+              <p className="text-on-surface-variant text-sm">
+                {allUpcomingMatches.length > 0
+                  ? t('empty.noUpcomingForType', { type: t(`filter.${typeFilter}`) })
+                  : t('empty.noUpcoming')}
+              </p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -471,7 +482,7 @@ function MatchesPage() {
 
 function MatchesPageLoading() {
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto w-full">
+    <div className="p-6 md:p-8 max-w-6xl mx-auto w-full">
       <div className="animate-pulse space-y-6">
         <div className="h-12 w-64 bg-surface-container rounded-lg" />
         <div className="h-[420px] bg-surface-container rounded-2xl" />
