@@ -15,6 +15,7 @@ import {
   FAN_EMOTION_TIER_ACCENT,
 } from "@/lib/fan-constants";
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
+import { TeamCrest } from "@/components/match/TeamCrest";
 
 // Mock announcements for System Announcements panel
 const MOCK_ANNOUNCEMENTS = [
@@ -182,20 +183,12 @@ function DashboardPageContent() {
     return match.homeTeamId === currentTeam.id ? match.awayTeam?.name : match.homeTeam?.name;
   };
 
-  const getOpponentInitials = (name: string) => {
-    // Handle "Team X" or "Team XX" pattern -> "T1" or "T11"
-    const teamMatch = name.match(/^Team\s+(\d+)$/i);
-    if (teamMatch) {
-      return `T${teamMatch[1]}`;
-    }
-    // For other names, take first letter of each word
-    return name
-      .split(" ")
-      .map((w) => w[0])
-      .join("")
-      .slice(0, 3)
-      .toUpperCase();
-  };
+  /** The badge art of whoever we play next, whichever end of the fixture they are. */
+  const upcomingOpponentLogo = upcomingMatch
+    ? upcomingMatch.homeTeamId === currentTeam?.id
+      ? upcomingMatch.awayTeam?.logo
+      : upcomingMatch.homeTeam?.logo
+    : null;
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -322,32 +315,29 @@ function DashboardPageContent() {
                 {/* VS Block */}
                 <div className="flex items-center gap-6 px-8 py-6 rounded-2xl bg-surface-container-low/80 backdrop-blur-md border border-white/5">
                   <div className="text-center space-y-2">
-                    <div
-                      className="w-16 h-16 rounded-full border-2 flex items-center justify-center"
-                      style={{
-                        backgroundColor: `${currentTeam?.jerseyColorPrimary || "#00E479"}20`,
-                        borderColor: currentTeam?.jerseyColorPrimary || "#00E479",
-                      }}
-                    >
-                      <span
-                        className="font-headline font-black text-lg"
-                        style={{ color: currentTeam?.jerseyColorPrimary || "#00E479" }}
-                      >
-                        {currentTeam ? getOpponentInitials(currentTeam.name) : "EF"}
-                      </span>
-                    </div>
-                    <span className="font-label text-[10px] font-black text-secondary uppercase tracking-widest">
+                    <TeamCrest
+                      name={currentTeam?.name ?? ''}
+                      logo={currentTeam?.logoUrl}
+                      tone="home"
+                      shape="round"
+                      size={64}
+                      className="mx-auto"
+                    />
+                    <span className="font-label text-[10px] font-black text-primary uppercase tracking-widest">
                       {t("dashboard.home")}
                     </span>
                   </div>
                   <div className="font-headline font-black text-2xl text-on-surface-variant/30">VS</div>
                   <div className="text-center space-y-2">
-                    <div className="w-16 h-16 rounded-full bg-error/10 border-2 border-error/30 flex items-center justify-center">
-                      <span className="font-headline font-black text-lg text-error">
-                        {upcomingMatch ? getOpponentInitials(getOpponentName(upcomingMatch)) : "TBD"}
-                      </span>
-                    </div>
-                    <span className="font-label text-[10px] font-black text-error uppercase tracking-widest">
+                    <TeamCrest
+                      name={upcomingMatch ? getOpponentName(upcomingMatch) : ''}
+                      logo={upcomingOpponentLogo}
+                      tone="away"
+                      shape="round"
+                      size={64}
+                      className="mx-auto"
+                    />
+                    <span className="font-label text-[10px] font-black text-secondary uppercase tracking-widest">
                       {t("dashboard.away")}
                     </span>
                   </div>

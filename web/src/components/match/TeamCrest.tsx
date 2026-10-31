@@ -1,8 +1,9 @@
 /**
- * The club badge slot on the match hero.
+ * The club badge slot: match hero, dashboard, anywhere a team needs a face.
  *
- * Shaped as a rounded square rather than a circle because a crest upload is
- * coming: real badges are square art, and a circle would crop their corners.
+ * Shaped as a rounded square rather than a circle because crest uploads are
+ * real: badges are square art, and a circle would crop their corners. The
+ * dashboard passes `shape="round"` where the surrounding layout is circular.
  * Until an image exists the tile falls back to two initials.
  *
  * The tile is deliberately not an `<img>` swap-in-place: a missing or broken
@@ -19,6 +20,11 @@ export interface TeamCrestProps {
   logo?: string | null;
   /** `home` paints the host green, `away` paints the visitor sand. */
   tone: 'home' | 'away';
+  /** Defaults to the hero's rounded square. */
+  shape?: 'square' | 'round';
+  /** Pixel size of the tile. */
+  size?: number;
+  className?: string;
 }
 
 const TONE = {
@@ -32,14 +38,24 @@ const TONE = {
   },
 } as const;
 
-export function TeamCrest({ name, logo, tone }: TeamCrestProps) {
+export function TeamCrest({
+  name,
+  logo,
+  tone,
+  shape = 'square',
+  size = 48,
+  className = '',
+}: TeamCrestProps) {
   const [broken, setBroken] = useState(false);
   const palette = TONE[tone];
   const showImage = Boolean(logo) && !broken;
+  const radius = shape === 'round' ? 'rounded-full' : 'rounded-xl';
+  const textSize = size >= 56 ? 'text-base' : 'text-sm';
 
   return (
     <div
-      className={`mt-1 flex h-12 w-12 md:h-14 md:w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 ${palette.tile}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden border-2 ${radius} ${palette.tile} ${className}`}
+      style={{ width: size, height: size }}
       title={name}
     >
       {showImage ? (
@@ -51,7 +67,7 @@ export function TeamCrest({ name, logo, tone }: TeamCrestProps) {
           onError={() => setBroken(true)}
         />
       ) : (
-        <span className={`font-headline font-black text-sm md:text-base ${palette.text}`}>
+        <span className={`font-headline font-black ${textSize} ${palette.text}`}>
           {teamInitials(name)}
         </span>
       )}

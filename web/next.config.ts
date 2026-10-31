@@ -62,7 +62,17 @@ const securityHeaders = [
       }`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data: blob:",
+      // Crests are served straight from object storage instead of being
+      // proxied through the API, so the image host must be listed or every
+      // crest renders as a broken image. `*.r2.dev` covers the Cloudflare
+      // bucket domain; a custom domain can be added at build time with
+      // `NEXT_PUBLIC_IMAGE_HOSTS="https://cdn.example.com"` (comma separated).
+      `img-src 'self' data: blob: https://*.r2.dev${(process.env.NEXT_PUBLIC_IMAGE_HOSTS ?? "")
+        .split(",")
+        .map((host) => host.trim())
+        .filter(Boolean)
+        .map((host) => ` ${host}`)
+        .join("")}`,
       // `connect-src` opens for the API origin (HTTP + WS) so every
       // sub-path under `/api/v1/...` is reachable regardless of what
       // `NEXT_PUBLIC_API_URL` includes. We strip the path component

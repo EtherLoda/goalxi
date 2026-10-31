@@ -171,7 +171,7 @@ export function MatchdayHero({
               <div className="font-headline text-2xl md:text-3xl lg:text-4xl font-black text-on-surface tracking-tight truncate w-full">
                 {homeName}
               </div>
-              <TeamCrest name={homeName} logo={pick.homeTeam?.logo} tone="home" />
+              <TeamCrest name={homeName} logo={pick.homeTeam?.logo} tone="home" className="mt-1" size={56} />
             </div>
 
             {/* Score / VS */}
@@ -220,7 +220,7 @@ export function MatchdayHero({
               <div className="font-headline text-2xl md:text-3xl lg:text-4xl font-black text-on-surface tracking-tight truncate w-full">
                 {awayName}
               </div>
-              <TeamCrest name={awayName} logo={pick.awayTeam?.logo} tone="away" />
+              <TeamCrest name={awayName} logo={pick.awayTeam?.logo} tone="away" className="mt-1" size={56} />
             </div>
           </div>
 
