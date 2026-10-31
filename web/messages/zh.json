@@ -1474,6 +1474,7 @@
       "save": "被扑出",
       "shot": "射门",
       "corner": "角球",
+      "penalty": "点球",
       "free_kick": "任意球",
       "penalty_goal": "点球命中",
       "penalty_miss": "点球射失",
@@ -1528,6 +1529,12 @@
       "header": "头球",
       "volley": "凌空抽射",
       "tap_in": "近距离补射",
+      "direct": "直接射门"
+    },
+    "finishNoun": {
+      "header": "头球",
+      "volley": "凌空抽射",
+      "tap_in": "补射",
       "direct": "直接射门"
     }
   },

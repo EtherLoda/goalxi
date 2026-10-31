@@ -1459,7 +1459,7 @@
     "shotType": {
       "header": "header",
       "one_on_one": "one-on-one",
-      "normal": "Volley",
+      "normal": "volley",
       "long_shot": "long-range shot",
       "rebound": "rebound"
     },
@@ -1469,30 +1469,31 @@
       "save": "saved"
     },
     "label": {
-      "goal": "Goal",
-      "miss": "Off target",
-      "save": "Saved",
-      "shot": "Shot",
-      "corner": "Corner",
-      "free_kick": "Free kick",
-      "penalty_goal": "Penalty scored",
-      "penalty_miss": "Penalty missed",
-      "foul": "Foul",
-      "yellow_card": "Yellow card",
-      "red_card": "Red card",
-      "substitution": "Substitution",
-      "tactical_change": "Tactical change",
-      "injury": "Injury",
-      "kickoff": "Kick-off",
-      "half_time": "Half time",
-      "second_half": "Second half",
-      "full_time": "Full time",
-      "weather_announcement": "Weather",
-      "attendance_announcement": "Attendance",
-      "player_introduction": "Line-ups",
-      "forfeit": "Forfeit",
-      "turnover": "Turnover",
-      "snapshot": "Snapshot"
+      "goal": "goal",
+      "miss": "off target",
+      "save": "saved",
+      "shot": "shot",
+      "corner": "corner",
+      "penalty": "penalty",
+      "free_kick": "free kick",
+      "penalty_goal": "penalty scored",
+      "penalty_miss": "penalty missed",
+      "foul": "foul",
+      "yellow_card": "yellow card",
+      "red_card": "red card",
+      "substitution": "substitution",
+      "tactical_change": "tactical change",
+      "injury": "injury",
+      "kickoff": "kick-off",
+      "half_time": "half time",
+      "second_half": "second half",
+      "full_time": "full time",
+      "weather_announcement": "weather",
+      "attendance_announcement": "attendance",
+      "player_introduction": "line-ups",
+      "forfeit": "forfeit",
+      "turnover": "turnover",
+      "snapshot": "snapshot"
     },
     "corner_saved": {
       "tpl_0": "{taker} swings the corner in and the keeper claws away the effort from {player}.",
@@ -1529,6 +1530,12 @@
       "volley": "volleys it in",
       "tap_in": "bundles it over the line",
       "direct": "curls it straight in"
+    },
+    "finishNoun": {
+      "header": "header",
+      "volley": "volley",
+      "tap_in": "tap-in",
+      "direct": "direct"
     }
   },
   "tactics": {

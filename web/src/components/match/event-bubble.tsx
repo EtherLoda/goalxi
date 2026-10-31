@@ -34,6 +34,7 @@ import { formationOf, lineOf, sortLineup } from './lineup-order';
 import { eventIcon } from './commentary-icons';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { eventCodeFromTypeName } from '@/lib/event-code';
+import { commentaryTooltipKeys } from '@/lib/commentary-tooltip';
 
 import { resolveSide } from './match-event-side';
 import { formatMatchMinute, resolveMarkerMinute, type InjuryWindow } from './match-timeline';
@@ -234,29 +235,17 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
       homeTeamId,
       awayTeamId,
     }) ?? '';
-  // Hover label: lane · shot type · outcome, e.g. 中路 · 抽射 · 进球.
-  // The full sentence is already in the row, so repeating it in the bubble
-  // would only push the bubble wide enough to cover the panel.
-  const laneKey = (event.data as { lane?: string } | null)?.lane;
-  const shotKey = (event.data as { shot?: { shotType?: string } } | null)?.shot?.shotType;
-  const outcomeKey = /GOAL/.test(type)
-    ? 'goal'
-    : /SAVE/.test(type)
-      ? 'save'
-      : /MISS|OFF_TARGET/.test(type)
-        ? 'miss'
-        : null;
-  const isShot = Boolean(laneKey || shotKey || outcomeKey);
-  const shotLabel = [
-    laneKey ? t(`lane.${laneKey.toLowerCase()}`) : null,
-    shotKey ? t(`shotType.${shotKey.toLowerCase()}`) : null,
-    outcomeKey ? t(`outcome.${outcomeKey}`) : null,
-  ]
+  // Hover label: which lane, how the ball was struck, what came of it —
+  // e.g. 中路 · 抽射 · 进球, 角球 · 头球 · 被扑出. The sentence below already
+  // tells the story; this is the three-word index you can scan.
+  //
+  // The set-piece rule lives in `commentary-tooltip.ts`: a corner is named by
+  // how it started (flag), then its finish and outcome, because that is the
+  // thing a reader cannot infer from a football glyph.
+  const hoverLabel = commentaryTooltipKeys(event)
+    .map((key) => t(key))
     .filter(Boolean)
     .join(' · ');
-  const hoverLabel = isShot
-    ? shotLabel
-    : t('label.' + String(event.typeName ?? event.type).toLowerCase());
   if (!text) return null;
 
   // Side derivation — shared rule with `MatchKeyEvents` via
@@ -348,22 +337,9 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
       <div className="min-w-0">
         <div className="flex items-start gap-2">
           <span className={`shrink-0 flex h-6 w-6 items-center justify-center ${iconTone}`}>
-            <Tooltip
-                    side="top"
-                    align="end"
-                    wrap
-                    portal
-                    label={
-                      <span className="flex flex-col gap-0.5">
-                        <span>{hoverLabel}</span>
-                        <span className="font-mono text-[10px] tracking-wider text-on-surface/50">
-                          {eventCode}
-                        </span>
-                      </span>
-                    }
-                  >
-                    <span className="inline-flex">{React.createElement(Icon, { size: 24 })}</span>
-                  </Tooltip>
+            <Tooltip side="top" align="end" wrap portal label={hoverLabel}>
+              <span className="inline-flex">{React.createElement(Icon, { size: 24 })}</span>
+            </Tooltip>
           </span>
           <div className="flex-1 min-w-0">
             <p className="text-body leading-snug text-on-surface">
