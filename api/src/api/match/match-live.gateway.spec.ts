@@ -1,8 +1,12 @@
 import { AuthService } from '@/api/auth/auth.service';
 import { MatchEventEntity, MatchStatus } from '@goalxi/database';
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Repository } from 'typeorm';
+import { toMatchEventPayload } from './match-event-payload';
 import { MatchEventService } from './match-event.service';
 import { MatchLiveRedisAdapter } from './match-live-redis.adapter';
 import { MatchLiveGateway } from './match-live.gateway';
@@ -501,7 +505,7 @@ describe('MatchLiveGateway — handleJoinMatch (B8)', () => {
     // gateway must surface a generic message so an attacker can't
     // probe matchId existence.
     matchService.findOne.mockRejectedValue(
-      new (require('@nestjs/common').NotFoundException)('Match not found'),
+      new NotFoundException('Match not found'),
     );
 
     const client = mkClient();
@@ -517,26 +521,71 @@ describe('MatchLiveGateway — handleJoinMatch (B8)', () => {
   });
 });
 
-// RFC 0002 — Two-Axis Event Coding (Phase 2). The gateway
-// payload must include the new (eventClassId, outcomeId,
-// outcomeCode) tuple alongside the legacy `typeName` for
-// the 1-week Phase 2 soak. A source-level tripwire is
-// enough — the gateway is a thin shim over the entity, and
-// a future refactor that drops the dual-write would break
-// the FE live feed's two-axis classification.
-describe('MatchLiveGateway — RFC 0002 two-axis event payload', () => {
-  it('source: payload includes eventClassId/outcomeId/outcomeCode from the entity', () => {
-    const fs = require('fs');
-    const path = require('path');
-    const src = fs.readFileSync(
-      path.join(__dirname, 'match-live.gateway.ts'),
-      'utf8',
+// RFC 0002 — Two-Axis Event Coding (Phase 2). The wire payload must carry
+// the (eventClassId, outcomeId, outcomeCode) tuple because the highlights
+// rail classifies by it and nothing else.
+//
+// This used to be a source-level tripwire over the gateway's inline mapping.
+// That is exactly how the bug got in: the reveal scheduler built its own
+// payload, drifted, and shipped events with no tuple — the panel stayed
+// empty for anyone who joined at kickoff. The assertions now check the
+// shared serialiser's *output*, and a second tripwire keeps both call sites
+// going through it.
+describe('toMatchEventPayload — RFC 0002 two-axis tuple', () => {
+  const entity = {
+    typeName: 'goal',
+    matchId: 'match-1',
+    minute: 12,
+    teamId: 'team-a',
+    playerId: 42,
+    relatedPlayerId: 43,
+    data: { playerName: 'Bo Han' },
+    eventScheduledTime: new Date('2026-10-31T06:12:00.000Z'),
+    id: 'evt-1',
+    isHome: true,
+    specialtyContributions: [],
+    eventClassId: 3,
+    outcomeId: 1,
+    outcomeCode: 'GOAL',
+  } as never;
+
+  it('forwards the classification tuple and the rest of the wire shape', () => {
+    const payload = toMatchEventPayload(entity);
+    expect(payload).toMatchObject({
+      type: 'goal',
+      matchId: 'match-1',
+      minute: 12,
+      playerId: 42,
+      relatedPlayerId: 43,
+      playerName: 'Bo Han',
+      id: 'evt-1',
+      isHome: true,
+      eventClassId: 3,
+      outcomeId: 1,
+      outcomeCode: 'GOAL',
+    });
+    expect(payload.eventScheduledTime).toBe(
+      new Date('2026-10-31T06:12:00.000Z').getTime(),
     );
-    // The unique signature of the RFC 0002 dual-write: three
-    // `e.<field>` reads in the `response.events.map(...)` block,
-    // with the new tuple mapped to the wire payload.
-    expect(src).toMatch(/eventClassId:\s*e\.eventClassId/);
-    expect(src).toMatch(/outcomeId:\s*e\.outcomeId/);
-    expect(src).toMatch(/outcomeCode:\s*e\.outcomeCode/);
+  });
+
+  it('nulls the tuple rather than dropping the keys for legacy rows', () => {
+    const payload = toMatchEventPayload({
+      ...(entity as Record<string, unknown>),
+      eventClassId: null,
+      outcomeId: null,
+      outcomeCode: null,
+    } as never);
+    expect(payload).toHaveProperty('eventClassId', null);
+    expect(payload).toHaveProperty('outcomeId', null);
+    expect(payload).toHaveProperty('outcomeCode', null);
+  });
+
+  it('source: both the join snapshot and the reveal tick use the serialiser', () => {
+    for (const file of ['match-live.gateway.ts', 'match-live.scheduler.ts']) {
+      const src = readFileSync(join(__dirname, file), 'utf8');
+      expect(src).toMatch(/toMatchEventPayload/);
+      expect(src).not.toMatch(/type:s*e.typeName/);
+    }
   });
 });

@@ -1,5 +1,9 @@
 import { AuthService } from '@/api/auth/auth.service';
 import { computeCurrentInGameMinute } from '@/api/match/match-current-minute';
+import {
+  toMatchEventPayload,
+  type MatchEventPayload,
+} from '@/api/match/match-event-payload';
 import { MatchEventService } from '@/api/match/match-event.service';
 import { MatchService } from '@/api/match/match.service';
 import { MatchEventEntity, MatchStatus } from '@goalxi/database';
@@ -18,9 +22,9 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Repository } from 'typeorm';
 import {
+  DEFAULT_RATE_LIMIT_CONFIG,
   type RateLimitConfig,
   type RateLimiter,
-  DEFAULT_RATE_LIMIT_CONFIG,
 } from './match-live-rate-limit';
 import { MatchLiveRedisAdapter } from './match-live-redis.adapter';
 
@@ -51,65 +55,6 @@ const socketCorsOrigin: string | string[] | boolean = (() => {
 
 interface JoinMatchPayload {
   matchId: string;
-}
-
-interface MatchEventPayload {
-  type: string;
-  matchId: string;
-  minute: number;
-  teamId?: string;
-  playerId?: number;
-  /**
-   * The second player an event names — the assister on a goal, the
-   * interceptor on a `turnover`. The FE spotlights both on the pitch when
-   * the reader selects the line, so it must travel with the payload the
-   * same way the REST read path serves it.
-   */
-  relatedPlayerId?: number;
-  playerName?: string;
-  data?: any;
-  eventScheduledTime?: number;
-  /** [WAVE B4] Stable entity UUID — lets the frontend dedupe and key events
-   *  across reconnect / replay without recomputing the legacy composite key. */
-  id?: string;
-  /** [WAVE B4] Backend-authoritative team side, computed at write time by the
-   *  simulator. Frontend should treat this as the source of truth — falling back
-   *  to `teamId` comparisons only when the backend omits it. */
-  isHome?: boolean;
-  /**
-   * RFC 0003 — Specialty Attribution. Per-event list of which
-   * player specialties actually moved a multiplier. Missing for
-   * events with no specialty effect (~90% of all events). The FE
-   * surfaces the entry with `isPrimary: true` for headline
-   * attribution. `multiplier` is the tier-scaled final value —
-   * FE must use the `formatSpecialtyBonus` helper, never display
-   * the raw decimal.
-   */
-  specialtyContributions?: Array<{
-    playerId: number;
-    specialtyCode: string;
-    tier: 'GOLD' | 'SILVER' | 'BRONZE';
-    effectKey: string;
-    multiplier: number;
-    role: string;
-    isPrimary: boolean;
-  }>;
-  /**
-   * RFC 0002 — Two-Axis Event Coding (Phase 2). The new
-   * (eventClassId, outcomeId, outcomeCode) tuple. Omitted when
-   * the row was inserted before Phase 2 shipped (legacy
-   * read-path) — the FE falls back to `typeName` (the
-   * lower_snake string in `type`) for those rows.
-   *
-   * - `eventClassId`: stable SMALLINT into `event_class_def` (1-17 used)
-   * - `outcomeId`:    stable SMALLINT into `event_outcome_def` (1-28 used)
-   *                   (null when the class has no outcome, e.g. KICKOFF)
-   * - `outcomeCode`:  denormalized stable string ('GOAL', 'SAVE', ...)
-   *                   (null when outcomeId is null)
-   */
-  eventClassId?: number | null;
-  outcomeId?: number | null;
-  outcomeCode?: string | null;
 }
 
 interface MatchStatePayload {
@@ -550,36 +495,7 @@ export class MatchLiveGateway
   ): Promise<MatchEventPayload[]> {
     const response = await this.matchEventService.getMatchEvents(matchId);
 
-    return response.events.map((e) => ({
-      // RFC 0002 Phase 3 — `e.type` (int) is gone. The wire
-      // format is the `typeName` string (lower_snake, e.g.
-      // 'goal' / 'yellow_card' / 'turnover'). The FE
-      // uses this string directly in commentary templates
-      // and EVENT_COLOR / EVENT_ICON lookups.
-      type: e.typeName,
-      matchId: e.matchId,
-      minute: e.minute,
-      teamId: e.teamId,
-      playerId: e.playerId,
-      relatedPlayerId: e.relatedPlayerId ?? undefined,
-      playerName: (e.data as any)?.playerName,
-      data: e.data,
-      eventScheduledTime: e.eventScheduledTime?.getTime(),
-      id: e.id,
-      isHome: e.isHome ?? undefined,
-      // RFC 0003 — pass the attribution array through verbatim. The
-      // engine-side `SpecialtyAttributionRecorder` (see
-      // `simulator/.../systems/specialty.attribution.ts`) is the only
-      // writer; readers just forward the array.
-      specialtyContributions: e.specialtyContributions,
-      // RFC 0002 — Two-Axis Event Coding. Forward the new tuple
-      // alongside the legacy `type` string. The FE picks which
-      // to read; both stay in the wire for the 1-week Phase 2
-      // soak period.
-      eventClassId: e.eventClassId ?? null,
-      outcomeId: e.outcomeId ?? null,
-      outcomeCode: e.outcomeCode ?? null,
-    }));
+    return response.events.map(toMatchEventPayload);
   }
 
   private extractToken(client: Socket): string | null {

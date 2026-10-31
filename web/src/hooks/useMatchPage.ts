@@ -23,6 +23,16 @@ export interface WsMatchEvent {
   isHome?: boolean;
   eventScheduledTime?: number;
   playerName?: string;
+  /**
+   * RFC 0002 two-axis coding. The key-events column classifies *only* by this
+   * tuple, so a payload that drops it renders an empty highlights rail even
+   * though the commentary feed is full of events.
+   */
+  eventClassId?: number | null;
+  outcomeId?: number | null;
+  outcomeCode?: string | null;
+  /** Same pass-through as `specialtyContributions` on the REST DTO. */
+  specialtyContributions?: MatchEvent['specialtyContributions'];
 }
 
 /** Matches the gateway's `match_state` payload. */

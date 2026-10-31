@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { MatchCacheService } from './match-cache.service';
 import { computeCurrentInGameMinute } from './match-current-minute';
+import { toMatchEventPayload } from './match-event-payload';
 import { MatchLiveGateway } from './match-live.gateway';
 
 // 比赛开始前5分钟可见首发阵容
@@ -298,21 +299,12 @@ export class MatchLiveScheduler {
     // come from the *cumulative* GROUP BY result so the value broadcast
     // is monotonic with the previous tick — see the load-bearing comment
     // on `getCumulativeMatchStats` above.
-    const eventPayloads = events.map((e) => ({
-      // RFC 0002 Phase 3 — the legacy `type` int is gone.
-      // The wire format is `typeName` (the lower_snake
-      // string the engine emits).
-      type: e.typeName,
-      matchId: e.matchId,
-      minute: e.minute,
-      teamId: e.teamId,
-      playerId: e.playerId,
-      playerName: (e.data as any)?.playerName,
-      data: e.data,
-      eventScheduledTime: e.eventScheduledTime?.getTime(),
-      id: e.id,
-      isHome: e.isHome ?? undefined,
-    }));
+    // One serialiser, shared with the gateway's join snapshot. Building
+    // this payload by hand is how the reveal path once shipped events
+    // without the RFC 0002 (classId, outcomeId) tuple — the highlights rail
+    // classifies by that tuple and nothing else, so a reader who joined at
+    // kickoff saw an empty panel while the commentary feed filled up.
+    const eventPayloads = events.map(toMatchEventPayload);
 
     this.matchLiveGateway.broadcastEvents(matchId, eventPayloads);
 
