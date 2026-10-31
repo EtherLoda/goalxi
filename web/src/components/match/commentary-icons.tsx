@@ -331,6 +331,45 @@ export const PenaltyIcon: React.FC<CommentaryIconProps> = ({ size, className }) 
   </svg>
 );
 
+// ── Set-piece goal badge ────────────────────────────────────────────────
+/**
+ * Draw `Icon` with a small ball in the bottom-right corner.
+ *
+ * The feed showed a plain football for a corner that was headed in and a
+ * yellow flag for a corner that was cleared — same delivery, two different
+ * glyphs, so a reader could not tell a set piece had produced the goal.
+ * A set piece is identified by how it started, so the guide glyph stays the
+ * route (flag / spot / free kick) and the ball only marks the outcome.
+ */
+export function withGoalBadge(
+  icon: React.FC<CommentaryIconProps>,
+): React.FC<CommentaryIconProps> {
+  const Badged: React.FC<CommentaryIconProps> = ({ size = 18, className, color }) => {
+    const badge = Math.max(10, Math.round(size * 0.46));
+    return (
+      <span className={`relative inline-flex ${className ?? ''}`}>
+        {React.createElement(icon, { size, color })}
+        <svg
+          width={badge}
+          height={badge}
+          viewBox="0 0 12 12"
+          aria-hidden
+          className="absolute -right-1 -bottom-0.5"
+        >
+          <circle cx="6" cy="6" r="5" fill={GREEN} stroke={SLATE} strokeWidth="1.6" />
+          <polygon points="6,3.6 7.7,4.8 7.1,6.8 4.9,6.8 4.3,4.8" fill={SLATE} />
+        </svg>
+      </span>
+    );
+  };
+  Badged.displayName = 'BadgedSetPieceIcon';
+  return Badged;
+}
+
+const CornerGoalIcon = withGoalBadge(CornerIcon);
+const FreeKickGoalIcon = withGoalBadge(FreeKickIcon);
+const PenaltyGoalBadgeIcon = withGoalBadge(PenaltyIcon);
+
 export const KickoffIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
   <svg {...base(size)} className={className}>
     <circle cx="12" cy="10.6" r="10.2" fill={GREEN} opacity="0.1" />
@@ -587,6 +626,24 @@ export function eventIcon(
   // Direction-aware shot outcomes default to centre — the engine
   // doesn't track ball-side yet. When/if it does, the FE picks the
   // explicit L/C/R variant.
+  const setPiece =
+    typeof data?.setPieceType === 'string' ? data.setPieceType.toLowerCase() : null;
+  if (setPiece) {
+    const scored =
+      t === 'GOAL' ||
+      t === 'GOAL_CENTER' ||
+      t === 'GOAL_LEFT' ||
+      t === 'GOAL_RIGHT' ||
+      t === 'PENALTY_GOAL';
+    // Route first, outcome as a badge — see `withGoalBadge`.
+    if (setPiece.startsWith('corner')) return scored ? CornerGoalIcon : CornerIcon;
+    if (setPiece.includes('penalty')) return scored ? PenaltyGoalBadgeIcon : PenaltyIcon;
+    // `direct_free_kick` / `indirect_free_kick` — the prefix is the delivery
+    // type, so match the suffix rather than startsWith.
+    if (setPiece.includes('free_kick')) {
+      return scored ? FreeKickGoalIcon : FreeKickIcon;
+    }
+  }
   if (t === 'GOAL' || t === 'GOAL_CENTER' || t === 'GOAL_LEFT' || t === 'GOAL_RIGHT') {
 
 
