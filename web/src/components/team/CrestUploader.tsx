@@ -43,6 +43,7 @@ export default function CrestUploader({
   const tCommon = useTranslations('common');
 
   const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [source, setSource] = useState<CrestSource | null>(null);
   const [view, setView] = useState<CrestView>(INITIAL_CREST_VIEW);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -61,6 +62,13 @@ export default function CrestUploader({
     return () => document.removeEventListener('keydown', onKey);
   }, [isSaving, onClose]);
 
+  // The blob URL lives as long as the picked picture does; releasing it on load
+  // would blank the preview (and the canvas source) the moment it is set.
+  useEffect(() => {
+    if (!imageUrl) return;
+    return () => URL.revokeObjectURL(imageUrl);
+  }, [imageUrl]);
+
   const pickFile = useCallback(
     async (file: File | undefined) => {
       if (!file) return;
@@ -68,6 +76,7 @@ export default function CrestUploader({
       try {
         const next = await readImageFile(file);
         setImage(next.image);
+        setImageUrl(next.url);
         setSource(next.source);
         setView(INITIAL_CREST_VIEW);
         setFileName(file.name);
@@ -209,7 +218,7 @@ export default function CrestUploader({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={image.src}
+                src={imageUrl ?? image.src}
                 alt=""
                 draggable={false}
                 // `max-w-none` undoes Tailwind's preflight `img { max-width: 100% }`,

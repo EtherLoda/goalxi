@@ -92,15 +92,21 @@ export function clampCrestView(
 /**
  * Read the picked file into an image plus its natural size. Kept separate from
  * the geometry so the maths stays testable without a DOM.
+ *
+ * The object URL is handed back untouched: the caller renders it in an `<img>`
+ * and only revokes it when the picture is replaced or the dialog closes.
+ * Revoking at `onload` would leave the resolved image pointing at a dead URL,
+ * which renders as an empty black frame.
  */
-export function readImageFile(file: File): Promise<{ image: HTMLImageElement; source: CrestSource }> {
+export function readImageFile(
+  file: File,
+): Promise<{ image: HTMLImageElement; source: CrestSource; url: string }> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
       const source = { width: image.naturalWidth, height: image.naturalHeight };
-      URL.revokeObjectURL(url);
-      resolve({ image, source });
+      resolve({ image, source, url });
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
