@@ -1492,8 +1492,8 @@
       "attendance_announcement": "上座率",
       "player_introduction": "球员入场",
       "forfeit": "弃权",
-      "turnover": "丢球权",
-      "snapshot": "快照"
+      "snapshot": "快照",
+      "interception": "拦截"
     },
     "corner_saved": {
       "tpl_0": "{taker} 开出角球，{player} 抢到落点，攻门被门将扑出。",
@@ -1536,6 +1536,10 @@
       "volley": "凌空抽射",
       "tap_in": "补射",
       "direct": "直接射门"
+    },
+    "turnoverOutcome": {
+      "counter": "反击",
+      "stopped": "进攻终止"
     }
   },
   "tactics": {

@@ -49,15 +49,34 @@ describe('commentaryTooltipKeys', () => {
     ).toEqual(['label.penalty', 'outcome.miss']);
   });
 
-  it('names an interception as a turnover, not a shot off target', () => {
+  it('says a tackle broke the move', () => {
     // Turnovers carry a lane for the duel that ended the move, but nothing
     // was struck at goal — the row is a tackle, not a miss.
     expect(
       commentaryTooltipKeys({
         typeName: 'turnover',
-        data: { lane: 'center', via: 'intercept', playerName: 'Kang Gue-sung' },
+        data: {
+          lane: 'center',
+          playerName: 'Kang Gue-sung',
+          sequence: { attackPush: { success: false } },
+        },
       }),
-    ).toEqual(['label.turnover']);
+    ).toEqual(['label.interception', 'turnoverOutcome.stopped']);
+  });
+
+  it('says a tackle started a counter', () => {
+    expect(
+      commentaryTooltipKeys({
+        typeName: 'turnover',
+        data: { lane: 'center', via: 'intercept', counterAttacking: true },
+      }),
+    ).toEqual(['label.interception', 'turnoverOutcome.counter']);
+  });
+
+  it('falls back to a bare interception when the sequel is unknown', () => {
+    expect(commentaryTooltipKeys({ typeName: 'turnover', data: {} })).toEqual([
+      'label.interception',
+    ]);
   });
 
   it('falls back to the event label for cards and substitutions', () => {

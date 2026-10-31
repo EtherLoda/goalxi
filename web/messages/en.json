@@ -1492,8 +1492,8 @@
       "attendance_announcement": "attendance",
       "player_introduction": "line-ups",
       "forfeit": "forfeit",
-      "turnover": "turnover",
-      "snapshot": "snapshot"
+      "snapshot": "snapshot",
+      "interception": "interception"
     },
     "corner_saved": {
       "tpl_0": "{taker} swings the corner in and the keeper claws away the effort from {player}.",
@@ -1536,6 +1536,10 @@
       "volley": "volley",
       "tap_in": "tap-in",
       "direct": "direct"
+    },
+    "turnoverOutcome": {
+      "counter": "counter-attack",
+      "stopped": "attack stopped"
     }
   },
   "tactics": {

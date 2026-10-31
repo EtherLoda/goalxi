@@ -53,7 +53,7 @@ const LABEL_TYPES = new Set([
   'attendance_announcement',
   'player_introduction',
   'forfeit',
-  'turnover',
+  'interception',
 ]);
 
 const SET_PIECE_LABELS: Record<string, string> = {
@@ -112,6 +112,20 @@ export function commentaryTooltipKeys(event: CommentaryTooltipEvent): string[] {
     scored ? 'goal' : /SAVE/.test(type) || result === 'save' ? 'save' : missed ? 'miss' : null;
 
   const keys: string[] = [];
+
+  if (/TURNOVER|INTERCEPTION/.test(type)) {
+    // A tackle is one act with two possible sequels, and they read very
+    // differently: the ball is won and the team breaks (a counter is coming),
+    // or the attack is simply snuffed out. The feed's prose already splits on
+    // the same flag — see `formatTurnoverCommentary`.
+    const attackPush = asRecord(sequence?.attackPush);
+    const counter = data.via === 'intercept' || data.counterAttacking === true;
+    const stopped = attackPush?.success === false;
+    keys.push('label.interception');
+    if (counter) keys.push('turnoverOutcome.counter');
+    else if (stopped) keys.push('turnoverOutcome.stopped');
+    return keys;
+  }
 
   if (setPiece) {
     // A set piece is identified by how it started, so the delivery comes
