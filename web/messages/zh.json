@@ -844,7 +844,8 @@
     "hero": {
       "kicker": "联赛",
       "round": "第 {round} / {total} 轮",
-      "completed": "{completed} / {total} 已赛"
+      "completed": "{completed} / {total} 已赛",
+      "season": "S{season} 赛季"
     },
     "history": {
       "title": "联赛历史",

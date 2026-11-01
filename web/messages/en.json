@@ -844,7 +844,8 @@
     "hero": {
       "kicker": "League",
       "round": "Round {round} of {total}",
-      "completed": "{completed} / {total} played"
+      "completed": "{completed} / {total} played",
+      "season": "Season {season}"
     },
     "history": {
       "title": "League History",

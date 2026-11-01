@@ -19,14 +19,12 @@ interface LeagueHeaderProps {
   totalMatchweeks: number;
   /** Matchdays already finished, for the progress bar. */
   matchdaysPlayed?: number;
-  /** Optional: name of the team being viewed (when not on your own team). */
   /** Locale for menu hrefs. */
   locale: string;
   /**
    * Pyramid position + neighbours. Absent while loading, in which case the
-   * navigation strip renders as a row of disabled steps rather than
-   * disappearing (a control that blinks in is worse than one that is
-   * briefly unusable).
+   * navigation strip stays out of the layout rather than rendering a row of
+   * dead arrows.
    */
   context?: LeagueContext | null;
 }
@@ -34,9 +32,10 @@ interface LeagueHeaderProps {
 /**
  * League hero header shown above the main league content.
  *
- * Carries league-level identity, the pyramid navigation strip (move between
- * divisions of the same tier, or up/down a tier) and matchweek progress.
- * The tab navigation lives in RightColumn.
+ * Three bands, in the order a reader needs them: what this league is (meta
+ * line + name), where it sits in the pyramid, and how far the season has run.
+ * The previous version split the same facts across a left block and a
+ * right-aligned block that ended up floating in the middle of the card.
  */
 export default function LeagueHeader({
   leagueName,
@@ -58,60 +57,75 @@ export default function LeagueHeader({
   );
 
   return (
-    <header className="relative overflow-hidden glass-panel rounded-2xl p-6">
-      <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pr-0">
-        <div className="min-w-0 space-y-2">
-          <span className="font-label text-kicker font-black uppercase tracking-[0.3em] text-primary">
-            {t("league.hero.kicker")}
-          </span>
-          <h1 className="font-headline text-2xl md:text-3xl font-black tracking-tighter text-on-surface uppercase italic leading-none">
-            {leagueName}
-          </h1>
-
-          <LeagueNav context={context} locale={locale} />
-
-        </div>
-
-        <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
-          <span className="font-label text-kicker font-black uppercase tracking-[0.25em] text-on-surface-variant/70">
+    <header className="relative overflow-hidden glass-panel rounded-2xl px-6 py-5">
+      <div className="relative z-10">
+        {/* Band 1 — identity. One muted meta line, then the name. */}
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-label text-[10px] font-black uppercase tracking-[0.24em] text-on-surface-variant/70">
+          <span className="text-primary">{t("league.hero.kicker")}</span>
+          <Dot />
+          <span className="tabular-nums">{t("league.hero.season", { season })}</span>
+          <Dot />
+          <span className="tabular-nums">
             {t("league.hero.round", { round: matchweek, total: totalMatchweeks })}
           </span>
-          <span className="font-headline text-2xl font-black text-on-surface leading-none">
-            S{season}
-          </span>
-        </div>
-      </div>
+        </p>
 
-      <div className="relative z-10 mt-5">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="font-label text-kicker font-black uppercase tracking-[0.2em] text-on-surface-variant/70">
-            {t("league.hero.completed", {
-              completed: played,
-              total: totalMatchweeks,
-            })}
-          </span>
-          <span className="font-label text-kicker font-black uppercase tracking-[0.2em] text-primary">
-            {progressPct}%
-          </span>
-        </div>
-        <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+        <h1 className="mt-1.5 font-headline text-2xl md:text-3xl font-black tracking-tight text-on-surface leading-none">
+          {leagueName}
+        </h1>
+
+        {/* Band 2 — the pyramid strip. */}
+        <LeagueNav context={context} locale={locale} />
+
+        {/* Band 3 — the season meter. */}
+        <div className="mt-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/60 tabular-nums">
+              {t("league.hero.completed", {
+                completed: played,
+                total: totalMatchweeks,
+              })}
+            </span>
+            <span className="font-headline text-sm font-black tabular-nums text-primary leading-none">
+              {progressPct}%
+            </span>
+          </div>
           <div
-            className="h-full bg-primary shadow-[0_0_10px_rgba(0,228,121,0.5)] transition-all"
-            style={{ width: `${progressPct}%` }}
-          />
+            className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/5"
+            role="progressbar"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-primary shadow-[0_0_10px_rgba(0,228,121,0.5)] transition-[width] duration-500"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
         </div>
       </div>
     </header>
   );
 }
 
+function Dot() {
+  return (
+    <span aria-hidden className="text-on-surface-variant/30">
+      ·
+    </span>
+  );
+}
+
 /**
- * The pyramid strip: `‹ 48 | level 4 · 49 of 64 | 50 ›` for sideways moves,
- * then `▲ level 3` / `▼ level 5` for vertical ones.
+ * The pyramid strip.
  *
- * Sideways keeps you inside one tier — the thing you do when comparing your
- * own division against its siblings. Vertical is a jump in class, so it gets
- * a separator and a different glyph.
+ * Sideways moves (siblings inside one tier) are paged with a compact ‹ n ›
+ * control — and hidden outright when the tier only holds one division, which
+ * is the common case. Vertical moves are worded ("第 1 级") because a bare
+ * arrow does not say whether it climbs or drops.
+ *
+ * Disabled steps are dropped rather than greyed: at the top of the pyramid
+ * there is nothing above, and a dead "▲ 上级" chip only invites a click.
  */
 function LeagueNav({
   context,
@@ -122,145 +136,122 @@ function LeagueNav({
 }) {
   const t = useTranslations();
 
-  const href = (target: LeagueNeighbour) =>
-    `/${locale}/league/${target.id}`;
+  const href = (target: LeagueNeighbour) => `/${locale}/league/${target.id}`;
 
-  // Without the context row there is no pyramid position to report and no
-  // neighbours to name, so the whole strip stays out of the layout rather
-  // than rendering a row of dead arrows and a lone dash.
   if (!context) return null;
+
+  const { league, divisionsInTier } = context;
+  const canPage = divisionsInTier > 1;
+  const positionLabel =
+    divisionsInTier > 1
+      ? t("league.nav.position", {
+          tier: league.tier,
+          division: league.tierDivision,
+          total: divisionsInTier,
+        })
+      : `${t("league.nav.tier", { tier: league.tier })} · ${t(
+          "league.nav.division",
+          { n: league.tierDivision },
+        )}`;
 
   return (
     <nav
       aria-label={t("league.nav.label")}
-      className="flex flex-wrap items-center gap-1.5 pt-1"
+      className="mt-4 flex flex-wrap items-center gap-2"
     >
-      <NavStep
-        href={context?.prev ? href(context.prev) : null}
-        icon="arrow_back"
-        hint={t("league.nav.prev")}
-        label={
-          context?.prev
-            ? t("league.nav.division", { n: context.prev.tierDivision })
-            : t("league.nav.prevShort")
-        }
-        ariaLabel={
-          context?.prev
-            ? t("league.nav.goTo", {
-                tier: context.prev.tier,
-                n: context.prev.tierDivision,
-              })
-            : undefined
-        }
-      />
-
-      <span
-        className={clsx(
-          "inline-flex h-7 items-center rounded-lg px-2.5",
-          "bg-white/[0.04] font-label text-kicker font-black uppercase tracking-[0.14em]",
-          "text-on-surface-variant tabular-nums",
+      <div className="flex items-center gap-1 rounded-xl bg-white/[0.04] p-1">
+        {canPage && (
+          <PageArrow
+            href={context.prev ? href(context.prev) : null}
+            icon="arrow_back"
+            hint={t("league.nav.prev")}
+            ariaLabel={
+              context.prev
+                ? t("league.nav.goTo", {
+                    tier: context.prev.tier,
+                    n: context.prev.tierDivision,
+                  })
+                : t("league.nav.prevShort")
+            }
+          />
         )}
-      >
-        {t("league.nav.position", {
-          tier: context.league.tier,
-          division: context.league.tierDivision,
-          total: context.divisionsInTier,
-        })}
-      </span>
 
-      <NavStep
-        href={context?.next ? href(context.next) : null}
-        icon="arrow_forward"
-        hint={t("league.nav.next")}
-        label={
-          context?.next
-            ? t("league.nav.division", { n: context.next.tierDivision })
-            : t("league.nav.nextShort")
-        }
-        ariaLabel={
-          context?.next
-            ? t("league.nav.goTo", {
-                tier: context.next.tier,
-                n: context.next.tierDivision,
-              })
-            : undefined
-        }
-      />
+        <span className="px-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant tabular-nums">
+          {positionLabel}
+        </span>
 
-      <span aria-hidden className="mx-1 h-4 w-px bg-white/10" />
+        {canPage && (
+          <PageArrow
+            href={context.next ? href(context.next) : null}
+            icon="arrow_forward"
+            hint={t("league.nav.next")}
+            ariaLabel={
+              context.next
+                ? t("league.nav.goTo", {
+                    tier: context.next.tier,
+                    n: context.next.tierDivision,
+                  })
+                : t("league.nav.nextShort")
+            }
+          />
+        )}
+      </div>
 
-      <NavStep
-        href={context?.up ? href(context.up) : null}
-        icon="expand_less"
-        hint={t("league.nav.up")}
-        label={
-          context?.up
-            ? t("league.nav.tier", { tier: context.up.tier })
-            : t("league.nav.upShort")
-        }
-        ariaLabel={
-          context?.up
-            ? t("league.nav.goTo", {
+      {(context.up || context.down) && (
+        <div className="flex items-center gap-1">
+          {context.up && (
+            <TierStep
+              href={href(context.up)}
+              icon="expand_less"
+              label={t("league.nav.tier", { tier: context.up.tier })}
+              hint={t("league.nav.up")}
+              ariaLabel={t("league.nav.goTo", {
                 tier: context.up.tier,
                 n: context.up.tierDivision,
-              })
-            : undefined
-        }
-      />
-      <NavStep
-        href={context?.down ? href(context.down) : null}
-        icon="expand_more"
-        hint={t("league.nav.down")}
-        label={
-          context?.down
-            ? t("league.nav.tier", { tier: context.down.tier })
-            : t("league.nav.downShort")
-        }
-        ariaLabel={
-          context?.down
-            ? t("league.nav.goTo", {
+              })}
+            />
+          )}
+          {context.down && (
+            <TierStep
+              href={href(context.down)}
+              icon="expand_more"
+              label={t("league.nav.tier", { tier: context.down.tier })}
+              hint={t("league.nav.down")}
+              ariaLabel={t("league.nav.goTo", {
                 tier: context.down.tier,
                 n: context.down.tierDivision,
-              })
-            : undefined
-        }
-      />
+              })}
+            />
+          )}
+        </div>
+      )}
     </nav>
   );
 }
 
-/**
- * One step of the pyramid strip. Renders a link when the neighbour exists and
- * a disabled chip when the league is at the edge of the pyramid — the control
- * keeps its size either way so the row does not reflow as you move.
- */
-function NavStep({
+const STEP_BASE =
+  "inline-flex h-7 items-center justify-center rounded-lg font-label text-[10px] font-black uppercase tracking-[0.14em] tabular-nums transition-colors";
+
+/** ‹ › inside the pager. Keeps its footprint when disabled so the row holds. */
+function PageArrow({
   href,
   icon,
   hint,
-  label,
   ariaLabel,
 }: {
   href: string | null;
   icon: MaterialIconName;
   hint: string;
-  label: string;
-  ariaLabel?: string;
+  ariaLabel: string;
 }) {
-  const base = clsx(
-    "inline-flex h-7 items-center gap-1 rounded-lg px-2",
-    "font-label text-kicker font-bold tabular-nums",
-  );
-
   if (!href) {
     return (
       <span
         aria-disabled="true"
         title={hint}
-        className={clsx(base, "text-outline/40 cursor-not-allowed")}
+        className={clsx(STEP_BASE, "w-6 text-outline/30 cursor-not-allowed")}
       >
-        <AppIcon name={icon} className="text-[14px]" />
-        <span className="hidden sm:inline">{label}</span>
+        <AppIcon name={icon} className="text-[16px]" />
       </span>
     );
   }
@@ -269,11 +260,40 @@ function NavStep({
     <Link
       href={href}
       title={hint}
-      aria-label={ariaLabel ?? hint}
+      aria-label={ariaLabel}
       className={clsx(
-        base,
-        "bg-white/[0.04] text-on-surface-variant",
-        "hover:bg-white/[0.08] hover:text-on-surface transition-colors",
+        STEP_BASE,
+        "w-6 text-on-surface-variant hover:bg-white/10 hover:text-on-surface",
+      )}
+    >
+      <AppIcon name={icon} className="text-[16px]" />
+    </Link>
+  );
+}
+
+/** ▲ ▼ with the tier number spelled out — an arrow alone is ambiguous. */
+function TierStep({
+  href,
+  icon,
+  label,
+  hint,
+  ariaLabel,
+}: {
+  href: string;
+  icon: MaterialIconName;
+  label: string;
+  hint: string;
+  ariaLabel: string;
+}) {
+  return (
+    <Link
+      href={href}
+      title={hint}
+      aria-label={ariaLabel}
+      className={clsx(
+        STEP_BASE,
+        "gap-1 bg-white/[0.04] px-2 text-on-surface-variant",
+        "hover:bg-white/[0.08] hover:text-on-surface",
       )}
     >
       <AppIcon name={icon} className="text-[14px]" />
