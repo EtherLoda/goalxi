@@ -1,7 +1,6 @@
 "use client";
 
 import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
-import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { clsx } from "clsx";
@@ -23,8 +22,6 @@ interface LeagueHeaderProps {
   /** Optional: name of the team being viewed (when not on your own team). */
   /** Locale for menu hrefs. */
   locale: string;
-  /** League id — used to build the /history href. */
-  leagueId: string;
   /**
    * Pyramid position + neighbours. Absent while loading, in which case the
    * navigation strip renders as a row of disabled steps rather than
@@ -48,7 +45,6 @@ export default function LeagueHeader({
   totalMatchweeks,
   matchdaysPlayed,
   locale,
-  leagueId,
   context,
 }: LeagueHeaderProps) {
   const t = useTranslations();
@@ -63,11 +59,7 @@ export default function LeagueHeader({
 
   return (
     <header className="relative overflow-hidden glass-panel rounded-2xl p-6">
-      <div className="absolute top-3 right-3 z-20">
-        <MoreMenu locale={locale} leagueId={leagueId} />
-      </div>
-
-      <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pr-12">
+      <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pr-0">
         <div className="min-w-0 space-y-2">
           <span className="font-label text-kicker font-black uppercase tracking-[0.3em] text-primary">
             {t("league.hero.kicker")}
@@ -287,83 +279,5 @@ function NavStep({
       <AppIcon name={icon} className="text-[14px]" />
       <span className="hidden sm:inline">{label}</span>
     </Link>
-  );
-}
-
-/**
- * "More" overflow menu — three-dot button in the top-right that opens
- * a glass dropdown. Currently exposes a single "History" item.
- */
-function MoreMenu({ locale, leagueId }: { locale: string; leagueId: string }) {
-  const t = useTranslations();
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  // Close on outside click / Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("league.hero.more")}
-        className={clsx(
-          "inline-flex items-center gap-1.5 h-8 px-3 rounded-full",
-          "glass-panel border border-white/10",
-          "font-label text-kicker font-black uppercase tracking-[0.2em]",
-          "text-on-surface-variant hover:text-on-surface hover:border-white/20",
-          "transition-colors",
-        )}
-        data-testid="league-more-menu-trigger"
-      >
-        <AppIcon name="more_horiz" className="text-base" />
-        <span className="hidden sm:inline">{t("league.hero.more")}</span>
-      </button>
-
-      {open && (
-        <div
-          role="menu"
-          className={clsx(
-            "absolute right-0 top-full mt-2 min-w-[180px] z-30",
-            "glass-panel rounded-xl border border-white/10 shadow-2xl",
-            "py-1 overflow-hidden",
-          )}
-          data-testid="league-more-menu"
-        >
-          <Link
-            href={`/${locale}/league/${leagueId}/history`}
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className={clsx(
-              "flex items-center gap-2.5 px-3 py-2.5",
-              "font-headline text-xs font-bold uppercase tracking-wider",
-              "text-on-surface hover:bg-white/5 transition-colors",
-            )}
-          >
-            <AppIcon name="history" className="text-base text-primary" />
-            <span>{t("league.hero.menu.history")}</span>
-          </Link>
-        </div>
-      )}
-    </div>
   );
 }

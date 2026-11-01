@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import LeftColumn from "@/components/league/LeftColumn";
 import RightColumn from "@/components/league/RightColumn";
 import LeagueHeader from "@/components/league/LeagueHeader";
+import LeagueMoreInfo from "@/components/league/LeagueMoreInfo";
 import { useAuth } from "@/contexts/AuthContext";
 import { VisitTracker } from "@/components/visits/VisitTracker";
 import { VisitorsPanel } from "@/components/visits/VisitorsPanel";
@@ -156,7 +157,6 @@ function LeaguePageContent() {
   const [lastMatchweek, setLastMatchweek] = useState<number | null>(null);
   const [nextMatchweek, setNextMatchweek] = useState<number | null>(null);
   const [nextRoundMatches, setNextRoundMatches] = useState<MatchResult[]>([]);
-  const [allMatches, setAllMatches] = useState<Match[]>([]);
   const [leagueNews, setLeagueNews] = useState<(LeagueNewsItem & { timeAgo: string })[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [visits, setVisits] = useState<VisitList | null>(null);
@@ -200,7 +200,6 @@ function LeaguePageContent() {
           matchesData.data || [],
           leagueId,
         );
-        setAllMatches(leagueMatches);
 
         // Derived from the rows — see `lib/league-fixtures`. The previous
         // code computed a global matchday index as `m.round ?? m.week * 2`
@@ -287,7 +286,6 @@ function LeaguePageContent() {
         totalMatchweeks={matchdayCount}
         matchdaysPlayed={matchdaysPlayed}
         locale={locale}
-        leagueId={leagueId}
         context={leagueContext}
       />
 
@@ -311,13 +309,13 @@ function LeaguePageContent() {
           <RightColumn
             standings={standings}
             userTeamId={userTeam?.id}
-            allMatches={allMatches}
             locale={locale}
             zones={zoneModel}
             teamStatus={teamStatus}
           />
         </div>
-        <aside className="lg:col-span-2">
+        <aside className="lg:col-span-2 space-y-6">
+          <LeagueMoreInfo locale={locale} leagueId={leagueId} />
           <GlassPanel className="overflow-hidden">
             <VisitorsPanel visits={visits} subjectType="league" />
           </GlassPanel>

@@ -844,11 +844,7 @@
     "hero": {
       "kicker": "联赛",
       "round": "第 {round} / {total} 轮",
-      "completed": "{completed} / {total} 已赛",
-      "more": "更多",
-      "menu": {
-        "history": "历史"
-      }
+      "completed": "{completed} / {total} 已赛"
     },
     "history": {
       "title": "联赛历史",
@@ -922,10 +918,6 @@
     },
     "rightColumn": {
       "standings": "积分榜",
-      "data": "联赛数据",
-      "fixtures": "对阵表",
-      "history": "历史",
-      "comingSoon": "即将推出",
       "status": "球队状态"
     },
     "nav": {
@@ -953,6 +945,12 @@
       "left": "转出",
       "window": "近 {days} 天",
       "empty": "暂无数据"
+    },
+    "moreInfo": {
+      "title": "更多信息",
+      "fixtures": "对阵表",
+      "statistics": "数据",
+      "history": "联赛历史"
     }
   },
   "finance": {

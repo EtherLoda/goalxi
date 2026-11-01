@@ -844,11 +844,7 @@
     "hero": {
       "kicker": "League",
       "round": "Round {round} of {total}",
-      "completed": "{completed} / {total} played",
-      "more": "More",
-      "menu": {
-        "history": "History"
-      }
+      "completed": "{completed} / {total} played"
     },
     "history": {
       "title": "League History",
@@ -922,10 +918,6 @@
     },
     "rightColumn": {
       "standings": "Standings",
-      "data": "League Data",
-      "fixtures": "Fixtures",
-      "history": "History",
-      "comingSoon": "Coming Soon",
       "status": "Status"
     },
     "nav": {
@@ -953,6 +945,12 @@
       "left": "OUT",
       "window": "Last {days}d",
       "empty": "No data yet"
+    },
+    "moreInfo": {
+      "title": "More information",
+      "fixtures": "Fixtures",
+      "statistics": "Statistics",
+      "history": "Series history"
     }
   },
   "finance": {

@@ -224,3 +224,46 @@ export function matchdayGroups<T extends FixtureLike>(
       : [],
   };
 }
+
+/** One matchday, as the fixtures board draws it. */
+export interface MatchdayGroup<T extends FixtureLike = FixtureLike> {
+  key: string;
+  week: number;
+  round: number;
+  matches: T[];
+  /** Earliest kickoff in the group — the sort key, since labels repeat. */
+  firstKickoff: string;
+}
+
+/**
+ * Group every fixture by matchday and order the groups by kickoff.
+ *
+ * Ordering by the earliest kickoff rather than by the label matters: a
+ * rescheduled fixture would otherwise drag its whole round above or below
+ * its neighbours, and `(week, round)` alone does not say when a round was
+ * actually played.
+ */
+export function groupMatchdays<T extends FixtureLike>(
+  matches: readonly T[],
+): MatchdayGroup<T>[] {
+  const byKey = new Map<string, T[]>();
+  for (const match of matches) {
+    const key = matchdayKey(match);
+    const bucket = byKey.get(key);
+    if (bucket) bucket.push(match);
+    else byKey.set(key, [match]);
+  }
+
+  return [...byKey.entries()]
+    .map(([key, group]) => ({
+      key,
+      week: group[0]?.week ?? 0,
+      round: group[0]?.round ?? 0,
+      matches: group,
+      firstKickoff: group.reduce(
+        (min, m) => (m.scheduledAt < min ? m.scheduledAt : min),
+        group[0]?.scheduledAt ?? '',
+      ),
+    }))
+    .sort((a, b) => a.firstKickoff.localeCompare(b.firstKickoff));
+}
