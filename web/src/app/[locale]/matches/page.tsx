@@ -260,8 +260,6 @@ function MatchesPageContent() {
           ) : (
             <div className="space-y-2">
               {recentRows.map((match) => {
-                const userScore = match.isUserHome ? match.homeScore : match.awayScore;
-                const opponentScore = match.isUserHome ? match.awayScore : match.homeScore;
                 return (
                   <Link
                     key={match.id}
@@ -292,22 +290,12 @@ function MatchesPageContent() {
                           cupRound={match.cupRound ?? null}
                         />
                         <span>{formatDate(match.scheduledAt)}</span>
-                        <span className="text-on-surface-variant/40">•</span>
-                        <span
-                          className={clsx(
-                            'font-black',
-                            isHomeMatch(match) ? 'text-primary' : 'text-secondary',
-                          )}
-                        >
-                          {isHomeMatch(match) ? 'H' : 'A'}
-                        </span>
                       </div>
                       <div className="font-headline text-sm font-bold text-on-surface truncate">
-                        {match.isUserHome ? match.homeTeam?.name : match.awayTeam?.name} -{' '}
-                        {match.isUserHome ? match.awayTeam?.name : match.homeTeam?.name}
+                        {match.homeTeam?.name} - {match.awayTeam?.name}
                       </div>
                     </div>
-                    {/* Right: score */}
+                    {/* Right: score, in the same home-away order as the names */}
                     <div className="text-right shrink-0">
                       <p
                         className={clsx(
@@ -318,7 +306,7 @@ function MatchesPageContent() {
                           (!match.result) && 'text-on-surface-variant',
                         )}
                       >
-                        {userScore ?? '-'} - {opponentScore ?? '-'}
+                        {match.homeScore ?? '-'} - {match.awayScore ?? '-'}
                       </p>
                       <AppIcon name="chevron_right" className="text-on-surface-variant/40 text-base group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </div>

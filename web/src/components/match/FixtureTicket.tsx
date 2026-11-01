@@ -30,7 +30,6 @@ export function FixtureTicket({
   const tCommon = useTranslations('common');
   const format = useFormatter();
   const date = new Date(match.scheduledAt);
-  const opponentName = isHome ? match.awayTeam?.name : match.homeTeam?.name;
 
   // Locale-aware so a Chinese UI doesn't print "SAT / OCT / 02:00 PM".
   const monthLabel = format.dateTime(date, { month: 'short' }).toUpperCase();
@@ -91,20 +90,6 @@ export function FixtureTicket({
             cupRound={match.cupRound ?? null}
             className="mr-0.5"
           />
-          {/* Home/away reads the same way here as in the results rail:
-              primary = you are the host, muted = you are the visitor. It used
-              to borrow the jersey colour, which made every away row red and
-              collided with the loss colour. */}
-          <span
-            className={clsx(
-              'px-1.5 py-0.5 rounded font-black whitespace-nowrap shrink-0 border',
-              isHome
-                ? 'bg-primary/10 text-primary border-primary/25'
-                : 'bg-secondary/10 text-secondary border-secondary/25',
-            )}
-          >
-            {isHome ? t('home') : t('away')}
-          </span>
           <span className="text-on-surface-variant/60 whitespace-nowrap shrink-0">
             {timeLabel}
           </span>
@@ -122,11 +107,15 @@ export function FixtureTicket({
             })}
           </span>
         </div>
-        <div className="font-headline text-base font-bold text-on-surface truncate">
-          <span className="text-on-surface-variant/60 font-medium">
-            {isHome ? tCommon('vs') : tCommon('at')}
-          </span>{' '}
-          {opponentName || tCommon('tbd')}
+        {/* Both sides, always in home-away order: the stripe already says
+            whether you are the host, so a separate HOME/AWAY chip was saying
+            it twice and pushing the opponent out of the row. */}
+        <div className="flex items-baseline gap-1.5 font-headline text-base font-bold text-on-surface">
+          <span className="min-w-0 truncate">{match.homeTeam?.name ?? tCommon('tbd')}</span>
+          <span className="shrink-0 text-label font-medium uppercase tracking-wider text-on-surface-variant/60">
+            {tCommon('vs')}
+          </span>
+          <span className="min-w-0 truncate">{match.awayTeam?.name ?? tCommon('tbd')}</span>
         </div>
       </Link>
 
