@@ -295,7 +295,7 @@ function LeaguePageContent() {
           1280 so the left pair keeps its width once the rail takes a share;
           the standings column gives some up and its rows are tighter, since a
           table of sixteen is scanned by rank, not read line by line. */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-11">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-10">
         <div className="lg:col-span-4">
           <LeftColumn
             news={leagueNews}
@@ -307,7 +307,7 @@ function LeaguePageContent() {
             locale={locale}
           />
         </div>
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-4">
           <RightColumn
             standings={standings}
             userTeamId={userTeam?.id}

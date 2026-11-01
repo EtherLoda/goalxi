@@ -106,19 +106,23 @@ export default function StandingsTable({
               itself the moment the page moved. */}
           <thead>
             <tr className="font-label text-kicker font-black uppercase tracking-[0.2em] text-on-surface-variant/70 border-b border-white/5">
+              {/* Fixed widths on the numeric columns left the club cell to
+                  swallow every spare pixel, which read as a chasm between a
+                  name and its record. They size to content now and share the
+                  slack instead. */}
               <th className="pb-2 pl-3 pr-1 w-11">#</th>
               <th className="pb-2 pr-4">{t("league.standings.club")}</th>
-              <th className="pb-2 text-center w-9">{t("league.standings.pl")}</th>
-              <th className="pb-2 text-center w-7">{t("league.standings.w")}</th>
-              <th className="pb-2 text-center w-7">{t("league.standings.d")}</th>
-              <th className="pb-2 text-center w-7">{t("league.standings.l")}</th>
-              <th className="pb-2 text-center w-8">{t("league.standings.gf")}</th>
-              <th className="pb-2 text-center w-8">{t("league.standings.ga")}</th>
-              <th className="pb-2 text-center w-8">{t("league.standings.gd")}</th>
-              <th className="pb-2 text-center w-9 font-black text-on-surface">
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.pl")}</th>
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.w")}</th>
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.d")}</th>
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.l")}</th>
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.gf")}</th>
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.ga")}</th>
+              <th className="pb-2 px-2 text-center whitespace-nowrap">{t("league.standings.gd")}</th>
+              <th className="pb-2 px-2 text-center font-black text-on-surface">
                 {t("league.standings.pts")}
               </th>
-              <th className="pb-2 pl-3 text-center w-28">
+              <th className="pb-2 pl-3 pr-1 text-center hidden xl:table-cell">
                 {t("league.standings.form")}
               </th>
             </tr>
@@ -168,7 +172,7 @@ export default function StandingsTable({
                   {/* Position, as a zone-coloured badge: the rank itself
                       carries the promotion / relegation information, so the
                       row needs no separate rail or arrow. */}
-                  <td className="py-[5px] pl-3 pr-1">
+                  <td className="py-[5px] pl-3 pr-1 hidden xl:table-cell">
                     <RankBadge position={row.position} zone={zone} />
                   </td>
 
@@ -196,25 +200,25 @@ export default function StandingsTable({
                     </div>
                   </td>
 
-                  <td className="py-[5px] text-center font-headline text-on-surface-variant">
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap font-headline text-on-surface-variant">
                     {row.played}
                   </td>
 
-                  <td className="py-[5px] text-center">{row.wins}</td>
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap">{row.wins}</td>
 
-                  <td className="py-[5px] text-center">{row.draws}</td>
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap">{row.draws}</td>
 
-                  <td className="py-[5px] text-center">{row.losses}</td>
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap">{row.losses}</td>
 
-                  <td className="py-[5px] text-center tabular-nums">
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap tabular-nums">
                     {row.goalsFor}
                   </td>
 
-                  <td className="py-[5px] text-center tabular-nums">
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap tabular-nums">
                     {row.goalsAgainst}
                   </td>
 
-                  <td className="py-[5px] text-center font-headline">
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap font-headline">
                     <span
                       className={clsx(
                         row.goalDifference > 0 && "text-primary",
@@ -227,11 +231,11 @@ export default function StandingsTable({
                     </span>
                   </td>
 
-                  <td className="py-[5px] text-center font-headline font-black text-primary">
+                  <td className="py-[5px] px-2 text-center whitespace-nowrap font-headline font-black text-primary">
                     {row.points}
                   </td>
 
-                  <td className="py-[5px] pl-3">
+                  <td className="py-[5px] pl-3 pr-1">
                     {formResults.length > 0 ? (
                       <FormChipStrip
                         results={formResults}

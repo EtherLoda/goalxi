@@ -96,8 +96,8 @@ export default function RightColumn({
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
                 className={clsx(
-                  'flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full',
-                  'font-headline text-[11px] font-black uppercase tracking-[0.2em]',
+                  'flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-full whitespace-nowrap',
+                  'font-headline text-[11px] font-black uppercase tracking-[0.12em]',
                   'transition-all',
                   active
                     ? 'bg-primary text-on-primary shadow-[0_0_14px_rgba(0,228,121,0.45)]'
