@@ -56,16 +56,23 @@ function MatchRow({
   );
 
   return (
-    <Link
-      href={`/${locale}/matches/${match.id}`}
-      className="flex items-center gap-2 py-1.5 px-2.5 rounded-lg hover:bg-white/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60 transition-colors group"
-    >
+    // The row is a link, but the tactics button inside it is a link too, and
+    // an <a> may not contain another. The anchor is therefore stretched over
+    // the row (absolute inset-0) with the contents sitting above it and
+    // ignoring pointer events — so a click anywhere on the row lands on the
+    // anchor, while the button re-enables its own pointer events.
+    <div className="relative flex items-center gap-2 py-1.5 px-2.5 rounded-lg hover:bg-white/5 transition-colors group">
+      <Link
+        href={`/${locale}/matches/${match.id}`}
+        aria-label={`${match.homeTeam} vs ${match.awayTeam}`}
+        className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+      />
       {/* Both club names in FULL, stacked. The column is ~270px and a
           Chinese club name is four to six characters, so a single line
           with a score pill in the middle could only ever show
           abbreviations. Stacking buys the width back: each name gets the
           whole column, and the pill sits outside both. */}
-      <div className="flex flex-1 min-w-0 flex-col gap-1">
+      <div className="pointer-events-none relative z-10 flex flex-1 min-w-0 flex-col gap-1">
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className={clsx(
@@ -86,12 +93,7 @@ function MatchRow({
             {match.homeTeam}
           </span>
           {showTacticsButton && isUserHome && (
-            <span
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
+            <span className="pointer-events-auto">
               <TacticsEntryButton
                 matchId={match.id}
                 matchStatus={match.status!}
@@ -122,12 +124,7 @@ function MatchRow({
             {match.awayTeam}
           </span>
           {showTacticsButton && isUserAway && (
-            <span
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
+            <span className="pointer-events-auto">
               <TacticsEntryButton
                 matchId={match.id}
                 matchStatus={match.status!}
@@ -142,7 +139,7 @@ function MatchRow({
 
       <div
         className={clsx(
-          'font-headline font-black px-2 py-1 rounded-md shrink-0 min-w-[46px] text-center text-[11px] tabular-nums',
+          'pointer-events-none relative z-10 font-headline font-black px-2 py-1 rounded-md shrink-0 min-w-[46px] text-center text-[11px] tabular-nums',
           showScore
             ? homeWin
               ? 'bg-primary/15 text-primary'
@@ -154,7 +151,7 @@ function MatchRow({
       >
         {showScore ? `${match.homeScore}-${match.awayScore}` : 'vs'}
       </div>
-    </Link>
+    </div>
   );
 }
 
