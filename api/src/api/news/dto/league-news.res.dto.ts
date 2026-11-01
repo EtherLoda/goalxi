@@ -8,16 +8,24 @@ import {
 } from '@/decorators/field.decorators';
 import { Exclude, Expose } from 'class-transformer';
 
+/**
+ * What a league feed item is about.
+ *
+ * Only transfers for now: the wording lives in `web/messages/*` so it can be
+ * written — and linked — per locale, which means the API only has to ship the
+ * facts. Match results used to live here too, but the league page already
+ * prints this matchday and the next one right above the feed.
+ */
 export enum LeagueNewsItemType {
   TRANSFER = 'TRANSFER',
-  MATCH_RESULT = 'MATCH_RESULT',
-  PRIZE_MONEY = 'PRIZE_MONEY',
-  TRAINING_UPDATE = 'TRAINING_UPDATE',
 }
+
+/** How the player moved: bought out of a contract, or won at auction. */
+export type TransferKind = 'buyout' | 'auction';
 
 @Exclude()
 export class LeagueNewsItemDto {
-  @NumberField()
+  @StringField()
   @Expose()
   id: string;
 
@@ -29,23 +37,10 @@ export class LeagueNewsItemDto {
   @Expose()
   date: Date;
 
-  @StringField()
-  @Expose()
-  title: string;
-
-  @StringField()
-  @Expose()
-  description: string;
-
   @NumberField()
   @Expose()
   season: number;
 
-  @NumberField()
-  @Expose()
-  week: number;
-
-  // Transfer specific
   @NumberField()
   @Expose()
   playerId?: number;
@@ -66,35 +61,9 @@ export class LeagueNewsItemDto {
   @Expose()
   amount?: number;
 
-  // Match specific
-  @NumberField()
+  @StringField()
   @Expose()
-  matchId?: string;
-
-  @ClassField(() => TeamResDto)
-  @Expose()
-  homeTeam?: TeamResDto;
-
-  @ClassField(() => TeamResDto)
-  @Expose()
-  awayTeam?: TeamResDto;
-
-  @NumberField()
-  @Expose()
-  homeScore?: number;
-
-  @NumberField()
-  @Expose()
-  awayScore?: number;
-
-  // Prize specific
-  @NumberField()
-  @Expose()
-  prizeAmount?: number;
-
-  @NumberField()
-  @Expose()
-  position?: number;
+  transferKind?: TransferKind;
 }
 
 export class LeagueNewsResDto {

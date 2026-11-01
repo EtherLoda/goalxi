@@ -2063,24 +2063,16 @@ interface NotificationListResponse {
 
 interface LeagueNewsItem {
   id: string;
-  type: 'TRANSFER' | 'MATCH_RESULT' | 'PRIZE_MONEY';
+  type: 'TRANSFER';
   date: string;
-  title: string;
-  description: string;
   season: number;
-  week: number;
-  playerId?: string;
+  playerId?: number;
   playerName?: string;
   fromTeam?: Team;
   toTeam?: Team;
   amount?: number;
-  matchId?: string;
-  homeTeam?: Team;
-  awayTeam?: Team;
-  homeScore?: number;
-  awayScore?: number;
-  prizeAmount?: number;
-  position?: number;
+  /** How the deal was done: a contract bought out, or an auction won. */
+  transferKind?: 'buyout' | 'auction';
 }
 
 interface LeagueNewsResponse {

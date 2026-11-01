@@ -879,13 +879,26 @@
     },
     "viewing": "VIEWING",
     "recentEvents": {
-      "title": "Recent Events",
+      "title": "Recent",
       "types": {
-        "transfer": "Transfer",
-        "matchResult": "Match Result",
-        "prizeMoney": "Prize"
+        "transfer": "Transfer"
       },
-      "viewMatch": "View Match"
+      "emptyTitle": "No news yet",
+      "emptyHint": "Signings inside this league will show up here.",
+      "transfer": {
+        "fallbackPlayer": "A player",
+        "fallbackTeam": "a club",
+        "fallbackAmount": "an undisclosed fee",
+        "kind": {
+          "buyout": "Buyout",
+          "auction": "Auction"
+        },
+        "tpl_0": "<from>{fromName}</from> have sold <player>{playerName}</player> to <to>{toName}</to> for {amount}.",
+        "tpl_1": "<player>{playerName}</player> has left <from>{fromName}</from> for <to>{toName}</to> in a {amount} move.",
+        "tpl_2": "<to>{toName}</to> have signed <player>{playerName}</player> from <from>{fromName}</from> for {amount}.",
+        "tpl_3": "Deal done: <player>{playerName}</player> swaps <from>{fromName}</from> for <to>{toName}</to>, {amount}.",
+        "tpl_undisclosed": "<player>{playerName}</player> has joined <to>{toName}</to> from <from>{fromName}</from> for an undisclosed fee."
+      }
     },
     "matchweek": {
       "thisRound": "Round {round}",

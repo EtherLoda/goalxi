@@ -1,4 +1,5 @@
 import { Uuid } from '@/common/types/common.type';
+import { StorageService } from '@/api/storage/storage.service';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Test, TestingModule } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
@@ -56,6 +57,12 @@ describe('UserController', () => {
         {
           provide: UserService,
           useValue: userServiceValue,
+        },
+        {
+          // The avatar-upload route injects it; the spec never uploads, so a
+          // stub is enough to let Nest resolve the controller graph.
+          provide: StorageService,
+          useValue: { uploadUserAvatar: jest.fn() },
         },
       ],
     }).compile();

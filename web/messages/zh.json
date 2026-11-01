@@ -881,11 +881,24 @@
     "recentEvents": {
       "title": "近期动态",
       "types": {
-        "transfer": "转会",
-        "matchResult": "比赛结果",
-        "prizeMoney": "奖金"
+        "transfer": "转会"
       },
-      "viewMatch": "查看比赛"
+      "emptyTitle": "暂无动态",
+      "emptyHint": "等到有球员在联赛内完成转会，这里就会有动静。",
+      "transfer": {
+        "fallbackPlayer": "某位球员",
+        "fallbackTeam": "某支球队",
+        "fallbackAmount": "未披露的费用",
+        "kind": {
+          "buyout": "买断",
+          "auction": "竞价"
+        },
+        "tpl_0": "<from>{fromName}</from> 把 <player>{playerName}</player> 卖给了 <to>{toName}</to>，进账 {amount}。",
+        "tpl_1": "<player>{playerName}</player> 从 <from>{fromName}</from> 转投 <to>{toName}</to>，转会费 {amount}。",
+        "tpl_2": "<to>{toName}</to> 官宣签下 <player>{playerName}</player>，从 <from>{fromName}</from> 手里花了 {amount}。",
+        "tpl_3": "一笔 {amount} 的交易：<player>{playerName}</player> 离开 <from>{fromName}</from>，去了 <to>{toName}</to>。",
+        "tpl_undisclosed": "<player>{playerName}</player> 从 <from>{fromName}</from> 转投 <to>{toName}</to>，费用未披露。"
+      }
     },
     "matchweek": {
       "thisRound": "第 {round} 轮",

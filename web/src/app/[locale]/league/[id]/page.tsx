@@ -157,7 +157,7 @@ function LeaguePageContent() {
   const [lastMatchweek, setLastMatchweek] = useState<number | null>(null);
   const [nextMatchweek, setNextMatchweek] = useState<number | null>(null);
   const [nextRoundMatches, setNextRoundMatches] = useState<MatchResult[]>([]);
-  const [leagueNews, setLeagueNews] = useState<(LeagueNewsItem & { timeAgo: string })[]>([]);
+  const [leagueNews, setLeagueNews] = useState<LeagueNewsItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [visits, setVisits] = useState<VisitList | null>(null);
 
@@ -168,7 +168,6 @@ function LeaguePageContent() {
           leagueData,
           standingsData,
           matchesData,
-          newsData,
           contextData,
           teamStatusData,
           visitsData,
@@ -178,9 +177,6 @@ function LeaguePageContent() {
           api.matches
             .getByLeague(leagueId, {})
             .catch(() => ({ data: [] })),
-          api.news
-            .getLeagueNews(leagueId, { limit: 10 })
-            .catch(() => ({ items: [] })),
           api.leagues.getContext(leagueId).catch(() => null),
           api.leagues.getTeamStatus(leagueId).catch(() => null),
           // Decoration: a Redis outage must not blank the league page.
@@ -224,16 +220,14 @@ function LeaguePageContent() {
         setLastMatchweek(lastMatchday[0]?.week ?? null);
         setNextMatchweek(nextMatchday[0]?.week ?? null);
 
-        const newsWithTimeAgo = (newsData?.items || []).map((item: LeagueNewsItem) => {
-          const date = new Date(item.date);
-          const now = new Date();
-          const diffMs = now.getTime() - date.getTime();
-          const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-          const diffDays = Math.floor(diffHours / 24);
-          const timeAgo = diffDays > 0 ? `${diffDays}d ago` : diffHours > 0 ? `${diffHours}h ago` : 'Just now';
-          return { ...item, timeAgo };
-        });
-        setLeagueNews(newsWithTimeAgo);
+        // Scoped to this season: a feed that mixes last year's signings into
+        // this year's table is worse than no feed.
+        const season = fixtureSeason(leagueMatches);
+        const newsData = await api.news
+          .getLeagueNews(leagueId, { season: season ?? undefined, limit: 10 })
+          .catch(() => ({ items: [] }));
+        setLeagueNews(newsData?.items ?? []);
+
       } catch (error) {
         console.error("[LeaguePage] Failed to fetch league data:", error);
       } finally {

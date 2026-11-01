@@ -13,6 +13,7 @@ import {
   LeagueNewsItemDto,
   LeagueNewsItemType,
   LeagueNewsResDto,
+  TransferKind,
 } from './dto/league-news.res.dto';
 
 @Injectable()
@@ -25,7 +26,12 @@ export class NewsService {
   ) {}
 
   /**
-   * Get recent news for a league: transfers, match results, and prize money
+   * Recent transfers involving this league's teams.
+   *
+   * Facts only: the sentence ("X leaves Y for Z") is assembled in the web app
+   * so it can be worded per locale, varied per item, and so the player and
+   * team names are real links. Everything the copy needs — ids, names, amount,
+   * how the deal was done — is on the payload.
    */
   async getLeagueNews(
     leagueId: string,
@@ -34,7 +40,6 @@ export class NewsService {
   ): Promise<LeagueNewsResDto> {
     const items: LeagueNewsItemDto[] = [];
 
-    // Get all teams in this league
     const teams = await this.teamRepo.find({
       where: { leagueId },
       select: ['id', 'name'],
@@ -45,7 +50,6 @@ export class NewsService {
       return { items: [], total: 0 };
     }
 
-    // Fetch recent transfers (completed) for teams in this league
     const transfers = await this.transferTxRepo.find({
       where: [
         {
@@ -58,60 +62,43 @@ export class NewsService {
       order: { settledAt: 'DESC' },
     });
 
-    // Filter and map transfers to news items
     const seenTransferIds = new Set<string>();
     for (const tx of transfers) {
       if (seenTransferIds.has(tx.id)) continue;
       seenTransferIds.add(tx.id);
 
-      if (!season || tx.season === season) {
-        const newsItem = new LeagueNewsItemDto();
-        newsItem.id = tx.id;
-        newsItem.type = LeagueNewsItemType.TRANSFER;
-        newsItem.date = tx.settledAt || tx.createdAt;
-        newsItem.season = tx.season;
-        newsItem.week = 16; // Transfers happen at end of season
-        newsItem.playerId = tx.playerId;
-        newsItem.playerName = tx.player?.name;
-        newsItem.fromTeam = plainToInstance(TeamResDto, tx.fromTeam, {
-          excludePrefixes: [],
-        });
-        newsItem.toTeam = plainToInstance(TeamResDto, tx.toTeam, {
-          excludePrefixes: [],
-        });
-        newsItem.amount = tx.amount;
-        newsItem.title =
-          tx.type === TransferTransactionType.BUYOUT ? 'Buyout' : 'Auction';
-        newsItem.description = `${tx.player?.name || 'Player'} transferred from ${tx.fromTeam?.name || 'Team'} to ${tx.toTeam?.name || 'Team'} for ${this.formatAmount(tx.amount)}`;
-        items.push(newsItem);
-      }
+      // A season-scoped feed must not mix in last year's signings.
+      if (season && tx.season !== season) continue;
+
+      const newsItem = new LeagueNewsItemDto();
+      newsItem.id = tx.id;
+      newsItem.type = LeagueNewsItemType.TRANSFER;
+      newsItem.date = tx.settledAt || tx.createdAt;
+      newsItem.season = tx.season;
+      newsItem.playerId = tx.playerId;
+      newsItem.playerName = tx.player?.name;
+      newsItem.fromTeam = plainToInstance(TeamResDto, tx.fromTeam, {
+        excludePrefixes: [],
+      });
+      newsItem.toTeam = plainToInstance(TeamResDto, tx.toTeam, {
+        excludePrefixes: [],
+      });
+      newsItem.amount = tx.amount;
+      const transferKind: TransferKind =
+        tx.type === TransferTransactionType.BUYOUT ? 'buyout' : 'auction';
+      newsItem.transferKind = transferKind;
+      items.push(newsItem);
     }
 
-    // Skipping match results and prize money per user request
-    // News only includes transfers
-
-    // Sort all items by date descending
     items.sort((a, b) => {
       const dateA = a.date instanceof Date ? a.date : new Date(a.date);
       const dateB = b.date instanceof Date ? b.date : new Date(b.date);
       return dateB.getTime() - dateA.getTime();
     });
 
-    // Limit results
-    const limitedItems = items.slice(0, limit);
-
     return {
-      items: limitedItems,
+      items: items.slice(0, limit),
       total: items.length,
     };
-  }
-
-  private formatAmount(amount: number): string {
-    if (amount >= 1000000) {
-      return `${(amount / 1000000).toFixed(1)}M`;
-    } else if (amount >= 1000) {
-      return `${(amount / 1000).toFixed(0)}K`;
-    }
-    return amount.toString();
   }
 }

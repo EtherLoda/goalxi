@@ -19,7 +19,7 @@ interface MatchResult {
 }
 
 interface LeftColumnProps {
-  news: (LeagueNewsItem & { timeAgo: string })[];
+  news: LeagueNewsItem[];
   /** Matchweek of the last completed matchday, or null pre-kickoff. */
   lastMatchweek: number | null;
   /** Matchweek of the next scheduled matchday, or null when finished. */
