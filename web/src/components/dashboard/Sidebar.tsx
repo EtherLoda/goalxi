@@ -60,27 +60,42 @@ export default function Sidebar() {
 
   // In view mode every entry describes the club being viewed, so 经理档案
   // must open THAT club’s manager, not the logged-in user.
-  const managerHref = myTeam
-    ? user?.id
-      ? `/${locale}/managers/${user.id}`
-      : `/${locale}/dashboard`
-    : displayTeam?.userId
-      ? `/${locale}/managers/${displayTeam.userId}`
-      : `/${locale}/teams/${currentTeamId}`;
+  //
+  // A BOT team has no manager, and the fallback used to be the club page
+  // itself — which made 经理档案 and 球队档案 the same href, so both items lit
+  // up at once and one of them opened the other page. There is nobody to
+  // show, so the entry is dropped instead of pointing somewhere plausible.
+  const viewedManagerId = myTeam ? user?.id : displayTeam?.userId;
+  const managerHref =
+    viewedManagerId
+      ? `/${locale}/managers/${viewedManagerId}`
+      : myTeam
+        ? `/${locale}/dashboard`
+        : null;
+
+  const overviewItems = [
+    { labelKey: "dashboard", href: `/${locale}/dashboard?team=${currentTeamId}`, icon: "home" as const },
+    { labelKey: "clubProfile", href: `/${locale}/teams/${currentTeamId}`, icon: "shield" as const },
+    ...(managerHref
+      ? [{ labelKey: "managerProfile", href: managerHref, icon: "person" as const }]
+      : []),
+    { labelKey: "squad", href: `/${locale}/teams/squad?team=${currentTeamId}`, icon: "groups" as const },
+    { labelKey: "stadium", href: stadiumHref, icon: "stadium" as const },
+    { labelKey: "matches", href: `/${locale}/matches?team=${currentTeamId}`, icon: "calendar_month" as const },
+    {
+      labelKey: "league",
+      href: displayTeam?.leagueId
+        ? `/${locale}/league/${displayTeam.leagueId}?team=${currentTeamId}`
+        : "#",
+      icon: "emoji_events" as const,
+    },
+    { labelKey: "cup", href: `/${locale}/cup`, icon: "workspace_premium" as const },
+  ];
 
   const navGroups = [
     {
       titleKey: "overview",
-      items: [
-        { labelKey: "dashboard", href: `/${locale}/dashboard?team=${currentTeamId}`, icon: "home" },
-        { labelKey: "clubProfile", href: `/${locale}/teams/${currentTeamId}`, icon: "shield" },
-        { labelKey: "managerProfile", href: managerHref, icon: "person" },
-        { labelKey: "squad", href: `/${locale}/teams/squad?team=${currentTeamId}`, icon: "groups" },
-        { labelKey: "stadium", href: stadiumHref, icon: "stadium" },
-        { labelKey: "matches", href: `/${locale}/matches?team=${currentTeamId}`, icon: "calendar_month" },
-        { labelKey: "league", href: displayTeam?.leagueId ? `/${locale}/league/${displayTeam.leagueId}?team=${currentTeamId}` : "#", icon: "emoji_events" },
-        { labelKey: "cup", href: `/${locale}/cup`, icon: "workspace_premium" },
-      ],
+      items: overviewItems,
     },
     {
       titleKey: "operations",

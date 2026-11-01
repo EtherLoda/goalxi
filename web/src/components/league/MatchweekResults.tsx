@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { clsx } from "clsx";
 import { TacticsEntryButton } from "@/components/tactics/shared/TacticsEntryButton";
@@ -35,14 +36,14 @@ function MatchRow({
   showIcon = false,
   isUserHome = false,
   isUserAway = false,
-  tacticsLocale,
+  locale,
 }: {
   match: MatchResult;
   showScore: boolean;
   showIcon?: boolean;
   isUserHome?: boolean;
   isUserAway?: boolean;
-  tacticsLocale?: string;
+  locale: string;
 }) {
   const homeWin = showScore && match.homeScore > match.awayScore;
   const awayWin = showScore && match.awayScore > match.homeScore;
@@ -51,11 +52,14 @@ function MatchRow({
   const isUpcoming =
     match.status === MATCH_STATUS.SCHEDULED || match.status === MATCH_STATUS.TACTICS_LOCKED;
   const showTacticsButton = Boolean(
-    showIcon && isUserInMatch && isUpcoming && tacticsLocale && match.scheduledAt,
+    showIcon && isUserInMatch && isUpcoming && match.scheduledAt,
   );
 
   return (
-    <div className="flex items-center gap-2 py-1.5 px-2.5 rounded-lg hover:bg-white/5 transition-colors group">
+    <Link
+      href={`/${locale}/matches/${match.id}`}
+      className="flex items-center gap-2 py-1.5 px-2.5 rounded-lg hover:bg-white/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60 transition-colors group"
+    >
       {/* Both club names in FULL, stacked. The column is ~270px and a
           Chinese club name is four to six characters, so a single line
           with a score pill in the middle could only ever show
@@ -82,13 +86,20 @@ function MatchRow({
             {match.homeTeam}
           </span>
           {showTacticsButton && isUserHome && (
-            <TacticsEntryButton
-              matchId={match.id}
-              matchStatus={match.status!}
-              scheduledAt={match.scheduledAt!}
-              variant="compact"
-              locale={tacticsLocale!}
-            />
+            <span
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <TacticsEntryButton
+                matchId={match.id}
+                matchStatus={match.status!}
+                scheduledAt={match.scheduledAt!}
+                variant="compact"
+                locale={locale}
+              />
+            </span>
           )}
         </div>
         <div className="flex items-center gap-1.5 min-w-0">
@@ -111,13 +122,20 @@ function MatchRow({
             {match.awayTeam}
           </span>
           {showTacticsButton && isUserAway && (
-            <TacticsEntryButton
-              matchId={match.id}
-              matchStatus={match.status!}
-              scheduledAt={match.scheduledAt!}
-              variant="compact"
-              locale={tacticsLocale!}
-            />
+            <span
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <TacticsEntryButton
+                matchId={match.id}
+                matchStatus={match.status!}
+                scheduledAt={match.scheduledAt!}
+                variant="compact"
+                locale={locale}
+              />
+            </span>
           )}
         </div>
       </div>
@@ -136,7 +154,7 @@ function MatchRow({
       >
         {showScore ? `${match.homeScore}-${match.awayScore}` : 'vs'}
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -217,7 +235,7 @@ export default function MatchweekResults({
               showScore={true}
               isUserHome={userTeamId === match.homeTeamId}
               isUserAway={userTeamId === match.awayTeamId}
-              tacticsLocale={locale}
+              locale={locale}
             />
           ))
         ) : (
@@ -246,7 +264,7 @@ export default function MatchweekResults({
                 showIcon={true}
                 isUserHome={isUserHome}
                 isUserAway={isUserAway}
-                tacticsLocale={locale}
+                locale={locale}
               />
             );
           })
