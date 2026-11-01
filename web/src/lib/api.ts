@@ -2063,7 +2063,7 @@ interface NotificationListResponse {
 
 interface LeagueNewsItem {
   id: string;
-  type: 'TRANSFER' | 'MANAGER_CHANGE' | 'PROMOTION' | 'RELEGATION';
+  type: 'TRANSFER' | 'NEW_MANAGER' | 'PROMOTION' | 'RELEGATION';
   date: string;
   season?: number;
   playerId?: number;
@@ -2075,7 +2075,7 @@ interface LeagueNewsItem {
   transferKind?: 'buyout' | 'auction';
   /** The club this item is about — manager changes and promotions. */
   team?: Team;
-  /** Who took charge. `MANAGER_CHANGE` only. */
+  /** Who took charge. `NEW_MANAGER` only. */
   managerId?: string;
   managerName?: string;
   /** Where the club came from. `PROMOTION` / `RELEGATION` only. */

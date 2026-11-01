@@ -93,7 +93,7 @@ export class NewsService {
       items.push(newsItem);
     }
 
-    items.push(...(await this.collectManagerChanges(leagueId)));
+    items.push(...(await this.collectNewManagers(leagueId)));
     items.push(...(await this.collectPromotions(leagueId, teamIds)));
 
     items.sort((a, b) => {
@@ -109,15 +109,20 @@ export class NewsService {
   }
 
   /**
-   * Clubs that changed hands.
+   * A manager arriving in the league with their club.
    *
-   * There is no manager-history table — `team.manager_since` is the only
-   * timestamp a hand-over leaves behind, stamped by `upsertTeam()` on claim.
+   * This is the onboarding story, not a sacking: a freshly registered manager
+   * is handed a club (typically a BOT) and renames it, so from the league's
+   * point of view a new manager and a new club name appear on the same day.
+   * `team.manager_since` is the timestamp that hand-over leaves behind —
+   * stamped by `upsertTeam()` on claim — because there is no manager-history
+   * table to read.
+   *
    * Season isn't filterable here (the column is a timestamp, not a season
    * number), and arrivals are rare enough that the feed's own recency sort
    * keeps old ones at the bottom.
    */
-  private async collectManagerChanges(
+  private async collectNewManagers(
     leagueId: string,
   ): Promise<LeagueNewsItemDto[]> {
     const teams = await this.teamRepo.find({
@@ -131,8 +136,8 @@ export class NewsService {
 
       const item = new LeagueNewsItemDto();
       // The team id is unique per league, so it doubles as a stable item id.
-      item.id = `manager-${team.id}`;
-      item.type = LeagueNewsItemType.MANAGER_CHANGE;
+      item.id = `new-manager-${team.id}`;
+      item.type = LeagueNewsItemType.NEW_MANAGER;
       item.date = team.managerSince;
       item.team = plainToInstance(TeamResDto, team, { excludePrefixes: [] });
       item.managerId = team.userId ?? undefined;

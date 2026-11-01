@@ -41,7 +41,7 @@ const STYLE: Record<
     labelClass: "text-secondary",
     border: "border-l-secondary",
   },
-  MANAGER_CHANGE: {
+  NEW_MANAGER: {
     icon: "person_add",
     labelKey: "types.managerChange",
     iconClass: "bg-primary/10 text-primary",
@@ -195,7 +195,7 @@ function NewsSentence({
     });
   }
 
-  if (item.type === "MANAGER_CHANGE") {
+  if (item.type === "NEW_MANAGER") {
     const copy = managerCopy(item, locale, {
       team: t("manager.fallbackTeam"),
       manager: t("manager.fallbackManager"),

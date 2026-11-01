@@ -117,8 +117,8 @@ describe('NewsService.getLeagueNews', () => {
   });
 });
 
-describe('NewsService — manager changes', () => {
-  it('announces who took charge, with the date the hand-over happened', async () => {
+describe('NewsService — new managers', () => {
+  it('announces a manager arriving in the league, with the date they took charge', async () => {
     const { service } = buildService(
       [],
       [
@@ -136,7 +136,7 @@ describe('NewsService — manager changes', () => {
 
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
-      type: 'MANAGER_CHANGE',
+      type: 'NEW_MANAGER',
       managerId: 'u-1',
       managerName: 'McGrady',
     });
@@ -258,7 +258,7 @@ describe('NewsService — promotions and relegations', () => {
 
     expect(items.map((i) => i.type)).toEqual([
       'TRANSFER',
-      'MANAGER_CHANGE',
+      'NEW_MANAGER',
       'PROMOTION',
     ]);
   });

@@ -19,10 +19,13 @@ import { Exclude, Expose } from 'class-transformer';
  * `PROMOTION`/`RELEGATION` are deliberately scoped to the league a team
  * *arrived* in: a team climbing from L3 to L2 produces one item, and it shows
  * up on L2's feed only.
+ *
+ * `NEW_MANAGER` is an arrival as well — a freshly registered manager being
+ * handed a club — rather than a sacking at an existing one.
  */
 export enum LeagueNewsItemType {
   TRANSFER = 'TRANSFER',
-  MANAGER_CHANGE = 'MANAGER_CHANGE',
+  NEW_MANAGER = 'NEW_MANAGER',
   PROMOTION = 'PROMOTION',
   RELEGATION = 'RELEGATION',
 }
@@ -53,7 +56,7 @@ export class LeagueNewsItemDto {
   @Expose()
   team?: TeamResDto;
 
-  /** Who took charge. `MANAGER_CHANGE` only. */
+  /** Who took charge. `NEW_MANAGER` only. */
   @StringField()
   @Expose()
   managerId?: string;

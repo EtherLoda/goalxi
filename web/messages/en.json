@@ -905,9 +905,9 @@
       "manager": {
         "fallbackTeam": "a club",
         "fallbackManager": "a new manager",
-        "tpl_0": "<team>{teamName}</team> have a new manager: <manager>{managerName}</manager>.",
-        "tpl_1": "<manager>{managerName}</manager> has taken charge at <team>{teamName}</team>.",
-        "tpl_2": "New face in the dugout — <manager>{managerName}</manager> now runs <team>{teamName}</team>."
+        "tpl_0": "A new manager has joined the league: <manager>{managerName}</manager>, taking over <team>{teamName}</team>.",
+        "tpl_1": "<manager>{managerName}</manager> is the new manager of <team>{teamName}</team> — welcome to the league.",
+        "tpl_2": "New arrival: <manager>{managerName}</manager> joins the league with <team>{teamName}</team>."
       },
       "move": {
         "fallbackTeam": "a club",

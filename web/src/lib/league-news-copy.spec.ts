@@ -96,7 +96,7 @@ describe('managerCopy', () => {
   ): LeagueNewsItem =>
     ({
       id: 'manager-t-1',
-      type: 'MANAGER_CHANGE',
+      type: 'NEW_MANAGER',
       date: '2026-10-20T10:00:00Z',
       team: { id: 't-1', name: '山东泰山' },
       managerId: 'u-1',
