@@ -893,7 +893,9 @@
       "upcoming": "Upcoming",
       "noResults": "No results yet",
       "noUpcoming": "No fixtures scheduled",
-      "weekRound": "W{week} · Round {round}"
+      "weekRound": "W{week} · Round {round}",
+      "week": "Week {week}",
+      "round": "Round {round}"
     },
     "standings": {
       "title": "League Standings",

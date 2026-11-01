@@ -893,7 +893,9 @@
       "upcoming": "待进行",
       "noResults": "暂无赛果",
       "noUpcoming": "暂无赛程",
-      "weekRound": "第 {week} 周 · 第 {round} 轮"
+      "weekRound": "第 {week} 周 · 第 {round} 轮",
+      "week": "第 {week} 周",
+      "round": "第 {round} 轮"
     },
     "standings": {
       "title": "积分榜",
@@ -948,7 +950,7 @@
     },
     "moreInfo": {
       "title": "更多信息",
-      "fixtures": "对阵表",
+      "fixtures": "赛程",
       "statistics": "数据",
       "history": "联赛历史"
     }

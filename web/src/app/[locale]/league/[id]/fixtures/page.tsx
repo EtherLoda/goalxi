@@ -49,7 +49,7 @@ export default function LeagueFixturesPage() {
   const groups = matches ? groupMatchdays(matches) : null;
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-[1600px] mx-auto w-full">
+    <div className="p-6 md:p-8 space-y-6 max-w-[1280px] mx-auto w-full">
       <div className="flex items-start justify-between gap-4">
         <Link
           href={`/${locale}/league/${leagueId}`}
