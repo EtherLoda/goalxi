@@ -106,19 +106,19 @@ export default function StandingsTable({
               itself the moment the page moved. */}
           <thead>
             <tr className="font-label text-kicker font-black uppercase tracking-[0.2em] text-on-surface-variant/70 border-b border-white/5">
-              <th className="pb-2 pl-4 pr-1 w-14">#</th>
+              <th className="pb-2 pl-3 pr-1 w-11">#</th>
               <th className="pb-2 pr-4">{t("league.standings.club")}</th>
-              <th className="pb-2 text-center w-10">{t("league.standings.pl")}</th>
-              <th className="pb-2 text-center w-8">{t("league.standings.w")}</th>
-              <th className="pb-2 text-center w-8">{t("league.standings.d")}</th>
-              <th className="pb-2 text-center w-8">{t("league.standings.l")}</th>
-              <th className="pb-2 text-center w-9">{t("league.standings.gf")}</th>
-              <th className="pb-2 text-center w-9">{t("league.standings.ga")}</th>
-              <th className="pb-2 text-center w-10">{t("league.standings.gd")}</th>
-              <th className="pb-2 text-center w-10 font-black text-on-surface">
+              <th className="pb-2 text-center w-9">{t("league.standings.pl")}</th>
+              <th className="pb-2 text-center w-7">{t("league.standings.w")}</th>
+              <th className="pb-2 text-center w-7">{t("league.standings.d")}</th>
+              <th className="pb-2 text-center w-7">{t("league.standings.l")}</th>
+              <th className="pb-2 text-center w-8">{t("league.standings.gf")}</th>
+              <th className="pb-2 text-center w-8">{t("league.standings.ga")}</th>
+              <th className="pb-2 text-center w-8">{t("league.standings.gd")}</th>
+              <th className="pb-2 text-center w-9 font-black text-on-surface">
                 {t("league.standings.pts")}
               </th>
-              <th className="pb-2 pl-4 text-center w-32">
+              <th className="pb-2 pl-3 text-center w-28">
                 {t("league.standings.form")}
               </th>
             </tr>
@@ -168,12 +168,12 @@ export default function StandingsTable({
                   {/* Position, as a zone-coloured badge: the rank itself
                       carries the promotion / relegation information, so the
                       row needs no separate rail or arrow. */}
-                  <td className="py-2 pl-4 pr-1">
+                  <td className="py-[5px] pl-3 pr-1">
                     <RankBadge position={row.position} zone={zone} />
                   </td>
 
                   {/* Club */}
-                  <td className="py-3 pr-4">
+                  <td className="py-[5px] pr-3">
                     <div className="flex items-center gap-2">
                       <span
                         className={clsx(
@@ -196,25 +196,25 @@ export default function StandingsTable({
                     </div>
                   </td>
 
-                  <td className="py-3 text-center font-headline text-on-surface-variant">
+                  <td className="py-[5px] text-center font-headline text-on-surface-variant">
                     {row.played}
                   </td>
 
-                  <td className="py-3 text-center">{row.wins}</td>
+                  <td className="py-[5px] text-center">{row.wins}</td>
 
-                  <td className="py-3 text-center">{row.draws}</td>
+                  <td className="py-[5px] text-center">{row.draws}</td>
 
-                  <td className="py-3 text-center">{row.losses}</td>
+                  <td className="py-[5px] text-center">{row.losses}</td>
 
-                  <td className="py-3 text-center tabular-nums">
+                  <td className="py-[5px] text-center tabular-nums">
                     {row.goalsFor}
                   </td>
 
-                  <td className="py-3 text-center tabular-nums">
+                  <td className="py-[5px] text-center tabular-nums">
                     {row.goalsAgainst}
                   </td>
 
-                  <td className="py-3 text-center font-headline">
+                  <td className="py-[5px] text-center font-headline">
                     <span
                       className={clsx(
                         row.goalDifference > 0 && "text-primary",
@@ -227,11 +227,11 @@ export default function StandingsTable({
                     </span>
                   </td>
 
-                  <td className="py-3 text-center font-headline font-black text-primary">
+                  <td className="py-[5px] text-center font-headline font-black text-primary">
                     {row.points}
                   </td>
 
-                  <td className="py-3 pl-4">
+                  <td className="py-[5px] pl-3">
                     {formResults.length > 0 ? (
                       <FormChipStrip
                         results={formResults}
@@ -274,7 +274,7 @@ function RankBadge({
   // something.
   if (!zone) {
     return (
-      <span className="inline-flex h-6 w-6 items-center justify-center font-headline text-xs font-black tabular-nums text-on-surface-variant/70">
+      <span className="inline-flex h-5 w-5 items-center justify-center font-headline text-[11px] font-black tabular-nums text-on-surface-variant/70">
         {position}
       </span>
     );
@@ -283,8 +283,8 @@ function RankBadge({
   return (
     <span
       className={clsx(
-        "relative inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-md",
-        "font-headline text-xs font-black tabular-nums",
+        "relative inline-flex h-5 w-5 items-center justify-center overflow-hidden rounded-[5px]",
+        "font-headline text-[11px] font-black tabular-nums",
         ZONE_BADGE[zone],
       )}
     >

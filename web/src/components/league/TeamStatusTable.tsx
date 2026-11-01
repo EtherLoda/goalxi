@@ -93,13 +93,13 @@ export default function TeamStatusTable({
                       isUserTeam && !isViewingTeam && "bg-primary/5",
                     )}
                   >
-                    <td className="py-2 pl-4 pr-1">
-                      <span className="inline-flex h-6 w-6 items-center justify-center font-headline text-xs font-black tabular-nums text-on-surface-variant/70">
+                    <td className="py-[5px] pl-4 pr-1">
+                      <span className="inline-flex h-5 w-5 items-center justify-center font-headline text-[11px] font-black tabular-nums text-on-surface-variant/70">
                         {row.position}
                       </span>
                     </td>
 
-                    <td className="py-2 pr-3">
+                    <td className="py-[5px] pr-3">
                       <span
                         onClick={() => handleTeamClick(row.teamId)}
                         className={clsx(
@@ -158,7 +158,7 @@ function CountCell({
             : "text-on-surface";
 
   return (
-    <td className={clsx("py-2 text-center", lastCell && "pr-4")}>
+    <td className={clsx("py-[5px] text-center", lastCell && "pr-4")}>
       {value > 0 ? (
         <span
           className={clsx(

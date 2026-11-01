@@ -278,7 +278,7 @@ function LeaguePageContent() {
   const matchdaysPlayed = gameState?.completed ?? 0;
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
+    <div className="p-6 md:p-8 space-y-6 max-w-[1600px] mx-auto w-full">
       {/* League hero */}
       <LeagueHeader
         leagueName={league?.name || 'League'}
@@ -291,9 +291,12 @@ function LeaguePageContent() {
         context={leagueContext}
       />
 
-      {/* Main grid: Matchweek + Standings / Tabs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="flex flex-col gap-6 lg:col-span-5">
+      {/* Matchday pair · the tables · who stopped by. The page is allowed past
+          1280 so the left pair keeps its width once the rail takes a share;
+          the standings column gives some up and its rows are tighter, since a
+          table of sixteen is scanned by rank, not read line by line. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-11">
+        <div className="lg:col-span-4">
           <LeftColumn
             news={leagueNews}
             lastMatchweek={lastMatchweek}
@@ -303,11 +306,8 @@ function LeaguePageContent() {
             userTeamId={userTeam?.id}
             locale={locale}
           />
-          <GlassPanel>
-            <VisitorsPanel visits={visits} subjectType="league" />
-          </GlassPanel>
         </div>
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-5">
           <RightColumn
             standings={standings}
             userTeamId={userTeam?.id}
@@ -317,6 +317,11 @@ function LeaguePageContent() {
             teamStatus={teamStatus}
           />
         </div>
+        <aside className="lg:col-span-2">
+          <GlassPanel className="overflow-hidden">
+            <VisitorsPanel visits={visits} subjectType="league" />
+          </GlassPanel>
+        </aside>
       </div>
 
       <VisitTracker subjectType="league" subjectId={leagueId} />
