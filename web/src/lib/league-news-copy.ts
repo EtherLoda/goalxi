@@ -1,5 +1,4 @@
 import type { LeagueNewsItem } from './api';
-
 /** How many sentence variants each type has in `messages/*.json`. */
 export const TRANSFER_VARIANTS = 4;
 
@@ -72,5 +71,68 @@ export function transferCopy(
       ? `/${locale}/teams/${item.fromTeam.id}`
       : undefined,
     toHref: item.toTeam?.id ? `/${locale}/teams/${item.toTeam.id}` : undefined,
+  };
+}
+
+/** How many sentence variants each of the non-transfer types has. */
+export const MANAGER_VARIANTS = 3;
+export const MOVE_VARIANTS = 2;
+
+export interface ManagerCopy {
+  /** `league.recentEvents.manager.tpl_N` */
+  templateKey: string;
+  teamName: string;
+  managerName: string;
+  teamHref?: string;
+  managerHref?: string;
+}
+
+/** A club changed hands. */
+export function managerCopy(
+  item: LeagueNewsItem,
+  locale: string,
+  fallbacks: { team: string; manager: string },
+): ManagerCopy {
+  return {
+    templateKey: `manager.tpl_${variantIndex(item.id, MANAGER_VARIANTS)}`,
+    teamName: item.team?.name ?? fallbacks.team,
+    managerName: item.managerName ?? fallbacks.manager,
+    teamHref: item.team?.id ? `/${locale}/teams/${item.team.id}` : undefined,
+    managerHref: item.managerId
+      ? `/${locale}/managers/${item.managerId}`
+      : undefined,
+  };
+}
+
+export interface MoveCopy {
+  /** `league.recentEvents.move.{promotion,relegation}.tpl_N` */
+  templateKey: string;
+  teamName: string;
+  fromLeagueName: string;
+  teamHref?: string;
+  leagueHref?: string;
+}
+
+/**
+ * A club arrived in this league — up from below, or down from above.
+ *
+ * Both directions share one shape; only the template folder differs, which is
+ * what keeps the wording ("came up from" vs "came down from") in the messages
+ * file rather than in a ternary here.
+ */
+export function moveCopy(
+  item: LeagueNewsItem,
+  locale: string,
+  fallbacks: { team: string; league: string },
+): MoveCopy {
+  const direction = item.type === 'RELEGATION' ? 'relegation' : 'promotion';
+  return {
+    templateKey: `move.${direction}.tpl_${variantIndex(item.id, MOVE_VARIANTS)}`,
+    teamName: item.team?.name ?? fallbacks.team,
+    fromLeagueName: item.fromLeagueName ?? fallbacks.league,
+    teamHref: item.team?.id ? `/${locale}/teams/${item.team.id}` : undefined,
+    leagueHref: item.fromLeagueId
+      ? `/${locale}/league/${item.fromLeagueId}`
+      : undefined,
   };
 }

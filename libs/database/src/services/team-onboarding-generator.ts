@@ -351,6 +351,10 @@ async function upsertTeam(
       );
     }
     existing.userId = params.userId;
+    // A manager taking charge is the one event the league feed can date, and
+    // this is the only place a team changes hands. Re-stamped on every claim
+    // so a re-assignment reads as a fresh arrival.
+    existing.managerSince = params.userId ? new Date() : null;
     existing.isBot = params.isBot;
     existing.botLevel = params.isBot
       ? (params.botLevel ?? DEFAULT_BOT_LEVEL)
@@ -371,6 +375,9 @@ async function upsertTeam(
     nationality: params.nationality,
     shortCode: params.shortCode,
     benchConfig: null,
+    // Mirrors the update path above: a freshly created team with an owner is
+    // a manager's first day, a BOT has nobody to announce.
+    managerSince: params.userId ? new Date() : null,
     // `foundedYear` is registration-locked: stamp the current
     // year for every fresh team so a row never lands as null.
     // The PATCH surface refuses subsequent edits (see

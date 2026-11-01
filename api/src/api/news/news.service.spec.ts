@@ -7,15 +7,26 @@ import { NewsService } from './news.service';
  * parts the copy depends on — the ids for the links, and the season filter —
  * because a missing id silently degrades a link into plain text.
  */
-function buildService(transfers: any[], teams: any[] = [{ id: 't-1', name: 'Alpha' }]) {
+function buildService(
+  transfers: any[],
+  teams: any[] = [{ id: 't-1', name: 'Alpha' }],
+  seasonResults: any[] = [],
+) {
   const transferTxRepo = {
     find: jest.fn().mockResolvedValue(transfers),
   };
   const teamRepo = {
     find: jest.fn().mockResolvedValue(teams),
   };
-  const service = new NewsService(transferTxRepo as any, teamRepo as any);
-  return { service, transferTxRepo, teamRepo };
+  const seasonResultRepo = {
+    find: jest.fn().mockResolvedValue(seasonResults),
+  };
+  const service = new NewsService(
+    transferTxRepo as any,
+    teamRepo as any,
+    seasonResultRepo as any,
+  );
+  return { service, transferTxRepo, teamRepo, seasonResultRepo };
 }
 
 function transfer(overrides: Record<string, unknown> = {}) {
@@ -103,5 +114,152 @@ describe('NewsService.getLeagueNews', () => {
 
     expect(result.items.map((i) => i.id)).toEqual(['a', 'b']);
     expect(result.total).toBe(3);
+  });
+});
+
+describe('NewsService — manager changes', () => {
+  it('announces who took charge, with the date the hand-over happened', async () => {
+    const { service } = buildService(
+      [],
+      [
+        {
+          id: 't-1',
+          name: 'Alpha',
+          userId: 'u-1',
+          managerSince: new Date('2026-10-20T10:00:00Z'),
+          user: { nickname: 'McGrady', username: 'mcg' },
+        },
+      ],
+    );
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      type: 'MANAGER_CHANGE',
+      managerId: 'u-1',
+      managerName: 'McGrady',
+    });
+    expect(items[0].team?.id).toBe('t-1');
+    expect(items[0].date).toEqual(new Date('2026-10-20T10:00:00Z'));
+  });
+
+  it('falls back to the username when no nickname is set', async () => {
+    const { service } = buildService(
+      [],
+      [
+        {
+          id: 't-1',
+          name: 'Alpha',
+          userId: 'u-1',
+          managerSince: new Date('2026-10-20T10:00:00Z'),
+          user: { nickname: '   ', username: 'mcg' },
+        },
+      ],
+    );
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items[0].managerName).toBe('mcg');
+  });
+
+  it('stays quiet about teams nobody manages', async () => {
+    const { service } = buildService([], [
+      { id: 't-1', name: 'Alpha', userId: null, managerSince: null },
+    ]);
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items).toHaveLength(0);
+  });
+});
+
+describe('NewsService — promotions and relegations', () => {
+  const archived = (overrides: Record<string, unknown> = {}) => ({
+    id: 'sr-1',
+    teamId: 't-1',
+    leagueId: 'l-old',
+    season: 1,
+    promoted: true,
+    relegated: false,
+    createdAt: new Date('2026-06-01T10:00:00Z'),
+    team: { id: 't-1', name: 'Alpha' },
+    league: { id: 'l-old', name: 'China L3 · Group 1', tier: 3 },
+    ...overrides,
+  });
+
+  it('says where a promoted club came from', async () => {
+    const { service } = buildService([], undefined, [archived()]);
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      type: 'PROMOTION',
+      fromLeagueName: 'China L3 · Group 1',
+      fromLeagueTier: 3,
+      season: 1,
+    });
+    expect(items[0].team?.id).toBe('t-1');
+  });
+
+  it('tells a relegation apart from a promotion', async () => {
+    const { service } = buildService(
+      [],
+      undefined,
+      [archived({ promoted: false, relegated: true })],
+    );
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items[0].type).toBe('RELEGATION');
+  });
+
+  it('ignores a row that belongs to this same league — the club never arrived', async () => {
+    const { service } = buildService(
+      [],
+      undefined,
+      [archived({ leagueId: 'league-1' })],
+    );
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items).toHaveLength(0);
+  });
+
+  it('keeps only the newest qualifying season per club', async () => {
+    const { service } = buildService([], undefined, [
+      archived({ id: 'new', season: 3 }),
+      archived({ id: 'old', season: 1 }),
+    ]);
+
+    const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe('promoted-new');
+  });
+
+  it('merges every kind into one feed, newest first', async () => {
+    const { service } = buildService(
+      [transfer({ settledAt: new Date('2026-10-30T10:00:00Z') })],
+      [
+        {
+          id: 't-1',
+          name: 'Alpha',
+          userId: 'u-1',
+          managerSince: new Date('2026-10-25T10:00:00Z'),
+          user: { nickname: 'McGrady', username: 'mcg' },
+        },
+      ],
+      [archived()],
+    );
+
+    const { items } = await service.getLeagueNews('league-1');
+
+    expect(items.map((i) => i.type)).toEqual([
+      'TRANSFER',
+      'MANAGER_CHANGE',
+      'PROMOTION',
+    ]);
   });
 });

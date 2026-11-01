@@ -1,5 +1,6 @@
 import { TeamResDto } from '@/api/team/dto/team.res.dto';
 import {
+  SeasonResultEntity,
   TeamEntity,
   TransferTransactionEntity,
   TransferTransactionStatus,
@@ -8,7 +9,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import {
   LeagueNewsItemDto,
   LeagueNewsItemType,
@@ -23,6 +24,8 @@ export class NewsService {
     private readonly transferTxRepo: Repository<TransferTransactionEntity>,
     @InjectRepository(TeamEntity)
     private readonly teamRepo: Repository<TeamEntity>,
+    @InjectRepository(SeasonResultEntity)
+    private readonly seasonResultRepo: Repository<SeasonResultEntity>,
   ) {}
 
   /**
@@ -90,6 +93,9 @@ export class NewsService {
       items.push(newsItem);
     }
 
+    items.push(...(await this.collectManagerChanges(leagueId)));
+    items.push(...(await this.collectPromotions(leagueId, teamIds)));
+
     items.sort((a, b) => {
       const dateA = a.date instanceof Date ? a.date : new Date(a.date);
       const dateB = b.date instanceof Date ? b.date : new Date(b.date);
@@ -100,5 +106,88 @@ export class NewsService {
       items: items.slice(0, limit),
       total: items.length,
     };
+  }
+
+  /**
+   * Clubs that changed hands.
+   *
+   * There is no manager-history table — `team.manager_since` is the only
+   * timestamp a hand-over leaves behind, stamped by `upsertTeam()` on claim.
+   * Season isn't filterable here (the column is a timestamp, not a season
+   * number), and arrivals are rare enough that the feed's own recency sort
+   * keeps old ones at the bottom.
+   */
+  private async collectManagerChanges(
+    leagueId: string,
+  ): Promise<LeagueNewsItemDto[]> {
+    const teams = await this.teamRepo.find({
+      where: { leagueId, managerSince: Not(IsNull()) },
+      relations: ['user'],
+    });
+
+    return teams.flatMap((team) => {
+      const name = team.user?.nickname?.trim() || team.user?.username;
+      if (!team.managerSince || !name) return [];
+
+      const item = new LeagueNewsItemDto();
+      // The team id is unique per league, so it doubles as a stable item id.
+      item.id = `manager-${team.id}`;
+      item.type = LeagueNewsItemType.MANAGER_CHANGE;
+      item.date = team.managerSince;
+      item.team = plainToInstance(TeamResDto, team, { excludePrefixes: [] });
+      item.managerId = team.userId ?? undefined;
+      item.managerName = name;
+      return [item];
+    });
+  }
+
+  /**
+   * Clubs that were promoted into this league, or relegated into it.
+   *
+   * `season_result.league_id` is the league the club played *that* season —
+   * i.e. where it came from — so a row whose `league_id` equals this league
+   * means the club was already here and did not arrive. That filter is what
+   * keeps the item on the destination league's feed only.
+   *
+   * One item per club: the newest qualifying archive row (rows come back
+   * newest-season-first), so an old promotion cannot resurface every season.
+   */
+  private async collectPromotions(
+    leagueId: string,
+    teamIds: string[],
+  ): Promise<LeagueNewsItemDto[]> {
+    const rows = await this.seasonResultRepo.find({
+      where: { teamId: In(teamIds) },
+      relations: ['team', 'league'],
+      order: { season: 'DESC' },
+    });
+
+    const seen = new Set<string>();
+    const items: LeagueNewsItemDto[] = [];
+
+    for (const row of rows) {
+      if (seen.has(row.teamId)) continue;
+      if (!row.promoted && !row.relegated) continue;
+      if (row.leagueId === leagueId) continue;
+
+      seen.add(row.teamId);
+
+      const item = new LeagueNewsItemDto();
+      item.id = `${row.promoted ? 'promoted' : 'relegated'}-${row.id}`;
+      item.type = row.promoted
+        ? LeagueNewsItemType.PROMOTION
+        : LeagueNewsItemType.RELEGATION;
+      item.date = row.createdAt;
+      item.season = row.season;
+      item.team = plainToInstance(TeamResDto, row.team, {
+        excludePrefixes: [],
+      });
+      item.fromLeagueId = row.leagueId;
+      item.fromLeagueName = row.league?.name;
+      item.fromLeagueTier = row.league?.tier;
+      items.push(item);
+    }
+
+    return items;
   }
 }

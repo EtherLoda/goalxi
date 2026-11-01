@@ -881,10 +881,13 @@
     "recentEvents": {
       "title": "近期动态",
       "types": {
-        "transfer": "转会"
+        "transfer": "转会",
+        "managerChange": "换帅",
+        "promotion": "升级",
+        "relegation": "降级"
       },
       "emptyTitle": "暂无动态",
-      "emptyHint": "等到有球员在联赛内完成转会，这里就会有动静。",
+      "emptyHint": "等到转会、换帅或升降级发生在联赛内，这里就会有动静。",
       "transfer": {
         "fallbackPlayer": "某位球员",
         "fallbackTeam": "某支球队",
@@ -898,6 +901,25 @@
         "tpl_2": "<to>{toName}</to> 官宣签下 <player>{playerName}</player>，从 <from>{fromName}</from> 手里花了 {amount}。",
         "tpl_3": "一笔 {amount} 的交易：<player>{playerName}</player> 离开 <from>{fromName}</from>，去了 <to>{toName}</to>。",
         "tpl_undisclosed": "<player>{playerName}</player> 从 <from>{fromName}</from> 转投 <to>{toName}</to>，费用未披露。"
+      },
+      "manager": {
+        "fallbackTeam": "某支球队",
+        "fallbackManager": "某位经理",
+        "tpl_0": "<manager>{managerName}</manager> 接手了 <team>{teamName}</team>，成为球队新任经理。",
+        "tpl_1": "<team>{teamName}</team> 换帅：<manager>{managerName}</manager> 走马上任。",
+        "tpl_2": "教练席换人——<manager>{managerName}</manager> 接管 <team>{teamName}</team>。"
+      },
+      "move": {
+        "fallbackTeam": "某支球队",
+        "fallbackLeague": "上级联赛",
+        "promotion": {
+          "tpl_0": "<team>{teamName}</team> 从上赛季的 <league>{fromLeagueName}</league> 升入本联赛。",
+          "tpl_1": "升级球队：<team>{teamName}</team> 在 <league>{fromLeagueName}</league> 拿到了升级名额。"
+        },
+        "relegation": {
+          "tpl_0": "<team>{teamName}</team> 从上赛季的 <league>{fromLeagueName}</league> 降入本联赛。",
+          "tpl_1": "降级球队：<team>{teamName}</team> 在 <league>{fromLeagueName}</league> 排名靠后。"
+        }
       }
     },
     "matchweek": {

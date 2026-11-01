@@ -11,13 +11,20 @@ import { Exclude, Expose } from 'class-transformer';
 /**
  * What a league feed item is about.
  *
- * Only transfers for now: the wording lives in `web/messages/*` so it can be
- * written — and linked — per locale, which means the API only has to ship the
- * facts. Match results used to live here too, but the league page already
- * prints this matchday and the next one right above the feed.
+ * The wording lives in `web/messages/*` so it can be written — and linked —
+ * per locale, which means the API only has to ship the facts. Match results
+ * used to live here too, but the league page already prints this matchday and
+ * the next one right above the feed.
+ *
+ * `PROMOTION`/`RELEGATION` are deliberately scoped to the league a team
+ * *arrived* in: a team climbing from L3 to L2 produces one item, and it shows
+ * up on L2's feed only.
  */
 export enum LeagueNewsItemType {
   TRANSFER = 'TRANSFER',
+  MANAGER_CHANGE = 'MANAGER_CHANGE',
+  PROMOTION = 'PROMOTION',
+  RELEGATION = 'RELEGATION',
 }
 
 /** How the player moved: bought out of a contract, or won at auction. */
@@ -39,7 +46,34 @@ export class LeagueNewsItemDto {
 
   @NumberField()
   @Expose()
-  season: number;
+  season?: number;
+
+  /** The club this item is about — manager changes and promotions. */
+  @ClassField(() => TeamResDto)
+  @Expose()
+  team?: TeamResDto;
+
+  /** Who took charge. `MANAGER_CHANGE` only. */
+  @StringField()
+  @Expose()
+  managerId?: string;
+
+  @StringField()
+  @Expose()
+  managerName?: string;
+
+  /** Where the club came from. `PROMOTION` / `RELEGATION` only. */
+  @StringField()
+  @Expose()
+  fromLeagueId?: string;
+
+  @StringField()
+  @Expose()
+  fromLeagueName?: string;
+
+  @NumberField()
+  @Expose()
+  fromLeagueTier?: number;
 
   @NumberField()
   @Expose()

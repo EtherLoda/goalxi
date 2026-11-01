@@ -881,10 +881,13 @@
     "recentEvents": {
       "title": "Recent",
       "types": {
-        "transfer": "Transfer"
+        "transfer": "Transfer",
+        "managerChange": "Manager",
+        "promotion": "Promoted",
+        "relegation": "Relegated"
       },
       "emptyTitle": "No news yet",
-      "emptyHint": "Signings inside this league will show up here.",
+      "emptyHint": "Transfers, new managers and clubs arriving from another division will show up here.",
       "transfer": {
         "fallbackPlayer": "A player",
         "fallbackTeam": "a club",
@@ -898,6 +901,25 @@
         "tpl_2": "<to>{toName}</to> have signed <player>{playerName}</player> from <from>{fromName}</from> for {amount}.",
         "tpl_3": "Deal done: <player>{playerName}</player> swaps <from>{fromName}</from> for <to>{toName}</to>, {amount}.",
         "tpl_undisclosed": "<player>{playerName}</player> has joined <to>{toName}</to> from <from>{fromName}</from> for an undisclosed fee."
+      },
+      "manager": {
+        "fallbackTeam": "a club",
+        "fallbackManager": "a new manager",
+        "tpl_0": "<team>{teamName}</team> have a new manager: <manager>{managerName}</manager>.",
+        "tpl_1": "<manager>{managerName}</manager> has taken charge at <team>{teamName}</team>.",
+        "tpl_2": "New face in the dugout — <manager>{managerName}</manager> now runs <team>{teamName}</team>."
+      },
+      "move": {
+        "fallbackTeam": "a club",
+        "fallbackLeague": "the division below",
+        "promotion": {
+          "tpl_0": "<team>{teamName}</team> came up from <league>{fromLeagueName}</league>.",
+          "tpl_1": "<team>{teamName}</team> won promotion out of <league>{fromLeagueName}</league>."
+        },
+        "relegation": {
+          "tpl_0": "<team>{teamName}</team> came down from <league>{fromLeagueName}</league>.",
+          "tpl_1": "<team>{teamName}</team> dropped out of <league>{fromLeagueName}</league>."
+        }
       }
     },
     "matchweek": {

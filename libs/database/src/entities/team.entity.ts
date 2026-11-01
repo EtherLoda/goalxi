@@ -41,6 +41,18 @@ export class TeamEntity extends AbstractEntity {
     @JoinColumn({ name: 'user_id' })
     user: UserEntity;
 
+    /**
+     * When the current manager took charge. `null` for BOT teams (no manager)
+     * and for rows that predate migration `1788000000120`.
+     *
+     * This is the only timestamp of a managerial change in the schema — there
+     * is no manager-history table — so the league feed reads it to date a
+     * "new manager" item. Stamped by `upsertTeam()` whenever a team is handed
+     * to a user.
+     */
+    @Column({ name: 'manager_since', type: 'timestamptz', nullable: true })
+    managerSince?: Date | null;
+
     @OneToOne('FinanceEntity', (finance: any) => finance.team)
     finance: FinanceEntity;
 

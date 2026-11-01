@@ -1,8 +1,12 @@
 "use client";
 
-import { AppIcon } from "@/components/icons/AppIcon";
+import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
+import {
+  managerCopy,
+  moveCopy,
+  transferCopy,
+} from "@/lib/league-news-copy";
 import { relativeTimeFrom } from "@/lib/relative-time";
-import { transferCopy } from "@/lib/league-news-copy";
 import type { LeagueNewsItem } from "@/lib/api";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -11,6 +15,54 @@ import type { ReactNode } from "react";
 interface RecentEventsProps {
   news: LeagueNewsItem[];
 }
+
+type ItemType = LeagueNewsItem["type"];
+
+/**
+ * One icon, one accent and one label per item type.
+ *
+ * Written out in full (rather than `text-${tone}`) because Tailwind only ships
+ * classes it can see as literals.
+ */
+const STYLE: Record<
+  ItemType,
+  {
+    icon: MaterialIconName;
+    labelKey: string;
+    iconClass: string;
+    labelClass: string;
+    border: string;
+  }
+> = {
+  TRANSFER: {
+    icon: "swap_horiz",
+    labelKey: "types.transfer",
+    iconClass: "bg-secondary/10 text-secondary",
+    labelClass: "text-secondary",
+    border: "border-l-secondary",
+  },
+  MANAGER_CHANGE: {
+    icon: "person_add",
+    labelKey: "types.managerChange",
+    iconClass: "bg-primary/10 text-primary",
+    labelClass: "text-primary",
+    border: "border-l-primary",
+  },
+  PROMOTION: {
+    icon: "north",
+    labelKey: "types.promotion",
+    iconClass: "bg-primary/10 text-primary",
+    labelClass: "text-primary",
+    border: "border-l-primary",
+  },
+  RELEGATION: {
+    icon: "south",
+    labelKey: "types.relegation",
+    iconClass: "bg-error/10 text-error",
+    labelClass: "text-error",
+    border: "border-l-error",
+  },
+};
 
 export default function RecentEvents({ news }: RecentEventsProps) {
   const t = useTranslations("league.recentEvents");
@@ -35,38 +87,45 @@ export default function RecentEvents({ news }: RecentEventsProps) {
 
       {hasNews ? (
         <div className="space-y-2.5">
-          {news.map((item) => (
-            <article
-              key={item.id}
-              className="glass-panel rounded-2xl border-l-2 border-l-secondary p-4 transition-colors hover:border-white/15"
-            >
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary/10 text-secondary">
-                    <AppIcon name="swap_horiz" className="text-[14px]" />
-                  </div>
-                  <span className="font-headline text-[9px] font-black uppercase tracking-[0.25em] text-secondary">
-                    {t("types.transfer")}
-                  </span>
-                  {item.transferKind && (
-                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-label text-[9px] text-on-surface-variant">
-                      {t(`transfer.kind.${item.transferKind}`)}
+          {news.map((item) => {
+            const style = STYLE[item.type];
+            return (
+              <article
+                key={item.id}
+                className={`glass-panel rounded-2xl border-l-2 p-4 transition-colors hover:border-white/15 ${style.border}`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`flex h-6 w-6 items-center justify-center rounded-lg ${style.iconClass}`}
+                    >
+                      <AppIcon name={style.icon} className="text-[14px]" />
+                    </div>
+                    <span
+                      className={`font-headline text-[9px] font-black uppercase tracking-[0.25em] ${style.labelClass}`}
+                    >
+                      {t(style.labelKey)}
                     </span>
-                  )}
+                    {item.transferKind && (
+                      <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-label text-[9px] text-on-surface-variant">
+                        {t(`transfer.kind.${item.transferKind}`)}
+                      </span>
+                    )}
+                  </div>
+                  <time
+                    dateTime={item.date}
+                    className="shrink-0 whitespace-nowrap font-label text-[9px] text-on-surface-variant/70"
+                  >
+                    {relativeTimeFrom(item.date, now, locale)}
+                  </time>
                 </div>
-                <time
-                  dateTime={item.date}
-                  className="shrink-0 whitespace-nowrap font-label text-[9px] text-on-surface-variant/70"
-                >
-                  {relativeTimeFrom(item.date, now, locale)}
-                </time>
-              </div>
 
-              <p className="font-body text-xs leading-relaxed text-on-surface-variant">
-                {renderTransferSentence({ item, locale, t })}
-              </p>
-            </article>
-          ))}
+                <p className="font-body text-xs leading-relaxed text-on-surface-variant">
+                  <NewsSentence item={item} locale={locale} t={t} />
+                </p>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="glass-panel rounded-2xl p-10 text-center">
@@ -88,7 +147,14 @@ export default function RecentEvents({ news }: RecentEventsProps) {
   );
 }
 
-function renderTransferSentence({
+/**
+ * The sentence, worded and linked per type.
+ *
+ * Tags rather than string interpolation: every name here has a page (player,
+ * club, league, manager), and a name you cannot click in a news feed is a name
+ * you have to go and look up by hand.
+ */
+function NewsSentence({
   item,
   locale,
   t,
@@ -97,15 +163,6 @@ function renderTransferSentence({
   locale: string;
   t: ReturnType<typeof useTranslations>;
 }): ReactNode {
-  const copy = transferCopy(item, locale, {
-    player: t("transfer.fallbackPlayer"),
-    team: t("transfer.fallbackTeam"),
-    amount: t("transfer.fallbackAmount"),
-  });
-
-  // Tags rather than string interpolation: the player and both clubs have
-  // pages, and a name you cannot click in a news feed is a name you have to
-  // go and look up by hand.
   const linkClass =
     "text-on-surface underline decoration-white/25 underline-offset-2 transition-colors hover:text-primary hover:decoration-primary/50";
 
@@ -120,13 +177,47 @@ function renderTransferSentence({
       );
     };
 
+  if (item.type === "TRANSFER") {
+    const copy = transferCopy(item, locale, {
+      player: t("transfer.fallbackPlayer"),
+      team: t("transfer.fallbackTeam"),
+      amount: t("transfer.fallbackAmount"),
+    });
+
+    return t.rich(copy.templateKey, {
+      playerName: copy.playerName,
+      fromName: copy.fromName,
+      toName: copy.toName,
+      amount: copy.amount,
+      player: tag(copy.playerHref),
+      from: tag(copy.fromHref),
+      to: tag(copy.toHref),
+    });
+  }
+
+  if (item.type === "MANAGER_CHANGE") {
+    const copy = managerCopy(item, locale, {
+      team: t("manager.fallbackTeam"),
+      manager: t("manager.fallbackManager"),
+    });
+
+    return t.rich(copy.templateKey, {
+      teamName: copy.teamName,
+      managerName: copy.managerName,
+      team: tag(copy.teamHref),
+      manager: tag(copy.managerHref),
+    });
+  }
+
+  const copy = moveCopy(item, locale, {
+    team: t("move.fallbackTeam"),
+    league: t("move.fallbackLeague"),
+  });
+
   return t.rich(copy.templateKey, {
-    playerName: copy.playerName,
-    fromName: copy.fromName,
-    toName: copy.toName,
-    amount: copy.amount,
-    player: tag(copy.playerHref),
-    from: tag(copy.fromHref),
-    to: tag(copy.toHref),
+    teamName: copy.teamName,
+    fromLeagueName: copy.fromLeagueName,
+    team: tag(copy.teamHref),
+    league: tag(copy.leagueHref),
   });
 }

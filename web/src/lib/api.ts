@@ -2063,9 +2063,9 @@ interface NotificationListResponse {
 
 interface LeagueNewsItem {
   id: string;
-  type: 'TRANSFER';
+  type: 'TRANSFER' | 'MANAGER_CHANGE' | 'PROMOTION' | 'RELEGATION';
   date: string;
-  season: number;
+  season?: number;
   playerId?: number;
   playerName?: string;
   fromTeam?: Team;
@@ -2073,6 +2073,15 @@ interface LeagueNewsItem {
   amount?: number;
   /** How the deal was done: a contract bought out, or an auction won. */
   transferKind?: 'buyout' | 'auction';
+  /** The club this item is about — manager changes and promotions. */
+  team?: Team;
+  /** Who took charge. `MANAGER_CHANGE` only. */
+  managerId?: string;
+  managerName?: string;
+  /** Where the club came from. `PROMOTION` / `RELEGATION` only. */
+  fromLeagueId?: string;
+  fromLeagueName?: string;
+  fromLeagueTier?: number;
 }
 
 interface LeagueNewsResponse {
