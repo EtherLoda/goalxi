@@ -137,7 +137,11 @@ export default function StandingsTable({
               const isUserTeam = row.teamId === userTeamId;
               const isViewingTeam = isCurrentViewTeam(row.teamId);
 
-              const recent = (row.recentMatches ?? []).slice(-5);
+              // The API sends the newest match first (`recentMatches[0]` is
+              // "last match"). The strip reads left to right like a fixture
+              // list — oldest on the left, most recent on the right — so take
+              // the newest five and flip them.
+              const recent = (row.recentMatches ?? []).slice(0, 5).reverse();
 
               const formResults: FormResult[] = recent.map((m) =>
                 m.result === "W" || m.result === "D" || m.result === "L"

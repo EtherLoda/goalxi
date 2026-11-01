@@ -337,16 +337,22 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     expect(rawQuery).toHaveBeenCalledTimes(1);
     const sql = rawQuery.mock.calls[0][0] as string;
 
-    // Window function, partitioned per team and ordered most-recent-first.
+    // Window function, partitioned per team (across BOTH halves) and
+    // ordered most-recent-first.
     expect(sql).toContain('ROW_NUMBER() OVER');
     expect(sql).toMatch(
-      /PARTITION BY m\.home_team_id\s+ORDER BY m\.completed_at DESC NULLS LAST, m\.id DESC/,
+      /PARTITION BY p\.team_id\s+ORDER BY p\.completed_at DESC NULLS LAST, p\.match_id DESC/,
     );
-    expect(sql).toMatch(
-      /PARTITION BY m\.away_team_id\s+ORDER BY m\.completed_at DESC NULLS LAST, m\.id DESC/,
-    );
+    // REGRESSION: the ranking happens AFTER the union. Partitioning inside
+    // each arm ranked home matches apart from away matches, so `rn <= 5`
+    // kept five home AND five away games — ten rows per team, and the strip
+    // then sliced off the newest ones.
+    expect(sql).not.toMatch(/PARTITION BY m\.home_team_id/);
+    expect(sql).not.toMatch(/PARTITION BY m\.away_team_id/);
+    expect(sql).toContain('WITH per_team AS');
+    expect(sql).toContain('ranked AS');
     // Bounded to the top N per team, and N is a bound parameter.
-    expect(sql).toContain('WHERE rn <= $3');
+    expect(sql).toContain('WHERE p.rn <= $3');
     expect(rawQuery.mock.calls[0][1]).toEqual([
       '00000000-0000-0000-0000-000000000099',
       1,

@@ -570,64 +570,67 @@ export class LeagueService {
     // same connection pool and the same parameter binding ($1/$2/$3), so
     // there is no injection surface — the values are still bound, not
     // interpolated.
+    //
+    // The window ranks ACROSS both halves. Running ROW_NUMBER() inside each
+    // UNION arm (partitioned by home_team_id in one, away_team_id in the
+    // other) and filtering `rn <= 5` kept five home AND five away matches per
+    // team — ten rows, not five — so the strip's own slice then threw away
+    // the newest results.
     const rows = (await this.dataSource.query(
       `
+        WITH per_team AS (
+          SELECT
+            m.home_team_id AS team_id,
+            m.id AS match_id,
+            m.home_team_id, m.away_team_id,
+            m.home_score, m.away_score,
+            m.completed_at, m.scheduled_at,
+            ht.name AS home_team_name,
+            at.name AS away_team_name
+          FROM "match" m
+          LEFT JOIN "team" ht ON ht.id = m.home_team_id
+          LEFT JOIN "team" at ON at.id = m.away_team_id
+          WHERE m.league_id = $1
+            AND m.season = $2
+            AND m.status = 'completed'
+          UNION ALL
+          SELECT
+            m.away_team_id,
+            m.id,
+            m.home_team_id, m.away_team_id,
+            m.home_score, m.away_score,
+            m.completed_at, m.scheduled_at,
+            ht.name,
+            at.name
+          FROM "match" m
+          LEFT JOIN "team" ht ON ht.id = m.home_team_id
+          LEFT JOIN "team" at ON at.id = m.away_team_id
+          WHERE m.league_id = $1
+            AND m.season = $2
+            AND m.status = 'completed'
+        ),
+        ranked AS (
+          SELECT
+            p.*,
+            ROW_NUMBER() OVER (
+              PARTITION BY p.team_id
+              ORDER BY p.completed_at DESC NULLS LAST, p.match_id DESC
+            ) AS rn
+          FROM per_team p
+        )
         SELECT
-          p.team_id            AS "teamId",
-          p.match_id           AS "matchId",
+          p.team_id             AS "teamId",
+          p.match_id            AS "matchId",
           p.home_score          AS "homeScore",
           p.away_score          AS "awayScore",
           p.home_team_id        AS "homeTeamId",
           p.away_team_id        AS "awayTeamId",
           p.home_team_name      AS "homeTeamName",
           p.away_team_name      AS "awayTeamName",
-          p.completed_at_iso    AS "completedAtIso",
-          p.scheduled_at_iso    AS "scheduledAtIso"
-        FROM (
-          SELECT * FROM (
-            SELECT
-              m.home_team_id AS team_id,
-              m.id AS match_id,
-              m.home_team_id, m.away_team_id,
-              m.home_score, m.away_score,
-              m.completed_at AS completed_at_iso,
-              m.scheduled_at AS scheduled_at_iso,
-              m.season,
-              ht.name AS home_team_name,
-              at.name AS away_team_name,
-              ROW_NUMBER() OVER (
-                PARTITION BY m.home_team_id
-                ORDER BY m.completed_at DESC NULLS LAST, m.id DESC
-              ) AS rn
-            FROM "match" m
-            LEFT JOIN "team" ht ON ht.id = m.home_team_id
-            LEFT JOIN "team" at ON at.id = m.away_team_id
-            WHERE m.league_id = $1
-              AND m.season = $2
-              AND m.status = 'completed'
-            UNION ALL
-            SELECT
-              m.away_team_id AS team_id,
-              m.id AS match_id,
-              m.home_team_id, m.away_team_id,
-              m.home_score, m.away_score,
-              m.completed_at AS completed_at_iso,
-              m.scheduled_at AS scheduled_at_iso,
-              m.season,
-              ht.name AS home_team_name,
-              at.name AS away_team_name,
-              ROW_NUMBER() OVER (
-                PARTITION BY m.away_team_id
-                ORDER BY m.completed_at DESC NULLS LAST, m.id DESC
-              ) AS rn
-            FROM "match" m
-            LEFT JOIN "team" ht ON ht.id = m.home_team_id
-            LEFT JOIN "team" at ON at.id = m.away_team_id
-            WHERE m.league_id = $1
-              AND m.season = $2
-              AND m.status = 'completed'
-          ) all_rows WHERE rn <= $3
-        ) p
+          p.completed_at        AS "completedAtIso",
+          p.scheduled_at        AS "scheduledAtIso"
+        FROM ranked p
+        WHERE p.rn <= $3
       `,
       [leagueId, season, RECENT_FORM_MATCHES],
     )) as RecentFormRow[];
@@ -641,8 +644,9 @@ export class LeagueService {
     // The outer SELECT has no ORDER BY of its own, so restore the
     // per-team most-recent-first ordering the DTO's `recentMatches[0]`
     // relies on.
-    for (const list of byTeam.values()) {
+    for (const [teamId, list] of byTeam) {
       list.sort((a, b) => (a.completedAtIso < b.completedAtIso ? 1 : -1));
+      byTeam.set(teamId, list.slice(0, RECENT_FORM_MATCHES));
     }
     return byTeam;
   }
