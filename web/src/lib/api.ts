@@ -473,9 +473,11 @@ export interface LeagueCardEntry extends Omit<LeagueBoardEntry, "value"> {
 /**
  * One club's season, as far as the pitch is concerned.
  *
- * `shots` / `fouls` are per match. `possession`, `conversion` and
- * `passAccuracy` are ratios in 0..1 and are null when the denominator is
- * zero — showing 0% would read as "tried and failed" rather than "no data".
+ * `shots` / `fouls` are per match. `possession` and `conversion` are ratios in
+ * 0..1 and are null when the denominator is zero — showing 0% would read as
+ * "tried and failed" rather than "no data".
+ *
+ * There is no pass accuracy here: the engine does not count passes.
  */
 export interface LeagueTeamStatsRow {
   teamId: string;
@@ -487,7 +489,6 @@ export interface LeagueTeamStatsRow {
   shots: number | null;
   shotsOnTarget: number | null;
   conversion: number | null;
-  passAccuracy: number | null;
   fouls: number | null;
   yellow: number;
   red: number;

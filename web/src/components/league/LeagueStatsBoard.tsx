@@ -300,11 +300,6 @@ function ClubTable({
     );
   }
 
-  // Pass accuracy exists on the row but the simulator does not record passes
-  // yet, so the column would be an em dash repeated sixteen times. Show it
-  // only when at least one club has a number to show.
-  const hasPassAccuracy = rows.some((row) => row.passAccuracy !== null);
-
   const columns: {
     key: string;
     label: string;
@@ -340,15 +335,6 @@ function ClubTable({
       label: t("teams.columns.conversion"),
       get: (row) => percent(row.conversion),
     },
-    ...(hasPassAccuracy
-      ? [
-          {
-            key: "passAccuracy",
-            label: t("teams.columns.passAccuracy"),
-            get: (row: LeagueTeamStatsRow) => percent(row.passAccuracy),
-          },
-        ]
-      : []),
   ];
 
   return (

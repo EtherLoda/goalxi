@@ -1017,8 +1017,7 @@
           "goalsAgainst": "GA",
           "possession": "Poss",
           "shots": "Shots",
-          "conversion": "Conv",
-          "passAccuracy": "Pass"
+          "conversion": "Conv"
         }
       },
       "records": {

@@ -108,8 +108,6 @@ interface TeamRow {
   fouls: number | string | null;
   yellow: number | string | null;
   red: number | string | null;
-  passesCompleted: number | string | null;
-  passesAttempted: number | string | null;
 }
 
 /** One row of the recent-form query (snake_case aliases are mapped in SQL). */
@@ -930,9 +928,7 @@ export class LeagueService {
                SUM(st.shots_on_target)::int AS "shotsOnTarget",
                SUM(st.fouls)::int           AS "fouls",
                SUM(st.yellow_cards)::int    AS "yellow",
-               SUM(st.red_cards)::int       AS "red",
-               SUM(st.passes_completed)::int AS "passesCompleted",
-               SUM(st.passes_attempted)::int AS "passesAttempted"
+               SUM(st.red_cards)::int       AS "red"
         FROM match_team_stats st
         JOIN match m ON m.id = st.match_id
         JOIN team t ON t.id = st.team_id
@@ -948,8 +944,6 @@ export class LeagueService {
     return rows.map((row) => {
       const played = Number(row.played);
       const shots = Number(row.shots ?? 0);
-      const passesCompleted = Number(row.passesCompleted ?? 0);
-      const passesAttempted = Number(row.passesAttempted ?? 0);
 
       return {
         teamId: row.teamId,
@@ -967,8 +961,6 @@ export class LeagueService {
           played > 0 ? Number(row.shotsOnTarget ?? 0) / played : null,
         // A club that has not taken a shot cannot be "0% clinical".
         conversion: shots > 0 ? Number(row.goalsFor ?? 0) / shots : null,
-        passAccuracy:
-          passesAttempted > 0 ? passesCompleted / passesAttempted : null,
         fouls: played > 0 ? Number(row.fouls ?? 0) / played : null,
         yellow: Number(row.yellow ?? 0),
         red: Number(row.red ?? 0),

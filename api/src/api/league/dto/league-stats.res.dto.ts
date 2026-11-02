@@ -60,10 +60,13 @@ export class LeagueCardEntryDto {
  * One club's season, aggregated over its completed league matches.
  *
  * `shots` and `fouls` are per-match averages (a manager reads "we average 11
- * shots", not "we took 66 shots"); `possession`, `conversion` and
- * `passAccuracy` are ratios in 0..1. A ratio whose denominator is zero is
- * `null`, never 0 — the page prints an em dash for it, because "0% of zero
- * shots" is not a fact about the team.
+ * shots", not "we took 66 shots"); `possession` and `conversion` are ratios in
+ * 0..1. A ratio whose denominator is zero is `null`, never 0 — the page prints
+ * an em dash for it, because "0% of zero shots" is not a fact about the team.
+ *
+ * Pass accuracy is deliberately absent: the simulator does not count passes,
+ * so the column could only ever be a dash. Add it back when the engine records
+ * them, not before.
  */
 export class LeagueTeamStatsRowDto {
   @Expose()
@@ -92,9 +95,6 @@ export class LeagueTeamStatsRowDto {
 
   @Expose()
   conversion: number | null;
-
-  @Expose()
-  passAccuracy: number | null;
 
   @Expose()
   fouls: number | null;
