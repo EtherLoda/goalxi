@@ -18,6 +18,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { CreateLeagueReqDto } from './dto/create-league.req.dto';
 import { LeagueContextResDto } from './dto/league-context.res.dto';
 import { LeagueStandingResDto } from './dto/league-standing.res.dto';
+import { LeagueStatsResDto } from './dto/league-stats.res.dto';
 import { LeagueTeamStatusResDto } from './dto/league-team-status.res.dto';
 import { LeagueResDto } from './dto/league.res.dto';
 import { ListLeagueReqDto } from './dto/list-league.req.dto';
@@ -93,6 +94,30 @@ export class LeagueController {
       throw new BadRequestException('season must be a positive integer');
     }
     return this.leagueService.getTeamStatus(id, parsed);
+  }
+
+  @Public()
+  @Get(':id/stats')
+  @HttpCode(HttpStatus.OK)
+  // Everything the league data page draws: four player boards, the club
+  // table, season superlatives, and the discipline totals. One request
+  // because the page switches season as a unit — five calls could land on
+  // two different seasons.
+  //
+  // `season` is optional: absent means "the season the game clock is in",
+  // resolved server-side. Public like the standings it sits beside.
+  async getLeagueStats(
+    @Param('id') id: Uuid,
+    @Query('season') season?: string,
+  ): Promise<LeagueStatsResDto> {
+    if (season === undefined || season === '') {
+      return this.leagueService.getLeagueStats(id);
+    }
+    const parsed = Number(season);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      throw new BadRequestException('season must be a positive integer');
+    }
+    return this.leagueService.getLeagueStats(id, parsed);
   }
 
   @Public()

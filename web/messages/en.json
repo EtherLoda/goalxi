@@ -989,6 +989,64 @@
       "fixtures": "Fixtures",
       "statistics": "Statistics",
       "history": "Series history"
+    },
+    "stats": {
+      "kicker": "Statistics",
+      "season": "Season",
+      "seasonOption": "Season {season}",
+      "boards": {
+        "goals": "Top scorers",
+        "assists": "Most assists",
+        "saves": "Most saves",
+        "cards": "Discipline",
+        "empty": "Nobody has registered a number yet"
+      },
+      "appearances": "{count} apps",
+      "cards": {
+        "yellow": "Y",
+        "red": "R"
+      },
+      "teams": {
+        "title": "By club",
+        "caption": "Per-match averages",
+        "empty": "No club numbers this season",
+        "columns": {
+          "team": "Club",
+          "played": "P",
+          "goalsFor": "GF",
+          "goalsAgainst": "GA",
+          "possession": "Poss",
+          "shots": "Shots",
+          "conversion": "Conv",
+          "passAccuracy": "Pass"
+        }
+      },
+      "records": {
+        "title": "League records",
+        "biggestWin": "Biggest win",
+        "mostGoals": "Most goals",
+        "fastestGoal": "Fastest goal",
+        "latestGoal": "Latest goal",
+        "topAttendance": "Best attendance",
+        "empty": "Nothing recorded yet",
+        "minute": "{minute}'",
+        "attendance": "{count} fans"
+      },
+      "discipline": {
+        "title": "Discipline & injuries",
+        "yellow": "Yellows",
+        "red": "Reds",
+        "injuries": "Injuries"
+      },
+      "empty": {
+        "title": "No numbers this season",
+        "desc": "Once the league kicks off, the scoring charts, club numbers and record book land here."
+      },
+      "error": {
+        "title": "Could not load the numbers",
+        "desc": "The server did not answer. It may just be starting up.",
+        "retry": "Try again"
+      }
     }
   },
   "finance": {

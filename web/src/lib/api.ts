@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 
 interface LoginResponse {
   userId: string;
@@ -13,7 +14,7 @@ interface RegisterResponse {
    *  freshly-created user is almost always `teamless`; the claim
    *  worker is running asynchronously and the frontend polls
    *  `/onboarding/state` until it flips to `active`. */
-  status: 'teamless' | 'processing' | 'active';
+  status: "teamless" | "processing" | "active";
   /** Always `null` in the register response — the claim is async.
    *  Surfaced in the DTO so the register response shape matches
    *  the post-claim `/onboarding/state` shape, simplifying the
@@ -36,7 +37,7 @@ interface OnboardingTeamSummary {
 }
 
 interface OnboardingState {
-  status: 'teamless' | 'processing' | 'active';
+  status: "teamless" | "processing" | "active";
   hasTeam: boolean;
   /**
    * The team the user owns. The settlement worker stamps the
@@ -89,7 +90,7 @@ interface UpdateMyProfilePayload {
   nickname?: string;
   bio?: string | null;
   avatar?: string | null;
-  preferredLanguage?: 'en' | 'zh';
+  preferredLanguage?: "en" | "zh";
   timezone?: string;
 }
 
@@ -184,7 +185,7 @@ export interface TeamSummary {
     isHome: boolean;
     goalsFor: number;
     goalsAgainst: number;
-    result: 'W' | 'D' | 'L';
+    result: "W" | "D" | "L";
     scheduledAt: string;
   }>;
 }
@@ -238,7 +239,7 @@ interface RecentHomeMatch {
   attendance: number | null;
   capacity: number;
   fillRate: number | null;
-  result: 'W' | 'D' | 'L' | null;
+  result: "W" | "D" | "L" | null;
   /** Weather the match was played in. */
   weather: string | null;
 }
@@ -252,7 +253,7 @@ interface RecentHomeMatch {
 interface StadiumConstruction {
   id: string;
   teamId: string;
-  kind: 'EXPAND' | 'DEMOLISH';
+  kind: "EXPAND" | "DEMOLISH";
   deltaSeats: number;
   startingCapacity: number;
   endingCapacity: number;
@@ -260,7 +261,7 @@ interface StadiumConstruction {
   remainingWeeks: number;
   cost: number;
   refund: number;
-  status: 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   seasonStarted: number;
   weekStarted: number;
   seasonCompleted: number | null;
@@ -284,8 +285,8 @@ interface BenchConfig {
 // ============================================================================
 
 // Tempo（比赛节奏）已整体删除，见 web/src/components/tactics/types.ts。
-type PitchWidthValue = 'narrow' | 'balanced' | 'wide';
-type DefensiveLineValue = 'low' | 'mid' | 'high';
+type PitchWidthValue = "narrow" | "balanced" | "wide";
+type DefensiveLineValue = "low" | "mid" | "high";
 
 interface TacticsSubstitution {
   minute: number;
@@ -446,6 +447,95 @@ export interface LeagueTeamStatusBoard {
   transferWindowDays: number;
 }
 
+/**
+ * One row of a league leaderboard: the player, the club they played for when
+ * the season was played, and the single number the board is ranked by.
+ *
+ * `position` is the formation slot the player was recruited for and is null
+ * for most bots, so the UI must not rely on it being present.
+ */
+export interface LeagueBoardEntry {
+  playerId: number;
+  name: string;
+  position: string | null;
+  teamId: string | null;
+  teamName: string | null;
+  value: number;
+  appearances: number;
+}
+
+/** Same row shape, but the value is a booking tally split by colour. */
+export interface LeagueCardEntry extends Omit<LeagueBoardEntry, "value"> {
+  yellow: number;
+  red: number;
+}
+
+/**
+ * One club's season, as far as the pitch is concerned.
+ *
+ * `shots` / `fouls` are per match. `possession`, `conversion` and
+ * `passAccuracy` are ratios in 0..1 and are null when the denominator is
+ * zero — showing 0% would read as "tried and failed" rather than "no data".
+ */
+export interface LeagueTeamStatsRow {
+  teamId: string;
+  name: string;
+  played: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  possession: number | null;
+  shots: number | null;
+  shotsOnTarget: number | null;
+  conversion: number | null;
+  passAccuracy: number | null;
+  fouls: number | null;
+  yellow: number;
+  red: number;
+}
+
+export interface LeagueRecordMatch {
+  matchId: string;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number;
+  awayScore: number;
+}
+
+export interface LeagueAttendanceRecord extends LeagueRecordMatch {
+  attendance: number;
+}
+
+export interface LeagueGoalRecord {
+  matchId: string;
+  playerName: string;
+  minute: number;
+  second: number;
+}
+
+export interface LeagueStatsRecords {
+  biggestWin: LeagueRecordMatch | null;
+  mostGoals: LeagueRecordMatch | null;
+  fastestGoal: LeagueGoalRecord | null;
+  latestGoal: LeagueGoalRecord | null;
+  topAttendance: LeagueAttendanceRecord | null;
+}
+
+export interface LeagueStats {
+  /** Season the numbers belong to — the one the game clock is in by default. */
+  season: number;
+  /** Every season that has fixtures, newest first, plus the current one. */
+  seasons: number[];
+  leaderboards: {
+    goals: LeagueBoardEntry[];
+    assists: LeagueBoardEntry[];
+    saves: LeagueBoardEntry[];
+    cards: LeagueCardEntry[];
+  };
+  teams: LeagueTeamStatsRow[];
+  records: LeagueStatsRecords;
+  discipline: { yellow: number; red: number; injuries: number };
+}
+
 interface PlayerSkills {
   physical: Record<string, number>;
   technical: Record<string, number>;
@@ -495,11 +585,11 @@ interface Player {
   /** v2 core specialty code. NULL = no specialty (50% of players). */
   coreSpecialty?: string | null;
   /** v2 tier; meaningless if coreSpecialty is NULL but always set. */
-  coreSpecialtyTier?: 'GOLD' | 'SILVER' | 'BRONZE';
+  coreSpecialtyTier?: "GOLD" | "SILVER" | "BRONZE";
   // Injury surface — populated by the Medical module.
   currentInjuryValue?: number;
-  injuryType?: 'muscle' | 'ligament' | 'joint' | 'head' | 'other' | null;
-  injuryState?: 'minor' | 'severe' | null;
+  injuryType?: "muscle" | "ligament" | "joint" | "head" | "other" | null;
+  injuryState?: "minor" | "severe" | null;
   injuredAt?: string | null;
 }
 
@@ -509,7 +599,7 @@ export interface PlayerInjuryStatus {
   isInjured: boolean;
   currentInjuryValue: number;
   injuryType?: string;
-  injuryState?: 'minor' | 'severe' | null;
+  injuryState?: "minor" | "severe" | null;
   injuredAt?: string;
   /** Single deterministic estimate in days. */
   estimatedRecoveryDays?: number;
@@ -577,7 +667,7 @@ export interface PlayerMatchLogEntry {
   opponentShortCode: string | null;
   teamScore: number | null;
   opponentScore: number | null;
-  result: 'win' | 'draw' | 'loss' | 'pending';
+  result: "win" | "draw" | "loss" | "pending";
   /** Recorded events the player has in this match. */
   eventCount: number;
 }
@@ -659,11 +749,11 @@ interface MatchTeam {
  * hand.
  */
 export const MATCH_STATUS = {
-  SCHEDULED: 'scheduled',
-  TACTICS_LOCKED: 'tactics_locked',
-  IN_PROGRESS: 'in_progress',
-  COMPLETED: 'completed',
-  CANCELLED: 'cancelled',
+  SCHEDULED: "scheduled",
+  TACTICS_LOCKED: "tactics_locked",
+  IN_PROGRESS: "in_progress",
+  COMPLETED: "completed",
+  CANCELLED: "cancelled",
 } as const;
 
 export type MatchStatus = (typeof MATCH_STATUS)[keyof typeof MATCH_STATUS];
@@ -847,7 +937,7 @@ interface MatchEvent {
 interface SpecialtyContribution {
   playerId: number;
   specialtyCode: string;
-  tier: 'GOLD' | 'SILVER' | 'BRONZE';
+  tier: "GOLD" | "SILVER" | "BRONZE";
   effectKey: string;
   multiplier: number;
   role: string;
@@ -928,7 +1018,7 @@ interface MatchListResponse {
 interface RecentMatch {
   /** The match row id, so the form chips can open the report. */
   matchId: string;
-  result: 'W' | 'D' | 'L';
+  result: "W" | "D" | "L";
   homeScore: number;
   awayScore: number;
   opponentName: string;
@@ -954,32 +1044,32 @@ interface Standing {
 }
 
 function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('goalxi_token');
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("goalxi_token");
 }
 
 function setToken(token: string): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem('goalxi_token', token);
+  if (typeof window === "undefined") return;
+  localStorage.setItem("goalxi_token", token);
 }
 
 function removeToken(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem('goalxi_token');
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("goalxi_token");
 }
 
 async function request<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
 ): Promise<T> {
   const token = getToken();
   const headers: HeadersInit = {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
     ...options.headers,
   };
 
   if (token) {
-    (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+    (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -990,7 +1080,8 @@ async function request<T>(
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
     // Prefer the API's error message, fallback to status text
-    const errorMessage = errorData?.message || response.statusText || `Error ${response.status}`;
+    const errorMessage =
+      errorData?.message || response.statusText || `Error ${response.status}`;
     throw new Error(errorMessage);
   }
 
@@ -1016,30 +1107,30 @@ async function request<T>(
  * value, which is why the editor always sends it explicitly.
  */
 export type TeamTacticCodeValue =
-  | 'possession'
-  | 'high_press'
-  | 'counter'
-  | 'central'
-  | 'wings';
+  | "possession"
+  | "high_press"
+  | "counter"
+  | "central"
+  | "wings";
 
 export const TEAM_TACTIC_CODES: readonly TeamTacticCodeValue[] = [
-  'possession',
-  'high_press',
-  'counter',
-  'central',
-  'wings',
+  "possession",
+  "high_press",
+  "counter",
+  "central",
+  "wings",
 ];
 
 /** Same union as `PositionFamily` in `@goalxi/database`. */
 export type PositionFamilyCode =
-  | 'GK'
-  | 'CB'
-  | 'FB'
-  | 'DM'
-  | 'CM'
-  | 'AM'
-  | 'W'
-  | 'CF';
+  | "GK"
+  | "CB"
+  | "FB"
+  | "DM"
+  | "CM"
+  | "AM"
+  | "W"
+  | "CF";
 
 /**
  * One clause of a tactic's requirement: `count` slots must belong to any of
@@ -1083,8 +1174,8 @@ export interface ManagerPublic {
 export const api = {
   auth: {
     login: async (email: string, password: string): Promise<LoginResponse> => {
-      const data = await request<LoginResponse>('/auth/email/login', {
-        method: 'POST',
+      const data = await request<LoginResponse>("/auth/email/login", {
+        method: "POST",
         body: JSON.stringify({ email, password }),
       });
       setToken(data.accessToken);
@@ -1104,23 +1195,23 @@ export const api = {
       // typed at register. The backend falls back to
       // `DEFAULT_TEAM_NAME` if missing, but the form makes
       // the field required so a real client always sends it.
-      return request<RegisterResponse>('/auth/email/register', {
-        method: 'POST',
+      return request<RegisterResponse>("/auth/email/register", {
+        method: "POST",
         body: JSON.stringify({ username, email, password, teamName }),
       });
     },
 
     logout: async (): Promise<void> => {
       try {
-        await request('/auth/logout', { method: 'POST' });
+        await request("/auth/logout", { method: "POST" });
       } finally {
         removeToken();
       }
     },
 
     refresh: async (refreshToken: string): Promise<LoginResponse> => {
-      const data = await request<LoginResponse>('/auth/refresh', {
-        method: 'POST',
+      const data = await request<LoginResponse>("/auth/refresh", {
+        method: "POST",
         body: JSON.stringify({ refreshToken }),
       });
       setToken(data.accessToken);
@@ -1141,18 +1232,18 @@ export const api = {
    */
   onboarding: {
     getState: async (): Promise<OnboardingState> => {
-      return request<OnboardingState>('/onboarding/state');
+      return request<OnboardingState>("/onboarding/state");
     },
     claim: async (): Promise<{ enqueued: true }> => {
-      return request<{ enqueued: true }>('/onboarding/claim', {
-        method: 'POST',
+      return request<{ enqueued: true }>("/onboarding/claim", {
+        method: "POST",
       });
     },
   },
 
   users: {
     me: async (): Promise<User> => {
-      return request<User>('/users/me');
+      return request<User>("/users/me");
     },
     /**
      * Owner-only profile update. The server resolves the user id
@@ -1162,8 +1253,8 @@ export const api = {
      * second round-trip.
      */
     updateMe: async (data: UpdateMyProfilePayload): Promise<User> => {
-      return request<User>('/users/me', {
-        method: 'PATCH',
+      return request<User>("/users/me", {
+        method: "PATCH",
         body: JSON.stringify(data),
       });
     },
@@ -1178,8 +1269,8 @@ export const api = {
       currentPassword: string;
       newPassword: string;
     }): Promise<void> => {
-      await request<void>('/users/me/change-password', {
-        method: 'POST',
+      await request<void>("/users/me/change-password", {
+        method: "POST",
         body: JSON.stringify(data),
       });
     },
@@ -1194,10 +1285,10 @@ export const api = {
     uploadAvatar: async (file: File): Promise<User> => {
       const token = getToken();
       const body = new FormData();
-      body.append('file', file);
+      body.append("file", file);
 
       const response = await fetch(`${API_BASE_URL}/users/me/avatar`, {
-        method: 'POST',
+        method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body,
       });
@@ -1205,8 +1296,10 @@ export const api = {
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
         const message =
-          errorData?.message || response.statusText || `Error ${response.status}`;
-        throw new Error(Array.isArray(message) ? message.join(', ') : message);
+          errorData?.message ||
+          response.statusText ||
+          `Error ${response.status}`;
+        throw new Error(Array.isArray(message) ? message.join(", ") : message);
       }
 
       return (await response.json()) as User;
@@ -1220,26 +1313,32 @@ export const api = {
     getSummary: async (id: string): Promise<TeamSummary> => {
       return request<TeamSummary>(`/teams/${id}/summary`);
     },
-    getByUser: async (userId: string, options?: { signal?: AbortSignal }): Promise<Team> => {
-      return request<Team>(`/teams/user/${userId}`, options ? { signal: options.signal } : undefined);
+    getByUser: async (
+      userId: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<Team> => {
+      return request<Team>(
+        `/teams/user/${userId}`,
+        options ? { signal: options.signal } : undefined,
+      );
     },
     update: async (
       id: string,
       data: Partial<
         Pick<
           Team,
-          | 'name'
-          | 'logoUrl'
-          | 'jerseyColorPrimary'
-          | 'jerseyColorSecondary'
-          | 'jerseyColorTertiary'
-          | 'bio'
-          | 'staminaTrainingIntensity'
+          | "name"
+          | "logoUrl"
+          | "jerseyColorPrimary"
+          | "jerseyColorSecondary"
+          | "jerseyColorTertiary"
+          | "bio"
+          | "staminaTrainingIntensity"
         >
       >,
     ): Promise<Team> => {
       return request<Team>(`/teams/${id}`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify(data),
       });
     },
@@ -1256,25 +1355,28 @@ export const api = {
       data: Partial<
         Pick<
           Team,
-          | 'name'
-          | 'logoUrl'
-          | 'jerseyColorPrimary'
-          | 'jerseyColorSecondary'
-          | 'jerseyColorTertiary'
-          | 'bio'
-          | 'staminaTrainingIntensity'
+          | "name"
+          | "logoUrl"
+          | "jerseyColorPrimary"
+          | "jerseyColorSecondary"
+          | "jerseyColorTertiary"
+          | "bio"
+          | "staminaTrainingIntensity"
         >
       >,
     ): Promise<Team> => {
       return request<Team>(`/teams/me`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify(data),
       });
     },
-    updateBenchConfig: async (id: string, benchConfig: NonNullable<Team['benchConfig']>): Promise<Team> => {
+    updateBenchConfig: async (
+      id: string,
+      benchConfig: NonNullable<Team["benchConfig"]>,
+    ): Promise<Team> => {
       // benchConfig uses number player ids to match the int player.id column.
       return request<Team>(`/teams/${id}/bench-config`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify({ benchConfig }),
       });
     },
@@ -1289,10 +1391,10 @@ export const api = {
     uploadLogo: async (file: File): Promise<Team> => {
       const token = getToken();
       const body = new FormData();
-      body.append('file', file);
+      body.append("file", file);
 
       const response = await fetch(`${API_BASE_URL}/teams/me/logo`, {
-        method: 'POST',
+        method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body,
       });
@@ -1300,8 +1402,10 @@ export const api = {
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
         const message =
-          errorData?.message || response.statusText || `Error ${response.status}`;
-        throw new Error(Array.isArray(message) ? message.join(', ') : message);
+          errorData?.message ||
+          response.statusText ||
+          `Error ${response.status}`;
+        throw new Error(Array.isArray(message) ? message.join(", ") : message);
       }
 
       return (await response.json()) as Team;
@@ -1342,7 +1446,7 @@ export const api = {
     },
     rename: async (teamId: string, name: string): Promise<unknown> => {
       return request(`/teams/${teamId}/stadium`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify({ name }),
       });
     },
@@ -1355,16 +1459,16 @@ export const api = {
      */
     startConstruction: async (
       teamId: string,
-      params: { kind: 'expand' | 'demolish'; delta: number },
+      params: { kind: "expand" | "demolish"; delta: number },
     ): Promise<{
       construction: StadiumConstruction;
       weeks: number;
       cost: number;
     }> => {
       return request(`/teams/${teamId}/stadium/constructions`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({
-          kind: params.kind === 'expand' ? 'EXPAND' : 'DEMOLISH',
+          kind: params.kind === "expand" ? "EXPAND" : "DEMOLISH",
           delta: params.delta,
         }),
       });
@@ -1385,7 +1489,7 @@ export const api = {
       cost: number;
     }> => {
       return request(`/teams/${teamId}/stadium/upgrade`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({}),
       });
     },
@@ -1416,12 +1520,12 @@ export const api = {
       detailed?: boolean;
     }): Promise<{ items: Player[]; meta: any }> => {
       const search = new URLSearchParams();
-      if (params?.teamId) search.set('teamId', params.teamId);
+      if (params?.teamId) search.set("teamId", params.teamId);
       if (params?.isYouth !== undefined)
-        search.set('isYouth', String(params.isYouth));
+        search.set("isYouth", String(params.isYouth));
       if (params?.detailed !== undefined)
-        search.set('detailed', String(params.detailed));
-      search.set('limit', '100');
+        search.set("detailed", String(params.detailed));
+      search.set("limit", "100");
       const response = await request<any>(`/players?${search.toString()}`);
       if (Array.isArray(response)) {
         return { items: response, meta: {} };
@@ -1434,21 +1538,34 @@ export const api = {
     getById: async (id: number): Promise<Player> => {
       return request<Player>(`/players/${id}`);
     },
-    getByTeam: async (teamId: string, detailed?: boolean): Promise<{ items: Player[]; meta: any }> => {
+    getByTeam: async (
+      teamId: string,
+      detailed?: boolean,
+    ): Promise<{ items: Player[]; meta: any }> => {
       const params = new URLSearchParams({ teamId });
-      if (detailed !== undefined) params.set('detailed', String(detailed));
-      const response = await request<any>(`/players?${params.toString()}&limit=100`);
+      if (detailed !== undefined) params.set("detailed", String(detailed));
+      const response = await request<any>(
+        `/players?${params.toString()}&limit=100`,
+      );
       // Handle both paginated {data, pagination} and direct array responses
       if (Array.isArray(response)) {
         return { items: response, meta: {} };
       }
-      return { items: response.data || response.items || [], meta: response.pagination || response.meta || {} };
+      return {
+        items: response.data || response.items || [],
+        meta: response.pagination || response.meta || {},
+      };
     },
-    getEvents: async (playerId: number, season?: number): Promise<PlayerEvent[]> => {
+    getEvents: async (
+      playerId: number,
+      season?: number,
+    ): Promise<PlayerEvent[]> => {
       const params = new URLSearchParams();
-      if (season !== undefined) params.append('season', String(season));
+      if (season !== undefined) params.append("season", String(season));
       const qs = params.toString();
-      return request<PlayerEvent[]>(`/player-events/player/${playerId}${qs ? `?${qs}` : ''}`);
+      return request<PlayerEvent[]>(
+        `/player-events/player/${playerId}${qs ? `?${qs}` : ""}`,
+      );
     },
     /**
      * Career totals + per-(league, season) breakdown for one player.
@@ -1471,11 +1588,13 @@ export const api = {
       params?: { limit?: number; season?: number },
     ): Promise<PlayerMatchLog> => {
       const search = new URLSearchParams();
-      if (params?.limit !== undefined) search.set('limit', String(params.limit));
-      if (params?.season !== undefined) search.set('season', String(params.season));
+      if (params?.limit !== undefined)
+        search.set("limit", String(params.limit));
+      if (params?.season !== undefined)
+        search.set("season", String(params.season));
       const qs = search.toString();
       return request<PlayerMatchLog>(
-        `/stats/player/${playerId}/matches${qs ? `?${qs}` : ''}`,
+        `/stats/player/${playerId}/matches${qs ? `?${qs}` : ""}`,
       );
     },
   },
@@ -1495,16 +1614,16 @@ export const api = {
     list: async (
       subjectType: VisitSubjectType,
       subjectId: string,
-      limit = 8
+      limit = 8,
     ): Promise<VisitList> => {
       return request<VisitList>(
-        `/visits?subjectType=${subjectType}&subjectId=${subjectId}&limit=${limit}`
+        `/visits?subjectType=${subjectType}&subjectId=${subjectId}&limit=${limit}`,
       );
     },
     /** Fire-and-forget page-view ping. The API answers 204 whatever happens. */
     record: async (
       subjectType: VisitSubjectType,
-      subjectId: string
+      subjectId: string,
     ): Promise<void> => {
       await request<void>(`/visits`, {
         method: `POST`,
@@ -1540,7 +1659,7 @@ export const api = {
       const qs =
         params?.season != null
           ? `?${new URLSearchParams({ season: String(params.season) })}`
-          : '';
+          : "";
       return request<LeagueTeamStatusBoard>(
         `/leagues/${leagueId}/team-status${qs}`,
       );
@@ -1552,7 +1671,7 @@ export const api = {
       const qs =
         params?.season != null
           ? `?${new URLSearchParams({ season: String(params.season) })}`
-          : '';
+          : "";
       return request<Standing[]>(`/leagues/${leagueId}/standings${qs}`);
     },
     /**
@@ -1561,30 +1680,51 @@ export const api = {
      * the FE can default-select the most recent. Backs the
      * `LeagueHistory` season filter.
      */
-    getPastSeasons: async (
-      leagueId: string,
-    ): Promise<{ season: number }[]> => {
+    getPastSeasons: async (leagueId: string): Promise<{ season: number }[]> => {
       return request<{ season: number }[]>(`/leagues/${leagueId}/seasons`);
+    },
+    /**
+     * Season leaderboards, per-club totals and the league's record book.
+     *
+     * Omit `season` to get the season the game clock is in. The server derives
+     * it from the world clock rather than from this league's own tables, so a
+     * freshly promoted division still opens on the right season.
+     */
+    getStats: async (
+      leagueId: string,
+      params?: { season?: number },
+    ): Promise<LeagueStats> => {
+      const qs =
+        params?.season != null
+          ? `?${new URLSearchParams({ season: String(params.season) })}`
+          : "";
+      return request<LeagueStats>(`/leagues/${leagueId}/stats${qs}`);
     },
   },
 
   injuries: {
     getTeamInjured: async (teamId: string): Promise<PlayerInjuryStatus[]> => {
-      return request<PlayerInjuryStatus[]>(`/injuries/team/${teamId}/injured-players`);
+      return request<PlayerInjuryStatus[]>(
+        `/injuries/team/${teamId}/injured-players`,
+      );
     },
-    getPlayerHistory: async (playerId: number): Promise<InjuryHistoryEntry[]> => {
-      return request<InjuryHistoryEntry[]>(`/injuries/player/${playerId}/history`);
+    getPlayerHistory: async (
+      playerId: number,
+    ): Promise<InjuryHistoryEntry[]> => {
+      return request<InjuryHistoryEntry[]>(
+        `/injuries/player/${playerId}/history`,
+      );
     },
     getTeamHistory: async (
       teamId: string,
       options?: { limit?: number; days?: number },
     ): Promise<InjuryHistoryEntry[]> => {
       const params = new URLSearchParams();
-      if (options?.limit) params.append('limit', String(options.limit));
-      if (options?.days) params.append('days', String(options.days));
+      if (options?.limit) params.append("limit", String(options.limit));
+      if (options?.days) params.append("days", String(options.days));
       const qs = params.toString();
       return request<InjuryHistoryEntry[]>(
-        `/injuries/team/${teamId}/history${qs ? `?${qs}` : ''}`,
+        `/injuries/team/${teamId}/history${qs ? `?${qs}` : ""}`,
       );
     },
   },
@@ -1593,35 +1733,42 @@ export const api = {
     getById: async (matchId: string): Promise<Match> => {
       return request<Match>(`/matches/${matchId}`);
     },
-    getByTeam: async (teamId: string, filters?: {
-      status?: MatchStatus;
-      week?: number;
-      season?: number;
-      leagueId?: string;
-      type?: string;
-    }): Promise<MatchListResponse> => {
+    getByTeam: async (
+      teamId: string,
+      filters?: {
+        status?: MatchStatus;
+        week?: number;
+        season?: number;
+        leagueId?: string;
+        type?: string;
+      },
+    ): Promise<MatchListResponse> => {
       const params = new URLSearchParams({ teamId });
-      if (filters?.status) params.append('status', filters.status);
-      if (filters?.week) params.append('week', String(filters.week));
-      if (filters?.season) params.append('season', String(filters.season));
-      if (filters?.leagueId) params.append('leagueId', filters.leagueId);
-      if (filters?.type) params.append('type', filters.type);
+      if (filters?.status) params.append("status", filters.status);
+      if (filters?.week) params.append("week", String(filters.week));
+      if (filters?.season) params.append("season", String(filters.season));
+      if (filters?.leagueId) params.append("leagueId", filters.leagueId);
+      if (filters?.type) params.append("type", filters.type);
       return request<MatchListResponse>(`/matches?${params.toString()}`);
     },
-    getByLeague: async (leagueId: string, filters?: {
-      status?: MatchStatus;
-      week?: number;
-      round?: number;
-      season?: number;
-      type?: string;
-    }): Promise<MatchListResponse> => {
+    getByLeague: async (
+      leagueId: string,
+      filters?: {
+        status?: MatchStatus;
+        week?: number;
+        round?: number;
+        season?: number;
+        type?: string;
+      },
+    ): Promise<MatchListResponse> => {
       const params = new URLSearchParams({ leagueId });
-      if (filters?.status) params.append('status', filters.status);
-      if (filters?.week) params.append('week', String(filters.week));
-      if (filters?.round !== undefined) params.append('round', String(filters.round));
-      if (filters?.season) params.append('season', String(filters.season));
-      if (filters?.type) params.append('type', filters.type);
-      params.append('limit', '500');
+      if (filters?.status) params.append("status", filters.status);
+      if (filters?.week) params.append("week", String(filters.week));
+      if (filters?.round !== undefined)
+        params.append("round", String(filters.round));
+      if (filters?.season) params.append("season", String(filters.season));
+      if (filters?.type) params.append("type", filters.type);
+      params.append("limit", "500");
       return request<MatchListResponse>(`/matches?${params.toString()}`);
     },
     getEvents: async (matchId: string): Promise<MatchEventsResponse> => {
@@ -1633,9 +1780,12 @@ export const api = {
     getTactics: async (matchId: string): Promise<TacticsResponse> => {
       return request<TacticsResponse>(`/matches/${matchId}/tactics`);
     },
-    submitTactics: async (matchId: string, payload: SubmitTacticsPayload): Promise<Tactics> => {
+    submitTactics: async (
+      matchId: string,
+      payload: SubmitTacticsPayload,
+    ): Promise<Tactics> => {
       return request<Tactics>(`/matches/${matchId}/tactics`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify(payload),
       });
     },
@@ -1648,73 +1798,129 @@ export const api = {
     get: async (teamId: string, presetId: string): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets/${presetId}`);
     },
-    create: async (teamId: string, payload: CreatePresetPayload): Promise<Preset> => {
+    create: async (
+      teamId: string,
+      payload: CreatePresetPayload,
+    ): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify(payload),
       });
     },
-    update: async (teamId: string, presetId: string, payload: CreatePresetPayload): Promise<Preset> => {
+    update: async (
+      teamId: string,
+      presetId: string,
+      payload: CreatePresetPayload,
+    ): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets/${presetId}`, {
-        method: 'PUT',
+        method: "PUT",
         body: JSON.stringify(payload),
       });
     },
     remove: async (teamId: string, presetId: string): Promise<void> => {
       await request<void>(`/matches/teams/${teamId}/presets/${presetId}`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
     },
   },
 
   transfers: {
-    getAuctions: async (options?: { signal?: AbortSignal }): Promise<TransferAuction[]> => {
-      return request<TransferAuction[]>('/transfer/auction', options ? { signal: options.signal } : undefined);
+    getAuctions: async (options?: {
+      signal?: AbortSignal;
+    }): Promise<TransferAuction[]> => {
+      return request<TransferAuction[]>(
+        "/transfer/auction",
+        options ? { signal: options.signal } : undefined,
+      );
     },
-    createAuction: async (playerId: number, startPrice: number, buyoutPrice: number, durationHours?: number): Promise<TransferAuction> => {
-      const body: Record<string, unknown> = { playerId, startPrice, buyoutPrice };
+    createAuction: async (
+      playerId: number,
+      startPrice: number,
+      buyoutPrice: number,
+      durationHours?: number,
+    ): Promise<TransferAuction> => {
+      const body: Record<string, unknown> = {
+        playerId,
+        startPrice,
+        buyoutPrice,
+      };
       if (durationHours !== undefined) {
         body.durationHours = durationHours;
       }
-      return request<TransferAuction>('/transfer/auction', {
-        method: 'POST',
+      return request<TransferAuction>("/transfer/auction", {
+        method: "POST",
         body: JSON.stringify(body),
       });
     },
-    placeBid: async (auctionId: string, amount: number): Promise<PlaceBidResponse> => {
+    placeBid: async (
+      auctionId: string,
+      amount: number,
+    ): Promise<PlaceBidResponse> => {
       return request<PlaceBidResponse>(`/transfer/auction/${auctionId}/bid`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({ amount }),
       });
     },
     buyout: async (auctionId: string): Promise<BuyoutResponse> => {
       return request<BuyoutResponse>(`/transfer/auction/${auctionId}/buyout`, {
-        method: 'POST',
+        method: "POST",
       });
     },
     getMyBids: async (): Promise<MyBid[]> => {
-      return request<MyBid[]>('/transfer/auction/my-bids');
+      return request<MyBid[]>("/transfer/auction/my-bids");
     },
     getMyListings: async (): Promise<TransferAuction[]> => {
-      return request<TransferAuction[]>('/transfer/auction/my-listings');
+      return request<TransferAuction[]>("/transfer/auction/my-listings");
     },
-    getMyPurchases: async (params?: { date?: string; season?: number; page?: number; limit?: number }): Promise<{ items: TransferTransaction[]; meta: { total: number; page: number; limit: number; totalPages: number } }> => {
+    getMyPurchases: async (params?: {
+      date?: string;
+      season?: number;
+      page?: number;
+      limit?: number;
+    }): Promise<{
+      items: TransferTransaction[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+    }> => {
       const searchParams = new URLSearchParams();
-      if (params?.date) searchParams.set('date', params.date);
-      if (params?.season) searchParams.set('season', String(params.season));
-      if (params?.page) searchParams.set('page', String(params.page));
-      if (params?.limit) searchParams.set('limit', String(params.limit));
+      if (params?.date) searchParams.set("date", params.date);
+      if (params?.season) searchParams.set("season", String(params.season));
+      if (params?.page) searchParams.set("page", String(params.page));
+      if (params?.limit) searchParams.set("limit", String(params.limit));
       const qs = searchParams.toString();
-      return request<{ items: TransferTransaction[]; meta: { total: number; page: number; limit: number; totalPages: number } }>(`/transfer/transactions/purchases${qs ? `?${qs}` : ''}`);
+      return request<{
+        items: TransferTransaction[];
+        meta: {
+          total: number;
+          page: number;
+          limit: number;
+          totalPages: number;
+        };
+      }>(`/transfer/transactions/purchases${qs ? `?${qs}` : ""}`);
     },
-    getMySales: async (params?: { date?: string; season?: number; page?: number; limit?: number }): Promise<{ items: TransferTransaction[]; meta: { total: number; page: number; limit: number; totalPages: number } }> => {
+    getMySales: async (params?: {
+      date?: string;
+      season?: number;
+      page?: number;
+      limit?: number;
+    }): Promise<{
+      items: TransferTransaction[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+    }> => {
       const searchParams = new URLSearchParams();
-      if (params?.date) searchParams.set('date', params.date);
-      if (params?.season) searchParams.set('season', String(params.season));
-      if (params?.page) searchParams.set('page', String(params.page));
-      if (params?.limit) searchParams.set('limit', String(params.limit));
+      if (params?.date) searchParams.set("date", params.date);
+      if (params?.season) searchParams.set("season", String(params.season));
+      if (params?.page) searchParams.set("page", String(params.page));
+      if (params?.limit) searchParams.set("limit", String(params.limit));
       const qs = searchParams.toString();
-      return request<{ items: TransferTransaction[]; meta: { total: number; page: number; limit: number; totalPages: number } }>(`/transfer/transactions/sales${qs ? `?${qs}` : ''}`);
+      return request<{
+        items: TransferTransaction[];
+        meta: {
+          total: number;
+          page: number;
+          limit: number;
+          totalPages: number;
+        };
+      }>(`/transfer/transactions/sales${qs ? `?${qs}` : ""}`);
     },
   },
 
@@ -1738,7 +1944,7 @@ export const api = {
         week: number;
         seasonLengthWeeks: number;
         regularSeasonWeeks: number;
-      }>('/game/current');
+      }>("/game/current");
     },
 
     /**
@@ -1749,40 +1955,51 @@ export const api = {
      * server-side gate the moment a slot or a requirement changes.
      */
     getTeamTactics: async (): Promise<TeamTacticsResponse> => {
-      return request<TeamTacticsResponse>('/game/team-tactics');
+      return request<TeamTacticsResponse>("/game/team-tactics");
     },
   },
 
   finance: {
     getBalance: async (): Promise<{ balance: number; lockedCash: number }> => {
-      return request<{ balance: number; lockedCash: number }>('/finance/balance');
+      return request<{ balance: number; lockedCash: number }>(
+        "/finance/balance",
+      );
     },
-    getTransactions: async (params?: { season?: number; type?: string }): Promise<FinanceTransaction[]> => {
+    getTransactions: async (params?: {
+      season?: number;
+      type?: string;
+    }): Promise<FinanceTransaction[]> => {
       const searchParams = new URLSearchParams();
-      if (params?.season) searchParams.set('season', String(params.season));
-      if (params?.type) searchParams.set('type', params.type);
-      const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
+      if (params?.season) searchParams.set("season", String(params.season));
+      if (params?.type) searchParams.set("type", params.type);
+      const query = searchParams.toString()
+        ? `?${searchParams.toString()}`
+        : "";
       return request<FinanceTransaction[]>(`/finance/transactions${query}`);
     },
   },
 
   staff: {
     getAll: async (): Promise<Staff[]> => {
-      return request<Staff[]>('/staffs');
+      return request<Staff[]>("/staffs");
     },
-    hire: async (role: string, level: number, trainedSkill?: string): Promise<Staff> => {
-      return request<Staff>('/staffs/hire', {
-        method: 'POST',
+    hire: async (
+      role: string,
+      level: number,
+      trainedSkill?: string,
+    ): Promise<Staff> => {
+      return request<Staff>("/staffs/hire", {
+        method: "POST",
         body: JSON.stringify({ role, level, trainedSkill }),
       });
     },
     fire: async (staffId: string): Promise<{ success: boolean }> => {
       return request<{ success: boolean }>(`/staffs/${staffId}/fire`, {
-        method: 'POST',
+        method: "POST",
       });
     },
     getCostSummary: async (): Promise<StaffCostSummary> => {
-      return request<StaffCostSummary>('/staffs/cost-summary');
+      return request<StaffCostSummary>("/staffs/cost-summary");
     },
     /**
      * Get the active team doctor for any team. Used by the Medical Room
@@ -1791,24 +2008,33 @@ export const api = {
     getDoctor: async (teamId: string): Promise<TeamDoctor | null> => {
       return request<TeamDoctor | null>(`/staffs/team/${teamId}/doctor`);
     },
-    assignPlayer: async (coachId: string, playerId: number): Promise<CoachAssignment> => {
+    assignPlayer: async (
+      coachId: string,
+      playerId: number,
+    ): Promise<CoachAssignment> => {
       return request<CoachAssignment>(`/staffs/${coachId}/assign`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({ playerId }),
       });
     },
-    unassignPlayer: async (coachId: string, playerId: number): Promise<{ success: boolean }> => {
+    unassignPlayer: async (
+      coachId: string,
+      playerId: number,
+    ): Promise<{ success: boolean }> => {
       return request<{ success: boolean }>(`/staffs/${coachId}/unassign`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({ playerId }),
       });
     },
     getAssignments: async (coachId: string): Promise<CoachAssignment[]> => {
       return request<CoachAssignment[]>(`/staffs/${coachId}/assignments`);
     },
-    updateTrainedSkill: async (staffId: string, trainedSkill: string | null): Promise<Staff> => {
+    updateTrainedSkill: async (
+      staffId: string,
+      trainedSkill: string | null,
+    ): Promise<Staff> => {
       return request<Staff>(`/staffs/${staffId}/trained-skill`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify({ trainedSkill }),
       });
     },
@@ -1816,49 +2042,70 @@ export const api = {
 
   training: {
     getWeeklyPoints: async (): Promise<TrainingPlayer[]> => {
-      return request<TrainingPlayer[]>('/training/weekly-points');
+      return request<TrainingPlayer[]>("/training/weekly-points");
     },
     getLatestUpdate: async (): Promise<TrainingUpdate | null> => {
-      return request<TrainingUpdate | null>('/training/latest-update');
+      return request<TrainingUpdate | null>("/training/latest-update");
     },
-    getUpdateBySeasonWeek: async (season: number, week: number): Promise<TrainingUpdate | null> => {
-      return request<TrainingUpdate | null>(`/training/update/${season}/${week}`);
+    getUpdateBySeasonWeek: async (
+      season: number,
+      week: number,
+    ): Promise<TrainingUpdate | null> => {
+      return request<TrainingUpdate | null>(
+        `/training/update/${season}/${week}`,
+      );
     },
-    getAvailableUpdates: async (): Promise<{ season: number; week: number }[]> => {
-      return request<{ season: number; week: number }[]>('/training/available-updates');
+    getAvailableUpdates: async (): Promise<
+      { season: number; week: number }[]
+    > => {
+      return request<{ season: number; week: number }[]>(
+        "/training/available-updates",
+      );
     },
   },
 
   notifications: {
-    getNotifications: async (page = 1, limit = 20): Promise<NotificationListResponse> => {
-      return request<NotificationListResponse>(`/notifications?page=${page}&limit=${limit}`);
+    getNotifications: async (
+      page = 1,
+      limit = 20,
+    ): Promise<NotificationListResponse> => {
+      return request<NotificationListResponse>(
+        `/notifications?page=${page}&limit=${limit}`,
+      );
     },
     getUnreadCount: async (): Promise<{ count: number }> => {
-      return request<{ count: number }>('/notifications/unread-count');
+      return request<{ count: number }>("/notifications/unread-count");
     },
     markAsRead: async (ids?: string[]): Promise<{ markedCount: number }> => {
-      return request<{ markedCount: number }>('/notifications/read', {
-        method: 'POST',
+      return request<{ markedCount: number }>("/notifications/read", {
+        method: "POST",
         body: JSON.stringify({ ids }),
       });
     },
     markAllRead: async (): Promise<{ markedCount: number }> => {
-      return request<{ markedCount: number }>('/notifications/read', {
-        method: 'POST',
+      return request<{ markedCount: number }>("/notifications/read", {
+        method: "POST",
         body: JSON.stringify({}),
       });
     },
     deleteRead: async (): Promise<{ deletedCount: number }> => {
-      return request<{ deletedCount: number }>('/notifications', { method: 'DELETE' });
+      return request<{ deletedCount: number }>("/notifications", {
+        method: "DELETE",
+      });
     },
   },
 
   news: {
-    getLeagueNews: async (leagueId: string, params?: { season?: number; limit?: number }): Promise<LeagueNewsResponse> => {
+    getLeagueNews: async (
+      leagueId: string,
+      params?: { season?: number; limit?: number },
+    ): Promise<LeagueNewsResponse> => {
       const searchParams = new URLSearchParams();
-      if (params?.season) searchParams.set('season', String(params.season));
-      if (params?.limit) searchParams.set('limit', String(params.limit));
-      const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
+      if (params?.season) searchParams.set("season", String(params.season));
+      if (params?.limit) searchParams.set("limit", String(params.limit));
+      const query = searchParams.toString()
+        ? `?${searchParams.toString()}`
+        : "";
       return request<LeagueNewsResponse>(`/news/league/${leagueId}${query}`);
     },
   },
@@ -1876,7 +2123,7 @@ export const api = {
   // transient candidate report) is independent and stays here.
   scouts: {
     listCandidates: async (): Promise<ScoutCandidate[]> => {
-      return request<ScoutCandidate[]>('/scouts/candidates');
+      return request<ScoutCandidate[]>("/scouts/candidates");
     },
     /**
      * Manually generate a fresh batch of 3 scout candidates for the
@@ -1885,36 +2132,50 @@ export const api = {
      * list. Used by the empty-state "立即抽卡" CTA.
      */
     refreshCandidates: async (): Promise<ScoutCandidate[]> => {
-      return request<ScoutCandidate[]>('/scouts/refresh', { method: 'POST' });
+      return request<ScoutCandidate[]>("/scouts/refresh", { method: "POST" });
     },
     selectCandidate: async (id: string): Promise<YouthPlayer> => {
-      return request<YouthPlayer>(`/scouts/${id}/select`, { method: 'POST' });
+      return request<YouthPlayer>(`/scouts/${id}/select`, { method: "POST" });
     },
     skipCandidate: async (id: string): Promise<{ success: boolean }> => {
-      return request<{ success: boolean }>(`/scouts/${id}/skip`, { method: 'POST' });
+      return request<{ success: boolean }>(`/scouts/${id}/skip`, {
+        method: "POST",
+      });
     },
   },
 
   search: {
-    teams: async (q: string, leagueId?: string, limit = 10): Promise<SearchTeamResult[]> => {
+    teams: async (
+      q: string,
+      leagueId?: string,
+      limit = 10,
+    ): Promise<SearchTeamResult[]> => {
       const params = new URLSearchParams({ q, limit: String(limit) });
-      if (leagueId) params.append('leagueId', leagueId);
+      if (leagueId) params.append("leagueId", leagueId);
       return request<SearchTeamResult[]>(`/search/teams?${params.toString()}`);
     },
-    players: async (q: string, leagueId?: string, limit = 10): Promise<SearchPlayerResult[]> => {
+    players: async (
+      q: string,
+      leagueId?: string,
+      limit = 10,
+    ): Promise<SearchPlayerResult[]> => {
       const params = new URLSearchParams({ limit: String(limit) });
-      if (leagueId) params.append('leagueId', leagueId);
+      if (leagueId) params.append("leagueId", leagueId);
       // Backend supports exact playerId lookup (9 digits).
       if (/^\d{9}$/.test(q)) {
-        params.append('playerId', q);
+        params.append("playerId", q);
       } else {
-        params.append('q', q);
+        params.append("q", q);
       }
-      return request<SearchPlayerResult[]>(`/search/players?${params.toString()}`);
+      return request<SearchPlayerResult[]>(
+        `/search/players?${params.toString()}`,
+      );
     },
     leagues: async (q: string, limit = 10): Promise<SearchLeagueResult[]> => {
       const params = new URLSearchParams({ q, limit: String(limit) });
-      return request<SearchLeagueResult[]>(`/search/leagues?${params.toString()}`);
+      return request<SearchLeagueResult[]>(
+        `/search/leagues?${params.toString()}`,
+      );
     },
   },
 
@@ -1925,13 +2186,16 @@ export const api = {
      * (queried date + 1 day) — the same contract the settlement worker
      * uses to publish rows.
      */
-    getForecast: async (date?: string, locationId?: string): Promise<WeatherForecastRes> => {
+    getForecast: async (
+      date?: string,
+      locationId?: string,
+    ): Promise<WeatherForecastRes> => {
       const params = new URLSearchParams();
-      if (date) params.append('date', date);
-      if (locationId) params.append('locationId', locationId);
+      if (date) params.append("date", date);
+      if (locationId) params.append("locationId", locationId);
       const qs = params.toString();
       return request<WeatherForecastRes>(
-        `/weather/forecast${qs ? `?${qs}` : ''}`,
+        `/weather/forecast${qs ? `?${qs}` : ""}`,
       );
     },
   },
@@ -1949,7 +2213,7 @@ interface TransferAuction {
   expiresAt: string;
   endsAt?: string;
   bidHistory: BidRecord[];
-  status: 'ACTIVE' | 'SETTLING' | 'SOLD' | 'EXPIRED' | 'CANCELLED';
+  status: "ACTIVE" | "SETTLING" | "SOLD" | "EXPIRED" | "CANCELLED";
   createdAt: string;
 }
 
@@ -1986,8 +2250,8 @@ interface TransferTransaction {
   toTeam: Team;
   toTeamId?: string;
   amount: number;
-  type: 'BUYOUT' | 'AUCTION_COMPLETE';
-  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  type: "BUYOUT" | "AUCTION_COMPLETE";
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
   transactionDate: string;
   settledAt?: string;
   season: number;
@@ -2021,12 +2285,12 @@ interface Notification {
 
 /** One option in a weather forecast (2-3 of these sum to 100). */
 export type WeatherType =
-  | 'sunny'
-  | 'cloudy'
-  | 'rainy'
-  | 'windy'
-  | 'foggy'
-  | 'snowy';
+  | "sunny"
+  | "cloudy"
+  | "rainy"
+  | "windy"
+  | "foggy"
+  | "snowy";
 
 export interface WeatherForecastEntry {
   weather: WeatherType;
@@ -2044,7 +2308,7 @@ export interface WeatherForecastRes {
    *   - `'generated'`    — synthesised by the service (no row found)
    *   - `'out_of_range'` — target was too far ahead; `forecasts` is empty
    */
-  source: 'persisted' | 'generated' | 'out_of_range';
+  source: "persisted" | "generated" | "out_of_range";
 }
 
 /** Public-facing forecast window. Mirrors `MAX_FORECAST_DAYS` on the API. */
@@ -2063,7 +2327,7 @@ interface NotificationListResponse {
 
 interface LeagueNewsItem {
   id: string;
-  type: 'TRANSFER' | 'NEW_MANAGER' | 'PROMOTION' | 'RELEGATION';
+  type: "TRANSFER" | "NEW_MANAGER" | "PROMOTION" | "RELEGATION";
   date: string;
   season?: number;
   playerId?: number;
@@ -2072,7 +2336,7 @@ interface LeagueNewsItem {
   toTeam?: Team;
   amount?: number;
   /** How the deal was done: a contract bought out, or an auction won. */
-  transferKind?: 'buyout' | 'auction';
+  transferKind?: "buyout" | "auction";
   /** The club this item is about — manager changes and promotions. */
   team?: Team;
   /** Who took charge. `NEW_MANAGER` only. */
@@ -2093,7 +2357,7 @@ interface Announcement {
   id: string;
   title: string;
   content: string;
-  type: 'GENERAL' | 'FEATURE' | 'EVENT' | 'MAINTENANCE';
+  type: "GENERAL" | "FEATURE" | "EVENT" | "MAINTENANCE";
   priority: number;
   createdAt: string;
 }
@@ -2163,7 +2427,7 @@ export interface ScoutCandidate {
    * a neutral "—" chip in that case.
    */
   coreSpecialty?: string | null;
-  coreSpecialtyTier?: 'GOLD' | 'SILVER' | 'BRONZE';
+  coreSpecialtyTier?: "GOLD" | "SILVER" | "BRONZE";
   /**
    * Legacy v1 single-ability list. Kept for the migration window;
    * mirrors `coreSpecialty` when present. New code should read

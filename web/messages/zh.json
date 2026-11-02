@@ -989,6 +989,64 @@
       "fixtures": "赛程",
       "statistics": "数据",
       "history": "联赛历史"
+    },
+    "stats": {
+      "kicker": "数据",
+      "season": "赛季",
+      "seasonOption": "第 {season} 赛季",
+      "boards": {
+        "goals": "射手榜",
+        "assists": "助攻榜",
+        "saves": "扑救榜",
+        "cards": "纪律榜",
+        "empty": "本赛季还没有球员上榜"
+      },
+      "appearances": "{count} 场",
+      "cards": {
+        "yellow": "黄",
+        "red": "红"
+      },
+      "teams": {
+        "title": "球队数据",
+        "caption": "场均数值",
+        "empty": "本赛季还没有球队数据",
+        "columns": {
+          "team": "球队",
+          "played": "场",
+          "goalsFor": "进",
+          "goalsAgainst": "失",
+          "possession": "控球",
+          "shots": "射门",
+          "conversion": "转化",
+          "passAccuracy": "传球"
+        }
+      },
+      "records": {
+        "title": "联赛纪录",
+        "biggestWin": "最大分差",
+        "mostGoals": "最多进球",
+        "fastestGoal": "最快进球",
+        "latestGoal": "最晚进球",
+        "topAttendance": "最高上座",
+        "empty": "暂无纪录",
+        "minute": "{minute}'",
+        "attendance": "{count} 人"
+      },
+      "discipline": {
+        "title": "纪律与伤病",
+        "yellow": "黄牌",
+        "red": "红牌",
+        "injuries": "伤病"
+      },
+      "empty": {
+        "title": "本赛季还没有数据",
+        "desc": "联赛开打之后，这里会出现射手榜、球队数据和联赛纪录。"
+      },
+      "error": {
+        "title": "数据加载失败",
+        "desc": "没能取到这份数据，可能是服务暂时不可用。",
+        "retry": "重新加载"
+      }
     }
   },
   "finance": {

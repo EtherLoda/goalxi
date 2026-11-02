@@ -1,3 +1,4 @@
+import { GameStateService } from '@/api/game/game-state.service';
 import { Uuid } from '@/common/types/common.type';
 import {
   ArchivedSeasonResultEntity,
@@ -6,6 +7,20 @@ import {
   SeasonResultEntity,
 } from '@goalxi/database';
 import { LeagueService } from './league.service';
+
+/**
+ * The season clock is a stub here: every test in this file either passes an
+ * explicit season or asserts against season 1, which is what the stub
+ * returns.
+ */
+const GAME_STATE_STUB = {
+  getCurrentSeasonWeek: () => ({
+    season: 1,
+    week: 1,
+    seasonLengthWeeks: 11,
+    regularSeasonWeeks: 10,
+  }),
+} as unknown as GameStateService;
 
 describe('LeagueService.getPastSeasons (regression for #20)', () => {
   let service: LeagueService;
@@ -25,9 +40,10 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
 
   beforeAll(() => {
     // DataSource stub 鈥?this block only exercises the standings sort.
-    service = new LeagueService({
-      query: jest.fn().mockResolvedValue([]),
-    } as any);
+    service = new LeagueService(
+      { query: jest.fn().mockResolvedValue([]) } as any,
+      GAME_STATE_STUB,
+    );
     jest
       .spyOn(LeagueEntity, 'findOne')
       .mockImplementation((opts: any) => repos.league(opts));
@@ -160,7 +176,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // A bare object with a `query` jest.fn is enough: the assertions
     // below read the SQL string handed to it.
     rawQuery = jest.fn().mockResolvedValue([]);
-    service = new LeagueService({ query: rawQuery } as any);
+    service = new LeagueService({ query: rawQuery } as any, GAME_STATE_STUB);
     qbChain = {
       leftJoinAndSelect: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
@@ -511,9 +527,10 @@ describe('LeagueService.getContext (pyramid navigation)', () => {
   let service: LeagueService;
 
   beforeAll(() => {
-    service = new LeagueService({
-      query: jest.fn().mockResolvedValue([]),
-    } as any);
+    service = new LeagueService(
+      { query: jest.fn().mockResolvedValue([]) } as any,
+      GAME_STATE_STUB,
+    );
 
     jest
       .spyOn(LeagueEntity, 'find')
@@ -614,7 +631,8 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
 
   function build(data: {
     ranked?: { teamId: string; teamName: string }[];
-    maxSeason?: number | null;
+    /** Season the game clock reports. Defaults to 1. */
+    clockSeason?: number;
     redCards?: { teamId: string; count: number }[];
     injured?: { teamId: string; count: number }[];
     listed?: { teamId: string; count: number }[];
@@ -623,9 +641,6 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
     const calls: { sql: string; params: unknown[] }[] = [];
     const query = jest.fn(async (sql: string, params: unknown[] = []) => {
       calls.push({ sql, params });
-      if (sql.includes('MAX(season)')) {
-        return [{ season: data.maxSeason ?? 1 }];
-      }
       if (sql.includes('FROM league_standing s')) {
         return data.ranked ?? [];
       }
@@ -643,7 +658,22 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       }
       return [];
     });
-    return { service: new LeagueService({ query } as never), calls };
+    return {
+      service: new LeagueService(
+        { query } as never,
+        // The season clock is the only source of "which season is it" now.
+        //  lets a test move it without touching the SQL stubs.
+        {
+          getCurrentSeasonWeek: () => ({
+            season: data.clockSeason ?? 1,
+            week: 1,
+            seasonLengthWeeks: 11,
+            regularSeasonWeeks: 10,
+          }),
+        } as never,
+      ),
+      calls,
+    };
   }
 
   it('merges the four counters onto the standings order', async () => {
@@ -700,9 +730,13 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
     });
   });
 
-  it('defaults to the latest season that has standings', async () => {
+  it('defaults to the season the game clock reports', async () => {
+    // Season used to be read back from , which
+    // lags the world by a whole season when the new fixtures are generated
+    // before the standings board is written. The clock is the one source
+    // that cannot lag, so the default now comes from it.
     const { service, calls } = build({
-      maxSeason: 7,
+      clockSeason: 7,
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
@@ -713,15 +747,21 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       c.sql.includes('FROM league_standing s'),
     );
     expect(standingsCall?.params).toEqual([LEAGUE, 7]);
+    // The league no longer asks its own tables what season it is.
+    expect(calls.some((c) => c.sql.includes('MAX(season)'))).toBe(false);
   });
 
-  it('honours an explicit season without querying for the current one', async () => {
+  it('honours an explicit season without consulting the clock', async () => {
     const { service, calls } = build({
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
     await service.getTeamStatus(LEAGUE as Uuid, 3);
 
+    const standingsCall = calls.find((c) =>
+      c.sql.includes('FROM league_standing s'),
+    );
+    expect(standingsCall?.params).toEqual([LEAGUE, 3]);
     expect(calls.some((c) => c.sql.includes('MAX(season)'))).toBe(false);
   });
 

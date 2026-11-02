@@ -7,11 +7,16 @@ import {
 } from '@goalxi/database';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { GameModule } from '../game/game.module';
 import { LeagueController } from './league.controller';
 import { LeagueService } from './league.service';
 
 @Module({
   imports: [
+    // Provides `GameStateService`, the season clock behind
+    // `LeagueService.currentSeason()`. A league must not answer "which
+    // season is it" from its own tables — see that method.
+    GameModule,
     TypeOrmModule.forFeature([
       LeagueEntity,
       LeagueStandingEntity,

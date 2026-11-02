@@ -1,3 +1,4 @@
+import { GameStateService } from '@/api/game/game-state.service';
 import { OffsetPaginatedDto } from '@/common/dto/offset-pagination/paginated.dto';
 import { Uuid } from '@/common/types/common.type';
 import { paginate } from '@/utils/offset-pagination';
@@ -18,6 +19,17 @@ import {
   LeagueNeighbourDto,
 } from './dto/league-context.res.dto';
 import { LeagueStandingResDto } from './dto/league-standing.res.dto';
+import {
+  LeagueAttendanceRecordDto,
+  LeagueBoardEntryDto,
+  LeagueCardEntryDto,
+  LeagueDisciplineDto,
+  LeagueGoalRecordDto,
+  LeagueRecordMatchDto,
+  LeagueStatsRecordsDto,
+  LeagueStatsResDto,
+  LeagueTeamStatsRowDto,
+} from './dto/league-stats.res.dto';
 import { LeagueTeamStatusResDto } from './dto/league-team-status.res.dto';
 import { LeagueResDto } from './dto/league.res.dto';
 import { ListLeagueReqDto } from './dto/list-league.req.dto';
@@ -39,6 +51,15 @@ const RECENT_FORM_MATCHES = 5;
  */
 const TRANSFER_WINDOW_DAYS = 7;
 
+/**
+ * How many rows each leaderboard returns.
+ *
+ * Ten fits one card without scrolling on a 1440px screen, which is what makes
+ * the boards comparable at a glance; a "see all 30" link is a different page
+ * and a different decision.
+ */
+const BOARD_SIZE = 10;
+
 /** One `GROUP BY team_id` counter row. */
 interface CountRow {
   teamId: string;
@@ -50,6 +71,45 @@ interface TransferRow {
   teamId: string;
   joined: number;
   left: number;
+}
+
+/** One row of a player board query (aliases are mapped in SQL). */
+interface LeagueBoardRow {
+  playerId: string | number;
+  name: string;
+  position: string | null;
+  teamId: string | null;
+  teamName: string | null;
+  value: number | string;
+  appearances: number | string;
+}
+
+/** One row of the discipline board. */
+interface LeagueCardRow {
+  playerId: string | number;
+  name: string;
+  position: string | null;
+  teamId: string | null;
+  teamName: string | null;
+  yellow: number | string;
+  red: number | string;
+}
+
+/** One club's summed season row, before the averages are computed. */
+interface TeamRow {
+  teamId: string;
+  name: string;
+  played: number | string;
+  goalsFor: number | string | null;
+  goalsAgainst: number | string | null;
+  possession: number | string | null;
+  shots: number | string | null;
+  shotsOnTarget: number | string | null;
+  fouls: number | string | null;
+  yellow: number | string | null;
+  red: number | string | null;
+  passesCompleted: number | string | null;
+  passesAttempted: number | string | null;
 }
 
 /** One row of the recent-form query (snake_case aliases are mapped in SQL). */
@@ -72,8 +132,14 @@ export class LeagueService {
    * `loadRecentForm` needs a raw SQL escape hatch — see the note on that
    * method for why the QueryBuilder cannot express it. That needs a
    * DataSource, which is why this is not a zero-dependency service.
+   *
+   * `gameState` is the season clock. See `currentSeason()` for why the
+   * league must not answer "which season is it" from its own tables.
    */
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly gameState: GameStateService,
+  ) {}
 
   async findMany(
     reqDto: ListLeagueReqDto,
@@ -213,7 +279,7 @@ export class LeagueService {
     season?: number,
   ): Promise<LeagueTeamStatusResDto> {
     const leagueId = (await this.resolveLeagueId(id)) as Uuid;
-    const seasonToUse = season ?? (await this.currentSeasonOf(leagueId));
+    const seasonToUse = season ?? this.currentSeason();
 
     // Same sort key as `getStandings`, including the tie-breaks, so the two
     // tables can never disagree about who is above whom.
@@ -342,21 +408,22 @@ export class LeagueService {
   }
 
   /**
-   * Latest season that has standings rows for this league.
+   * The season the world is in right now.
    *
-   * The standings endpoint defaults `season` to 1 from a pipe, which is fine
-   * for a single-season world and wrong the moment a league ages. This board
-   * defaults to "whatever season is actually current" instead, because a
-   * condition board that opens on an empty season 1 is worse than useless.
+   * Not derived from this league's tables on purpose. Season is a property of
+   * the game clock (`system_config.init_date` + `currentSeasonWeek()`), and
+   * every other surface — training ticks, finance, transfers, the page header
+   * — already reads it from there. Re-deriving it per league from
+   * `MAX(match.season)` / `MAX(league_standing.season)` invents a second
+   * source that drifts the moment a league's schedule lags: the header would
+   * say "season 2" while this page showed season 1 numbers, with nothing to
+   * indicate which one was lying.
+   *
+   * The one thing the tables are still good for is *which seasons exist to be
+   * looked at* — that is `collectStatsSeasons()` below, a different question.
    */
-  private async currentSeasonOf(leagueId: string): Promise<number> {
-    const rows: { season: number | string | null }[] =
-      await this.dataSource.query(
-        'SELECT MAX(season) AS season FROM league_standing WHERE league_id = $1',
-        [leagueId],
-      );
-    const season = Number(rows[0]?.season ?? 0);
-    return Number.isFinite(season) && season > 0 ? season : 1;
+  private currentSeason(): number {
+    return this.gameState.getCurrentSeasonWeek().season;
   }
 
   private isUuid(str: string): boolean {
@@ -665,6 +732,389 @@ export class LeagueService {
       createdAt: league.createdAt,
       updatedAt: league.updatedAt,
     });
+  }
+
+  /**
+   * Everything the league data page draws, for one season.
+   *
+   * One request instead of six: every block is scoped by the same
+   * `(league, season)` pair, and a page that fans out five calls can finish
+   * painting half of itself on the previous season when the selector changes
+   * mid-flight.
+   *
+   * Season resolution is `season ?? clock`, never "what does this league's
+   * data say" — see `currentSeason()`.
+   */
+  async getLeagueStats(id: Uuid, season?: number): Promise<LeagueStatsResDto> {
+    const leagueId = (await this.resolveLeagueId(id)) as Uuid;
+    const seasonToUse = season ?? this.currentSeason();
+
+    const [
+      playedSeasons,
+      goals,
+      assists,
+      saves,
+      cards,
+      teams,
+      records,
+      discipline,
+    ] = await Promise.all([
+      this.collectStatsSeasons(leagueId),
+      this.loadBoard(leagueId, seasonToUse, 'goals'),
+      this.loadBoard(leagueId, seasonToUse, 'assists'),
+      this.loadBoard(leagueId, seasonToUse, 'saves'),
+      this.loadCardBoard(leagueId, seasonToUse),
+      this.loadTeamRows(leagueId, seasonToUse),
+      this.loadRecords(leagueId, seasonToUse),
+      this.loadDiscipline(leagueId, seasonToUse),
+    ]);
+
+    // The clock's season is always offered, even in pre-season when it has
+    // no matches yet: a selector that omitted the live season would leave the
+    // page parked on last year while the header reads the new one.
+    const seasons = playedSeasons.includes(seasonToUse)
+      ? playedSeasons
+      : [...playedSeasons, seasonToUse].sort((a, b) => b - a);
+
+    return plainToInstance(
+      LeagueStatsResDto,
+      {
+        season: seasonToUse,
+        seasons,
+        leaderboards: { goals, assists, saves, cards },
+        teams,
+        records,
+        discipline,
+      },
+      { excludeExtraneousValues: true },
+    );
+  }
+
+  /**
+   * Seasons that have at least one match, newest first.
+   *
+   * "Which seasons can I look at" is a data question, so it is answered from
+   * data — unlike "which season is it", which comes from the clock. A season
+   * with every fixture postponed still counts: the row exists, the page can
+   * show its (empty) table honestly.
+   */
+  private async collectStatsSeasons(leagueId: string): Promise<number[]> {
+    const rows: { season: number | string }[] = await this.dataSource.query(
+      'SELECT DISTINCT season FROM match WHERE league_id = $1 ORDER BY season DESC',
+      [leagueId],
+    );
+    return rows
+      .map((row) => Number(row.season))
+      .filter((season) => Number.isFinite(season) && season > 0);
+  }
+
+  /**
+   * One player board (goals, assists or saves).
+   *
+   * `player_competition_stats` already stores all three plus appearances, so
+   * this is one indexed read rather than an event-stream aggregation. The
+   * column name is picked from a closed set — it is interpolated into the SQL
+   * because Postgres cannot parameterise an identifier.
+   */
+  private async loadBoard(
+    leagueId: string,
+    season: number,
+    metric: 'goals' | 'assists' | 'saves',
+  ): Promise<LeagueBoardEntryDto[]> {
+    const column =
+      metric === 'goals' ? 'goals' : metric === 'assists' ? 'assists' : 'saves';
+
+    const rows: LeagueBoardRow[] = await this.dataSource.query(
+      `
+        SELECT p.id            AS "playerId",
+               p.name          AS "name",
+               p.position      AS "position",
+               p.team_id       AS "teamId",
+               t.name          AS "teamName",
+               s.${column}::int      AS "value",
+               s.appearances::int    AS "appearances"
+        FROM player_competition_stats s
+        JOIN player p ON p.id = s.player_id
+        LEFT JOIN team t ON t.id = p.team_id
+        WHERE s.league_id = $1
+          AND s.season = $2
+          AND s.competition_type = 'LEAGUE'
+          AND s.${column} > 0
+        ORDER BY s.${column} DESC, s.appearances ASC, p.id ASC
+        LIMIT $3
+      `,
+      [leagueId, season, BOARD_SIZE],
+    );
+
+    return rows.map((row) => ({
+      playerId: Number(row.playerId),
+      name: row.name,
+      position: row.position,
+      teamId: row.teamId,
+      teamName: row.teamName,
+      value: Number(row.value),
+      appearances: Number(row.appearances),
+    }));
+  }
+
+  /**
+   * The discipline board: reds weigh double, so a straight red outranks two
+   * yellows rather than tying with them.
+   */
+  private async loadCardBoard(
+    leagueId: string,
+    season: number,
+  ): Promise<LeagueCardEntryDto[]> {
+    const rows: LeagueCardRow[] = await this.dataSource.query(
+      `
+        SELECT p.id            AS "playerId",
+               p.name          AS "name",
+               p.position      AS "position",
+               p.team_id       AS "teamId",
+               t.name          AS "teamName",
+               s.yellow_cards::int AS "yellow",
+               s.red_cards::int    AS "red"
+        FROM player_competition_stats s
+        JOIN player p ON p.id = s.player_id
+        LEFT JOIN team t ON t.id = p.team_id
+        WHERE s.league_id = $1
+          AND s.season = $2
+          AND s.competition_type = 'LEAGUE'
+          AND (s.yellow_cards > 0 OR s.red_cards > 0)
+        ORDER BY (s.red_cards * 2 + s.yellow_cards) DESC,
+                 s.yellow_cards DESC,
+                 p.id ASC
+        LIMIT $3
+      `,
+      [leagueId, season, BOARD_SIZE],
+    );
+
+    return rows.map((row) => ({
+      playerId: Number(row.playerId),
+      name: row.name,
+      position: row.position,
+      teamId: row.teamId,
+      teamName: row.teamName,
+      yellow: Number(row.yellow),
+      red: Number(row.red),
+    }));
+  }
+
+  /**
+   * Per-club season totals, averaged or summed depending on the field.
+   *
+   * The join starts at `match_team_stats` (one row per club per match) so a
+   * single pass yields both the scores and the style numbers; reading them
+   * from two sources is how a table ends up with 40 goals scored and 38
+   * conceded for the same match.
+   *
+   * Ratios are computed here rather than in SQL because a zero denominator
+   * has to become `null` (`0/0` in Postgres is a division error, and `NULLIF`
+   * would still leave the caller unable to tell "no shots" from "0%").
+   */
+  private async loadTeamRows(
+    leagueId: string,
+    season: number,
+  ): Promise<LeagueTeamStatsRowDto[]> {
+    const rows: TeamRow[] = await this.dataSource.query(
+      `
+        SELECT t.id   AS "teamId",
+               t.name AS "name",
+               COUNT(*)::int AS "played",
+               SUM(CASE WHEN m.home_team_id = st.team_id
+                        THEN m.home_score ELSE m.away_score END)::int AS "goalsFor",
+               SUM(CASE WHEN m.home_team_id = st.team_id
+                        THEN m.away_score ELSE m.home_score END)::int AS "goalsAgainst",
+               AVG(st.possession_percentage)::float AS "possession",
+               SUM(st.shots)::int           AS "shots",
+               SUM(st.shots_on_target)::int AS "shotsOnTarget",
+               SUM(st.fouls)::int           AS "fouls",
+               SUM(st.yellow_cards)::int    AS "yellow",
+               SUM(st.red_cards)::int       AS "red",
+               SUM(st.passes_completed)::int AS "passesCompleted",
+               SUM(st.passes_attempted)::int AS "passesAttempted"
+        FROM match_team_stats st
+        JOIN match m ON m.id = st.match_id
+        JOIN team t ON t.id = st.team_id
+        WHERE m.league_id = $1
+          AND m.season = $2
+          AND m.status = 'completed'
+        GROUP BY t.id, t.name
+        ORDER BY "goalsFor" DESC, t.name ASC
+      `,
+      [leagueId, season],
+    );
+
+    return rows.map((row) => {
+      const played = Number(row.played);
+      const shots = Number(row.shots ?? 0);
+      const passesCompleted = Number(row.passesCompleted ?? 0);
+      const passesAttempted = Number(row.passesAttempted ?? 0);
+
+      return {
+        teamId: row.teamId,
+        name: row.name,
+        played,
+        goalsFor: Number(row.goalsFor ?? 0),
+        goalsAgainst: Number(row.goalsAgainst ?? 0),
+        // pg hands possession back as a 0..100 percentage while every other
+        // ratio on this row is 0..1; normalise here so the client formats one
+        // kind of number.
+        possession:
+          row.possession === null ? null : Number(row.possession) / 100,
+        shots: played > 0 ? shots / played : null,
+        shotsOnTarget:
+          played > 0 ? Number(row.shotsOnTarget ?? 0) / played : null,
+        // A club that has not taken a shot cannot be "0% clinical".
+        conversion: shots > 0 ? Number(row.goalsFor ?? 0) / shots : null,
+        passAccuracy:
+          passesAttempted > 0 ? passesCompleted / passesAttempted : null,
+        fouls: played > 0 ? Number(row.fouls ?? 0) / played : null,
+        yellow: Number(row.yellow ?? 0),
+        red: Number(row.red ?? 0),
+      };
+    });
+  }
+
+  /**
+   * Season superlatives.
+   *
+   * Shootout goals are excluded from the goal-time records: a penalty in a
+   * shootout is not "a goal in the 3rd minute", and including it would let a
+   * shootout goal hold the fastest-goal record forever.
+   */
+  private async loadRecords(
+    leagueId: string,
+    season: number,
+  ): Promise<LeagueStatsRecordsDto> {
+    const matchFilter = `
+      FROM match m
+      JOIN team ht ON ht.id = m.home_team_id
+      JOIN team at ON at.id = m.away_team_id
+      WHERE m.league_id = $1 AND m.season = $2 AND m.status = 'completed'
+    `;
+    const matchSelect = `
+      SELECT m.id::text AS "matchId",
+             ht.name    AS "homeTeamName",
+             at.name    AS "awayTeamName",
+             m.home_score::int AS "homeScore",
+             m.away_score::int AS "awayScore"
+    `;
+
+    const goalFilter = `
+      FROM match_event e
+      JOIN match m ON m.id = e.match_id
+      LEFT JOIN player p ON p.id = e.player_id
+      WHERE m.league_id = $1
+        AND m.season = $2
+        AND m.status = 'completed'
+        AND e.type_name = 'goal'
+        AND COALESCE((e.data->>'isPenalty')::boolean, false) = false
+    `;
+
+    const params = [leagueId, season];
+
+    const [
+      biggestWinRows,
+      mostGoalsRows,
+      attendanceRows,
+      fastestRows,
+      latestRows,
+    ] = await Promise.all([
+      this.dataSource.query<LeagueRecordMatchDto[]>(
+        `${matchSelect} ${matchFilter}
+         ORDER BY ABS(m.home_score - m.away_score) DESC,
+                  (m.home_score + m.away_score) DESC,
+                  m.completed_at ASC
+         LIMIT 1`,
+        params,
+      ),
+      this.dataSource.query<LeagueRecordMatchDto[]>(
+        `${matchSelect} ${matchFilter}
+         ORDER BY (m.home_score + m.away_score) DESC,
+                  ABS(m.home_score - m.away_score) DESC,
+                  m.completed_at ASC
+         LIMIT 1`,
+        params,
+      ),
+      this.dataSource.query<LeagueAttendanceRecordDto[]>(
+        `${matchSelect}, m.attendance::int AS "attendance" ${matchFilter}
+           AND m.attendance IS NOT NULL
+         ORDER BY m.attendance DESC, m.completed_at ASC
+         LIMIT 1`,
+        params,
+      ),
+      this.dataSource.query<LeagueGoalRecordDto[]>(
+        `SELECT m.id::text AS "matchId",
+                COALESCE(p.name, '') AS "playerName",
+                e.minute::int AS "minute",
+                e.second::int AS "second"
+         ${goalFilter}
+         ORDER BY e.minute ASC, e.second ASC, e.id ASC
+         LIMIT 1`,
+        params,
+      ),
+      this.dataSource.query<LeagueGoalRecordDto[]>(
+        `SELECT m.id::text AS "matchId",
+                COALESCE(p.name, '') AS "playerName",
+                e.minute::int AS "minute",
+                e.second::int AS "second"
+         ${goalFilter}
+         ORDER BY e.minute DESC, e.second DESC, e.id DESC
+         LIMIT 1`,
+        params,
+      ),
+    ]);
+
+    return {
+      biggestWin: biggestWinRows[0] ?? null,
+      mostGoals: mostGoalsRows[0] ?? null,
+      topAttendance: attendanceRows[0] ?? null,
+      fastestGoal: fastestRows[0] ?? null,
+      latestGoal: latestRows[0] ?? null,
+    };
+  }
+
+  /** Card totals plus how many players went off injured. */
+  private async loadDiscipline(
+    leagueId: string,
+    season: number,
+  ): Promise<LeagueDisciplineDto> {
+    const params = [leagueId, season];
+
+    const [cards] = await this.dataSource.query<
+      { yellow: number | string; red: number | string }[]
+    >(
+      `
+        SELECT COALESCE(SUM(st.yellow_cards), 0)::int AS "yellow",
+               COALESCE(SUM(st.red_cards), 0)::int    AS "red"
+        FROM match_team_stats st
+        JOIN match m ON m.id = st.match_id
+        WHERE m.league_id = $1 AND m.season = $2 AND m.status = 'completed'
+      `,
+      params,
+    );
+
+    const [injuries] = await this.dataSource.query<
+      { count: number | string }[]
+    >(
+      `
+        SELECT COUNT(*)::int AS "count"
+        FROM match_event e
+        JOIN match m ON m.id = e.match_id
+        WHERE m.league_id = $1
+          AND m.season = $2
+          AND m.status = 'completed'
+          AND e.type_name = 'injury'
+      `,
+      params,
+    );
+
+    return {
+      yellow: Number(cards?.yellow ?? 0),
+      red: Number(cards?.red ?? 0),
+      injuries: Number(injuries?.count ?? 0),
+    };
   }
 
   /**

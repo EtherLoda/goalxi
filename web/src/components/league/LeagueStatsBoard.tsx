@@ -1,0 +1,567 @@
+"use client";
+
+import { AppIcon } from "@/components/icons/AppIcon";
+import { clsx } from "clsx";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { MaterialIconName } from "@/components/icons/AppIcon";
+import type {
+  LeagueAttendanceRecord,
+  LeagueBoardEntry,
+  LeagueCardEntry,
+  LeagueGoalRecord,
+  LeagueRecordMatch,
+  LeagueStats,
+  LeagueTeamStatsRow,
+} from "@/lib/api";
+
+interface LeagueStatsBoardProps {
+  stats: LeagueStats;
+  locale: string;
+  /** Rows belonging to the viewer's club get a tint — they are the reason to look. */
+  userTeamId?: string;
+}
+
+/**
+ * The league's season in numbers: four leaderboards, one club table, the
+ * record book.
+ *
+ * Everything here is a season slice, never an all-time one — the header
+ * season selector decides which slice, and every block reads the same
+ * `stats.season`, so the panels can never disagree about which season it is.
+ */
+export default function LeagueStatsBoard({
+  stats,
+  locale,
+  userTeamId,
+}: LeagueStatsBoardProps) {
+  const t = useTranslations("league.stats");
+
+  const boards: {
+    key: string;
+    icon: MaterialIconName;
+    title: string;
+    rows: (LeagueBoardEntry | LeagueCardEntry)[];
+  }[] = [
+    {
+      key: "goals",
+      icon: "sports_soccer",
+      title: t("boards.goals"),
+      rows: stats.leaderboards.goals,
+    },
+    {
+      key: "assists",
+      icon: "sports_handshake",
+      title: t("boards.assists"),
+      rows: stats.leaderboards.assists,
+    },
+    {
+      key: "saves",
+      icon: "shield",
+      title: t("boards.saves"),
+      rows: stats.leaderboards.saves,
+    },
+    {
+      key: "cards",
+      icon: "workspace_premium",
+      title: t("boards.cards"),
+      rows: stats.leaderboards.cards,
+    },
+  ];
+
+  const empty =
+    stats.teams.length === 0 &&
+    boards.every((board) => board.rows.length === 0);
+
+  if (empty) {
+    return (
+      <div className="glass-panel rounded-2xl flex items-center justify-center border border-white/5 py-16">
+        <div className="text-center max-w-sm">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 mb-4">
+            <AppIcon name="analytics" className="text-4xl text-primary" />
+          </div>
+          <p className="font-headline text-sm font-black text-on-surface mb-1">
+            {t("empty.title")}
+          </p>
+          <p className="font-body text-xs text-on-surface-variant">
+            {t("empty.desc")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {boards.map((board) => (
+          <LeaderboardCard
+            key={board.key}
+            icon={board.icon}
+            title={board.title}
+            rows={board.rows}
+            isCards={board.key === "cards"}
+            userTeamId={userTeamId}
+            locale={locale}
+          />
+        ))}
+      </div>
+
+      <ClubTable rows={stats.teams} userTeamId={userTeamId} />
+
+      <section className="space-y-3">
+        <SectionHeading icon="military_tech" title={t("records.title")} />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <RecordTile
+            icon="trending_up"
+            label={t("records.biggestWin")}
+            match={stats.records.biggestWin}
+            locale={locale}
+          />
+          <RecordTile
+            icon="sports_soccer"
+            label={t("records.mostGoals")}
+            match={stats.records.mostGoals}
+            locale={locale}
+          />
+          <GoalTile
+            icon="bolt"
+            label={t("records.fastestGoal")}
+            goal={stats.records.fastestGoal}
+            locale={locale}
+          />
+          <GoalTile
+            icon="schedule"
+            label={t("records.latestGoal")}
+            goal={stats.records.latestGoal}
+            locale={locale}
+          />
+          <AttendanceTile
+            label={t("records.topAttendance")}
+            record={stats.records.topAttendance}
+            locale={locale}
+          />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <SectionHeading icon="gavel" title={t("discipline.title")} />
+        <div className="grid grid-cols-3 gap-3">
+          <CountTile
+            label={t("discipline.yellow")}
+            value={stats.discipline.yellow}
+            className="text-tertiary"
+          />
+          <CountTile
+            label={t("discipline.red")}
+            value={stats.discipline.red}
+            className="text-error"
+          />
+          <CountTile
+            label={t("discipline.injuries")}
+            value={stats.discipline.injuries}
+            className="text-on-surface"
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SectionHeading({
+  icon,
+  title,
+}: {
+  icon: MaterialIconName;
+  title: string;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <AppIcon name={icon} className="text-base text-primary" />
+      <h2 className="font-label text-[10px] font-black uppercase tracking-[0.25em] text-on-surface">
+        {title}
+      </h2>
+    </div>
+  );
+}
+
+function LeaderboardCard({
+  icon,
+  title,
+  rows,
+  isCards,
+  userTeamId,
+  locale,
+}: {
+  icon: MaterialIconName;
+  title: string;
+  rows: (LeagueBoardEntry | LeagueCardEntry)[];
+  isCards: boolean;
+  userTeamId?: string;
+  locale: string;
+}) {
+  const t = useTranslations("league.stats");
+
+  return (
+    <div className="glass-panel rounded-2xl border border-white/5 overflow-hidden">
+      <header className="flex items-center gap-2 px-4 py-2.5 border-b border-white/5">
+        <AppIcon name={icon} className="text-base text-primary" />
+        <h3 className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface">
+          {title}
+        </h3>
+      </header>
+
+      {rows.length === 0 ? (
+        <p className="px-4 py-6 text-center font-body text-[11px] text-on-surface-variant/70">
+          {t("boards.empty")}
+        </p>
+      ) : (
+        <ol>
+          {rows.map((row, index) => {
+            const mine = !!userTeamId && row.teamId === userTeamId;
+            return (
+              <li
+                key={row.playerId}
+                className={clsx(
+                  "grid grid-cols-[16px_1fr_auto] items-center gap-2 px-3 py-[7px] border-t border-white/[0.04] first:border-t-0",
+                  mine && "bg-primary/[0.07]",
+                )}
+              >
+                <span className="font-label text-[10px] tabular-nums text-on-surface-variant/50">
+                  {index + 1}
+                </span>
+                <span className="min-w-0">
+                  <Link
+                    href={`/${locale}/players/${row.playerId}`}
+                    className="block truncate font-body text-xs font-semibold text-on-surface hover:text-primary transition-colors"
+                  >
+                    {row.name}
+                  </Link>
+                  {row.teamName && (
+                    <span className="block truncate font-label text-[10px] text-on-surface-variant/70">
+                      {row.teamName}
+                    </span>
+                  )}
+                </span>
+                {isCards ? (
+                  <CardTally row={row as LeagueCardEntry} />
+                ) : (
+                  <span className="font-headline text-sm font-black tabular-nums text-on-surface">
+                    {(row as LeagueBoardEntry).value}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function CardTally({ row }: { row: LeagueCardEntry }) {
+  const t = useTranslations("league.stats");
+
+  return (
+    <span className="flex items-center gap-1 font-label text-[10px] font-black tabular-nums">
+      <span
+        className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-tertiary/15 px-1 text-tertiary"
+        title={t("cards.yellow")}
+      >
+        {row.yellow}
+      </span>
+      <span
+        className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-error/15 px-1 text-error"
+        title={t("cards.red")}
+      >
+        {row.red}
+      </span>
+    </span>
+  );
+}
+
+function ClubTable({
+  rows,
+  userTeamId,
+}: {
+  rows: LeagueTeamStatsRow[];
+  userTeamId?: string;
+}) {
+  const t = useTranslations("league.stats");
+
+  if (rows.length === 0) {
+    return (
+      <section className="space-y-3">
+        <SectionHeading icon="groups" title={t("teams.title")} />
+        <div className="glass-panel rounded-2xl border border-white/5 px-4 py-8 text-center font-body text-xs text-on-surface-variant/70">
+          {t("teams.empty")}
+        </div>
+      </section>
+    );
+  }
+
+  // Pass accuracy exists on the row but the simulator does not record passes
+  // yet, so the column would be an em dash repeated sixteen times. Show it
+  // only when at least one club has a number to show.
+  const hasPassAccuracy = rows.some((row) => row.passAccuracy !== null);
+
+  const columns: {
+    key: string;
+    label: string;
+    get: (row: LeagueTeamStatsRow) => string;
+  }[] = [
+    {
+      key: "played",
+      label: t("teams.columns.played"),
+      get: (row) => String(row.played),
+    },
+    {
+      key: "goalsFor",
+      label: t("teams.columns.goalsFor"),
+      get: (row) => String(row.goalsFor),
+    },
+    {
+      key: "goalsAgainst",
+      label: t("teams.columns.goalsAgainst"),
+      get: (row) => String(row.goalsAgainst),
+    },
+    {
+      key: "possession",
+      label: t("teams.columns.possession"),
+      get: (row) => percent(row.possession),
+    },
+    {
+      key: "shots",
+      label: t("teams.columns.shots"),
+      get: (row) => oneDecimal(row.shots),
+    },
+    {
+      key: "conversion",
+      label: t("teams.columns.conversion"),
+      get: (row) => percent(row.conversion),
+    },
+    ...(hasPassAccuracy
+      ? [
+          {
+            key: "passAccuracy",
+            label: t("teams.columns.passAccuracy"),
+            get: (row: LeagueTeamStatsRow) => percent(row.passAccuracy),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <SectionHeading icon="groups" title={t("teams.title")} />
+        <span className="font-label text-[10px] uppercase tracking-[0.15em] text-on-surface-variant/50">
+          {t("teams.caption")}
+        </span>
+      </div>
+
+      <div className="glass-panel rounded-2xl border border-white/5 overflow-x-auto">
+        <table className="w-full min-w-[640px] text-xs">
+          <thead>
+            <tr className="border-b border-white/5">
+              <th className="px-4 py-2 text-left font-label text-[10px] font-black uppercase tracking-[0.15em] text-on-surface-variant/60">
+                {t("teams.columns.team")}
+              </th>
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  className="px-2 py-2 text-right font-label text-[10px] font-black uppercase tracking-[0.15em] text-on-surface-variant/60"
+                >
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.teamId}
+                className={clsx(
+                  "border-t border-white/[0.04]",
+                  row.teamId === userTeamId && "bg-primary/[0.07]",
+                )}
+              >
+                <td className="px-4 py-[7px] font-body font-semibold text-on-surface">
+                  {row.name}
+                </td>
+                {columns.map((column, index) => (
+                  <td
+                    key={column.key}
+                    className={clsx(
+                      "px-2 py-[7px] text-right tabular-nums",
+                      index === 0
+                        ? "font-body text-on-surface"
+                        : "font-label text-on-surface-variant",
+                      column.key === "goalsFor" && "text-on-surface",
+                    )}
+                  >
+                    {column.get(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function RecordTile({
+  icon,
+  label,
+  match,
+  locale,
+}: {
+  icon: MaterialIconName;
+  label: string;
+  match: LeagueRecordMatch | null;
+  locale: string;
+}) {
+  const t = useTranslations("league.stats");
+
+  return (
+    <div className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+      <TileLabel icon={icon} label={label} />
+      {match ? (
+        <>
+          <p className="mt-1.5 font-headline text-xl font-black tabular-nums text-on-surface leading-none">
+            {match.homeScore}–{match.awayScore}
+          </p>
+          <Link
+            href={`/${locale}/matches/${match.matchId}`}
+            className="mt-1 block truncate font-label text-[10px] text-on-surface-variant hover:text-primary transition-colors"
+          >
+            {match.homeTeamName} · {match.awayTeamName}
+          </Link>
+        </>
+      ) : (
+        <p className="mt-1.5 font-body text-[11px] text-on-surface-variant/60">
+          {t("records.empty")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GoalTile({
+  icon,
+  label,
+  goal,
+  locale,
+}: {
+  icon: MaterialIconName;
+  label: string;
+  goal: LeagueGoalRecord | null;
+  locale: string;
+}) {
+  const t = useTranslations("league.stats");
+
+  return (
+    <div className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+      <TileLabel icon={icon} label={label} />
+      {goal ? (
+        <>
+          <p className="mt-1.5 font-headline text-xl font-black tabular-nums text-on-surface leading-none">
+            {t("records.minute", { minute: goal.minute })}
+          </p>
+          <Link
+            href={`/${locale}/matches/${goal.matchId}`}
+            className="mt-1 block truncate font-label text-[10px] text-on-surface-variant hover:text-primary transition-colors"
+          >
+            {goal.playerName}
+          </Link>
+        </>
+      ) : (
+        <p className="mt-1.5 font-body text-[11px] text-on-surface-variant/60">
+          {t("records.empty")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AttendanceTile({
+  label,
+  record,
+  locale,
+}: {
+  label: string;
+  record: LeagueAttendanceRecord | null;
+  locale: string;
+}) {
+  const t = useTranslations("league.stats");
+
+  return (
+    <div className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+      <TileLabel icon="stadium" label={label} />
+      {record ? (
+        <>
+          <p className="mt-1.5 font-headline text-xl font-black tabular-nums text-on-surface leading-none">
+            {record.attendance.toLocaleString()}
+          </p>
+          <Link
+            href={`/${locale}/matches/${record.matchId}`}
+            className="mt-1 block truncate font-label text-[10px] text-on-surface-variant hover:text-primary transition-colors"
+          >
+            {record.homeTeamName} · {record.awayTeamName}
+          </Link>
+        </>
+      ) : (
+        <p className="mt-1.5 font-body text-[11px] text-on-surface-variant/60">
+          {t("records.empty")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TileLabel({ icon, label }: { icon: MaterialIconName; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <AppIcon name={icon} className="text-sm text-primary" />
+      <span className="font-label text-[9px] font-black uppercase tracking-[0.18em] text-on-surface-variant/70">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function CountTile({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: number;
+  className: string;
+}) {
+  return (
+    <div className="glass-panel rounded-xl border border-white/5 px-4 py-3">
+      <p
+        className={clsx(
+          "font-headline text-2xl font-black tabular-nums leading-none",
+          className,
+        )}
+      >
+        {value}
+      </p>
+      <p className="mt-1 font-label text-[10px] uppercase tracking-[0.15em] text-on-surface-variant/60">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+function percent(value: number | null): string {
+  return value == null ? "—" : `${Math.round(value * 100)}%`;
+}
+
+function oneDecimal(value: number | null): string {
+  return value == null ? "—" : value.toFixed(1);
+}
