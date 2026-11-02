@@ -139,7 +139,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { BallIcon, BasketballIcon, StadiumIcon } from "./custom-icons";
+import {
+  BallIcon,
+  BasketballIcon,
+  BootIcon,
+  StadiumIcon,
+} from "./custom-icons";
 /**
  * AppIcon — the single entry point for every UI icon.
  *
@@ -287,6 +292,7 @@ const ICON_MAP = {
   south_west: MoveDownLeft,
   sports: Trophy,
   sports_basketball: BasketballIcon,
+  sports_boot: BootIcon,
   sports_handshake: Handshake,
   sports_kabaddi: Goal,
   sports_score: Goal,

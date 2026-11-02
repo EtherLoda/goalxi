@@ -61,13 +61,13 @@ export default function LeagueStatsBoard({
     },
     {
       key: "saves",
-      icon: "shield",
+      icon: "back_hand",
       title: t("boards.saves"),
       rows: stats.leaderboards.saves,
     },
     {
       key: "tackles",
-      icon: "back_hand",
+      icon: "sports_boot",
       title: t("boards.tackles"),
       rows: stats.leaderboards.tackles,
     },

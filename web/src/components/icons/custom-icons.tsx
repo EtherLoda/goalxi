@@ -109,3 +109,30 @@ export function BasketballIcon({ size, strokeWidth, ...props }: LucideProps) {
     </svg>
   );
 }
+
+/** Football boot — for tackles ("won with the boot").
+ *
+ * Neither Material nor Lucide ships a boot or a leg, and `Footprints` reads
+ * as a trail rather than as the challenge itself. Drawn without studs: at
+ * 18px they merge into a blob, and the sole line alone already reads as a
+ * football boot. */
+export function BootIcon({ size, strokeWidth, ...props }: LucideProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size ?? 24}
+      height={size ?? 24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth ?? 2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M7 4v8.2l-2.2 2.6c-.5.6 0 1.5.8 1.5H17a4 4 0 0 0 .4-8H12V4z" />
+      <path d="M5 20h14" />
+    </svg>
+  );
+}

@@ -25,8 +25,8 @@ const METRICS: LeagueBoardMetric[] = [
 const ICON: Record<LeagueBoardMetric, MaterialIconName> = {
   goals: "sports_soccer",
   assists: "sports_handshake",
-  saves: "shield",
-  tackles: "back_hand",
+  saves: "back_hand",
+  tackles: "sports_boot",
   cards: "workspace_premium",
 };
 
