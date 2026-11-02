@@ -88,16 +88,6 @@ export class StatsService {
       const teamEvents = events.filter((e) => e.teamId === teamId);
       const typeNameUpper = (t: string) => t.toUpperCase();
 
-      const isShotEvent = (e: MatchEventEntity) =>
-        ['GOAL', 'SHOT_ON_TARGET', 'SHOT_OFF_TARGET', 'MISS'].includes(
-          typeNameUpper(e.typeName || ''),
-        );
-
-      const xG = teamEvents.filter(isShotEvent).reduce((sum, e) => {
-        const data = e.data as any;
-        return sum + (data?.quality ?? data?.sequence?.shotQuality ?? 0);
-      }, 0);
-
       const goals = teamEvents.filter(
         (e) => typeNameUpper(e.typeName || '') === 'GOAL',
       ).length;
@@ -118,21 +108,12 @@ export class StatsService {
         (e) => typeNameUpper(e.typeName || '') === 'CLEARANCE',
       ).length;
 
-      const passAccuracy =
-        rawStats.passesAttempted > 0
-          ? Math.round(
-              (rawStats.passesCompleted / rawStats.passesAttempted) * 100,
-            )
-          : 0;
-
       return {
-        xG: Math.round(xG * 100) / 100,
         goals,
         saves,
         tackles,
         interceptions,
         clearances,
-        passAccuracy,
       };
     };
 

@@ -164,22 +164,18 @@ describe('StatsService', () => {
       expect(result.homeTeamStats).toBeDefined();
       expect(result.awayTeamStats).toBeDefined();
       expect(result.homeComputed).toEqual({
-        xG: 0,
         goals: 0,
         saves: 0,
         tackles: 0,
         interceptions: 0,
         clearances: 0,
-        passAccuracy: 0,
       });
       expect(result.awayComputed).toEqual({
-        xG: 0,
         goals: 0,
         saves: 0,
         tackles: 0,
         interceptions: 0,
         clearances: 0,
-        passAccuracy: 0,
       });
       // Make sure we didn't touch the DB for stats/events on a not-yet-started match
       expect(matchStatsRepository.find).not.toHaveBeenCalled();

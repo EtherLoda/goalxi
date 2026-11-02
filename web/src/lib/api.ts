@@ -954,11 +954,8 @@ interface MatchTeamStats {
   shotsOnTarget: number;
   corners: number;
   fouls: number;
-  offsides: number;
   yellowCards: number;
   redCards: number;
-  passes: number;
-  score: number;
   /**
    * Possession as a 0-100 percentage (e.g. "46.67"). Backend serialises
    * this as a string to preserve the 2-decimal precision — keep the
@@ -966,8 +963,6 @@ interface MatchTeamStats {
    * historical rows where the value may already be a number.
    */
   possessionPercentage?: string | number;
-  passesCompleted?: number;
-  passesAttempted?: number;
   freeKicks?: number;
   penalties?: number;
   penaltyGoals?: number;
@@ -978,14 +973,17 @@ interface MatchTeamStats {
   };
 }
 
+/**
+ * Event-derived counters. `xG` and `passAccuracy` used to live here; the
+ * engine records neither (no shot-quality data, no pass counting), so both
+ * were hardcoded zeros and have been dropped from the API.
+ */
 interface ComputedStats {
-  xG: number;
   goals: number;
   saves: number;
   tackles: number;
   interceptions: number;
   clearances: number;
-  passAccuracy: number;
 }
 
 interface MatchStatsRes {

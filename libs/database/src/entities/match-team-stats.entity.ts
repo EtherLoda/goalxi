@@ -72,20 +72,11 @@ export class MatchTeamStatsEntity extends BaseEntity {
     @Column({ type: 'int', default: 0 })
     interceptions!: number;
 
-    @Column({ type: 'int', default: 0 })
-    offsides!: number;
-
     @Column({ name: 'yellow_cards', type: 'int', default: 0 })
     yellowCards!: number;
 
     @Column({ name: 'red_cards', type: 'int', default: 0 })
     redCards!: number;
-
-    @Column({ name: 'passes_completed', type: 'int', default: 0 })
-    passesCompleted!: number;
-
-    @Column({ name: 'passes_attempted', type: 'int', default: 0 })
-    passesAttempted!: number;
 
     // Lane strength averages (stored as JSON)
     @Column({ name: 'lane_strength_averages', type: 'jsonb', nullable: true })

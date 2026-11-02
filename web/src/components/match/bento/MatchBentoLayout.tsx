@@ -11,9 +11,9 @@
  *
  * The `sidebar` prop is now OPTIONAL — when omitted (or null), the
  * pitch takes the full row width. This matches the recent redesign:
- * lane-strength + xG live ON the pitch via the stats-mode toggle,
- * and the right column is no longer needed. Pages that still want a
- * sidebar can pass it through.
+ * lane strength lives ON the pitch via the stats-mode toggle, and the
+ * right column is no longer needed. Pages that still want a sidebar
+ * can pass it through.
  *
  * Mobile (`<lg`): everything collapses to a single vertical stack.
  *
