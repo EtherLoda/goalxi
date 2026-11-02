@@ -998,9 +998,9 @@
         "goals": "Top scorers",
         "assists": "Most assists",
         "saves": "Most saves",
-        "cards": "Discipline",
         "empty": "Nobody has registered a number yet",
-        "viewAll": "See all"
+        "viewAll": "See all",
+        "tackles": "TACKLES"
       },
       "appearances": "{count} apps",
       "cards": {
@@ -1031,12 +1031,6 @@
         "empty": "Nothing recorded yet",
         "minute": "{minute}'",
         "attendance": "{count} fans"
-      },
-      "discipline": {
-        "title": "Discipline & injuries",
-        "yellow": "Yellows",
-        "red": "Reds",
-        "injuries": "Injuries"
       },
       "empty": {
         "title": "No numbers this season",

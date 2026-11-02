@@ -1,6 +1,7 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
+import type { MaterialIconName } from "@/components/icons/AppIcon";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -14,15 +15,18 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
-const METRICS: LeagueBoardMetric[] = ["goals", "assists", "saves", "cards"];
+const METRICS: LeagueBoardMetric[] = [
+  "goals",
+  "assists",
+  "saves",
+  "tackles",
+];
 
-const ICON: Record<
-  LeagueBoardMetric,
-  "sports_soccer" | "sports_handshake" | "shield" | "workspace_premium"
-> = {
+const ICON: Record<LeagueBoardMetric, MaterialIconName> = {
   goals: "sports_soccer",
   assists: "sports_handshake",
   saves: "shield",
+  tackles: "back_hand",
   cards: "workspace_premium",
 };
 

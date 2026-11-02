@@ -65,10 +65,10 @@ export default function LeagueStatsBoard({
       rows: stats.leaderboards.saves,
     },
     {
-      key: "cards",
-      icon: "workspace_premium",
-      title: t("boards.cards"),
-      rows: stats.leaderboards.cards,
+      key: "tackles",
+      icon: "back_hand",
+      title: t("boards.tackles"),
+      rows: stats.leaderboards.tackles,
     },
   ];
 
@@ -145,27 +145,6 @@ export default function LeagueStatsBoard({
             label={t("records.topAttendance")}
             record={stats.records.topAttendance}
             locale={locale}
-          />
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <SectionHeading icon="gavel" title={t("discipline.title")} />
-        <div className="grid grid-cols-3 gap-3">
-          <CountTile
-            label={t("discipline.yellow")}
-            value={stats.discipline.yellow}
-            className="text-tertiary"
-          />
-          <CountTile
-            label={t("discipline.red")}
-            value={stats.discipline.red}
-            className="text-error"
-          />
-          <CountTile
-            label={t("discipline.injuries")}
-            value={stats.discipline.injuries}
-            className="text-on-surface"
           />
         </div>
       </section>
@@ -548,32 +527,6 @@ function TileLabel({ icon, label }: { icon: MaterialIconName; label: string }) {
       <span className="font-label text-[9px] font-black uppercase tracking-[0.18em] text-on-surface-variant/70">
         {label}
       </span>
-    </div>
-  );
-}
-
-function CountTile({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: number;
-  className: string;
-}) {
-  return (
-    <div className="glass-panel rounded-xl border border-white/5 px-4 py-3">
-      <p
-        className={clsx(
-          "font-headline text-2xl font-black tabular-nums leading-none",
-          className,
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-1 font-label text-[10px] uppercase tracking-[0.15em] text-on-surface-variant/60">
-        {label}
-      </p>
     </div>
   );
 }

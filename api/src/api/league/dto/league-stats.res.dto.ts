@@ -32,8 +32,20 @@ export class LeagueBoardEntryDto {
   appearances: number;
 }
 
-/** The four boards a season can be read through. */
-export type LeagueBoardMetric = 'goals' | 'assists' | 'saves' | 'cards';
+/**
+ * The boards a season can be read through.
+ *
+ * `cards` is still served so an old link keeps working, but the page stopped
+ * drawing it: a discipline board answers "who is dirty", which is not the
+ * question a manager asks of a season — tackles replaced it.
+ */
+export type LeagueBoardMetric =
+  | 'goals'
+  | 'assists'
+  | 'saves'
+  | 'tackles'
+  | 'cards';
+
 
 /** Discipline board row: both card colours on one line. */
 export class LeagueCardEntryDto {
@@ -187,8 +199,8 @@ export class LeagueLeaderboardsDto {
   saves: LeagueBoardEntryDto[];
 
   @Expose()
-  @Type(() => LeagueCardEntryDto)
-  cards: LeagueCardEntryDto[];
+  @Type(() => LeagueBoardEntryDto)
+  tackles: LeagueBoardEntryDto[];
 }
 
 /** Card totals across the season, and how often players went off injured. */

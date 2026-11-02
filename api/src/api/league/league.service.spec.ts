@@ -904,6 +904,23 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
     expect(board.cardEntries[0]).toMatchObject({ yellow: 3, red: 2 });
   });
 
+  it('reads the tackles column for the tackles board', async () => {
+    const { service, calls } = build({
+      entries: [{ playerId: PLAYER, name: 'Wei Deng', value: 12 }],
+      total: 58,
+    });
+
+    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'tackles', 1, 10);
+
+    expect(board.metric).toBe('tackles');
+    expect(board.total).toBe(58);
+    const listCall = calls.find((c) => c.sql.includes('LIMIT $3'));
+    // The column comes from a closed union, so the ranking really is tackles
+    // and not a quiet fallback to goals.
+    expect(listCall?.sql).toContain('s.tackles > 0');
+    expect(listCall?.sql).toContain('ORDER BY s.tackles DESC');
+  });
+
   it('falls back to the game clock when no season is given', async () => {
     const { service, calls } = build({ entries: [], total: 0, clockSeason: 3 });
 

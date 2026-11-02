@@ -998,9 +998,9 @@
         "goals": "射手榜",
         "assists": "助攻榜",
         "saves": "扑救榜",
-        "cards": "纪律榜",
         "empty": "本赛季还没有球员上榜",
-        "viewAll": "查看全部"
+        "viewAll": "查看全部",
+        "tackles": "抢断榜"
       },
       "appearances": "{count} 场",
       "cards": {
@@ -1031,12 +1031,6 @@
         "empty": "暂无纪录",
         "minute": "{minute}'",
         "attendance": "{count} 人"
-      },
-      "discipline": {
-        "title": "纪律与伤病",
-        "yellow": "黄牌",
-        "red": "红牌",
-        "injuries": "伤病"
       },
       "empty": {
         "title": "本赛季还没有数据",

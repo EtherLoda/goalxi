@@ -530,7 +530,7 @@ export interface LeagueStats {
     goals: LeagueBoardEntry[];
     assists: LeagueBoardEntry[];
     saves: LeagueBoardEntry[];
-    cards: LeagueCardEntry[];
+    tackles: LeagueBoardEntry[];
   };
   teams: LeagueTeamStatsRow[];
   records: LeagueStatsRecords;
@@ -538,7 +538,12 @@ export interface LeagueStats {
 }
 
 /** The four boards a season can be read through. */
-export type LeagueBoardMetric = "goals" | "assists" | "saves" | "cards";
+export type LeagueBoardMetric =
+  | "goals"
+  | "assists"
+  | "saves"
+  | "tackles"
+  | "cards";
 
 /**
  * One board in full — what "see all" on the data page opens.

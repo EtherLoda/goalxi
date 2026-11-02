@@ -137,7 +137,13 @@ export class LeagueController {
     @Query('season') season?: string,
     @Query('limit') limit?: string,
   ): Promise<LeagueBoardResDto> {
-    const boards: LeagueBoardMetric[] = ['goals', 'assists', 'saves', 'cards'];
+    const boards: LeagueBoardMetric[] = [
+      'goals',
+      'assists',
+      'saves',
+      'tackles',
+      'cards',
+    ];
     if (!boards.includes(metric as LeagueBoardMetric)) {
       throw new BadRequestException(
         `metric must be one of ${boards.join(', ')}`,

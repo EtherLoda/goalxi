@@ -71,6 +71,17 @@ const BOARD_SIZE = 10;
  */
 const MAX_BOARD_SIZE = 100;
 
+/**
+ * The stat boards that read one integer column straight off
+ * `player_competition_stats`.
+ *
+ * Kept apart from `LeagueBoardMetric` because `cards` is not a column — it
+ * ranks on a sum of two colours and travels in its own DTO shape. The column
+ * name is the metric name itself, and the union type is the whitelist that
+ * makes interpolating it safe.
+ */
+type BoardStatMetric = 'goals' | 'assists' | 'saves' | 'tackles';
+
 /** One `GROUP BY team_id` counter row. */
 interface CountRow {
   teamId: string;
@@ -763,7 +774,7 @@ export class LeagueService {
       goals,
       assists,
       saves,
-      cards,
+      tackles,
       teams,
       records,
       discipline,
@@ -772,7 +783,7 @@ export class LeagueService {
       this.loadBoard(leagueId, seasonToUse, 'goals'),
       this.loadBoard(leagueId, seasonToUse, 'assists'),
       this.loadBoard(leagueId, seasonToUse, 'saves'),
-      this.loadCardBoard(leagueId, seasonToUse),
+      this.loadBoard(leagueId, seasonToUse, 'tackles'),
       this.loadTeamRows(leagueId, seasonToUse),
       this.loadRecords(leagueId, seasonToUse),
       this.loadDiscipline(leagueId, seasonToUse),
@@ -790,7 +801,7 @@ export class LeagueService {
       {
         season: seasonToUse,
         seasons,
-        leaderboards: { goals, assists, saves, cards },
+        leaderboards: { goals, assists, saves, tackles },
         teams,
         records,
         discipline,
@@ -827,7 +838,7 @@ export class LeagueService {
         : this.loadBoard(
             leagueId,
             seasonToUse,
-            metric as 'goals' | 'assists' | 'saves',
+            metric as BoardStatMetric,
             take,
           ),
       metric === 'cards'
@@ -864,13 +875,10 @@ export class LeagueService {
     season: number,
     metric: LeagueBoardMetric,
   ): Promise<number> {
-    const column =
-      metric === 'goals' ? 'goals' : metric === 'assists' ? 'assists' : 'saves';
-
     const predicate =
       metric === 'cards'
         ? '(yellow_cards > 0 OR red_cards > 0)'
-        : `${column} > 0`;
+        : `${metric} > 0`;
 
     const rows: { total: string | number }[] = await this.dataSource.query(
       `
@@ -906,9 +914,9 @@ export class LeagueService {
   }
 
   /**
-   * One player board (goals, assists or saves).
+   * One player board (goals, assists, saves or tackles).
    *
-   * `player_competition_stats` already stores all three plus appearances, so
+   * `player_competition_stats` already stores all four plus appearances, so
    * this is one indexed read rather than an event-stream aggregation. The
    * column name is picked from a closed set — it is interpolated into the SQL
    * because Postgres cannot parameterise an identifier.
@@ -916,11 +924,10 @@ export class LeagueService {
   private async loadBoard(
     leagueId: string,
     season: number,
-    metric: 'goals' | 'assists' | 'saves',
+    metric: BoardStatMetric,
     limit: number = BOARD_SIZE,
   ): Promise<LeagueBoardEntryDto[]> {
-    const column =
-      metric === 'goals' ? 'goals' : metric === 'assists' ? 'assists' : 'saves';
+    const column = metric;
 
     const rows: LeagueBoardRow[] = await this.dataSource.query(
       `
