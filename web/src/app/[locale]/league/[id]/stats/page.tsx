@@ -170,6 +170,7 @@ export default function LeagueStatsPage() {
           <LeagueStatsBoard
             stats={stats}
             locale={locale}
+            leagueId={leagueId}
             userTeamId={team?.id}
           />
         </div>

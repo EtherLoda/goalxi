@@ -999,7 +999,8 @@
         "assists": "Most assists",
         "saves": "Most saves",
         "cards": "Discipline",
-        "empty": "Nobody has registered a number yet"
+        "empty": "Nobody has registered a number yet",
+        "viewAll": "See all"
       },
       "appearances": "{count} apps",
       "cards": {
@@ -1045,6 +1046,17 @@
         "title": "Could not load the numbers",
         "desc": "The server did not answer. It may just be starting up.",
         "retry": "Try again"
+      },
+      "board": {
+        "back": "Back to statistics",
+        "caption": "{count} players on this board",
+        "empty": "No players on this board yet this season",
+        "rank": "#",
+        "player": "Player",
+        "team": "Club",
+        "value": "Total",
+        "appearances": "Apps",
+        "cards": "Cards"
       }
     }
   },

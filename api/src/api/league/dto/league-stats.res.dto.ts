@@ -32,6 +32,9 @@ export class LeagueBoardEntryDto {
   appearances: number;
 }
 
+/** The four boards a season can be read through. */
+export type LeagueBoardMetric = 'goals' | 'assists' | 'saves' | 'cards';
+
 /** Discipline board row: both card colours on one line. */
 export class LeagueCardEntryDto {
   @Expose()
@@ -237,4 +240,43 @@ export class LeagueStatsResDto {
   @Expose()
   @Type(() => LeagueDisciplineDto)
   discipline: LeagueDisciplineDto;
+}
+
+/**
+ * One board, fully listed — what the "see all" link on the summary page opens.
+ *
+ * The summary page ships the top ten of each board because that is what fits
+ * on a card. This response carries the whole list (capped, see the controller)
+ * for the season the caller asked for, plus the same `seasons` selector array
+ * so the standalone page does not need a second request to fill its dropdown.
+ *
+ * `entries` is used by goals/assists/saves and `cardEntries` by the discipline
+ * board; exactly one of them is populated, chosen by `metric`. Two arrays
+ * rather than one with optional fields because a card row is two numbers of
+ * different colours, not a ranking value with an appearance count.
+ */
+export class LeagueBoardResDto {
+  @Expose()
+  season: number;
+
+  @Expose()
+  seasons: number[];
+
+  @Expose()
+  metric: LeagueBoardMetric;
+
+  @Expose()
+  @Type(() => LeagueBoardEntryDto)
+  entries: LeagueBoardEntryDto[];
+
+  @Expose()
+  @Type(() => LeagueCardEntryDto)
+  cardEntries: LeagueCardEntryDto[];
+
+  /**
+   * How many players qualified for this board in this season — the length of
+   * the list the caller is not seeing when their `limit` is smaller.
+   */
+  @Expose()
+  total: number;
 }

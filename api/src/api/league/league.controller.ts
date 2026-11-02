@@ -18,7 +18,11 @@ import { ApiTags } from '@nestjs/swagger';
 import { CreateLeagueReqDto } from './dto/create-league.req.dto';
 import { LeagueContextResDto } from './dto/league-context.res.dto';
 import { LeagueStandingResDto } from './dto/league-standing.res.dto';
-import { LeagueStatsResDto } from './dto/league-stats.res.dto';
+import {
+  LeagueBoardMetric,
+  LeagueBoardResDto,
+  LeagueStatsResDto,
+} from './dto/league-stats.res.dto';
 import { LeagueTeamStatusResDto } from './dto/league-team-status.res.dto';
 import { LeagueResDto } from './dto/league.res.dto';
 import { ListLeagueReqDto } from './dto/list-league.req.dto';
@@ -118,6 +122,50 @@ export class LeagueController {
       throw new BadRequestException('season must be a positive integer');
     }
     return this.leagueService.getLeagueStats(id, parsed);
+  }
+
+  @Public()
+  @Get(':id/stats/board/:metric')
+  @HttpCode(HttpStatus.OK)
+  // One board in full, behind the "see all" link on the data page. Same
+  // season resolution as the summary route; `limit` exists because the
+  // standalone page scrolls, and is clamped server-side so the query cannot
+  // be turned into a table dump.
+  async getLeagueBoard(
+    @Param('id') id: Uuid,
+    @Param('metric') metric: string,
+    @Query('season') season?: string,
+    @Query('limit') limit?: string,
+  ): Promise<LeagueBoardResDto> {
+    const boards: LeagueBoardMetric[] = ['goals', 'assists', 'saves', 'cards'];
+    if (!boards.includes(metric as LeagueBoardMetric)) {
+      throw new BadRequestException(
+        `metric must be one of ${boards.join(', ')}`,
+      );
+    }
+
+    let parsedSeason: number | undefined;
+    if (season !== undefined && season !== '') {
+      parsedSeason = Number(season);
+      if (!Number.isInteger(parsedSeason) || parsedSeason < 1) {
+        throw new BadRequestException('season must be a positive integer');
+      }
+    }
+
+    let parsedLimit: number | undefined;
+    if (limit !== undefined && limit !== '') {
+      parsedLimit = Number(limit);
+      if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
+        throw new BadRequestException('limit must be a positive integer');
+      }
+    }
+
+    return this.leagueService.getLeagueBoard(
+      id,
+      metric as LeagueBoardMetric,
+      parsedSeason,
+      parsedLimit,
+    );
   }
 
   @Public()

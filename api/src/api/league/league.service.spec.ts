@@ -806,3 +806,111 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
     expect(redCall?.params).toEqual([LEAGUE, 2, [TEAM_A]]);
   });
 });
+
+describe('LeagueService.getLeagueBoard (full board for the see-all page)', () => {
+  const LEAGUE = '00000000-0000-4000-8000-00000000000b';
+  const PLAYER = 100000001;
+  const TEAM = '00000000-0000-4000-8000-0000000000c1';
+
+  function build(data: {
+    entries?: { playerId: number; name: string; value: number }[];
+    cardEntries?: { playerId: number; name: string; yellow: number; red: number }[];
+    total?: number;
+    seasons?: number[];
+    clockSeason?: number;
+  }) {
+    const calls: { sql: string; params: unknown[] }[] = [];
+    const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+      calls.push({ sql, params });
+      if (sql.includes('DISTINCT season')) {
+        return (data.seasons ?? []).map((season) => ({ season }));
+      }
+      if (sql.includes('COUNT(*)')) {
+        return [{ total: data.total ?? 0 }];
+      }
+      if (sql.includes('yellow_cards::int')) {
+        return (data.cardEntries ?? []).map((row) => ({
+          ...row,
+          position: null,
+          teamId: null,
+          teamName: null,
+        }));
+      }
+      if (sql.includes('FROM player_competition_stats')) {
+        return (data.entries ?? []).map((row) => ({
+          ...row,
+          position: null,
+          teamId: TEAM,
+          teamName: 'Alpha',
+          appearances: 11,
+        }));
+      }
+      return [];
+    });
+
+    return {
+      service: new LeagueService(
+        { query } as never,
+        {
+          getCurrentSeasonWeek: () => ({
+            season: data.clockSeason ?? 1,
+            week: 1,
+            seasonLengthWeeks: 11,
+            regularSeasonWeeks: 10,
+          }),
+        } as never,
+      ),
+      calls,
+    };
+  }
+
+  it('asks for the limit it was given and reports the board it was asked for', async () => {
+    const { service, calls } = build({
+      entries: [{ playerId: PLAYER, name: 'Kai Chen', value: 8 }],
+      total: 66,
+    });
+
+    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'goals', 1, 5);
+
+    expect(board.metric).toBe('goals');
+    expect(board.total).toBe(66);
+    expect(board.entries).toHaveLength(1);
+
+    const listCall = calls.find((c) => c.sql.includes('LIMIT $3'));
+    expect(listCall?.params).toEqual([LEAGUE, 1, 5]);
+  });
+
+  it('clamps the limit so a page cannot ask for the whole table', async () => {
+    const { service, calls } = build({ entries: [], total: 0 });
+
+    await service.getLeagueBoard(LEAGUE as Uuid, 'assists', 1, 999_999);
+
+    const listCall = calls.find((c) => c.sql.includes('LIMIT $3'));
+    // 100 is the ceiling: a division holds a few hundred players at most, and
+    // an unbounded LIMIT turns a public route into a table dump.
+    expect(listCall?.params).toEqual([LEAGUE, 1, 100]);
+  });
+
+  it('puts card rows in their own array rather than in the ranking one', async () => {
+    const { service } = build({
+      cardEntries: [{ playerId: PLAYER, name: 'Kai Liu', yellow: 3, red: 2 }],
+      total: 142,
+    });
+
+    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'cards', 1, 10);
+
+    expect(board.entries).toEqual([]);
+    expect(board.cardEntries).toHaveLength(1);
+    expect(board.cardEntries[0]).toMatchObject({ yellow: 3, red: 2 });
+  });
+
+  it('falls back to the game clock when no season is given', async () => {
+    const { service, calls } = build({ entries: [], total: 0, clockSeason: 3 });
+
+    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'saves');
+
+    expect(board.season).toBe(3);
+    const listCall = calls.find((c) => c.sql.includes('LIMIT $3'));
+    expect(listCall?.params).toEqual([LEAGUE, 3, 100]);
+  });
+});

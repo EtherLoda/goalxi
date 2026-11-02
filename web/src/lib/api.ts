@@ -537,6 +537,25 @@ export interface LeagueStats {
   discipline: { yellow: number; red: number; injuries: number };
 }
 
+/** The four boards a season can be read through. */
+export type LeagueBoardMetric = "goals" | "assists" | "saves" | "cards";
+
+/**
+ * One board in full — what "see all" on the data page opens.
+ *
+ * The server decides which array carries the rows: `entries` for
+ * goals/assists/saves, `cardEntries` for discipline. `total` is the size of
+ * the list the caller is not seeing when `limit` is smaller.
+ */
+export interface LeagueBoard {
+  season: number;
+  seasons: number[];
+  metric: LeagueBoardMetric;
+  entries: LeagueBoardEntry[];
+  cardEntries: LeagueCardEntry[];
+  total: number;
+}
+
 interface PlayerSkills {
   physical: Record<string, number>;
   technical: Record<string, number>;
@@ -1698,6 +1717,25 @@ export const api = {
           ? `?${new URLSearchParams({ season: String(params.season) })}`
           : "";
       return request<LeagueStats>(`/leagues/${leagueId}/stats${qs}`);
+    },
+
+    /**
+     * One board, whole. The summary page ships the top ten; this is what the
+     * "see all" link asks for, with `total` so the page can say how many names
+     * it is showing out of how many.
+     */
+    getStatsBoard: async (
+      leagueId: string,
+      metric: LeagueBoardMetric,
+      params?: { season?: number; limit?: number },
+    ): Promise<LeagueBoard> => {
+      const search = new URLSearchParams();
+      if (params?.season != null) search.set("season", String(params.season));
+      if (params?.limit != null) search.set("limit", String(params.limit));
+      const qs = search.toString() ? `?${search.toString()}` : "";
+      return request<LeagueBoard>(
+        `/leagues/${leagueId}/stats/board/${metric}${qs}`,
+      );
     },
   },
 

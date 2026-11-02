@@ -22,6 +22,8 @@ import { LeagueStandingResDto } from './dto/league-standing.res.dto';
 import {
   LeagueAttendanceRecordDto,
   LeagueBoardEntryDto,
+  LeagueBoardMetric,
+  LeagueBoardResDto,
   LeagueCardEntryDto,
   LeagueDisciplineDto,
   LeagueGoalRecordDto,
@@ -55,10 +57,19 @@ const TRANSFER_WINDOW_DAYS = 7;
  * How many rows each leaderboard returns.
  *
  * Ten fits one card without scrolling on a 1440px screen, which is what makes
- * the boards comparable at a glance; a "see all 30" link is a different page
- * and a different decision.
+ * the boards comparable at a glance; the "see all" link opens a page that asks
+ * for up to `MAX_BOARD_SIZE` rows instead.
  */
 const BOARD_SIZE = 10;
+
+/**
+ * Ceiling for the standalone board page.
+ *
+ * A division holds at most a few hundred players, so 100 is the whole board
+ * for every league that exists today, and it keeps a caller from asking for
+ * the entire table by passing `limit=999999`.
+ */
+const MAX_BOARD_SIZE = 100;
 
 /** One `GROUP BY team_id` counter row. */
 interface CountRow {
@@ -789,6 +800,94 @@ export class LeagueService {
   }
 
   /**
+   * One board, fully listed — the "see all" page.
+   *
+   * The summary response ships ten rows per board because that is all a card
+   * holds. This one takes a `limit` (capped at `MAX_BOARD_SIZE`) so the
+   * standalone page can show the whole list without inventing a second shape
+   * for the same data.
+   *
+   * `total` is counted by the same WHERE clause the list uses, so a caller
+   * that asked for 20 of 47 can say so instead of pretending the board ends.
+   */
+  async getLeagueBoard(
+    id: Uuid,
+    metric: LeagueBoardMetric,
+    season?: number,
+    limit: number = MAX_BOARD_SIZE,
+  ): Promise<LeagueBoardResDto> {
+    const leagueId = (await this.resolveLeagueId(id)) as Uuid;
+    const seasonToUse = season ?? this.currentSeason();
+    const take = Math.min(Math.max(limit, 1), MAX_BOARD_SIZE);
+
+    const [playedSeasons, entries, cardEntries, totals] = await Promise.all([
+      this.collectStatsSeasons(leagueId),
+      metric === 'cards'
+        ? Promise.resolve([] as LeagueBoardEntryDto[])
+        : this.loadBoard(
+            leagueId,
+            seasonToUse,
+            metric as 'goals' | 'assists' | 'saves',
+            take,
+          ),
+      metric === 'cards'
+        ? this.loadCardBoard(leagueId, seasonToUse, take)
+        : Promise.resolve([] as LeagueCardEntryDto[]),
+      this.countBoardRows(leagueId, seasonToUse, metric),
+    ]);
+
+    const seasons = playedSeasons.includes(seasonToUse)
+      ? playedSeasons
+      : [...playedSeasons, seasonToUse].sort((a, b) => b - a);
+
+    return plainToInstance(
+      LeagueBoardResDto,
+      {
+        season: seasonToUse,
+        seasons,
+        metric,
+        entries,
+        cardEntries,
+        total: totals,
+      },
+      { excludeExtraneousValues: true },
+    );
+  }
+
+  /**
+   * How many players qualified for a board, using the same predicates as the
+   * list query. Cards count either colour; the stat boards count only rows
+   * with a positive value, matching their `> 0` filter.
+   */
+  private async countBoardRows(
+    leagueId: string,
+    season: number,
+    metric: LeagueBoardMetric,
+  ): Promise<number> {
+    const column =
+      metric === 'goals' ? 'goals' : metric === 'assists' ? 'assists' : 'saves';
+
+    const predicate =
+      metric === 'cards'
+        ? '(yellow_cards > 0 OR red_cards > 0)'
+        : `${column} > 0`;
+
+    const rows: { total: string | number }[] = await this.dataSource.query(
+      `
+        SELECT COUNT(*)::int AS "total"
+        FROM player_competition_stats
+        WHERE league_id = $1
+          AND season = $2
+          AND competition_type = 'LEAGUE'
+          AND ${predicate}
+      `,
+      [leagueId, season],
+    );
+
+    return Number(rows[0]?.total ?? 0);
+  }
+
+  /**
    * Seasons that have at least one match, newest first.
    *
    * "Which seasons can I look at" is a data question, so it is answered from
@@ -818,6 +917,7 @@ export class LeagueService {
     leagueId: string,
     season: number,
     metric: 'goals' | 'assists' | 'saves',
+    limit: number = BOARD_SIZE,
   ): Promise<LeagueBoardEntryDto[]> {
     const column =
       metric === 'goals' ? 'goals' : metric === 'assists' ? 'assists' : 'saves';
@@ -841,7 +941,7 @@ export class LeagueService {
         ORDER BY s.${column} DESC, s.appearances ASC, p.id ASC
         LIMIT $3
       `,
-      [leagueId, season, BOARD_SIZE],
+      [leagueId, season, limit],
     );
 
     return rows.map((row) => ({
@@ -862,6 +962,7 @@ export class LeagueService {
   private async loadCardBoard(
     leagueId: string,
     season: number,
+    limit: number = BOARD_SIZE,
   ): Promise<LeagueCardEntryDto[]> {
     const rows: LeagueCardRow[] = await this.dataSource.query(
       `
@@ -884,7 +985,7 @@ export class LeagueService {
                  p.id ASC
         LIMIT $3
       `,
-      [leagueId, season, BOARD_SIZE],
+      [leagueId, season, limit],
     );
 
     return rows.map((row) => ({

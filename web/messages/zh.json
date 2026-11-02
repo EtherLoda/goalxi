@@ -999,7 +999,8 @@
         "assists": "助攻榜",
         "saves": "扑救榜",
         "cards": "纪律榜",
-        "empty": "本赛季还没有球员上榜"
+        "empty": "本赛季还没有球员上榜",
+        "viewAll": "查看全部"
       },
       "appearances": "{count} 场",
       "cards": {
@@ -1045,6 +1046,17 @@
         "title": "数据加载失败",
         "desc": "没能取到这份数据，可能是服务暂时不可用。",
         "retry": "重新加载"
+      },
+      "board": {
+        "back": "返回数据",
+        "caption": "共 {count} 人上榜",
+        "empty": "本赛季还没有球员上榜",
+        "rank": "#",
+        "player": "球员",
+        "team": "球队",
+        "value": "数据",
+        "appearances": "出场",
+        "cards": "牌"
       }
     }
   },

@@ -8,6 +8,7 @@ import type { MaterialIconName } from "@/components/icons/AppIcon";
 import type {
   LeagueAttendanceRecord,
   LeagueBoardEntry,
+  LeagueBoardMetric,
   LeagueCardEntry,
   LeagueGoalRecord,
   LeagueRecordMatch,
@@ -18,6 +19,7 @@ import type {
 interface LeagueStatsBoardProps {
   stats: LeagueStats;
   locale: string;
+  leagueId: string;
   /** Rows belonging to the viewer's club get a tint — they are the reason to look. */
   userTeamId?: string;
 }
@@ -33,12 +35,13 @@ interface LeagueStatsBoardProps {
 export default function LeagueStatsBoard({
   stats,
   locale,
+  leagueId,
   userTeamId,
 }: LeagueStatsBoardProps) {
   const t = useTranslations("league.stats");
 
   const boards: {
-    key: string;
+    key: LeagueBoardMetric;
     icon: MaterialIconName;
     title: string;
     rows: (LeagueBoardEntry | LeagueCardEntry)[];
@@ -103,11 +106,13 @@ export default function LeagueStatsBoard({
             isCards={board.key === "cards"}
             userTeamId={userTeamId}
             locale={locale}
+            leagueId={leagueId}
+            metric={board.key}
           />
         ))}
       </div>
 
-      <ClubTable rows={stats.teams} userTeamId={userTeamId} />
+      <ClubTable rows={stats.teams} userTeamId={userTeamId} locale={locale} />
 
       <section className="space-y-3">
         <SectionHeading icon="military_tech" title={t("records.title")} />
@@ -192,6 +197,8 @@ function LeaderboardCard({
   isCards,
   userTeamId,
   locale,
+  leagueId,
+  metric,
 }: {
   icon: MaterialIconName;
   title: string;
@@ -199,6 +206,8 @@ function LeaderboardCard({
   isCards: boolean;
   userTeamId?: string;
   locale: string;
+  leagueId: string;
+  metric: LeagueBoardMetric;
 }) {
   const t = useTranslations("league.stats");
 
@@ -209,6 +218,15 @@ function LeaderboardCard({
         <h3 className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface">
           {title}
         </h3>
+        {/* Ten rows is what fits a card; the rest of the league is one click
+            away rather than a taller panel that breaks the grid. */}
+        <Link
+          href={`/${locale}/league/${leagueId}/stats/${metric}`}
+          className="ml-auto inline-flex items-center gap-0.5 font-label text-[9px] font-black uppercase tracking-[0.12em] text-on-surface-variant/70 hover:text-primary transition-colors"
+        >
+          {t("boards.viewAll")}
+          <AppIcon name="chevron_right" className="text-sm" />
+        </Link>
       </header>
 
       {rows.length === 0 ? (
@@ -239,7 +257,16 @@ function LeaderboardCard({
                   </Link>
                   {row.teamName && (
                     <span className="block truncate font-label text-[10px] text-on-surface-variant/70">
-                      {row.teamName}
+                      {row.teamId ? (
+                        <Link
+                          href={`/${locale}/teams/${row.teamId}`}
+                          className="hover:text-primary transition-colors"
+                        >
+                          {row.teamName}
+                        </Link>
+                      ) : (
+                        row.teamName
+                      )}
                     </span>
                   )}
                 </span>
@@ -283,9 +310,11 @@ function CardTally({ row }: { row: LeagueCardEntry }) {
 function ClubTable({
   rows,
   userTeamId,
+  locale,
 }: {
   rows: LeagueTeamStatsRow[];
   userTeamId?: string;
+  locale: string;
 }) {
   const t = useTranslations("league.stats");
 
@@ -373,7 +402,12 @@ function ClubTable({
                 )}
               >
                 <td className="px-4 py-[7px] font-body font-semibold text-on-surface">
-                  {row.name}
+                  <Link
+                    href={`/${locale}/teams/${row.teamId}`}
+                    className="hover:text-primary transition-colors"
+                  >
+                    {row.name}
+                  </Link>
                 </td>
                 {columns.map((column, index) => (
                   <td
