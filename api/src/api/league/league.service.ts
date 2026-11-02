@@ -132,6 +132,13 @@ interface TeamRow {
   red: number | string | null;
 }
 
+/** Season totals summed from the players' rows, per club. */
+interface TeamSeasonTotalsRow {
+  teamId: string;
+  assists: number | string | null;
+  tackles: number | string | null;
+}
+
 /** One row of the recent-form query (snake_case aliases are mapped in SQL). */
 interface RecentFormRow {
   teamId: string;
@@ -1022,8 +1029,13 @@ export class LeagueService {
     leagueId: string,
     season: number,
   ): Promise<LeagueTeamStatsRowDto[]> {
-    const rows: TeamRow[] = await this.dataSource.query(
-      `
+    // Assists and tackles are player facts, so a club's total comes from the
+    // players' season rows rather than from the match snapshot. A player who
+    // moved mid-season credits his whole season to his current club — the
+    // same rule the player boards use, and the only one this schema states.
+    const [rows, totals] = await Promise.all([
+      this.dataSource.query(
+        `
         SELECT t.id   AS "teamId",
                t.name AS "name",
                COUNT(*)::int AS "played",
@@ -1046,12 +1058,32 @@ export class LeagueService {
         GROUP BY t.id, t.name
         ORDER BY "goalsFor" DESC, t.name ASC
       `,
-      [leagueId, season],
+        [leagueId, season],
+      ) as Promise<TeamRow[]>,
+      this.dataSource.query(
+        `
+        SELECT p.team_id            AS "teamId",
+               SUM(s.assists)::int  AS "assists",
+               SUM(s.tackles)::int  AS "tackles"
+        FROM player_competition_stats s
+        JOIN player p ON p.id = s.player_id
+        WHERE s.league_id = $1
+          AND s.season = $2
+          AND s.competition_type = 'LEAGUE'
+        GROUP BY p.team_id
+      `,
+        [leagueId, season],
+      ) as Promise<TeamSeasonTotalsRow[]>,
+    ]);
+
+    const totalsByTeam = new Map(
+      totals.filter((row) => row.teamId).map((row) => [row.teamId, row]),
     );
 
     return rows.map((row) => {
       const played = Number(row.played);
       const shots = Number(row.shots ?? 0);
+      const teamTotals = totalsByTeam.get(row.teamId);
 
       return {
         teamId: row.teamId,
@@ -1070,6 +1102,8 @@ export class LeagueService {
         // A club that has not taken a shot cannot be "0% clinical".
         conversion: shots > 0 ? Number(row.goalsFor ?? 0) / shots : null,
         fouls: played > 0 ? Number(row.fouls ?? 0) / played : null,
+        assists: Number(teamTotals?.assists ?? 0),
+        tackles: Number(teamTotals?.tackles ?? 0),
         yellow: Number(row.yellow ?? 0),
         red: Number(row.red ?? 0),
       };

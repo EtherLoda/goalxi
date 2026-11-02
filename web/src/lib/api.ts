@@ -490,6 +490,9 @@ export interface LeagueTeamStatsRow {
   shotsOnTarget: number | null;
   conversion: number | null;
   fouls: number | null;
+  /** Season totals summed from the players' season rows, not per match. */
+  assists: number;
+  tackles: number;
   yellow: number;
   red: number;
 }

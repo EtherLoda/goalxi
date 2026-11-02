@@ -114,6 +114,16 @@ export class LeagueTeamStatsRowDto {
   @Expose()
   fouls: number | null;
 
+  /**
+   * Season totals, not per-match averages — `match_team_stats` carries no
+   * assists or tackles, so these are summed from the players' season rows.
+   */
+  @Expose()
+  assists: number;
+
+  @Expose()
+  tackles: number;
+
   @Expose()
   yellow: number;
 

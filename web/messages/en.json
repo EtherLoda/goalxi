@@ -1018,8 +1018,11 @@
           "goalsAgainst": "GA",
           "possession": "Poss",
           "shots": "Shots",
-          "conversion": "Conv"
-        }
+          "conversion": "Conv",
+          "assists": "AST",
+          "tackles": "TKL"
+        },
+        "sortBy": "Sort by {column}"
       },
       "records": {
         "title": "League records",

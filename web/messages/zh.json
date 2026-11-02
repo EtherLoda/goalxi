@@ -1018,8 +1018,11 @@
           "goalsAgainst": "失",
           "possession": "控球",
           "shots": "射门",
-          "conversion": "转化"
-        }
+          "conversion": "转化",
+          "assists": "助攻",
+          "tackles": "抢断"
+        },
+        "sortBy": "按{column}排序"
       },
       "records": {
         "title": "联赛纪录",

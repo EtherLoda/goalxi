@@ -4117,12 +4117,16 @@ export class MatchEngine {
               minute: this.time,
             });
           }
-        }
-        if (shot.assist) {
-          const assistId = (shot.assist.player as Player).id;
-          const assistStats = this.playerMatchStats.get(assistId);
-          if (assistStats) {
-            assistStats.assists++;
+          // An assist only counts if the shot went in. Crediting every
+          // assisted attempt inflated season totals past the goal count
+          // (426 assists against 130 goals in one division), and the column
+          // is read as "goals they set up".
+          if (shot.assist) {
+            const assistId = (shot.assist.player as Player).id;
+            const assistStats = this.playerMatchStats.get(assistId);
+            if (assistStats) {
+              assistStats.assists++;
+            }
           }
         }
       }

@@ -4,6 +4,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import type { MaterialIconName } from "@/components/icons/AppIcon";
 import type {
   LeagueAttendanceRecord,
@@ -297,6 +298,14 @@ function ClubTable({
 }) {
   const t = useTranslations("league.stats");
 
+  // The server already orders by goals, so opening the page costs no sort.
+  // Every header is a toggle: first click sorts descending (the interesting
+  // end for a stat), second flips it.
+  const [sort, setSort] = useState<{ key: ClubSortKey; desc: boolean }>({
+    key: "goalsFor",
+    desc: true,
+  });
+
   if (rows.length === 0) {
     return (
       <section className="space-y-3">
@@ -308,42 +317,67 @@ function ClubTable({
     );
   }
 
-  const columns: {
-    key: string;
-    label: string;
-    get: (row: LeagueTeamStatsRow) => string;
-  }[] = [
+  const columns: ClubColumn[] = [
     {
       key: "played",
       label: t("teams.columns.played"),
-      get: (row) => String(row.played),
+      format: (row) => String(row.played),
+      value: (row) => row.played,
     },
     {
       key: "goalsFor",
       label: t("teams.columns.goalsFor"),
-      get: (row) => String(row.goalsFor),
+      format: (row) => String(row.goalsFor),
+      value: (row) => row.goalsFor,
+      strong: true,
     },
     {
       key: "goalsAgainst",
       label: t("teams.columns.goalsAgainst"),
-      get: (row) => String(row.goalsAgainst),
+      format: (row) => String(row.goalsAgainst),
+      value: (row) => row.goalsAgainst,
+    },
+    {
+      key: "assists",
+      label: t("teams.columns.assists"),
+      format: (row) => String(row.assists),
+      value: (row) => row.assists,
+    },
+    {
+      key: "tackles",
+      label: t("teams.columns.tackles"),
+      format: (row) => String(row.tackles),
+      value: (row) => row.tackles,
     },
     {
       key: "possession",
       label: t("teams.columns.possession"),
-      get: (row) => percent(row.possession),
+      format: (row) => percent(row.possession),
+      value: (row) => row.possession,
     },
     {
       key: "shots",
       label: t("teams.columns.shots"),
-      get: (row) => oneDecimal(row.shots),
+      format: (row) => oneDecimal(row.shots),
+      value: (row) => row.shots,
     },
     {
       key: "conversion",
       label: t("teams.columns.conversion"),
-      get: (row) => percent(row.conversion),
+      format: (row) => percent(row.conversion),
+      value: (row) => row.conversion,
     },
   ];
+
+  const sorted = sortClubRows(rows, sort, locale);
+
+  function toggle(key: ClubSortKey) {
+    setSort((current) =>
+      current.key === key
+        ? { key, desc: !current.desc }
+        : { key, desc: true },
+    );
+  }
 
   return (
     <section className="space-y-3">
@@ -355,24 +389,53 @@ function ClubTable({
       </div>
 
       <div className="glass-panel rounded-2xl border border-white/5 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-xs">
+        <table className="w-full min-w-[760px] text-xs">
           <thead>
             <tr className="border-b border-white/5">
-              <th className="px-4 py-2 text-left font-label text-[10px] font-black uppercase tracking-[0.15em] text-on-surface-variant/60">
-                {t("teams.columns.team")}
+              <th
+                aria-sort={
+                  sort.key === "name"
+                    ? sort.desc
+                      ? "descending"
+                      : "ascending"
+                    : "none"
+                }
+                className="px-4 py-2 text-left font-label text-[10px] font-black uppercase tracking-[0.15em] text-on-surface-variant/60"
+              >
+                <SortButton
+                  label={t("teams.columns.team")}
+                  active={sort.key === "name"}
+                  desc={sort.desc}
+                  onClick={() => toggle("name")}
+                  srLabel={t("teams.sortBy", { column: t("teams.columns.team") })}
+                />
               </th>
               {columns.map((column) => (
                 <th
                   key={column.key}
+                  aria-sort={
+                    sort.key === column.key
+                      ? sort.desc
+                        ? "descending"
+                        : "ascending"
+                      : "none"
+                  }
                   className="px-2 py-2 text-right font-label text-[10px] font-black uppercase tracking-[0.15em] text-on-surface-variant/60"
                 >
-                  {column.label}
+                  <SortButton
+                    label={column.label}
+                    active={sort.key === column.key}
+                    desc={sort.desc}
+                    onClick={() => toggle(column.key)}
+                    srLabel={t("teams.sortBy", { column: column.label })}
+                    align="end"
+                  />
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {sorted.map((row) => (
               <tr
                 key={row.teamId}
                 className={clsx(
@@ -388,18 +451,17 @@ function ClubTable({
                     {row.name}
                   </Link>
                 </td>
-                {columns.map((column, index) => (
+                {columns.map((column) => (
                   <td
                     key={column.key}
                     className={clsx(
                       "px-2 py-[7px] text-right tabular-nums",
-                      index === 0
+                      column.strong
                         ? "font-body text-on-surface"
                         : "font-label text-on-surface-variant",
-                      column.key === "goalsFor" && "text-on-surface",
                     )}
                   >
-                    {column.get(row)}
+                    {column.format(row)}
                   </td>
                 ))}
               </tr>
@@ -408,6 +470,106 @@ function ClubTable({
         </table>
       </div>
     </section>
+  );
+}
+
+/** One numeric column of the club table: how to show it, how to rank it. */
+type ClubColumn = {
+  key: ClubSortKey;
+  label: string;
+  format: (row: LeagueTeamStatsRow) => string;
+  value: (row: LeagueTeamStatsRow) => number | null;
+  strong?: boolean;
+};
+
+type ClubSortKey =
+  | "name"
+  | "played"
+  | "goalsFor"
+  | "goalsAgainst"
+  | "assists"
+  | "tackles"
+  | "possession"
+  | "shots"
+  | "conversion";
+
+/**
+ * Sort the club table, keeping empty cells at the bottom either way.
+ *
+ * A club that has not taken a shot has no conversion, and ranking it as 0%
+ * would put it next to the wasteful clubs. `null` therefore never wins a
+ * comparison; two nulls fall back to the team name so the order is stable.
+ */
+function sortClubRows(
+  rows: LeagueTeamStatsRow[],
+  sort: { key: ClubSortKey; desc: boolean },
+  locale: string,
+): LeagueTeamStatsRow[] {
+  const direction = sort.desc ? -1 : 1;
+
+  return [...rows].sort((a, b) => {
+    if (sort.key === "name") return a.name.localeCompare(b.name, locale) * direction;
+
+    const column = CLUB_SORT_ACCESSORS[sort.key];
+    const left = column(a);
+    const right = column(b);
+
+    if (left === null && right === null) return a.name.localeCompare(b.name, locale);
+    if (left === null) return 1;
+    if (right === null) return -1;
+    if (left === right) return a.name.localeCompare(b.name, locale);
+    return (left - right) * direction;
+  });
+}
+
+const CLUB_SORT_ACCESSORS: Record<
+  Exclude<ClubSortKey, "name">,
+  (row: LeagueTeamStatsRow) => number | null
+> = {
+  played: (row) => row.played,
+  goalsFor: (row) => row.goalsFor,
+  goalsAgainst: (row) => row.goalsAgainst,
+  assists: (row) => row.assists,
+  tackles: (row) => row.tackles,
+  possession: (row) => row.possession,
+  shots: (row) => row.shots,
+  conversion: (row) => row.conversion,
+};
+
+/** A table header that sorts, with the arrow living in the label. */
+function SortButton({
+  label,
+  active,
+  desc,
+  onClick,
+  srLabel,
+  align = "start",
+}: {
+  label: string;
+  active: boolean;
+  desc: boolean;
+  onClick: () => void;
+  srLabel: string;
+  align?: "start" | "end";
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={clsx(
+        "inline-flex w-full items-center gap-1 uppercase transition-colors hover:text-on-surface",
+        align === "end" ? "justify-end" : "justify-start",
+        active ? "text-primary" : "text-on-surface-variant/60",
+      )}
+    >
+      <span aria-hidden>{label}</span>
+      <span className="sr-only">{srLabel}</span>
+      <AppIcon
+        name={active ? (desc ? "south" : "north") : "swap_vert"}
+        className={clsx("text-[12px]", !active && "opacity-40")}
+        aria-hidden
+      />
+    </button>
   );
 }
 
