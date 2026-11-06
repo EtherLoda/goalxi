@@ -61,31 +61,41 @@ export class NotificationController {
   }
 
   /**
-   * Mark notifications as read (= remove from inbox).
+   * Mark notifications as read (writes `readAt`, rows stay in the inbox).
    *
    * Behaviour:
-   *   - With `ids` → deletes each matching notification
-   *   - Without `ids` (empty body) → deletes the entire inbox
+   *   - With `ids` → marks each matching notification
+   *   - Without `ids` (empty body) → marks every unread notification
    *
-   * Previous behaviour returned 0 for empty ids, which made the
-   * "mark all as read" button a silent no-op. We now route to
-   * `markAllAsRead` so the operation is actually performed.
+   * `readAt` is idempotent: an already-read row keeps its first timestamp,
+   * so a double click does not reshuffle the "just now" ordering.
    */
   @Post('read')
   @HttpCode(HttpStatus.OK)
   async markRead(@CurrentUser('id') userId: Uuid, @Body() dto: MarkReadReqDto) {
     const ids = dto.ids ?? [];
-    const markedCount =
-      ids.length === 0
-        ? await this.notificationService.markAllAsRead(userId)
-        : await this.notificationService.markAsRead(userId, ids);
+    const markedCount = await this.notificationService.markAsRead(
+      userId,
+      ids.length > 0 ? ids : undefined,
+    );
     return { markedCount };
   }
 
   /**
-   * Clear the entire inbox. Equivalent to `POST /read` with no ids.
-   * Kept as a separate verb so REST clients can use the right
-   * semantics — DELETE for "discard the whole list".
+   * Mark the whole inbox as read. Alias of `POST /read` with no ids, kept
+   * so the UI can call one obvious endpoint for "全部已读".
+   */
+  @Post('read-all')
+  @HttpCode(HttpStatus.OK)
+  async markAllRead(@CurrentUser('id') userId: Uuid) {
+    const markedCount = await this.notificationService.markAllAsRead(userId);
+    return { markedCount };
+  }
+
+  /**
+   * Clear the entire inbox (hard delete). Kept as a separate verb so REST
+   * clients can use the right semantics — DELETE for "discard the whole
+   * list", POST /read for "I have seen these".
    */
   @Delete()
   @HttpCode(HttpStatus.OK)

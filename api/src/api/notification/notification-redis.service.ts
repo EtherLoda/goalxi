@@ -68,6 +68,13 @@ export interface CreateNotificationParams {
   messageKey: NotificationMessageKey;
   data: NotificationData;
   timestamp?: number;
+  /**
+   * Optional idempotency key. When supplied, a second `create` call with the
+   * same key within `DEDUPE_TTL_SECONDS` is a no-op — the settlement pipeline
+   * retries a whole match completion after a crash, and without this the
+   * manager would get the same scoreline twice.
+   */
+  dedupeKey?: string;
 }
 
 export interface Notification {
@@ -76,6 +83,12 @@ export interface Notification {
   messageKey: NotificationMessageKey;
   data: NotificationData;
   createdAt: number;
+  /**
+   * When the manager opened this row. Absent on rows written before the
+   * inbox tracked read state — those count as unread, which is also what
+   * makes the migration free (no backfill needed).
+   */
+  readAt?: number | null;
 }
 
 const INBOX_KEY_PREFIX = 'notifications:inbox:';
@@ -96,6 +109,11 @@ const GLOBAL_POLL_PAGE_SIZE = 200;
 
 // 默认保留最新 100 条通知
 const MAX_INBOX_SIZE = 100;
+
+/** Idempotency keys for `create({ dedupeKey })`; kept in step with the
+ *  simulator's own dedupe window so both writers behave the same. */
+const DEDUPE_KEY_PREFIX = 'notifications:dedupe:';
+const DEDUPE_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 // Lua: 原子地把通知写入 ZSET+HASH，并按容量裁剪最旧的（连带 meta 一起删）。
 // KEYS[1] = inbox ZSET key
@@ -154,6 +172,16 @@ end
 return 1
 `;
 
+// Lua: 把 legacy（member 是整段 JSON）的收件箱条目改写成新布局。
+// KEYS[1] = inbox ZSET key, KEYS[2] = inbox meta HASH key
+// ARGV[1] = raw json（旧 member）, ARGV[2] = notification id, ARGV[3] = createdAt score
+const SCRIPT_INBOX_MIGRATE = `
+redis.call('ZREM', KEYS[1], ARGV[1])
+redis.call('ZADD', KEYS[1], ARGV[3], ARGV[2])
+redis.call('HSET', KEYS[2], ARGV[2], ARGV[1])
+return 1
+`;
+
 @Injectable()
 export class NotificationRedisService {
   constructor(@Inject('REDIS_AUCTION_CLIENT') private readonly redis: any) {}
@@ -173,10 +201,21 @@ export class NotificationRedisService {
   /**
    * 创建个人通知
    */
-  async create(params: CreateNotificationParams): Promise<Notification> {
-    const { userId, type, messageKey, data, timestamp } = params;
+  async create(params: CreateNotificationParams): Promise<Notification | null> {
+    const { userId, type, messageKey, data, timestamp, dedupeKey } = params;
     const id = uuidv4();
     const createdAt = timestamp || Date.now();
+
+    if (dedupeKey) {
+      const claimed = await this.redis.set(
+        `${DEDUPE_KEY_PREFIX}${dedupeKey}`,
+        '1',
+        'EX',
+        DEDUPE_TTL_SECONDS,
+        'NX',
+      );
+      if (!claimed) return null;
+    }
 
     const notification: Notification = {
       id,
@@ -282,82 +321,195 @@ export class NotificationRedisService {
       throw zrevrangeResult[0];
     }
     const total = zcardResult[1] as number;
-    const idList = zrevrangeResult[1] as string[];
+    const members = (zrevrangeResult[1] as string[]) ?? [];
 
-    if (!idList || idList.length === 0) {
+    if (members.length === 0) {
       return { items: [], total, unreadCount: total };
     }
 
-    // 一次性 HGET 全部详情，避开之前 zrange(0,-1) + JSON.parse 比 ID 的 O(N) 浪费
-    const metaValues = (await this.redis.hmget(metaKey, ...idList)) as (
-      | string
-      | null
-    )[];
+    // Legacy layout: before the inbox moved to "ZSET member = id, payload in
+    // the `<inbox>:meta` HASH", the settlement and simulator services wrote
+    // the whole JSON blob as the ZSET member. Those rows are still in Redis.
+    // Without this branch they are counted by ZCARD but never hydrated — the
+    // inbox then reports "18 unread" with an empty list and cannot be read.
+    const ids = members.filter((m) => !m.startsWith('{'));
+    const legacyRaw = members.filter((m) => m.startsWith('{'));
 
     const items: Notification[] = [];
-    for (const raw of metaValues) {
-      if (!raw) continue; // meta 缺失（极端 race）就跳过
+
+    // 一次性 HGET 全部详情，避开之前 zrange(0,-1) + JSON.parse 比 ID 的 O(N) 浪费
+    if (ids.length > 0) {
+      const metaValues = (await this.redis.hmget(metaKey, ...ids)) as (
+        | string
+        | null
+      )[];
+
+      for (const raw of metaValues) {
+        if (!raw) continue; // meta 缺失（极端 race）就跳过
+        try {
+          items.push(JSON.parse(raw) as Notification);
+        } catch {
+          // 损坏的 json 忽略；不应阻塞整页
+        }
+      }
+    }
+
+    const legacy: Notification[] = [];
+    for (const raw of legacyRaw) {
       try {
-        items.push(JSON.parse(raw) as Notification);
+        const parsed = JSON.parse(raw) as Notification;
+        if (!parsed?.id || typeof parsed.createdAt !== 'number') continue;
+        legacy.push(parsed);
+        items.push(parsed);
       } catch {
         // 损坏的 json 忽略；不应阻塞整页
       }
     }
 
-    // 未读数 = 总数（已读即删的设计未变，所以 inbox 总数就是未读）
-    const unreadCount = total;
+    // 顺手把历史条目改写成新布局，读一次就自愈，不需要单独的迁移脚本。
+    if (legacy.length > 0) {
+      void this.migrateLegacyMembers(userId, legacy).catch(() => undefined);
+    }
+
+    // The ZSET already returns newest-first, so only re-sort when legacy rows
+    // were mixed in (they are appended after the hash lookups and would
+    // otherwise land at the bottom of the page).
+    if (legacy.length > 0) {
+      items.sort((a, b) => b.createdAt - a.createdAt);
+    }
+
+    // 未读数 = meta 里还没有 readAt 的条数。收件箱上限 100 条，一次
+    // HGETALL 就够，比另开一个计数器简单，也不会和 ZSET 漂移。
+    const allMeta = (await this.redis.hgetall(metaKey)) as Record<
+      string,
+      string
+    >;
+    let unreadCount = 0;
+    for (const raw of Object.values(allMeta)) {
+      try {
+        const entry = JSON.parse(raw) as Notification;
+        if (!entry.readAt) unreadCount += 1;
+      } catch {
+        unreadCount += 1;
+      }
+    }
+    // 旧布局的行还没迁移进 meta 的，单独按未读算上（已在 meta 里的不重复计）
+    for (const entry of legacy) {
+      if (!allMeta[entry.id] && !entry.readAt) unreadCount += 1;
+    }
     return { items, total, unreadCount };
   }
 
   /**
-   * 获取未读通知数
+   * Rewrite a batch of legacy ("member is the JSON blob") inbox rows into the
+   * current layout: `ZADD inbox <createdAt> <id>` + `HSET meta <id> <json>`.
+   *
+   * Best-effort and idempotent — a failure just leaves the row readable via
+   * the legacy branch above, so this never blocks the list.
    */
-  async getUnreadCount(userId: string): Promise<number> {
+  private async migrateLegacyMembers(
+    userId: string,
+    entries: Notification[],
+  ): Promise<void> {
     const inboxKey = this.getInboxKey(userId);
-    return this.redis.zcard(inboxKey);
+    const metaKey = this.getInboxMetaKey(userId);
+    for (const entry of entries) {
+      try {
+        await this.redis.eval(
+          SCRIPT_INBOX_MIGRATE,
+          2,
+          inboxKey,
+          metaKey,
+          JSON.stringify(entry),
+          entry.id,
+          entry.createdAt.toString(),
+        );
+      } catch {
+        return;
+      }
+    }
   }
 
   /**
-   * 标记通知为已读（删除）
+   * 获取未读通知数（meta 里没有 readAt 的条数）
+   */
+  async getUnreadCount(userId: string): Promise<number> {
+    const metaKey = this.getInboxMetaKey(userId);
+    const allMeta = (await this.redis.hgetall(metaKey)) as Record<
+      string,
+      string
+    >;
+    let unread = 0;
+    for (const raw of Object.values(allMeta)) {
+      try {
+        const entry = JSON.parse(raw) as Notification;
+        if (!entry.readAt) unread += 1;
+      } catch {
+        unread += 1;
+      }
+    }
+    return unread;
+  }
+
+  /**
+   * 标记通知为已读（写 readAt，不删除）。
    * @param userId 用户ID
-   * @param notificationIds 要删除的通知ID列表
+   * @param notificationIds 为空时把整个收件箱标为已读
+   * @returns 实际改动的条数
    */
   async markAsRead(
     userId: string,
     notificationIds?: string[],
   ): Promise<number> {
-    if (!notificationIds || notificationIds.length === 0) {
-      return 0;
+    const metaKey = this.getInboxMetaKey(userId);
+    const allMeta = (await this.redis.hgetall(metaKey)) as Record<
+      string,
+      string
+    >;
+    const only = notificationIds?.length
+      ? new Set(notificationIds)
+      : null; // null = 所有未读
+    const now = Date.now();
+    const updates: string[] = [];
+    let marked = 0;
+
+    for (const [id, raw] of Object.entries(allMeta)) {
+      if (only && !only.has(id)) continue;
+      let entry: Notification;
+      try {
+        entry = JSON.parse(raw) as Notification;
+      } catch {
+        continue;
+      }
+      if (entry.readAt) continue; // 幂等：已读的不再改时间
+      entry.readAt = now;
+      updates.push(id, JSON.stringify(entry));
+      marked += 1;
     }
 
-    // 现在 member 就是 id，删的时候不需要先扫整表反序列化
-    const removed = (await this.redis.eval(
-      SCRIPT_INBOX_DELETE,
-      2,
-      this.getInboxKey(userId),
-      this.getInboxMetaKey(userId),
-      ...notificationIds,
-    )) as number;
-    return removed;
+    if (updates.length > 0) {
+      await this.redis.hset(metaKey, ...updates);
+    }
+    return marked;
   }
 
   /**
-   * 全部标为已读（清空收件箱）
+   * 全部标为已读（保留条目，只写 readAt）
    */
   async markAllAsRead(userId: string): Promise<number> {
+    return this.markAsRead(userId);
+  }
+
+  /**
+   * 清空收件箱（真删除，仅 DELETE /notifications 使用）
+   */
+  async deleteRead(userId: string): Promise<number> {
     const inboxKey = this.getInboxKey(userId);
     const metaKey = this.getInboxMetaKey(userId);
     const count = await this.redis.zcard(inboxKey);
     // 同时清 meta，避免 ZSET 清掉后 HASH 留垃圾占用内存
     await this.redis.del(inboxKey, metaKey);
     return count;
-  }
-
-  /**
-   * 删除已读通知（全部已读，直接清空）
-   */
-  async deleteRead(userId: string): Promise<number> {
-    return this.markAllAsRead(userId);
   }
 
   /**

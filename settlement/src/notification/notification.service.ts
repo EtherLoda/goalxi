@@ -52,6 +52,31 @@ export interface Notification {
 const INBOX_KEY_PREFIX = 'notifications:inbox:';
 const MAX_INBOX_SIZE = 100;
 
+/**
+ * Inbox layout (must match `api/src/api/notification/notification-redis.service.ts`):
+ *   - ZSET `<inbox>`: member = notification id, score = createdAt
+ *   - HASH `<inbox>:meta`: field = id, value = the notification JSON
+ *
+ * The API reads the list by pulling ids out of the ZSET and hydrating them
+ * from the hash. Earlier revisions of this service stored the whole JSON as
+ * the ZSET member and never wrote the hash, so every notification produced
+ * here was counted as unread but rendered as an empty inbox.
+ */
+const SCRIPT_INBOX_PUT = `
+redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+redis.call('HSET', KEYS[2], ARGV[1], ARGV[3])
+local count = tonumber(redis.call('ZCARD', KEYS[1]))
+local max = tonumber(ARGV[4])
+if count > max then
+  local toRemove = redis.call('ZRANGE', KEYS[1], 0, count - max - 1)
+  for i = 1, #toRemove do
+    redis.call('ZREM', KEYS[1], toRemove[i])
+    redis.call('HDEL', KEYS[2], toRemove[i])
+  end
+end
+return 1
+`;
+
 @Injectable()
 export class NotificationService {
   private readonly redis: Redis;
@@ -71,6 +96,10 @@ export class NotificationService {
 
   private getInboxKey(userId: string): string {
     return `${INBOX_KEY_PREFIX}${userId}`;
+  }
+
+  private getInboxMetaKey(userId: string): string {
+    return `${INBOX_KEY_PREFIX}${userId}:meta`;
   }
 
   async create(
@@ -103,12 +132,18 @@ export class NotificationService {
     const inboxKey = this.getInboxKey(userId);
     const json = JSON.stringify(notification);
 
-    await this.redis.zadd(inboxKey, createdAt, json);
-
-    const count = await this.redis.zcard(inboxKey);
-    if (count > MAX_INBOX_SIZE) {
-      await this.redis.zremrangebyrank(inboxKey, 0, count - MAX_INBOX_SIZE - 1);
-    }
+    // ZSET + HASH 双写 + 容量裁剪，一次 Lua 完成：单写 JSON member 的旧布局
+    // 会让 API 端读不到（它能 ZCARD 计数，却 HMGET 不出内容）。
+    await this.redis.eval(
+      SCRIPT_INBOX_PUT,
+      2,
+      inboxKey,
+      this.getInboxMetaKey(userId),
+      id,
+      createdAt.toString(),
+      json,
+      MAX_INBOX_SIZE.toString(),
+    );
 
     return notification;
   }

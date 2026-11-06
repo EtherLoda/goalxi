@@ -23,6 +23,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { FanModule } from '../fan/fan.module';
 import { FinanceModule } from '../finance/finance.module';
+import { NotificationModule } from '../notification/notification.module';
 import {
   EventClassDefController,
   EventOutcomeDefController,
@@ -40,6 +41,7 @@ import { PresetService } from './preset.service';
     AuthModule,
     FanModule,
     FinanceModule,
+    NotificationModule,
     CacheModule.register(),
     BullModule.registerQueue({
       name: 'match-simulation',

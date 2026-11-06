@@ -30,6 +30,10 @@ import {
 } from 'typeorm';
 import { FanService } from '../fan/fan.service';
 import { FinanceService } from '../finance/finance.service';
+import {
+  NotificationRedisService,
+  NotificationType,
+} from '../notification/notification-redis.service';
 import { MatchCacheService } from './match-cache.service';
 
 /** ELO for a team with no rating yet. */
@@ -66,6 +70,7 @@ export class MatchCompletionService {
     private matchCacheService: MatchCacheService,
     private financeService: FinanceService,
     private fanService: FanService,
+    private notificationRedis: NotificationRedisService,
   ) {}
 
   async completeMatch(matchId: string): Promise<void> {
@@ -803,6 +808,127 @@ export class MatchCompletionService {
     this.logger.debug(
       `Stadium revenue for ${match.homeTeam?.name}: ${totalAttendance} total fans = ${ticketRevenue} (tier ${tier})`,
     );
+
+    // Result notifications live here — not in the simulator — because this is
+    // the first point where the scoreline is final AND the gate revenue is
+    // known. The simulator ran before settlement, so its notifications could
+    // only ever carry the score.
+    await this.notifyMatchResult(
+      match,
+      totalAttendance,
+      ticketRevenue,
+      homeStadium.name,
+    );
+  }
+
+  /**
+   * Push the "your match finished" card to both managers.
+   *
+   * Called once per (match, attempt) from `calculateStadiumRevenue`; the
+   * `dedupeKey` guards the retry path (a completion that crashed after this
+   * point is re-run wholesale, and without the key the manager would get the
+   * same scoreline twice).
+   */
+  private async notifyMatchResult(
+    match: MatchEntity,
+    attendance: number,
+    ticketRevenue: number,
+    venueName: string,
+  ): Promise<void> {
+    const homeUserId = match.homeTeam?.userId;
+    const awayUserId = match.awayTeam?.userId;
+    if (!homeUserId && !awayUserId) return;
+
+    const homeScore = match.homeScore ?? 0;
+    const awayScore = match.awayScore ?? 0;
+    const base = {
+      matchId: match.id,
+      season: match.season,
+      week: match.week,
+      // A game week packs several league rounds (`ROUNDS_PER_WEEK`), so the
+      // round the player thinks in is `match.round`, not `match.week`.
+      round: match.round ?? null,
+      competition: match.type,
+      homeTeamId: match.homeTeamId,
+      awayTeamId: match.awayTeamId,
+      homeTeamName: match.homeTeam?.name ?? 'Home',
+      awayTeamName: match.awayTeam?.name ?? 'Away',
+      homeScore,
+      awayScore,
+      attendance,
+      ticketRevenue,
+    };
+
+    const sides: Array<{
+      userId?: string | null;
+      venue: 'home' | 'away';
+      scored: number;
+      conceded: number;
+      opponent: string;
+      opponentId: string;
+    }> = [
+      {
+        userId: homeUserId,
+        venue: 'home',
+        scored: homeScore,
+        conceded: awayScore,
+        opponent: base.awayTeamName,
+        opponentId: match.awayTeamId as string,
+      },
+      {
+        userId: awayUserId,
+        venue: 'away',
+        scored: awayScore,
+        conceded: homeScore,
+        opponent: base.homeTeamName,
+        opponentId: match.homeTeamId as string,
+      },
+    ];
+
+    for (const side of sides) {
+      if (!side.userId) continue;
+
+      const outcome =
+        side.scored > side.conceded
+          ? 'win'
+          : side.scored < side.conceded
+            ? 'loss'
+            : 'draw';
+      const type =
+        outcome === 'win'
+          ? NotificationType.MATCH_RESULT_WIN
+          : outcome === 'loss'
+            ? NotificationType.MATCH_RESULT_LOSS
+            : NotificationType.MATCH_RESULT_DRAW;
+
+      try {
+        await this.notificationRedis.create({
+          userId: side.userId,
+          type,
+          messageKey: 'notification.matchResult',
+          data: {
+            ...base,
+            venue: side.venue,
+            venueName,
+            opponent: side.opponent,
+            opponentId: side.opponentId,
+            // Score from the recipient's point of view, so the sentence
+            // reads "we scored X, they scored Y" regardless of home/away.
+            ourScore: side.scored,
+            theirScore: side.conceded,
+            result: outcome,
+          },
+          dedupeKey: `match-result:${match.id}:${side.userId}`,
+        });
+      } catch (error) {
+        // A notification is a courtesy, never a reason to fail settlement.
+        this.logger.warn(
+          `Failed to create match result notification for ${side.userId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
   }
 
   /**

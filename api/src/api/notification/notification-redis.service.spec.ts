@@ -19,6 +19,8 @@ const buildRedisMock = () => {
     ]),
   }));
   const hmgetMock: AnyMock = jest.fn();
+  const hgetallMock: AnyMock = jest.fn().mockResolvedValue({});
+  const hsetMock: AnyMock = jest.fn().mockResolvedValue(1);
   const getMock: AnyMock = jest.fn();
   const setMock: AnyMock = jest.fn();
   const hdelMock: AnyMock = jest.fn();
@@ -37,6 +39,8 @@ const buildRedisMock = () => {
     eval: evalMock,
     pipeline: pipelineMock,
     hmget: hmgetMock,
+    hgetall: hgetallMock,
+    hset: hsetMock,
     get: getMock,
     set: setMock,
     hdel: hdelMock,
@@ -107,26 +111,52 @@ describe('NotificationRedisService', () => {
   });
 
   describe('markAsRead', () => {
-    it('routes through EVAL with the delete script — no full ZRANGE scan', async () => {
-      (redis.eval as AnyMock).mockResolvedValueOnce(2);
-      const removed = await service.markAsRead('user-1', ['id-a', 'id-b']);
+    it('writes readAt into the meta JSON instead of deleting the row', async () => {
+      redis.hgetall.mockResolvedValueOnce({
+        'id-a': JSON.stringify({ id: 'id-a', createdAt: 5 }),
+        'id-b': JSON.stringify({ id: 'id-b', createdAt: 4 }),
+        'id-c': JSON.stringify({ id: 'id-c', createdAt: 3 }),
+      });
 
-      expect(removed).toBe(2);
-      expect(redis.eval).toHaveBeenCalledWith(
-        expect.stringContaining('ZREM'),
-        2,
-        'notifications:inbox:user-1',
-        'notifications:inbox:user-1:meta',
+      const marked = await service.markAsRead('user-1', ['id-a', 'id-b']);
+
+      expect(marked).toBe(2);
+      const [key, ...pairs] = redis.hset.mock.calls[0];
+      expect(key).toBe('notifications:inbox:user-1:meta');
+      expect(pairs.filter((_: unknown, i: number) => i % 2 === 0)).toEqual([
         'id-a',
         'id-b',
-      );
-      expect(redis.zrange).not.toHaveBeenCalled();
+      ]);
+      for (let i = 1; i < pairs.length; i += 2) {
+        expect(JSON.parse(pairs[i]).readAt).toEqual(expect.any(Number));
+      }
+      // The row must survive — read state is metadata, not a delete.
+      expect(redis.eval).not.toHaveBeenCalled();
+      expect(redis.zrem).not.toHaveBeenCalled();
     });
 
-    it('returns 0 when ids is empty (no Redis call)', async () => {
-      const removed = await service.markAsRead('user-1', []);
-      expect(removed).toBe(0);
-      expect(redis.eval).not.toHaveBeenCalled();
+    it('is idempotent — already-read rows keep their first timestamp', async () => {
+      redis.hgetall.mockResolvedValueOnce({
+        'id-a': JSON.stringify({ id: 'id-a', createdAt: 5, readAt: 111 }),
+      });
+
+      const marked = await service.markAsRead('user-1', ['id-a']);
+
+      expect(marked).toBe(0);
+      expect(redis.hset).not.toHaveBeenCalled();
+    });
+
+    it('marks every unread row when ids is omitted', async () => {
+      redis.hgetall.mockResolvedValueOnce({
+        'id-a': JSON.stringify({ id: 'id-a', createdAt: 5 }),
+        'id-b': JSON.stringify({ id: 'id-b', createdAt: 4, readAt: 1 }),
+      });
+
+      const marked = await service.markAsRead('user-1');
+
+      expect(marked).toBe(1);
+      const pairs = redis.hset.mock.calls[0].slice(1);
+      expect(pairs[0]).toBe('id-a');
     });
   });
 
@@ -139,6 +169,13 @@ describe('NotificationRedisService', () => {
         JSON.stringify({ id: 'id-d', createdAt: 2 }),
         JSON.stringify({ id: 'id-e', createdAt: 1 }),
       ]);
+      redis.hgetall.mockResolvedValueOnce({
+        'id-a': JSON.stringify({ id: 'id-a', createdAt: 5 }),
+        'id-b': JSON.stringify({ id: 'id-b', createdAt: 4 }),
+        'id-c': JSON.stringify({ id: 'id-c', createdAt: 3 }),
+        'id-d': JSON.stringify({ id: 'id-d', createdAt: 2 }),
+        'id-e': JSON.stringify({ id: 'id-e', createdAt: 1 }),
+      });
 
       const result = await service.getInbox('user-1', 1, 5);
 
@@ -203,9 +240,23 @@ describe('NotificationRedisService', () => {
   });
 
   describe('markAllAsRead', () => {
+    it('marks every unread row instead of clearing the inbox', async () => {
+      redis.hgetall.mockResolvedValueOnce({
+        'id-a': JSON.stringify({ id: 'id-a', createdAt: 5 }),
+        'id-b': JSON.stringify({ id: 'id-b', createdAt: 4 }),
+      });
+
+      const marked = await service.markAllAsRead('user-1');
+
+      expect(marked).toBe(2);
+      expect(redis.del).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteRead', () => {
     it('clears both ZSET and meta HASH to avoid orphan data', async () => {
       redis.zcard.mockResolvedValueOnce(7);
-      const removed = await service.markAllAsRead('user-1');
+      const removed = await service.deleteRead('user-1');
       expect(removed).toBe(7);
       expect(redis.del).toHaveBeenCalledWith(
         'notifications:inbox:user-1',

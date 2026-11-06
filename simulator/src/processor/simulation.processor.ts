@@ -71,6 +71,7 @@ interface SimulationJobData {
   traceId?: string;
 }
 
+
 @Processor('match-simulation')
 @Injectable()
 export class SimulationProcessor extends WorkerHost {
@@ -384,6 +385,7 @@ export class SimulationProcessor extends WorkerHost {
          SET "simulation_started_at" = NOW()
          WHERE "id" = $1
            AND "simulation_started_at" IS NULL
+           AND "simulation_completed_at" IS NULL
            AND "status" IN ('tactics_locked', 'in_progress')
          RETURNING "id"`,
         [matchId],
@@ -413,66 +415,11 @@ export class SimulationProcessor extends WorkerHost {
       );
     }
 
-    // Create match result notifications for both teams
-    const homeTeam = await this.teamRepository.findOne({
-      where: { id: match.homeTeamId as any },
-    });
-    const awayTeam = await this.teamRepository.findOne({
-      where: { id: match.awayTeamId as any },
-    });
-
-    const homeUserId = homeTeam?.userId;
-    const awayUserId = awayTeam?.userId;
-    const homeScore = match.homeScore ?? 0;
-    const awayScore = match.awayScore ?? 0;
-
-    if (homeUserId) {
-      const resultType =
-        homeScore > awayScore
-          ? NotificationType.MATCH_RESULT_WIN
-          : homeScore < awayScore
-            ? NotificationType.MATCH_RESULT_LOSS
-            : NotificationType.MATCH_RESULT_DRAW;
-      await this.notificationService.createWithTime(
-        homeUserId,
-        resultType,
-        `notification.${resultType.toLowerCase()}`,
-        {
-          matchId: match.id,
-          homeTeamId: match.homeTeamId,
-          awayTeamId: match.awayTeamId,
-          homeTeamName: homeTeam?.name || 'Unknown',
-          awayTeamName: awayTeam?.name || 'Unknown',
-          homeScore,
-          awayScore,
-        },
-        match.actualEndTime?.getTime() || Date.now(),
-      );
-    }
-
-    if (awayUserId) {
-      const resultType =
-        awayScore > homeScore
-          ? NotificationType.MATCH_RESULT_WIN
-          : awayScore < homeScore
-            ? NotificationType.MATCH_RESULT_LOSS
-            : NotificationType.MATCH_RESULT_DRAW;
-      await this.notificationService.createWithTime(
-        awayUserId,
-        resultType,
-        `notification.${resultType.toLowerCase()}`,
-        {
-          matchId: match.id,
-          homeTeamId: match.homeTeamId,
-          awayTeamId: match.awayTeamId,
-          homeTeamName: homeTeam?.name || 'Unknown',
-          awayTeamName: awayTeam?.name || 'Unknown',
-          homeScore,
-          awayScore,
-        },
-        match.actualEndTime?.getTime() || Date.now(),
-      );
-    }
+    // Match-result notifications are emitted by the API's completion
+    // pipeline (`MatchCompletionService.notifyMatchResult`), not here: the
+    // simulator finishes before settlement, so it cannot know gate revenue,
+    // and emitting from both places produced duplicate, contradictory
+    // scorelines whenever a simulation was retried.
 
     const winner =
       match.homeScore > match.awayScore

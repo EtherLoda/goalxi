@@ -16,6 +16,7 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { FanService } from '../fan/fan.service';
 import { FinanceService } from '../finance/finance.service';
+import { NotificationRedisService } from '../notification/notification-redis.service';
 import { MatchCacheService } from './match-cache.service';
 import { MatchCompletionService } from './match-completion.service';
 
@@ -69,6 +70,7 @@ describe('MatchCompletionService data-flow review', () => {
   let cacheService: jest.Mocked<MatchCacheService>;
   let financeService: jest.Mocked<FinanceService>;
   let fanService: jest.Mocked<FanService>;
+  let notificationRedis: jest.Mocked<NotificationRedisService>;
   // `updateEloRatings` re-reads both team rows under a write lock inside
   // the transaction rather than trusting the relation hydrated at the top
   // of `completeMatch`, so the fake manager needs a team repo too.
@@ -213,6 +215,10 @@ describe('MatchCompletionService data-flow review', () => {
             getExpectedPoints: jest.fn().mockReturnValue(1.0),
           },
         },
+        {
+          provide: NotificationRedisService,
+          useValue: { create: jest.fn().mockResolvedValue(null) },
+        },
       ],
     }).compile();
 
@@ -231,6 +237,7 @@ describe('MatchCompletionService data-flow review', () => {
     cacheService = moduleRef.get(MatchCacheService);
     financeService = moduleRef.get(FinanceService);
     fanService = moduleRef.get(FanService);
+    notificationRedis = moduleRef.get(NotificationRedisService);
   });
 
   const makeStanding = (over: Partial<LeagueStandingEntity> = {}) =>
@@ -1282,6 +1289,83 @@ describe('MatchCompletionService data-flow review', () => {
 
       const incs = collectIncrements();
       expect(incs[0].value).toBe(90);
+    });
+  });
+
+  describe('notifyMatchResult', () => {
+    const buildMatch = (overrides: Record<string, unknown> = {}) =>
+      ({
+        id: 'match-1',
+        season: 1,
+        week: 7,
+        round: 7,
+        type: 'league',
+        homeTeamId: 'home-team',
+        awayTeamId: 'away-team',
+        homeScore: 3,
+        awayScore: 1,
+        homeTeam: { id: 'home-team', name: 'Hello Goalxi FC', userId: 'home-user' },
+        awayTeam: { id: 'away-team', name: 'Tianjin Lions', userId: 'away-user' },
+        ...overrides,
+      }) as unknown as MatchEntity;
+
+    it('notifies both managers with season, round and gate revenue', async () => {
+      await (service as any).notifyMatchResult(buildMatch(), 4471, 143072, 'Home Park');
+
+      expect(notificationRedis.create).toHaveBeenCalledTimes(2);
+      const homeCall = (notificationRedis.create as jest.Mock).mock.calls[0][0];
+      expect(homeCall.userId).toBe('home-user');
+      expect(homeCall.type).toBe('MATCH_RESULT_WIN');
+      expect(homeCall.messageKey).toBe('notification.matchResult');
+      expect(homeCall.data).toMatchObject({
+        matchId: 'match-1',
+        season: 1,
+        week: 7,
+        round: 7,
+        competition: 'league',
+        venue: 'home',
+        opponent: 'Tianjin Lions',
+        venueName: 'Home Park',
+        ourScore: 3,
+        theirScore: 1,
+        homeScore: 3,
+        awayScore: 1,
+        attendance: 4471,
+        ticketRevenue: 143072,
+      });
+      // A retried completion must not append a second scoreline.
+      expect(homeCall.dedupeKey).toBe('match-result:match-1:home-user');
+
+      const awayCall = (notificationRedis.create as jest.Mock).mock.calls[1][0];
+      expect(awayCall.userId).toBe('away-user');
+      expect(awayCall.type).toBe('MATCH_RESULT_LOSS');
+      expect(awayCall.messageKey).toBe('notification.matchResult');
+      expect(awayCall.data.venue).toBe('away');
+    });
+
+    it('skips teams without a manager', async () => {
+      await (service as any).notifyMatchResult(
+        buildMatch({
+          awayTeam: { id: 'away-team', name: 'Bots', userId: null },
+        }),
+        1000,
+        10000,
+      );
+
+      expect(notificationRedis.create).toHaveBeenCalledTimes(1);
+      expect((notificationRedis.create as jest.Mock).mock.calls[0][0].userId).toBe(
+        'home-user',
+      );
+    });
+
+    it('never fails settlement when the notification layer throws', async () => {
+      (notificationRedis.create as jest.Mock).mockRejectedValueOnce(
+        new Error('redis down'),
+      );
+
+      await expect(
+        (service as any).notifyMatchResult(buildMatch(), 10, 100),
+      ).resolves.toBeUndefined();
     });
   });
 });

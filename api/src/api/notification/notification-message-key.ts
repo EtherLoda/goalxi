@@ -31,6 +31,7 @@ export type NotificationMessageKey =
   // `matchResultWin` etc. (camelCase) which did not match the
   // web bundle's `matchResult_win` and would have rendered as
   // raw fallback keys if a producer ever wired up the type.
+  | 'notification.matchResult'
   | 'notification.matchResult_win'
   | 'notification.matchResult_loss'
   | 'notification.matchResult_draw'
@@ -58,6 +59,7 @@ export type NotificationMessageKey =
 export const KNOWN_NOTIFICATION_MESSAGE_KEYS: readonly NotificationMessageKey[] =
   [
     'notification.auctionOutbid',
+    'notification.matchResult',
     'notification.matchResult_win',
     'notification.matchResult_loss',
     'notification.matchResult_draw',

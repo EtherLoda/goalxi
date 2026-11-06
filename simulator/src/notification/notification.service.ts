@@ -49,6 +49,34 @@ export interface Notification {
 
 const INBOX_KEY_PREFIX = 'notifications:inbox:';
 const MAX_INBOX_SIZE = 100;
+const DEDUPE_KEY_PREFIX = 'notifications:dedupe:';
+// 30 days: comfortably longer than a season round, short enough that the key
+// space stays bounded.
+const DEDUPE_TTL_SECONDS = 60 * 60 * 24 * 30;
+
+/**
+ * Inbox layout (must match `api/src/api/notification/notification-redis.service.ts`):
+ *   - ZSET `<inbox>`: member = notification id, score = createdAt
+ *   - HASH `<inbox>:meta`: field = id, value = the notification JSON
+ *
+ * The API hydrates the list by pulling ids from the ZSET and reading the
+ * hash. Storing the JSON as the ZSET member instead (the old behaviour here)
+ * makes ZCARD report unread items that the list endpoint cannot render.
+ */
+const SCRIPT_INBOX_PUT = `
+redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+redis.call('HSET', KEYS[2], ARGV[1], ARGV[3])
+local count = tonumber(redis.call('ZCARD', KEYS[1]))
+local max = tonumber(ARGV[4])
+if count > max then
+  local toRemove = redis.call('ZRANGE', KEYS[1], 0, count - max - 1)
+  for i = 1, #toRemove do
+    redis.call('ZREM', KEYS[1], toRemove[i])
+    redis.call('HDEL', KEYS[2], toRemove[i])
+  end
+end
+return 1
+`;
 
 @Injectable()
 export class NotificationService {
@@ -79,6 +107,10 @@ export class NotificationService {
     return `${INBOX_KEY_PREFIX}${userId}`;
   }
 
+  private getInboxMetaKey(userId: string): string {
+    return `${INBOX_KEY_PREFIX}${userId}:meta`;
+  }
+
   async create(
     userId: string,
     type: NotificationType,
@@ -94,8 +126,30 @@ export class NotificationService {
     messageKey: string,
     data: NotificationData = {},
     timestamp: number,
-  ): Promise<Notification> {
+    opts: { dedupeKey?: string } = {},
+  ): Promise<Notification | null> {
     const id = randomUUID();
+
+    // A match can be simulated more than once (crash + BullMQ retry, or a
+    // manual re-run while the row is still in progress). Each run used to
+    // append another result notification — the player saw two scorelines for
+    // the same fixture. The caller supplies a dedupe key for those cases;
+    // SET NX makes the second write a no-op within the window.
+    if (opts.dedupeKey) {
+      const claimed = await this.redis.set(
+        `${DEDUPE_KEY_PREFIX}${opts.dedupeKey}`,
+        '1',
+        'EX',
+        DEDUPE_TTL_SECONDS,
+        'NX',
+      );
+      if (claimed === null) {
+        this.logger.debug(
+          `[Notification] dedupe.skip key=${opts.dedupeKey} type=${type}`,
+        );
+        return null;
+      }
+    }
 
     const notification: Notification = {
       id,
@@ -109,20 +163,18 @@ export class NotificationService {
     const json = JSON.stringify(notification);
 
     try {
-      // Use provided timestamp as ZSET score for correct ordering
-      await this.redis.zadd(inboxKey, timestamp, json);
-
-      const count = await this.redis.zcard(inboxKey);
-      if (count > MAX_INBOX_SIZE) {
-        await this.redis.zremrangebyrank(
-          inboxKey,
-          0,
-          count - MAX_INBOX_SIZE - 1,
-        );
-        this.logger.debug(
-          `[Notification] inbox.trimmed userId=${userId} count=${count} max=${MAX_INBOX_SIZE}`,
-        );
-      }
+      // ZSET(member=id) + meta HASH + 裁剪，一次 Lua 原子完成；score 用传入
+      // 时间戳以保持比赛结束时刻的排序。
+      await this.redis.eval(
+        SCRIPT_INBOX_PUT,
+        2,
+        inboxKey,
+        this.getInboxMetaKey(userId),
+        id,
+        timestamp.toString(),
+        json,
+        MAX_INBOX_SIZE.toString(),
+      );
     } catch (err) {
       this.logger.error(
         `[Notification] zadd.failed userId=${userId} type=${type} message=${(err as Error).message}`,

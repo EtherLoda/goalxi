@@ -77,21 +77,22 @@ describe('NotificationController', () => {
       expect(service.markAllAsRead).not.toHaveBeenCalled();
     });
 
-    it('routes to markAllAsRead when ids is empty (no longer a no-op)', async () => {
-      service.markAllAsRead.mockResolvedValueOnce(7);
+    it('marks every unread row when ids is empty', async () => {
+      service.markAsRead.mockResolvedValueOnce(7);
       const result = await controller.markRead(USER_ID, { ids: [] });
       expect(result).toEqual({ markedCount: 7 });
-      expect(service.markAllAsRead).toHaveBeenCalledWith(USER_ID);
-      expect(service.markAsRead).not.toHaveBeenCalled();
+      // `undefined` = "all unread", which markAsRead understands.
+      expect(service.markAsRead).toHaveBeenCalledWith(USER_ID, undefined);
+      expect(service.markAllAsRead).not.toHaveBeenCalled();
     });
 
-    it('routes to markAllAsRead when ids is missing (e.g. {} body)', async () => {
+    it('marks every unread row when ids is missing (e.g. {} body)', async () => {
       // NestJS always gives the handler an object body when Content-Type
       // is application/json; missing `ids` is the natural "mark all" shape.
-      service.markAllAsRead.mockResolvedValueOnce(2);
+      service.markAsRead.mockResolvedValueOnce(2);
       const result = await controller.markRead(USER_ID, {} as any);
       expect(result).toEqual({ markedCount: 2 });
-      expect(service.markAllAsRead).toHaveBeenCalledWith(USER_ID);
+      expect(service.markAsRead).toHaveBeenCalledWith(USER_ID, undefined);
     });
   });
 

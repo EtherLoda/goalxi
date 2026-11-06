@@ -16,6 +16,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FanModule } from '../../../api/fan/fan.module';
 import { FinanceModule } from '../../../api/finance/finance.module';
+import { NotificationModule } from '../../../api/notification/notification.module';
 import { MatchCompletionProcessor } from './match-completion.processor';
 
 @Module({
@@ -36,6 +37,7 @@ import { MatchCompletionProcessor } from './match-completion.processor';
     ]),
     FanModule,
     FinanceModule,
+    NotificationModule,
   ],
   providers: [
     MatchCompletionProcessor,
