@@ -21,11 +21,37 @@ const DEFAULT_LOCATION = 'default';
 
 /**
  * Public-facing forecast window. Anything beyond this returns
- * `source: 'out_of_range'` with an empty forecast array — we cap at
- * 3 days because predictions lose confidence quickly and we want to be
- * honest with the UI rather than shipping made-up forecasts.
+ * `source: 'out_of_range'` with an empty forecast array. Capped at two
+ * days: the generator only chains one Markov step (today → tomorrow), so
+ * every day past that is decoration, and the UI should say "no forecast
+ * yet" rather than invent certainty.
  */
-export const MAX_FORECAST_DAYS = 3;
+export const MAX_FORECAST_DAYS = 2;
+
+/** FNV-1a — stable 32-bit seed for a `location:date` key. */
+function hashSeed(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * mulberry32 — tiny deterministic PRNG. We only need "same seed, same
+ * sequence" reproducibility, not cryptographic quality.
+ */
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 @Injectable()
 export class WeatherService {
@@ -62,10 +88,17 @@ export class WeatherService {
       return {
         date,
         locationId,
+        actual: null,
         forecasts: [],
         source: 'out_of_range',
       };
     }
+
+    // A day that already exists in the table has been drawn, not predicted:
+    // surface it as `actual` so the UI can show "晴" instead of "晴 56%".
+    const drawn = daysAhead <= 0
+      ? await this.weatherRepository.findOne({ where: { date, locationId } })
+      : null;
 
     // Look up the row that holds the forecast for `date`. The convention is
     // "row X carries the forecast for X+1", so we read X = date - 1.
@@ -78,6 +111,7 @@ export class WeatherService {
       return {
         date,
         locationId,
+        actual: drawn?.actualWeather ?? null,
         forecasts: row.forecasts,
         source: 'persisted',
       };
@@ -86,17 +120,23 @@ export class WeatherService {
     return {
       date,
       locationId,
-      forecasts: this.generateRandomForecasts(),
+      actual: drawn?.actualWeather ?? null,
+      forecasts: this.generateForecastsFor(date, locationId),
       source: 'generated',
     };
   }
 
   /**
-   * Generates a 2-3 option forecast without persistence. Exposed for unit
-   * tests and for callers that want a deterministic-ish preview.
+   * Generates a 2-3 option forecast. Deterministic for a given
+   * `(date, locationId)` pair: the same day always yields the same
+   * prediction, so refreshing the pre-match page doesn't reshuffle the
+   * weather. (It used to call `Math.random()`, which meant every request
+   * invented a new forecast until the settlement job persisted a row —
+   * and in environments where that job never ran, it never stopped.)
    */
-  generateRandomForecasts(): WeatherForecast[] {
-    const forecastCount = Math.random() < 0.5 ? 2 : 3;
+  generateForecastsFor(date: string, locationId: string): WeatherForecast[] {
+    const rng = mulberry32(hashSeed(`${locationId}:${date}`));
+    const forecastCount = rng() < 0.5 ? 2 : 3;
     const weatherTypes = Object.keys(BASE_WEATHER_WEIGHTS) as WeatherType[];
 
     const weightedList: WeatherType[] = [];
@@ -107,16 +147,16 @@ export class WeatherService {
 
     const selectedWeathers = new Set<WeatherType>();
     while (selectedWeathers.size < forecastCount) {
-      const idx = Math.floor(Math.random() * weightedList.length);
+      const idx = Math.floor(rng() * weightedList.length);
       selectedWeathers.add(weightedList[idx]);
     }
 
     const selectedArray = Array.from(selectedWeathers);
-    const mainProbability = 40 + Math.floor(Math.random() * 31);
+    const mainProbability = 40 + Math.floor(rng() * 31);
     let remainingProbability = 100 - mainProbability;
 
     const mainWeather =
-      selectedArray[Math.floor(Math.random() * selectedArray.length)];
+      selectedArray[Math.floor(rng() * selectedArray.length)];
     const forecasts: WeatherForecast[] = [
       { weather: mainWeather, probability: mainProbability },
     ];
@@ -132,7 +172,7 @@ export class WeatherService {
         // the total above 100).
         prob = remainingProbability;
       } else {
-        const random = 10 + Math.floor(Math.random() * 31);
+        const random = 10 + Math.floor(rng() * 31);
         prob = Math.max(5, Math.min(random, remainingProbability));
       }
       remainingProbability -= prob;

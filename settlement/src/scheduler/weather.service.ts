@@ -260,6 +260,22 @@ export class WeatherService {
 
   /**
    * 创建或更新今日天气记�?   */
+  /**
+   * Guarantee that *today* has a row, without re-rolling one that exists.
+   *
+   * `createOrUpdateTodayWeather` derives today from yesterday's forecast, but
+   * with no row at all it falls back to `Math.random()` — calling it twice in
+   * one day would therefore hand the same afternoon two different skies.
+   * Callers that only want the invariant (the boot check) use this instead.
+   */
+  async ensureTodayWeather(
+    locationId: string = this.DEFAULT_LOCATION,
+  ): Promise<WeatherEntity> {
+    const today = await this.getTodayWeather(locationId);
+    if (today) return today;
+    return this.createOrUpdateTodayWeather(locationId);
+  }
+
   async createOrUpdateTodayWeather(
     locationId: string = this.DEFAULT_LOCATION,
   ): Promise<WeatherEntity> {

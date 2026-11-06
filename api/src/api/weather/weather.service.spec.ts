@@ -143,9 +143,9 @@ describe('WeatherService', () => {
     });
   });
 
-  describe('generateRandomForecasts', () => {
+  describe('generateForecastsFor', () => {
     it('returns 2-3 entries that sum to 100 and are sorted desc', () => {
-      const forecasts = service.generateRandomForecasts();
+      const forecasts = service.generateForecastsFor('2026-11-08', 'default');
       expect(forecasts.length).toBeGreaterThanOrEqual(2);
       expect(forecasts.length).toBeLessThanOrEqual(3);
       const sum = forecasts.reduce((s, f) => s + f.probability, 0);
@@ -160,7 +160,7 @@ describe('WeatherService', () => {
     it('only emits valid WeatherType values', () => {
       const valid = new Set(Object.values(WeatherType));
       for (let i = 0; i < 20; i++) {
-        const f = service.generateRandomForecasts();
+        const f = service.generateForecastsFor('2026-11-08', 'default');
         for (const entry of f) {
           expect(valid.has(entry.weather)).toBe(true);
           // Probability can be 0 for the last entry when prior items
@@ -169,6 +169,21 @@ describe('WeatherService', () => {
           expect(entry.probability).toBeLessThanOrEqual(100);
         }
       }
+    });
+    it('is stable across calls for the same date and location', () => {
+      const first = service.generateForecastsFor('2026-11-08', 'default');
+      const second = service.generateForecastsFor('2026-11-08', 'default');
+      expect(second).toEqual(first);
+    });
+
+    it('varies between dates (the seed actually changes)', () => {
+      const dates = ['2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11'];
+      const seen = new Set(
+        dates.map((d) =>
+          JSON.stringify(service.generateForecastsFor(d, 'default')),
+        ),
+      );
+      expect(seen.size).toBeGreaterThan(1);
     });
   });
 });

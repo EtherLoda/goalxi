@@ -11,6 +11,7 @@ describe('WeatherSchedulerService', () => {
 
   const mockWeatherService = {
     createOrUpdateTodayWeather: jest.fn(),
+    ensureTodayWeather: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -30,6 +31,34 @@ describe('WeatherSchedulerService', () => {
     weatherService = module.get(WeatherService);
 
     jest.clearAllMocks();
+  });
+
+  describe('onApplicationBootstrap', () => {
+    it("creates today's row when the table has none", async () => {
+      mockWeatherService.ensureTodayWeather.mockResolvedValue({
+        id: '1',
+        date: '2026-04-01',
+        locationId: 'default',
+        actualWeather: WeatherType.SUNNY,
+        forecasts: [],
+      } as unknown as WeatherEntity);
+
+      await service.onApplicationBootstrap();
+
+      expect(mockWeatherService.ensureTodayWeather).toHaveBeenCalledTimes(1);
+    });
+
+    it('never lets a failed boot check crash the process', async () => {
+      mockWeatherService.ensureTodayWeather.mockRejectedValue(
+        new Error('db down'),
+      );
+      const warnSpy = jest.spyOn(service['logger'], 'warn');
+
+      await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Boot weather check failed: db down'),
+      );
+    });
   });
 
   describe('generateDailyWeather', () => {
