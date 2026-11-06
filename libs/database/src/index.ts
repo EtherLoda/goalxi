@@ -37,6 +37,7 @@ export * from "./entities/stadium-construction.entity";
 export * from "./entities/fan.entity";
 export * from "./entities/weather.entity";
 export * from "./entities/announcement.entity";
+export * from "./entities/announcement-read.entity";
 export * from "./entities/cup-bracket-slot.entity";
 export * from "./entities/cup-entry.entity";
 export * from "./entities/cup-round.entity";
