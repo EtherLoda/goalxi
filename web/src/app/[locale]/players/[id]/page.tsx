@@ -169,6 +169,11 @@ export default function PlayerDetailPage({ params }: PageProps) {
     id: string;
   } | null>(null);
   const [showListModal, setShowListModal] = useState(false);
+  // Only the owner may put a player on the market. Gating this on
+  // `player.onTransfer` alone put the sell affordance on every profile page,
+  // including opponents' — the API answered "You do not own this player", so
+  // it was a dead end rather than a leak.
+  const isMyPlayer = Boolean(team?.id && player?.teamId === team.id);
   const [auction, setAuction] = useState<TransferAuction | null>(null);
   const [bidAmount, setBidAmount] = useState("");
   const [isSubmittingBid, setIsSubmittingBid] = useState(false);
@@ -298,7 +303,7 @@ export default function PlayerDetailPage({ params }: PageProps) {
                 }
                 actions={
                   <>
-                    {!player.onTransfer ? (
+                    {!player.onTransfer && isMyPlayer ? (
                       <Tooltip label={t("transfer.listButton")} side="bottom" align="end">
                         <button
                           type="button"

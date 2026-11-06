@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,8 +19,30 @@ type Locale = "en" | "zh";
  * `?team=<teamId>`, the sidebar fallback, bookmarks, the club profile's
  * stadium row — keep working: it resolves the club to its ground and
  * redirects, instead of duplicating the page.
+ *
+ * The redirect lives behind a Suspense boundary because it reads `?team=`
+ * through `useSearchParams()`, which opts the subtree into client-side
+ * rendering. The fallback is the same spinner the redirect itself shows.
  */
 export default function StadiumEntryPage() {
+  return (
+    <Suspense fallback={<EntrySpinner />}>
+      <StadiumEntryRedirect />
+    </Suspense>
+  );
+}
+
+function EntrySpinner() {
+  return (
+    <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface-variant animate-pulse">
+        Loading…
+      </div>
+    </div>
+  );
+}
+
+function StadiumEntryRedirect() {
   const t = useTranslations("club.stadium");
   const params = useParams();
   const router = useRouter();
@@ -30,10 +52,15 @@ export default function StadiumEntryPage() {
 
   // `?team=` may point at a club we are only visiting, so it wins over the
   // signed-in manager's own team when present.
-  const requestedTeamId =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("team")
-      : null;
+  //
+  // Read it through `useSearchParams`, not `window.location.search`: on a
+  // client-side navigation (`<Link>` from a club page) the history entry has
+  // not been pushed yet when this component renders, so `window.location`
+  // still carries the PREVIOUS page's query — `team` looked absent, the
+  // "my own ground" shortcut below fired, and every in-app click to another
+  // club's stadium landed on the viewer's own ground instead.
+  const searchParams = useSearchParams();
+  const requestedTeamId = searchParams.get("team");
   const targetTeamId = requestedTeamId || currentTeamId;
   const [missing, setMissing] = useState(false);
 
@@ -65,13 +92,7 @@ export default function StadiumEntryPage() {
   }, [locale, requestedTeamId, router, targetTeamId, team?.stadiumId]);
 
   if (!missing) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface-variant animate-pulse">
-          Loading…
-        </div>
-      </div>
-    );
+    return <EntrySpinner />;
   }
 
   if (authLoading) return null;

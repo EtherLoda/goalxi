@@ -8,6 +8,7 @@ import { TeamCrest } from '@/components/match/TeamCrest';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { api, type TeamSummary, type VisitList } from '@/lib/api';
+import { useGameStore } from '@/stores/gameStore';
 import { VisitTracker } from '@/components/visits/VisitTracker';
 import { VisitorsPanel } from '@/components/visits/VisitorsPanel';
 
@@ -28,6 +29,28 @@ export default function TeamPublicPage({ params }: PageProps) {
   const locale = resolved.locale;
   const teamId = resolved.id;
   const t = useTranslations('team_profile');
+
+  // A club page always describes exactly one club. If that club is not the
+  // signed-in manager's, the app has to be in view mode for it — otherwise
+  // the sidebar keeps advertising *my* club: 球场 would open my ground (with
+  // my 重命名 / 球场工程 controls) while the page behind it is someone else's,
+  // and 球队档案 / 经理档案 would point back at me too.
+  //
+  // `/dashboard?team=` and `/matches?team=` already establish view mode this
+  // way; the club page was the one entry point that didn't, so a manager who
+  // landed here directly (bookmark, visit log, a friend's link) kept their
+  // own club in the nav.
+  const myTeamId = useGameStore((s) => s.teamId);
+  const viewTeamId = useGameStore((s) => s.viewTeamId);
+  const setViewTeam = useGameStore((s) => s.setViewTeam);
+
+  useEffect(() => {
+    // `myTeamId` is empty until AuthContext hydrates; guessing before then
+    // would flag every page as "someone else's".
+    if (!teamId || !myTeamId) return;
+    const next = teamId === myTeamId ? null : teamId;
+    if (viewTeamId !== next) setViewTeam(next);
+  }, [teamId, myTeamId, viewTeamId, setViewTeam]);
 
   const [result, setResult] = useState<{
     id: string;

@@ -49,12 +49,21 @@ const GLYPH_PATHS: Record<Exclude<FormResult, 'pending'>, string> = {
  * solid blobs at 18px; a 1.7px round-capped stroke stays legible and reads as
  * a scoreline marker rather than a warning badge.
  */
-function ResultGlyph({ result }: { result: Exclude<FormResult, 'pending'> }) {
+function ResultGlyph({
+  result,
+  size,
+}: {
+  result: Exclude<FormResult, 'pending'>;
+  size: 'md' | 'sm';
+}) {
   return (
     <svg
       viewBox="0 0 12 12"
       aria-hidden="true"
-      className="h-[11px] w-[11px]"
+      // The mark scales with the chip: the 18px table chip wants ~11px of
+      // ink, the 36px card chip needs ~20px or the box reads as an empty
+      // frame around a speck.
+      className={size === 'sm' ? 'h-[11px] w-[11px]' : 'h-4 w-4'}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.7}
@@ -93,12 +102,16 @@ export function FormChipStrip({
               'flex items-center justify-center font-headline font-black transition-all',
               size === 'sm'
                 ? 'h-[18px] w-[18px] rounded-[5px]'
-                : 'h-9 w-9 rounded-lg text-xs border',
+                : 'h-[30px] w-[30px] rounded-lg text-xs',
+              // Only the letter form is outlined — the glyph chips are filled
+              // blocks, and a `border` there inherits `currentColor`, painting
+              // a white ring around every red chip.
+              !glyph && 'border',
               // A filled chip carries no border: the fill is the signal, and a
               // ring on a saturated red reads as a second, unrelated state.
               r === 'W' &&
                 (glyph
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary text-white'
                   : 'bg-primary text-on-primary border-primary shadow-[0_0_14px_rgba(0,228,121,0.45)]'),
               r === 'D' && 'bg-white/10 text-on-surface-variant',
               r === 'D' && !glyph && 'border-white/10',
@@ -110,7 +123,7 @@ export function FormChipStrip({
             )}
           >
             {glyph && r !== 'pending' ? (
-              <ResultGlyph result={r} />
+              <ResultGlyph result={r} size={size} />
             ) : r === 'pending' ? (
               '·'
             ) : (

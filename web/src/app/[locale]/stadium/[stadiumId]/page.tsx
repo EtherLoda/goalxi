@@ -15,6 +15,7 @@ import {
 import { ConstructionDialog } from "@/components/club/ConstructionDialog";
 import { StadiumStage } from "@/components/club/StadiumStage";
 import { RenameStadiumDialog } from "@/components/club/RenameStadiumDialog";
+import { TeamCrest } from "@/components/match/TeamCrest";
 
 type Locale = "en" | "zh";
 
@@ -202,9 +203,6 @@ export default function StadiumPage() {
   const activeConstructions = constructions.filter(
     (c) => c.status === "IN_PROGRESS",
   );
-  const completedConstructions = constructions.filter(
-    (c) => c.status === "COMPLETED",
-  );
   const blockedByActive = activeConstructions.length > 0;
 
   const handleDialogSuccess = async (info: {
@@ -287,7 +285,7 @@ export default function StadiumPage() {
   }
 
   return (
-    <div className="px-6 py-8 lg:px-10 lg:py-10 max-w-7xl mx-auto space-y-8">
+    <div className="px-6 py-8 lg:px-10 lg:py-10 max-w-[1152px] mx-auto space-y-8">
       {/* Header */}
       <header>
         <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-primary/70 mb-3">
@@ -299,16 +297,20 @@ export default function StadiumPage() {
         </h1>
         <p className="font-body text-sm text-on-surface-variant mt-2 max-w-2xl">
           {clubName ? (
-            <Link
-              href={`/${locale}/teams/${summary.teamId}`}
-              className="text-primary hover:underline"
-            >
-              {clubName}
-            </Link>
+            <>
+              <span className="text-on-surface-variant/70">
+                {t("affiliatedTo")}
+              </span>
+              <Link
+                href={`/${locale}/teams/${summary.teamId}`}
+                className="ml-1.5 text-primary hover:underline"
+              >
+                {clubName}
+              </Link>
+            </>
           ) : (
             <span className="text-on-surface-variant">—</span>
           )}
-          {isOwner && <span> · {t("subtitle")}</span>}
         </p>
       </header>
 
@@ -332,7 +334,7 @@ export default function StadiumPage() {
       ) : (
         <>
           {/* Hero — the ground on the left, the money on the right */}
-          <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-4 items-start">
+          <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,1fr)] gap-4 items-stretch">
             <StadiumStage
               level={summary.level}
               occupancyText={occupancyText}
@@ -342,10 +344,6 @@ export default function StadiumPage() {
                   max: summary.maxLevel,
                 }),
                 occupancy: t("lastMatchAttendance"),
-                hint: t("fillRateHint"),
-                cap: t("capacityCapHint", {
-                  cap: summary.capacityCap.toLocaleString(),
-                }),
                 rename: t("renameCta"),
               }}
               onRename={isOwner ? () => setIsRenameOpen(true) : undefined}
@@ -353,42 +351,46 @@ export default function StadiumPage() {
               <StadiumPitch fillRate={fillRate} capacity={summary.capacity} />
             </StadiumStage>
 
-            <aside className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-3">
-                <MiniStat
-                  label={tStadium("capacity")}
-                  value={summary.capacity.toLocaleString()}
-                  hint={t("capacityCapHint", {
-                    cap: summary.capacityCap.toLocaleString(),
-                  })}
-                  icon="event_seat"
-                />
-                <MiniStat
-                  label={tStadium("avgAttendance")}
-                  value={
-                    avgAttendance != null
-                      ? avgAttendance.toLocaleString()
-                      : "—"
-                  }
-                  icon="groups"
-                />
-                <MiniStat
-                  label={tStadium("estRevenue")}
-                  value={summary.estMatchdayRevenue.toLocaleString()}
-                  icon="payments"
-                  tone="primary"
-                />
-                <MiniStat
-                  label={t("maxRevenueLabel")}
-                  value={summary.maxMatchdayRevenue.toLocaleString()}
-                  icon="trending_up"
-                />
-
-              </div>
+            {/* One stack, not a grid: the figures share the stadium card's
+                height, so the hero reads as two equal columns. */}
+            <aside className="flex h-full flex-col gap-3">
+              <MiniStat
+                className="flex-1"
+                label={tStadium("capacity")}
+                value={summary.capacity.toLocaleString()}
+                icon="event_seat"
+              />
+              <MiniStat
+                className="flex-1"
+                label={tStadium("estRevenue")}
+                value={summary.estMatchdayRevenue.toLocaleString()}
+                icon="payments"
+                tone="primary"
+              />
+              <MiniStat
+                className="flex-1"
+                label={tStadium("avgAttendance")}
+                value={
+                  avgAttendance != null ? avgAttendance.toLocaleString() : "—"
+                }
+                icon="groups"
+              />
+              <MiniStat
+                className="flex-1"
+                label={t("maxRevenueLabel")}
+                value={summary.maxMatchdayRevenue.toLocaleString()}
+                icon="trending_up"
+              />
+              <MiniStat
+                className="flex-1"
+                label={t("maintenanceLabel")}
+                value={summary.weeklyMaintenance.toLocaleString()}
+                icon="handyman"
+              />
             </aside>
           </section>
 
-          <div className={`grid grid-cols-1 ${isOwner ? "lg:grid-cols-2" : ""} gap-4 items-stretch`}>
+          <div className={`grid grid-cols-1 ${isOwner ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]" : ""} gap-4 items-stretch`}>
 {/* Construction — dialog-driven queue. Owner-only: a visitor is here to
     read the ground, not to queue someone else's expansion. */}
           {isOwner && (
@@ -493,7 +495,7 @@ export default function StadiumPage() {
           )}
 
           {/* Recent matches */}
-          <section className="bg-surface-container-low rounded-2xl p-6 border border-outline-variant/10">
+          <section className="bg-surface-container-low rounded-2xl p-6 border border-outline-variant/10 @container">
             <div className="flex items-center justify-between mb-5">
               <div>
                 <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-on-surface-variant mb-1">
@@ -519,7 +521,7 @@ export default function StadiumPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 @min-[880px]:grid-cols-2">
                 {recent.slice(0, 4).map((m) => (
                   <RecentMatchCard
                     key={m.id}
@@ -527,8 +529,16 @@ export default function StadiumPage() {
                     locale={locale}
                     labels={{
                       attendance: t("recentMatches.attendance"),
+                      ticketRevenue: t("recentMatches.ticketRevenue"),
                       fillRate: t("recentMatches.fillRate"),
-                      vs: t("recentMatches.vs"),
+                      competitions: {
+                        league: t("recentMatches.compLeague"),
+                        cup: t("recentMatches.compCup"),
+                        playoff: t("recentMatches.compPlayoff"),
+                        tournament: t("recentMatches.compTournament"),
+                        friendly: t("recentMatches.compFriendly"),
+                        national_team: t("recentMatches.compNational"),
+                      },
                     }}
                   />
                 ))}
@@ -537,21 +547,6 @@ export default function StadiumPage() {
           </section>
 
           </div>
-
-          {/* Recently completed constructions */}
-          {isOwner && completedConstructions.length > 0 && (
-            <section className="bg-surface-container-low rounded-2xl p-6 border border-outline-variant/10 space-y-2">
-              <header className="flex items-center gap-2 mb-2">
-                <AppIcon name="check_circle" className="text-base text-on-surface-variant" />
-                <h3 className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface-variant">
-                  {tConstruction("recentProjects")}
-                </h3>
-              </header>
-              {completedConstructions.slice(0, 3).map((c) => (
-                <CompletedConstructionRow key={c.id} construction={c} />
-              ))}
-            </section>
-          )}
         </>
       )}
 
@@ -670,34 +665,6 @@ function ActiveConstructionCard({
   );
 }
 
-function CompletedConstructionRow({
-  construction,
-}: {
-  construction: StadiumConstruction;
-}) {
-  const isExpand = construction.kind === "EXPAND";
-  const sign = isExpand ? "+" : "−";
-  return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-surface-container/40 border border-outline-variant/10 text-xs">
-      <div className="flex items-center gap-2">
-        <AppIcon name={isExpand ? "trending_up" : "trending_down"} className={(isExpand ? "text-primary" : "text-error")} />
-        <span className="font-headline text-on-surface tabular-nums">
-          {sign}
-          {construction.deltaSeats.toLocaleString()}
-        </span>
-        <span className="text-on-surface-variant">
-          → {construction.endingCapacity.toLocaleString()}
-        </span>
-      </div>
-      <span className="text-[10px] text-on-surface-variant">
-        {construction.completedAt
-          ? new Date(construction.completedAt).toLocaleDateString()
-          : "—"}
-      </span>
-    </div>
-  );
-}
-
 const WEATHER_ICON: Record<string, MaterialIconName> = {
   sunny: "wb_sunny",
   cloudy: "cloud",
@@ -714,32 +681,48 @@ function MiniStat({
   icon,
   tone,
   hint,
+  className = "",
 }: {
   label: string;
   value: string;
   icon: MaterialIconName;
   tone?: "primary";
   hint?: string;
+  className?: string;
 }) {
   return (
-    <div className="bg-surface-container/70 rounded-lg p-3 border border-outline-variant/10">
-      <div className="flex items-center justify-between mb-1">
+    <div
+      className={`flex h-full flex-col justify-between gap-2 bg-surface-container/70 rounded-lg p-3 border border-outline-variant/10 ${className}`}
+    >
+      <div className="flex items-center justify-between gap-2">
         <span className="font-label text-[10px] font-black uppercase tracking-widest text-on-surface-variant">
           {label}
         </span>
         <AppIcon name={icon} className={(tone === "primary" ? "text-primary" : "text-on-surface-variant")} />
       </div>
-      <div className="font-headline text-lg font-black text-on-surface">
-        {value}
-      </div>
-      {hint && (
-        <div className="mt-0.5 font-mono text-[10px] tabular-nums text-on-surface-variant">
-          {hint}
+      <div>
+        <div className="font-headline text-xl font-black leading-none tabular-nums text-on-surface">
+          {value}
         </div>
-      )}
+        {hint && (
+          <div className="mt-0.5 font-mono text-[10px] tabular-nums text-on-surface-variant">
+            {hint}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+/** Icon per competition, so a cup tie does not look like a league fixture. */
+const COMPETITION_ICON: Record<string, MaterialIconName> = {
+  league: "emoji_events",
+  cup: "workspace_premium",
+  playoff: "military_tech",
+  tournament: "emoji_events",
+  friendly: "sports_handshake",
+  national_team: "flag",
+};
 
 function RecentMatchCard({
   match,
@@ -748,81 +731,177 @@ function RecentMatchCard({
 }: {
   match: RecentHomeMatch;
   locale: Locale;
-  labels: { attendance: string; fillRate: string; vs: string };
+  labels: {
+    attendance: string;
+    fillRate: string;
+    ticketRevenue: string;
+    competitions: Record<string, string>;
+  };
 }) {
   const date = new Date(match.scheduledAt);
   const dateText = date.toLocaleDateString(locale, {
     month: "short",
     day: "numeric",
   });
-  const fillPct =
-    match.fillRate != null ? `${Math.round(match.fillRate * 100)}%` : "—";
 
-  const resultColor =
+  const homeName = match.homeTeamName || "—";
+  const awayName = match.awayTeamName || match.opponentName || "—";
+  const fillPct =
+    match.fillRate != null ? Math.round(match.fillRate * 100) : null;
+
+  // Older payloads predate the competition field; treat them as league rows.
+  const competition = match.competition ?? { type: "league", name: null };
+  const competitionLabel =
+    labels.competitions[competition.type] ?? labels.competitions.league;
+
+  // The result still tints the hairline across the top edge — the score itself
+  // carries the outcome, so there is no badge repeating it.
+  const edge =
     match.result === "W"
-      ? "bg-primary/20 text-primary border-primary/40"
+      ? "via-primary/60"
       : match.result === "L"
-        ? "bg-error/15 text-error border-error/40"
+        ? "via-error/60"
         : match.result === "D"
-          ? "bg-signal-gold/15 text-amber-300 border-signal-gold/40"
-          : "bg-on-surface-variant/15 text-on-surface-variant border-outline-variant/30";
+          ? "via-signal-gold/60"
+          : "via-outline-variant/40";
+
+  // The winning side keeps full contrast; the losing side steps back.
+  const scoreTone = (own: number | null, other: number | null) =>
+    own == null || other == null
+      ? "text-on-surface-variant"
+      : own > other
+        ? "text-on-surface"
+        : own < other
+          ? "text-on-surface-variant/60"
+          : "text-on-surface";
+
+  // Cups and play-offs get the gold treatment so a knockout tie is not read
+  // as another league fixture at a glance.
+  const knockout =
+    competition.type === "cup" ||
+    competition.type === "playoff" ||
+    competition.type === "tournament";
 
   return (
     <Link
       href={`/${locale}/matches/${match.id}`}
-      className="group relative overflow-hidden rounded-xl border border-outline-variant/10 bg-surface-container/40 hover:bg-surface-container transition-colors p-4"
+      className="relative flex flex-col overflow-hidden rounded-2xl border border-outline-variant/10 bg-surface-container/40 p-4 transition-colors hover:border-primary/25 hover:bg-surface-container/70"
     >
-      <div className="flex items-center justify-between mb-2">
-        <span className="flex items-center gap-1.5 font-mono text-[10px] text-on-surface-variant">
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent ${edge} to-transparent`}
+      />
+
+      {/* Line 1 — when, and in which competition */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-on-surface-variant">
           <AppIcon
             name={WEATHER_ICON[(match.weather ?? "").toLowerCase()] ?? "cloud"}
-            className="text-[13px] opacity-70"
+            className="shrink-0 text-[13px] opacity-60"
           />
-          {dateText}
+          <span className="truncate">{dateText}</span>
         </span>
         <span
-          className={
-            "px-2 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wider " +
-            resultColor
-          }
+          className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold leading-none ${
+            knockout
+              ? "border-signal-gold/30 bg-signal-gold/10 text-amber-300"
+              : "border-outline-variant/15 bg-surface-container-high/50 text-on-surface-variant"
+          }`}
+          title={competition.name ?? competitionLabel}
         >
-          {match.result ?? "—"}
+          <AppIcon
+            name={COMPETITION_ICON[competition.type] ?? "emoji_events"}
+            className={`text-[12px] ${knockout ? "text-amber-300" : "text-primary/70"}`}
+          />
+          {competitionLabel}
         </span>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <div className="font-headline text-sm font-bold text-on-surface truncate">
-          {match.opponentName}
+
+      {/* Line 2 — the scoreline: crest + name, score, name + crest */}
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          <span
+            className="truncate font-headline text-[13px] font-bold leading-tight text-on-surface"
+            title={homeName}
+          >
+            {homeName}
+          </span>
+          <TeamCrest
+            name={homeName}
+            logo={match.homeTeamLogoUrl}
+            tone="home"
+            size={34}
+          />
         </div>
-        <div className="font-headline text-base font-black text-on-surface tabular-nums">
-          {match.homeScore ?? "-"} : {match.awayScore ?? "-"}
+
+        <div className="flex items-center gap-1.5 min-w-[68px] justify-center rounded-lg border border-outline-variant/10 bg-surface-container-highest/50 px-2.5 py-1 font-headline text-[22px] font-black leading-none tabular-nums">
+          <span className={scoreTone(match.homeScore, match.awayScore)}>
+            {match.homeScore ?? "–"}
+          </span>
+          <span className="text-[11px] font-bold text-on-surface-variant/40">
+            :
+          </span>
+          <span className={scoreTone(match.awayScore, match.homeScore)}>
+            {match.awayScore ?? "–"}
+          </span>
+        </div>
+
+        <div className="flex min-w-0 items-center gap-2">
+          <TeamCrest
+            name={awayName}
+            logo={match.awayTeamLogoUrl}
+            tone="away"
+            size={34}
+          />
+          <span
+            className="truncate font-headline text-[13px] font-bold leading-tight text-on-surface-variant"
+            title={awayName}
+          >
+            {awayName}
+          </span>
         </div>
       </div>
 
-      {/* Attendance mini-bar */}
-      <div className="mt-3 flex items-center gap-2">
-        <div className="flex-1 h-1.5 rounded-full bg-surface-container overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-primary to-amber-300"
-            style={{
-              width:
-                match.fillRate != null
-                  ? `${Math.round(match.fillRate * 100)}%`
-                  : "0%",
-            }}
-          />
-        </div>
-        <span className="font-mono text-[10px] text-on-surface-variant tabular-nums">
-          {fillPct}
-        </span>
-      </div>
-      <div className="mt-1 flex items-center justify-between text-[10px] text-on-surface-variant">
-        <span>
-          <AppIcon name="groups" className="text-[12px] align-middle mr-0.5" />
+      {/* Line 3 — how full it was, and what the gate took */}
+      <div className="mt-3 flex items-center gap-2 border-t border-outline-variant/10 pt-2.5">
+        <AppIcon
+          name="groups"
+          className="text-[14px] text-on-surface-variant/70"
+        />
+        <span
+          className="font-mono text-[12px] tabular-nums text-on-surface-variant"
+          title={labels.attendance}
+        >
           {match.attendance?.toLocaleString() ?? "—"}
         </span>
-        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-primary">
-          {labels.vs} →
+        <span
+          className="mx-0.5 h-3 w-px bg-outline-variant/25"
+          aria-hidden
+        />
+        <AppIcon
+          name="confirmation_number"
+          className="text-[14px] text-signal-gold/70"
+        />
+        <span
+          className="font-mono text-[12px] tabular-nums text-on-surface-variant"
+          title={labels.ticketRevenue}
+        >
+          {match.ticketRevenue?.toLocaleString() ?? "—"}
         </span>
+        <div className="ml-3 flex flex-1 items-center gap-2">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-container-high">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-primary to-amber-300"
+              style={{ width: `${fillPct ?? 0}%` }}
+            />
+          </div>
+          <span
+            className="shrink-0 text-right font-mono text-[12px] font-black tabular-nums text-primary"
+            title={labels.fillRate}
+          >
+            {fillPct != null ? `${fillPct}%` : "—"}
+          </span>
+        </div>
       </div>
     </Link>
   );

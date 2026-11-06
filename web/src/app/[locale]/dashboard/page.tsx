@@ -16,6 +16,27 @@ import {
 } from "@/lib/fan-constants";
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
 import { TeamCrest } from "@/components/match/TeamCrest";
+import { NotificationRow } from "@/components/notifications/NotificationRow";
+import { FormChipStrip } from "@/components/match/FormChipStrip";
+
+/**
+ * The dashboard panel is a summary, not a feed: it shows the freshest few and
+ * hands the rest to `/notifications`. Showing everything here was what made
+ * the panel a 20-row wall of 16-day-old scorelines.
+ */
+const DASHBOARD_NOTIFICATION_LIMIT = 5;
+
+/** Module scope (not a component closure) so the render pass stays pure. */
+function formatRelativeTime(timestamp: number): string {
+  const diff = Date.now() - timestamp;
+  const days = Math.floor(diff / 86_400_000);
+  if (days > 0) return `${days}d ago`;
+  const hours = Math.floor(diff / 3_600_000);
+  if (hours > 0) return `${hours}h ago`;
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes > 0) return `${minutes}m ago`;
+  return "Just now";
+}
 
 // Mock announcements for System Announcements panel
 const MOCK_ANNOUNCEMENTS = [
@@ -44,6 +65,7 @@ const MOCK_ANNOUNCEMENTS = [
 
 function DashboardPageContent() {
   const t = useTranslations();
+  const tn = useTranslations("notification");
   const params = useParams();
   const searchParams = useSearchParams();
   const { user, team, isLoading: authLoading } = useAuth();
@@ -69,8 +91,8 @@ function DashboardPageContent() {
   const [viewedTeamFailed, setViewedTeamFailed] = useState(false);
   const [standings, setStandings] = useState<Standing[]>([]);
   const [upcomingMatch, setUpcomingMatch] = useState<Match | null>(null);
-  const [recentMatches, setRecentMatches] = useState<Match[]>([]);
   const [teamNotifications, setTeamNotifications] = useState<Notification[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [fanData, setFanData] = useState<Fan | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -108,6 +130,28 @@ function DashboardPageContent() {
   // Use viewedTeam when viewing another team, otherwise use team from auth
   const currentTeam = myTeam ? team : viewedTeam;
 
+  // Inbox state lives here so the panel header can show "N 条未读" and offer
+  // one-click read; rows report back through `onRead`.
+  const markAllNotificationsRead = () => {
+    if (unreadNotifications === 0) return;
+    const now = Date.now();
+    setTeamNotifications((prev) =>
+      prev.map((n) => (n.readAt ? n : { ...n, readAt: now })),
+    );
+    setUnreadNotifications(0);
+    window.dispatchEvent(new CustomEvent("goalxi:notification-read"));
+    void api.notifications.markAllRead().catch(() => undefined);
+  };
+
+  const handleNotificationRead = (id: string) => {
+    setTeamNotifications((prev) =>
+      prev.map((n) =>
+        n.id === id && !n.readAt ? { ...n, readAt: Date.now() } : n,
+      ),
+    );
+    setUnreadNotifications((prev) => Math.max(0, prev - 1));
+  };
+
   // Fetch dashboard data - depends on viewedTeam to re-run when team data is loaded
   useEffect(() => {
     if (!currentTeam?.leagueId) return;
@@ -117,11 +161,10 @@ function DashboardPageContent() {
     Promise.all([
       api.leagues.getStandings(currentTeam.leagueId),
       api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.SCHEDULED }),
-      api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.COMPLETED, season: 1 }),
       api.notifications.getNotifications(1, 50).catch(() => ({ items: [] })),
       api.fans.getByTeam(currentTeam.id).catch(() => null),
     ])
-      .then(([standingsData, upcomingData, recentData, notificationsData, fan]) => {
+      .then(([standingsData, upcomingData, notificationsData, fan]) => {
         setStandings(standingsData);
         // Sort by `scheduledAt` to find the actual next match. The
         // old `round ?? week*2` sort put every cup match (which
@@ -138,13 +181,12 @@ function DashboardPageContent() {
         );
         const upcoming = sortedUpcoming[0] || null;
         setUpcomingMatch(upcoming);
-        // Get last 5 completed matches for form
-        const recent = (recentData?.data || [])
-          .sort((a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime())
-          .slice(0, 5);
-        setRecentMatches(recent);
         // Set team notifications (personal notifications)
         setTeamNotifications(notificationsData?.items || []);
+        setUnreadNotifications(
+          (notificationsData as unknown as { meta?: { unreadCount?: number } })
+            ?.meta?.unreadCount ?? 0,
+        );
         // Fan record (raw — the card displays the exact count, no cap)
         setFanData(fan);
       })
@@ -154,20 +196,15 @@ function DashboardPageContent() {
 
   const userStanding = standings.find((s) => s.teamId === currentTeam?.id);
 
-  const getFormResults = () => {
-    return recentMatches.map((match) => {
-      const isHome = match.homeTeamId === currentTeam?.id;
-      const userScore = isHome ? match.homeScore : match.awayScore;
-      const opponentScore = isHome ? match.awayScore : match.homeScore;
+  const locale = (params?.locale as string) ?? "en";
 
-      if (userScore === null || opponentScore === null) return { result: "-", type: "pending" as const };
-      if (userScore > opponentScore) return { result: "W", type: "win" as const };
-      if (userScore < opponentScore) return { result: "L", type: "loss" as const };
-      return { result: "D", type: "draw" as const };
-    });
-  };
-
-  const formResults = getFormResults();
+  // Cup ties are the exception, not the rule — default to league when the list
+  // endpoint omits `type`.
+  const nextCompetition = upcomingMatch?.type ?? "league";
+  const nextIsCup = nextCompetition !== "league";
+  const nextIsHome = Boolean(
+    upcomingMatch && currentTeam && upcomingMatch.homeTeamId === currentTeam.id,
+  );
 
   // A skeleton is only honest while a fetch is genuinely in flight. The
   // dashboard effect bails out early when the team has no league, which
@@ -190,51 +227,22 @@ function DashboardPageContent() {
       : upcomingMatch.homeTeam?.logo
     : null;
 
-  const formatDate = (dateStr: string) => {
+  /**
+   * Kickoff as the manager expects to read it: local date + weekday + time.
+   * The previous hard-coded `en-US` formatter printed "Sat 02:00 PM" inside a
+   * Chinese UI, and dropped the date entirely.
+   */
+  const formatKickoff = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString("en-US", {
-      weekday: "short",
+    const day = date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+    const weekday = date.toLocaleDateString(locale, { weekday: "short" });
+    const time = date.toLocaleTimeString(locale, {
       hour: "2-digit",
       minute: "2-digit",
     });
-  };
-
-  const formatRelativeTime = (timestamp: number) => {
-    const now = Date.now();
-    const diff = now - timestamp;
-    const seconds = Math.floor(diff / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-    if (days > 0) return `${days}d ago`;
-    if (hours > 0) return `${hours}h ago`;
-    if (minutes > 0) return `${minutes}m ago`;
-    return 'Just now';
-  };
-
-  const formatAmount = (amount: number) => {
-    if (amount >= 1000000) return `${(amount / 1000000).toFixed(1)}M`;
-    if (amount >= 1000) return `${(amount / 1000).toFixed(0)}K`;
-    return amount.toString();
-  };
-
-  const getNotificationMessage = (notification: Notification) => {
-    const { type, data } = notification;
-    switch (type) {
-      case 'MATCH_RESULT_WIN': return `Victory! ${data.homeTeamName} ${data.homeScore} - ${data.awayScore} ${data.awayTeamName}`;
-      case 'MATCH_RESULT_LOSS': return `Defeat. ${data.homeTeamName} ${data.homeScore} - ${data.awayScore} ${data.awayTeamName}`;
-      case 'MATCH_RESULT_DRAW': return `Draw. ${data.homeTeamName} ${data.homeScore} - ${data.awayScore} ${data.awayTeamName}`;
-      case 'PLAYER_PURCHASED': return `Purchased ${data.playerName} for ${formatAmount(data.amount)}`;
-      case 'PLAYER_SOLD': return `Sold ${data.playerName} for ${formatAmount(data.amount)}`;
-      case 'AUCTION_OUTBID': return `Outbid on ${data.playerName}`;
-      case 'AUCTION_WON': return `Won auction for ${data.playerName}!`;
-      case 'AUCTION_LOST': return `Lost auction for ${data.playerName}`;
-      case 'PLAYER_INJURED': return `${data.playerName} is injured`;
-      case 'PLAYER_RECOVERED': return `${data.playerName} has recovered`;
-      case 'PLAYER_SKILL_IMPROVED': return `${data.playerName}'s ${data.skillType} improved`;
-      case 'PLAYER_SKILL_DECREASED': return `${data.playerName}'s ${data.skillType} dropped`;
-      default: return data.message || type;
-    }
+    // `toLocaleString` drops the space between 日 and 周六 in zh; compose the
+    // three parts so both locales read cleanly.
+    return `${day} ${weekday} ${time}`;
   };
 
   if (showSkeleton) {
@@ -272,76 +280,123 @@ function DashboardPageContent() {
           {/* Hero Grid: Next Match + Squad Status + Fan & Mood */}
           <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
             {/* Next Match Card */}
-            <div className="xl:col-span-2 glass-panel rounded-2xl overflow-hidden p-8 relative">
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent" />
-              <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
-                {/* Left info */}
-                <div className="flex-1 space-y-4 text-center md:text-left">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                    <span className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-primary">
-                      {t("dashboard.matchday")} {upcomingMatch?.round || "--"}
+            <div className="xl:col-span-2 glass-panel rounded-2xl overflow-hidden relative">
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/8 via-transparent to-transparent" />
+              <div className="relative z-10 p-6 sm:p-8 flex h-full flex-col justify-between gap-6">
+                {/* Competition · round · kickoff */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-label text-[10px] font-black uppercase tracking-[0.16em] ${
+                      nextIsCup
+                        ? "border-tertiary/25 bg-tertiary/10 text-tertiary"
+                        : "border-white/10 bg-white/[0.04] text-on-surface-variant"
+                    }`}
+                  >
+                    <AppIcon
+                      name={nextIsCup ? "emoji_events" : "workspace_premium"}
+                      className="text-[11px]"
+                    />
+                    {nextIsCup
+                      ? t("dashboard.competitionCup")
+                      : t("dashboard.competitionLeague")}
+                  </span>
+                  {/* Cup ties carry `round = 0..N-1`, which reads as a bogus
+                      matchday number — the competition chip already says it
+                      all, so only league fixtures get a round badge. */}
+                  {!nextIsCup && upcomingMatch?.round ? (
+                    <span className="inline-flex items-center rounded-full border border-white/5 bg-surface-container-low/70 px-2.5 py-1 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
+                      {t("dashboard.round", { round: upcomingMatch.round })}
                     </span>
+                  ) : null}
+                  <span className="ml-auto font-label text-[11px] tracking-wide text-on-surface-variant">
+                    {upcomingMatch ? formatKickoff(upcomingMatch.scheduledAt) : "-- : --"}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col md:flex-row md:items-center justify-between gap-7">
+                  {/* Opponent */}
+                  <div className="min-w-0 text-center md:text-left">
+                    <p className="font-label text-[9px] font-black uppercase tracking-[0.22em] text-primary mb-2">
+                      {t("dashboard.nextMatch")}
+                    </p>
+                    <h2 className="font-headline text-3xl sm:text-4xl font-black tracking-tight leading-[1.08] text-on-surface line-clamp-2">
+                      {upcomingMatch
+                        ? getOpponentName(upcomingMatch).toUpperCase()
+                        : "NO MATCHES"}
+                    </h2>
+                    <p className="mt-2 flex items-center justify-center md:justify-start gap-1.5 text-xs text-on-surface-variant">
+                      <AppIcon name="stadium" className="text-[13px] text-on-surface-variant/70" />
+                      {upcomingMatch?.venue || "TBD"}
+                    </p>
                   </div>
-                  <h2 className="font-headline text-5xl font-black tracking-tighter text-on-surface">
-                    {upcomingMatch ? getOpponentName(upcomingMatch).toUpperCase() : "NO MATCHES"}
-                  </h2>
-                  <p className="font-body text-sm text-on-surface-variant max-w-sm leading-relaxed">
-                    {upcomingMatch
-                      ? `${t("dashboard.venue")}: ${upcomingMatch.venue || "TBD"}`
-                      : "No upcoming matches scheduled"}
-                  </p>
-                  <div className="flex flex-wrap gap-6 pt-2 justify-center md:justify-start">
-                    <div className="flex flex-col">
-                      <span className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black mb-1">
-                        {t("dashboard.kickoff")}
-                      </span>
-                      <span className="font-headline font-bold text-on-surface">
-                        {upcomingMatch ? formatDate(upcomingMatch.scheduledAt) : "-- : --"}
+
+                  {/* VS block — the crest labels follow the real fixture side,
+                      not a hard-coded "home" for our own club. */}
+                  <div className="flex items-center gap-5 rounded-2xl bg-surface-container-low/80 border border-white/5 px-6 py-5 backdrop-blur-md">
+                    <div className="text-center space-y-2">
+                      <TeamCrest
+                        name={currentTeam?.name ?? ""}
+                        logo={currentTeam?.logoUrl}
+                        tone={nextIsHome ? "home" : "away"}
+                        shape="round"
+                        size={64}
+                        className="mx-auto"
+                      />
+                      <span
+                        className={`font-label text-[10px] font-black uppercase tracking-widest ${
+                          nextIsHome ? "text-primary" : "text-secondary"
+                        }`}
+                      >
+                        {nextIsHome ? t("dashboard.home") : t("dashboard.away")}
                       </span>
                     </div>
-                    <div className="w-px h-8 bg-white/10" />
-                    <div className="flex flex-col">
-                      <span className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black mb-1">
-                        {t("dashboard.venue")}
-                      </span>
-                      <span className="font-headline font-bold text-on-surface">
-                        {upcomingMatch?.venue || "TBD"}
+                    <div className="font-headline font-black text-xl text-on-surface-variant/30">
+                      VS
+                    </div>
+                    <div className="text-center space-y-2">
+                      <TeamCrest
+                        name={upcomingMatch ? getOpponentName(upcomingMatch) : ""}
+                        logo={upcomingOpponentLogo}
+                        tone={nextIsHome ? "away" : "home"}
+                        shape="round"
+                        size={64}
+                        className="mx-auto"
+                      />
+                      <span
+                        className={`font-label text-[10px] font-black uppercase tracking-widest ${
+                          nextIsHome ? "text-secondary" : "text-primary"
+                        }`}
+                      >
+                        {nextIsHome ? t("dashboard.away") : t("dashboard.home")}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* VS Block */}
-                <div className="flex items-center gap-6 px-8 py-6 rounded-2xl bg-surface-container-low/80 backdrop-blur-md border border-white/5">
-                  <div className="text-center space-y-2">
-                    <TeamCrest
-                      name={currentTeam?.name ?? ''}
-                      logo={currentTeam?.logoUrl}
-                      tone="home"
-                      shape="round"
-                      size={72}
-                      className="mx-auto"
-                    />
-                    <span className="font-label text-[10px] font-black text-primary uppercase tracking-widest">
-                      {t("dashboard.home")}
+                {/* Readiness + way in. Locks in real data (`tacticsLocked`)
+                    instead of leaving the card bottom empty. */}
+                {upcomingMatch ? (
+                  <div className="flex items-center justify-between gap-4 border-t border-white/5 pt-4">
+                    <span className="inline-flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
+                      <AppIcon
+                        name={upcomingMatch.tacticsLocked ? "lock" : "strategy"}
+                        className={`text-[13px] ${
+                          upcomingMatch.tacticsLocked ? "text-tertiary" : "text-primary"
+                        }`}
+                      />
+                      {upcomingMatch.tacticsLocked
+                        ? t("dashboard.tacticsLocked")
+                        : t("dashboard.tacticsPending")}
                     </span>
+                    <Link
+                      href={`/${locale}/matches/${upcomingMatch.id}`}
+                      className="inline-flex items-center gap-1 font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary transition hover:text-primary/80"
+                    >
+                      {t("dashboard.openMatch")}
+                      <AppIcon name="chevron_right" className="text-[12px]" />
+                    </Link>
                   </div>
-                  <div className="font-headline font-black text-2xl text-on-surface-variant/30">VS</div>
-                  <div className="text-center space-y-2">
-                    <TeamCrest
-                      name={upcomingMatch ? getOpponentName(upcomingMatch) : ''}
-                      logo={upcomingOpponentLogo}
-                      tone="away"
-                      shape="round"
-                      size={72}
-                      className="mx-auto"
-                    />
-                    <span className="font-label text-[10px] font-black text-secondary uppercase tracking-widest">
-                      {t("dashboard.away")}
-                    </span>
-                  </div>
-                </div>
+                ) : null}
               </div>
             </div>
 
@@ -352,9 +407,6 @@ function DashboardPageContent() {
                   <h3 className="font-headline font-black text-xs uppercase tracking-[0.2em] text-primary">
                     {t("dashboard.squadStatus")}
                   </h3>
-                  <span className="font-label text-[9px] font-black text-on-surface-variant uppercase tracking-widest">
-                    {currentTeam?.name || "Loading..."}
-                  </span>
                 </div>
                 <div className="flex items-center gap-4 mb-6">
                   <span className="font-headline text-6xl font-black text-on-surface tracking-tighter">
@@ -392,42 +444,50 @@ function DashboardPageContent() {
                 </div>
               </div>
 
-              {/* Recent Form */}
+              {/* Recent Form — taken from the league table row, so this card and
+                  the standings page always agree. */}
               <div className="space-y-3">
                 <p className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black">
                   {t("dashboard.recentForm")}
                 </p>
-                <div className="flex gap-2">
-                  {formResults.length > 0 ? (
-                    formResults.map((r, i) => (
-                      <div
-                        key={i}
-                        className={`w-9 h-9 rounded-lg flex items-center justify-center font-headline font-black text-xs border ${
-                          r.type === "win"
-                            ? "bg-primary text-on-primary border-primary shadow-[0_0_12px_rgba(0,228,121,0.3)]"
-                            : r.type === "draw"
-                            ? "bg-white/5 text-on-surface-variant border-white/10"
-                            : r.type === "loss"
-                            ? "bg-error/10 text-error border-error/20"
-                            : "bg-white/5 text-on-surface-variant border-white/10"
-                        }`}
-                      >
-                        {r.result}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-on-surface-variant text-sm">No recent matches</div>
-                  )}
-                </div>
+                {userStanding?.recentMatches?.length ? (
+                  <FormChipStrip
+                    results={userStanding.recentMatches.map((m) => m.result)}
+                    highlightLatest={false}
+                    variant="glyph"
+                    size="md"
+                    links={userStanding.recentMatches.map((m) =>
+                      m.matchId
+                        ? {
+                            href: `/${locale}/matches/${m.matchId}`,
+                            fixture: m.isHome
+                              ? `${currentTeam?.name ?? ""} ${m.homeScore} - ${m.awayScore} ${m.opponentName}`
+                              : `${m.opponentName} ${m.homeScore} - ${m.awayScore} ${currentTeam?.name ?? ""}`,
+                            date: new Date(m.scheduledAt).toLocaleDateString(
+                              locale,
+                              { month: "short", day: "numeric" },
+                            ),
+                          }
+                        : null,
+                    )}
+                  />
+                ) : (
+                  <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant/60">
+                    {t("dashboard.noRecentMatches")}
+                  </span>
+                )}
                 <div className="pt-3 border-t border-white/5 flex justify-between items-center">
                   <span className="font-label text-[10px] text-on-surface-variant font-bold uppercase">
                     {upcomingMatch
-                      ? `Next: ${getOpponentName(upcomingMatch)}`
-                      : "No upcoming matches"}
+                      ? `${t("dashboard.next")}: ${getOpponentName(upcomingMatch)}`
+                      : t("dashboard.noUpcomingMatches")}
                   </span>
-                  <a href="#" className="font-label text-[10px] font-black text-primary uppercase tracking-widest hover:underline">
-                    Full Table →
-                  </a>
+                  <Link
+                    href={`/${locale}/league`}
+                    className="font-label text-[10px] font-black text-primary uppercase tracking-widest hover:underline"
+                  >
+                    {t("dashboard.fullTable")} →
+                  </Link>
                 </div>
               </div>
             </div>
@@ -442,16 +502,30 @@ function DashboardPageContent() {
           {/* Second Grid */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Team News - Action Required */}
-            <div className="space-y-4">
+            <div className="space-y-4" id="team-news">
               <div className="flex items-center justify-between px-2">
                 <h3 className="font-headline font-black text-xs uppercase tracking-[0.2em] text-primary flex items-center gap-2">
                   <AppIcon name="assignment_late" className="text-lg" />
-                  {isViewingMyTeam ? "Team News" : `${currentTeam?.name || "Team"} News`}
+                  {isViewingMyTeam ? tn("teamNews") : `${currentTeam?.name || "Team"} News`}
                 </h3>
                 {isViewingMyTeam && (
-                  <span className="font-label text-[10px] font-black text-on-surface-variant uppercase tracking-widest">
-                    {teamNotifications.length} Updates
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-label text-[10px] font-black text-on-surface-variant uppercase tracking-widest">
+                      {unreadNotifications > 0
+                        ? tn("unreadCount", { count: unreadNotifications })
+                        : tn("updatesCount", { count: teamNotifications.length })}
+                    </span>
+                    {unreadNotifications > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllNotificationsRead}
+                        className="flex items-center gap-1 font-label text-[10px] font-black uppercase tracking-widest text-primary/80 transition hover:text-primary"
+                      >
+                        <AppIcon name="done_all" className="text-sm" />
+                        {tn("markAllRead")}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <div className="bg-surface-container-low/75 backdrop-blur-xl border border-white/5 rounded-2xl overflow-hidden shadow-glass divide-y divide-white/5">
@@ -459,7 +533,7 @@ function DashboardPageContent() {
                   <div className="p-8 text-center">
                     <AppIcon name="visibility" className="text-4xl text-on-surface-variant/30 mb-2 block" />
                     <p className="font-body text-sm text-on-surface-variant">
-                      You are viewing {currentTeam?.name || "this team"}'s dashboard
+                      You are viewing {currentTeam?.name || "this team"}&apos;s dashboard
                     </p>
                   </div>
                 ) : teamNotifications.length === 0 ? (
@@ -470,52 +544,25 @@ function DashboardPageContent() {
                     </p>
                   </div>
                 ) : (
-                  teamNotifications.map((notification) => {
-                    const getNotificationIcon = (type: string): { icon: MaterialIconName; bg: string; border: string; text: string } => {
-                      switch (type) {
-                        case 'MATCH_RESULT_WIN': return { icon: 'emoji_events', bg: 'bg-tertiary/10', border: 'border-tertiary/20', text: 'text-tertiary' };
-                        case 'MATCH_RESULT_LOSS': return { icon: 'sentiment_dissatisfied', bg: 'bg-error/10', border: 'border-error/20', text: 'text-error' };
-                        case 'MATCH_RESULT_DRAW': return { icon: 'remove', bg: 'bg-white/10', border: 'border-white/20', text: 'text-on-surface-variant' };
-                        case 'PLAYER_SKILL_IMPROVED': return { icon: 'trending_up', bg: 'bg-primary/10', border: 'border-primary/20', text: 'text-primary' };
-                        case 'PLAYER_SKILL_DECREASED': return { icon: 'trending_down', bg: 'bg-error/10', border: 'border-error/20', text: 'text-error' };
-                        case 'PLAYER_INJURED': return { icon: 'medical_services', bg: 'bg-error/10', border: 'border-error/20', text: 'text-error' };
-                        case 'PLAYER_RECOVERED': return { icon: 'healing', bg: 'bg-primary/10', border: 'border-primary/20', text: 'text-primary' };
-                        case 'PLAYER_PURCHASED': return { icon: 'person_add', bg: 'bg-primary/10', border: 'border-primary/20', text: 'text-primary' };
-                        case 'PLAYER_SOLD': return { icon: 'person_remove', bg: 'bg-white/10', border: 'border-white/20', text: 'text-on-surface-variant' };
-                        case 'AUCTION_OUTBID': return { icon: 'gavel', bg: 'bg-tertiary/10', border: 'border-tertiary/20', text: 'text-tertiary' };
-                        case 'AUCTION_WON': return { icon: 'workspace_premium', bg: 'bg-tertiary/10', border: 'border-tertiary/20', text: 'text-tertiary' };
-                        case 'AUCTION_LOST': return { icon: 'cancel', bg: 'bg-white/10', border: 'border-white/20', text: 'text-on-surface-variant' };
-                        default: return { icon: 'notifications', bg: 'bg-white/10', border: 'border-white/20', text: 'text-on-surface-variant' };
-                      }
-                    };
-                    const iconStyle = getNotificationIcon(notification.type);
-                    const hasPlayerLink = notification.data?.playerId;
-                    const content = (
-                      <div className="p-5 flex items-center gap-4 hover:bg-primary/5 transition-colors cursor-pointer group">
-                        <div className={`w-10 h-10 rounded-xl ${iconStyle.bg} border ${iconStyle.border} flex items-center justify-center ${iconStyle.text} shrink-0`}>
-                          <AppIcon name={iconStyle.icon} className="text-sm" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-1">
-                            {getNotificationMessage(notification)}
-                          </h4>
-                          <p className="text-xs text-on-surface-variant">
-                            {formatRelativeTime(notification.createdAt)}
-                          </p>
-                        </div>
-                        <AppIcon name="chevron_right" className="text-on-surface-variant group-hover:text-primary" />
-                      </div>
-                    );
-                    return hasPlayerLink ? (
-                      <Link key={notification.id} href={`/players/${notification.data.playerId}`}>
-                        {content}
-                      </Link>
-                    ) : (
-                      <div key={notification.id}>{content}</div>
-                    );
-                  })
+                  teamNotifications.slice(0, DASHBOARD_NOTIFICATION_LIMIT).map((notification) => (
+                    <NotificationRow
+                      key={notification.id}
+                      notification={notification}
+                      onRead={handleNotificationRead}
+                    />
+                  ))
                 )}
               </div>
+              {isViewingMyTeam &&
+                teamNotifications.length > DASHBOARD_NOTIFICATION_LIMIT && (
+                  <Link
+                    href={`/${(params?.locale as string) ?? "en"}/notifications`}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/5 bg-surface-container-low/50 px-4 py-2.5 font-label text-[11px] font-black uppercase tracking-widest text-on-surface-variant transition hover:border-primary/30 hover:text-primary"
+                  >
+                    {tn("viewAll")}
+                    <AppIcon name="arrow_forward" className="text-sm" />
+                  </Link>
+                )}
             </div>
 
             {/* System Announcements */}
@@ -576,7 +623,6 @@ function FanMoodCard({
   const t = useTranslations();
   const totalFans = fan?.totalFans ?? 0;
   const emotion = fan?.fanEmotion ?? 0;
-  const recentForm = fan?.recentForm ?? '';
   const tier = getFanEmotionTier(emotion);
   const tierName = FAN_EMOTION_TIER_NAMES[tier][locale === 'zh' ? 'zh' : 'en'];
   const tierIcon = FAN_EMOTION_TIER_ICON[tier] as MaterialIconName;
@@ -620,59 +666,31 @@ function FanMoodCard({
               {tierName}
             </span>
           </div>
-          <p className="font-body text-xs text-on-surface-variant">
-            {t('dashboard.moodDesc', { tier: tierName })}
-          </p>
-          {/* 10-dot thermometer: cold (left) → blazing (right). Each
-              filled dot is a tier passed; the current tier is the
-              accent colour, future tiers are dim. */}
-          <div
-            className="flex items-center gap-1"
-            aria-label={`Fan mood tier ${tier} of 10`}
-          >
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
-              <div
-                key={i}
-                className={`h-1.5 flex-1 rounded-full transition-colors ${
-                  i <= tier ? accent.dot : 'bg-white/10'
-                }`}
-                style={i > tier ? { opacity: 0.35 } : undefined}
-              />
-            ))}
-          </div>
         </div>
       </div>
 
-      {/* Recent form chip row — mirrors Squad Status visual */}
-      <div className="space-y-3 mt-5">
-        <p className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black">
-          {t('dashboard.recentForm')}
-        </p>
-        <div className="flex gap-2">
-          {recentForm.length > 0 ? (
-            recentForm.split('').map((r, i) => {
-              const upper = r.toUpperCase();
-              const isWin = upper === 'W';
-              const isLoss = upper === 'L';
-              return (
-                <div
-                  key={i}
-                  className={`w-9 h-9 rounded-lg flex items-center justify-center font-headline font-black text-xs border ${
-                    isWin
-                      ? 'bg-primary text-on-primary border-primary shadow-[0_0_12px_rgba(0,228,121,0.3)]'
-                      : isLoss
-                      ? 'bg-error/10 text-error border-error/20'
-                      : 'bg-white/5 text-on-surface-variant border-white/10'
-                  }`}
-                >
-                  {upper}
-                </div>
-              );
-            })
-          ) : (
-            <div className="text-on-surface-variant text-sm">—</div>
-          )}
+      {/* 10-dot thermometer: cold (left) → blazing (right). Each filled dot is
+          a tier passed; the current tier uses the accent colour, future tiers
+          are dim. Pinned to the bottom now that the form row lives in Squad
+          Status. */}
+      <div className="space-y-2">
+        <div
+          className="flex items-center gap-1"
+          aria-label={`Fan mood tier ${tier} of 10`}
+        >
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+            <div
+              key={i}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                i <= tier ? accent.dot : 'bg-white/10'
+              }`}
+              style={i > tier ? { opacity: 0.35 } : undefined}
+            />
+          ))}
         </div>
+        <p className="font-label text-[9px] uppercase tracking-[0.2em] text-on-surface-variant/60">
+          {t('dashboard.fanMoodScale')}
+        </p>
       </div>
     </div>
   );

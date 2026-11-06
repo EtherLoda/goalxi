@@ -98,6 +98,29 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
     useGameStore();
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [leagueName, setLeagueName] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // The bell used to carry a permanently-on dot: a hardcoded <span> that
+  // implied unread mail no matter what the inbox held. Read the real count
+  // instead (0 → no dot at all), and refresh it whenever a row is opened or
+  // "全部已读" is pressed anywhere in the app.
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      api.notifications
+        .getUnreadCount()
+        .then(({ count }) => {
+          if (!cancelled) setUnreadCount(count);
+        })
+        .catch(() => null);
+    };
+    refresh();
+    window.addEventListener("goalxi:notification-read", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("goalxi:notification-read", refresh);
+    };
+  }, []);
 
   const isViewingMyTeam = viewTeamId === null || viewTeamId === teamId;
 
@@ -237,14 +260,20 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
           <AppIcon name="storefront" />
         </Link>
 
-        {/* Messages icon */}
-        <button
+        {/* Messages icon — links to the dashboard's Team News panel, which is
+            the only surface that renders the inbox today. The dot mirrors the
+            real unread count; a dead button with a hardcoded dot told players
+            they had mail that did not exist. */}
+        <Link
+          href={`/${locale}/dashboard#team-news`}
           aria-label="Messages"
           className="relative w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"
         >
           <AppIcon name="mail" />
-          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary" />
-        </button>
+          {unreadCount > 0 && (
+            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary" />
+          )}
+        </Link>
 
         {/* Settings menu — opens a popover with Team / User / Site entries.
             Direct deep-link is still available via /:locale/settings/<slug>. */}

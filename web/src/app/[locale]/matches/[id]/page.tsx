@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { MATCH_STATUS } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useMatchPage } from '@/hooks/useMatchPage';
 import { MatchLiveView } from '@/components/match/MatchLiveView';
 import { TacticalMatchDetail } from '@/components/match/TacticalMatchDetail';
@@ -16,6 +17,7 @@ function MatchPageContent() {
   const locale = (params.locale as string) || 'en';
   const matchId = params.id as string;
   const tBento = useTranslations('matches.bento.report');
+  const { team: myTeam } = useAuth();
 
   const [now, setNow] = useState(() => Date.now());
 
@@ -113,7 +115,16 @@ function MatchPageContent() {
   // report down the page and repeated what the reader could already see.
   // The back link lives on the hero chip, so navigation is unchanged.
   const showCupBracket = match.type === 'cup' && Boolean(match.cupId);
+  // Only the two clubs on the pitch may set tactics. Checking the status
+  // alone put a 「布阵」 CTA on every scheduled fixture in the league — it
+  // opened the editor for a squad the viewer doesn't manage (the API
+  // rejected the submit, so it was a dead end, not a leak).
+  const isMyMatch = Boolean(
+    myTeam?.id &&
+      (match.homeTeamId === myTeam.id || match.awayTeamId === myTeam.id),
+  );
   const showTacticsEntry =
+    isMyMatch &&
     match.status !== MATCH_STATUS.IN_PROGRESS &&
     match.status !== MATCH_STATUS.COMPLETED &&
     match.status !== MATCH_STATUS.CANCELLED;

@@ -21,6 +21,11 @@ interface MatchdayHeroProps {
   now: number;
   /** Optional current minute when the hero is showing a live match. */
   currentMinute?: number;
+  /**
+   * Whether the viewer may set tactics from this card. False while browsing
+   * another club in view mode — the fixture stays visible, the entry doesn't.
+   */
+  showTactics?: boolean;
 }
 
 /**
@@ -41,6 +46,7 @@ export function MatchdayHero({
   locale,
   now,
   currentMinute,
+  showTactics = true,
 }: MatchdayHeroProps) {
   const t = useTranslations('matches.hero');
   const tCommon = useTranslations('common');
@@ -250,7 +256,7 @@ export function MatchdayHero({
                   {t('viewReport')}
                   <AppIcon name="arrow_forward" className="text-base" />
                 </Link>
-              ) : (
+              ) : showTactics ? (
                 <TacticsEntryButton
                   matchId={pick.id}
                   matchStatus={pick.status}
@@ -259,6 +265,16 @@ export function MatchdayHero({
                   locale={locale}
                   now={now}
                 />
+              ) : (
+                /* View mode — the fixture is someone else's, so the tactics
+                   CTA is replaced by a plain "open match" link. */
+                <Link
+                  href={detailHref}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 text-on-surface rounded-lg text-sm font-bold uppercase tracking-wider hover:bg-white/10 transition-colors"
+                >
+                  {t('viewMatch')}
+                  <AppIcon name="arrow_forward" className="text-base" />
+                </Link>
               )}
             </div>
           </div>

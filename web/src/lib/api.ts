@@ -217,6 +217,10 @@ interface StadiumSummary {
   estMatchdayRevenue: number;
   /** 满座时的每场收入上限 */
   maxMatchdayRevenue: number;
+  /** 每周球场维护费 = 座位数 × 每座维护单价 */
+  weeklyMaintenance: number;
+  /** 每座每周的维护单价 */
+  maintenancePerSeat: number;
   seatAdjustCost: number;
   seatDemolishRefund: number;
   /** 球场等级(1-5)。不产生收入,只决定容量上限 */
@@ -233,13 +237,25 @@ interface StadiumSummary {
 interface RecentHomeMatch {
   id: string;
   scheduledAt: string;
+  /** Both sides: the card draws `home 1 : 3 away`, not just the visitor. */
+  homeTeamId: string;
+  homeTeamName: string;
+  homeTeamLogoUrl: string | null;
+  awayTeamId: string;
+  awayTeamName: string;
+  awayTeamLogoUrl: string | null;
+  /** @deprecated Same as `awayTeamName`; kept for the older payload shape. */
   opponentName: string;
   homeScore: number | null;
   awayScore: number | null;
   attendance: number | null;
+  /** Gate receipts for that fixture; null when the match predates ticket settlement. */
+  ticketRevenue: number | null;
   capacity: number;
   fillRate: number | null;
   result: "W" | "D" | "L" | null;
+  /** Competition the fixture belongs to: `type` is the MatchType value. */
+  competition: { type: string; name: string | null };
   /** Weather the match was played in. */
   weather: string | null;
 }
@@ -2128,9 +2144,8 @@ export const api = {
       });
     },
     markAllRead: async (): Promise<{ markedCount: number }> => {
-      return request<{ markedCount: number }>("/notifications/read", {
+      return request<{ markedCount: number }>("/notifications/read-all", {
         method: "POST",
-        body: JSON.stringify({}),
       });
     },
     deleteRead: async (): Promise<{ deletedCount: number }> => {
@@ -2325,6 +2340,8 @@ interface Notification {
   messageKey: string;
   data: Record<string, any>;
   createdAt: number;
+  /** Set the first time the manager opens the row; absent/0 = unread. */
+  readAt?: number | null;
   expiresAt?: number;
 }
 

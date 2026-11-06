@@ -14,6 +14,12 @@ interface FixtureTicketProps {
   locale: string;
   /** Live `now` so the embedded TacticsEntryButton can re-render its lock countdown. */
   now: number;
+  /**
+   * Whether the viewer may set tactics for this fixture. False while
+   * browsing another club in view mode — the row is still readable, but
+   * 「布阵」 must not be offered for a squad you don't manage.
+   */
+  showTactics?: boolean;
 }
 
 /**
@@ -25,6 +31,7 @@ export function FixtureTicket({
   isHome,
   locale,
   now,
+  showTactics = true,
 }: FixtureTicketProps) {
   const t = useTranslations('matches.ticket');
   const tCommon = useTranslations('common');
@@ -121,14 +128,16 @@ export function FixtureTicket({
 
       {/* Right: tactics + arrow */}
       <div className="flex items-center gap-2 px-3 shrink-0">
-        <TacticsEntryButton
-          matchId={match.id}
-          matchStatus={match.status}
-          scheduledAt={match.scheduledAt}
-          variant="icon"
-          locale={locale}
-          now={now}
-        />
+        {showTactics && (
+          <TacticsEntryButton
+            matchId={match.id}
+            matchStatus={match.status}
+            scheduledAt={match.scheduledAt}
+            variant="icon"
+            locale={locale}
+            now={now}
+          />
+        )}
         <Link
           href={`/${locale}/matches/${match.id}`}
           className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"

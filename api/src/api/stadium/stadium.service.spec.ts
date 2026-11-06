@@ -72,6 +72,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
           provide: getRepositoryToken(MatchEntity),
           useValue: {
             find: jest.fn().mockResolvedValue([]),
+            findOne: jest.fn().mockResolvedValue({ season: 1, week: 1 }),
             createQueryBuilder: jest.fn(() => ({
               select: jest.fn().mockReturnThis(),
               addSelect: jest.fn().mockReturnThis(),

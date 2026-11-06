@@ -2,6 +2,7 @@ import {
   FINANCE_CONSTANTS,
   MatchEntity,
   MatchStatus,
+  MatchType,
   SEAT_DEMOLISH_REFUND_RATE,
   STADIUM_COST_PER_SEAT,
   STADIUM_MAX_LEVEL,
@@ -10,6 +11,7 @@ import {
   TransactionType,
   Uuid,
   getTicketMultiplier,
+  scheduleSeasonWeek,
   stadiumCapacityCap,
   stadiumUpgradeCost,
   stadiumUpgradeWeeks,
@@ -56,6 +58,10 @@ export interface StadiumSummary {
   estMatchdayRevenue: number;
   /** 满座时的每场收入上限 */
   maxMatchdayRevenue: number;
+  /** 每周球场维护费 = 座位数 × 每座维护单价;每周结算时扣 */
+  weeklyMaintenance: number;
+  /** 每座每周的维护单价,用于「每座 2 / 周」这类说明 */
+  maintenancePerSeat: number;
   /** 每次扩/缩 ±1 座位的单价 */
   seatAdjustCost: number;
   /** 每拆除一座座位的返还 */
@@ -77,14 +83,41 @@ export interface StadiumSummary {
 export interface RecentHomeMatch {
   id: string;
   scheduledAt: Date;
+  /**
+   * Both sides, not just the visitor: the stadium page draws a scoreline
+   * (`home 1 : 3 away`), and a row that only names the opponent cannot say
+   * which way round the result went.
+   */
+  homeTeamId: string;
+  homeTeamName: string;
+  homeTeamLogoUrl: string | null;
+  awayTeamId: string;
+  awayTeamName: string;
+  awayTeamLogoUrl: string | null;
+  /** @deprecated Kept for older clients; equals `awayTeamName`. */
   opponentName: string;
   homeScore: number | null;
   awayScore: number | null;
   /** 真实记录的上座人数;该列在早于 attendance 迁移的比赛上为 null */
   attendance: number | null;
+  /**
+   * 这场比赛的球票收入(结算时按实到人数 × 票价写入)。
+   * 早于票务结算迁移的比赛为 null —— 客户端据此隐藏该行,而不是显示 0。
+   */
+  ticketRevenue: number | null;
   capacity: number;
   fillRate: number | null;
   result: 'W' | 'D' | 'L' | null;
+  /**
+   * Which competition the fixture belongs to. `type` is the match's own
+   * `MatchType` (league / cup / playoff / …); `name` is the league's name
+   * when there is one (cup rows have `leagueId = NULL` by design), so the
+   * client can label a row without a second request.
+   */
+  competition: {
+    type: string;
+    name: string | null;
+  };
   /** Weather the match was played in, as accepted by the engine. */
   weather: string | null;
 }
@@ -107,15 +140,7 @@ export class StadiumService {
     season: number;
     week: number;
   }> {
-    const result = await this.matchRepository
-      .createQueryBuilder('match')
-      .select('MAX(match.season)', 'maxSeason')
-      .addSelect('MAX(match.week)', 'maxWeek')
-      .getRawOne();
-    return {
-      season: result?.maxSeason || 1,
-      week: result?.maxWeek || 1,
-    };
+    return scheduleSeasonWeek(this.matchRepository);
   }
 
   /**
@@ -253,6 +278,12 @@ export class StadiumService {
       estMatchdayRevenue:
         avgAttendance != null ? Math.round(avgAttendance * ticketPrice) : 0,
       maxMatchdayRevenue: Math.round(stadium.capacity * ticketPrice),
+      // Charged every settlement week in finance.service.ts: seats × per-seat
+      // rate. Exposed so the stadium page can show what the ground costs to
+      // keep open — a bigger stadium earns more but also bleeds more.
+      weeklyMaintenance:
+        stadium.capacity * FINANCE_CONSTANTS.STADIUM_MAINTENANCE_PER_SEAT,
+      maintenancePerSeat: FINANCE_CONSTANTS.STADIUM_MAINTENANCE_PER_SEAT,
       forecast,
       seatAdjustCost: STADIUM_COST_PER_SEAT,
       seatDemolishRefund: Math.floor(
@@ -286,6 +317,7 @@ export class StadiumService {
       where: { homeTeamId: teamId, status: MatchStatus.COMPLETED },
       order: { completedAt: 'DESC' },
       take: limit,
+      relations: { league: true },
     });
 
     return matches.map((m) => {
@@ -308,13 +340,27 @@ export class StadiumService {
       return {
         id: m.id,
         scheduledAt: m.scheduledAt,
+        homeTeamId: m.homeTeamId,
+        homeTeamName: m.homeTeam?.name ?? 'Home',
+        homeTeamLogoUrl: m.homeTeam?.logoUrl || null,
+        awayTeamId: m.awayTeamId,
+        awayTeamName: m.awayTeam?.name ?? 'TBD',
+        awayTeamLogoUrl: m.awayTeam?.logoUrl || null,
         opponentName: m.awayTeam?.name ?? 'TBD',
         homeScore: m.homeScore ?? null,
         awayScore: m.awayScore ?? null,
         attendance,
+        ticketRevenue:
+          typeof m.ticketRevenue === 'number' && m.ticketRevenue > 0
+            ? m.ticketRevenue
+            : null,
         capacity: stadium.capacity,
         fillRate,
         result,
+        competition: {
+          type: m.type ?? MatchType.LEAGUE,
+          name: m.league?.name ?? null,
+        },
         weather: m.weather ?? null,
       };
     });

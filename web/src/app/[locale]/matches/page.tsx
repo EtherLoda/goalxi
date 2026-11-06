@@ -226,6 +226,7 @@ function MatchesPageContent() {
           leagueName={leagueName}
           locale={locale}
           now={now}
+          showTactics={myTeamFlag}
         />
       )}
 
@@ -368,6 +369,7 @@ function MatchesPageContent() {
                   isHome={isHomeMatch(match)}
                   locale={locale}
                   now={now}
+                  showTactics={myTeamFlag}
                 />
               ))}
             </div>
