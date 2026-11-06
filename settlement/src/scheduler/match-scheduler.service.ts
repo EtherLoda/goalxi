@@ -376,6 +376,12 @@ export class MatchSchedulerService {
         scheduledAt: LessThan(stuckThreshold),
         // Simulated already, awaiting `completeMatches`. Not stuck.
         simulationCompletedAt: IsNull(),
+        // A worker holds the `simulation_started_at` lease: the engine is
+        // running right now. Re-enqueueing here is what produced the
+        // "same match simulated twice, two different scorelines" reports —
+        // the overdue match is locked and simulated in the *same* tick, so
+        // it looks exactly like a stranded one until the worker finishes.
+        simulationStartedAt: IsNull(),
       },
     });
 
@@ -422,6 +428,18 @@ export class MatchSchedulerService {
     if (match.status === MatchStatus.COMPLETED) {
       this.logger.debug(
         `[MatchRecovery] Match ${matchId} already completed, skipping recovery`,
+      );
+      return;
+    }
+    if (match.simulationStartedAt) {
+      // Engine is running right now (lease held). Re-enqueueing would queue
+      // a second run that claims the lease as soon as the first one releases
+      // it in its `finally`, re-running the engine and double-applying every
+      // `+=` aggregate.
+      this.logger.debug(
+        `[MatchRecovery] Match ${matchId} simulation is in flight ` +
+          `(simulationStartedAt=${match.simulationStartedAt.toISOString()}), ` +
+          `skipping recovery`,
       );
       return;
     }

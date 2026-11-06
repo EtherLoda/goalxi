@@ -16,6 +16,7 @@ import {
   TransactionType,
   computeConstructionWeeks,
   computeDemolishWeeks,
+  scheduleSeasonWeek,
   stadiumCapacityCap,
   stadiumUpgradeCost,
   stadiumUpgradeWeeks,
@@ -328,23 +329,15 @@ export class StadiumConstructionService {
   }
 
   /**
-   * Resolve current season/week via MAX over match table. Same query as
-   * `StadiumService.getCurrentSeasonAndWeek` — duplicated to avoid a
-   * cross-service refactor (the codebase already has 3 copies).
+   * Season/week the schedule has actually reached — the week this expense
+   * belongs to. See `scheduleSeasonWeek` for why `MAX(match.week)` is wrong
+   * (it is the LAST week of a pre-generated season, not the current one).
    */
   private async getCurrentSeasonAndWeek(): Promise<{
     season: number;
     week: number;
   }> {
-    const result = await this.matchRepo
-      .createQueryBuilder('match')
-      .select('MAX(match.season)', 'maxSeason')
-      .addSelect('MAX(match.week)', 'maxWeek')
-      .getRawOne();
-    return {
-      season: result?.maxSeason || 1,
-      week: result?.maxWeek || 1,
-    };
+    return scheduleSeasonWeek(this.matchRepo);
   }
 
   private validateDelta(delta: number): void {

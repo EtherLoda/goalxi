@@ -16,6 +16,9 @@ import { StadiumConstructionProcessor } from './stadium-construction.processor';
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
 
 describe('StadiumConstructionProcessor', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const weeksAgo = (n: number) => new Date(Date.now() - n * 7 * DAY);
+
   let processor: StadiumConstructionProcessor;
   let constructionRepo: jest.Mocked<Repository<StadiumConstructionEntity>>;
   let teamRepo: jest.Mocked<Repository<TeamEntity>>;
@@ -39,6 +42,8 @@ describe('StadiumConstructionProcessor', () => {
       status: StadiumConstructionStatus.IN_PROGRESS,
       seasonStarted: 1,
       weekStarted: 1,
+      // Default: queued exactly one week ago, i.e. a 1-week project is due.
+      createdAt: weeksAgo(1),
       ...overrides,
     }) as StadiumConstructionEntity;
 
@@ -80,6 +85,9 @@ describe('StadiumConstructionProcessor', () => {
         {
           provide: getRepositoryToken(MatchEntity),
           useValue: {
+            // `scheduleSeasonWeek` reads the latest fixture that has already
+            // kicked off; tests don't care which week it reports.
+            findOne: jest.fn().mockResolvedValue({ season: 1, week: 1 }),
             createQueryBuilder: jest.fn(() => ({
               select: jest.fn().mockReturnThis(),
               addSelect: jest.fn().mockReturnThis(),
@@ -123,8 +131,12 @@ describe('StadiumConstructionProcessor', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('decrements remainingWeeks for projects with >1 week left', async () => {
-    const row = mockConstruction({ remainingWeeks: 3 });
+  it('derives remainingWeeks from elapsed weeks, not from tick count', async () => {
+    const row = mockConstruction({
+      totalWeeks: 4,
+      remainingWeeks: 3,
+      createdAt: weeksAgo(2),
+    });
     constructionRepo.find.mockResolvedValueOnce([row]);
     constructionRepo.save.mockResolvedValue(row);
 
@@ -134,6 +146,36 @@ describe('StadiumConstructionProcessor', () => {
     expect(result.ticked).toBe(1);
     expect(result.completed).toBe(0);
     expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not advance a project queued moments ago', async () => {
+    const row = mockConstruction({ totalWeeks: 1, createdAt: new Date() });
+    constructionRepo.find.mockResolvedValueOnce([row]);
+    constructionRepo.save.mockResolvedValue(row);
+
+    const result = await processor.process({ id: 'job-2b' } as any);
+
+    expect(row.remainingWeeks).toBe(1);
+    expect(result.completed).toBe(0);
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('completes a project whose due date passed while the service was down', async () => {
+    // The tick was missed for three straight weeks: one run must catch up.
+    const row = mockConstruction({ totalWeeks: 1, createdAt: weeksAgo(3) });
+    constructionRepo.find.mockResolvedValueOnce([row]);
+
+    const stadium = mockStadiumEntity({ capacity: 10_000 });
+    const financeRepo = { findOne: jest.fn().mockResolvedValue(null), save: jest.fn() };
+    dataSource.transaction.mockImplementationOnce(async (cb: any) =>
+      cb(makeTxManager(stadium, financeRepo)),
+    );
+    teamRepo.findOne.mockResolvedValueOnce(mockTeam({ isBot: true }));
+
+    const result = await processor.process({ id: 'job-2c' } as any);
+
+    expect(result.completed).toBe(1);
+    expect(stadium.capacity).toBe(15_000);
   });
 
   it('applies capacity change on completion tick', async () => {

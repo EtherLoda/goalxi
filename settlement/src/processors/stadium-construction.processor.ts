@@ -18,6 +18,7 @@ import {
   TeamEntity,
   TransactionEntity,
   TransactionType,
+  scheduleSeasonWeek,
   stadiumCapacityCap,
 } from '@goalxi/database';
 import { NotificationService } from '../notification/notification.service';
@@ -40,6 +41,9 @@ import { NotificationType } from '../notification/notification.service';
 @Injectable()
 @Processor('construction-settlement')
 export class StadiumConstructionProcessor extends WorkerHost {
+  /** One game week in real time — the unit `totalWeeks` is expressed in. */
+  private static readonly WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
   constructor(
     @Inject(LOGGER_SERVICE)
     private readonly logger: PinoLoggerService,
@@ -73,11 +77,24 @@ export class StadiumConstructionProcessor extends WorkerHost {
     let completed = 0;
     let ticked = 0;
     const { season, week } = await this.getCurrentSeasonAndWeek();
+    const now = Date.now();
 
     for (const row of inFlight) {
-      const newRemaining = row.remainingWeeks - 1;
-      if (newRemaining > 0) {
-        row.remainingWeeks = newRemaining;
+      // Progress is derived from wall-clock time, not from "how many ticks we
+      // happened to receive". A weekly cron can be missed outright — the
+      // process is restarted between Thursdays, the machine sleeps, a deploy
+      // lands at 00:00 — and a tick counter then freezes the project forever.
+      // That is exactly how a 1-week expansion sat at 0% for 11 days.
+      // Anchoring on `createdAt` means a single run, whenever it happens,
+      // catches every project up to the week it should be in.
+      const elapsedWeeks = Math.floor(
+        (now - new Date(row.createdAt).getTime()) /
+          StadiumConstructionProcessor.WEEK_MS,
+      );
+      const remaining = Math.max(0, row.totalWeeks - elapsedWeeks);
+
+      if (remaining > 0) {
+        row.remainingWeeks = remaining;
         await this.constructionRepo.save(row);
         ticked++;
         continue;
@@ -189,6 +206,12 @@ export class StadiumConstructionProcessor extends WorkerHost {
 
     const team = await this.teamRepo.findOne({ where: { id: row.teamId } });
     const isUpgrade = row.kind === StadiumConstructionKind.UPGRADE;
+    // The inbox row opens the stadium page, so carry its id — the manager has
+    // no other route from the notification to the ground.
+    const stadium = team?.userId
+      ? await this.stadiumRepo.findOne({ where: { teamId: row.teamId } })
+      : null;
+    const stadiumId = stadium?.id ?? null;
     if (team?.userId) {
       await this.notificationService.create(
         team.userId,
@@ -199,6 +222,7 @@ export class StadiumConstructionProcessor extends WorkerHost {
         isUpgrade
           ? {
               teamId: row.teamId,
+              stadiumId,
               kind: row.kind,
               level: row.targetLevel,
               capacityCap: stadiumCapacityCap(row.targetLevel ?? 1),
@@ -206,6 +230,7 @@ export class StadiumConstructionProcessor extends WorkerHost {
             }
           : {
               teamId: row.teamId,
+              stadiumId,
               kind: row.kind,
               delta: row.deltaSeats,
               newCapacity: row.endingCapacity,
@@ -230,24 +255,14 @@ export class StadiumConstructionProcessor extends WorkerHost {
   }
 
   /**
-   * Resolve current season/week via MAX over match table �?same query the
-   * api StadiumConstructionService uses.
+   * Season/week the fixture list has reached — the week the completion
+   * belongs to. `MAX(match.week)` would be the last scheduled week of a
+   * pre-generated season, not today's.
    */
   private async getCurrentSeasonAndWeek(): Promise<{
     season: number;
     week: number;
   }> {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const result = await this.matchRepo
-      .createQueryBuilder('match')
-      .select('MAX(match.season)', 'maxSeason')
-      .addSelect('MAX(match.week)', 'maxWeek')
-      .getRawOne();
-    return {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-      season: result?.maxSeason || 1,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-      week: result?.maxWeek || 1,
-    };
+    return scheduleSeasonWeek(this.matchRepo);
   }
 }

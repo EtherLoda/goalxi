@@ -883,5 +883,39 @@ describe('MatchSchedulerService', () => {
 
       expect(simulationQueue.add).not.toHaveBeenCalled();
     });
+
+    it('REGRESSION: never re-enqueues a match whose simulation is in flight', async () => {
+      // An overdue match is locked AND simulated inside the same tick, so
+      // for a few seconds it is TACTICS_LOCKED, past scheduledAt and has
+      // no `simulationCompletedAt` — indistinguishable from a stranded
+      // match. The worker releases the `simulation_started_at` lease in its
+      // `finally`, so the queued recovery job then claims it and runs the
+      // engine a second time, overwriting the score (the 2026-11-05
+      // `1186a0d6…` 0-1 → 2-1 pair) and emitting a second notification.
+      const now = Date.now();
+      const inFlight = {
+        id: 'match-in-flight',
+        homeTeamId: 'team-home',
+        awayTeamId: 'team-away',
+        homeForfeit: false,
+        awayForfeit: false,
+        type: MatchType.LEAGUE,
+        weather: null,
+        status: MatchStatus.TACTICS_LOCKED,
+        simulationCompletedAt: null,
+        simulationStartedAt: new Date(now - 1000),
+        scheduledAt: new Date(now - 10 * 60 * 1000),
+        tacticsLocked: true,
+      } as unknown as MatchEntity;
+
+      matchRepository.find
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([inFlight]);
+      matchRepository.findOne.mockResolvedValue(inFlight);
+
+      await service.preprocessMatch();
+
+      expect(simulationQueue.add).not.toHaveBeenCalled();
+    });
   });
 });

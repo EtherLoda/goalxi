@@ -89,6 +89,7 @@ describe('StadiumConstructionService', () => {
         {
           provide: getRepositoryToken(MatchEntity),
           useValue: {
+            findOne: jest.fn().mockResolvedValue({ season: 1, week: 1 }),
             createQueryBuilder: jest.fn(() => ({
               select: jest.fn().mockReturnThis(),
               addSelect: jest.fn().mockReturnThis(),

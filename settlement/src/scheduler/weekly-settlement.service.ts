@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -42,7 +42,7 @@ import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
 
 @Injectable()
-export class WeeklySettlementService {
+export class WeeklySettlementService implements OnApplicationBootstrap {
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
@@ -140,5 +140,64 @@ export class WeeklySettlementService {
         `Failed: [${failed.map((f) => `${f.kind} (${f.reason})`).join(', ')}]. ` +
         `Re-trigger the failed kinds manually.`,
     );
+  }
+
+  /**
+   * Daily safety net for stadium construction.
+   *
+   * `processWeeklySettlement` is the only producer for the
+   * `construction-settlement` queue, and it only fires on a Thursday 00:00
+   * tick. Miss that minute — the process was down, the machine slept, a
+   * deploy landed on the boundary — and an in-flight project stalls until the
+   * NEXT Thursday, or forever if the job was never enqueued at all. That is
+   * not hypothetical: the queue had received zero jobs in 11 weeks.
+   *
+   * The processor derives progress from `createdAt`, so an extra run is
+   * idempotent (a project that is not due yet simply rewrites the same
+   * `remainingWeeks`). The jobId carries the day, so one job per day at most.
+   */
+  @Cron('0 15 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
+  @CronLocked('settlement.construction.daily', { ttlMs: 10 * 60_000 })
+  async constructionDailyCatchUp() {
+    const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
+    const day = new Date().toISOString().slice(0, 10);
+
+    await this.constructionQueue.add(
+      'process-all-construction',
+      { season, week },
+      {
+        jobId: `construction-daily-${season}-week${week}-${day}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: { age: 7 * 24 * 3600, count: 50 },
+        removeOnFail: { age: 30 * 24 * 3600 },
+      },
+    );
+
+    this.logger.info(
+      `[WeeklySettlement] Daily construction catch-up queued for Season ${season}, Week ${week}`,
+    );
+  }
+
+  /**
+   * Catch up on boot as well.
+   *
+   * A fixed-time cron is only as reliable as the process being alive at that
+   * minute, and this machine is a dev box that gets restarted — the very
+   * failure mode that stranded a 1-week expansion. Booting is the moment we
+   * know a project may have missed days of ticks, so re-run the (idempotent)
+   * construction settlement once there. Failure is logged, never fatal:
+   * settlement must not block the whole service from starting.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.constructionDailyCatchUp();
+    } catch (err) {
+      this.logger.warn(
+        `[WeeklySettlement] Construction catch-up on boot failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
   }
 }
