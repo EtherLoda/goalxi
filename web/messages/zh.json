@@ -2410,6 +2410,11 @@
     "viewing": "正在查看",
     "exitView": "退出查看，回到我的球队"
   },
+  "weather": {
+    "title": "球场天气",
+    "today": "今日",
+    "tomorrow": "明日"
+  },
   "matchInfo": {
     "title": "比赛信息",
     "competition": "赛事",
@@ -2462,5 +2467,27 @@
     "missing": "找不到这支球队",
     "viewTeam": "查看球队",
     "noValue": "—"
+  },
+  "announcements": {
+    "title": "系统公告",
+    "archive": "归档",
+    "empty": "暂无公告",
+    "readMore": "阅读全文",
+    "pinned": "置顶",
+    "unread": "未读",
+    "markAllRead": "全部已读",
+    "unreadCount": "{count} 条未读",
+    "totalCount": "{count} 条",
+    "loadMore": "加载更多",
+    "loading": "加载中…",
+    "back": "返回公告",
+    "notFound": "没有找到这条公告",
+    "notTranslated": "此公告目前只有中文版本",
+    "types": {
+      "general": "公告",
+      "feature": "新特性",
+      "event": "活动",
+      "maintenance": "维护"
+    }
   }
 }

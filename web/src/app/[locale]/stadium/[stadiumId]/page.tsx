@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { ConstructionDialog } from "@/components/club/ConstructionDialog";
 import { StadiumStage } from "@/components/club/StadiumStage";
+import { StadiumWeather } from "@/components/weather/StadiumWeather";
 import { RenameStadiumDialog } from "@/components/club/RenameStadiumDialog";
 import { TeamCrest } from "@/components/match/TeamCrest";
 
@@ -338,6 +339,7 @@ export default function StadiumPage() {
             <StadiumStage
               level={summary.level}
               occupancyText={occupancyText}
+              weather={<StadiumWeather />}
               labels={{
                 level: t("levelBadge", {
                   level: summary.level,

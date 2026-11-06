@@ -2155,6 +2155,42 @@ export const api = {
     },
   },
 
+  announcements: {
+    list: async (
+      locale: string,
+      page = 1,
+      limit = 10,
+      type?: AnnouncementType,
+    ): Promise<AnnouncementListResponse> => {
+      const params = new URLSearchParams({
+        locale,
+        page: String(page),
+        limit: String(limit),
+      });
+      if (type) params.set("type", type);
+      return request<AnnouncementListResponse>(`/announcements?${params}`);
+    },
+    getBySlug: async (slug: string, locale: string): Promise<Announcement> => {
+      return request<Announcement>(
+        `/announcements/${encodeURIComponent(slug)}?locale=${locale}`,
+      );
+    },
+    unreadCount: async (): Promise<{ count: number }> => {
+      return request<{ count: number }>("/announcements/unread-count");
+    },
+    markRead: async (id: string): Promise<{ ok: boolean }> => {
+      return request<{ ok: boolean }>(`/announcements/${id}/read`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+    },
+    markAllRead: async (): Promise<{ markedRead: number }> => {
+      return request<{ markedRead: number }>("/announcements/read-all", {
+        method: "POST",
+      });
+    },
+  },
+
   news: {
     getLeagueNews: async (
       leagueId: string,
@@ -2167,12 +2203,6 @@ export const api = {
         ? `?${searchParams.toString()}`
         : "";
       return request<LeagueNewsResponse>(`/news/league/${leagueId}${query}`);
-    },
-  },
-
-  announcements: {
-    getAnnouncements: async (limit = 10): Promise<Announcement[]> => {
-      return request<Announcement[]>(`/announcements?limit=${limit}`);
     },
   },
 
@@ -2363,6 +2393,11 @@ export interface WeatherForecastRes {
   /** YYYY-MM-DD, the forecast target (the day the caller asked about). */
   date: string;
   locationId: string;
+  /**
+   * The sky a day that has already been drawn got. Present for today and
+   * earlier; `null`/absent means the date is still a forecast.
+   */
+  actual?: WeatherType | null;
   forecasts: WeatherForecastEntry[];
   /**
    * How the data was produced:
@@ -2374,7 +2409,7 @@ export interface WeatherForecastRes {
 }
 
 /** Public-facing forecast window. Mirrors `MAX_FORECAST_DAYS` on the API. */
-export const MAX_FORECAST_DAYS = 3;
+export const MAX_FORECAST_DAYS = 2;
 
 interface NotificationListResponse {
   items: Notification[];
@@ -2415,13 +2450,34 @@ interface LeagueNewsResponse {
   total: number;
 }
 
+/** Announcement categories. Mirrors the API enum. */
+export type AnnouncementType = 'GENERAL' | 'FEATURE' | 'EVENT' | 'MAINTENANCE';
+
+export type AnnouncementTone = 'primary' | 'tertiary' | 'error';
+
+/**
+ * One staff announcement as the API serves it: already localised, with
+ * `content` as Markdown and `isRead` for the unread dot.
+ */
 interface Announcement {
   id: string;
+  slug: string | null;
+  type: AnnouncementType;
+  tone: AnnouncementTone;
+  isPinned: boolean;
+  publishedAt: string | null;
   title: string;
+  summary: string | null;
   content: string;
-  type: "GENERAL" | "FEATURE" | "EVENT" | "MAINTENANCE";
-  priority: number;
-  createdAt: string;
+  /** False when the caller asked for `en` and only the zh copy exists. */
+  translated: boolean;
+  isRead: boolean;
+}
+
+interface AnnouncementListResponse {
+  items: Announcement[];
+  total: number;
+  unreadCount: number;
 }
 
 // ---------- Youth / Scout domain types ----------
@@ -2702,6 +2758,7 @@ export type {
   LeagueNewsItem,
   LeagueNewsResponse,
   Announcement,
+  AnnouncementListResponse,
   Staff,
   StaffCostSummary,
   TrainingPlayer,

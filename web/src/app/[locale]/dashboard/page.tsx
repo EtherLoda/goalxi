@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState, Suspense } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, MATCH_STATUS, type Standing, type Match, type Notification, type Team, type Fan } from "@/lib/api";
+import { api, MATCH_STATUS, type Announcement, type Standing, type Match, type Notification, type Team, type Fan } from "@/lib/api";
 import { useGameStore } from "@/stores/gameStore";
 import {
   getFanEmotionTier,
@@ -18,6 +18,7 @@ import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
 import { TeamCrest } from "@/components/match/TeamCrest";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
 import { FormChipStrip } from "@/components/match/FormChipStrip";
+import { AnnouncementCard } from "@/components/announcements/AnnouncementCard";
 
 /**
  * The dashboard panel is a summary, not a feed: it shows the freshest few and
@@ -26,46 +27,10 @@ import { FormChipStrip } from "@/components/match/FormChipStrip";
  */
 const DASHBOARD_NOTIFICATION_LIMIT = 5;
 
-/** Module scope (not a component closure) so the render pass stays pure. */
-function formatRelativeTime(timestamp: number): string {
-  const diff = Date.now() - timestamp;
-  const days = Math.floor(diff / 86_400_000);
-  if (days > 0) return `${days}d ago`;
-  const hours = Math.floor(diff / 3_600_000);
-  if (hours > 0) return `${hours}h ago`;
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes > 0) return `${minutes}m ago`;
-  return "Just now";
-}
-
-// Mock announcements for System Announcements panel
-const MOCK_ANNOUNCEMENTS = [
-  {
-    id: '1',
-    type: 'FEATURE',
-    title: 'Season 2 Coming Soon!',
-    content: 'Get ready for Season 2! New features including enhanced tactical options and improved youth academy system.',
-    createdAt: Date.now() - 2 * 60 * 60 * 1000, // 2 hours ago
-  },
-  {
-    id: '2',
-    type: 'EVENT',
-    title: 'Transfer Window Opens',
-    content: 'The winter transfer window is now open. Teams can buy and sell players until the deadline.',
-    createdAt: Date.now() - 24 * 60 * 60 * 1000, // 1 day ago
-  },
-  {
-    id: '3',
-    type: 'MAINTENANCE',
-    title: 'Server Maintenance Scheduled',
-    content: 'Scheduled maintenance on April 30th from 02:00 to 04:00 UTC.',
-    createdAt: Date.now() - 3 * 24 * 60 * 60 * 1000, // 3 days ago
-  },
-];
-
 function DashboardPageContent() {
   const t = useTranslations();
   const tn = useTranslations("notification");
+  const ta = useTranslations("announcements");
   const params = useParams();
   const searchParams = useSearchParams();
   const { user, team, isLoading: authLoading } = useAuth();
@@ -91,6 +56,7 @@ function DashboardPageContent() {
   const [viewedTeamFailed, setViewedTeamFailed] = useState(false);
   const [standings, setStandings] = useState<Standing[]>([]);
   const [upcomingMatch, setUpcomingMatch] = useState<Match | null>(null);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [teamNotifications, setTeamNotifications] = useState<Notification[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [fanData, setFanData] = useState<Fan | null>(null);
@@ -197,6 +163,23 @@ function DashboardPageContent() {
   const userStanding = standings.find((s) => s.teamId === currentTeam?.id);
 
   const locale = (params?.locale as string) ?? "en";
+
+  // Announcements are staff posts, not team data — load them once per locale
+  // instead of tying them to the viewed club.
+  useEffect(() => {
+    let cancelled = false;
+    api.announcements
+      .list(locale, 1, 3)
+      .then((res) => {
+        if (!cancelled) setAnnouncements(res.items);
+      })
+      .catch(() => {
+        if (!cancelled) setAnnouncements([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
 
   // Cup ties are the exception, not the rule — default to league when the list
   // endpoint omits `type`.
@@ -566,36 +549,36 @@ function DashboardPageContent() {
             </div>
 
             {/* System Announcements */}
+            {/* System Announcements — staff posts, not match events. */}
             <div className="space-y-4">
               <div className="flex items-center justify-between px-2">
                 <h3 className="font-headline font-black text-xs uppercase tracking-[0.2em] text-primary flex items-center gap-2">
                   <AppIcon name="campaign" className="text-lg" />
-                  System Announcements
+                  {ta("title")}
                 </h3>
-                <a href="#" className="font-label text-[10px] font-black text-on-surface-variant uppercase tracking-widest hover:text-primary transition-colors">
-                  Archive
-                </a>
+                <Link
+                  href={`/${locale}/announcements`}
+                  className="font-label text-[10px] font-black text-on-surface-variant uppercase tracking-widest hover:text-primary transition-colors"
+                >
+                  {ta("archive")}
+                </Link>
               </div>
               <div className="space-y-4 overflow-visible">
-                {MOCK_ANNOUNCEMENTS.length === 0 ? (
+                {announcements.length === 0 ? (
                   <div className="bg-surface-container-low/75 backdrop-blur-xl border border-white/5 rounded-2xl p-8 text-center shadow-glass">
                     <AppIcon name="newsmode" className="text-4xl text-on-surface-variant/30 mb-2 block" />
                     <p className="font-body text-sm text-on-surface-variant">
-                      No announcements at this time
+                      {ta("empty")}
                     </p>
                   </div>
                 ) : (
-                  MOCK_ANNOUNCEMENTS.slice(0, 5).map((item) => (
-                    <div key={item.id} className="bg-surface-container-low/75 backdrop-blur-xl border border-white/5 rounded-2xl p-5 border-l-4 border-primary relative group overflow-hidden shadow-glass">
-                      <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em] block mb-2 relative z-10">{item.type}</span>
-                      <h4 className="text-on-surface font-headline font-bold mb-1 relative z-10">{item.title}</h4>
-                      <p className="text-xs text-on-surface-variant leading-relaxed relative z-10">{item.content}</p>
-                      <div className="mt-4 flex justify-between items-center relative z-10">
-                        <span className="text-[9px] text-on-surface-variant/50 font-black uppercase tracking-widest">{formatRelativeTime(item.createdAt)}</span>
-                        <span className="text-[9px] font-black text-primary uppercase tracking-widest cursor-pointer hover:underline">Read More</span>
-                      </div>
-                    </div>
+                  announcements.map((item) => (
+                    <AnnouncementCard
+                      key={item.id}
+                      announcement={item}
+                      locale={locale}
+                      compact
+                    />
                   ))
                 )}
               </div>

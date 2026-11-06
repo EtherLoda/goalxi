@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useGameStore } from "@/stores/gameStore";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { WeatherPill } from "@/components/weather/WeatherPill";
 import type { Team } from "@/lib/api";
 
 interface GameState {
@@ -250,6 +251,8 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
             </span>
           </div>
         )}
+
+        <WeatherPill />
 
         {/* Market icon */}
         <Link

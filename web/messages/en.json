@@ -2410,6 +2410,11 @@
     "viewing": "Viewing",
     "exitView": "Exit and return to my club"
   },
+  "weather": {
+    "title": "Stadium weather",
+    "today": "Today",
+    "tomorrow": "Tomorrow"
+  },
   "matchInfo": {
     "title": "Match info",
     "competition": "Competition",
@@ -2462,5 +2467,27 @@
     "missing": "Club not found",
     "viewTeam": "View club",
     "noValue": "—"
+  },
+  "announcements": {
+    "title": "Announcements",
+    "archive": "Archive",
+    "empty": "No announcements yet",
+    "readMore": "Read more",
+    "pinned": "Pinned",
+    "unread": "Unread",
+    "markAllRead": "Mark all read",
+    "unreadCount": "{count} unread",
+    "totalCount": "{count} posts",
+    "loadMore": "Load more",
+    "loading": "Loading…",
+    "back": "All announcements",
+    "notFound": "That announcement could not be found.",
+    "notTranslated": "This update is only available in Chinese.",
+    "types": {
+      "general": "Announcement",
+      "feature": "Feature",
+      "event": "Event",
+      "maintenance": "Maintenance"
+    }
   }
 }

@@ -45,6 +45,8 @@ interface StadiumStageProps {
     rename: string;
   };
   onRename?: () => void;
+  /** Bottom-right readout (today's sky at the ground). */
+  weather?: ReactNode;
 }
 
 /**
@@ -65,6 +67,7 @@ export function StadiumStage({
   occupancyText,
   labels,
   onRename,
+  weather,
 }: StadiumStageProps) {
   const art = STADIUM_LEVEL_ART[level];
 
@@ -137,6 +140,15 @@ export function StadiumStage({
             </button>
           )}
         </div>
+
+        {/* Weather, bottom-right — mirrors the occupancy readout so the
+            band reads as one instrument strip. Hidden on phones, where the
+            two would collide. */}
+        {weather && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden justify-end px-4 pb-3 sm:flex">
+            {weather}
+          </div>
+        )}
 
         {/* Occupancy, bottom edge — one number, no bar */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3">
