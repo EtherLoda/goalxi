@@ -36,7 +36,7 @@ import { extractKeyEvents, type EventEntry } from './extract-key-events';
 import { formatMatchMinute, type InjuryWindow } from './match-timeline';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { AppIcon } from '@/components/icons/AppIcon';
-import { usePlayerCardOptional } from './player-card-context';
+import { useRailCardOptional } from './rail-card-context';
 import { useTranslations } from 'next-intl';
 
 interface MatchKeyEventsProps {
@@ -221,7 +221,7 @@ function KeyEventRow({
   const minute = formatMatchMinute(entry.minute, injuryWindows ?? []);
   const isCurrent = currentMinute != null && entry.minute === currentMinute;
   const stripe = entry.side === 'home' ? HOME_STRIPE : AWAY_STRIPE;
-  const playerCard = usePlayerCardOptional();
+  const playerCard = useRailCardOptional();
   const t = useTranslations('commentary');
   // Same three facts the commentary feed reports on hover, so a glyph means
   // the same thing in both panels.

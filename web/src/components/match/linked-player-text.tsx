@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import type { MatchEvent } from '@/lib/api';
 import { linkedNamesOfEvent, splitLinkedNames } from './linked-names';
-import { usePlayerCardOptional } from './player-card-context';
+import { useRailCardOptional } from './rail-card-context';
 
 /**
  * Commentary prose with the player's name as a way into the rail card.
@@ -14,7 +14,7 @@ import { usePlayerCardOptional } from './player-card-context';
  * honest: no guessing from a surname that also appears in the opposition.
  */
 export function LinkedPlayerText({ text, event }: { text: string; event: MatchEvent }) {
-  const playerCard = usePlayerCardOptional();
+  const playerCard = useRailCardOptional();
 
   const segments = useMemo(
     () => splitLinkedNames(text, linkedNamesOfEvent(event)),

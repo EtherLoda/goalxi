@@ -1,16 +1,25 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { PitchMarkerMode } from './MatchPlayerMarker';
+
+/**
+ * What the stage is showing: the three reads of the eleven on the pitch, plus
+ * the overview poster (the ground with both crests). `overview` is not a
+ * `PitchMarkerMode` — `MatchPitch` has no marker style for it, the caller
+ * swaps the whole child instead.
+ */
+export type PitchStageView = PitchMarkerMode | 'overview';
 
 interface MatchPitchStageProps {
   /** Clock shown in the header, e.g. `67'` or `FT`. */
   clock: string;
   /** Secondary clock detail, e.g. `28/28 · 91'` in a replay. */
   clockNote?: string;
-  /** Which of the three reads the header is on. */
-  mode: PitchMarkerMode;
-  onModeChange: (mode: PitchMarkerMode) => void;
+  /** Which read the header is on. */
+  mode: PitchStageView;
+  onModeChange: (mode: PitchStageView) => void;
   /** The progress strip, expanded inline under the header. */
   progress?: React.ReactNode;
   /** Substitutions, shown as the strip under the pitch. */
@@ -18,14 +27,22 @@ interface MatchPitchStageProps {
   children: React.ReactNode;
 }
 
-const MODES: { key: PitchMarkerMode; label: string }[] = [
-  { key: 'lineup', label: '阵容' },
-  { key: 'rating', label: '球员评级' },
-  { key: 'grid', label: '阵容评级' },
+const MODES: {
+  key: PitchStageView;
+  labelKey:
+    | 'pitchViewLineup'
+    | 'pitchViewOverview'
+    | 'pitchViewRating'
+    | 'pitchViewGrid';
+}[] = [
+  { key: 'overview', labelKey: 'pitchViewOverview' },
+  { key: 'lineup', labelKey: 'pitchViewLineup' },
+  { key: 'rating', labelKey: 'pitchViewRating' },
+  { key: 'grid', labelKey: 'pitchViewGrid' },
 ];
 
 /**
- * The frame around the pitch: header (clock + three-way read switch), pitch,
+ * The frame around the pitch: header (clock + four-way read switch), pitch,
  * footer (substitutions).
  *
  * The progress strip is a navigational aid, not the main event, so it lives
@@ -43,6 +60,7 @@ export function MatchPitchStage({
   children,
 }: MatchPitchStageProps) {
   const [open, setOpen] = useState(false);
+  const t = useTranslations('matches.live');
 
   return (
     <div className="relative rounded-none border border-white/5 bg-ink-750">
@@ -79,20 +97,22 @@ export function MatchPitchStage({
           <span className="font-label text-kicker tracking-wide text-on-surface/35">{clockNote}</span>
         )}
 
-        <div className="ml-auto flex items-center gap-1">
+        {/* `flex-wrap justify-end` so the four reads drop to a second line on a
+            narrow stage instead of stacking one Chinese character per line. */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           {MODES.map((m) => (
             <button
               key={m.key}
               type="button"
               onClick={() => onModeChange(m.key)}
               aria-pressed={mode === m.key}
-              className={`rounded-lg px-2 py-1 font-headline text-kicker font-bold transition-colors duration-quick ${
+              className={`whitespace-nowrap rounded-lg px-2 py-1 font-headline text-kicker font-bold transition-colors duration-quick ${
                 mode === m.key
                   ? 'bg-primary/15 text-primary'
                   : 'text-on-surface/50 hover:bg-white/5 hover:text-on-surface/80'
               }`}
             >
-              {m.label}
+              {t(m.labelKey)}
             </button>
           ))}
         </div>

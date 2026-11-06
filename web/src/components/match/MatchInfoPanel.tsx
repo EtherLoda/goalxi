@@ -31,6 +31,7 @@ import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import React from 'react';
+import { weatherLabel } from '@/lib/weather-labels';
 
 /** The subset of `Match` this card reads. */
 export interface MatchInfoSource {
@@ -105,21 +106,6 @@ function competitionParts(
       // ("China League One · South"), so it becomes the title verbatim.
       return { title: m.leagueName ?? t('competitionLeague'), round: m.round ?? null };
   }
-}
-
-function weatherLabel(w: string, t: TFn): string {
-  // Per-type names are flat leaves so the lookup stays type-safe.
-  const map: Record<string, string> = {
-    sunny: 'weatherSunny',
-    cloudy: 'weatherCloudy',
-    rainy: 'weatherRainy',
-    windy: 'weatherWindy',
-    foggy: 'weatherFoggy',
-    snowy: 'weatherSnowy',
-    stormy: 'weatherStormy',
-  };
-  const k = map[w.toLowerCase()];
-  return k ? t(k) : w;
 }
 
 const KICKER = 'text-kicker uppercase tracking-[0.14em] text-muted';

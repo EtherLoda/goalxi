@@ -9,7 +9,7 @@ import { initialsOf } from '@/components/player/profile/player-profile-primitive
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import { api, type Player } from '@/lib/api';
-import { usePlayerCardOptional } from './player-card-context';
+import { useRailCardOptional } from './rail-card-context';
 
 /**
  * The rail's player card.
@@ -29,7 +29,7 @@ interface CardState {
 
 export function PlayerCardPanel() {
   const t = useTranslations('matchPlayerCard');
-  const context = usePlayerCardOptional();
+  const context = useRailCardOptional();
   const playerId = context?.playerId ?? null;
   const [state, setState] = useState<CardState | null>(null);
 
@@ -148,7 +148,10 @@ export function PlayerCardContent({ player }: { player: Player }) {
           label={t('wage')}
           value={t('wageValue', { amount: Math.round(player.currentWage ?? 0).toLocaleString() })}
         />
-        <CardRow label={t('potential')} value={String(player.potentialAbility ?? '—')} />
+        {/* PWI, not potential: the card answers "how good is he now" — the
+            number the rest of the app ranks players by. Potential only
+            appears in the full profile, where it has room to be explained. */}
+        <CardRow label={t('pwi')} value={player.pwiDisplay || String(player.pwi ?? '—')} />
         {player.coreSpecialty && (
           <div className="flex items-baseline justify-between gap-2">
             <dt className="font-label text-kicker uppercase tracking-[0.12em] text-muted">

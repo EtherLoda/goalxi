@@ -5,19 +5,15 @@ import { useEffect, useState, Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { MATCH_STATUS } from '@/lib/api';
-import { useAuth } from '@/contexts/AuthContext';
 import { useMatchPage } from '@/hooks/useMatchPage';
 import { MatchLiveView } from '@/components/match/MatchLiveView';
 import { TacticalMatchDetail } from '@/components/match/TacticalMatchDetail';
-import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
 
 function MatchPageContent() {
   const params = useParams();
   const locale = (params.locale as string) || 'en';
   const matchId = params.id as string;
   const tBento = useTranslations('matches.bento.report');
-  const { team: myTeam } = useAuth();
 
   const [now, setNow] = useState(() => Date.now());
 
@@ -115,25 +111,16 @@ function MatchPageContent() {
   // report down the page and repeated what the reader could already see.
   // The back link lives on the hero chip, so navigation is unchanged.
   const showCupBracket = match.type === 'cup' && Boolean(match.cupId);
-  // Only the two clubs on the pitch may set tactics. Checking the status
-  // alone put a 「布阵」 CTA on every scheduled fixture in the league — it
-  // opened the editor for a squad the viewer doesn't manage (the API
-  // rejected the submit, so it was a dead end, not a leak).
-  const isMyMatch = Boolean(
-    myTeam?.id &&
-      (match.homeTeamId === myTeam.id || match.awayTeamId === myTeam.id),
-  );
-  const showTacticsEntry =
-    isMyMatch &&
-    match.status !== MATCH_STATUS.IN_PROGRESS &&
-    match.status !== MATCH_STATUS.COMPLETED &&
-    match.status !== MATCH_STATUS.CANCELLED;
+  // The tactics CTA used to sit on this row. Removed on request: the fixture
+  // page is a read-only view of a match, and the editor it opened duplicated
+  // the squad page's entry point while putting a "set your lineup" prompt in
+  // front of spectators who never manage either club.
 
   return (
     <div className="p-6 md:p-8 max-w-[1600px] mx-auto w-full">
-      {/* Actions that have no other home. Both only render when they apply,
-          so a finished league match opens straight on the scoreboard. */}
-      {(showCupBracket || showTacticsEntry) && (
+      {/* Actions that have no other home. Only renders when it applies, so a
+          finished league match opens straight on the scoreboard. */}
+      {showCupBracket && (
         <div className="mb-6 flex items-center justify-end gap-3">
           {/* "View bracket" link — only for cup matches. The
               cupId+cupRound are populated by GET /matches/:id (the
@@ -151,18 +138,6 @@ function MatchPageContent() {
               </span>
             </Link>
           )}
-
-        {/* Tactics entry — only for scheduled (or in-lock-window) matches */}
-        {showTacticsEntry && (
-          <TacticsEntryButton
-            matchId={match.id}
-            matchStatus={match.status}
-            scheduledAt={match.scheduledAt}
-            variant="full"
-            locale={locale}
-            now={now}
-          />
-        )}
         </div>
       )}
 

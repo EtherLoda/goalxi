@@ -1,6 +1,6 @@
 import React from 'react';
 import { MatchRailDeck } from './MatchRailDeck';
-import { PlayerCardProvider } from './player-card-context';
+import { RailCardProvider } from './rail-card-context';
 
 /**
  * MatchPage — the one shell both match modes render into.
@@ -55,7 +55,7 @@ export function MatchPage({
   asideScroll = false,
 }: MatchPageProps) {
   return (
-    <PlayerCardProvider>
+    <RailCardProvider>
       <article
         className="max-w-[1120px] mx-auto w-full space-y-4"
         data-match-page-mode={mode}
@@ -94,6 +94,6 @@ export function MatchPage({
 
         {footer}
       </article>
-    </PlayerCardProvider>
+    </RailCardProvider>
   );
 }

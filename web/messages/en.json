@@ -364,6 +364,7 @@
       "redirecting": "Redirecting…",
       "connectionLost": "Connection lost",
       "backToMatches": "Back to Matches",
+      "openTeamCard": "View club",
       "matchInfo": "Match Info",
       "keyEvents": "Key Events",
       "showChances": "Show all chances",
@@ -393,9 +394,13 @@
         "forfeit": "FORFEIT"
       },
       "weatherForecastTbd": "Decided at kickoff",
-      "weatherForecastOutOfRange": "Out of forecast range",
+      "weatherForecastOutOfRange": "No forecast yet",
       "pitchViewPlayers": "Players",
-      "pitchViewStats": "Stats"
+      "pitchViewStats": "Stats",
+      "pitchViewLineup": "Lineup",
+      "pitchViewOverview": "Overview",
+      "pitchViewRating": "Player ratings",
+      "pitchViewGrid": "Squad ratings"
     },
     "zone": {
       "title": "Zone Control",
@@ -2439,9 +2444,23 @@
     "ageValue": "{y}y {d}d",
     "wage": "Wage",
     "wageValue": "£{amount}/wk",
-    "potential": "Potential",
+    "pwi": "PWI",
     "specialty": "Specialty",
     "missing": "Player not found",
     "viewProfile": "Full profile"
+  },
+  "matchTeamCard": {
+    "title": "Club",
+    "close": "Close",
+    "rank": "Rank",
+    "points": "Pts",
+    "record": "Record",
+    "recordValue": "{w}W {d}D {l}L",
+    "manager": "Manager",
+    "stadium": "Ground",
+    "fans": "Fans",
+    "missing": "Club not found",
+    "viewTeam": "View club",
+    "noValue": "—"
   }
 }

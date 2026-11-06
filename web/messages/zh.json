@@ -364,6 +364,7 @@
       "redirecting": "正在跳转…",
       "connectionLost": "连接已断开",
       "backToMatches": "返回比赛列表",
+      "openTeamCard": "查看球队",
       "matchInfo": "比赛信息",
       "keyEvents": "关键事件",
       "showChances": "显示所有射门",
@@ -375,7 +376,7 @@
       "venueTbd": "球场待定",
       "weatherForecastLabel": "预测天气",
       "weatherForecastTbd": "开球时揭晓",
-      "weatherForecastOutOfRange": "超出预报范围",
+      "weatherForecastOutOfRange": "暂无预报",
       "watching": "关注中 · {minute}'",
       "goalTitle": "进球",
       "assist": "助攻",
@@ -395,7 +396,11 @@
         "forfeit": "弃权"
       },
       "pitchViewPlayers": "球员视图",
-      "pitchViewStats": "数据视图"
+      "pitchViewStats": "数据视图",
+      "pitchViewLineup": "阵容",
+      "pitchViewOverview": "概览",
+      "pitchViewRating": "球员评级",
+      "pitchViewGrid": "阵容评级"
     },
     "zone": {
       "title": "区域控制",
@@ -2439,9 +2444,23 @@
     "ageValue": "{y} 岁 {d} 天",
     "wage": "工资",
     "wageValue": "£{amount}/周",
-    "potential": "潜力",
+    "pwi": "PWI",
     "specialty": "特长",
     "missing": "找不到这位球员",
     "viewProfile": "完整档案"
+  },
+  "matchTeamCard": {
+    "title": "球队",
+    "close": "关闭",
+    "rank": "排名",
+    "points": "积分",
+    "record": "战绩",
+    "recordValue": "{w}胜{d}平{l}负",
+    "manager": "主教练",
+    "stadium": "球场",
+    "fans": "球迷",
+    "missing": "找不到这支球队",
+    "viewTeam": "查看球队",
+    "noValue": "—"
   }
 }

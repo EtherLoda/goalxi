@@ -27,14 +27,22 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { GlassPanel } from '@/components/ui/GlassPanel';
+import { useRailCardOptional } from '../rail-card-context';
 
 export interface MatchScoreHeroProps {
   locale: string;
   matchId: string;
   homeTeamName: string;
   awayTeamName: string;
-  homeScore: number;
-  awayScore: number;
+  /**
+   * Team ids, so clicking either name can open that club's card in the rail.
+   * Optional: the hero is also rendered where no card context exists, and a
+   * name is a plain label then.
+   */
+  homeTeamId?: string | null;
+  awayTeamId?: string | null;
+  homeScore: number | null;
+  awayScore: number | null;
   currentMinute: number;
   isComplete: boolean;
   /** True when the WS was previously connected and is now trying to reconnect. */
@@ -60,6 +68,8 @@ export function MatchScoreHero({
   matchId,
   homeTeamName,
   awayTeamName,
+  homeTeamId,
+  awayTeamId,
   homeScore,
   awayScore,
   currentMinute,
@@ -70,9 +80,19 @@ export function MatchScoreHero({
   statusHint,
 }: MatchScoreHeroProps) {
   const t = useTranslations('matches.live');
+  // Both names open the club card in the rail when the page has one (the
+  // match pages do). Without a provider they stay plain labels.
+  const railCard = useRailCardOptional();
+  const openTeamCard = (teamId?: string | null) => {
+    if (!teamId || !railCard) return undefined;
+    return () => railCard.openTeam(teamId);
+  };
+  const homeOpen = openTeamCard(homeTeamId);
+  const awayOpen = openTeamCard(awayTeamId);
   // Pre-match / cancelled: no socket, no live minute — the caller owns the
   // label, and the pill is chrome-free.
   const isStatic = statusLabel != null;
+  const hasScore = typeof homeScore === 'number' && typeof awayScore === 'number';
   const pillTone =
     isStatic || isComplete
       ? 'bg-surface-container border border-outline-variant/40 text-on-surface-variant'
@@ -112,40 +132,76 @@ export function MatchScoreHero({
           secondary "Home"/"Away" label stay aligned with the big score. */}
       <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <div className="min-w-0 text-right">
-          <div
-            className="font-headline font-black text-2xl md:text-3xl text-on-surface truncate"
-            data-testid="match-home-name"
-          >
-            {homeTeamName}
-          </div>
+          {homeOpen ? (
+            <button
+              type="button"
+              onClick={homeOpen}
+              title={t('openTeamCard')}
+              data-testid="match-home-name"
+              className="block w-full truncate rounded-md text-right font-headline font-black text-2xl md:text-3xl text-on-surface transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              {homeTeamName}
+            </button>
+          ) : (
+            <div
+              className="font-headline font-black text-2xl md:text-3xl text-on-surface truncate"
+              data-testid="match-home-name"
+            >
+              {homeTeamName}
+            </div>
+          )}
           <div className="text-kicker font-bold uppercase tracking-widest text-on-surface-variant font-headline mt-0.5">
             {t('home')}
           </div>
         </div>
 
-        <div className="flex items-baseline gap-2 px-4">
-          <span
-            className="font-headline font-black text-5xl md:text-6xl tabular-nums text-primary leading-none"
-            data-testid="match-home-score"
+        {/* Before kickoff there is no scoreline to show — a 0 · 0 reads as a
+            result that has already happened. The slot keeps its width so the
+            names still sit either side of the same centre. */}
+        {hasScore ? (
+          <div className="flex items-baseline gap-2 px-4">
+            <span
+              className="font-headline font-black text-5xl md:text-6xl tabular-nums text-primary leading-none"
+              data-testid="match-home-score"
+            >
+              {homeScore}
+            </span>
+            <span className="font-headline text-2xl md:text-3xl text-on-surface-variant">·</span>
+            <span
+              className="font-headline font-black text-5xl md:text-6xl tabular-nums text-secondary leading-none"
+              data-testid="match-away-score"
+            >
+              {awayScore}
+            </span>
+          </div>
+        ) : (
+          <div
+            className="px-4 font-headline font-black text-3xl md:text-4xl uppercase tracking-[0.15em] text-on-surface-variant/70 leading-none"
+            data-testid="match-vs"
           >
-            {homeScore}
-          </span>
-          <span className="font-headline text-2xl md:text-3xl text-on-surface-variant">·</span>
-          <span
-            className="font-headline font-black text-5xl md:text-6xl tabular-nums text-secondary leading-none"
-            data-testid="match-away-score"
-          >
-            {awayScore}
-          </span>
-        </div>
+            VS
+          </div>
+        )}
 
         <div className="min-w-0 text-left">
-          <div
-            className="font-headline font-black text-2xl md:text-3xl text-on-surface truncate"
-            data-testid="match-away-name"
-          >
-            {awayTeamName}
-          </div>
+          {awayOpen ? (
+            <button
+              type="button"
+              onClick={awayOpen}
+              title={t('openTeamCard')}
+              data-testid="match-away-name"
+              className="block w-full truncate rounded-md text-left font-headline font-black text-2xl md:text-3xl text-on-surface transition-colors hover:text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50"
+            >
+              {awayTeamName}
+            </button>
+          ) : (
+            <div
+              className="font-headline font-black text-2xl md:text-3xl text-on-surface truncate"
+              data-testid="match-away-name"
+            >
+              {awayTeamName}
+            </div>
+          )}
           <div className="text-kicker font-bold uppercase tracking-widest text-on-surface-variant font-headline mt-0.5">
             {t('away')}
           </div>

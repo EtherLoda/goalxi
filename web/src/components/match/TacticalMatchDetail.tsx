@@ -15,9 +15,10 @@ import {
   type WeatherForecastRes,
   type WeatherType,
 } from '@/lib/api';
+import { weatherLabel } from '@/lib/weather-labels';
 import { MatchPitch, type MatchSnapshot } from './MatchPitch';
-import { MatchPitchStage } from './MatchPitchStage';
-import type { PitchMarkerMode } from './MatchPlayerMarker';
+import { MatchPitchStage, type PitchStageView } from './MatchPitchStage';
+import { MatchOverview } from './MatchOverview';
 import { SubbedOffStrip, type SubbedOffPlayer } from './SubbedOffStrip';
 import { subbedOffFrom } from './subbed-off';
 import { MatchProgressRail } from './MatchProgressRail';
@@ -62,8 +63,8 @@ interface TacticalMatchDetailProps {
     stadiumId?: string | null;
     homeScore?: number | null;
     awayScore?: number | null;
-    homeTeam?: { id?: string; name?: string; logoUrl?: string | null };
-    awayTeam?: { id?: string; name?: string; logoUrl?: string | null };
+    homeTeam?: { id?: string; name?: string; logo?: string | null };
+    awayTeam?: { id?: string; name?: string; logo?: string | null };
     status?: string;
     scheduledAt?: string | Date;
     homeForfeit?: boolean;
@@ -156,7 +157,7 @@ export function TacticalMatchDetail({
     () => (currentMinute != null ? currentMinute : getReportCurrentMinute(events)),
     [currentMinute, events],
   );
-  const [pitchMode, setPitchMode] = useState<PitchMarkerMode>('lineup');
+  const [pitchMode, setPitchMode] = useState<PitchStageView>('overview');
   // Compact list by default; the toggle reveals the chances that missed.
   const [showChances, setShowChances] = useState(false);
   // Cross-panel selection: a glyph in the strip or a row in the key-events
@@ -181,6 +182,8 @@ export function TacticalMatchDetail({
   );
   const homeTeamId = match.homeTeam?.id;
   const awayTeamId = match.awayTeam?.id;
+  // Weather names live under `matchInfo` (shared with the dossier panel).
+  const tMatchInfo = useTranslations('matchInfo');
   const tLiveChrome = useTranslations('matches.live');
   const tChip = useTranslations('matches.bento.pitchChip');
 
@@ -381,14 +384,33 @@ export function TacticalMatchDetail({
         ? tLiveChrome('scheduledFor')
         : undefined;
 
+  // A fixture that has not kicked off has no scoreline: the hero shows "VS"
+  // there, because "0 · 0" reads as a result rather than a kickoff.
+  const heroHasResult =
+    !isPreMatch && match.status !== MATCH_STATUS.CANCELLED;
+
   const hero = (
     <MatchScoreHero
       locale={locale}
       matchId={matchId}
       homeTeamName={homeName}
       awayTeamName={awayName}
-      homeScore={footballScore ? footballScore.home : (match.homeScore ?? 0)}
-      awayScore={footballScore ? footballScore.away : (match.awayScore ?? 0)}
+      homeTeamId={match.homeTeam?.id ?? null}
+      awayTeamId={match.awayTeam?.id ?? null}
+      homeScore={
+        heroHasResult
+          ? footballScore
+            ? footballScore.home
+            : (match.homeScore ?? 0)
+          : null
+      }
+      awayScore={
+        heroHasResult
+          ? footballScore
+            ? footballScore.away
+            : (match.awayScore ?? 0)
+          : null
+      }
       currentMinute={reportCurrentMinute}
       isComplete={isCompleted}
       isConnected={false}
@@ -397,126 +419,100 @@ export function TacticalMatchDetail({
     />
   );
 
-  // Pre-match: no events, snapshots or stats yet. Show the empty pitch plus a
-  // right rail with the venue, kickoff time and the weather forecast. The
-  // timeline, bench, commentary and lane stats stay hidden because there is no
-  // data behind them.
+  // Pre-match: no events, snapshots or stats yet. Show the same 概览 poster the
+  // finished report opens on — an empty pitch drawing said nothing about the
+  // fixture, while the ground it is played at plus both crests is the one thing
+  // that *is* known before kickoff. The right rail keeps the match dossier; the
+  // timeline, bench, commentary, key events and lane stats stay hidden because
+  // there is no data behind them.
   if (isPreMatch) {
     return (
       <MatchPage
         mode="report"
         hero={hero}
         main={
-          <div className="w-full">
-            <MatchPitch
-              homeTactics={null}
-              awayTactics={null}
-              homeRoster={[]}
-              awayRoster={[]}
-              activeSnapshot={null}
-              mode="lineup"
-              homeForfeit={false}
-              awayForfeit={false}
-              homeTeamName={homeName}
-              awayTeamName={awayName}
-            />
+          <div className="relative w-full border border-white/5 bg-ink-750">
+            <div className="overflow-hidden">
+              <MatchOverview
+                homeTeamName={homeName}
+                awayTeamName={awayName}
+                homeTeamLogo={match.homeTeam?.logo}
+                awayTeamLogo={match.awayTeam?.logo}
+                homeScore={null}
+                awayScore={null}
+                stadiumId={match.stadiumId}
+                venue={resolvedVenue}
+              />
+            </div>
           </div>
         }
         aside={
           <>
-            <div className="glass-panel rounded-2xl p-4">
+            <div className="glass-panel rounded-2xl p-4 shrink-0">
               <h3 className="font-headline font-bold text-kicker uppercase tracking-widest text-primary/80 mb-3 flex items-center gap-2">
                 <AppIcon name="stadium" className="text-base" />
                 {tLiveChrome('matchInfo') ?? 'Match Info'}
               </h3>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <AppIcon name="place" className="text-on-surface/40 text-sm" />
-                  <span className="font-headline font-bold text-sm text-on-surface/90">
-                    {resolvedVenue ?? tLiveChrome('venueTbd') ?? 'Venue TBD'}
+              {/* Same dossier the finished report shows, not a hand-rolled
+                  three-row summary: the panel already drops the rows it has no
+                  data for (attendance, gate receipts), so before kickoff it
+                  reads as the fixture's calendar entry and after it gains the
+                  crowd. */}
+              <MatchInfoPanel
+                match={{
+                  ...match,
+                  weather: resolvedWeather,
+                  attendance: resolvedAttendance,
+                  venue: resolvedVenue,
+                }}
+              />
+
+              {/* Weather is the one dossier row a scheduled fixture can be
+                  missing: the panel drops it when there is no row yet, but
+                  "unknown" is itself useful — say which kind of unknown it is
+                  instead of leaving the reader wondering whether the card
+                  failed to load. */}
+              {!resolvedWeather && (
+                <div className="mt-2 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
+                  <span className="text-kicker uppercase tracking-[0.14em] text-muted">
+                    {tLiveChrome('weatherForecastLabel') ?? 'Forecast'}
+                  </span>
+                  <span className="text-label text-muted">
+                    {daysUntilMatch > MAX_FORECAST_DAYS
+                      ? (tLiveChrome('weatherForecastOutOfRange') ??
+                        `Out of range (>${MAX_FORECAST_DAYS} days)`)
+                      : (tLiveChrome('weatherForecastTbd') ?? 'Decided at kickoff')}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">
-                      <AppIcon
-                        name={
-                          match.weather
-                            ? weatherIconName(match.weather)
-                            : forecast?.forecasts?.[0]
-                              ? weatherIconName(forecast.forecasts[0].weather)
-                              : 'help_outline'
-                        }
-                      />
-                    </span>
-                    <span className="font-headline font-bold text-sm text-on-surface/90">
-                      {tLiveChrome('weatherForecastLabel') ?? 'Forecast'}:{' '}
-                      {match.weather ? (
-                        <span className="capitalize">
-                          {String(match.weather).replace('_', ' ')}
-                        </span>
-                      ) : daysUntilMatch > MAX_FORECAST_DAYS ? (
-                        <span className="text-on-surface/60 font-normal">
-                          {tLiveChrome('weatherForecastOutOfRange') ??
-                            `Out of range (>${MAX_FORECAST_DAYS} days)`}
-                        </span>
-                      ) : forecast?.forecasts?.[0] ? (
-                        <span className="capitalize">
-                          {forecast.forecasts[0].weather.replace('_', ' ')}{' '}
-                          <span className="text-on-surface/50 font-normal">
-                            ({forecast.forecasts[0].probability}%)
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="text-on-surface/60 font-normal">
-                          {tLiveChrome('weatherForecastTbd') ??
-                            'Decided at kickoff'}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  {forecast &&
-                    forecast.source !== 'out_of_range' &&
-                    forecast.forecasts.length > 1 && (
-                      <div className="flex flex-wrap gap-1.5 pl-6">
-                        {forecast.forecasts.slice(1).map((f: WeatherForecastEntry) => (
-                          <span
-                            key={f.weather}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-kicker font-label text-on-surface/60"
-                          >
-                            <AppIcon name={weatherIconName(f.weather)} />
-                            <span className="capitalize">
-                              {f.weather.replace('_', ' ')}
-                            </span>
-                            <span className="text-on-surface/40">{f.probability}%</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                </div>
-                {match.scheduledAt && (
-                  <div className="flex items-center gap-2">
-                    <AppIcon name="schedule" className="text-on-surface/40 text-sm" />
-                    <span className="font-headline font-bold text-sm text-on-surface/90">
-                      {tLiveChrome('scheduledFor') ?? 'Kickoff'}:{' '}
-                      {new Date(match.scheduledAt).toLocaleString()}
-                    </span>
-                  </div>
-                )}
-                {match.status === MATCH_STATUS.CANCELLED && (
-                  <p className="text-kicker font-label text-error uppercase tracking-widest mt-1">
-                    {tLiveChrome('cancelled') ?? 'Cancelled'}
-                  </p>
-                )}
-              </div>
-            </div>
+              )}
 
-            <div className="glass-panel rounded-2xl p-4 flex flex-col items-center text-center gap-2">
-              <AppIcon name="event" className="text-3xl text-primary/40" />
-              <p className="text-xs text-on-surface-variant font-headline">
-                {tLiveChrome('notStartedBody') ??
-                  'Lineups, live stats and the event timeline will appear here once the match kicks off.'}
-              </p>
+              {/* The forecast outlook — the one thing this card can say that
+                  the report cannot: what the weather will do over the next
+                  few days, before a kickoff weather row exists. */}
+              {forecast &&
+                forecast.source !== 'out_of_range' &&
+                forecast.forecasts.length > 1 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/[0.07] pt-2.5">
+                    {forecast.forecasts.slice(1).map((f: WeatherForecastEntry) => (
+                      <span
+                        key={f.weather}
+                        className="inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 font-label text-kicker text-on-surface/60"
+                      >
+                        <AppIcon name={weatherIconName(f.weather)} />
+                        <span className="capitalize">
+                          {weatherLabel(f.weather, tMatchInfo)}
+                        </span>
+                        <span className="text-on-surface/40">{f.probability}%</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+              {match.status === MATCH_STATUS.CANCELLED && (
+                <p className="mt-3 font-label text-kicker uppercase tracking-widest text-error">
+                  {tLiveChrome('cancelled') ?? 'Cancelled'}
+                </p>
+              )}
             </div>
           </>
         }
@@ -547,42 +543,75 @@ export function TacticalMatchDetail({
                   }
                 />
               }
-              footer={<SubbedOffStrip players={subbedOffFrom(events, match.homeTeam?.id)} />}
+              footer={
+                // The subbed-off strip describes the eleven on the pitch;
+                // the overview is not showing them.
+                pitchMode === 'overview' ? undefined : (
+                  <SubbedOffStrip players={subbedOffFrom(events, match.homeTeam?.id)} />
+                )
+              }
             >
-              <MatchPitch
-                homeTactics={homeTactics}
-                awayTactics={awayTactics}
-                homeRoster={homeRoster}
-                awayRoster={awayRoster}
-                activeSnapshot={activeSnapshot}
-                mode={pitchMode}
-                homeForfeit={match.homeForfeit ?? false}
-                awayForfeit={match.awayForfeit ?? false}
-                homeTeamName={homeName}
-                awayTeamName={awayName}
-                highlightedPlayerIds={highlightedPlayerIds}
-              />
+              {pitchMode === 'overview' ? (
+                <MatchOverview
+                  homeTeamName={homeName}
+                  awayTeamName={awayName}
+                  homeTeamLogo={match.homeTeam?.logo}
+                  awayTeamLogo={match.awayTeam?.logo}
+                  homeScore={footballScore ? footballScore.home : (match.homeScore ?? 0)}
+                  awayScore={footballScore ? footballScore.away : (match.awayScore ?? 0)}
+                  stadiumId={match.stadiumId}
+                  venue={resolvedVenue}
+                />
+              ) : (
+                <MatchPitch
+                  homeTactics={homeTactics}
+                  awayTactics={awayTactics}
+                  homeRoster={homeRoster}
+                  awayRoster={awayRoster}
+                  activeSnapshot={activeSnapshot}
+                  mode={pitchMode}
+                  homeForfeit={match.homeForfeit ?? false}
+                  awayForfeit={match.awayForfeit ?? false}
+                  homeTeamName={homeName}
+                  awayTeamName={awayName}
+                  highlightedPlayerIds={highlightedPlayerIds}
+                />
+              )}
             </MatchPitchStage>
           </div>
         </div>
       }
       timeline={null}
       commentary={
-        <LiveCommentary
-          events={events}
-          currentMinute={reportCurrentMinute}
-          homeTeamName={homeName}
-          awayTeamName={awayName}
-          homeTeamId={match.homeTeam?.id ?? null}
-          awayTeamId={match.awayTeam?.id ?? null}
-          homeScore={footballScore ? footballScore.home : (match.homeScore ?? 0)}
-          awayScore={footballScore ? footballScore.away : (match.awayScore ?? 0)}
-          venue={match.venue ?? null}
-          capacity={match.capacity ?? null}
-          mode="replay"
-          selectedEventId={selectedEventId}
-          onSelectEvent={selectEvent}
-        />
+        <div className="space-y-3">
+          <LiveCommentary
+            events={events}
+            currentMinute={reportCurrentMinute}
+            homeTeamName={homeName}
+            awayTeamName={awayName}
+            homeTeamId={match.homeTeam?.id ?? null}
+            awayTeamId={match.awayTeam?.id ?? null}
+            homeScore={footballScore ? footballScore.home : (match.homeScore ?? 0)}
+            awayScore={footballScore ? footballScore.away : (match.awayScore ?? 0)}
+            venue={match.venue ?? null}
+            capacity={match.capacity ?? null}
+            mode="replay"
+            selectedEventId={selectedEventId}
+            onSelectEvent={selectEvent}
+          />
+
+          {/* Lane strength sits under the report, in the wide column: at
+              300px the tier chips and bars were unreadable. */}
+          {stats?.homeTeamStats?.laneStrengthAverages &&
+            stats?.awayTeamStats?.laneStrengthAverages && (
+              <StatsResult
+                homeLaneStrength={stats.homeTeamStats.laneStrengthAverages}
+                awayLaneStrength={stats.awayTeamStats.laneStrengthAverages}
+                homeTeamName={homeName}
+                awayTeamName={awayName}
+              />
+            )}
+        </div>
       }
       aside={
         <>
@@ -641,16 +670,6 @@ export function TacticalMatchDetail({
             homeTeamId={match.homeTeam?.id ?? null}
             awayTeamId={match.awayTeam?.id ?? null}
           />
-
-          {stats?.homeTeamStats?.laneStrengthAverages &&
-            stats?.awayTeamStats?.laneStrengthAverages && (
-              <StatsResult
-                homeLaneStrength={stats.homeTeamStats.laneStrengthAverages}
-                awayLaneStrength={stats.awayTeamStats.laneStrengthAverages}
-                homeTeamName={homeName}
-                awayTeamName={awayName}
-              />
-            )}
 
           <ChanceDistribution
             breakdown={chanceBreakdown}

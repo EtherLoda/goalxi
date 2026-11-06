@@ -23,8 +23,8 @@ import { type Player, type Tactics, type Match } from '@/lib/api';
 import { type MatchState, type WsMatchEvent } from '@/hooks/useMatchPage';
 import { LiveCommentary } from './LiveCommentary';
 import { MatchPitch } from './MatchPitch';
-import { MatchPitchStage } from './MatchPitchStage';
-import type { PitchMarkerMode } from './MatchPlayerMarker';
+import { MatchPitchStage, type PitchStageView } from './MatchPitchStage';
+import { MatchOverview } from './MatchOverview';
 import { SubbedOffStrip } from './SubbedOffStrip';
 import { subbedOffFrom } from './subbed-off';
 import { MatchProgressRail } from './MatchProgressRail';
@@ -89,7 +89,7 @@ export function MatchLiveView({
 
   const [matchEnded, setMatchEnded] = useState(false);
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [pitchMode, setPitchMode] = useState<PitchMarkerMode>('lineup');
+  const [pitchMode, setPitchMode] = useState<PitchStageView>('overview');
   // Compact list by default; the toggle reveals the chances that missed.
   const [showChances, setShowChances] = useState(false);
   // Cross-panel selection (strip glyph / key-events row → feed highlight).
@@ -327,6 +327,8 @@ export function MatchLiveView({
           matchId={matchId}
           homeTeamName={homeTeamName}
           awayTeamName={awayTeamName}
+          homeTeamId={matchState?.homeTeam.id ?? match?.homeTeam?.id ?? null}
+          awayTeamId={matchState?.awayTeam.id ?? match?.awayTeam?.id ?? null}
           homeScore={matchState?.homeScore ?? 0}
           awayScore={matchState?.awayScore ?? 0}
           currentMinute={currentMinute}
@@ -354,21 +356,39 @@ export function MatchLiveView({
                   }
                 />
               }
-              footer={<SubbedOffStrip players={subbedOffFrom(visibleEvents, match?.homeTeam?.id)} />}
+              footer={
+                // The subbed-off strip belongs to the pitch read.
+                pitchMode === 'overview' ? undefined : (
+                  <SubbedOffStrip players={subbedOffFrom(visibleEvents, match?.homeTeam?.id)} />
+                )
+              }
             >
-              <MatchPitch
-                homeTactics={homeTactics}
-                awayTactics={awayTactics}
-                homeRoster={homeRoster}
-                awayRoster={awayRoster}
-                activeSnapshot={snapshots[activeSnapshotIndex] ?? null}
-                mode={pitchMode}
-                homeForfeit={match?.homeForfeit ?? false}
-                awayForfeit={match?.awayForfeit ?? false}
-                homeTeamName={homeTeamName}
-                awayTeamName={awayTeamName}
-                highlightedPlayerIds={highlightedPlayerIds}
-              />
+              {pitchMode === 'overview' ? (
+                <MatchOverview
+                  homeTeamName={homeTeamName}
+                  awayTeamName={awayTeamName}
+                  homeTeamLogo={matchState?.homeTeam.logo ?? match?.homeTeam?.logo}
+                  awayTeamLogo={matchState?.awayTeam.logo ?? match?.awayTeam?.logo}
+                  homeScore={matchState ? matchState.homeScore : null}
+                  awayScore={matchState ? matchState.awayScore : null}
+                  stadiumId={match?.stadiumId}
+                  venue={match?.venue}
+                />
+              ) : (
+                <MatchPitch
+                  homeTactics={homeTactics}
+                  awayTactics={awayTactics}
+                  homeRoster={homeRoster}
+                  awayRoster={awayRoster}
+                  activeSnapshot={snapshots[activeSnapshotIndex] ?? null}
+                  mode={pitchMode}
+                  homeForfeit={match?.homeForfeit ?? false}
+                  awayForfeit={match?.awayForfeit ?? false}
+                  homeTeamName={homeTeamName}
+                  awayTeamName={awayTeamName}
+                  highlightedPlayerIds={highlightedPlayerIds}
+                />
+              )}
             </MatchPitchStage>
           </div>
         </>

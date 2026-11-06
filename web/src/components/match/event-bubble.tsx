@@ -31,6 +31,7 @@ import type { MatchEvent } from '@/lib/api';
 import { canonicalEventType, formatEventCommentary } from '@/lib/commentary';
 import { LinkedPlayerText } from './linked-player-text';
 import { formationOf, lineOf, sortLineup } from './lineup-order';
+import { useRailCardOptional } from './rail-card-context';
 import { eventIcon } from './commentary-icons';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { eventCodeFromTypeName } from '@/lib/event-code';
@@ -86,15 +87,22 @@ function PlayerIntroSheets({
   data,
   homeTeamName,
   awayTeamName,
+  homeTeamId,
+  awayTeamId,
   homeColor,
   awayColor,
 }: {
   data: Record<string, unknown> | null | undefined;
   homeTeamName: string;
   awayTeamName: string;
+  homeTeamId?: string | null;
+  awayTeamId?: string | null;
   homeColor?: string | null;
   awayColor?: string | null;
 }) {
+  // Both sheet headings open the club card in the rail, same as the score
+  // header: the team sheet is where a reader stops to ask "who are these guys".
+  const railCard = useRailCardOptional();
   const home = (data?.homePlayers as IntroPlayer[] | undefined) ?? [];
   const away = (data?.awayPlayers as IntroPlayer[] | undefined) ?? [];
   if (home.length === 0 && away.length === 0) return null;
@@ -102,13 +110,13 @@ function PlayerIntroSheets({
   // The engine hands the XI over in slot-code order (CB, CF, CM, GK, …);
   // a team sheet reads keeper first, then back line → midfield → attack.
   const sheets = [
-    { key: 'home', team: homeTeamName, players: sortLineup(home), color: homeColor },
-    { key: 'away', team: awayTeamName, players: sortLineup(away), color: awayColor },
+    { key: 'home', team: homeTeamName, teamId: homeTeamId, players: sortLineup(home), color: homeColor },
+    { key: 'away', team: awayTeamName, teamId: awayTeamId, players: sortLineup(away), color: awayColor },
   ];
 
   return (
     <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-      {sheets.map(({ key, team, players, color }) => {
+      {sheets.map(({ key, team, teamId, players, color }) => {
         if (players.length === 0) return null;
         const formation = formationOf(players);
         return (
@@ -119,7 +127,17 @@ function PlayerIntroSheets({
                 className="inline-block size-1.5 shrink-0 translate-y-[-1px] rounded-full"
                 style={color ? { backgroundColor: color } : undefined}
               />
-              <span className="truncate">{team}</span>
+              {teamId && railCard ? (
+                <button
+                  type="button"
+                  onClick={() => railCard.openTeam(teamId)}
+                  className="truncate rounded-sm text-left transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  {team}
+                </button>
+              ) : (
+                <span className="truncate">{team}</span>
+              )}
               {formation ? (
                 <span className="shrink-0 font-mono text-[10px] tracking-normal text-on-surface-variant/55">
                   · {formation}
@@ -350,6 +368,8 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
                 data={event.data}
                 homeTeamName={homeTeamName}
                 awayTeamName={awayTeamName}
+                homeTeamId={homeTeamId}
+                awayTeamId={awayTeamId}
                 homeColor={homeColor}
                 awayColor={awayColor}
               />
