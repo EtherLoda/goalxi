@@ -360,17 +360,25 @@ function DashboardPageContent() {
                     instead of leaving the card bottom empty. */}
                 {upcomingMatch ? (
                   <div className="flex items-center justify-between gap-4 border-t border-white/5 pt-4">
-                    <span className="inline-flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
-                      <AppIcon
-                        name={upcomingMatch.tacticsLocked ? "lock" : "strategy"}
-                        className={`text-[13px] ${
-                          upcomingMatch.tacticsLocked ? "text-tertiary" : "text-primary"
-                        }`}
-                      />
-                      {upcomingMatch.tacticsLocked
-                        ? t("dashboard.tacticsLocked")
-                        : t("dashboard.tacticsPending")}
-                    </span>
+                    {upcomingMatch.tacticsLocked ? (
+                      <span className="inline-flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
+                        <AppIcon name="lock" className="text-[13px] text-tertiary" />
+                        {t("dashboard.tacticsLocked")}
+                      </span>
+                    ) : (
+                      /* Straight into the editor: the row is the tactics
+                         call-to-action, not a label. */
+                      <Link
+                        href={`/${locale}/matches/${upcomingMatch.id}/tactics`}
+                        className="group inline-flex items-center gap-2 rounded-md font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary underline-offset-4 transition hover:text-primary/80 hover:underline"
+                      >
+                        <AppIcon
+                          name="tactics"
+                          className="text-[13px] transition-transform group-hover:scale-110"
+                        />
+                        {t("dashboard.tacticsPending")}
+                      </Link>
+                    )}
                     <Link
                       href={`/${locale}/matches/${upcomingMatch.id}`}
                       className="inline-flex items-center gap-1 font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary transition hover:text-primary/80"

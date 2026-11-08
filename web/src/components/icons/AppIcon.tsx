@@ -25,6 +25,7 @@ import {
   CalendarX,
   ChartNoAxesColumnIncreasing,
   ChartNoAxesCombined,
+  ChartNoAxesGantt,
   Check,
   CheckCheck,
   ChevronDown,
@@ -307,6 +308,9 @@ const ICON_MAP = {
   star: Star,
   storefront: Store,
   strategy: Target,
+  // Three staggered bars — the line-up / set-piece board. Used by the
+  // dashboard's "pending tactics" row, which links straight to the editor.
+  tactics: ChartNoAxesGantt,
   swap_horiz: ArrowLeftRight,
   swap_vert: ArrowUpDown,
   thumb_up: ThumbsUp,
