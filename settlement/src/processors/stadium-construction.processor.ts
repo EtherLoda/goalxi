@@ -173,6 +173,7 @@ export class StadiumConstructionProcessor extends WorkerHost {
       if (refundAmount > 0) {
         const finance = await financeRepo.findOne({
           where: { teamId: row.teamId },
+          lock: { mode: 'pessimistic_write' },
         });
         if (finance) {
           finance.balance += refundAmount;

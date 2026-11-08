@@ -5,14 +5,17 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Adds a CHECK constraint on `finance.balance` so a team can
  * carry debt (negative balance) down to but not past -1,000,000.
- * A team deeper than that is a bug, not a gameplay state — the
- * application layer (`FinanceService.processTransaction` /
- * `processWeeklySettlementAtomic`) treats any write that would
- * drop the balance below the floor as a rejected transaction
- * and surfaces a 4xx to the caller. The DB-level CHECK is the
- * backstop in case an application path forgets the pre-check
- * (e.g. a new code path that adds a raw `UPDATE finance
- * SET balance = balance - X`).
+ *
+ * The application layer pre-checks it (it did not when this
+ * migration was first written): `FinanceService.processTransaction`
+ * rejects a write that would drop the balance below the floor with
+ * a 4xx, and `processWeeklySettlementAtomic` caps the week's
+ * expenses so the club lands exactly on the floor instead of
+ * failing the whole settlement — a failed settlement would roll
+ * the sponsorship income back with it and retry forever. The
+ * DB-level CHECK is the backstop in case an application path
+ * forgets the pre-check (e.g. a new code path that adds a raw
+ * `UPDATE finance SET balance = balance - X`).
  *
  * -1,000,000 is the agreed design cap. The new-manager
  * "starting balance = 500k + starting fans = 10k" baseline

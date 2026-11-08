@@ -197,6 +197,44 @@ describe('StadiumConstructionService', () => {
         service.start('team-1', StadiumConstructionKind.EXPAND, 5_000, OWNER),
       ).rejects.toThrow(/already has a construction/);
     });
+
+    it('rejects when the club cannot afford the construction', async () => {
+      stadiumRepo.findOne.mockResolvedValue(mockStadium({ capacity: 10_000 }));
+      constructionRepo.findOne.mockResolvedValueOnce(null);
+      constructionRepo.save.mockResolvedValue(mockConstruction());
+
+      const financeRepo = {
+        findOne: jest.fn().mockResolvedValue({ balance: 1_000 }),
+        save: jest.fn(),
+      };
+      const transactionRepo = {
+        create: jest.fn((x: any) => x),
+        save: jest.fn(),
+      };
+      const constructionTxRepo = {
+        create: jest.fn((x) => x),
+        save: jest.fn((x) => x),
+      };
+      dataSource.transaction.mockImplementationOnce(async (cb: any) =>
+        cb({
+          getRepository: (Entity: any) => {
+            if (Entity.name === 'StadiumConstructionEntity')
+              return constructionTxRepo;
+            if (Entity.name === 'FinanceEntity') return financeRepo;
+            if (Entity.name === 'TransactionEntity') return transactionRepo;
+            return { save: jest.fn(), create: jest.fn((x) => x) };
+          },
+        }),
+      );
+
+      // 5,000 seats × STADIUM_COST_PER_SEAT = 50,000 > 1,000.
+      await expect(
+        service.start('team-1', StadiumConstructionKind.EXPAND, 5_000, OWNER),
+      ).rejects.toThrow(/Insufficient funds/);
+
+      expect(financeRepo.save).not.toHaveBeenCalled();
+      expect(transactionRepo.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('start — happy path', () => {
@@ -206,7 +244,7 @@ describe('StadiumConstructionService', () => {
       constructionRepo.save.mockResolvedValue(mockConstruction());
 
       const financeRepo = {
-        findOne: jest.fn().mockResolvedValue({ balance: 100_000 }),
+        findOne: jest.fn().mockResolvedValue({ balance: 300_000 }),
         save: jest.fn(),
       };
       const transactionRepo = {
@@ -241,7 +279,7 @@ describe('StadiumConstructionService', () => {
       expect(financeRepo.findOne).toHaveBeenCalled();
       expect(financeRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          balance: 100_000 - 5_000 * STADIUM_COST_PER_SEAT,
+          balance: 300_000 - 5_000 * STADIUM_COST_PER_SEAT,
         }),
       );
       expect(transactionRepo.save).toHaveBeenCalledWith(

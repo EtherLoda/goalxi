@@ -32,6 +32,23 @@ export const FINANCE_CONSTANTS = {
 } as const;
 
 /**
+ * Hard debt floor for `finance.balance`.
+ *
+ * Mirrors the `finance_balance_floor` CHECK constraint added by migration
+ * `1729600000000-AddFinanceBalanceFloor`. The constraint is the database
+ * backstop; `FinanceService` pre-checks it so a user-facing write fails
+ * with a 4xx instead of a raw `QueryFailedError` (500).
+ *
+ * Weekly settlement treats the floor as a spending limit rather than a
+ * failure: income is always credited and expenses are capped so the club
+ * lands exactly on the floor. Failing the whole settlement instead would
+ * leave a bankrupt club stuck forever — every Monday's BullMQ retry would
+ * re-attempt the same over-budget debit and roll the sponsorship back
+ * with it.
+ */
+export const FINANCE_BALANCE_FLOOR = -1_000_000;
+
+/**
  * 联赛排名奖金（赛季结束时发放）
  * 结构: { [tier]: { [position]: amount } }
  * Position 1=冠军, 2=亚军, 3-4=3-4名, 5-8=5-8名

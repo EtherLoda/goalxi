@@ -162,10 +162,16 @@ export class StadiumConstructionService {
         const transactionRepo = manager.getRepository(TransactionEntity);
         const finance = await financeRepo.findOne({
           where: { teamId: teamUuid },
+          lock: { mode: 'pessimistic_write' },
         });
         if (!finance) {
           throw new NotFoundException(
             `Finance record not found for team ${teamId}`,
+          );
+        }
+        if (finance.balance < cost) {
+          throw new BadRequestException(
+            `Insufficient funds: this construction costs ${cost.toLocaleString()} but the club balance is ${finance.balance.toLocaleString()}`,
           );
         }
         finance.balance -= cost;
@@ -279,9 +285,15 @@ export class StadiumConstructionService {
       const transactionRepo = manager.getRepository(TransactionEntity);
       const finance = await financeRepo.findOne({
         where: { teamId: teamUuid },
+        lock: { mode: 'pessimistic_write' },
       });
       if (!finance) {
         throw new NotFoundException(`Finance record not found for team ${teamId}`);
+      }
+      if (finance.balance < cost) {
+        throw new BadRequestException(
+          `Insufficient funds: this upgrade costs ${cost.toLocaleString()} but the club balance is ${finance.balance.toLocaleString()}`,
+        );
       }
       finance.balance -= cost;
       await financeRepo.save(finance);

@@ -182,6 +182,12 @@ describe('TransferProcessor', () => {
       TransactionEntity: { save: jest.fn(async (r: any) => r) },
       PlayerEventEntity: { save: jest.fn(async (r: any) => r) },
       PlayerTransactionEntity: { save: jest.fn(async (r: any) => r) },
+      // `scheduleSeasonWeek` asks the fixture list which week we are in;
+      // without this entry `manager.getRepository(MatchEntity)` is
+      // undefined and the settlement throws before writing a ledger row.
+      MatchEntity: {
+        findOne: jest.fn(async () => ({ season: 1, week: 4 })),
+      },
     };
 
     // Finance rows are reached via a query builder — that is where the
@@ -391,6 +397,10 @@ describe('TransferProcessor', () => {
       expect(amounts).toEqual([-FEE, FEE]);
       expect(amounts.reduce((a: number, b: number) => a + b, 0)).toBe(0);
       expect(ledger[0].type).not.toBe(ledger[1].type);
+      // Both rows carry the fixture-derived week. They used to omit it
+      // entirely, so the column's DEFAULT 1 piled every transfer into
+      // week 1 of the season regardless of when it happened.
+      expect(ledger.map((r: any) => r.week)).toEqual([4, 4]);
     });
 
     it('moves the player to the buyer and clears onTransfer', async () => {

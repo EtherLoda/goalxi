@@ -8,10 +8,12 @@ import {
   AuctionEntity,
   AuctionStatus,
   FinanceEntity,
+  MatchEntity,
   PlayerEntity,
   PlayerEventEntity,
   PlayerEventType,
   PlayerTransactionEntity,
+  scheduleSeasonWeek,
   TeamEntity,
   TransactionEntity,
   TransactionType,
@@ -230,6 +232,22 @@ export class TransferProcessor extends WorkerHost {
         const financeRepo = manager.getRepository(FinanceEntity);
         const transactionRepo = manager.getRepository(TransactionEntity);
 
+        // Resolve the week the money belongs to.
+        //
+        // The job carries the season it was stamped with at auction close
+        // but has never carried a week, so both ledger rows below fell
+        // through to the column's `DEFAULT 1` and every transfer showed
+        // up in week 1 on the finance page. Ask the fixture list instead
+        // (same helper the stadium API uses); `MAX(match.week)` is wrong
+        // here because matches for later weeks are already scheduled.
+        const { season: scheduleSeason, week: settlementWeek } =
+          await scheduleSeasonWeek(manager.getRepository(MatchEntity));
+        if (scheduleSeason !== season) {
+          this.jobLog.warn(
+            `[TransferProcessor] Settlement resolves to season ${scheduleSeason} week ${settlementWeek}, but the job was stamped season ${season}`,
+          );
+        }
+
         // 1. Verify buyer team and validate balance
         const buyer = await teamRepo.findOne({
           where: { id: buyerTeamId as Uuid },
@@ -268,6 +286,7 @@ export class TransferProcessor extends WorkerHost {
           amount: -amount,
           type: TransactionType.TRANSFER_OUT,
           season,
+          week: settlementWeek,
           description: `Transfer fee paid for player ${playerId}`,
           relatedId: transactionId,
         });
@@ -294,6 +313,7 @@ export class TransferProcessor extends WorkerHost {
           amount: amount,
           type: TransactionType.TRANSFER_IN,
           season,
+          week: settlementWeek,
           description: `Transfer fee received for player ${playerId}`,
           relatedId: transactionId,
         });

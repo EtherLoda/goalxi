@@ -205,6 +205,7 @@ describe('MatchCompletionService data-flow review', () => {
         {
           provide: FinanceService,
           useValue: {
+            hasTransaction: jest.fn().mockResolvedValue(false),
             processTransaction: jest.fn().mockResolvedValue(undefined),
           },
         },
@@ -428,6 +429,37 @@ describe('MatchCompletionService data-flow review', () => {
       expect(settledCall![1].settledAt).toBeInstanceOf(Date);
       // And the cache key is stamped after it, not before.
       expect(cacheService.setMatchProcessed).toHaveBeenCalled();
+    });
+
+    it('does not re-credit ticket income already present in the ledger', async () => {
+      const match = buildMatch({
+        homeTeam: { id: 'team-home', name: 'Home', eloRating: 1500 },
+        awayTeam: { id: 'team-away', name: 'Away', eloRating: 1500 },
+        league: { tier: 1 },
+      });
+      matchRepository.findOne.mockResolvedValue(match);
+      wireHappyPath();
+      stadiumRepository.findOne.mockResolvedValue({
+        isBuilt: true,
+        capacity: 50_000,
+      } as any);
+      fanRepository.findOne.mockResolvedValue({
+        totalFans: 40_000,
+        fanEmotion: 60,
+      } as any);
+      // `settled_at` is stamped after revenue, so a crash between the two
+      // re-runs completion. The ledger row (relatedId = match id) is the
+      // earlier receipt and must stop a second gate payout.
+      financeService.hasTransaction.mockResolvedValue(true);
+
+      await service.completeMatch(match.id);
+
+      expect(financeService.hasTransaction).toHaveBeenCalledWith(
+        'team-home',
+        'TICKET_INCOME',
+        'match-receipt',
+      );
+      expect(financeService.processTransaction).not.toHaveBeenCalled();
     });
 
     it('REGRESSION: skips a match that is already settled', async () => {

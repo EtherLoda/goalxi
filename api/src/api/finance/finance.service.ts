@@ -1,6 +1,7 @@
 import { Uuid } from '@/common/types/common.type';
 import {
   FanEntity,
+  FINANCE_BALANCE_FLOOR,
   FINANCE_CONSTANTS,
   FinanceEntity,
   PlayerEntity,
@@ -12,7 +13,12 @@ import {
   TransactionType,
 } from '@goalxi/database';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 
@@ -122,6 +128,19 @@ export class FinanceService {
         );
       }
 
+      // Debt floor.
+      //
+      // The DB has a CHECK (`balance >= -1000000`) but nothing above it
+      // pre-checked, so crossing the floor surfaced as a raw
+      // `QueryFailedError` — a 500 the caller cannot act on. Reject
+      // before any write so the transaction has nothing to roll back and
+      // the API returns a proper 400.
+      if (finance.balance + amount < FINANCE_BALANCE_FLOOR) {
+        throw new BadRequestException(
+          `Transaction rejected: balance would drop below the debt floor of ${FINANCE_BALANCE_FLOOR.toLocaleString()}`,
+        );
+      }
+
       // Update FinanceEntity.balance
       finance.balance += amount;
       await financeRepo.save(finance);
@@ -177,6 +196,25 @@ export class FinanceService {
       relations: ['team'],
       order: { createdAt: 'DESC' },
     });
+  }
+
+  /**
+   * "Did this exact ledger row already land?" probe.
+   *
+   * Used by match completion to keep ticket income retry-safe: the
+   * match's `settled_at` receipt is stamped AFTER revenue is credited,
+   * so a crash between the two re-runs completion. The ledger row's
+   * `relatedId` is the match id, which makes it a durable receipt.
+   */
+  async hasTransaction(
+    teamId: Uuid,
+    type: TransactionType,
+    relatedId: string,
+  ): Promise<boolean> {
+    const existing = await this.transactionRepo.findOne({
+      where: { teamId, type, relatedId },
+    });
+    return existing !== null;
   }
 
   async getSeasonalStats(teamId: Uuid, season: number) {
@@ -278,6 +316,29 @@ export class FinanceService {
       finance = await financeRepo.save(finance);
     }
 
+    // Idempotency guard.
+    //
+    // The BullMQ `jobId` is the only defence today, and it disappears
+    // once `removeOnComplete` prunes the job — a manual retry, a
+    // reconciliation pass or a duplicate cron on another instance would
+    // then pay sponsorship and charge wages twice. The finance row is
+    // locked above, so a committed SPONSORSHIP row for this exact
+    // (season, week) is a reliable "already settled" receipt.
+    const alreadySettled = await transactionRepo.findOne({
+      where: {
+        teamId,
+        season,
+        week,
+        type: TransactionType.SPONSORSHIP,
+      },
+    });
+    if (alreadySettled) {
+      this.logger.warn(
+        `[Finance] weeklySettlement skipped teamId=${teamId} season=${season} week=${week} — already settled`,
+      );
+      return;
+    }
+
     // Income: Sponsorship = 基础值 × 2 × √(球迷数/1万)
     const fan = await manager
       .getRepository(FanEntity)
@@ -290,6 +351,77 @@ export class FinanceService {
     const sponsorshipMultiplier = Math.sqrt(fanCount / 10000);
     const sponsorship = Math.floor(baseSponsorship * 2 * sponsorshipMultiplier);
 
+    // Collect the expense block BEFORE writing anything, so the debt
+    // floor can be applied to it as one unit. Priority is contractual
+    // first: player wages → staff wages → youth team → stadium upkeep.
+    //
+    // Settlement is an operating result, not a discretionary purchase:
+    // income is always credited and expenses are charged only up to the
+    // floor. Writing a partial row (instead of failing) keeps the ledger
+    // equal to the balance delta, so `sum(transactions)` still
+    // reconciles.
+    const expenseRows: Array<{
+      amount: number;
+      type: TransactionType;
+      description: string;
+      relatedId?: string;
+    }> = [];
+
+    const players = await manager.getRepository(PlayerEntity).find({
+      where: { teamId, isYouth: false },
+    });
+    if (players.length > 0) {
+      const totalPlayerWages = players.reduce(
+        (sum, player) => sum + (player.currentWage || 0),
+        0,
+      );
+      if (totalPlayerWages > 0) {
+        expenseRows.push({
+          amount: totalPlayerWages,
+          type: TransactionType.WAGES,
+          description: `Weekly player wages (${players.length} players)`,
+        });
+      }
+    }
+
+    const staffMembers = await manager.getRepository(StaffEntity).find({
+      where: { teamId, isActive: true },
+    });
+    for (const staff of staffMembers) {
+      const baseWage =
+        FINANCE_CONSTANTS.STAFF_WAGE[
+          staff.level as keyof typeof FINANCE_CONSTANTS.STAFF_WAGE
+        ] || 15000;
+      const staffWage =
+        staff.role === StaffRole.HEAD_COACH ? baseWage * 2 : baseWage;
+      expenseRows.push({
+        amount: staffWage,
+        type: TransactionType.STAFF_EXPENSES,
+        description: `Weekly wage for ${staff.name} (${staff.role})`,
+        relatedId: staff.id,
+      });
+    }
+
+    expenseRows.push({
+      amount: FINANCE_CONSTANTS.YOUTH_TEAM_COST,
+      type: TransactionType.YOUTH_TEAM,
+      description: 'Weekly youth team operation',
+    });
+
+    const stadium = await manager
+      .getRepository(StadiumEntity)
+      .findOne({ where: { teamId } });
+    if (stadium?.isBuilt) {
+      expenseRows.push({
+        amount:
+          stadium.capacity * FINANCE_CONSTANTS.STADIUM_MAINTENANCE_PER_SEAT,
+        type: TransactionType.OTHER_EXPENSE,
+        description: `Weekly stadium maintenance (${stadium.capacity} seats)`,
+        relatedId: stadium.id,
+      });
+    }
+
+    // Credit sponsorship first; it is never capped.
     const sponsorshipTx = transactionRepo.create({
       teamId,
       amount: sponsorship,
@@ -301,84 +433,43 @@ export class FinanceService {
     finance.balance += sponsorship;
     await transactionRepo.save(sponsorshipTx);
 
-    // Expense: Staff wages (HEAD_COACH gets 2x)
-    const staffMembers = await manager.getRepository(StaffEntity).find({
-      where: { teamId, isActive: true },
-    });
-    for (const staff of staffMembers) {
-      const baseWage =
-        FINANCE_CONSTANTS.STAFF_WAGE[
-          staff.level as keyof typeof FINANCE_CONSTANTS.STAFF_WAGE
-        ] || 15000;
-      const staffWage =
-        staff.role === StaffRole.HEAD_COACH ? baseWage * 2 : baseWage;
+    // Spend only what keeps the club at or above the debt floor.
+    const totalExpenses = expenseRows.reduce((sum, row) => sum + row.amount, 0);
+    const availableForExpenses = Math.max(
+      0,
+      finance.balance - FINANCE_BALANCE_FLOOR,
+    );
+    let remaining = availableForExpenses;
 
-      const staffTx = transactionRepo.create({
-        teamId,
-        amount: -staffWage,
-        type: TransactionType.STAFF_EXPENSES,
-        season,
-        week,
-        description: `Weekly wage for ${staff.name} (${staff.role})`,
-        relatedId: staff.id,
-      });
-      finance.balance -= staffWage;
-      await transactionRepo.save(staffTx);
-    }
-
-    // Expense: Youth team
-    const youthTx = transactionRepo.create({
-      teamId,
-      amount: -FINANCE_CONSTANTS.YOUTH_TEAM_COST,
-      type: TransactionType.YOUTH_TEAM,
-      season,
-      week,
-      description: 'Weekly youth team operation',
-    });
-    finance.balance -= FINANCE_CONSTANTS.YOUTH_TEAM_COST;
-    await transactionRepo.save(youthTx);
-
-    // Expense: Stadium maintenance (based on capacity)
-    const stadium = await manager
-      .getRepository(StadiumEntity)
-      .findOne({ where: { teamId } });
-    if (stadium?.isBuilt) {
-      const maintenanceCost =
-        stadium.capacity * FINANCE_CONSTANTS.STADIUM_MAINTENANCE_PER_SEAT;
-      const stadiumTx = transactionRepo.create({
-        teamId,
-        amount: -maintenanceCost,
-        type: TransactionType.OTHER_EXPENSE,
-        season,
-        week,
-        description: `Weekly stadium maintenance (${stadium.capacity} seats)`,
-        relatedId: stadium.id,
-      });
-      finance.balance -= maintenanceCost;
-      await transactionRepo.save(stadiumTx);
-    }
-
-    // Expense: Player wages (all non-youth players)
-    const players = await manager.getRepository(PlayerEntity).find({
-      where: { teamId, isYouth: false },
-    });
-    if (players.length > 0) {
-      const totalPlayerWages = players.reduce(
-        (sum, player) => sum + (player.currentWage || 0),
-        0,
-      );
-      if (totalPlayerWages > 0) {
-        const wagesTx = transactionRepo.create({
-          teamId,
-          amount: -totalPlayerWages,
-          type: TransactionType.WAGES,
-          season,
-          week,
-          description: `Weekly player wages (${players.length} players)`,
-        });
-        finance.balance -= totalPlayerWages;
-        await transactionRepo.save(wagesTx);
+    for (const row of expenseRows) {
+      const charged = Math.min(row.amount, remaining);
+      remaining -= charged;
+      if (charged <= 0) {
+        this.logger.warn(
+          `[Finance] weeklySettlement skipped expense type=${row.type} teamId=${teamId} season=${season} week=${week} — debt floor reached`,
+        );
+        continue;
       }
+      const expenseTx = transactionRepo.create({
+        teamId,
+        amount: -charged,
+        type: row.type,
+        season,
+        week,
+        description:
+          charged < row.amount
+            ? `${row.description} (capped at debt floor)`
+            : row.description,
+        relatedId: row.relatedId,
+      });
+      finance.balance -= charged;
+      await transactionRepo.save(expenseTx);
+    }
+
+    if (totalExpenses > availableForExpenses) {
+      this.logger.warn(
+        `[Finance] weeklySettlement capped expenses teamId=${teamId} season=${season} week=${week} totalExpenses=${totalExpenses} available=${availableForExpenses}`,
+      );
     }
 
     // Save final balance

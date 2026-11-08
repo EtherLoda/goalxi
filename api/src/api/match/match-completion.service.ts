@@ -706,6 +706,23 @@ export class MatchCompletionService {
     match: MatchEntity,
     tier: number,
   ): Promise<void> {
+    // Ticket income is the only ledger row this match writes, and its
+    // `relatedId` is the match id. `settled_at` is stamped AFTER this
+    // step, so a crash between the credit and the receipt makes the
+    // reconciliation sweep re-run completion. Probe the ledger first so
+    // the replay does not pay the gate twice.
+    const alreadyPaid = await this.financeService.hasTransaction(
+      match.homeTeamId as Uuid,
+      TransactionType.TICKET_INCOME,
+      match.id,
+    );
+    if (alreadyPaid) {
+      this.logger.warn(
+        `Ticket income for match ${match.id} already recorded. Skipping duplicate credit.`,
+      );
+      return;
+    }
+
     const homeStadium = await this.stadiumRepository.findOne({
       where: { teamId: match.homeTeamId },
     });

@@ -9,7 +9,7 @@ import {
   Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE } from '@goalxi/logger';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { FinanceService } from './finance.service';
@@ -39,7 +39,11 @@ import { FinanceService } from './finance.service';
 describe('FinanceService — balance read-modify-write', () => {
   let service: FinanceService;
   let financeRepo: { findOne: jest.Mock; save: jest.Mock };
-  let transactionRepo: { create: jest.Mock; save: jest.Mock };
+  let transactionRepo: {
+    create: jest.Mock;
+    save: jest.Mock;
+    findOne: jest.Mock;
+  };
   let managerGetRepository: jest.Mock;
 
   beforeEach(async () => {
@@ -53,6 +57,7 @@ describe('FinanceService — balance read-modify-write', () => {
     transactionRepo = {
       create: jest.fn((o: any) => o),
       save: jest.fn(async (t: any) => t),
+      findOne: jest.fn().mockResolvedValue(null),
     };
 
     managerGetRepository = jest.fn((entity: any) => {
@@ -153,6 +158,39 @@ describe('FinanceService — balance read-modify-write', () => {
         3,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rejects a write that would breach the debt floor', async () => {
+    // 1,000 - 1,001,001 = -1,000,001, one unit past the DB CHECK.
+    // Without the pre-check Postgres raises a raw QueryFailedError and
+    // the caller sees a 500; the service must return a 400 and write
+    // nothing.
+    await expect(
+      service.processTransaction(
+        'team-1' as Uuid,
+        -1_001_001,
+        'OTHER_EXPENSE' as any,
+        1,
+        3,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(financeRepo.save).not.toHaveBeenCalled();
+    expect(transactionRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('allows a write that lands exactly on the floor', async () => {
+    await service.processTransaction(
+      'team-1' as Uuid,
+      -1_001_000,
+      'OTHER_EXPENSE' as any,
+      1,
+      3,
+    );
+
+    expect(financeRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ balance: -1_000_000 }),
+    );
   });
 
   describe('processWeeklySettlementAtomic', () => {
