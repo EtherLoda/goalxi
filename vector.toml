@@ -95,7 +95,7 @@ uri = "http://openobserve:5080/api/default/goalxi-logs/_json"
 [sinks.openobserve.auth]
 strategy = "basic"
 user = "admin@goalxi.com"
-password = "changeme"
+password = "Goalxi@2026"
 
 [sinks.openobserve.batch]
 max_bytes = 1048576

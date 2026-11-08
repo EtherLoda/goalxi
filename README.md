@@ -173,7 +173,45 @@ double-handles a `match-simulation` job by design, and relies
 on the worker's `simulation_started_at` atomic claim to make
 that safe.
 
-Example production stack:
+Production stack (real, runnable):
+
+```bash
+cp .env.example .env                 # POSTGRES_PASSWORD / REDIS_PASSWORD / NEXT_PUBLIC_API_URL
+docker compose --env-file .env -f docker-compose.prod.yml up -d --build
+```
+
+- Build context is the **repository root** for every image: the services
+  depend on `@goalxi/*` through `workspace:*`, so building from `api/` alone
+  fails with `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`.
+- Only `nginx` publishes ports (80/443); `web`, `api`, `db` and `redis` are
+  reachable only on the compose network. `/api/...` and `/socket.io/...` are
+  proxied to the `api` container.
+- `settlement` must stay at **one replica** — it owns every settlement cron
+  and its multi-step writes are not distributed-lock safe.
+- Runtime config comes from `api/.env.docker`; compose-level variables
+  (passwords, public API URL) from the root `.env`.
+- Image versions are pinned: `postgres:18.6-alpine`, `redis:8.8.4-alpine`,
+  `nginx:1.27-alpine`. Postgres 18 keeps `PGDATA` under
+  `/var/lib/postgresql/18/docker`, so the named volume is mounted on
+  `/var/lib/postgresql` — the 16.x `.../data` path makes the container
+  refuse to start.
+- Upgrading an **existing** 16.x data directory is not a tag swap: dump and
+  restore (`pg_dumpall | psql`) or run `pg_upgrade` in a sidecar. The dev
+  stack (`api/docker-compose.yml`) still runs 16 on purpose, so local data
+  needs no migration; a fresh prod volume starts on 18.
+- Logs (`vector` -> `openobserve`) are opt-in:
+
+  ```bash
+  docker compose --env-file .env -f docker-compose.prod.yml \
+    --profile observability up -d
+  ```
+
+  Without the profile the four services, `db`, `redis` and `nginx` start and
+  the log volumes are simply unused. With it, `vector:0.61.0-alpine` tails
+  the three named log volumes and ships NDJSON to
+  `openobserve:v1.1.2`; its UI is bound to `127.0.0.1:5080` only.
+
+Example of the same stack, annotated:
 
 ```yaml
 # docker-compose.prod.yml

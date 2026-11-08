@@ -1,91 +1,83 @@
-# Docker Setup for Mini-FC
+# Docker setup (dev infrastructure)
 
-## Automatic Database Initialization
+The compose file in `api/` provides the backing services for local
+development: PostgreSQL, Redis, pgAdmin, Maildev and the log pipeline
+(vector -> OpenObserve). The Nest services can run either in containers or
+on the host (`pnpm dev`); both connect to these containers.
 
-The PostgreSQL container is configured to automatically create the `minifc` database on first startup.
+## Images
 
-### How it works:
+| Service | Image |
+| --- | --- |
+| db | `postgres:18.6-alpine` |
+| redis | `redis:8.8.4-alpine` |
+| vector | `timberio/vector:0.61.0-alpine` |
+| openobserve | `openobserve/openobserve:v1.1.2` |
 
-1. **Init Script**: `docker/postgres/init-db.sh` is mounted to `/docker-entrypoint-initdb.d/`
-2. **Auto-execution**: PostgreSQL runs all `.sh` and `.sql` files in this directory on first startup
-3. **Database Creation**: The script creates the `minifc` database if it doesn't exist
+Versions are pinned to match `docker-compose.prod.yml` so dev and prod
+behave the same. Bump both files together.
 
-### Starting the containers:
+> **Postgres 18 note** - `PGDATA` now lives under
+> `/var/lib/postgresql/18/docker`, so the named volume is mounted on
+> `/var/lib/postgresql`. Mounting `.../data` (the 16.x convention) makes the
+> container refuse to start.
 
-```bash
-# Start all services
-docker-compose up -d
+## Database initialization
 
-# Or start only db and redis for local development
-docker-compose up -d db redis
-```
+`docker/postgres/init-db.sh` is mounted into `/docker-entrypoint-initdb.d/`
+and runs **once**, on the first start of an empty data volume. It creates the
+`goalxi` database.
 
-### Running migrations:
+| Setting | Value |
+| --- | --- |
+| Database | `goalxi` |
+| User | `postgres` |
+| Password | `postgres` |
 
-After containers are up, run migrations to create tables:
+Both the host-side `.env` (`api/.env`) and the compose stack
+(`api/.env.docker`) point at `goalxi` - there is no second database name.
 
-```bash
-npm run migration:up
-```
-
-### Normal restart (keeps data):
-
-```bash
-# Stop containers (data persists in volumes)
-docker-compose down
-
-# Start again (your data is still there)
-docker-compose up -d db redis
-```
-
-### Clean restart (fresh database - removes ALL data):
-
-⚠️ **Warning**: This deletes all your test data!
+## Everyday commands
 
 ```bash
-# Stop and remove containers + volumes
-docker-compose down -v
+# start the infrastructure
+docker compose -f api/docker-compose.yml up -d db redis
 
-# Start again (will reinitialize empty database)
-docker-compose up -d db redis
+# with the log pipeline (vector -> openobserve)
+docker compose -f api/docker-compose.yml up -d vector openobserve
 
-# Run migrations
-npm run migration:up
+# migrations + a fresh world (small pyramid: 2 leagues / 32 teams)
+cd api && pnpm migration:up
+cd ../settlement && pnpm init:run --init-date=2026-11-09 --small --force
+
+# logs
+docker compose -f api/docker-compose.yml logs -f db
+docker compose -f api/docker-compose.yml logs -f redis
+
+# psql
+docker exec -it goalxi-db psql -U postgres -d goalxi
 ```
 
-## Services
-
-- **minifc-db** (PostgreSQL 16): Port 25432
-- **minifc-redis** (Redis Stack): Port 6379, 8001
-- **pgadmin**: Port 18080 (admin@example.com / 12345678)
-- **maildev**: Ports 1080 (UI), 1025 (SMTP)
-
-## Environment Variables
-
-The database is configured via `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` in docker-compose.yml.
-
-Default values:
-- Database: `minifc` (created by init script)
-- User: `postgres`
-- Password: `postgres`
-
-## Quick Reference
+## Clean restart (deletes all data)
 
 ```bash
-# Daily workflow (keeps your data)
-docker-compose down              # Stop containers
-docker-compose up -d db redis    # Start containers
-
-# Fresh start (deletes everything)
-docker-compose down -v           # Stop + delete volumes
-docker-compose up -d db redis    # Start fresh
-npm run migration:up             # Recreate tables
-
-# View logs
-docker-compose logs -f db        # Database logs
-docker-compose logs -f redis     # Redis logs
-
-# Access database directly
-docker exec -it minifc-db psql -U postgres -d minifc
+docker compose -f api/docker-compose.yml down -v
+docker compose -f api/docker-compose.yml up -d db redis
+cd api && pnpm migration:up
+cd ../settlement && pnpm init:run --init-date=<YYYY-MM-DD> --small --force
 ```
 
+`init:run` truncates every game table and rebuilds leagues, teams, squads,
+the 480-match schedule, weather, announcements and scout candidates. User
+accounts are wiped with it - they have to be registered again.
+
+## Services and ports
+
+| Container | Port(s) |
+| --- | --- |
+| `goalxi-db` | 25432 -> 5432 |
+| `goalxi-redis` | 6379 (password `redispass`) |
+| `goalxi-pgadmin` | 18080 |
+| `maildev` | 1080 (UI), 1025 (SMTP) |
+| `goalxi-vector` | - |
+| `goalxi-openobserve` | 5080 (UI, `admin@goalxi.com` / `Goalxi@2026`) |

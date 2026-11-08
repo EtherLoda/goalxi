@@ -1,61 +1,49 @@
-##################
-# BUILD BASE IMAGE
-##################
+# syntax=docker/dockerfile:1
+#
+# GoalXI settlement worker image — the ONLY process allowed to run the
+# settlement `@Cron` handlers. Never scale this service to more than one
+# replica: the multi-step writes (season transition, promotion/relegation,
+# standings init) are not covered by a distributed lock.
+#
+# Build context is the REPOSITORY ROOT (see api/Dockerfile for why):
+#   docker build -f settlement/Dockerfile -t goalxi-settlement .
 
-FROM node:20-alpine AS base
-
-# Install and use pnpm
-RUN npm install -g pnpm
-
-#############################
-# BUILD FOR LOCAL DEVELOPMENT
-#############################
-
-FROM base As development
+##################  BUILD  ##################
+FROM node:20-alpine AS build
 WORKDIR /app
-RUN chown -R node:node /app
+RUN corepack enable && corepack prepare pnpm@9.12.3 --activate
 
-COPY --chown=node:node package*.json pnpm-lock.yaml ./
-RUN pnpm install
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Every workspace member's manifest must be present or `--frozen-lockfile`
+# sees a lockfile importer with no matching project.
+COPY libs ./libs
+COPY api/package.json ./api/package.json
+COPY settlement/package.json ./settlement/package.json
+COPY simulator/package.json ./simulator/package.json
+COPY web/package.json ./web/package.json
 
-COPY --chown=node:node . .
+RUN pnpm install --frozen-lockfile
 
-USER node
+COPY settlement ./settlement
+RUN pnpm -F @goalxi/logger build \
+ && pnpm -F @goalxi/database build \
+ && pnpm -F settlement build
 
-#####################
-# BUILD BUILDER IMAGE
-#####################
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
-FROM base AS builder
-WORKDIR /app
-
-COPY --chown=node:node package*.json pnpm-lock.yaml ./
-COPY --chown=node:node --from=development /app/node_modules ./node_modules
-COPY --chown=node:node --from=development /app/src ./src
-COPY --chown=node:node --from=development /app/tsconfig.json ./tsconfig.json
-COPY --chown=node:node --from=development /app/tsconfig.build.json ./tsconfig.build.json
-COPY --chown=node:node --from=development /app/nest-cli.json ./nest-cli.json
-
-RUN pnpm build
-
-# Production dependencies only
-ENV NODE_ENV production
-RUN pnpm prune --prod
-RUN pnpm install --prod
-
-USER node
-
-######################
-# BUILD FOR PRODUCTION
-######################
-
-FROM node:20-alpine AS production
+##################  RUNTIME  ##################
+FROM node:20-alpine AS runtime
+ENV NODE_ENV=production
 WORKDIR /app
 
-COPY --chown=node:node --from=builder /app/node_modules ./node_modules
-COPY --chown=node:node --from=builder /app/dist ./dist
-COPY --chown=node:node --from=builder /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=build /app/libs ./libs
+COPY --from=build /app/settlement ./settlement
 
+RUN mkdir -p /app/logs/settlement && chown -R node:node /app/logs
 USER node
+WORKDIR /app/settlement
+VOLUME ["/app/logs/settlement"]
 
-CMD [ "node", "dist/main.js" ]
+CMD ["node", "dist/main.js"]

@@ -1,70 +1,59 @@
-##################
-# BUILD BASE IMAGE
-##################
+# syntax=docker/dockerfile:1
+#
+# GoalXI API image.
+#
+# Build context is the REPOSITORY ROOT, not `api/`. The service depends on
+# `@goalxi/database` and `@goalxi/logger` via `workspace:*`, so installing
+# from inside `api/` fails with ERR_PNPM_WORKSPACE_PKG_NOT_FOUND — the
+# workspace manifest and `libs/` simply aren't there.
+#
+#   docker build -f api/Dockerfile -t goalxi-api .
 
-FROM node:20-alpine AS base
-
-# Install and use pnpm
-RUN npm install -g pnpm
-
-#############################
-# BUILD FOR LOCAL DEVELOPMENT
-#############################
-
-FROM base As development
+##################  BUILD  ##################
+FROM node:20-alpine AS build
 WORKDIR /app
-RUN chown -R node:node /app
+RUN corepack enable && corepack prepare pnpm@9.12.3 --activate
 
-COPY --chown=node:node package*.json pnpm-lock.yaml ./
+# Manifests first so a source-only edit doesn't bust the install layer.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Every workspace member's manifest must be present or `--frozen-lockfile`
+# sees a lockfile importer with no matching project.
+COPY libs ./libs
+COPY api/package.json ./api/package.json
+COPY settlement/package.json ./settlement/package.json
+COPY simulator/package.json ./simulator/package.json
+COPY web/package.json ./web/package.json
 
-# Install all dependencies (including devDependencies)
-RUN pnpm install
+RUN pnpm install --frozen-lockfile
 
-# Bundle app source
-COPY --chown=node:node . .
+# Sources, then build the libs before the service — `@goalxi/database`'s
+# package.json points at `dist/index.js`, so the service type-check needs
+# the compiled output.
+COPY api ./api
+RUN pnpm -F @goalxi/logger build \
+ && pnpm -F @goalxi/database build \
+ && pnpm -F goalxi-api build
 
-# Use the node user from the image (instead of the root user)
-USER node
+# Drop devDependencies from the runtime tree. `--prod` keeps the workspace
+# `@goalxi/*` links intact (they are regular dependencies, not fetched).
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
-#####################
-# BUILD BUILDER IMAGE
-#####################
-
-FROM base AS builder
-WORKDIR /app
-
-COPY --chown=node:node package*.json pnpm-lock.yaml ./
-COPY --chown=node:node --from=development /app/node_modules ./node_modules
-COPY --chown=node:node --from=development /app/src ./src
-COPY --chown=node:node --from=development /app/tsconfig.json ./tsconfig.json
-COPY --chown=node:node --from=development /app/tsconfig.build.json ./tsconfig.build.json
-COPY --chown=node:node --from=development /app/nest-cli.json ./nest-cli.json
-
-RUN pnpm build
-
-# Removes unnecessary packages adn re-install only production dependencies
-ENV NODE_ENV production
-RUN pnpm prune --prod
-RUN pnpm install --prod
-
-USER node
-
-######################
-# BUILD FOR PRODUCTION
-######################
-
-FROM node:20-alpine AS production
+##################  RUNTIME  ##################
+FROM node:20-alpine AS runtime
+ENV NODE_ENV=production
 WORKDIR /app
 
-RUN mkdir -p src/generated && chown -R node:node src
-
-# Copy the bundled code from the build stage to the production image
-COPY --chown=node:node --from=builder /app/src/generated/i18n.generated.ts ./src/generated/i18n.generated.ts
-COPY --chown=node:node --from=builder /app/node_modules ./node_modules
-COPY --chown=node:node --from=builder /app/dist ./dist
-COPY --chown=node:node --from=builder /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=build /app/libs ./libs
+COPY --from=build /app/api ./api
 
 USER node
+WORKDIR /app/api
 
-# Start the server using the production build
-CMD [ "node", "dist/main.js" ]
+EXPOSE 3000
+# TCP probe — the API has no dedicated /health route yet.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD nc -z 127.0.0.1 3000 || exit 1
+
+CMD ["node", "dist/main.js"]

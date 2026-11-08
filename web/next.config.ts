@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -106,6 +107,17 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  /**
+   * Trace only what the server actually imports into `.next/standalone`.
+   * The Docker image ships that folder instead of the full `node_modules`
+   * (~200 MB vs ~1.5 GB) and starts with `node web/server.js`.
+   *
+   * `outputFileTracingRoot` pins the trace root to the monorepo root so the
+   * emitted tree is always `.next/standalone/web/server.js`, whether the
+   * build runs on a dev machine or inside the Docker builder.
+   */
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, ".."),
   onDemandEntries: {
     maxInactiveAge: 25 * 1000,
   },

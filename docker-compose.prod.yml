@@ -1,0 +1,259 @@
+# GoalXI — production compose stack.
+#
+#   cp api/.env.docker api/.env.docker.local   # fill in secrets
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Differences from `api/docker-compose.yml` (the dev stack):
+#   * build context is the repo root — the services depend on `@goalxi/*`
+#     via `workspace:*` and cannot be built from their own folder;
+#   * only nginx publishes ports; db/redis/api/web stay on the internal net;
+#   * Postgres/Redis no longer expose 25432/6379 to the host;
+#   * maildev / pgadmin are dev-only and not part of prod;
+#   * the log pipeline (vector -> openobserve) is opt-in: add
+#     `--profile observability` to start it;
+#   * healthchecks + `depends_on: condition: service_healthy`;
+#   * log rotation and per-service CPU/memory limits.
+#
+# `settlement` must stay at exactly one replica: it owns every settlement
+# cron and its multi-step writes are not distributed-lock safe.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: always
+    ports:
+      - "80:80"
+      # - "443:443"   # enable once TLS certs are mounted
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # - ./docker/nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      web:
+        condition: service_started
+      api:
+        condition: service_healthy
+    logging: *default-logging
+    networks: [goalxi]
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost/api/v1}
+    image: goalxi-web
+    restart: always
+    env_file: [api/.env.docker]
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+    expose: ["8000"]
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *default-logging
+    cpus: "1.0"
+    mem_limit: 768m
+    networks: [goalxi]
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: goalxi-api
+    restart: always
+    env_file: [api/.env.docker]
+    environment:
+      NODE_ENV: production
+      MODULES_SET: api
+      # Inside the compose network the DB is reachable as `db`, not
+      # `localhost` — the shared env file is written for host-side dev.
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      REDIS_HOST: redis
+    expose: ["3000"]
+    volumes:
+      - api_logs:/app/logs/api
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+    cpus: "2.0"
+    mem_limit: 1536m
+    networks: [goalxi]
+
+  settlement:
+    build:
+      context: .
+      dockerfile: settlement/Dockerfile
+    image: goalxi-settlement
+    restart: always
+    env_file: [api/.env.docker]
+    environment:
+      NODE_ENV: production
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      REDIS_HOST: redis
+    volumes:
+      - settlement_logs:/app/logs/settlement
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+    cpus: "1.5"
+    mem_limit: 1024m
+    networks: [goalxi]
+
+  simulator:
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: goalxi-simulator
+    restart: always
+    env_file: [api/.env.docker]
+    environment:
+      NODE_ENV: production
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      REDIS_HOST: redis
+    volumes:
+      - simulator_logs:/app/logs/simulator
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+    cpus: "2.0"
+    mem_limit: 2048m
+    networks: [goalxi]
+
+  # ---------------------------------------------------------------- logs --
+  # Opt-in (`--profile observability`). `vector` tails the same named
+  # volumes the services write to and ships NDJSON to OpenObserve; the UI
+  # is bound to loopback only — put it behind the VPN / SSH tunnel.
+  vector:
+    image: timberio/vector:0.61.0-alpine
+    profiles: ["observability"]
+    restart: always
+    volumes:
+      - api_logs:/app/logs/api:ro
+      - settlement_logs:/app/logs/settlement:ro
+      - simulator_logs:/app/logs/simulator:ro
+      - ./vector.toml:/etc/vector/vector.toml:ro
+    depends_on:
+      openobserve:
+        condition: service_started
+    logging: *default-logging
+    cpus: "0.5"
+    mem_limit: 256m
+    networks: [goalxi]
+
+  openobserve:
+    image: openobserve/openobserve:v1.1.2
+    profiles: ["observability"]
+    restart: always
+    environment:
+      ZO_ROOT_USER_EMAIL: ${OPENOBSERVE_USER:-admin@goalxi.com}
+      ZO_ROOT_USER_PASSWORD: ${OPENOBSERVE_PASSWORD:-Goalxi@2026}
+      ZO_DATA_DIR: /data
+    volumes:
+      - openobserve_data:/data
+    ports:
+      # Admin UI on loopback only; nginx does not proxy it.
+      - "127.0.0.1:5080:5080"
+    # No healthcheck: the image ships no shell or HTTP client, so compose
+    # cannot probe it. `vector` only waits for service_started.
+    logging: *default-logging
+    cpus: "1.0"
+    mem_limit: 1024m
+    networks: [goalxi]
+
+  db:
+    image: postgres:18.6-alpine
+    restart: always
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=16MB
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      TZ: "UTC"
+    volumes:
+      # Postgres 18 moved PGDATA to /var/lib/postgresql/18/docker, so the
+      # volume has to sit on the PARENT dir. Mounting .../data (the 16.x
+      # convention) makes the container refuse to start.
+      - postgres_data:/var/lib/postgresql
+      - ./api/docker/postgres/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    # No published port: only the compose network can reach it.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+    cpus: "3.0"
+    mem_limit: 4096m
+    networks: [goalxi]
+
+  redis:
+    image: redis:8.8.4-alpine
+    restart: always
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redispass}
+    # `noeviction` is mandatory for BullMQ: evicting a job key silently
+    # drops queued work. 512 MB covers ~1 season of queue churn with the
+    # retention policy in `libs/database/src/constants/queue.constants.ts`.
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:-redispass}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+    cpus: "1.0"
+    mem_limit: 1024m
+    networks: [goalxi]
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_logs:
+  settlement_logs:
+  simulator_logs:
+  openobserve_data:
+
+networks:
+  goalxi:
+    driver: bridge

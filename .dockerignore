@@ -1,0 +1,25 @@
+# Build context for the GoalXI images is the repository root, so this file
+# has to keep the context small: `pnpm install` happens inside the image and
+# never needs the host's node_modules, build output or logs.
+git
+.git
+.tmp
+coverage
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.log
+logs
+**/logs
+assets
+docs
+*.md
+
+# Local env files stay out of the image; runtime config arrives via
+# `env_file` in docker-compose.prod.yml.
+.env
+.env.*
+**/.env.local
+!api/.env.docker
+!api/.env.example

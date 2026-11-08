@@ -1,70 +1,48 @@
-##################
-# BUILD BASE IMAGE
-##################
+# syntax=docker/dockerfile:1
+#
+# GoalXI match simulator image — pure CPU worker on the `match-simulation`
+# queue. Scale horizontally by raising `@Processor('match-simulation', {
+# concurrency })` first, then by adding replicas.
+#
+# Build context is the REPOSITORY ROOT:
+#   docker build -f simulator/Dockerfile -t goalxi-simulator .
 
-FROM node:20-alpine AS base
-
-# Install and use pnpm
-RUN npm install -g pnpm
-
-#############################
-# BUILD FOR LOCAL DEVELOPMENT
-#############################
-
-FROM base As development
+##################  BUILD  ##################
+FROM node:20-alpine AS build
 WORKDIR /app
-RUN chown -R node:node /app
+RUN corepack enable && corepack prepare pnpm@9.12.3 --activate
 
-# In a workspace environment, we need to copy the root workspace files if we want to install correctly,
-# but for a simplified container we can try copying the service and its dependencies manually.
-# For simplicity and consistency with the API's current approach:
-COPY --chown=node:node package*.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Every workspace member's manifest must be present or `--frozen-lockfile`
+# sees a lockfile importer with no matching project.
+COPY libs ./libs
+COPY api/package.json ./api/package.json
+COPY settlement/package.json ./settlement/package.json
+COPY simulator/package.json ./simulator/package.json
+COPY web/package.json ./web/package.json
 
-# Install all dependencies
-RUN pnpm install
+RUN pnpm install --frozen-lockfile
 
-# Bundle app source
-COPY --chown=node:node . .
+COPY simulator ./simulator
+RUN pnpm -F @goalxi/logger build \
+ && pnpm -F @goalxi/database build \
+ && pnpm -F simulator build
 
-# Use the node user from the image
-USER node
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
-#####################
-# BUILD BUILDER IMAGE
-#####################
-
-FROM base AS builder
-WORKDIR /app
-
-COPY --chown=node:node package*.json pnpm-lock.yaml ./
-COPY --chown=node:node --from=development /app/node_modules ./node_modules
-COPY --chown=node:node --from=development /app/src ./src
-COPY --chown=node:node --from=development /app/tsconfig.json ./tsconfig.json
-COPY --chown=node:node --from=development /app/tsconfig.build.json ./tsconfig.build.json
-COPY --chown=node:node --from=development /app/nest-cli.json ./nest-cli.json
-
-RUN pnpm build
-
-# Production dependencies only
-ENV NODE_ENV production
-RUN pnpm prune --prod
-RUN pnpm install --prod
-
-USER node
-
-######################
-# BUILD FOR PRODUCTION
-######################
-
-FROM node:20-alpine AS production
+##################  RUNTIME  ##################
+FROM node:20-alpine AS runtime
+ENV NODE_ENV=production
 WORKDIR /app
 
-# Copy the bundled code from the build stage
-COPY --chown=node:node --from=builder /app/node_modules ./node_modules
-COPY --chown=node:node --from=builder /app/dist ./dist
-COPY --chown=node:node --from=builder /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=build /app/libs ./libs
+COPY --from=build /app/simulator ./simulator
 
+RUN mkdir -p /app/logs/simulator && chown -R node:node /app/logs
 USER node
+WORKDIR /app/simulator
+VOLUME ["/app/logs/simulator"]
 
-# Start the simulator
-CMD [ "node", "dist/main.js" ]
+CMD ["node", "dist/main.js"]
