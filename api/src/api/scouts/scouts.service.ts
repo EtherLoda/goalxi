@@ -16,6 +16,7 @@ import {
   currentGameDay,
   currentWeekIndex,
   endOfCurrentWeek,
+  floorWageToHundreds,
   generateScoutCandidate,
   getYouthSkillKeys,
 } from '@goalxi/database';
@@ -360,7 +361,7 @@ export class ScoutsService {
       // club a real "can we afford this kid?" moment when signing an
       // ELITE/LEGEND. Lower tiers anchor at 8k so we don't accidentally
       // price a bench warmer out of the squad.
-      currentWage: 8000 + Math.floor(Math.random() * 7000),
+      currentWage: floorWageToHundreds(8000 + Math.floor(Math.random() * 7000)),
       potentialAbility,
       careerStats: {
         club: {

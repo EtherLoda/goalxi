@@ -13,6 +13,7 @@ import {
 import { getRandomNameByNationality } from "../constants/name-database";
 import { currentGameDay } from "../utils/game-clock";
 import { GAME_SETTINGS } from "../constants/game.constants";
+import { floorWageToHundreds } from "../constants/finance.constants";
 import { rollSpecialty } from "./specialty-generator";
 import { calculatePotentialAbility } from "./potential";
 import type { Uuid } from "../types/common.type";
@@ -582,7 +583,9 @@ export async function generateTeamSquad(
       form: 3,
       stamina: 3,
       matchMinutes: 0,
-      currentWage: 1500 + Math.floor(Math.random() * 2500) + age * 80,
+      currentWage: floorWageToHundreds(
+        1500 + Math.floor(Math.random() * 2500) + age * 80,
+      ),
       // v2 — primary path.
       coreSpecialty,
       coreSpecialtyTier,

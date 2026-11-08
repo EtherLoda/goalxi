@@ -141,6 +141,15 @@ export const SET_PIECE_SKILL_BONUS_PER_LEVEL = 0.005;
 export const SET_PIECE_SKILLS = ["freeKicks", "penalties"];
 
 /**
+ * Player wages are quoted in whole hundreds and always rounded **down**
+ * (5,475 -> 5,400), never up: a club should not be charged a wage the
+ * squad page quietly rounded in its own favour.
+ */
+export function floorWageToHundreds(wage: number): number {
+  return Math.floor(wage / 100) * 100;
+}
+
+/**
  * Calculate player weekly wage based on weighted skills
  *
  * Formula: wage = (sum of (base + k * (skill * skillWageWeight)^n) for each skill >= 6) * (1 + bonus%)
@@ -201,5 +210,5 @@ export function calculatePlayerWage(
   const multiplier = 1 + setPieceBonus;
   const finalWage = total * multiplier;
 
-  return Math.max(2000, Math.floor(Math.round(finalWage) / 100) * 100);
+  return Math.max(2000, floorWageToHundreds(finalWage));
 }
