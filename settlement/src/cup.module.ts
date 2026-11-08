@@ -7,6 +7,7 @@ import {
   CupEntryEntity,
   CupBracketSlotEntity,
   MatchEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { CupProgressProcessor } from './processors/cup-progress.processor';
 
@@ -43,6 +44,7 @@ import { CupProgressProcessor } from './processors/cup-progress.processor';
   imports: [
     BullModule.registerQueue({
       name: 'cup-progress',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       CupEntity,

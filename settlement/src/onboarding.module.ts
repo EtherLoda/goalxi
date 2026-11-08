@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { TeamEntity } from '@goalxi/database';
+import { TeamEntity,
+  DEFAULT_JOB_OPTIONS,
+} from '@goalxi/database';
 import { OnboardingProcessor } from './processors/onboarding.processor';
 
 /**
@@ -25,6 +27,7 @@ import { OnboardingProcessor } from './processors/onboarding.processor';
       // Bare queue name MUST match the `QueueName.ONBOARDING`
       // enum in the API (`api/src/constants/job.constant.ts`).
       name: 'onboarding-assignment',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
       // MUST match the API's prefix. See the comment above
       // for the consequence of getting this wrong.
       prefix: 'onboarding',

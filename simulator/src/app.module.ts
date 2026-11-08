@@ -31,6 +31,7 @@ import {
   // introspect the relation without throwing at boot.
   YouthLeagueEntity,
   PlayerCompetitionStatsEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { SimulationProcessor } from './processor/simulation.processor';
 import { NotificationModule } from './notification/notification.module';
@@ -104,6 +105,7 @@ const entities = [
     }),
     BullModule.registerQueue({
       name: 'match-simulation',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       MatchEntity,

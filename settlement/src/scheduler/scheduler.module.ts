@@ -29,6 +29,7 @@ import {
   CupEntity,
   CupRoundEntity,
   CupBracketSlotEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { LeagueAwardService } from './league-award.service';
 import { WeatherSchedulerService } from './weather-scheduler.service';
@@ -57,9 +58,11 @@ import { NotificationModule } from '../notification/notification.module';
     ScheduleModule.forRoot(),
     BullModule.registerQueue({
       name: 'match-simulation',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'match-completion',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     // Cup bracket closeout. Deliberately a SEPARATE queue from
     // `match-completion`: the API's league completion worker also
@@ -71,27 +74,35 @@ import { NotificationModule } from '../notification/notification.module';
     // consumed by `CupProgressProcessor` (registered in `CupModule`).
     BullModule.registerQueue({
       name: 'cup-progress',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'training-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'finance-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'player-wage',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'condition-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'construction-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'senior-decline-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: 'fan-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       MatchEntity,

@@ -10,6 +10,7 @@ import {
   PlayerEntity,
   StadiumEntity,
   TeamEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
@@ -23,6 +24,7 @@ import { MatchCompletionProcessor } from './match-completion.processor';
   imports: [
     BullModule.registerQueue({
       name: 'match-completion',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       MatchEntity,

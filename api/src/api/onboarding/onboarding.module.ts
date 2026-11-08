@@ -1,5 +1,7 @@
 import { QueueName, QueuePrefix } from '@/constants/job.constant';
-import { StadiumEntity, TeamEntity, UserEntity } from '@goalxi/database';
+import { StadiumEntity, TeamEntity, UserEntity,
+  DEFAULT_JOB_OPTIONS,
+} from '@goalxi/database';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -15,6 +17,7 @@ import { OnboardingService } from './onboarding.service';
     // pulling in another module.
     BullModule.registerQueue({
       name: QueueName.ONBOARDING,
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
       prefix: QueuePrefix.ONBOARDING,
     }),
   ],

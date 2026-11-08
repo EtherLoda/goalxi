@@ -1,13 +1,16 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { FanEntity, TeamEntity, LeagueEntity } from '@goalxi/database';
+import { FanEntity, TeamEntity, LeagueEntity,
+  DEFAULT_JOB_OPTIONS,
+} from '@goalxi/database';
 import { FanProcessor } from './processors/fan.processor';
 
 @Module({
   imports: [
     BullModule.registerQueue({
       name: 'fan-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([FanEntity, TeamEntity, LeagueEntity]),
   ],

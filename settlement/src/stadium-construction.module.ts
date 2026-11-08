@@ -6,6 +6,7 @@ import {
   StadiumConstructionEntity,
   StadiumEntity,
   TeamEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { NotificationModule } from './notification/notification.module';
 import { StadiumConstructionProcessor } from './processors/stadium-construction.processor';
@@ -14,6 +15,7 @@ import { StadiumConstructionProcessor } from './processors/stadium-construction.
   imports: [
     BullModule.registerQueue({
       name: 'construction-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       StadiumConstructionEntity,

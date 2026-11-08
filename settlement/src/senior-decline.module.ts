@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { PlayerEntity } from '@goalxi/database';
+import { PlayerEntity,
+  DEFAULT_JOB_OPTIONS,
+} from '@goalxi/database';
 import { PlayerDeclineProcessor } from './processors/player-decline.processor';
 
 /**
@@ -20,6 +22,7 @@ import { PlayerDeclineProcessor } from './processors/player-decline.processor';
   imports: [
     BullModule.registerQueue({
       name: 'senior-decline-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([PlayerEntity]),
   ],

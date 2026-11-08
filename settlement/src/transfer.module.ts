@@ -10,6 +10,7 @@ import {
   TeamEntity,
   TransactionEntity,
   TransferTransactionEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { TransferProcessor } from './processors/transfer.processor';
 import { NotificationModule } from './notification/notification.module';
@@ -18,6 +19,7 @@ import { NotificationModule } from './notification/notification.module';
   imports: [
     BullModule.registerQueue({
       name: 'transfer-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       AuctionEntity,

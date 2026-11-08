@@ -7,6 +7,7 @@ import {
   TeamEntity,
   CoachPlayerAssignmentEntity,
   TrainingUpdateEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { TrainingProcessor } from './processors/training.processor';
 import { NotificationModule } from './notification/notification.module';
@@ -15,6 +16,7 @@ import { NotificationModule } from './notification/notification.module';
   imports: [
     BullModule.registerQueue({
       name: 'training-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       PlayerEntity,

@@ -58,6 +58,7 @@ export * from "./constants/game.constants";
 export * from "./constants/competition-type";
 export * from "./constants/event-types";
 export * from "./constants/training.constants";
+export * from "./constants/queue.constants";
 export * from "./constants/stadium-construction.constants";
 export * from "./constants/stadium-levels.constants";
 export * from "./constants/scout-config";

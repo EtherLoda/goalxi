@@ -6,6 +6,7 @@ import {
   StaffEntity,
   TeamEntity,
   FanEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { ConditionProcessor } from './processors/condition.processor';
 
@@ -36,6 +37,7 @@ import { ConditionProcessor } from './processors/condition.processor';
   imports: [
     BullModule.registerQueue({
       name: 'condition-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       PlayerEntity,

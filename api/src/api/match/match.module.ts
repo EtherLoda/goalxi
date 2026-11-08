@@ -15,6 +15,7 @@ import {
   TacticsPresetEntity,
   TeamEntity,
   YouthLeagueEntity,
+  DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { BullModule } from '@nestjs/bullmq';
 import { CacheModule } from '@nestjs/cache-manager';
@@ -45,6 +46,7 @@ import { PresetService } from './preset.service';
     CacheModule.register(),
     BullModule.registerQueue({
       name: 'match-simulation',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     TypeOrmModule.forFeature([
       MatchEntity,

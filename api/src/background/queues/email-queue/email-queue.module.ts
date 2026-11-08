@@ -5,11 +5,13 @@ import { EmailQueueEvents } from './email-queue.events';
 import { EmailQueueService } from './email-queue.service';
 import { EmailProcessor } from './email.processor';
 
+import { DEFAULT_JOB_OPTIONS } from '@goalxi/database';
 @Global()
 @Module({
   imports: [
     BullModule.registerQueue({
       name: QueueName.EMAIL,
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
       // P1-#16: moved under `notification:` prefix (was `auth:`)
       // so the email keyspace is no longer mixed with session
       // and token storage.
