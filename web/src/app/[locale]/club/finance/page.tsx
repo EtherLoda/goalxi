@@ -124,8 +124,9 @@ export default function FinancePage() {
   const [floorWeeks, setFloorWeeks] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedSeason, setSelectedSeason] = useState(1);
   const [selectedWeek, setSelectedWeek] = useState(1);
+
+  const selectedSeason = clock?.season ?? 1;
 
   useEffect(() => {
     if (!user || !currentTeamId) return;
@@ -148,23 +149,7 @@ export default function FinancePage() {
         setLockedCash(wallet.lockedCash);
         setFinancialStatus(wallet.financialStatus);
         setFloorWeeks(wallet.floorWeeks);
-        const requested = new URLSearchParams(window.location.search);
-        const requestedSeason = Number(requested.get("season"));
-        const requestedWeek = Number(requested.get("week"));
-        const knownSeasons = new Set(rows.map((row) => row.season));
-        knownSeasons.add(gameClock.season);
-        const hasRequestedSeason =
-          Number.isInteger(requestedSeason) && knownSeasons.has(requestedSeason);
-        setSelectedSeason(
-          hasRequestedSeason ? requestedSeason : gameClock.season,
-        );
-        setSelectedWeek(
-          hasRequestedSeason &&
-            Number.isInteger(requestedWeek) &&
-            requestedWeek >= 1
-            ? requestedWeek
-            : gameClock.week,
-        );
+        setSelectedWeek(gameClock.week);
       } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -206,12 +191,6 @@ export default function FinancePage() {
     clock?.seasonLengthWeeks || DEFAULT_SEASON_LENGTH_WEEKS,
   );
 
-  const seasons = useMemo(() => {
-    const values = new Set<number>(transactions.map((row) => row.season));
-    if (clock) values.add(clock.season);
-    return Array.from(values).sort((a, b) => b - a);
-  }, [transactions, clock]);
-
   const seasonRows = useMemo(
     () => transactions.filter((row) => row.season === selectedSeason),
     [transactions, selectedSeason],
@@ -231,27 +210,24 @@ export default function FinancePage() {
   }, [seasonRows, seasonLengthWeeks]);
 
   const weekOptions = useMemo(() => {
-    const current = clock != null && selectedSeason === clock.season;
-    const maxDataWeek = seasonRows.reduce(
-      (max, row) => Math.max(max, row.week),
-      0,
-    );
-    const upper = current
+    const upper = clock
       ? Math.min(Math.max(clock.week, 1), seasonLengthWeeks)
-      : Math.max(maxDataWeek, 1);
-    return Array.from(
-      { length: Math.min(upper, seasonLengthWeeks) },
-      (_, index) => index + 1,
-    );
-  }, [clock, seasonRows, seasonLengthWeeks, selectedSeason]);
+      : seasonLengthWeeks;
+    return [0, ...Array.from({ length: upper }, (_, index) => index + 1)];
+  }, [clock, seasonLengthWeeks]);
 
   const effectiveWeek = weekOptions.includes(selectedWeek)
     ? selectedWeek
-    : (weekOptions[weekOptions.length - 1] ?? 1);
+    : (clock?.week ?? 1);
+
+  const isSeasonView = effectiveWeek === 0;
 
   const currentRows = useMemo(
-    () => seasonRows.filter((row) => row.week === effectiveWeek),
-    [seasonRows, effectiveWeek],
+    () =>
+      isSeasonView
+        ? seasonRows
+        : seasonRows.filter((row) => row.week === effectiveWeek),
+    [seasonRows, effectiveWeek, isSeasonView],
   );
 
   const currentBucket = useMemo(() => bucketize(currentRows), [currentRows]);
@@ -260,11 +236,8 @@ export default function FinancePage() {
     if (effectiveWeek > 1) {
       return { season: selectedSeason, week: effectiveWeek - 1 };
     }
-    if (selectedSeason > 1) {
-      return { season: selectedSeason - 1, week: seasonLengthWeeks };
-    }
     return null;
-  }, [effectiveWeek, selectedSeason, seasonLengthWeeks]);
+  }, [effectiveWeek, selectedSeason]);
 
   const lastBucket = useMemo(() => {
     if (!lastWeekRef) return null;
@@ -327,23 +300,6 @@ export default function FinancePage() {
       ),
     [trend],
   );
-
-  const handleSeasonChange = (value: string) => {
-    const season = Number(value);
-    setSelectedSeason(season);
-
-    if (clock && season === clock.season) {
-      setSelectedWeek(clock.week);
-      return;
-    }
-
-    const maxDataWeek = transactions
-      .filter((row) => row.season === season)
-      .reduce((max, row) => Math.max(max, row.week), 0);
-    setSelectedWeek(
-      Math.max(1, Math.min(seasonLengthWeeks, maxDataWeek || seasonLengthWeeks)),
-    );
-  };
 
   if (authLoading) {
     return (
@@ -518,7 +474,7 @@ export default function FinancePage() {
     },
     {
       key: "income",
-      label: t("thisWeekIncome"),
+      label: isSeasonView ? t("seasonIncome") : t("thisWeekIncome"),
       value: formatMoney(currentBucket.totalIncome),
       sub: `${t("avgWeeklyIncome")}: ${formatMoney(average.income)}`,
       icon: "trending_up",
@@ -526,7 +482,7 @@ export default function FinancePage() {
     },
     {
       key: "expense",
-      label: t("thisWeekExpense"),
+      label: isSeasonView ? t("seasonExpense") : t("thisWeekExpense"),
       value: formatMoney(currentBucket.totalExpense),
       sub: `${t("avgWeeklyExpense")}: ${formatMoney(average.expense)}`,
       icon: "trending_down",
@@ -534,10 +490,11 @@ export default function FinancePage() {
     },
     {
       key: "net",
-      label: t("thisWeekNet"),
+      label: isSeasonView ? t("seasonNet") : t("thisWeekNet"),
       value: `${currentBucket.net >= 0 ? "+" : "-"}${formatMoney(Math.abs(currentBucket.net))}`,
-      sub:
-        netGrowth !== null
+      sub: isSeasonView
+        ? t("seasonLabel", { season: selectedSeason })
+        : netGrowth !== null
           ? `${t("vsLastWeek")}: ${netGrowth >= 0 ? "▲" : "▼"} ${Math.abs(netGrowth).toFixed(1)}%`
           : `${t("seasonNet")}: ${formatMoney(seasonNet)}`,
       icon: "payments",
@@ -563,36 +520,20 @@ export default function FinancePage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative">
-            <span className="sr-only">{t("seasonLabel", { season: selectedSeason })}</span>
+            <span className="sr-only">
+              {isSeasonView ? t("seasonTotal") : t("weekLabel", { week: effectiveWeek })}
+            </span>
             <select
-              aria-label={t("seasonLabel", { season: selectedSeason })}
-              value={selectedSeason}
-              onChange={(event) => handleSeasonChange(event.target.value)}
-              className="appearance-none rounded-xl border border-outline-variant/30 bg-surface-container py-2.5 pl-3 pr-9 font-headline text-xs font-bold uppercase tracking-widest text-on-surface transition hover:border-primary/40 focus:border-primary/60 focus:outline-none"
-            >
-              {seasons.map((season) => (
-                <option key={season} value={season}>
-                  {t("seasonLabel", { season })}
-                </option>
-              ))}
-            </select>
-            <AppIcon
-              name="expand_more"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-variant"
-            />
-          </label>
-
-          <label className="relative">
-            <span className="sr-only">{t("weekLabel", { week: effectiveWeek })}</span>
-            <select
-              aria-label={t("weekLabel", { week: effectiveWeek })}
+              aria-label={
+                isSeasonView ? t("seasonTotal") : t("weekLabel", { week: effectiveWeek })
+              }
               value={effectiveWeek}
               onChange={(event) => setSelectedWeek(Number(event.target.value))}
               className="appearance-none rounded-xl border border-outline-variant/30 bg-surface-container py-2.5 pl-3 pr-9 font-headline text-xs font-bold uppercase tracking-widest text-on-surface transition hover:border-primary/40 focus:border-primary/60 focus:outline-none"
             >
               {weekOptions.map((week) => (
                 <option key={week} value={week}>
-                  {t("weekLabel", { week })}
+                  {week === 0 ? t("seasonTotal") : t("weekLabel", { week })}
                 </option>
               ))}
             </select>
@@ -684,21 +625,25 @@ export default function FinancePage() {
             ))}
           </div>
 
-          <div className="mt-8 grid gap-4 lg:grid-cols-2">
+          <div className={`mt-8 grid gap-4 ${lastBucket ? "lg:grid-cols-2" : ""}`}>
             {renderBreakdown(
-              t("thisWeeksBreakdown"),
+              isSeasonView ? t("seasonTotal") : t("thisWeeksBreakdown"),
               currentBucket,
-              `${t("weekLabel", { week: effectiveWeek })} · ${t("seasonLabel", { season: selectedSeason })}`,
-              netGrowth,
+              isSeasonView
+                ? `${t("seasonLabel", { season: selectedSeason })} · ${t("seasonTotal")}`
+                : `${t("weekLabel", { week: effectiveWeek })} · ${t("seasonLabel", { season: selectedSeason })}`,
+              isSeasonView ? null : netGrowth,
             )}
-            {renderBreakdown(
-              t("lastWeeksBreakdown"),
-              lastBucket ?? emptyBucket(),
-              lastWeekRef
-                ? `${t("weekLabel", { week: lastWeekRef.week })} · ${t("seasonLabel", { season: lastWeekRef.season })}`
-                : "—",
-              null,
-            )}
+            {lastBucket
+              ? renderBreakdown(
+                  t("lastWeeksBreakdown"),
+                  lastBucket,
+                  lastWeekRef
+                    ? `${t("weekLabel", { week: lastWeekRef.week })} · ${t("seasonLabel", { season: lastWeekRef.season })}`
+                    : "",
+                  null,
+                )
+              : null}
           </div>
 
           <section className="mt-8 rounded-xl border border-outline-variant/10 bg-surface-container-low p-5">

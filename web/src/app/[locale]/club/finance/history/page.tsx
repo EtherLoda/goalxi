@@ -8,8 +8,6 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
-const DEFAULT_SEASON_LENGTH_WEEKS = 11;
-
 type GameClock = {
   season: number;
   week: number;
@@ -17,13 +15,37 @@ type GameClock = {
   regularSeasonWeeks: number;
 };
 
-interface WeekRow {
-  week: number;
-  income: number;
-  expense: number;
-  net: number;
-  entries: number;
-}
+const INCOME_TYPES = [
+  "TICKET_INCOME",
+  "SPONSORSHIP",
+  "PRIZE_MONEY",
+  "TRANSFER_IN",
+  "OTHER_INCOME",
+] as const;
+
+const EXPENSE_TYPES = [
+  "WAGES",
+  "STAFF_EXPENSES",
+  "YOUTH_TEAM",
+  "TRANSFER_OUT",
+  "OTHER_EXPENSE",
+] as const;
+
+const INCOME_LABELS: Record<string, string> = {
+  TICKET_INCOME: "ticketSales",
+  SPONSORSHIP: "sponsorships",
+  PRIZE_MONEY: "prizeMoney",
+  TRANSFER_IN: "playerSales",
+  OTHER_INCOME: "otherIncome",
+};
+
+const EXPENSE_LABELS: Record<string, string> = {
+  WAGES: "playerWages",
+  STAFF_EXPENSES: "staffWages",
+  YOUTH_TEAM: "youthTeam",
+  TRANSFER_OUT: "transferFees",
+  OTHER_EXPENSE: "otherExpense",
+};
 
 export default function FinanceHistoryPage() {
   const t = useTranslations("finance");
@@ -54,7 +76,13 @@ export default function FinanceHistoryPage() {
         if (cancelled) return;
         setClock(gameClock);
         setTransactions(rows);
-        setSelectedSeason(gameClock.season);
+
+        const completed = rows
+          .map((row) => row.season)
+          .filter((season) => season < gameClock.season);
+        setSelectedSeason(
+          completed.length > 0 ? Math.max(...completed) : gameClock.season,
+        );
       } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -70,11 +98,6 @@ export default function FinanceHistoryPage() {
     };
   }, [user, currentTeamId]);
 
-  const seasonLengthWeeks = Math.max(
-    1,
-    clock?.seasonLengthWeeks || DEFAULT_SEASON_LENGTH_WEEKS,
-  );
-
   const seasons = useMemo(() => {
     const values = new Set<number>(transactions.map((row) => row.season));
     if (clock) values.add(clock.season);
@@ -86,53 +109,38 @@ export default function FinanceHistoryPage() {
     [transactions, selectedSeason],
   );
 
-  const weekRows = useMemo<WeekRow[]>(() => {
-    const isCurrentSeason = clock != null && selectedSeason === clock.season;
-    const maxDataWeek = seasonRows.reduce(
-      (max, row) => Math.max(max, row.week),
-      0,
-    );
-    const upperBase = isCurrentSeason
-      ? Math.max(clock.week, maxDataWeek)
-      : maxDataWeek;
-    const upper = Math.min(seasonLengthWeeks, upperBase);
-
-    return Array.from({ length: Math.max(0, upper) }, (_, index) => {
-      const week = index + 1;
-      const rows = seasonRows.filter((row) => row.week === week);
-      const income = rows
-        .filter((row) => row.amount > 0)
-        .reduce((sum, row) => sum + row.amount, 0);
-      const expense = rows
-        .filter((row) => row.amount < 0)
-        .reduce((sum, row) => sum - row.amount, 0);
-      return {
-        week,
-        income,
-        expense,
-        net: income - expense,
-        entries: rows.length,
-      };
-    });
-  }, [clock, seasonRows, seasonLengthWeeks, selectedSeason]);
-
-  const totals = useMemo(
+  const revenueRows = useMemo(
     () =>
-      weekRows.reduce(
-        (sum, row) => ({
-          income: sum.income + row.income,
-          expense: sum.expense + row.expense,
-        }),
-        { income: 0, expense: 0 },
-      ),
-    [weekRows],
+      INCOME_TYPES.map((type) => ({
+        type,
+        key: INCOME_LABELS[type],
+        amount: seasonRows
+          .filter((row) => row.type === type && row.amount > 0)
+          .reduce((sum, row) => sum + row.amount, 0),
+      })),
+    [seasonRows],
   );
+
+  const expenseRows = useMemo(
+    () =>
+      EXPENSE_TYPES.map((type) => ({
+        type,
+        key: EXPENSE_LABELS[type],
+        amount: Math.abs(
+          seasonRows
+            .filter((row) => row.type === type && row.amount < 0)
+            .reduce((sum, row) => sum + row.amount, 0),
+        ),
+      })),
+    [seasonRows],
+  );
+
+  const totalIncome = revenueRows.reduce((sum, row) => sum + row.amount, 0);
+  const totalExpense = expenseRows.reduce((sum, row) => sum + row.amount, 0);
+  const net = totalIncome - totalExpense;
 
   const formatMoney = (value: number) =>
     Math.round(Math.abs(value)).toLocaleString(locale);
-
-  const weekHref = (week: number) =>
-    `/${locale}/club/finance?season=${selectedSeason}&week=${week}`;
 
   if (authLoading) {
     return (
@@ -183,7 +191,7 @@ export default function FinanceHistoryPage() {
         </div>
       )}
 
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-6 flex flex-wrap gap-2">
         {seasons.map((season) => {
           const active = season === selectedSeason;
           return (
@@ -210,7 +218,7 @@ export default function FinanceHistoryPage() {
               {tCommon("common.loading")}
             </div>
           </div>
-        ) : weekRows.length === 0 ? (
+        ) : seasonRows.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
             <AppIcon
               name="history"
@@ -221,92 +229,107 @@ export default function FinanceHistoryPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="font-label text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant">
-                  <th className="pb-3 pr-4 font-bold">{t("week")}</th>
-                  <th className="pb-3 pr-4 text-right font-bold">
-                    {t("income")}
-                  </th>
-                  <th className="pb-3 pr-4 text-right font-bold">
-                    {t("expenditure")}
-                  </th>
-                  <th className="pb-3 pr-4 text-right font-bold">
-                    {t("netGrowth")}
-                  </th>
-                  <th className="pb-3 text-right font-bold">
-                    <span className="sr-only">{t("view")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {weekRows.map((row) => (
-                  <tr
-                    key={row.week}
-                    className="border-t border-outline-variant/5"
-                  >
-                    <td className="py-3 pr-4 font-headline text-xs font-bold uppercase tracking-widest text-on-surface">
-                      {t("weekLabel", { week: row.week })}
-                    </td>
-                    <td className="py-3 pr-4 text-right font-body text-sm tabular-nums text-primary">
-                      {formatMoney(row.income)}
-                    </td>
-                    <td className="py-3 pr-4 text-right font-body text-sm tabular-nums text-error">
-                      {formatMoney(row.expense)}
-                    </td>
-                    <td
-                      className={`py-3 pr-4 text-right font-body text-sm tabular-nums ${
-                        row.net >= 0 ? "text-primary" : "text-error"
-                      }`}
-                    >
-                      {row.net >= 0 ? "+" : "-"}
-                      {formatMoney(row.net)}
-                    </td>
-                    <td className="py-3 text-right">
-                      {row.entries > 0 ? (
-                        <Link
-                          href={weekHref(row.week)}
-                          className="inline-flex items-center gap-1 font-label text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant transition hover:text-primary"
-                        >
-                          {t("view")}
-                          <AppIcon name="chevron_right" className="h-3 w-3" />
-                        </Link>
-                      ) : (
-                        <span className="font-label text-[10px] uppercase tracking-[0.2em] text-on-surface-variant/30">
-                          —
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface">
+                {t("seasonLabel", { season: selectedSeason })}
+              </h2>
+              <span
+                className={`rounded-full px-3 py-1 font-label text-[10px] font-bold uppercase tracking-widest ${
+                  net >= 0 ? "bg-primary/10 text-primary" : "bg-error/10 text-error"
+                }`}
+              >
+                {t("seasonNet")}: {net >= 0 ? "+" : "-"}
+                {formatMoney(net)}
+              </span>
+            </div>
+
+            <div className="mt-6 grid gap-8 lg:grid-cols-2">
+              <div>
+                <div className="mb-3 flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/70">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  {t("revenue")}
+                </div>
+                <div className="space-y-2">
+                  {revenueRows.map((row) => (
+                    <div key={row.type}>
+                      <div className="flex items-baseline justify-between gap-2 font-body text-sm">
+                        <span className="text-on-surface-variant">
+                          {t(row.key)}
                         </span>
+                        <span
+                          className={`font-label tabular-nums ${
+                            row.amount === 0
+                              ? "text-on-surface-variant/40"
+                              : "text-on-surface"
+                          }`}
+                        >
+                          {formatMoney(row.amount)}
+                        </span>
+                      </div>
+                      {row.amount > 0 && (
+                        <div className="mt-1 h-0.5 rounded-full bg-surface-container">
+                          <div
+                            className="h-0.5 rounded-full bg-primary/40"
+                            style={{
+                              width: `${(row.amount / Math.max(1, totalIncome)) * 100}%`,
+                            }}
+                          />
+                        </div>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-outline-variant/20">
-                  <td className="pt-4 pr-4 font-headline text-xs font-bold uppercase tracking-widest text-on-surface">
-                    {t("seasonTotal")}
-                  </td>
-                  <td className="pt-4 pr-4 text-right font-headline text-sm font-bold tabular-nums text-primary">
-                    {formatMoney(totals.income)}
-                  </td>
-                  <td className="pt-4 pr-4 text-right font-headline text-sm font-bold tabular-nums text-error">
-                    {formatMoney(totals.expense)}
-                  </td>
-                  <td
-                    className={`pt-4 pr-4 text-right font-headline text-sm font-bold tabular-nums ${
-                      totals.income - totals.expense >= 0
-                        ? "text-primary"
-                        : "text-error"
-                    }`}
-                  >
-                    {totals.income - totals.expense >= 0 ? "+" : "-"}
-                    {formatMoney(totals.income - totals.expense)}
-                  </td>
-                  <td className="pt-4" />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-2 font-label text-[11px] font-bold uppercase tracking-widest text-primary">
+                  <span>{t("total")}</span>
+                  <span className="tabular-nums">{formatMoney(totalIncome)}</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-3 flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/70">
+                  <span className="h-1.5 w-1.5 rounded-full bg-error" />
+                  {t("operationalCosts")}
+                </div>
+                <div className="space-y-2">
+                  {expenseRows.map((row) => (
+                    <div key={row.type}>
+                      <div className="flex items-baseline justify-between gap-2 font-body text-sm">
+                        <span className="text-on-surface-variant">
+                          {t(row.key)}
+                        </span>
+                        <span
+                          className={`font-label tabular-nums ${
+                            row.amount === 0
+                              ? "text-on-surface-variant/40"
+                              : "text-on-surface"
+                          }`}
+                        >
+                          {formatMoney(row.amount)}
+                        </span>
+                      </div>
+                      {row.amount > 0 && (
+                        <div className="mt-1 h-0.5 rounded-full bg-surface-container">
+                          <div
+                            className="h-0.5 rounded-full bg-error/40"
+                            style={{
+                              width: `${(row.amount / Math.max(1, totalExpense)) * 100}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-2 font-label text-[11px] font-bold uppercase tracking-widest text-error">
+                  <span>{t("total")}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(totalExpense)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </>
         )}
       </section>
     </div>
