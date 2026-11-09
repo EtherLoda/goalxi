@@ -47,6 +47,6 @@ import { MailController } from './mail.controller';
     MailReferenceService,
     MailSystemService,
   ],
-  exports: [MailThreadService],
+  exports: [MailThreadService, MailSystemService],
 })
 export class MailModule {}

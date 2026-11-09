@@ -10,7 +10,20 @@
     "status": {
       "teamless": "正在寻找空缺",
       "processing": "正在分配球队",
-      "active": "一切就绪"
+      "active": "一切就绪",
+      "bankrupt": "已破产"
+    },
+    "bankrupt": {
+      "title": "俱乐部破产",
+      "subtitle": "联赛已接管你的俱乐部，并将其转为 BOT 球队。",
+      "cooldown": "你可以在 {days}天 {hours}小时 {minutes}分 {seconds}秒 后重新执教。",
+      "ready": "冷却期已结束，你可以重新执教。",
+      "until": "冷却结束时间：{date}",
+      "claim": "执教新俱乐部",
+      "claiming": "正在申请…",
+      "processing": "正在为你分配新俱乐部，请稍候。",
+      "error": "申请失败，请重试。",
+      "mailHint": "完整破产通知已发送到你的邮箱。"
     }
   },
   "common": {
@@ -1117,7 +1130,14 @@
     "thisWeekExpense": "本周支出",
     "thisWeekNet": "本周净额",
     "vsLastWeek": "较上周",
-    "seasonNet": "赛季净额"
+    "seasonNet": "赛季净额",
+    "health": {
+      "warningTitle": "财务警告",
+      "warningBody": "俱乐部余额为负。请削减工资或出售球员，避免触及债务下限后进入严重警告。",
+      "criticalTitle": "财务危机",
+      "criticalBody": "董事会已标记你的财务状况。若再有一周触及债务下限，俱乐部将被迫破产。",
+      "floorWeeks": "已连续 {count} 周触及债务下限"
+    }
   },
   "player_events": {
     "title": "球员事件",

@@ -89,15 +89,16 @@ export const DEFAULT_PLAYER_AGE_MIN = 18;
 export const DEFAULT_PLAYER_AGE_MAX = 30;
 
 /**
- * Starting balances. Bots are given a fat 5M war chest so
- * they can run a full season without going bankrupt on wages
- * (the auto-finance scheduler doesn't top up BOT teams
- * aggressively). Managers get a tighter 500k — enough to cover
- * 2-3 weeks of senior wages + stadium upkeep so the first
- * matchday isn't a "sell someone to make payroll" emergency,
- * but tight enough that reckless spending bites.
+ * Starting balances. BOT clubs are not financial subjects: the weekly
+ * scheduler skips them, player wages are skipped, and they cannot list
+ * players on the auction house. Their finance row exists only for the
+ * `team.finance` relation/read compatibility, so its balance is zero.
+ *
+ * Managers get a 500k cushion — enough to cover 2-3 weeks of senior wages
+ * plus stadium upkeep so the first matchday isn't a "sell someone to make
+ * payroll" emergency, but tight enough that reckless spending bites.
  */
-export const BOT_STARTING_BALANCE = 5_000_000;
+export const BOT_STARTING_BALANCE = 0;
 export const MANAGER_STARTING_BALANCE = 500_000;
 
 /**

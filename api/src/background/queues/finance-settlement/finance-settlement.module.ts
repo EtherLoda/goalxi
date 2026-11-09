@@ -1,3 +1,4 @@
+import { BankruptcyModule } from '@/api/bankruptcy/bankruptcy.module';
 import { FinanceModule } from '@/api/finance/finance.module';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { DEFAULT_JOB_OPTIONS } from '@goalxi/database';
       defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
     FinanceModule,
+    BankruptcyModule,
   ],
   providers: [FinanceSettlementProcessor],
   exports: [BullModule],

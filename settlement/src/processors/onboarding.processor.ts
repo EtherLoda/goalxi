@@ -6,6 +6,7 @@ import { Job, UnrecoverableError } from 'bullmq';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import {
   OnboardingAssigner,
+  OnboardingBankruptcyCooldownError,
   OnboardingClaimRaceError,
   OnboardingNoBotAvailableError,
   TeamEntity,
@@ -155,6 +156,14 @@ export class OnboardingProcessor extends WorkerHost {
       //    load-bearing piece; if it raised something
       //    unrecognised we don't want BullMQ hammering it
       //    forever.
+      if (err instanceof OnboardingBankruptcyCooldownError) {
+        // The user is serving a bankruptcy cooldown. Re-running this job
+        // cannot help until the timestamp passes; the user must claim
+        // again after that.
+        throw new UnrecoverableError(
+          `[Onboarding] bankruptcy cooldown active until ${err.bankruptcyUntil.toISOString()}`,
+        );
+      }
       if (
         err instanceof UnrecoverableError ||
         err instanceof OnboardingNoBotAvailableError ||

@@ -66,6 +66,7 @@ export enum UserOnboardingStatus {
   TEAMLESS = 'teamless',
   PROCESSING = 'processing',
   ACTIVE = 'active',
+  BANKRUPT = 'bankrupt',
 }
 
 @Entity('user')
@@ -139,6 +140,17 @@ export class UserEntity extends AbstractEntity {
     default: UserOnboardingStatus.TEAMLESS,
   })
   onboardingStatus: UserOnboardingStatus;
+
+  /**
+   * Set when a manager's club is converted to a BOT. `POST /onboarding/claim`
+   * is rejected until this instant; a null value means no cooldown.
+   */
+  @Column({
+    name: 'bankruptcy_until',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  bankruptcyUntil: Date | null;
 
   /**
    * Locale the user registered from. Captured at the register

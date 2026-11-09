@@ -117,6 +117,10 @@ export default function FinancePage() {
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
   const [balance, setBalance] = useState(0);
   const [lockedCash, setLockedCash] = useState(0);
+  const [financialStatus, setFinancialStatus] = useState<
+    "healthy" | "warning" | "critical" | "bankrupt"
+  >("healthy");
+  const [floorWeeks, setFloorWeeks] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState(1);
@@ -141,6 +145,8 @@ export default function FinancePage() {
         setTransactions(rows);
         setBalance(wallet.balance);
         setLockedCash(wallet.lockedCash);
+        setFinancialStatus(wallet.financialStatus);
+        setFloorWeeks(wallet.floorWeeks);
         setSelectedSeason(gameClock.season);
         setSelectedWeek(gameClock.week);
       } catch (err: unknown) {
@@ -586,6 +592,34 @@ export default function FinancePage() {
       {error && (
         <div className="mb-6 rounded-xl border border-error/30 bg-error/10 px-4 py-3 font-body text-sm text-error">
           {error}
+        </div>
+      )}
+
+      {(financialStatus === "warning" ||
+        financialStatus === "critical") && (
+        <div
+          className={`mb-6 rounded-xl border px-4 py-3 font-body text-sm ${
+            financialStatus === "critical"
+              ? "border-error/40 bg-error/15 text-error"
+              : "border-amber-500/40 bg-amber-500/10 text-amber-300"
+          }`}
+          data-testid="finance-health-banner"
+        >
+          <p className="font-headline text-xs font-bold uppercase tracking-widest">
+            {financialStatus === "critical"
+              ? t("health.criticalTitle")
+              : t("health.warningTitle")}
+          </p>
+          <p className="mt-1">
+            {financialStatus === "critical"
+              ? t("health.criticalBody")
+              : t("health.warningBody")}
+          </p>
+          {floorWeeks > 0 && (
+            <p className="mt-1 text-xs opacity-80">
+              {t("health.floorWeeks", { count: floorWeeks })}
+            </p>
+          )}
         </div>
       )}
 

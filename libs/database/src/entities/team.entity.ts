@@ -1,4 +1,5 @@
 import { Uuid } from '../types/common.type';
+import { TeamFinancialStatus } from '../constants/bankruptcy.constants';
 import { AbstractEntity } from './abstract.entity';
 import { UserEntity } from './user.entity';
 import { LeagueEntity } from './league.entity';
@@ -30,6 +31,9 @@ export interface BenchConfig {
  */
 @Entity('team')
 @Index(['leagueId'])
+@Index('IDX_team_financial_status', ['financialStatus'], {
+    where: `"financial_status" <> 'healthy'`,
+})
 export class TeamEntity extends AbstractEntity {
     @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_team_id' })
     id!: Uuid;
@@ -133,6 +137,39 @@ export class TeamEntity extends AbstractEntity {
     /** 已锁定金额（所有待成交出价之和） */
     @Column({ name: 'locked_cash', type: 'integer', default: 0 })
     lockedCash!: number;
+
+    /**
+     * Financial-health state owned by the bankruptcy evaluator.
+     *
+     * Kept on `team` rather than a separate state table: the bankruptcy
+     * transaction already locks this row and flips `isBot`, so this keeps
+     * the state and the conversion atomic with one lock.
+     */
+    @Column({
+        name: 'financial_status',
+        type: 'varchar',
+        length: 16,
+        default: TeamFinancialStatus.HEALTHY,
+    })
+    financialStatus!: TeamFinancialStatus;
+
+    /** Consecutive weekly settlements at the debt floor (with capping). */
+    @Column({ name: 'floor_weeks', type: 'int', default: 0 })
+    floorWeeks!: number;
+
+    @Column({ name: 'last_evaluated_season', type: 'int', nullable: true })
+    lastEvaluatedSeason!: number | null;
+
+    @Column({ name: 'last_evaluated_week', type: 'int', nullable: true })
+    lastEvaluatedWeek!: number | null;
+
+    /** Season in which the warning mail was last sent (one per season). */
+    @Column({ name: 'warning_sent_season', type: 'int', nullable: true })
+    warningSentSeason!: number | null;
+
+    /** Season in which the critical mail was last sent (one per season). */
+    @Column({ name: 'critical_sent_season', type: 'int', nullable: true })
+    criticalSentSeason!: number | null;
 
     /**
      * Manual scout draws consumed in the current game-week. Resets

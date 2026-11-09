@@ -1,3 +1,4 @@
+import { BankruptcyService } from '@/api/bankruptcy/bankruptcy.service';
 import { FinanceService } from '@/api/finance/finance.service';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
@@ -14,6 +15,7 @@ export class FinanceSettlementProcessor extends WorkerHost {
     @Inject(LOGGER_SERVICE)
     private readonly logger: PinoLoggerService,
     private readonly financeService: FinanceService,
+    private readonly bankruptcyService: BankruptcyService,
   ) {
     super();
   }
@@ -26,7 +28,17 @@ export class FinanceSettlementProcessor extends WorkerHost {
       this.jobLog.info(
         `Processing weekly settlement for team: ${teamId} (Season ${season}, Week ${week})`,
       );
-      await this.financeService.processWeeklySettlement(teamId, season, week);
+      const settlement = await this.financeService.processWeeklySettlement(
+        teamId,
+        season,
+        week,
+      );
+      await this.bankruptcyService.evaluate({
+        teamId,
+        season,
+        week,
+        settlement,
+      });
       this.jobLog.info(`Weekly settlement completed for team ${teamId}`);
     } catch (error) {
       this.jobLog.error(

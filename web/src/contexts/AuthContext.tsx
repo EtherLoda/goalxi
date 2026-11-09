@@ -61,6 +61,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const ONBOARDING_ALLOWED_PATHS = [
   /^\/[^/]+\/auth\//,
   /^\/[^/]+\/onboarding\//,
+  /^\/[^/]+\/mail(?:\/|$)/,
 ];
 
 function isOnboardingAllowedPath(pathname: string): boolean {
@@ -310,7 +311,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!onboarding) return;
     if (onboarding.hasTeam) return;
     if (isOnboardingAllowedPath(pathname)) return;
-    router.push(`/${pathname.split('/')[1]}/onboarding/select`);
+    const locale = pathname.split('/')[1] || 'en';
+    const destination =
+      onboarding.status === 'bankrupt' ? 'bankrupt' : 'select';
+    router.push(`/${locale}/onboarding/${destination}`);
   }, [user, onboarding, pathname, router]);
 
   /**

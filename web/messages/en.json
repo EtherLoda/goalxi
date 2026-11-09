@@ -58,7 +58,20 @@
     "status": {
       "teamless": "Looking for an opening",
       "processing": "Assigning your team",
-      "active": "All set"
+      "active": "All set",
+      "bankrupt": "Bankrupt"
+    },
+    "bankrupt": {
+      "title": "Club bankruptcy",
+      "subtitle": "The league has taken over your club and converted it into a BOT club.",
+      "cooldown": "You can claim a new club in {days}d {hours}h {minutes}m {seconds}s.",
+      "ready": "Your cooldown has ended. You can claim a new club.",
+      "until": "Cooldown ends {date}",
+      "claim": "Claim a new club",
+      "claiming": "Claiming…",
+      "processing": "Your new club is being assigned. This can take a moment.",
+      "error": "Could not claim a club. Please try again.",
+      "mailHint": "Check your mailbox for the full bankruptcy notice."
     }
   },
   "search": {
@@ -1117,7 +1130,14 @@
     "thisWeekExpense": "This Week Expense",
     "thisWeekNet": "This Week Net",
     "vsLastWeek": "vs last week",
-    "seasonNet": "Season net"
+    "seasonNet": "Season net",
+    "health": {
+      "warningTitle": "Financial warning",
+      "warningBody": "Your balance is negative. Cut wages or sell players before the debt floor triggers a critical warning.",
+      "criticalTitle": "Critical financial state",
+      "criticalBody": "The board has flagged your finances. Another week at the debt floor will force bankruptcy.",
+      "floorWeeks": "{count} week(s) at the debt floor"
+    }
   },
   "player_events": {
     "title": "Player Events",

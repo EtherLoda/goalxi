@@ -122,7 +122,14 @@ export default function OnboardingSelectPage() {
     teamless: t('onboarding.status.teamless'),
     processing: t('onboarding.status.processing'),
     active: t('onboarding.status.active'),
+    bankrupt: t('onboarding.status.bankrupt'),
   };
+
+  useEffect(() => {
+    if (state?.status === 'bankrupt') {
+      router.replace(`/${locale}/onboarding/bankrupt`);
+    }
+  }, [state?.status, router, locale]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-surface">

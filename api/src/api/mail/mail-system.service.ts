@@ -12,6 +12,22 @@ import { MailReferenceService } from './mail-reference.service';
 
 class DuplicateSystemMailError extends Error {}
 
+export interface SendAutomatedMailInput {
+  userIds: Uuid[];
+  subject: string;
+  body: string;
+  /**
+   * Full per-recipient dedupe key. Unlike the admin endpoint, the caller
+   * already knows the recipient (bankruptcy events are per team/user), so
+   * this is NOT suffixed with the user id again.
+   */
+  dedupeKey?: string | null;
+}
+
+export interface SendAutomatedMailResult extends SendSystemMailResponseDto {
+  threadIds: string[];
+}
+
 @Injectable()
 export class MailSystemService {
   private readonly logger = new Logger(MailSystemService.name);
@@ -35,18 +51,66 @@ export class MailSystemService {
       throw new ValidationException(ErrorCode.M009);
     }
 
-    const userIds = Array.from(new Set(dto.userIds));
+    const userIds = Array.from(new Set(dto.userIds)) as Uuid[];
     await this.rateLimitService.assertSystem(adminId, userIds.length);
+
+    const result = await this.deliver({
+      senderId: adminId,
+      userIds,
+      subject,
+      body,
+      dedupeKey: dto.dedupeKey ? `${dto.dedupeKey}` : null,
+      appendUserIdToDedupeKey: true,
+    });
+    return {
+      sent: result.sent,
+      skipped: result.skipped,
+      failed: result.failed,
+    };
+  }
+
+  /**
+   * System mail for automated product events (bankruptcy warnings etc.).
+   * The thread has no human sender and does not consume an admin's rate
+   * limit.
+   */
+  async sendAutomated(
+    input: SendAutomatedMailInput,
+  ): Promise<SendAutomatedMailResult> {
+    const subject = input.subject.trim();
+    const body = input.body.trim();
+    if (!subject || !body) {
+      throw new ValidationException(ErrorCode.M009);
+    }
+
+    return this.deliver({
+      senderId: null,
+      userIds: Array.from(new Set(input.userIds)),
+      subject,
+      body,
+      dedupeKey: input.dedupeKey ?? null,
+      appendUserIdToDedupeKey: false,
+    });
+  }
+
+  private async deliver(input: {
+    senderId: Uuid | null;
+    userIds: Uuid[];
+    subject: string;
+    body: string;
+    dedupeKey: string | null;
+    appendUserIdToDedupeKey: boolean;
+  }): Promise<SendAutomatedMailResult> {
+    const { subject, body, userIds, senderId } = input;
     const resolved = await this.referenceService.resolve(body);
-    const botUserIds = await this.botService.getBotUserIds(userIds as Uuid[]);
+    const botUserIds = await this.botService.getBotUserIds(userIds);
 
     let sent = 0;
     let skipped = 0;
     const failed: Array<{ userId: string; reason: string }> = [];
+    const threadIds: string[] = [];
 
-    for (const rawUserId of userIds) {
-      const userId = rawUserId as Uuid;
-
+    for (const userId of userIds) {
       // BOT managers are not people and must never receive mail.
       if (botUserIds.has(userId)) {
         skipped += 1;
@@ -64,7 +128,11 @@ export class MailSystemService {
         continue;
       }
 
-      const dedupeKey = dto.dedupeKey ? `${dto.dedupeKey}:${userId}` : null;
+      const dedupeKey = input.dedupeKey
+        ? input.appendUserIdToDedupeKey
+          ? `${input.dedupeKey}:${userId}`
+          : input.dedupeKey
+        : null;
 
       try {
         await this.dataSource.transaction(async (manager) => {
@@ -75,7 +143,7 @@ export class MailSystemService {
              VALUES ('SYSTEM', $1, $2, $3, $4, $5, 1)
              ON CONFLICT DO NOTHING
              RETURNING "id"`,
-            [subject, adminId, dedupeKey, new Date(), resolved.preview],
+            [subject, senderId, dedupeKey, new Date(), resolved.preview],
           );
 
           if (inserted.length === 0) {
@@ -83,6 +151,7 @@ export class MailSystemService {
           }
 
           const threadId = inserted[0].id;
+          threadIds.push(threadId);
 
           await manager.query(
             `INSERT INTO "mail_thread_participant"
@@ -127,6 +196,6 @@ export class MailSystemService {
       }
     }
 
-    return { sent, skipped, failed };
+    return { sent, skipped, failed, threadIds };
   }
 }

@@ -306,7 +306,7 @@ describe('createTeam — v2 specialty distribution', () => {
 });
 
 describe('createTeam — isBot vs manager difference', () => {
-  it('bot gets 5M balance + 5k fans, manager gets 500k + 10k', async () => {
+  it('bot gets no cash + 5k fans, manager gets 500k + 10k', async () => {
     const botManager = noopEntityManager();
     await createTeam(botManager, {
       leagueId: sampleLeague.id,
@@ -321,7 +321,7 @@ describe('createTeam — isBot vs manager difference', () => {
     const botFan = botManager.__created.find(
       (r: any) => 'totalFans' in r,
     );
-    expect(botFinance.balance).toBe(5_000_000);
+    expect(botFinance.balance).toBe(0);
     expect(botFan.totalFans).toBe(5_000);
 
     const mgrManager = noopEntityManager();

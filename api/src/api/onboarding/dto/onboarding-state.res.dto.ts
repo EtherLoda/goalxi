@@ -78,4 +78,12 @@ export class OnboardingStateResDto {
   @Expose()
   @Type(() => OnboardingTeamSummaryDto)
   team!: OnboardingTeamSummaryDto | null;
+
+  /**
+   * Set while a bankrupt manager is serving their cooldown. The frontend
+   * uses it to render the countdown and to keep the claim button disabled
+   * until the timestamp passes.
+   */
+  @Expose()
+  bankruptcyUntil!: Date | null;
 }

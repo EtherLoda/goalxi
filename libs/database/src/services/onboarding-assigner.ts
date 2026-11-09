@@ -1,6 +1,7 @@
 import {
   LeagueEntity,
   TeamEntity,
+  TeamFinancialStatus,
   UserEntity,
   UserOnboardingStatus,
   Uuid,
@@ -144,7 +145,10 @@ export class OnboardingAssigner {
       await dataSource.manager
         .createQueryBuilder()
         .update(UserEntity)
-        .set({ onboardingStatus: UserOnboardingStatus.ACTIVE })
+        .set({
+          onboardingStatus: UserOnboardingStatus.ACTIVE,
+          bankruptcyUntil: null,
+        })
         .where('id = :id', { id: userId })
         .execute();
       return { team: existing, reused: true, appliedName: existing.name };
@@ -191,6 +195,16 @@ export class OnboardingAssigner {
         );
       }
 
+      if (
+        lockedUser.bankruptcyUntil &&
+        lockedUser.bankruptcyUntil.getTime() > Date.now()
+      ) {
+        throw new OnboardingBankruptcyCooldownError(
+          `User ${userId} is still serving their bankruptcy cooldown`,
+          lockedUser.bankruptcyUntil,
+        );
+      }
+
       const ownedNow = await manager
         .createQueryBuilder(TeamEntity, 't')
         .where('t.userId = :userId', { userId })
@@ -200,6 +214,15 @@ export class OnboardingAssigner {
       if (ownedNow) {
         // A sibling worker won the race while we waited on the lock.
         // Reuse its team and touch nothing else.
+        await manager
+          .createQueryBuilder()
+          .update(UserEntity)
+          .set({
+            onboardingStatus: UserOnboardingStatus.ACTIVE,
+            bankruptcyUntil: null,
+          })
+          .where('id = :id', { id: userId })
+          .execute();
         return { team: ownedNow, reused: true, appliedName: ownedNow.name };
       }
 
@@ -267,6 +290,20 @@ export class OnboardingAssigner {
         existingTeamId: fresh.id,
       });
 
+      // A team can be claimed either from the normal BOT pool or from
+      // the post-bankruptcy pool. In the latter case the row still
+      // carries `financial_status='bankrupt'`; the new manager starts
+      // clean, so reset the financial counters here rather than making
+      // every downstream reader special-case a stale flag.
+      await manager.update(TeamEntity, created.team.id, {
+        financialStatus: TeamFinancialStatus.HEALTHY,
+        floorWeeks: 0,
+        lastEvaluatedSeason: null,
+        lastEvaluatedWeek: null,
+        warningSentSeason: null,
+        criticalSentSeason: null,
+      });
+
       // Step 2 — seed one scout candidate so the new manager
       // has something to look at in the inbox without waiting
       // for the Saturday cron. Best-effort: if generation
@@ -292,7 +329,10 @@ export class OnboardingAssigner {
       await manager
         .createQueryBuilder()
         .update(UserEntity)
-        .set({ onboardingStatus: UserOnboardingStatus.ACTIVE })
+        .set({
+          onboardingStatus: UserOnboardingStatus.ACTIVE,
+          bankruptcyUntil: null,
+        })
         .where('id = :id', { id: userId })
         .execute();
 
@@ -322,6 +362,7 @@ export class OnboardingAssigner {
       .andWhere('onboardingStatus != :active', {
         active: UserOnboardingStatus.ACTIVE,
       })
+      .andWhere('(bankruptcy_until IS NULL OR bankruptcy_until <= NOW())')
       .execute();
   }
 
@@ -495,5 +536,20 @@ export class OnboardingClaimRaceError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'OnboardingClaimRaceError';
+  }
+}
+
+/**
+ * Thrown while a bankrupt manager is still serving their cooldown. The
+ * settlement worker treats this as a permanent failure: the job was
+ * produced before the cooldown expired, and re-running it cannot help.
+ */
+export class OnboardingBankruptcyCooldownError extends Error {
+  constructor(
+    message: string,
+    public readonly bankruptcyUntil: Date,
+  ) {
+    super(message);
+    this.name = 'OnboardingBankruptcyCooldownError';
   }
 }

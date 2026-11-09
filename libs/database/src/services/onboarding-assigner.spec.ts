@@ -43,6 +43,8 @@ interface FakeArgs {
   ownedTeamInTransaction?: TeamEntity | null;
   /** Whether the `user` row exists when the lock is taken. */
   userExists?: boolean;
+  /** The row returned by the user lock; defaults to an active user. */
+  lockedUser?: UserEntity | null;
 }
 
 interface FakeHandle {
@@ -119,12 +121,15 @@ function makeFakeDataSource(args: FakeArgs): FakeHandle {
   // pessimistic-lock SELECT that serialises claims per user.
   const userLockQb = makeQb({
     getOne: jest.fn().mockResolvedValue(
-      args.userExists === false ? null : { id: 'user-1' },
+      args.userExists === false
+        ? null
+        : (args.lockedUser ?? { id: 'user-1' }),
     ),
   });
 
   const manager: any = {
     save: jest.fn(async (t: TeamEntity) => t),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
     delete: jest.fn().mockResolvedValue({ affected: 0 }),
     // The fresh-claim path issues raw `manager.query` for every
     // DELETE in `scrubManagerSpecificData` (workaround for
@@ -339,6 +344,25 @@ const botTeam = (id: string) =>
     await expect(OnboardingAssigner.claim(dataSource, userId)).rejects.toThrow(
       /unknown user/,
     );
+  });
+
+  it('rejects a claim while the bankruptcy cooldown is active', async () => {
+    const { dataSource } = makeFakeDataSource({
+      rows: [{ leagueId: 'L1', total: 10, players: 2 }],
+      leagues: [{ id: 'L1', tier: 1, tierDivision: 1 }],
+      pickedTeam: botTeam('team-1'),
+      lockedUser: {
+        id: userId,
+        bankruptcyUntil: new Date(Date.now() + 60_000),
+      } as unknown as UserEntity,
+    });
+    const { OnboardingBankruptcyCooldownError } = await import(
+      './onboarding-assigner'
+    );
+
+    await expect(
+      OnboardingAssigner.claim(dataSource, userId),
+    ).rejects.toBeInstanceOf(OnboardingBankruptcyCooldownError);
   });
 
   it('round-robins to the emptiest league in Phase 2 (every league >= 50%)', async () => {

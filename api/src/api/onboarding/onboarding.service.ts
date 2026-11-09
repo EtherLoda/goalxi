@@ -9,7 +9,7 @@ import {
 } from '@goalxi/database';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { Repository } from 'typeorm';
@@ -73,7 +73,7 @@ export class OnboardingService {
   async getOnboardingState(userId: string): Promise<OnboardingStateResDto> {
     const user = await this.userRepo.findOne({
       where: { id: userId as Uuid },
-      select: ['id', 'onboardingStatus'],
+      select: ['id', 'onboardingStatus', 'bankruptcyUntil'],
     });
     if (!user) {
       throw new ValidationException(ErrorCode.E002, 'User not found');
@@ -106,6 +106,7 @@ export class OnboardingService {
             stadiumId: stadium?.id ?? null,
             logoUrl: team.logoUrl || null,
           },
+          bankruptcyUntil: user.bankruptcyUntil ?? null,
         };
       }
       // ACTIVE in the user row but no team row exists — the
@@ -120,6 +121,7 @@ export class OnboardingService {
       status: user.onboardingStatus,
       hasTeam: false,
       team: null,
+      bankruptcyUntil: user.bankruptcyUntil ?? null,
     };
   }
 
@@ -156,6 +158,18 @@ export class OnboardingService {
     userId: string,
     teamName?: string | null,
   ): Promise<void> {
+    const user = await this.userRepo.findOne({
+      where: { id: userId as Uuid },
+      select: ['id', 'bankruptcyUntil'],
+    });
+    if (user?.bankruptcyUntil && user.bankruptcyUntil.getTime() > Date.now()) {
+      throw new ForbiddenException({
+        message: ErrorCode.E004,
+        code: ErrorCode.E004,
+        bankruptcyUntil: user.bankruptcyUntil,
+      });
+    }
+
     // We deliberately do NOT pass a custom `jobId` to
     // `Queue.add`. The previous version used
     // `assign-team-{userId}` as a dedup key, but that collided

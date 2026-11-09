@@ -22,6 +22,20 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 
+/**
+ * Result of one weekly settlement. The bankruptcy evaluator needs
+ * `capped`/`expensesDue`/`expensesPaid` to distinguish "made payroll" from
+ * "the debt floor swallowed the rest of the wage bill".
+ */
+export interface WeeklySettlementResult {
+  balance: number;
+  sponsorship: number;
+  expensesDue: number;
+  expensesPaid: number;
+  capped: boolean;
+  alreadySettled: boolean;
+}
+
 @Injectable()
 export class FinanceService {
   constructor(
@@ -65,9 +79,12 @@ export class FinanceService {
     return finance.balance;
   }
 
-  async getBalanceByUserId(
-    userId: Uuid,
-  ): Promise<{ balance: number; lockedCash: number }> {
+  async getBalanceByUserId(userId: Uuid): Promise<{
+    balance: number;
+    lockedCash: number;
+    financialStatus: string;
+    floorWeeks: number;
+  }> {
     const finance = await this.financeRepo.findOne({
       where: { team: { userId } },
       relations: ['team'],
@@ -79,7 +96,9 @@ export class FinanceService {
     }
     return {
       balance: finance.balance,
-      lockedCash: (finance.team as any)?.lockedCash || 0,
+      lockedCash: finance.team?.lockedCash ?? 0,
+      financialStatus: finance.team?.financialStatus ?? 'healthy',
+      floorWeeks: finance.team?.floorWeeks ?? 0,
     };
   }
 
@@ -261,10 +280,10 @@ export class FinanceService {
     teamId: Uuid,
     season: number,
     week: number,
-  ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      await this.processWeeklySettlementAtomic(teamId, season, week, manager);
-    });
+  ): Promise<WeeklySettlementResult> {
+    return this.dataSource.transaction(async (manager) =>
+      this.processWeeklySettlementAtomic(teamId, season, week, manager),
+    );
   }
 
   /**
@@ -277,7 +296,7 @@ export class FinanceService {
     season: number,
     week: number,
     manager: EntityManager,
-  ): Promise<void> {
+  ): Promise<WeeklySettlementResult> {
     this.logger.log(
       `[Finance] weeklySettlement start teamId=${teamId} season=${season} week=${week}`,
     );
@@ -336,7 +355,14 @@ export class FinanceService {
       this.logger.warn(
         `[Finance] weeklySettlement skipped teamId=${teamId} season=${season} week=${week} — already settled`,
       );
-      return;
+      return {
+        balance: finance.balance,
+        sponsorship: 0,
+        expensesDue: 0,
+        expensesPaid: 0,
+        capped: false,
+        alreadySettled: true,
+      };
     }
 
     // Income: Sponsorship = 基础值 × 2 × √(球迷数/1万)
@@ -440,6 +466,7 @@ export class FinanceService {
       finance.balance - FINANCE_BALANCE_FLOOR,
     );
     let remaining = availableForExpenses;
+    let expensesPaid = 0;
 
     for (const row of expenseRows) {
       const charged = Math.min(row.amount, remaining);
@@ -450,6 +477,7 @@ export class FinanceService {
         );
         continue;
       }
+      expensesPaid += charged;
       const expenseTx = transactionRepo.create({
         teamId,
         amount: -charged,
@@ -478,5 +506,14 @@ export class FinanceService {
     this.logger.log(
       `[Finance] weeklySettlement done teamId=${teamId} newBalance=${finance.balance}`,
     );
+
+    return {
+      balance: finance.balance,
+      sponsorship,
+      expensesDue: totalExpenses,
+      expensesPaid,
+      capped: totalExpenses > availableForExpenses,
+      alreadySettled: false,
+    };
   }
 }

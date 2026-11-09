@@ -37,8 +37,13 @@ interface OnboardingTeamSummary {
 }
 
 interface OnboardingState {
-  status: "teamless" | "processing" | "active";
+  status: "teamless" | "processing" | "active" | "bankrupt";
   hasTeam: boolean;
+  /**
+   * Set while a bankrupt manager is serving their cooldown. Null for
+   * every other onboarding state.
+   */
+  bankruptcyUntil: string | null;
   /**
    * The team the user owns. The settlement worker stamps the
    * user-supplied club name from the register form directly
@@ -2141,10 +2146,18 @@ export const api = {
   },
 
   finance: {
-    getBalance: async (): Promise<{ balance: number; lockedCash: number }> => {
-      return request<{ balance: number; lockedCash: number }>(
-        "/finance/balance",
-      );
+    getBalance: async (): Promise<{
+      balance: number;
+      lockedCash: number;
+      financialStatus: "healthy" | "warning" | "critical" | "bankrupt";
+      floorWeeks: number;
+    }> => {
+      return request<{
+        balance: number;
+        lockedCash: number;
+        financialStatus: "healthy" | "warning" | "critical" | "bankrupt";
+        floorWeeks: number;
+      }>("/finance/balance");
     },
     getTransactions: async (params?: {
       season?: number;
