@@ -4,6 +4,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type FinanceTransaction } from "@/lib/api";
 import { useCurrentTeamId } from "@/stores/gameStore";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -147,8 +148,23 @@ export default function FinancePage() {
         setLockedCash(wallet.lockedCash);
         setFinancialStatus(wallet.financialStatus);
         setFloorWeeks(wallet.floorWeeks);
-        setSelectedSeason(gameClock.season);
-        setSelectedWeek(gameClock.week);
+        const requested = new URLSearchParams(window.location.search);
+        const requestedSeason = Number(requested.get("season"));
+        const requestedWeek = Number(requested.get("week"));
+        const knownSeasons = new Set(rows.map((row) => row.season));
+        knownSeasons.add(gameClock.season);
+        const hasRequestedSeason =
+          Number.isInteger(requestedSeason) && knownSeasons.has(requestedSeason);
+        setSelectedSeason(
+          hasRequestedSeason ? requestedSeason : gameClock.season,
+        );
+        setSelectedWeek(
+          hasRequestedSeason &&
+            Number.isInteger(requestedWeek) &&
+            requestedWeek >= 1
+            ? requestedWeek
+            : gameClock.week,
+        );
       } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -530,7 +546,7 @@ export default function FinancePage() {
   ] as const;
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:px-10 lg:py-10">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="mb-3 flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.3em] text-primary/70">
@@ -586,6 +602,13 @@ export default function FinancePage() {
             />
           </label>
 
+          <Link
+            href={`/${locale}/club/finance/history`}
+            className="inline-flex items-center gap-2 rounded-xl border border-outline-variant/30 bg-surface-container px-3 py-2.5 font-headline text-xs font-bold uppercase tracking-widest text-on-surface transition hover:border-primary/40 hover:text-primary"
+          >
+            <AppIcon name="history" className="h-4 w-4" />
+            {t("viewHistory")}
+          </Link>
         </div>
       </div>
 
