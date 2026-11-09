@@ -22,4 +22,17 @@ export enum ErrorCode {
   F008 = 'forum.error.body_too_short',
   F009 = 'forum.error.body_too_long',
   F010 = 'forum.error.invalid_slug',
+
+  // Mail
+  M001 = 'mail.error.thread_not_found',
+  M002 = 'mail.error.not_participant',
+  M003 = 'mail.error.cannot_send_self',
+  M004 = 'mail.error.recipient_not_found',
+  M005 = 'mail.error.blocked',
+  M006 = 'mail.error.thread_read_only',
+  M007 = 'mail.error.invalid_reference',
+  M008 = 'mail.error.rate_limited',
+  M009 = 'mail.error.subject_or_body_invalid',
+  M010 = 'mail.error.reference_limit_exceeded',
+  M011 = 'mail.error.recipient_is_bot',
 }

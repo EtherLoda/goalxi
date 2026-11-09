@@ -44,6 +44,7 @@ export * from "./entities/cup-round.entity";
 export * from "./entities/cup.entity";
 export * from "./entities/system-config.entity";
 export * from "./entities/forum";
+export * from "./entities/mail";
 export * from "./utils/password.util";
 export * from "./utils/position-fit.util";
 export * from "./utils/player-rating.util";

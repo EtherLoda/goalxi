@@ -8,6 +8,7 @@ import { ForumModule } from './forum/forum.module';
 import { GameModule } from './game/game.module';
 import { InjuryModule } from './injury/injury.module';
 import { LeagueModule } from './league/league.module';
+import { MailModule } from './mail/mail.module';
 import { ManagerModule } from './manager/manager.module';
 import { MatchLiveModule } from './match/match-live.module';
 import { MatchModule } from './match/match.module';
@@ -56,6 +57,7 @@ import { WeatherModule } from './weather/weather.module';
     NotificationModule,
     NewsModule,
     AnnouncementModule,
+    MailModule,
     ForumModule,
     ClubAuditModule,
     WeatherModule,

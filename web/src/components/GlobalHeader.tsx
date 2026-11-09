@@ -99,27 +99,35 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
     useGameStore();
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [leagueName, setLeagueName] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [mailUnreadCount, setMailUnreadCount] = useState(0);
 
-  // The bell used to carry a permanently-on dot: a hardcoded <span> that
-  // implied unread mail no matter what the inbox held. Read the real count
-  // instead (0 → no dot at all), and refresh it whenever a row is opened or
-  // "全部已读" is pressed anywhere in the app.
+  // Mail is polled rather than pushed (MVP): 120s is the agreed cadence,
+  // plus an immediate refresh when the tab regains focus or a mail page
+  // dispatches `goalxi:mail-read`.
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
-      api.notifications
+      api.mail
         .getUnreadCount()
         .then(({ count }) => {
-          if (!cancelled) setUnreadCount(count);
+          if (!cancelled) setMailUnreadCount(count);
         })
         .catch(() => null);
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     refresh();
-    window.addEventListener("goalxi:notification-read", refresh);
+    const timer = window.setInterval(refresh, 120_000);
+    window.addEventListener("goalxi:mail-read", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
-      window.removeEventListener("goalxi:notification-read", refresh);
+      window.clearInterval(timer);
+      window.removeEventListener("goalxi:mail-read", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -263,18 +271,20 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
           <AppIcon name="storefront" />
         </Link>
 
-        {/* Messages icon — links to the dashboard's Team News panel, which is
-            the only surface that renders the inbox today. The dot mirrors the
-            real unread count; a dead button with a hardcoded dot told players
-            they had mail that did not exist. */}
+        {/* Mail icon — opens the dedicated mailbox. The badge is the real
+            unread mail count (0 hides it); Team News keeps its own inbox on
+            the dashboard and is intentionally separate. */}
         <Link
-          href={`/${locale}/dashboard#team-news`}
-          aria-label="Messages"
+          href={`/${locale}/mail`}
+          aria-label={t("mail")}
+          title={mailUnreadCount > 0 ? t("mailUnread", { count: mailUnreadCount }) : t("mail")}
           className="relative w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"
         >
           <AppIcon name="mail" />
-          {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary" />
+          {mailUnreadCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-label text-[9px] font-black leading-none text-on-primary">
+              {mailUnreadCount > 99 ? "99+" : mailUnreadCount}
+            </span>
           )}
         </Link>
 

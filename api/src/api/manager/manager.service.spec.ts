@@ -1,8 +1,8 @@
 import { Uuid } from '@/common/types/common.type';
+import { TeamEntity, UserEntity } from '@goalxi/database';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { UserEntity } from '@goalxi/database';
 import { ManagerService } from './manager.service';
 
 // `Uuid` is a branded string, so a bare literal is not assignable to the
@@ -31,13 +31,20 @@ function makeUser(overrides: Partial<UserEntity> = {}): UserEntity {
 describe('ManagerService', () => {
   let service: ManagerService;
   const findOne = jest.fn();
+  const teamFindOne = jest.fn();
 
   beforeEach(async () => {
     findOne.mockReset();
+    teamFindOne.mockReset();
+    teamFindOne.mockResolvedValue(null);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ManagerService,
         { provide: getRepositoryToken(UserEntity), useValue: { findOne } },
+        {
+          provide: getRepositoryToken(TeamEntity),
+          useValue: { findOne: teamFindOne },
+        },
       ],
     }).compile();
 
@@ -57,6 +64,18 @@ describe('ManagerService', () => {
       bio: 'Playmaker at heart.',
       supporterLevel: 2,
       joinedAt: new Date('2026-08-01T00:00:00.000Z'),
+      isBot: false,
+    });
+  });
+
+  it('marks the shared BOT manager account', async () => {
+    findOne.mockResolvedValue(makeUser({ username: 'bot_manager' }));
+    teamFindOne.mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000099',
+    });
+
+    await expect(service.findPublic(MANAGER_ID)).resolves.toMatchObject({
+      isBot: true,
     });
   });
 

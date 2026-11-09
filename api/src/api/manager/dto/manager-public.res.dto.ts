@@ -1,4 +1,5 @@
 import {
+  BooleanField,
   ClassField,
   NumberField,
   StringField,
@@ -70,4 +71,13 @@ export class ManagerPublicResDto {
   @ClassField(() => Date)
   @Expose()
   joinedAt: Date;
+
+  /**
+   * True for the shared BOT-manager account. BOT managers have a
+   * profile (they own the seed-time clubs) but are not people, so the
+   * profile hides the mail button and the mail API rejects them.
+   */
+  @BooleanField()
+  @Expose()
+  isBot: boolean;
 }

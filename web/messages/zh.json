@@ -2374,8 +2374,89 @@
       "joined": "加入于 {date}",
       "supporter": "支持者 Lv.{level}",
       "edit": "编辑资料",
+      "sendMail": "发送邮件",
       "bio": "简介",
       "noBio": "还没有填写简介。"
+    }
+  },
+  "mail": {
+    "title": "邮件",
+    "subtitle": "私人邮件与系统通知",
+    "back": "返回",
+    "loading": "加载中…",
+    "loadMore": "加载更多",
+    "tabs": {
+      "all": "全部",
+      "direct": "私信",
+      "system": "系统"
+    },
+    "unreadOnly": "只看未读",
+    "markAllRead": "全部已读",
+    "empty": {
+      "all": "暂无邮件。",
+      "direct": "暂无私人邮件。",
+      "system": "暂无系统邮件。",
+      "unread": "所有邮件都已读。"
+    },
+    "messageCount": "{count} 封邮件",
+    "unreadCount": "{count} 封未读",
+    "noSubject": "（无主题）",
+    "deletedUser": "已注销用户",
+    "system": {
+      "sender": "GoalXI 系统",
+      "noReply": "系统邮件不可回复。"
+    },
+    "compose": {
+      "title": "写邮件",
+      "to": "收件人",
+      "subject": "主题",
+      "body": "正文",
+      "send": "发送",
+      "sending": "发送中…",
+      "cancel": "取消",
+      "noRecipient": "请从经理档案页点击邮件图标发起会话。",
+      "subjectPlaceholder": "这封邮件是关于什么的？",
+      "bodyPlaceholder": "写下你的内容…",
+      "sent": "邮件已发送。",
+      "recipientMissing": "找不到这位经理。",
+      "self": "不能给自己发邮件。",
+      "bot": "BOT 经理不接收邮件。",
+      "blocked": "你与对方之间存在拉黑关系，无法发送邮件。",
+      "notAllowed": "无法给这位经理发送邮件。"
+    },
+    "reply": {
+      "placeholder": "写回复…",
+      "send": "回复",
+      "sending": "发送中…"
+    },
+    "blocked": "你与对方之间存在拉黑关系，无法发送邮件。",
+    "block": {
+      "label": "拉黑",
+      "confirm": "拉黑后双方都无法再发送邮件，确定？",
+      "done": "已拉黑。"
+    },
+    "unblock": {
+      "label": "取消拉黑",
+      "done": "已取消拉黑。"
+    },
+    "delete": "删除会话",
+    "deleteConfirm": "从你的收件箱删除该会话？对方仍然可见。",
+    "deleted": "会话已删除。",
+    "reference": {
+      "hint": "用 @123 引用球员，用 #<uuid> 引用比赛。",
+      "invalid": "未找到该球员或比赛。",
+      "limit": "每条邮件最多 10 个引用。"
+    },
+    "error": {
+      "rateLimited": "发送过于频繁，请稍后再试。",
+      "generic": "操作失败，请重试。",
+      "retry": "重试"
+    },
+    "loadOlder": "加载更早的邮件",
+    "thread": {
+      "back": "返回邮件",
+      "you": "你",
+      "deleted": "该会话已删除。"
     }
   },
   "stadium_profile": {
@@ -2420,7 +2501,9 @@
   "header": {
     "myClub": "我的球队",
     "viewing": "正在查看",
-    "exitView": "退出查看，回到我的球队"
+    "exitView": "退出查看，回到我的球队",
+    "mail": "邮件",
+    "mailUnread": "{count} 封未读邮件"
   },
   "weather": {
     "title": "球场天气",

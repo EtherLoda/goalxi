@@ -1,5 +1,5 @@
 import { Uuid } from '@/common/types/common.type';
-import { UserEntity } from '@goalxi/database';
+import { TeamEntity, UserEntity } from '@goalxi/database';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -17,6 +17,8 @@ export class ManagerService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(TeamEntity)
+    private readonly teamRepository: Repository<TeamEntity>,
   ) {}
 
   /**
@@ -38,7 +40,12 @@ export class ManagerService {
       throw new NotFoundException(`Manager "${id}" not found`);
     }
 
-    return ManagerService.toPublicResDto(user);
+    const botTeam = await this.teamRepository.findOne({
+      where: { userId: id, isBot: true },
+      select: ['id'],
+    });
+
+    return ManagerService.toPublicResDto(user, Boolean(botTeam));
   }
 
   /**
@@ -50,7 +57,7 @@ export class ManagerService {
    * `@Exclude()` would make the leak surface depend on every future
    * decorator being added correctly.
    */
-  static toPublicResDto(user: UserEntity): ManagerPublicResDto {
+  static toPublicResDto(user: UserEntity, isBot = false): ManagerPublicResDto {
     const dto = new ManagerPublicResDto();
     dto.id = user.id;
     dto.username = user.username;
@@ -62,6 +69,7 @@ export class ManagerService {
     dto.bio = user.bio || null;
     dto.supporterLevel = user.supporterLevel ?? 0;
     dto.joinedAt = user.createdAt;
+    dto.isBot = isBot;
     return dto;
   }
 }

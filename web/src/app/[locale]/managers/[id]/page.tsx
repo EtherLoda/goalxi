@@ -142,13 +142,22 @@ export default function ManagerProfilePage() {
             )}
           </div>
 
-          {isSelf && (
+          {isSelf ? (
             <Link
               href={`/${locale}/settings/user`}
               className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-outline-variant/40 px-tight font-label text-label font-bold text-on-surface-variant transition hover:border-primary/40 hover:text-primary"
             >
               <AppIcon name="edit" className="text-[15px]" />
               {t("edit")}
+            </Link>
+          ) : manager.isBot ? null : (
+            <Link
+              href={`/${locale}/mail/new?to=${manager.id}`}
+              aria-label={t("sendMail")}
+              title={t("sendMail")}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-outline-variant/40 text-on-surface-variant transition hover:border-primary/40 hover:text-primary"
+            >
+              <AppIcon name="mail" className="text-[16px]" />
             </Link>
           )}
         </div>

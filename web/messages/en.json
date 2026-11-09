@@ -2374,8 +2374,89 @@
       "joined": "Joined {date}",
       "supporter": "Supporter Lv.{level}",
       "edit": "Edit profile",
+      "sendMail": "Send mail",
       "bio": "About",
       "noBio": "No bio yet."
+    }
+  },
+  "mail": {
+    "title": "Mail",
+    "subtitle": "Private messages and system notices",
+    "back": "Back",
+    "loading": "Loading…",
+    "loadMore": "Load more",
+    "tabs": {
+      "all": "All",
+      "direct": "Direct",
+      "system": "System"
+    },
+    "unreadOnly": "Unread only",
+    "markAllRead": "Mark all read",
+    "empty": {
+      "all": "No mail yet.",
+      "direct": "No direct messages.",
+      "system": "No system messages.",
+      "unread": "You're all caught up."
+    },
+    "messageCount": "{count} messages",
+    "unreadCount": "{count} unread",
+    "noSubject": "(No subject)",
+    "deletedUser": "Deleted user",
+    "system": {
+      "sender": "GoalXI System",
+      "noReply": "System mail cannot be replied to."
+    },
+    "compose": {
+      "title": "New message",
+      "to": "To",
+      "subject": "Subject",
+      "body": "Message",
+      "send": "Send",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "noRecipient": "Open a manager profile and click the mail icon to start a conversation.",
+      "subjectPlaceholder": "What is this about?",
+      "bodyPlaceholder": "Write your message…",
+      "sent": "Message sent.",
+      "recipientMissing": "This manager could not be found.",
+      "self": "You cannot send mail to yourself.",
+      "bot": "BOT managers cannot receive mail.",
+      "blocked": "Messaging is unavailable because of a block.",
+      "notAllowed": "You cannot message this manager."
+    },
+    "reply": {
+      "placeholder": "Write a reply…",
+      "send": "Reply",
+      "sending": "Sending…"
+    },
+    "blocked": "Messaging is unavailable because of a block.",
+    "block": {
+      "label": "Block",
+      "confirm": "Blocking prevents both of you from sending messages. Continue?",
+      "done": "Blocked."
+    },
+    "unblock": {
+      "label": "Unblock",
+      "done": "Unblocked."
+    },
+    "delete": "Delete conversation",
+    "deleteConfirm": "Delete this conversation from your inbox? The other person will still see it.",
+    "deleted": "Conversation deleted.",
+    "reference": {
+      "hint": "Use @123 for a player or #<uuid> for a match.",
+      "invalid": "Player or match not found.",
+      "limit": "Up to 10 references per message."
+    },
+    "error": {
+      "rateLimited": "Too many messages. Try again later.",
+      "generic": "Something went wrong. Try again.",
+      "retry": "Retry"
+    },
+    "loadOlder": "Load older messages",
+    "thread": {
+      "back": "Back to mail",
+      "you": "You",
+      "deleted": "This conversation was deleted."
     }
   },
   "stadium_profile": {
@@ -2420,7 +2501,9 @@
   "header": {
     "myClub": "My club",
     "viewing": "Viewing",
-    "exitView": "Exit and return to my club"
+    "exitView": "Exit and return to my club",
+    "mail": "Mail",
+    "mailUnread": "{count} unread mail"
   },
   "weather": {
     "title": "Stadium weather",

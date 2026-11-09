@@ -1211,6 +1211,126 @@ export interface ManagerPublic {
   bio: string | null;
   supporterLevel: number;
   joinedAt: string;
+  /** Shared BOT-manager account; its profile cannot receive mail. */
+  isBot: boolean;
+}
+
+// ============================================================================
+// Mail (private messages + system notices)
+// ============================================================================
+
+export type MailThreadKind = "DIRECT" | "SYSTEM";
+export type MailThreadFilter = "all" | "unread" | "direct" | "system";
+export type MailReferenceType = "PLAYER" | "MATCH";
+export type MailSenderRole = "USER" | "SYSTEM";
+export type MailPermissionReason =
+  | "self"
+  | "recipient_not_found"
+  | "recipient_is_bot"
+  | "blocked"
+  | null;
+
+export interface MailUser {
+  id: string;
+  username: string;
+  displayName: string;
+  avatar: string | null;
+  deleted: boolean;
+}
+
+export interface MailParticipant extends MailUser {
+  unreadCount: number;
+}
+
+export interface MailReference {
+  type: MailReferenceType;
+  /** Player id (numeric string) or match uuid. */
+  id: string;
+  label: string;
+  ordinal: number;
+}
+
+export interface MailMessage {
+  id: string;
+  threadId: string;
+  senderId: string | null;
+  senderRole: MailSenderRole;
+  sender: MailUser | null;
+  body: string;
+  references: MailReference[];
+  createdAt: string;
+}
+
+export interface MailThreadSummary {
+  id: string;
+  kind: MailThreadKind;
+  subject: string;
+  preview: string;
+  messageCount: number;
+  lastMessageAt: string;
+  createdAt: string;
+  unreadCount: number;
+  canReply: boolean;
+  otherParticipant: MailParticipant | null;
+}
+
+export interface MailThreadListMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  unreadCount: number;
+}
+
+export interface MailThreadListResponse {
+  items: MailThreadSummary[];
+  meta: MailThreadListMeta;
+}
+
+export interface MailThreadDetailResponse {
+  thread: MailThreadSummary;
+  /** Oldest → newest inside the page. */
+  messages: MailMessage[];
+  hasMore: boolean;
+  nextBefore: string | null;
+}
+
+export interface MailCreateThreadResponse {
+  threadId: string;
+  messageId: string;
+  /** false when an existing 1:1 thread was reused. */
+  created: boolean;
+}
+
+export interface MailSendMessageResponse {
+  message: MailMessage;
+  thread: MailThreadSummary;
+}
+
+export interface MailUnreadCountResponse {
+  count: number;
+}
+
+export interface MailMarkReadResponse {
+  threadId: string;
+  unreadCount: number;
+}
+
+export interface MailMarkAllReadResponse {
+  updated: number;
+}
+
+export interface MailBlockResponse {
+  blocked: boolean;
+}
+
+export interface MailBlocksResponse {
+  items: MailUser[];
+}
+
+export interface MailPermissionResponse {
+  canSend: boolean;
+  reason: MailPermissionReason;
 }
 
 export const api = {
@@ -2152,6 +2272,109 @@ export const api = {
       return request<{ deletedCount: number }>("/notifications", {
         method: "DELETE",
       });
+    },
+  },
+
+  mail: {
+    listThreads: async (
+      params: {
+        page?: number;
+        limit?: number;
+        filter?: MailThreadFilter;
+      } = {},
+    ): Promise<MailThreadListResponse> => {
+      const search = new URLSearchParams();
+      if (params.page !== undefined) search.set("page", String(params.page));
+      if (params.limit !== undefined) search.set("limit", String(params.limit));
+      if (params.filter) search.set("filter", params.filter);
+      const qs = search.toString();
+      return request<MailThreadListResponse>(
+        `/mail/threads${qs ? `?${qs}` : ""}`,
+      );
+    },
+
+    getThread: async (
+      threadId: string,
+      params: { limit?: number; before?: string } = {},
+    ): Promise<MailThreadDetailResponse> => {
+      const search = new URLSearchParams();
+      if (params.limit !== undefined) search.set("limit", String(params.limit));
+      if (params.before) search.set("before", params.before);
+      const qs = search.toString();
+      return request<MailThreadDetailResponse>(
+        `/mail/threads/${encodeURIComponent(threadId)}${qs ? `?${qs}` : ""}`,
+      );
+    },
+
+    createThread: async (payload: {
+      recipientId: string;
+      subject: string;
+      body: string;
+    }): Promise<MailCreateThreadResponse> => {
+      return request<MailCreateThreadResponse>("/mail/threads", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
+    sendMessage: async (
+      threadId: string,
+      body: string,
+    ): Promise<MailSendMessageResponse> => {
+      return request<MailSendMessageResponse>(
+        `/mail/threads/${encodeURIComponent(threadId)}/messages`,
+        { method: "POST", body: JSON.stringify({ body }) },
+      );
+    },
+
+    markRead: async (threadId: string): Promise<MailMarkReadResponse> => {
+      return request<MailMarkReadResponse>(
+        `/mail/threads/${encodeURIComponent(threadId)}/read`,
+        { method: "POST" },
+      );
+    },
+
+    markAllRead: async (): Promise<MailMarkAllReadResponse> => {
+      return request<MailMarkAllReadResponse>("/mail/read-all", {
+        method: "POST",
+      });
+    },
+
+    getUnreadCount: async (): Promise<MailUnreadCountResponse> => {
+      return request<MailUnreadCountResponse>("/mail/unread-count");
+    },
+
+    getPermission: async (
+      userId: string,
+    ): Promise<MailPermissionResponse> => {
+      return request<MailPermissionResponse>(
+        `/mail/users/${encodeURIComponent(userId)}/permission`,
+      );
+    },
+
+    blockUser: async (userId: string): Promise<MailBlockResponse> => {
+      return request<MailBlockResponse>(
+        `/mail/users/${encodeURIComponent(userId)}/block`,
+        { method: "POST" },
+      );
+    },
+
+    unblockUser: async (userId: string): Promise<MailBlockResponse> => {
+      return request<MailBlockResponse>(
+        `/mail/users/${encodeURIComponent(userId)}/block`,
+        { method: "DELETE" },
+      );
+    },
+
+    listBlocks: async (): Promise<MailBlocksResponse> => {
+      return request<MailBlocksResponse>("/mail/blocks");
+    },
+
+    deleteThread: async (threadId: string): Promise<{ ok: boolean }> => {
+      return request<{ ok: boolean }>(
+        `/mail/threads/${encodeURIComponent(threadId)}`,
+        { method: "DELETE" },
+      );
     },
   },
 
