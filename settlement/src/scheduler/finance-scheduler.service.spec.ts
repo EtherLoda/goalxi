@@ -2,8 +2,14 @@ import { LOGGER_SERVICE } from '@goalxi/logger';
 import { getQueueToken } from '@nestjs/bullmq';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test } from '@nestjs/testing';
-import { MatchEntity, TeamEntity } from '@goalxi/database';
+import {
+  MatchEntity,
+  TeamEntity,
+  currentSeasonWeek,
+  resolveGameStart,
+} from '@goalxi/database';
 import { FinanceSchedulerService } from './finance-scheduler.service';
+import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 import { cronLockPassThrough } from '../test-utils/cron-lock-mock';
 
 describe('FinanceSchedulerService', () => {
@@ -16,6 +22,10 @@ describe('FinanceSchedulerService', () => {
   // TestingModule compile fails on a missing dep. Cleaning the
   // dead inject is a separate task.
   let matchRepo: { find: jest.Mock };
+  let summaryService: {
+    countSummaries: jest.Mock;
+    generateForCompletedSeasons: jest.Mock;
+  };
   let logger: { info: jest.Mock; warn: jest.Mock; error: jest.Mock };
 
   // Anchor the game clock at a known instant so currentSeasonWeek
@@ -28,6 +38,10 @@ describe('FinanceSchedulerService', () => {
     queue = { add: jest.fn().mockResolvedValue({ id: 'job' }) };
     teamRepo = { find: jest.fn() };
     matchRepo = { find: jest.fn() };
+    summaryService = {
+      countSummaries: jest.fn().mockResolvedValue(0),
+      generateForCompletedSeasons: jest.fn().mockResolvedValue(0),
+    };
     logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
     jest.spyOn(Date, 'now').mockReturnValue(NOW.getTime());
   });
@@ -45,6 +59,7 @@ describe('FinanceSchedulerService', () => {
         { provide: getQueueToken('finance-settlement'), useValue: queue },
         { provide: getRepositoryToken(TeamEntity), useValue: teamRepo },
         { provide: getRepositoryToken(MatchEntity), useValue: matchRepo },
+        { provide: FinanceSeasonSummaryService, useValue: summaryService },
       ],
     }).compile();
     return moduleRef.get(FinanceSchedulerService);
@@ -164,5 +179,40 @@ describe('FinanceSchedulerService', () => {
     );
 
     expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it('backfills completed-season summaries only once, while the table is empty', async () => {
+    const prev = process.env.GAME_START_DATE;
+    process.env.GAME_START_DATE = '2026-04-06';
+    try {
+      teamRepo.find.mockResolvedValue([]);
+      service = await buildService();
+
+      await service.processWeeklyFinanceSettlement();
+      const { season } = currentSeasonWeek(
+        new Date(),
+        resolveGameStart(process.env.GAME_START_DATE),
+      );
+
+      expect(season).toBeGreaterThan(1);
+      expect(summaryService.countSummaries).toHaveBeenCalledTimes(1);
+      expect(summaryService.generateForCompletedSeasons).toHaveBeenCalledWith(
+        season - 1,
+      );
+
+      // Once rows exist (count > 0) the bootstrap steps aside; the
+      // season-start transition owns generation from then on.
+      summaryService.countSummaries.mockResolvedValueOnce(2);
+      await service.processWeeklyFinanceSettlement();
+      expect(
+        summaryService.generateForCompletedSeasons,
+      ).toHaveBeenCalledTimes(1);
+    } finally {
+      if (prev === undefined) {
+        delete process.env.GAME_START_DATE;
+      } else {
+        process.env.GAME_START_DATE = prev;
+      }
+    }
   });
 });

@@ -4,6 +4,7 @@ import {
   FINANCE_BALANCE_FLOOR,
   FINANCE_CONSTANTS,
   FinanceEntity,
+  FinanceSeasonSummaryEntity,
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
@@ -55,6 +56,8 @@ export class FinanceService {
     private readonly staffRepo: Repository<StaffEntity>,
     @InjectRepository(PlayerEntity)
     private readonly playerRepo: Repository<PlayerEntity>,
+    @InjectRepository(FinanceSeasonSummaryEntity)
+    private readonly seasonSummaryRepo: Repository<FinanceSeasonSummaryEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -234,6 +237,23 @@ export class FinanceService {
       where: { teamId, type, relatedId },
     });
     return existing !== null;
+  }
+
+  /**
+   * Completed-season summaries for the current user's club.
+   *
+   * There is one row per finished season and none for the season in
+   * progress, so the history page cannot accidentally show the current
+   * season (the ledger-derived version did).
+   */
+  async getSeasonSummariesByUserId(
+    userId: Uuid,
+  ): Promise<FinanceSeasonSummaryEntity[]> {
+    return this.seasonSummaryRepo.find({
+      where: { team: { userId } },
+      relations: ['team'],
+      order: { season: 'DESC' },
+    });
   }
 
   async getSeasonalStats(teamId: Uuid, season: number) {

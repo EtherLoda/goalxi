@@ -2171,6 +2171,9 @@ export const api = {
         : "";
       return request<FinanceTransaction[]>(`/finance/transactions${query}`);
     },
+    getSeasonSummaries: async (): Promise<FinanceSeasonSummary[]> => {
+      return request<FinanceSeasonSummary[]>("/finance/seasons");
+    },
   },
 
   staff: {
@@ -2590,6 +2593,24 @@ interface BidRecord {
   timestamp: string;
 }
 
+interface FinanceSeasonSummary {
+  season: number;
+  totalIncome: number;
+  totalExpense: number;
+  net: number;
+  ticketIncome: number;
+  sponsorship: number;
+  prizeMoney: number;
+  transferIn: number;
+  otherIncome: number;
+  wages: number;
+  staffExpenses: number;
+  youthTeam: number;
+  transferOut: number;
+  otherExpense: number;
+  generatedAt: string;
+}
+
 interface FinanceTransaction {
   id: string;
   season: number;
@@ -2988,6 +3009,7 @@ export type {
   TransferTransaction,
   BidRecord,
   FinanceTransaction,
+  FinanceSeasonSummary,
   PlayerEvent,
   Notification,
   NotificationListResponse,

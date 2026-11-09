@@ -1135,7 +1135,7 @@
     "seasonExpense": "Season expenses",
     "viewHistory": "History",
     "historyTitle": "Financial History",
-    "historySubtitle": "Season totals by line item. Pick a season to look back.",
+    "historySubtitle": "Season totals by line item. Only completed seasons appear here.",
     "backToFinance": "Back to Finance",
     "noHistory": "No settled weeks yet.",
     "seasonTotal": "Season Total",

@@ -1135,7 +1135,7 @@
     "seasonExpense": "赛季支出",
     "viewHistory": "历史",
     "historyTitle": "财务历史",
-    "historySubtitle": "按收支项目汇总的历史赛季，可切换赛季查看。",
+    "historySubtitle": "按收支项目汇总的历史赛季，仅显示已完成的赛季。",
     "backToFinance": "返回财务",
     "noHistory": "暂无已结算的周。",
     "seasonTotal": "赛季合计",

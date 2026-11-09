@@ -17,6 +17,7 @@ import { PlayoffService } from './playoff.service';
 import { SeasonSchedulerService } from './season-scheduler.service';
 import { LeagueStandingService } from './league-standing.service';
 import { SeasonArchiveService } from '../services/season-archive.service';
+import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 
 /**
  * The last week of a season. Playoffs are played in this week and
@@ -60,6 +61,7 @@ export class SeasonTransitionService {
     private readonly seasonSchedulerService: SeasonSchedulerService,
     private readonly leagueStandingService: LeagueStandingService,
     private readonly seasonArchiveService: SeasonArchiveService,
+    private readonly financeSeasonSummaryService: FinanceSeasonSummaryService,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
@@ -302,6 +304,27 @@ export class SeasonTransitionService {
       await this.seasonSchedulerService.generateNextSeasonSchedule(
         previousSeason,
       );
+
+      // 5. 生成已完成赛季的财务总结。
+      //
+      // This is derived data: a failure must not abort the season start.
+      // The next week-1 retry re-runs the same upsert, which is why the
+      // catch logs instead of rethrowing. `currentSeasonWeek_.season` is
+      // already the NEW season at this point (week 1), so the season that
+      // just finished is one less.
+      const completedSeason = currentSeasonWeek_.season - 1;
+      if (completedSeason >= 1) {
+        try {
+          await this.financeSeasonSummaryService.generateForCompletedSeasons(
+            completedSeason,
+          );
+        } catch (error) {
+          this.logger.error(
+            `[SeasonTransition] Finance season summary failed for season ${completedSeason}: ${error.message}`,
+            error.stack,
+          );
+        }
+      }
 
       this.logger.info(
         `[SeasonTransition] Season ${newSeason} setup completed!`,

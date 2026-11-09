@@ -1,6 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Cron } from '@nestjs/schedule';
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Queue } from 'bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,9 +15,10 @@ import {
 
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
+import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 
 @Injectable()
-export class FinanceSchedulerService {
+export class FinanceSchedulerService implements OnApplicationBootstrap {
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
@@ -35,6 +36,8 @@ export class FinanceSchedulerService {
     private readonly teamRepo: Repository<TeamEntity>,
     @InjectRepository(MatchEntity)
     private readonly matchRepo: Repository<MatchEntity>,
+    @Inject(FinanceSeasonSummaryService)
+    private readonly financeSeasonSummaryService: FinanceSeasonSummaryService,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
@@ -49,6 +52,69 @@ export class FinanceSchedulerService {
    */
   private getCurrentSeasonWeek(): { season: number; week: number } {
     return currentSeasonWeek(new Date(), this.gameStart);
+  }
+
+  /**
+   * Backfill on boot as well: a deploy can land mid-season, where waiting
+   * for the next Monday cron would leave history empty for up to a week.
+   * The empty-table guard makes this a no-op after the first run, and the
+   * cron lock keeps replicas from aggregating concurrently.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    const { season } = this.getCurrentSeasonWeek();
+    if (season <= 1) {
+      return;
+    }
+
+    const name = 'settlement.finance.summary.bootstrap';
+    const lock = await this.cronLock.acquire(name, 10 * 60_000);
+    if (lock.status === 'held') {
+      return;
+    }
+
+    try {
+      await this.bootstrapSeasonSummaries(season - 1);
+    } finally {
+      if (lock.status === 'acquired') {
+        await this.cronLock.release(name, lock.token);
+      }
+    }
+  }
+
+  /**
+   * One-shot bootstrap for worlds that were already mid-season when the
+   * finance summary feature shipped. The season-start transition is the
+   * authoritative generator (it runs when a season actually completes);
+   * this only fills seasons that finished before the table existed.
+   * Guarded by an empty-table check + try/catch: the weekly settlement
+   * must never be blocked by derived (recomputable) data.
+   */
+  private async bootstrapSeasonSummaries(
+    lastCompletedSeason: number,
+  ): Promise<void> {
+    try {
+      const existing = await this.financeSeasonSummaryService.countSummaries();
+      if (existing > 0) {
+        return;
+      }
+
+      const created =
+        await this.financeSeasonSummaryService.generateForCompletedSeasons(
+          lastCompletedSeason,
+        );
+      if (created > 0) {
+        this.logger.info(
+          `[FinanceScheduler] Bootstrapped ${created} finance season summaries for seasons <= ${lastCompletedSeason}`,
+        );
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stack = error instanceof Error ? error.stack : undefined;
+      this.logger.error(
+        `[FinanceScheduler] Finance season summary bootstrap failed: ${message}`,
+        stack,
+      );
+    }
   }
 
   /**
@@ -68,6 +134,13 @@ export class FinanceSchedulerService {
     this.logger.info(
       `[FinanceScheduler] Current game state: Season ${season}, Week ${week}`,
     );
+
+    // Fill seasons that finished before the summary table existed. Once the
+    // table has rows the season-start cron owns generation, so this is a
+    // single-shot backfill (cheap: one COUNT, no aggregation afterwards).
+    if (season > 1) {
+      await this.bootstrapSeasonSummaries(season - 1);
+    }
 
     // Get all non-bot teams. BOT teams (isBot=true) are skipped:
     //   - they have no owner, no economic decisions, and their

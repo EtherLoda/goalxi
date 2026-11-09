@@ -7,6 +7,7 @@ import { PlayoffService } from './playoff.service';
 import { SeasonSchedulerService } from './season-scheduler.service';
 import { LeagueStandingService } from './league-standing.service';
 import { SeasonArchiveService } from '../services/season-archive.service';
+import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
 import {
   GAME_SETTINGS,
@@ -125,6 +126,10 @@ describe('SeasonTransitionService', () => {
     initNewSeasonStandings: jest.fn(),
   };
 
+  const mockFinanceSeasonSummaryService = {
+    generateForCompletedSeasons: jest.fn().mockResolvedValue(0),
+  };
+
   const mockSeasonArchiveService = {
     archiveSeason: jest.fn().mockResolvedValue({
       season: 1,
@@ -187,6 +192,10 @@ describe('SeasonTransitionService', () => {
         {
           provide: SeasonArchiveService,
           useValue: mockSeasonArchiveService,
+        },
+        {
+          provide: FinanceSeasonSummaryService,
+          useValue: mockFinanceSeasonSummaryService,
         },
       ],
     }).compile();
@@ -341,6 +350,11 @@ describe('SeasonTransitionService', () => {
       expect(
         mockSeasonSchedulerService.generateNextSeasonSchedule,
       ).toHaveBeenCalledWith(1);
+
+      // Season 1 has no completed predecessor, so there is nothing to summarize yet.
+      expect(
+        mockFinanceSeasonSummaryService.generateForCompletedSeasons,
+      ).not.toHaveBeenCalled();
 
       // Step 0 IS a playoff query: `checkAndProcessSeasonStart`
       // re-invokes `processAfterPlayoffsComplete` so a failed SUNDAY

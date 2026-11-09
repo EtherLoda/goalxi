@@ -2,50 +2,39 @@
 
 import { AppIcon } from "@/components/icons/AppIcon";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, type FinanceTransaction } from "@/lib/api";
+import { api, type FinanceSeasonSummary } from "@/lib/api";
 import { useCurrentTeamId } from "@/stores/gameStore";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
-type GameClock = {
-  season: number;
-  week: number;
-  seasonLengthWeeks: number;
-  regularSeasonWeeks: number;
-};
+type MoneyField =
+  | "ticketIncome"
+  | "sponsorship"
+  | "prizeMoney"
+  | "transferIn"
+  | "otherIncome"
+  | "wages"
+  | "staffExpenses"
+  | "youthTeam"
+  | "transferOut"
+  | "otherExpense";
 
-const INCOME_TYPES = [
-  "TICKET_INCOME",
-  "SPONSORSHIP",
-  "PRIZE_MONEY",
-  "TRANSFER_IN",
-  "OTHER_INCOME",
-] as const;
+const INCOME_ROWS: Array<{ field: MoneyField; key: string }> = [
+  { field: "ticketIncome", key: "ticketSales" },
+  { field: "sponsorship", key: "sponsorships" },
+  { field: "prizeMoney", key: "prizeMoney" },
+  { field: "transferIn", key: "playerSales" },
+  { field: "otherIncome", key: "otherIncome" },
+];
 
-const EXPENSE_TYPES = [
-  "WAGES",
-  "STAFF_EXPENSES",
-  "YOUTH_TEAM",
-  "TRANSFER_OUT",
-  "OTHER_EXPENSE",
-] as const;
-
-const INCOME_LABELS: Record<string, string> = {
-  TICKET_INCOME: "ticketSales",
-  SPONSORSHIP: "sponsorships",
-  PRIZE_MONEY: "prizeMoney",
-  TRANSFER_IN: "playerSales",
-  OTHER_INCOME: "otherIncome",
-};
-
-const EXPENSE_LABELS: Record<string, string> = {
-  WAGES: "playerWages",
-  STAFF_EXPENSES: "staffWages",
-  YOUTH_TEAM: "youthTeam",
-  TRANSFER_OUT: "transferFees",
-  OTHER_EXPENSE: "otherExpense",
-};
+const EXPENSE_ROWS: Array<{ field: MoneyField; key: string }> = [
+  { field: "wages", key: "playerWages" },
+  { field: "staffExpenses", key: "staffWages" },
+  { field: "youthTeam", key: "youthTeam" },
+  { field: "transferOut", key: "transferFees" },
+  { field: "otherExpense", key: "otherExpense" },
+];
 
 export default function FinanceHistoryPage() {
   const t = useTranslations("finance");
@@ -54,11 +43,10 @@ export default function FinanceHistoryPage() {
   const { user, isLoading: authLoading } = useAuth();
   const currentTeamId = useCurrentTeamId();
 
-  const [clock, setClock] = useState<GameClock | null>(null);
-  const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
+  const [summaries, setSummaries] = useState<FinanceSeasonSummary[]>([]);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedSeason, setSelectedSeason] = useState(1);
 
   useEffect(() => {
     if (!user || !currentTeamId) return;
@@ -69,20 +57,12 @@ export default function FinanceHistoryPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const [gameClock, rows] = await Promise.all([
-          api.game.getCurrent(),
-          api.finance.getTransactions(),
-        ]);
+        // One row per FINISHED season. The season currently being played
+        // has no summary yet, so it cannot show up here by construction.
+        const rows = await api.finance.getSeasonSummaries();
         if (cancelled) return;
-        setClock(gameClock);
-        setTransactions(rows);
-
-        const completed = rows
-          .map((row) => row.season)
-          .filter((season) => season < gameClock.season);
-        setSelectedSeason(
-          completed.length > 0 ? Math.max(...completed) : gameClock.season,
-        );
+        setSummaries(rows);
+        setSelectedSeason(rows.length > 0 ? rows[0].season : null);
       } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -98,46 +78,41 @@ export default function FinanceHistoryPage() {
     };
   }, [user, currentTeamId]);
 
-  const seasons = useMemo(() => {
-    const values = new Set<number>(transactions.map((row) => row.season));
-    if (clock) values.add(clock.season);
-    return Array.from(values).sort((a, b) => b - a);
-  }, [transactions, clock]);
+  const seasons = useMemo(
+    () => summaries.map((summary) => summary.season),
+    [summaries],
+  );
 
-  const seasonRows = useMemo(
-    () => transactions.filter((row) => row.season === selectedSeason),
-    [transactions, selectedSeason],
+  const selected = useMemo(
+    () =>
+      selectedSeason == null
+        ? null
+        : (summaries.find((summary) => summary.season === selectedSeason) ??
+          null),
+    [summaries, selectedSeason],
   );
 
   const revenueRows = useMemo(
     () =>
-      INCOME_TYPES.map((type) => ({
-        type,
-        key: INCOME_LABELS[type],
-        amount: seasonRows
-          .filter((row) => row.type === type && row.amount > 0)
-          .reduce((sum, row) => sum + row.amount, 0),
+      INCOME_ROWS.map((row) => ({
+        ...row,
+        amount: selected ? selected[row.field] : 0,
       })),
-    [seasonRows],
+    [selected],
   );
 
   const expenseRows = useMemo(
     () =>
-      EXPENSE_TYPES.map((type) => ({
-        type,
-        key: EXPENSE_LABELS[type],
-        amount: Math.abs(
-          seasonRows
-            .filter((row) => row.type === type && row.amount < 0)
-            .reduce((sum, row) => sum + row.amount, 0),
-        ),
+      EXPENSE_ROWS.map((row) => ({
+        ...row,
+        amount: selected ? selected[row.field] : 0,
       })),
-    [seasonRows],
+    [selected],
   );
 
-  const totalIncome = revenueRows.reduce((sum, row) => sum + row.amount, 0);
-  const totalExpense = expenseRows.reduce((sum, row) => sum + row.amount, 0);
-  const net = totalIncome - totalExpense;
+  const totalIncome = selected?.totalIncome ?? 0;
+  const totalExpense = selected?.totalExpense ?? 0;
+  const net = selected?.net ?? 0;
 
   const formatMoney = (value: number) =>
     Math.round(Math.abs(value)).toLocaleString(locale);
@@ -191,25 +166,27 @@ export default function FinanceHistoryPage() {
         </div>
       )}
 
-      <div className="mb-6 flex flex-wrap gap-2">
-        {seasons.map((season) => {
-          const active = season === selectedSeason;
-          return (
-            <button
-              key={season}
-              type="button"
-              onClick={() => setSelectedSeason(season)}
-              className={`rounded-full border px-4 py-1.5 font-label text-[10px] font-bold uppercase tracking-[0.2em] transition ${
-                active
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-outline-variant/20 text-on-surface-variant hover:border-primary/30 hover:text-primary"
-              }`}
-            >
-              {t("seasonLabel", { season })}
-            </button>
-          );
-        })}
-      </div>
+      {seasons.length > 0 && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          {seasons.map((season) => {
+            const active = season === selectedSeason;
+            return (
+              <button
+                key={season}
+                type="button"
+                onClick={() => setSelectedSeason(season)}
+                className={`rounded-full border px-4 py-1.5 font-label text-[10px] font-bold uppercase tracking-[0.2em] transition ${
+                  active
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-outline-variant/20 text-on-surface-variant hover:border-primary/30 hover:text-primary"
+                }`}
+              >
+                {t("seasonLabel", { season })}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <section className="rounded-xl border border-outline-variant/10 bg-surface-container-low p-5">
         {isLoading ? (
@@ -218,7 +195,7 @@ export default function FinanceHistoryPage() {
               {tCommon("common.loading")}
             </div>
           </div>
-        ) : seasonRows.length === 0 ? (
+        ) : !selected ? (
           <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
             <AppIcon
               name="history"
@@ -232,11 +209,13 @@ export default function FinanceHistoryPage() {
           <>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface">
-                {t("seasonLabel", { season: selectedSeason })}
+                {t("seasonLabel", { season: selected.season })}
               </h2>
               <span
                 className={`rounded-full px-3 py-1 font-label text-[10px] font-bold uppercase tracking-widest ${
-                  net >= 0 ? "bg-primary/10 text-primary" : "bg-error/10 text-error"
+                  net >= 0
+                    ? "bg-primary/10 text-primary"
+                    : "bg-error/10 text-error"
                 }`}
               >
                 {t("seasonNet")}: {net >= 0 ? "+" : "-"}
@@ -252,7 +231,7 @@ export default function FinanceHistoryPage() {
                 </div>
                 <div className="space-y-2">
                   {revenueRows.map((row) => (
-                    <div key={row.type}>
+                    <div key={row.field}>
                       <div className="flex items-baseline justify-between gap-2 font-body text-sm">
                         <span className="text-on-surface-variant">
                           {t(row.key)}
@@ -282,7 +261,9 @@ export default function FinanceHistoryPage() {
                 </div>
                 <div className="mt-4 flex items-baseline justify-between gap-2 font-label text-[11px] font-bold uppercase tracking-widest text-primary">
                   <span>{t("total")}</span>
-                  <span className="tabular-nums">{formatMoney(totalIncome)}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(totalIncome)}
+                  </span>
                 </div>
               </div>
 
@@ -293,7 +274,7 @@ export default function FinanceHistoryPage() {
                 </div>
                 <div className="space-y-2">
                   {expenseRows.map((row) => (
-                    <div key={row.type}>
+                    <div key={row.field}>
                       <div className="flex items-baseline justify-between gap-2 font-body text-sm">
                         <span className="text-on-surface-variant">
                           {t(row.key)}

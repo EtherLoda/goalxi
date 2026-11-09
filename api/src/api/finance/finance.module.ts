@@ -1,6 +1,7 @@
 import {
   FanEntity,
   FinanceEntity,
+  FinanceSeasonSummaryEntity,
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
@@ -17,6 +18,7 @@ import { FinanceService } from './finance.service';
   imports: [
     TypeOrmModule.forFeature([
       FinanceEntity,
+      FinanceSeasonSummaryEntity,
       TransactionEntity,
       TeamEntity,
       FanEntity,

@@ -18,6 +18,7 @@ export * from "./entities/archived-transaction.entity";
 export * from "./entities/archived-player-event.entity";
 export * from "./entities/league-standing.entity";
 export * from "./entities/finance.entity";
+export * from "./entities/finance-season-summary.entity";
 export * from "./entities/player.entity";
 export * from "./entities/transaction.entity";
 export * from "./entities/auction.entity";

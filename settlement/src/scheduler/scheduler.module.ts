@@ -17,6 +17,7 @@ import {
   StadiumEntity,
   FanEntity,
   FinanceEntity,
+  FinanceSeasonSummaryEntity,
   WeatherEntity,
   TacticsPresetEntity,
   PlayerCompetitionStatsEntity,
@@ -51,6 +52,7 @@ import { SeniorDeclineSchedulerService } from './senior-decline-scheduler.servic
 import { LeagueStandingService } from './league-standing.service';
 import { SeasonTransitionService } from './season-transition.service';
 import { SeasonArchiveService } from '../services/season-archive.service';
+import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
@@ -129,6 +131,7 @@ import { NotificationModule } from '../notification/notification.module';
       ArchivedPlayerCompetitionStatsEntity,
       ArchivedTransactionEntity,
       ArchivedPlayerEventEntity,
+      FinanceSeasonSummaryEntity,
       CupEntity,
       CupRoundEntity,
       CupBracketSlotEntity,
@@ -156,6 +159,7 @@ import { NotificationModule } from '../notification/notification.module';
     LeagueStandingService,
     SeasonTransitionService,
     SeasonArchiveService,
+    FinanceSeasonSummaryService,
   ],
   exports: [
     LeagueAwardService,
@@ -178,6 +182,7 @@ import { NotificationModule } from '../notification/notification.module';
     LeagueStandingService,
     SeasonTransitionService,
     SeasonArchiveService,
+    FinanceSeasonSummaryService,
   ],
 })
 export class SchedulerModule {}
