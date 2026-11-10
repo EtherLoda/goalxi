@@ -2434,6 +2434,12 @@
       "sender": "GoalXI 系统",
       "noReply": "系统邮件不可回复。"
     },
+    "severity": {
+      "warning": "警告",
+      "critical": "严重",
+      "warningHint": "财务警告：请检查球队财务状况，并在下次结算前采取行动。",
+      "criticalHint": "严重财务通知：下次结算后球队可能被转为 BOT 球队。"
+    },
     "compose": {
       "title": "写邮件",
       "to": "收件人",

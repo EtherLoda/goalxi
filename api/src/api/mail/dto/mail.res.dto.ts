@@ -1,6 +1,7 @@
 import {
   MailReferenceType,
   MailSenderRole,
+  MailSeverity,
   MailThreadKind,
 } from '@goalxi/database';
 
@@ -19,6 +20,7 @@ export interface MailParticipantDto extends MailUserDto {
 export interface MailThreadSummaryDto {
   id: string;
   kind: MailThreadKind;
+  severity: MailSeverity;
   subject: string;
   preview: string;
   messageCount: number;

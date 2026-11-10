@@ -248,6 +248,25 @@ export default function MailThreadPage() {
         </button>
       </div>
 
+      {system && thread.severity !== "info" && (
+        <div
+          className={`mb-3 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 ${
+            thread.severity === "critical"
+              ? "border-red-400/25 bg-red-500/[0.08] text-red-200"
+              : "border-amber-400/25 bg-amber-500/[0.08] text-amber-200"
+          }`}
+        >
+          <AppIcon name="error" className="mt-0.5 shrink-0 text-sm" />
+          <p className="text-label leading-relaxed">
+            {t(
+              thread.severity === "critical"
+                ? "severity.criticalHint"
+                : "severity.warningHint",
+            )}
+          </p>
+        </div>
+      )}
+
       {notice && (
         <p className="mb-3 rounded-lg border border-white/10 bg-surface-container-low/60 px-3 py-2 text-label text-on-surface-variant">
           {notice}
@@ -279,11 +298,34 @@ export default function MailThreadPage() {
             return (
               <div
                 key={message.id}
-                className="rounded-xl border border-primary/15 bg-primary/[0.06] px-4 py-3"
+                className={`rounded-xl border px-4 py-3 ${
+                  thread.severity === "critical"
+                    ? "border-red-400/25 bg-red-500/[0.06]"
+                    : thread.severity === "warning"
+                      ? "border-amber-400/25 bg-amber-500/[0.06]"
+                      : "border-primary/15 bg-primary/[0.06]"
+                }`}
               >
                 <div className="mb-1 flex items-center gap-2">
-                  <AppIcon name="campaign" className="text-sm text-primary" />
-                  <span className="font-label text-[10px] font-black uppercase tracking-widest text-primary">
+                  <AppIcon
+                    name="campaign"
+                    className={`text-sm ${
+                      thread.severity === "critical"
+                        ? "text-red-300"
+                        : thread.severity === "warning"
+                          ? "text-amber-300"
+                          : "text-primary"
+                    }`}
+                  />
+                  <span
+                    className={`font-label text-[10px] font-black uppercase tracking-widest ${
+                      thread.severity === "critical"
+                        ? "text-red-300"
+                        : thread.severity === "warning"
+                          ? "text-amber-300"
+                          : "text-primary"
+                    }`}
+                  >
                     {t("system.sender")}
                   </span>
                   <span className="ml-auto font-label text-[9px] text-on-surface-variant/60">

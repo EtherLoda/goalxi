@@ -1,6 +1,11 @@
 import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
-import { MailMessageEntity, UserEntity, Uuid } from '@goalxi/database';
+import {
+  MailMessageEntity,
+  MailSeverity,
+  UserEntity,
+  Uuid,
+} from '@goalxi/database';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -22,6 +27,7 @@ export interface SendAutomatedMailInput {
    * this is NOT suffixed with the user id again.
    */
   dedupeKey?: string | null;
+  severity?: MailSeverity;
 }
 
 export interface SendAutomatedMailResult extends SendSystemMailResponseDto {
@@ -61,6 +67,7 @@ export class MailSystemService {
       body,
       dedupeKey: dto.dedupeKey ? `${dto.dedupeKey}` : null,
       appendUserIdToDedupeKey: true,
+      severity: 'info',
     });
     return {
       sent: result.sent,
@@ -90,6 +97,7 @@ export class MailSystemService {
       body,
       dedupeKey: input.dedupeKey ?? null,
       appendUserIdToDedupeKey: false,
+      severity: input.severity ?? 'info',
     });
   }
 
@@ -100,8 +108,9 @@ export class MailSystemService {
     body: string;
     dedupeKey: string | null;
     appendUserIdToDedupeKey: boolean;
+    severity: MailSeverity;
   }): Promise<SendAutomatedMailResult> {
-    const { subject, body, userIds, senderId } = input;
+    const { subject, body, userIds, senderId, severity } = input;
     const resolved = await this.referenceService.resolve(body);
     const botUserIds = await this.botService.getBotUserIds(userIds);
 
@@ -139,11 +148,19 @@ export class MailSystemService {
           const inserted: Array<{ id: string }> = await manager.query(
             `INSERT INTO "mail_thread"
                ("kind", "subject", "sent_by_user_id", "dedupe_key",
-                "last_message_at", "last_message_preview", "message_count")
-             VALUES ('SYSTEM', $1, $2, $3, $4, $5, 1)
+                "last_message_at", "last_message_preview", "message_count",
+                "severity")
+             VALUES ('SYSTEM', $1, $2, $3, $4, $5, 1, $6)
              ON CONFLICT DO NOTHING
              RETURNING "id"`,
-            [subject, senderId, dedupeKey, new Date(), resolved.preview],
+            [
+              subject,
+              senderId,
+              dedupeKey,
+              new Date(),
+              resolved.preview,
+              severity,
+            ],
           );
 
           if (inserted.length === 0) {

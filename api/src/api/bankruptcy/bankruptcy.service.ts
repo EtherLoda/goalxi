@@ -370,6 +370,7 @@ export class BankruptcyService {
         subject: mail.subject,
         body: mail.body,
         dedupeKey,
+        severity: kind === BankruptcyEventKind.WARNING ? 'warning' : 'critical',
       });
 
       let mailStatus = BankruptcyMailStatus.FAILED;

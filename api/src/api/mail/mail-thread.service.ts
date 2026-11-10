@@ -348,6 +348,7 @@ export class MailThreadService {
       return {
         id: thread.id,
         kind: thread.kind,
+        severity: thread.severity,
         subject: thread.subject,
         preview: thread.lastMessagePreview,
         messageCount: thread.messageCount,
@@ -405,6 +406,7 @@ export class MailThreadService {
     return {
       id: thread.id,
       kind: thread.kind,
+      severity: thread.severity,
       subject: thread.subject,
       preview: thread.lastMessagePreview,
       messageCount: thread.messageCount,

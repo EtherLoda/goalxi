@@ -12,6 +12,7 @@ import { AbstractEntity } from '../abstract.entity';
 import { UserEntity } from '../user.entity';
 
 export type MailThreadKind = 'DIRECT' | 'SYSTEM';
+export type MailSeverity = 'info' | 'warning' | 'critical';
 
 /**
  * A 1:1 conversation (`DIRECT`) or one system notice thread (`SYSTEM`).
@@ -33,6 +34,10 @@ export type MailThreadKind = 'DIRECT' | 'SYSTEM';
   where: '"dedupe_key" IS NOT NULL',
 })
 @Check('CHK_mail_thread_kind', `"kind" IN ('DIRECT', 'SYSTEM')`)
+@Check(
+  'CHK_mail_thread_severity',
+  `"severity" IN ('info', 'warning', 'critical')`,
+)
 export class MailThreadEntity extends AbstractEntity {
   constructor(data?: Partial<MailThreadEntity>) {
     super();
@@ -46,6 +51,10 @@ export class MailThreadEntity extends AbstractEntity {
 
   @Column({ name: 'kind', type: 'varchar', length: 16 })
   kind: MailThreadKind;
+
+  /** Visual severity for system notices; direct mail is always `info`. */
+  @Column({ name: 'severity', type: 'varchar', length: 16, default: 'info' })
+  severity!: MailSeverity;
 
   @Column({ name: 'subject', type: 'varchar', length: 120 })
   subject: string;

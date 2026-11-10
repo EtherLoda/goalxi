@@ -1225,6 +1225,7 @@ export interface ManagerPublic {
 // ============================================================================
 
 export type MailThreadKind = "DIRECT" | "SYSTEM";
+export type MailSeverity = "info" | "warning" | "critical";
 export type MailThreadFilter = "all" | "unread" | "direct" | "system";
 export type MailReferenceType = "PLAYER" | "MATCH";
 export type MailSenderRole = "USER" | "SYSTEM";
@@ -1269,6 +1270,7 @@ export interface MailMessage {
 export interface MailThreadSummary {
   id: string;
   kind: MailThreadKind;
+  severity: MailSeverity;
   subject: string;
   preview: string;
   messageCount: number;
