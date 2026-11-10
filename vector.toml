@@ -16,7 +16,20 @@
 [sources.api_logs]
 type = "file"
 include = ["/app/logs/api/*.log"]
+# Manual debug runs dropped `*-stdout.log` / `*-debug.log` / `*-restart.log`
+# next to pino-roll's `api.log`. They share the same opening bytes, so Vector
+# sees "more than one file has the same fingerprint" and keeps switching
+# between them; they are not part of the pipeline, so skip them.
+exclude = [
+  "/app/logs/api/*-stdout.log",
+  "/app/logs/api/*-stderr.log",
+  "/app/logs/api/*-debug.log",
+  "/app/logs/api/*-restart.log",
+]
 read_from = "beginning"
+# Anything older than a day is pre-existing history (rotations from previous
+# runs); re-reading it floods OpenObserve on first boot.
+ignore_older_secs = 86400
 # NOTE: Vector 0.46+ removed per-source JSON decoding — `encoding` now
 # only accepts `charset`. The `parse_logs` remap transform below
 # does `parse_json!(.message)` on each raw line instead.
@@ -25,6 +38,7 @@ read_from = "beginning"
 type = "file"
 include = ["/app/logs/settlement/*.log"]
 read_from = "beginning"
+ignore_older_secs = 86400
 # NOTE: Vector 0.46+ removed per-source JSON decoding — `encoding` now
 # only accepts `charset`. The `parse_logs` remap transform below
 # does `parse_json!(.message)` on each raw line instead.
@@ -33,6 +47,7 @@ read_from = "beginning"
 type = "file"
 include = ["/app/logs/simulator/*.log"]
 read_from = "beginning"
+ignore_older_secs = 86400
 # NOTE: Vector 0.46+ removed per-source JSON decoding — `encoding` now
 # only accepts `charset`. The `parse_logs` remap transform below
 # does `parse_json!(.message)` on each raw line instead.
@@ -47,7 +62,7 @@ source = """
 # Vector 0.46+). Parse it back into a structured object and merge the
 # fields into the current event so the rest of the pipeline sees the
 # same shape it used to get from `decoding.codec = "json"`.
-merge!(., object!(parse_json!(.message)))
+. = merge(., object!(parse_json!(.message)))
 
 # pino level (int) -> string. Pino's documented numeric levels:
 #   10 trace, 20 debug, 30 info, 40 warn, 50 error, 60 fatal
