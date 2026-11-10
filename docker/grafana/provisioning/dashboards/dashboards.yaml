@@ -1,0 +1,12 @@
+# Loads every JSON dashboard next to this file on boot.
+apiVersion: 1
+
+providers:
+  - name: GoalXI
+    orgId: 1
+    folder: GoalXI
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

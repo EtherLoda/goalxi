@@ -170,7 +170,7 @@ services:
     restart: unless-stopped
 
   loki:
-    image: grafana/loki:3.6.2
+    image: grafana/loki:4.0.0-rc.3
     container_name: goalxi-loki
     command: ["-config.file=/etc/loki/loki-config.yaml"]
     volumes:

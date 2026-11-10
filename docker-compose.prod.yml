@@ -153,7 +153,7 @@ services:
     networks: [goalxi]
 
   loki:
-    image: grafana/loki:3.6.2
+    image: grafana/loki:4.0.0-rc.3
     profiles: ["observability"]
     restart: always
     command: ["-config.file=/etc/loki/loki-config.yaml"]
