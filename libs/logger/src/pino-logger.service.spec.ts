@@ -182,24 +182,16 @@ describe('PinoLoggerService', () => {
   });
 
   /**
-   * Dev mode wires two transports (pino-pretty to stdout + pino-roll
-   * to file) via pino's `targets: []` fan-out. The file is what
-   * Vector/OpenObserve tail, so it must contain NDJSON, not the
-   * multi-line human-readable text that pino-pretty emits.
-   *
-   * We assert on the **transport config** pino receives rather than
-   * spinning up real worker threads: pino 9's `transport` factory
-   * uses `createRequire` on caller stack frames, which can't resolve
-   * `pino-pretty` from inside jest's worker (pre-existing in this
-   * repo — not caused by this change). The contract we care about is
-   * that PinoLoggerService hands pino the right arguments; pino's
-   * own fan-out is its responsibility.
+   * Both modes log to stdout — the container runtime owns rotation, so the
+   * logger must never open a file. We assert on the transport config pino
+   * receives instead of spinning up worker threads (pino 9's transport
+   * factory resolves `pino-pretty` from the caller stack, which jest's
+   * worker can't see).
    */
-  describe('multi-target dev mode (transport config)', () => {
+  describe('stdout-only transport', () => {
     let transportSpy: jest.SpyInstance;
 
     beforeEach(() => {
-      // Return a stand-in stream — we never call methods on it.
       transportSpy = jest
         .spyOn(pino, 'transport')
         .mockReturnValue({} as unknown as ReturnType<typeof pino.transport>);
@@ -209,69 +201,32 @@ describe('PinoLoggerService', () => {
       transportSpy.mockRestore();
     });
 
-    it('dev mode wires pino-pretty (stdout) AND pino-roll (file) via targets[]', () => {
+    it('dev mode pipes through pino-pretty and nothing else', () => {
       new PinoLoggerService({
         level: 'info',
         service: 'api',
         isDevelopment: true,
-        file: '/tmp/x.log',
-      });
-
-      expect(transportSpy).toHaveBeenCalledTimes(1);
-      const arg = transportSpy.mock.calls[0][0] as {
-        targets: Array<{ target: string; level: string }>;
-      };
-      expect(arg.targets).toHaveLength(2);
-
-      const pretty = arg.targets.find((t) => t.target === 'pino-pretty');
-      const roll = arg.targets.find((t) => t.target === 'pino-roll');
-      expect(pretty).toBeDefined();
-      expect(roll).toBeDefined();
-      // both targets respect the configured level
-      expect(pretty?.level).toBe('info');
-      expect(roll?.level).toBe('info');
-    });
-
-    it('prod mode uses a single pino-roll target (no pretty stdout)', () => {
-      new PinoLoggerService({
-        level: 'info',
-        service: 'api',
-        isDevelopment: false,
-        file: '/tmp/x.log',
       });
 
       expect(transportSpy).toHaveBeenCalledTimes(1);
       const arg = transportSpy.mock.calls[0][0] as {
         target?: string;
         targets?: unknown[];
+        level?: string;
       };
-      expect(arg.target).toBe('pino-roll');
+      expect(arg.target).toBe('pino-pretty');
       expect(arg.targets).toBeUndefined();
+      expect(arg.level).toBe('info');
     });
 
-    it('pino-roll target receives the same file/size/maxFiles as prod', () => {
+    it('prod mode installs no transport at all (pino writes NDJSON to fd 1)', () => {
       new PinoLoggerService({
-        level: 'warn',
-        service: 'simulator',
-        isDevelopment: true,
-        file: '/var/logs/sim.log',
-        maxSize: 5_000_000,
-        maxFiles: 3,
+        level: 'info',
+        service: 'api',
+        isDevelopment: false,
       });
 
-      const arg = transportSpy.mock.calls[0][0] as {
-        targets: Array<{
-          target: string;
-          options: { file: string; size: number; maxFiles: number; mkdir: boolean };
-          level: string;
-        }>;
-      };
-      const roll = arg.targets.find((t) => t.target === 'pino-roll');
-      expect(roll?.options.file).toBe('/var/logs/sim.log');
-      expect(roll?.options.size).toBe(5_000_000);
-      expect(roll?.options.maxFiles).toBe(3);
-      expect(roll?.options.mkdir).toBe(true);
-      expect(roll?.level).toBe('warn');
+      expect(transportSpy).not.toHaveBeenCalled();
     });
   });
 });

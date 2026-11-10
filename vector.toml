@@ -1,76 +1,40 @@
 # GoalXI Log Collection Configuration
-# Vector collects logs from all services and forwards to OpenObserve
+# Vector reads the container log stream from the Docker daemon and ships
+# NDJSON to Loki. Applications log to stdout only — there are no log files
+# to tail, so rotation/ownership stays with Docker.
 #
-# Each pino output line is already a JSON object (NDJSON), so we let the
-# `file` source decode JSON directly. The `parse_logs` transform then only
-# has to (a) translate pino's integer `level` to a string, (b) convert
-# pino's millisecond `time` to an ISO `timestamp`, and (c) re-tag the row
-# with a `service` field so the OpenObserve queries in LOGGING.md
-# (`{service="api"} level="error"`) work as written.
-#
-# Historical note: an earlier version of this file assumed pino's `msg`
-# field held a JSON string and called `parse_json(.message)` on it, which
-# silently failed for every line — OpenObserve ended up with empty rows.
-# See the project log-system review for the writeup.
+# pino emits one JSON object per line with a `name` binding that is the
+# service (api/simulator/settlement) and an integer `level`. The
+# `parse_logs` transform turns those into the `service` / `level` labels
+# Loki and Grafana query on.
 
-[sources.api_logs]
-type = "file"
-include = ["/app/logs/api/*.log"]
-# Manual debug runs dropped `*-stdout.log` / `*-debug.log` / `*-restart.log`
-# next to pino-roll's `api.log`. They share the same opening bytes, so Vector
-# sees "more than one file has the same fingerprint" and keeps switching
-# between them; they are not part of the pipeline, so skip them.
-exclude = [
-  "/app/logs/api/*-stdout.log",
-  "/app/logs/api/*-stderr.log",
-  "/app/logs/api/*-debug.log",
-  "/app/logs/api/*-restart.log",
+[sources.docker_logs]
+type = "docker_logs"
+# Only GoalXI containers; everything else on the host is ignored.
+include_containers = [
+  "goalxi-api",
+  "goalxi-settlement",
+  "goalxi-simulator",
+  "goalxi-web",
 ]
-read_from = "beginning"
-# Anything older than a day is pre-existing history (rotations from previous
-# runs); re-reading it floods OpenObserve on first boot.
-ignore_older_secs = 86400
-# NOTE: Vector 0.46+ removed per-source JSON decoding — `encoding` now
-# only accepts `charset`. The `parse_logs` remap transform below
-# does `parse_json!(.message)` on each raw line instead.
+# Docker's json-file records get merged back into whole lines.
+auto_partial_merge = true
 
-[sources.settlement_logs]
-type = "file"
-include = ["/app/logs/settlement/*.log"]
-read_from = "beginning"
-ignore_older_secs = 86400
-# NOTE: Vector 0.46+ removed per-source JSON decoding — `encoding` now
-# only accepts `charset`. The `parse_logs` remap transform below
-# does `parse_json!(.message)` on each raw line instead.
-
-[sources.simulator_logs]
-type = "file"
-include = ["/app/logs/simulator/*.log"]
-read_from = "beginning"
-ignore_older_secs = 86400
-# NOTE: Vector 0.46+ removed per-source JSON decoding — `encoding` now
-# only accepts `charset`. The `parse_logs` remap transform below
-# does `parse_json!(.message)` on each raw line instead.
-
-# Transforms - Normalize pino fields into OpenObserve-friendly shape
+# Transforms - Normalize pino fields into Loki-friendly shape
 [transforms.parse_logs]
 type = "remap"
-inputs = ["api_logs", "settlement_logs", "simulator_logs"]
+inputs = ["docker_logs"]
 source = """
-# Vector's `file` source delivers each line as a raw string in
-# `.message` (the `decoding`/per-source codec config was removed in
-# Vector 0.46+). Parse it back into a structured object and merge the
-# fields into the current event so the rest of the pipeline sees the
-# same shape it used to get from `decoding.codec = "json"`.
+# `docker_logs` hands us the raw line in `.message`; parse it back into a
+# structured object and merge the fields into the event. Assigning the
+# result is mandatory — with Vector 0.61 a bare `merge!()` is treated as a
+# side-effect-free call and the fields are silently dropped.
 . = merge(., object!(parse_json!(.message)))
 
 # pino level (int) -> string. Pino's documented numeric levels:
 #   10 trace, 20 debug, 30 info, 40 warn, 50 error, 60 fatal
-# (VRL bundled with Vector latest-alpine only parses `if/else` as a
-# single expression — both `if/else if/else` chains on the RHS of an
-# assignment and non-literal array indices are rejected, so nest the
-# branches. Verbose, but each `if/else` is a self-contained value
-# expression and parses cleanly.)
+# (VRL only accepts `if/else` as a single expression here, so the chain
+# is nested rather than a flat `else if`.)
 .level = if .level == 10 { "trace" } else {
   if .level == 20 { "debug" } else {
     if .level == 30 { "info" } else {
@@ -83,38 +47,37 @@ source = """
   }
 }
 
-# Convert pino's millisecond timestamp to a proper timestamp
+# pino's millisecond timestamp -> Loki's nanoseconds.
 if exists(.time) {
     .timestamp = from_unix_timestamp!(to_int!(.time), unit: "milliseconds")
     del(.time)
 }
 
-# Pino's `name` binding IS the service tag (api/simulator/settlement),
-# set by `@goalxi/logger` via `pino({ name: options.service })`. Re-tag
-# it as `service` for the LOGGING.md query syntax and drop the original.
+# The container name is already the service, but pino's `name` binding is
+# authoritative (it survives `docker compose exec` style poking).
 if exists(.name) {
     .service = string!(.name)
     del(.name)
 } else {
-    .service = "unknown"
+    .service = to_string(.container_name) ?? "unknown"
+}
+
+# Loki rejects events without a timestamp.
+if !exists(.timestamp) {
+    .timestamp = now()
 }
 """
 
-# Sinks - OpenObserve with batching
-[sinks.openobserve]
-type = "http"
+# Sink - Loki. `service`/`level` are low-cardinality labels (Grafana turns
+# them into filter dropdowns); the rest of the JSON stays in the log body.
+[sinks.loki]
+type = "loki"
 inputs = ["parse_logs"]
-method = "post"
-uri = "http://openobserve:5080/api/default/goalxi-logs/_json"
+endpoint = "http://loki:3100"
+encoding.codec = "json"
+out_of_order_action = "accept"
+remove_label_fields = true
 
-[sinks.openobserve.auth]
-strategy = "basic"
-user = "admin@goalxi.com"
-password = "Goalxi@2026"
-
-[sinks.openobserve.batch]
-max_bytes = 1048576
-timeout_secs = 5
-
-[sinks.openobserve.encoding]
-codec = "json"
+[sinks.loki.labels]
+service = "{{ service }}"
+level = "{{ level }}"

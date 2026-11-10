@@ -134,9 +134,6 @@ const entities = [
           | undefined) ?? (isDevelopmentFromEnv() ? 'debug' : 'warn'),
       service: 'simulator',
       isDevelopment: isDevelopmentFromEnv(),
-      file: './logs/simulator.log',
-      maxSize: 100 * 1024 * 1024,
-      maxFiles: 7,
     }),
   ],
   providers: [

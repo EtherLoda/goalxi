@@ -5,71 +5,37 @@ import type { PinoLoggerOptions } from './logger.types';
 /**
  * pino-backed implementation of NestJS LoggerService.
  *
- * In **production**, the only target is `pino-roll` writing to a file —
- * the OpenObserve pipeline (vector tail) reads that file as NDJSON.
+ * **Both modes write to stdout only.** The container runtime collects it
+ * (Vector reads the Docker log stream) — the app never touches the
+ * filesystem. That keeps rotation, ownership and disk-quota concerns in
+ * the hands of the daemon instead of the process.
  *
- * In **development**, two targets are wired simultaneously via pino's
- * built-in `targets: []` fan-out:
- *   1. `pino-pretty` to stdout — colored, single-line, for the dev's
- *      terminal eyes. (The Vector/OpenObserve pipeline never sees this
- *      output — it lives in the container's stdout, not a file.)
- *   2. `pino-roll` to the same file path as production — so that
- *      `pnpm dev` (or `docker compose up` with the dev image) also
- *      produces a file Vector can tail. Without this, dev logs would
- *      only exist in stdout and never reach OpenObserve.
- *
- * Each target receives the **raw JSON record** from pino. `pino-pretty`
- * formats its copy for humans; `pino-roll` writes its copy verbatim as
- * NDJSON. This is critical — if pretty output leaked into the file,
- * Vector's `decoding.codec = "json"` would fail on the multi-line
- * human-readable text.
+ * In **development** pino pipes through `pino-pretty` for human eyes; in
+ * production the raw NDJSON goes straight to fd 1, which is what the log
+ * pipeline parses.
  */
 export class PinoLoggerService implements LoggerService {
   private logger: pino.Logger;
 
   constructor(options: PinoLoggerOptions) {
+    // Dev: pretty-print for the terminal. Prod: no transport at all, so
+    // pino writes NDJSON to stdout with no worker thread in between.
     const transport = options.isDevelopment
       ? pino.transport({
-          targets: [
-            {
-              target: 'pino-pretty',
-              options: {
-                colorize: true,
-                translateTime: 'SYS:HH:MM:ss.l',
-                ignore: 'pid,hostname,context,traceId',
-                singleLine: false,
-              },
-              level: options.level,
-            },
-            {
-              target: 'pino-roll',
-              options: {
-                file: options.file ?? './logs/app.log',
-                size: options.maxSize ?? 100 * 1024 * 1024,
-                maxFiles: options.maxFiles ?? 7,
-                mkdir: true,
-              },
-              level: options.level,
-            },
-          ],
-        })
-      : pino.transport({
-          target: 'pino-roll',
+          target: 'pino-pretty',
           options: {
-            file: options.file ?? './logs/app.log',
-            size: options.maxSize ?? 100 * 1024 * 1024,
-            maxFiles: options.maxFiles ?? 7,
-            mkdir: true,
+            colorize: true,
+            translateTime: 'SYS:HH:MM:ss.l',
+            ignore: 'pid,hostname,context,traceId',
+            singleLine: false,
           },
-        });
+          level: options.level,
+        })
+      : undefined;
 
-    this.logger = pino(
-      {
-        level: options.level,
-        name: options.service,
-      },
-      transport,
-    );
+    this.logger = transport
+      ? pino({ level: options.level, name: options.service }, transport)
+      : pino({ level: options.level, name: options.service });
   }
 
   /**

@@ -148,9 +148,6 @@ function generateModulesSet(): ModuleMetadata['imports'] {
         | undefined) ?? (isDevelopmentFromEnv() ? 'debug' : 'warn'),
     service: 'api',
     isDevelopment: isDevelopmentFromEnv(),
-    file: './logs/api.log',
-    maxSize: 100 * 1024 * 1024,
-    maxFiles: 7,
   });
 
   const cacheModule = CacheModule.registerAsync({

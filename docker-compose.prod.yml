@@ -9,8 +9,8 @@
 #   * only nginx publishes ports; db/redis/api/web stay on the internal net;
 #   * Postgres/Redis no longer expose 25432/6379 to the host;
 #   * maildev / pgadmin are dev-only and not part of prod;
-#   * the log pipeline (vector -> openobserve) is opt-in: add
-#     `--profile observability` to start it;
+#   * apps log to stdout only; the log stack (vector -> loki, grafana UI) is
+#     opt-in: add `--profile observability` to start it;
 #   * healthchecks + `depends_on: condition: service_healthy`;
 #   * log rotation and per-service CPU/memory limits.
 #
@@ -78,8 +78,6 @@ services:
       DATABASE_PORT: "5432"
       REDIS_HOST: redis
     expose: ["3000"]
-    volumes:
-      - api_logs:/app/logs/api
     depends_on:
       db:
         condition: service_healthy
@@ -102,8 +100,6 @@ services:
       DATABASE_HOST: db
       DATABASE_PORT: "5432"
       REDIS_HOST: redis
-    volumes:
-      - settlement_logs:/app/logs/settlement
     depends_on:
       db:
         condition: service_healthy
@@ -126,8 +122,6 @@ services:
       DATABASE_HOST: db
       DATABASE_PORT: "5432"
       REDIS_HOST: redis
-    volumes:
-      - simulator_logs:/app/logs/simulator
     depends_on:
       db:
         condition: service_healthy
@@ -138,45 +132,67 @@ services:
     mem_limit: 2048m
     networks: [goalxi]
 
-  # ---------------------------------------------------------------- logs --
-  # Opt-in (`--profile observability`). `vector` tails the same named
-  # volumes the services write to and ships NDJSON to OpenObserve; the UI
-  # is bound to loopback only — put it behind the VPN / SSH tunnel.
+  # ---------------------------------------------------------- logs/obs --
+  # Opt-in (`--profile observability`). Apps log to stdout; vector reads
+  # the Docker log stream and ships to Loki, Grafana is the UI. Both are
+  # bound to loopback — reachable through the VPN / SSH tunnel only.
   vector:
     image: timberio/vector:0.61.0-alpine
     profiles: ["observability"]
     restart: always
     volumes:
-      - api_logs:/app/logs/api:ro
-      - settlement_logs:/app/logs/settlement:ro
-      - simulator_logs:/app/logs/simulator:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./vector.toml:/etc/vector/vector.toml:ro
+    command: ["--config", "/etc/vector/vector.toml"]
     depends_on:
-      openobserve:
+      loki:
         condition: service_started
     logging: *default-logging
     cpus: "0.5"
     mem_limit: 256m
     networks: [goalxi]
 
-  openobserve:
-    image: openobserve/openobserve:v1.1.2
+  loki:
+    image: grafana/loki:3.6.2
     profiles: ["observability"]
     restart: always
-    environment:
-      ZO_ROOT_USER_EMAIL: ${OPENOBSERVE_USER:-admin@goalxi.com}
-      ZO_ROOT_USER_PASSWORD: ${OPENOBSERVE_PASSWORD:-Goalxi@2026}
-      ZO_DATA_DIR: /data
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
     volumes:
-      - openobserve_data:/data
+      - ./docker/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
     ports:
-      # Admin UI on loopback only; nginx does not proxy it.
-      - "127.0.0.1:5080:5080"
-    # No healthcheck: the image ships no shell or HTTP client, so compose
-    # cannot probe it. `vector` only waits for service_started.
+      - "127.0.0.1:3100:3100"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3100/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     logging: *default-logging
     cpus: "1.0"
     mem_limit: 1024m
+    networks: [goalxi]
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    profiles: ["observability"]
+    restart: always
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-goalxi-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_LOGGING_MODE: console
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      loki:
+        condition: service_healthy
+    logging: *default-logging
+    cpus: "0.5"
+    mem_limit: 512m
     networks: [goalxi]
 
   db:
@@ -249,10 +265,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  api_logs:
-  settlement_logs:
-  simulator_logs:
-  openobserve_data:
+  loki_data:
+  grafana_data:
 
 networks:
   goalxi:

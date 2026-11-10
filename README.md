@@ -199,7 +199,7 @@ docker compose --env-file .env -f docker-compose.prod.yml up -d --build
   restore (`pg_dumpall | psql`) or run `pg_upgrade` in a sidecar. The dev
   stack (`api/docker-compose.yml`) still runs 16 on purpose, so local data
   needs no migration; a fresh prod volume starts on 18.
-- Logs (`vector` -> `openobserve`) are opt-in:
+- Logs (`vector` -> `loki`, `grafana` UI) are opt-in:
 
   ```bash
   docker compose --env-file .env -f docker-compose.prod.yml \
@@ -207,9 +207,9 @@ docker compose --env-file .env -f docker-compose.prod.yml up -d --build
   ```
 
   Without the profile the four services, `db`, `redis` and `nginx` start and
-  the log volumes are simply unused. With it, `vector:0.61.0-alpine` tails
-  the three named log volumes and ships NDJSON to
-  `openobserve:v1.1.2`; its UI is bound to `127.0.0.1:5080` only.
+  the containers just write to stdout. With it, `vector:0.61.0-alpine` reads
+  the Docker log stream and ships NDJSON to `loki:3.6.2`; `grafana:13.2.5`
+  is the UI, bound to `127.0.0.1:3001` only.
 
 Example of the same stack, annotated:
 

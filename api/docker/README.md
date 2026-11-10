@@ -2,7 +2,7 @@
 
 The compose file in `api/` provides the backing services for local
 development: PostgreSQL, Redis, pgAdmin, Maildev and the log pipeline
-(vector -> OpenObserve). The Nest services can run either in containers or
+(vector -> Loki, viewed in Grafana). The Nest services can run either in containers or
 on the host (`pnpm dev`); both connect to these containers.
 
 ## Images
@@ -12,7 +12,8 @@ on the host (`pnpm dev`); both connect to these containers.
 | db | `postgres:18.6-alpine` |
 | redis | `redis:8.8.4-alpine` |
 | vector | `timberio/vector:0.61.0-alpine` |
-| openobserve | `openobserve/openobserve:v1.1.2` |
+| loki | `grafana/loki:3.6.2` |
+| grafana | `grafana/grafana:13.2.5` |
 
 Versions are pinned to match `docker-compose.prod.yml` so dev and prod
 behave the same. Bump both files together.
@@ -43,8 +44,8 @@ Both the host-side `.env` (`api/.env`) and the compose stack
 # start the infrastructure
 docker compose -f api/docker-compose.yml up -d db redis
 
-# with the log pipeline (vector -> openobserve)
-docker compose -f api/docker-compose.yml up -d vector openobserve
+# with the log pipeline (vector -> loki -> grafana)
+docker compose -f api/docker-compose.yml up -d vector loki grafana
 
 # migrations + a fresh world (small pyramid: 2 leagues / 32 teams)
 cd api && pnpm migration:up
@@ -80,4 +81,5 @@ accounts are wiped with it - they have to be registered again.
 | `goalxi-pgadmin` | 18080 |
 | `maildev` | 1080 (UI), 1025 (SMTP) |
 | `goalxi-vector` | - |
-| `goalxi-openobserve` | 5080 (UI, `admin@goalxi.com` / `Goalxi@2026`) |
+| `goalxi-grafana` | 3001 (UI, `admin` / `GRAFANA_ADMIN_PASSWORD`, default `goalxi-admin`) |
+| `goalxi-loki` | 3100 (query API, loopback only) |

@@ -31,8 +31,6 @@ services:
       MODULES_SET: ${MODULES_SET:-api}
     ports:
       - "3000:3000"
-    volumes:
-      - ./logs:/app/logs/api
     depends_on:
       - db
       - redis
@@ -49,8 +47,6 @@ services:
       dockerfile: settlement/Dockerfile
     env_file:
       - .env.docker
-    volumes:
-      - ../settlement/logs:/app/logs/settlement
     depends_on:
       - db
       - redis
@@ -66,8 +62,6 @@ services:
       dockerfile: simulator/Dockerfile
     env_file:
       - .env.docker
-    volumes:
-      - ../simulator/logs:/app/logs/simulator
     depends_on:
       - db
       - redis
@@ -158,44 +152,69 @@ services:
     networks:
       - goalxi-network
 
+  # Apps log to stdout; this sidecar reads the Docker log stream and ships
+  # it to Loki. Mounting the socket read-only is enough — Vector never
+  # controls containers.
   vector:
     image: timberio/vector:0.61.0-alpine
     container_name: goalxi-vector
     user: root
     volumes:
-      - ./logs:/app/logs/api:ro
-      - ../settlement/logs:/app/logs/settlement:ro
-      - ../simulator/logs:/app/logs/simulator:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ../vector.toml:/etc/vector/vector.toml:ro
-    command: ["--config", "/etc/vector/vector.toml"] # 必须加这一行
+    command: ["--config", "/etc/vector/vector.toml"]
     depends_on:
-      - openobserve
+      - loki
     networks:
       - goalxi-network
     restart: unless-stopped
 
-  openobserve:
-    image: openobserve/openobserve:v1.1.2
-    container_name: goalxi-openobserve
-    ports:
-      - "5080:5080"
-    environment:
-      - ZO_ROOT_USER_EMAIL=admin@goalxi.com
-      - ZO_ROOT_USER_PASSWORD=${OPENOBSERVE_PASSWORD:-Goalxi@2026}
-      - ZO_DATA_DIR=/data
+  loki:
+    image: grafana/loki:3.6.2
+    container_name: goalxi-loki
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
     volumes:
-      - openobserve_data:/data
+      - ../docker/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      # Query API stays on loopback; only Grafana needs it.
+      - "127.0.0.1:3100:3100"
     networks:
       - goalxi-network
     restart: unless-stopped
-    # The image is shell-less (no sh/wget/curl), so compose cannot probe it;
-    # a healthcheck would just sit at "unhealthy" forever.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3100/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    container_name: goalxi-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-goalxi-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_LOGGING_MODE=console
+    volumes:
+      - ../docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      # Admin UI on loopback; expose through nginx/SSH tunnel when needed.
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - loki
+    networks:
+      - goalxi-network
+    restart: unless-stopped
 
 volumes:
   postgres_data:
   pgadmin_data:
   redis_data:
-  openobserve_data:
+  loki_data:
+  grafana_data:
 
 
 networks:
