@@ -230,6 +230,31 @@ export class PlayerEntity extends AbstractEntity {
     @Column({ name: 'match_minutes', type: 'int', default: 0 })
     matchMinutes!: number;
 
+    /**
+     * Minutes accumulated since the last weekly training tick.
+     *
+     * Kept separate from `matchMinutes` on purpose: the condition
+     * processor resets `matchMinutes` during the same Thursday tick, and
+     * training/condition settle in parallel. The training worker owns
+     * this column and resets it after computing the appearance exposure.
+     */
+    @Column({ name: 'recent_match_minutes', type: 'int', default: 0 })
+    recentMatchMinutes!: number;
+
+    /**
+     * Game-week coordinate of the last weekly form recalculation.
+     *
+     * The form engine only updates a subset of the squad each week;
+     * tracking the last update lets the selector weight stale players
+     * more heavily. `(0, 0)` means "never recalculated", which is
+     * treated as maximally stale.
+     */
+    @Column({ name: 'form_last_changed_season', type: 'int', default: 0 })
+    formLastChangedSeason!: number;
+
+    @Column({ name: 'form_last_changed_week', type: 'int', default: 0 })
+    formLastChangedWeek!: number;
+
     @Column({ type: 'float', default: 3.0 })
     stamina!: number;
 

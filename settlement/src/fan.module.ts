@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { FanEntity, TeamEntity, LeagueEntity,
+import {
+  FanEntity,
+  TeamEntity,
+  LeagueEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { FanProcessor } from './processors/fan.processor';

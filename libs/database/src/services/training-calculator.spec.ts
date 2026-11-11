@@ -2,6 +2,7 @@ import {
   calculateFitnessCoachBonus,
   calculateAssignedCoachBonus,
   calculateSpecializedTrainingPoints,
+  calculateMatchExposure,
   calculateStaminaGain,
   applySpecializedTraining,
   computeWeeklyTrainingPoints,
@@ -39,13 +40,6 @@ describe("TrainingCalculator", () => {
       expect(bonus).toBe(1.0);
     });
 
-    it("should include head coach bonus", () => {
-      const headCoach = createStaff(StaffRole.HEAD_COACH, 5);
-      const bonus = calculateFitnessCoachBonus([headCoach]);
-      // 1 + 5 * 0.05 = 1.25
-      expect(bonus).toBeCloseTo(1.25, 2);
-    });
-
     it("should include fitness coach bonus", () => {
       const fitnessCoach = createStaff(StaffRole.FITNESS_COACH, 5);
       const bonus = calculateFitnessCoachBonus([fitnessCoach]);
@@ -53,12 +47,14 @@ describe("TrainingCalculator", () => {
       expect(bonus).toBeCloseTo(1.25, 2);
     });
 
-    it("should combine head and fitness coach bonuses", () => {
-      const headCoach = createStaff(StaffRole.HEAD_COACH, 5);
-      const fitnessCoach = createStaff(StaffRole.FITNESS_COACH, 5);
-      const bonus = calculateFitnessCoachBonus([headCoach, fitnessCoach]);
-      // 1 + 0.25 + 0.25 = 1.5
-      expect(bonus).toBe(1.5);
+    it("should ignore non-fitness staff", () => {
+      const technicalCoach = createStaff(StaffRole.TECHNICAL_COACH, 5);
+      const strengthCoach = createStaff(StaffRole.STRENGTH_COACH, 5);
+      const bonus = calculateFitnessCoachBonus([
+        technicalCoach,
+        strengthCoach,
+      ]);
+      expect(bonus).toBe(1.0);
     });
 
     it("should ignore inactive staff", () => {
@@ -70,14 +66,14 @@ describe("TrainingCalculator", () => {
   });
 
   describe("calculateAssignedCoachBonus", () => {
-    it("should include head coach bonus plus assigned coach bonus", () => {
-      const headCoach = createStaff(StaffRole.HEAD_COACH, 5);
-      const bonus = calculateAssignedCoachBonus([headCoach], 5);
-      // 1 + 0.25 (head) + 0.25 (assigned) = 1.5
-      expect(bonus).toBe(1.5);
+    it("should include only the assigned coach bonus", () => {
+      const strengthCoach = createStaff(StaffRole.STRENGTH_COACH, 5);
+      const bonus = calculateAssignedCoachBonus([strengthCoach], 5);
+      // 1 + 0.25 (assigned) = 1.25
+      expect(bonus).toBe(1.25);
     });
 
-    it("should work without head coach", () => {
+    it("should work with no staff list", () => {
       const bonus = calculateAssignedCoachBonus([], 5);
       // 1 + 0 + 0.25 = 1.25
       expect(bonus).toBe(1.25);
@@ -288,13 +284,43 @@ describe("TrainingCalculator", () => {
       expect(result.gains).toHaveLength(1);
       expect(result.gains[0].skill).toBe("finishing");
     });
+
+    it("should restrict a strength coach to pace/strength", () => {
+      const result = distributeTrainingPoints(
+        baseCurrentSkills,
+        basePotentialSkills,
+        1000,
+        false,
+        "finishing",
+        ["pace", "strength"],
+      );
+
+      expect(result.gains).toHaveLength(1);
+      expect(["pace", "strength"]).toContain(result.gains[0].skill);
+    });
+
+    it("should restrict a technical coach to technical skills", () => {
+      const result = distributeTrainingPoints(
+        baseCurrentSkills,
+        basePotentialSkills,
+        1000,
+        false,
+        "pace",
+        ["finishing", "passing", "dribbling", "defending"],
+      );
+
+      expect(result.gains).toHaveLength(1);
+      expect([
+        "finishing",
+        "passing",
+        "dribbling",
+        "defending",
+      ]).toContain(result.gains[0].skill);
+    });
   });
 
   describe("applySpecializedTraining", () => {
-    const staffList = [
-      createStaff(StaffRole.HEAD_COACH, 5),
-      createStaff(StaffRole.TECHNICAL_COACH, 5),
-    ];
+    const staffList = [createStaff(StaffRole.TECHNICAL_COACH, 5)];
 
     it("should return 0 weeklyPoints for no assigned coach", () => {
       const result = applySpecializedTraining(
@@ -381,55 +407,45 @@ describe("TrainingCalculator", () => {
     // number actually applied to the player.
 
     it("returns 0 for an empty assignment list", () => {
-      expect(computeWeeklyTrainingPoints(20, 0.2, 3, [])).toBe(0);
+      expect(computeWeeklyTrainingPoints(20, 0.2, [])).toBe(0);
     });
 
     it("sums the per-assignment weekly points", () => {
-      // Hand-rolled value: head=3, single coach=3, stamina=0.2, age=20.
-      // The helper must produce the same value as the per-assignment
-      // loop the API preview used to inline.
-      const headLevel = 3;
-      const oneCoach = computeWeeklyTrainingPoints(20, 0.2, headLevel, [
+      // Legacy rows may still carry more than one assignment for a
+      // player from before the one-coach rule. The helper keeps
+      // summing so those rows remain readable.
+      const oneCoach = computeWeeklyTrainingPoints(20, 0.2, [
         { level: 3, trainedSkill: "pace" },
       ]);
-      const twoCoaches = computeWeeklyTrainingPoints(20, 0.2, headLevel, [
+      const twoCoaches = computeWeeklyTrainingPoints(20, 0.2, [
         { level: 3, trainedSkill: "pace" },
         { level: 4, trainedSkill: "passing" },
       ]);
-      // 1 coach < 2 coaches (more coaches always adds bonus points)
       expect(twoCoaches).toBeGreaterThan(oneCoach);
-      // 2 coaches is exactly the sum of the two individual calls
-      const onlyA = computeWeeklyTrainingPoints(20, 0.2, headLevel, [
+      const onlyA = computeWeeklyTrainingPoints(20, 0.2, [
         { level: 3, trainedSkill: "pace" },
       ]);
-      const onlyB = computeWeeklyTrainingPoints(20, 0.2, headLevel, [
+      const onlyB = computeWeeklyTrainingPoints(20, 0.2, [
         { level: 4, trainedSkill: "passing" },
       ]);
       expect(twoCoaches).toBeCloseTo(onlyA + onlyB, 5);
     });
 
-    it("applies the head-coach bonus multiplicatively across all assignments", () => {
-      const noHead = computeWeeklyTrainingPoints(20, 0.2, 0, [
-        { level: 3, trainedSkill: "pace" },
+    it("scales with the assigned coach level", () => {
+      const level1 = computeWeeklyTrainingPoints(20, 0.2, [
+        { level: 1, trainedSkill: "pace" },
       ]);
-      const withHead = computeWeeklyTrainingPoints(20, 0.2, 5, [
-        { level: 3, trainedSkill: "pace" },
+      const level5 = computeWeeklyTrainingPoints(20, 0.2, [
+        { level: 5, trainedSkill: "pace" },
       ]);
-      // Higher head-coach level should raise the per-assignment bonus
-      // and therefore the total weekly points.
-      expect(withHead).toBeGreaterThan(noHead);
+      expect(level5).toBeGreaterThan(level1);
     });
 
-    it("matches the legacy single-assignment preview math", () => {
-      // The helper is a thin refactor of the loop the API preview
-      // used to inline. For one assignment, both must produce the
-      // same number (modulo a final round-to-2dp).
+    it("matches the single-assignment preview math", () => {
       const age = 25;
       const staminaIntensity = 0.3;
-      const headCoachLevel = 4;
       const assignedCoachLevel = 3;
-      // legacy formula: 1 + (head + assigned) × 0.05
-      const bonus = 1 + (headCoachLevel + assignedCoachLevel) * 0.05;
+      const bonus = 1 + assignedCoachLevel * 0.05;
       const expected = calculateSpecializedTrainingPoints(
         age,
         staminaIntensity,
@@ -438,10 +454,37 @@ describe("TrainingCalculator", () => {
       const got = computeWeeklyTrainingPoints(
         age,
         staminaIntensity,
-        headCoachLevel,
         [{ level: assignedCoachLevel, trainedSkill: "pace" }],
+        180,
       );
       expect(got).toBeCloseTo(expected, 5);
+    });
+
+    it("applies the appearance exposure to every assignment", () => {
+      const age = 25;
+      const assignments = [{ level: 3, trainedSkill: "pace" }];
+      const noMinutes = computeWeeklyTrainingPoints(age, 0.3, assignments, 0);
+      const halfWindow = computeWeeklyTrainingPoints(age, 0.3, assignments, 90);
+      const fullWindow = computeWeeklyTrainingPoints(age, 0.3, assignments, 180);
+      expect(noMinutes).toBeCloseTo(fullWindow * 0.2, 2);
+      expect(halfWindow).toBeCloseTo(fullWindow * 0.6, 2);
+    });
+  });
+
+  describe("calculateMatchExposure", () => {
+    it("returns 20% with no minutes", () => {
+      expect(calculateMatchExposure(0)).toBeCloseTo(0.2, 5);
+    });
+
+    it("scales linearly to 100% at 180 minutes", () => {
+      expect(calculateMatchExposure(90)).toBeCloseTo(0.6, 5);
+      expect(calculateMatchExposure(180)).toBeCloseTo(1.0, 5);
+      expect(calculateMatchExposure(250)).toBeCloseTo(1.0, 5);
+    });
+
+    it("treats missing / negative minutes as no minutes", () => {
+      expect(calculateMatchExposure(undefined as unknown as number)).toBeCloseTo(0.2, 5);
+      expect(calculateMatchExposure(-10)).toBeCloseTo(0.2, 5);
     });
   });
 

@@ -200,9 +200,7 @@ export class CupSchedulerService {
     // venue (same as the historical pre-migration rows).
     const homeTeamIds = Array.from(
       new Set(
-        slots
-          .map((s) => s.homeTeamId)
-          .filter((id): id is Uuid => id !== null),
+        slots.map((s) => s.homeTeamId).filter((id): id is Uuid => id !== null),
       ),
     );
     const stadiumRows =

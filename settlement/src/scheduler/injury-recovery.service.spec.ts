@@ -85,7 +85,7 @@ describe('InjuryRecoveryService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-      cronLockPassThrough,
+        cronLockPassThrough,
         InjuryRecoveryService,
         LOGGER_SERVICE_PROVIDER,
         { provide: getDataSourceToken(), useValue: dataSourceMock },
@@ -280,7 +280,9 @@ describe('InjuryRecoveryService', () => {
       ]);
 
       // The tick itself must not blow up.
-      await expect(service.processDailyInjuryRecovery()).resolves.toBeUndefined();
+      await expect(
+        service.processDailyInjuryRecovery(),
+      ).resolves.toBeUndefined();
 
       // The failure is reported.
       expect(notificationService.create).toHaveBeenCalled();

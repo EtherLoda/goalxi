@@ -3,6 +3,7 @@ import {
   PlayerEntity,
   StaffEntity,
   TeamEntity,
+  TrainingRosterLockEntity,
   TrainingUpdateEntity,
 } from '@goalxi/database';
 import { Module } from '@nestjs/common';
@@ -20,6 +21,7 @@ import { TrainingService } from './training.service';
       TeamEntity,
       CoachPlayerAssignmentEntity,
       TrainingUpdateEntity,
+      TrainingRosterLockEntity,
     ]),
     StaffsModule,
     AuthModule,

@@ -170,3 +170,10 @@ export const GAME_SETTINGS = {
      */
     INJURY_MINOR_VALUE_THRESHOLD: 30,
 };
+
+/**
+ * Hard cap on senior players per team. Youth rows are excluded.
+ * Enforced at every roster-ingress path: player create/update,
+ * random generation, scout signing, and transfer settlement.
+ */
+export const MAX_SENIOR_SQUAD_SIZE = 50;

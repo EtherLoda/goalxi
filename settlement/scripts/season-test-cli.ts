@@ -314,14 +314,14 @@ async function generateTeams(ds: DataSource): Promise<void> {
       await playerRepo.save(players);
       totalPlayers += players.length;
 
-      // Create head coach
+      // Create a strength coach so test squads can train pace/strength.
       await staffRepo.save(
         staffRepo.create({
           teamId: savedTeam.id,
           name: `${FIRST_NAMES[randomInt(0, FIRST_NAMES.length - 1)]}${LAST_NAMES[randomInt(0, LAST_NAMES.length - 1)]}`,
-          role: StaffRole.HEAD_COACH,
+          role: StaffRole.STRENGTH_COACH,
           level: 2,
-          salary: 4000,
+          salary: 2000,
           contractExpiry: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
           autoRenew: true,
           isActive: true,

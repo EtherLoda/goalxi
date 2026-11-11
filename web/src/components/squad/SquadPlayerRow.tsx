@@ -6,7 +6,7 @@ import { AppIcon } from '@/components/icons/AppIcon';
 import { InjuryBadge } from '@/components/player/InjuryBadge';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
-import { conditionToneClass } from '@/lib/condition-tone';
+import { conditionToneClass, formTier } from '@/lib/condition-tone';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import type { Player } from '@/lib/api';
 
@@ -132,7 +132,9 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPl
           </span>
           <span className="tabular-nums normal-case tracking-normal">
             <span className="text-outline">{t('squad.form')}</span>{' '}
-            <span className={conditionToneClass(player.form, 4, 2)}>{Math.round(player.form)}</span>
+            <span className={conditionToneClass(player.form, 4.2, 2.6)}>
+              {t(`squad.formTier.${formTier(player.form)}`)}
+            </span>
           </span>
         </span>
       </span>

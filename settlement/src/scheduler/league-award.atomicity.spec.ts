@@ -86,8 +86,9 @@ describe('LeagueAwardService — atomic per-league awards', () => {
       andWhere: jest.fn().mockReturnThis(),
       getOne: jest.fn(
         async () =>
-          events.find((e) => e.eventType === PlayerEventType.CHAMPIONSHIP_TITLE) ??
-          null,
+          events.find(
+            (e) => e.eventType === PlayerEventType.CHAMPIONSHIP_TITLE,
+          ) ?? null,
       ),
     };
     return qb;
@@ -216,7 +217,10 @@ describe('LeagueAwardService — atomic per-league awards', () => {
           useValue: mockStandingRepo,
         },
         { provide: getRepositoryToken(PlayerEntity), useValue: mockPlayerRepo },
-        { provide: getRepositoryToken(FinanceEntity), useValue: { findOne: jest.fn() } },
+        {
+          provide: getRepositoryToken(FinanceEntity),
+          useValue: { findOne: jest.fn() },
+        },
         { provide: getRepositoryToken(MatchEntity), useValue: mockMatchRepo },
         { provide: getRepositoryToken(LeagueEntity), useValue: mockLeagueRepo },
         {

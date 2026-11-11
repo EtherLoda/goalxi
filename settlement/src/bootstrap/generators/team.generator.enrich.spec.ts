@@ -294,9 +294,7 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     // every column. Match the tuple template literals
     // and assert every `$${p++}` is followed by a
     // `::type` suffix.
-    const tupleTemplates = source.match(
-      /`\(\$\$[\s\S]*?\)`/g,
-    );
+    const tupleTemplates = source.match(/`\(\$\$[\s\S]*?\)`/g);
     expect(tupleTemplates).not.toBeNull();
     for (const tpl of tupleTemplates!) {
       // Find every `$${p++}` (or `$${p++}` etc.) in
@@ -405,14 +403,14 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
       ),
     };
     return {
-      gen: new (generatorModule.TeamGenerator as any)(
+      gen: new generatorModule.TeamGenerator(
         mockLogger as any,
         teamRepo as any,
         playerRepo as any,
         staffRepo as any,
         stadiumRepo as any,
         leagueRepo as any,
-        dataSource as any,
+        dataSource,
       ),
       teamRepo,
       leagueRepo,
@@ -445,18 +443,16 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     // rows do) so the assertion below is on team
     // names only.
     const createdNames: string[] = [];
-    dataSource.manager.create = jest.fn(
-      (_Entity: unknown, data: any) => {
-        if (
-          data &&
-          typeof data.name === 'string' &&
-          typeof data.isBot === 'boolean'
-        ) {
-          createdNames.push(data.name);
-        }
-        return { id: 'mock-id', ...data };
-      },
-    );
+    dataSource.manager.create = jest.fn((_Entity: unknown, data: any) => {
+      if (
+        data &&
+        typeof data.name === 'string' &&
+        typeof data.isBot === 'boolean'
+      ) {
+        createdNames.push(data.name);
+      }
+      return { id: 'mock-id', ...data };
+    });
 
     await gen.generateAllTeams();
 
@@ -472,12 +468,32 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     // easily cover all three.
     const SUFFIX_VALUES = ['FC', 'United', 'Club', 'City', 'Athletic'];
     const MASCOT_VALUES = [
-      '雄狮', '蓝鲸', '火焰', '飞鹰', '金龙', '白虎', '玄武', '朱雀',
-      '麒麟', '猎豹', '战狼', '凤凰',
+      '雄狮',
+      '蓝鲸',
+      '火焰',
+      '飞鹰',
+      '金龙',
+      '白虎',
+      '玄武',
+      '朱雀',
+      '麒麟',
+      '猎豹',
+      '战狼',
+      '凤凰',
     ];
     const SPONSOR_VALUES = [
-      '能源', '钢铁', '通讯', '航空', '金融', '物流', '化工', '电子',
-      '重工', '汽车', '制药', '建工',
+      '能源',
+      '钢铁',
+      '通讯',
+      '航空',
+      '金融',
+      '物流',
+      '化工',
+      '电子',
+      '重工',
+      '汽车',
+      '制药',
+      '建工',
     ];
     const hasSuffix = createdNames.some((n) =>
       SUFFIX_VALUES.some((s) => n.endsWith(s)),
@@ -524,18 +540,16 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     } as any;
     leagueRepo.find.mockResolvedValue([l1, l2]);
     const createdNames: string[] = [];
-    dataSource.manager.create = jest.fn(
-      (_Entity: unknown, data: any) => {
-        if (
-          data &&
-          typeof data.name === 'string' &&
-          typeof data.isBot === 'boolean'
-        ) {
-          createdNames.push(data.name);
-        }
-        return { id: 'mock-id', ...data };
-      },
-    );
+    dataSource.manager.create = jest.fn((_Entity: unknown, data: any) => {
+      if (
+        data &&
+        typeof data.name === 'string' &&
+        typeof data.isBot === 'boolean'
+      ) {
+        createdNames.push(data.name);
+      }
+      return { id: 'mock-id', ...data };
+    });
 
     await gen.generateAllTeams();
 
@@ -571,18 +585,16 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     } as any;
     leagueRepo.find.mockResolvedValue([league]);
     const createdNames: string[] = [];
-    dataSource.manager.create = jest.fn(
-      (_Entity: unknown, data: any) => {
-        if (
-          data &&
-          typeof data.name === 'string' &&
-          typeof data.isBot === 'boolean'
-        ) {
-          createdNames.push(data.name);
-        }
-        return { id: 'mock-id', ...data };
-      },
-    );
+    dataSource.manager.create = jest.fn((_Entity: unknown, data: any) => {
+      if (
+        data &&
+        typeof data.name === 'string' &&
+        typeof data.isBot === 'boolean'
+      ) {
+        createdNames.push(data.name);
+      }
+      return { id: 'mock-id', ...data };
+    });
 
     await gen.generateAllTeams();
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { conditionTier, conditionToneClass } from '@/lib/condition-tone';
+import { conditionTier, conditionToneClass, formTier } from '@/lib/condition-tone';
 import { ExperienceTierLabel } from '@/components/ExperienceTierLabel';
 import type { Player } from '@/lib/api';
 import { StatTile } from './player-profile-primitives';
@@ -27,7 +27,7 @@ function conditionPoints(value: number): number {
 export function PlayerStatTiles({ player }: { player: Player }) {
   const t = useTranslations();
   const staminaTier = conditionTier(player.stamina);
-  const formTier = conditionTier(player.form);
+  const currentFormTier = formTier(player.form);
 
   return (
     <div className="flex min-w-0 flex-1 gap-tight">
@@ -39,9 +39,8 @@ export function PlayerStatTiles({ player }: { player: Player }) {
       />
       <StatTile
         label={t('squad.form')}
-        value={<span className="text-body font-black">{t(`squad.formTier.${formTier}`)}</span>}
-        tooltip={`${conditionPoints(player.form)}/5`}
-        tone={conditionToneClass(player.form, 4, 2)}
+        value={<span className="text-body font-black">{t(`squad.formTier.${currentFormTier}`)}</span>}
+        tone={conditionToneClass(player.form, 4.2, 2.6)}
       />
       <StatTile
         label={t('squad.exp')}

@@ -33,6 +33,7 @@ export * from "./entities/scout-candidate.entity";
 export * from "./entities/staff.entity";
 export * from "./entities/coach-player-assignment.entity";
 export * from "./entities/training-update.entity";
+export * from "./entities/training-roster-lock.entity";
 export * from "./entities/stadium.entity";
 export * from "./entities/stadium-construction.entity";
 export * from "./entities/fan.entity";

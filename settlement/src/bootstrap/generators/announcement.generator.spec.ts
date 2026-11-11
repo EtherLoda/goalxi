@@ -1,9 +1,6 @@
 import { AnnouncementGenerator } from './announcement.generator';
 import { LOGGER_SERVICE } from '@goalxi/logger';
-import {
-  AnnouncementEntity,
-  AnnouncementType,
-} from '@goalxi/database';
+import { AnnouncementEntity, AnnouncementType } from '@goalxi/database';
 
 /**
  * Spec for the season-1 banner generator.
@@ -64,8 +61,7 @@ describe('AnnouncementGenerator — season-1 banner', () => {
         }
         return (
           rows.find(
-            (r) =>
-              r.title === opts.where.title && r.type === opts.where.type,
+            (r) => r.title === opts.where.title && r.type === opts.where.type,
           ) ?? null
         );
       }),
@@ -135,9 +131,7 @@ describe('AnnouncementGenerator — season-1 banner', () => {
     // Still one row; content is the live banner
     // text again.
     expect(announcementRepo.__rows).toHaveLength(1);
-    expect(announcementRepo.__rows[0].content).toContain(
-      '欢迎来到 GoalXI',
-    );
+    expect(announcementRepo.__rows[0].content).toContain('欢迎来到 GoalXI');
     expect(announcementRepo.__rows[0].content).not.toBe('STALE CONTENT');
   });
 
@@ -188,9 +182,7 @@ describe('AnnouncementGenerator — season-1 banner', () => {
     // Two rows: the stale one (now archived) and
     // the new current-title one (active).
     expect(announcementRepo.__rows).toHaveLength(2);
-    const stale = announcementRepo.__rows.find(
-      (r: any) => r.id === 'stale-1',
-    );
+    const stale = announcementRepo.__rows.find((r: any) => r.id === 'stale-1');
     const live = announcementRepo.__rows.find(
       (r: any) => r.title === CURRENT_TITLE,
     );
@@ -206,9 +198,30 @@ describe('AnnouncementGenerator — season-1 banner', () => {
     // three times, and assert the invariant.
     const { gen, announcementRepo } = build();
     announcementRepo.__rows.push(
-      { id: 'a', title: 'A', content: '', type: AnnouncementType.FEATURE, isActive: true, priority: 100 },
-      { id: 'b', title: 'B', content: '', type: AnnouncementType.FEATURE, isActive: true, priority: 100 },
-      { id: 'c', title: 'C', content: '', type: AnnouncementType.FEATURE, isActive: true, priority: 100 },
+      {
+        id: 'a',
+        title: 'A',
+        content: '',
+        type: AnnouncementType.FEATURE,
+        isActive: true,
+        priority: 100,
+      },
+      {
+        id: 'b',
+        title: 'B',
+        content: '',
+        type: AnnouncementType.FEATURE,
+        isActive: true,
+        priority: 100,
+      },
+      {
+        id: 'c',
+        title: 'C',
+        content: '',
+        type: AnnouncementType.FEATURE,
+        isActive: true,
+        priority: 100,
+      },
     );
     for (let i = 0; i < 3; i++) {
       await gen.generate(INIT_DATE);
@@ -234,8 +247,6 @@ describe('AnnouncementGenerator — season-1 banner', () => {
       path.join(__dirname, 'announcement.generator.ts'),
       'utf8',
     );
-    expect(source).toMatch(
-      /private\s+static\s+readonly\s+TITLE\s*=/,
-    );
+    expect(source).toMatch(/private\s+static\s+readonly\s+TITLE\s*=/);
   });
 });

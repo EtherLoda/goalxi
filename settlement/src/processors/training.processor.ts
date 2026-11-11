@@ -2,24 +2,26 @@ import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Injectable, Inject } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Job } from 'bullmq';
 import {
   PlayerEntity,
-  StaffEntity,
   TeamEntity,
-  CoachPlayerAssignmentEntity,
+  TrainingRosterLockEntity,
+  TrainingRosterLockEntry,
   TrainingUpdateEntity,
   PlayerTrainingChange,
-  StaffRole,
+  SKILL_CATEGORY_MAP,
   TRAINING_SETTINGS,
   calculateMaxStamina,
   calculateStaminaGain,
-  calculateFitnessCoachBonus,
   calculateDecay,
+  calculateMatchExposure,
   applySpecializedTraining,
   computeWeeklyTrainingPoints,
   CoachAssignmentInput,
+  calculateNewForm,
+  selectPlayersForFormUpdate,
   currentSeasonWeek,
   resolveGameStart,
 } from '@goalxi/database';
@@ -44,12 +46,8 @@ export class TrainingProcessor extends WorkerHost {
     private readonly logger: PinoLoggerService,
     @InjectRepository(PlayerEntity)
     private playerRepo: Repository<PlayerEntity>,
-    @InjectRepository(StaffEntity)
-    private staffRepo: Repository<StaffEntity>,
     @InjectRepository(TeamEntity)
     private teamRepo: Repository<TeamEntity>,
-    @InjectRepository(CoachPlayerAssignmentEntity)
-    private assignmentRepo: Repository<CoachPlayerAssignmentEntity>,
     @InjectRepository(TrainingUpdateEntity)
     private trainingUpdateRepo: Repository<TrainingUpdateEntity>,
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -113,7 +111,11 @@ export class TrainingProcessor extends WorkerHost {
           playersTrained += teamResult.playersTrained;
         }
 
-        return { teamsProcessed: teams.length, playersProcessed, playersTrained };
+        return {
+          teamsProcessed: teams.length,
+          playersProcessed,
+          playersTrained,
+        };
       });
 
       const duration = Date.now() - startTime;
@@ -156,49 +158,40 @@ export class TrainingProcessor extends WorkerHost {
     // whole tick sees one consistent snapshot and the writes can't
     // clobber a column another processor changed in between.
     const playerRepo = manager.getRepository(PlayerEntity);
-    const staffRepo = manager.getRepository(StaffEntity);
-    const assignmentRepo = manager.getRepository(CoachPlayerAssignmentEntity);
 
-    const staffList = await staffRepo.find({
-      where: { teamId: team.id, isActive: true },
-    });
+    // Training reads ONLY the roster snapshot taken two hours earlier.
+    // If the lock is missing (the lock scheduler did not run), skip the
+    // team for this week rather than falling back to the live
+    // assignments — a fallback would let a manager who missed the
+    // deadline still train a changed roster.
+    const lock = await manager
+      .getRepository(TrainingRosterLockEntity)
+      .findOne({ where: { teamId: team.id, season, week } });
+    if (!lock) {
+      this.logger.warn(
+        `[TrainingProcessor] No roster lock for team ${team.id} ` +
+          `S${season}W${week}; skipping skill training, but still updating ` +
+          `stamina/form`,
+      );
+    }
 
-    // Get team's stamina training intensity
-    const staminaIntensity = team.staminaTrainingIntensity ?? 0.1;
+    // Stamina intensity and the fitness-coach bonus are snapshotted at
+    // lock time so changing the slider after the deadline cannot alter
+    // this week's tick either. If the lock scheduler missed the team we
+    // still run the non-skill part of the weekly cycle (stamina + form)
+    // with neutral coach inputs; form must not freeze just because the
+    // roster snapshot is missing.
+    const staminaIntensity =
+      lock?.staminaIntensity ?? team.staminaTrainingIntensity ?? 0.1;
+    const fitnessCoachBonus = lock?.fitnessCoachBonus ?? 1;
 
-    // Calculate fitness coach bonus for stamina recovery
-    const fitnessCoachBonus = calculateFitnessCoachBonus(staffList);
-    // Head-coach level feeds the per-assignment bonus formula. Read
-    // it once per team and pass the bare number to the shared helper
-    // — same shape the API preview uses.
-    const headCoachLevel =
-      staffList.find((s) => s.role === StaffRole.HEAD_COACH)?.level ?? 0;
-
-    // Get all coach-player assignments for this team. `In()` is the
-    // explicit TypeORM form of the array-coalesce shorthand and keeps
-    // the column type checked at compile time (no `as any` cast).
-    const assignments =
-      staffList.length > 0
-        ? await assignmentRepo.find({
-            where: {
-              coachId: In(staffList.map((s) => s.id)),
-            },
-          })
-        : [];
-
-    // A player can be assigned to up to one coach PER CATEGORY
-    // (physical/technical/mental/setPieces/goalkeeper) — see
-    // `staffs.service.ts:assignPlayer` which auto-unassigns on
-    // category conflict. We keep the full list per player so every
-    // assigned coach contributes their weekly bonus in this tick.
-    // (The earlier single-Map implementation silently dropped all
-    // but the first assignment, so a player with a fitness +
-    // technical coach only ever received one coach's training.)
-    const playerAssignments = new Map<number, CoachPlayerAssignmentEntity[]>();
-    for (const assignment of assignments) {
-      const list = playerAssignments.get(assignment.playerId) ?? [];
-      list.push(assignment);
-      playerAssignments.set(assignment.playerId, list);
+    // A player can be assigned to at most one coach, but the list shape
+    // tolerates legacy lock rows with multiple entries.
+    const playerAssignments = new Map<number, TrainingRosterLockEntry[]>();
+    for (const entry of lock?.entries ?? []) {
+      const list = playerAssignments.get(entry.playerId) ?? [];
+      list.push(entry);
+      playerAssignments.set(entry.playerId, list);
     }
 
     // Get all players on the team
@@ -229,6 +222,20 @@ export class TrainingProcessor extends WorkerHost {
     // count on every team, every week.
     let playersSkipped = 0;
     const dirtyPlayers: PlayerEntity[] = [];
+    const dirtyPlayerIds = new Set<number>();
+    const markDirty = (player: PlayerEntity): void => {
+      if (dirtyPlayerIds.has(player.id)) return;
+      dirtyPlayerIds.add(player.id);
+      dirtyPlayers.push(player);
+    };
+
+    // Per-player training outcome, reused by the form pass so form is
+    // driven by this week's actual work rather than a second, divergent
+    // computation.
+    const trainingMeta = new Map<
+      number,
+      { trained: boolean; levelsGained: number }
+    >();
 
     for (const player of players) {
       // Skip youth players
@@ -275,44 +282,38 @@ export class TrainingProcessor extends WorkerHost {
       // helps the body heal), but specialized training would be
       // wasted on a player who can't play next match anyway.
       const trainingAllowed = player.injuryState !== 'severe';
+      const exposure = trainingAllowed
+        ? calculateMatchExposure(player.recentMatchMinutes ?? 0)
+        : 0;
+      let levelsGained = 0;
 
       if (trainingAllowed) {
         for (const assignment of myAssignments) {
-          const assignedCoach = staffList.find(
-            (s) => s.id === assignment.coachId,
-          );
-          if (!assignedCoach) {
-            // The coach was fired or otherwise removed between
-            // assignment and tick. The assignment row is still there
-            // (we don't auto-clean), so silently skip the bonus
-            // rather than throw — the rest of the tick must still
-            // land.
-            continue;
-          }
           coachInputs.push({
-            level: assignedCoach.level,
-            trainedSkill: assignedCoach.trainedSkill,
+            level: assignment.coachLevel,
+            trainedSkill: assignment.trainedSkill,
           });
-          applySpecializedTraining(
+          const result = applySpecializedTraining(
             player.id,
             player.fractionalAge,
             player.currentSkills,
             player.potentialSkills,
             player.isGoalkeeper,
             staminaIntensity,
-            // 1 + (headCoachLevel + assignedCoachLevel) × BONUS_PER_LEVEL.
-            //
-            // Uses the shared `TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL`
-            // constant (was a hardcoded `0.05`). A retune of the constant
-            // has to move this in lockstep with
-            // `computeWeeklyTrainingPoints` eight lines below, or the
-            // applied bonus silently diverges from both the total and
-            // the manager-facing API preview.
-            1 +
-              (headCoachLevel + assignedCoach.level) *
-                TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL,
+            // 1 + assignedCoachLevel × BONUS_PER_LEVEL. Keep this in
+            // lockstep with `computeWeeklyTrainingPoints` below.
+            1 + assignment.coachLevel * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL,
             1, // 1 week
-            assignedCoach.trainedSkill, // Use coach's specific trained skill
+            assignment.trainedSkill,
+            // Never let a coach train outside their category. A
+            // STRENGTH_COACH can only touch pace/strength; a technical
+            // coach only finishing/passing/dribbling/defending, etc.
+            SKILL_CATEGORY_MAP[assignment.trainingCategory] ?? [],
+            exposure,
+          );
+          levelsGained += result.skillsGained.reduce(
+            (sum, gain) => sum + gain.levels,
+            0,
           );
         }
       }
@@ -321,10 +322,15 @@ export class TrainingProcessor extends WorkerHost {
         ? computeWeeklyTrainingPoints(
             player.fractionalAge,
             staminaIntensity,
-            headCoachLevel,
             coachInputs,
+            player.recentMatchMinutes ?? 0,
           )
         : 0;
+
+      trainingMeta.set(player.id, {
+        trained: trainingAllowed && totalWeeklyPoints > 0,
+        levelsGained,
+      });
 
       // === COLLECT DIRTY PLAYERS (batched save below) ===
       // #4: base the dirty check on the actual rounded stamina delta
@@ -340,16 +346,77 @@ export class TrainingProcessor extends WorkerHost {
       const hasTraining = totalWeeklyPoints > 0 || staminaChanged;
 
       if (hasTraining) {
-        dirtyPlayers.push(player);
+        markDirty(player);
         playersTrained++;
 
         this.logger.debug(
           `[TrainingProcessor] Player ${player.name} (${player.id}): ` +
             `stamina ${player.stamina.toFixed(2)} (${netStaminaChange >= 0 ? '+' : ''}${netStaminaChange.toFixed(2)}), ` +
-            `specialized pts: ${totalWeeklyPoints.toFixed(2)} (${myAssignments.length} coach(es))`,
+            `specialized pts: ${totalWeeklyPoints.toFixed(2)} (${myAssignments.length} coach(es), ` +
+            `exposure ${(exposure * 100).toFixed(0)}%)`,
         );
       }
     }
+
+    // === FORM (SELECTED SUBSET ONLY) ===
+    // Deliberately part of the same transaction and the same weekly
+    // tick as stamina/training: form reads post-stamina values and the
+    // training result, so splitting it into the condition worker would
+    // let it race on `recentMatchMinutes` and use stale stamina.
+    //
+    // Only about one third of the squad moves each week. The selector
+    // weights by weeks-since-last-change, so a player who keeps missing
+    // the random draw becomes increasingly likely to be picked.
+    const formCandidates = players.filter((player) => !player.isYouth);
+    const selectedForForm = selectPlayersForFormUpdate(
+      formCandidates,
+      season,
+      week,
+    );
+    let formChangedCount = 0;
+
+    for (const player of selectedForForm) {
+      const meta = trainingMeta.get(player.id) ?? {
+        trained: false,
+        levelsGained: 0,
+      };
+      const oldForm = player.form;
+      const newForm = calculateNewForm({
+        playerId: player.id,
+        currentForm: oldForm,
+        recentMatchMinutes: player.recentMatchMinutes ?? 0,
+        stamina: player.stamina,
+        maxStamina: calculateMaxStamina(player.fractionalAge),
+        trained: meta.trained,
+        levelsGained: meta.levelsGained,
+        injured: player.currentInjuryValue > 0,
+        composure: player.currentSkills?.mental?.composure ?? 10,
+        experience: player.experience ?? 0,
+      });
+
+      if (Math.abs(newForm - oldForm) > 1e-6) {
+        player.form = newForm;
+        player.formLastChangedSeason = season;
+        player.formLastChangedWeek = week;
+        markDirty(player);
+        formChangedCount++;
+      }
+    }
+
+    // The exposure window ends at this tick. Reset for every non-youth
+    // player, including those with no training/stamina/form change, so
+    // unused minutes cannot leak into a later week.
+    for (const player of players) {
+      if (player.isYouth) continue;
+      if ((player.recentMatchMinutes ?? 0) === 0) continue;
+      player.recentMatchMinutes = 0;
+      markDirty(player);
+    }
+
+    this.logger.debug(
+      `[TrainingProcessor] Team ${team.id} S${season}W${week}: ` +
+        `${formChangedCount}/${formCandidates.length} form update(s)`,
+    );
 
     // Build playerUpdates after all players processed
     const playerUpdates: PlayerTrainingChange[] = [];
@@ -363,25 +430,23 @@ export class TrainingProcessor extends WorkerHost {
       const changes: { field: string; oldValue: number; newValue: number }[] =
         [];
 
-      // Check stamina change
-      const oldStaminaFloor = Math.floor(oldSnapshot.stamina);
-      const newStaminaFloor = Math.floor(player.stamina);
-      if (oldStaminaFloor !== newStaminaFloor) {
+      // Check stamina change. The weekly report only surfaces an
+      // integer-band change (4.x -> 3.x or 5.x); decimal drift inside
+      // the same band is not reported.
+      if (isReportableConditionChange(oldSnapshot.stamina, player.stamina)) {
         changes.push({
           field: 'stamina',
-          oldValue: oldStaminaFloor,
-          newValue: newStaminaFloor,
+          oldValue: Math.floor(oldSnapshot.stamina),
+          newValue: Math.floor(player.stamina),
         });
       }
 
-      // Check form change
-      const oldFormFloor = Math.floor(oldSnapshot.form);
-      const newFormFloor = Math.floor(player.form);
-      if (oldFormFloor !== newFormFloor) {
+      // Check form change (same integer-band rule).
+      if (isReportableConditionChange(oldSnapshot.form, player.form)) {
         changes.push({
           field: 'form',
-          oldValue: oldFormFloor,
-          newValue: newFormFloor,
+          oldValue: Math.floor(oldSnapshot.form),
+          newValue: Math.floor(player.form),
         });
       }
 
@@ -505,4 +570,17 @@ export class TrainingProcessor extends WorkerHost {
       `Training settlement job ${job.id} failed: ${err.message}`,
     );
   }
+}
+
+/**
+ * Form and stamina are exposed as integer bands in the weekly report.
+ * A change only becomes visible when the band changes, e.g.
+ * 4.x -> 3.x or 4.x -> 5.x. Decimal drift that stays inside the same
+ * band (4.1 -> 4.9) is intentionally hidden.
+ */
+export function isReportableConditionChange(
+  oldValue: number,
+  newValue: number,
+): boolean {
+  return Math.floor(oldValue) !== Math.floor(newValue);
 }

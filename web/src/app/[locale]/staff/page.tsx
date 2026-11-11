@@ -1,0 +1,546 @@
+"use client";
+
+import { AppIcon } from "@/components/icons/AppIcon";
+import { useAuth } from "@/contexts/AuthContext";
+import { api, type Staff, type StaffCostSummary } from "@/lib/api";
+import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+const ROLE_ORDER = [
+  { value: "fitness_coach", icon: "fitness_center" },
+  { value: "strength_coach", icon: "fitness_center" },
+  { value: "technical_coach", icon: "tactics" },
+  { value: "psychology_coach", icon: "psychology" },
+  { value: "set_piece_coach", icon: "sports_soccer" },
+  { value: "goalkeeper_coach", icon: "sports" },
+  { value: "team_doctor", icon: "medical_services" },
+  { value: "tactical_assistant", icon: "strategy" },
+  { value: "finance_director", icon: "payments" },
+  { value: "psychology_expert", icon: "psychology" },
+] as const;
+
+const NO_EFFECT_ROLES = new Set([
+  "tactical_assistant",
+  "finance_director",
+  "psychology_expert",
+]);
+
+const ROLE_INDEX = new Map<string, number>(
+  ROLE_ORDER.map((role, index) => [role.value, index]),
+);
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function formatMoney(value: number): string {
+  return `$${value.toLocaleString()}`;
+}
+
+export default function StaffPage() {
+  const t = useTranslations("staff");
+  const { team, isLoading: authLoading } = useAuth();
+
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [cost, setCost] = useState<StaffCostSummary | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const [showHireModal, setShowHireModal] = useState(false);
+  const [selectedRole, setSelectedRole] = useState("technical_coach");
+  const [selectedLevel, setSelectedLevel] = useState(1);
+  const [isHiring, setIsHiring] = useState(false);
+
+  const [fireTarget, setFireTarget] = useState<Staff | null>(null);
+  const [isFiring, setIsFiring] = useState(false);
+  const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const [staffList, costSummary] = await Promise.all([
+        api.staff.getAll(),
+        api.staff.getCostSummary(),
+      ]);
+      setStaff(staffList);
+      setCost(costSummary);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : t("loadFailed"));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (!authLoading && team?.id) {
+      void load();
+    } else if (!authLoading) {
+      setIsLoading(false);
+    }
+  }, [authLoading, team?.id, load]);
+
+  useEffect(() => {
+    if (!notification) return;
+    const timer = setTimeout(() => setNotification(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notification]);
+
+  const maxStaff = cost?.maxStaff ?? 5;
+  const orderedStaff = useMemo(
+    () =>
+      [...staff].sort(
+        (a, b) =>
+          (ROLE_INDEX.get(a.role) ?? 99) - (ROLE_INDEX.get(b.role) ?? 99),
+      ),
+    [staff],
+  );
+  const slotCount = Math.max(maxStaff, orderedStaff.length);
+  const hasFreeSlot = staff.length < maxStaff;
+  const activeRoles = useMemo(
+    () => new Set(staff.map((member) => member.role)),
+    [staff],
+  );
+
+  const openHireModal = () => {
+    const firstAvailable = ROLE_ORDER.find(
+      (role) => !activeRoles.has(role.value),
+    );
+    if (!firstAvailable) return;
+    setSelectedRole(firstAvailable.value);
+    setSelectedLevel(1);
+    setShowHireModal(true);
+  };
+
+  const handleHire = async () => {
+    setIsHiring(true);
+    try {
+      await api.staff.hire(selectedRole, selectedLevel);
+      setShowHireModal(false);
+      setNotification({ type: "success", message: t("hireSuccess") });
+      await load();
+    } catch (error) {
+      setNotification({
+        type: "error",
+        message: error instanceof Error ? error.message : t("hireFailed"),
+      });
+    } finally {
+      setIsHiring(false);
+    }
+  };
+
+  const handleFire = async () => {
+    if (!fireTarget) return;
+    setIsFiring(true);
+    try {
+      await api.staff.fire(fireTarget.id);
+      setFireTarget(null);
+      setNotification({ type: "success", message: t("fireSuccess") });
+      await load();
+    } catch (error) {
+      setNotification({
+        type: "error",
+        message: error instanceof Error ? error.message : t("fireFailed"),
+      });
+    } finally {
+      setIsFiring(false);
+    }
+  };
+
+  const toggleAutoRenew = async (member: Staff) => {
+    setBusyStaffId(member.id);
+    try {
+      const updated = await api.staff.setAutoRenew(
+        member.id,
+        !member.autoRenew,
+      );
+      setStaff((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (error) {
+      setNotification({
+        type: "error",
+        message: error instanceof Error ? error.message : t("autoRenewFailed"),
+      });
+    } finally {
+      setBusyStaffId(null);
+    }
+  };
+
+  if (authLoading || (isLoading && !cost)) {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-10">
+        <div className="h-10 w-48 animate-pulse rounded-lg bg-surface-container" />
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-64 animate-pulse rounded-2xl bg-surface-container-low"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
+      {notification && (
+        <div
+          className={`fixed right-6 top-6 z-[60] flex items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-xl ${
+            notification.type === "success"
+              ? "border-positive/30 bg-surface-container-high text-positive"
+              : "border-error/30 bg-surface-container-high text-error"
+          }`}
+        >
+          <AppIcon
+            name={notification.type === "success" ? "check_circle" : "error"}
+            className="text-lg"
+          />
+          <span>{notification.message}</span>
+        </div>
+      )}
+
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 font-label text-[10px] font-black uppercase tracking-[0.24em] text-primary/70">
+            Club operations
+          </p>
+          <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">
+            {t("title")}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
+            {t("subtitle", { max: maxStaff })}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="rounded-full border border-outline-variant/20 bg-surface-container-low px-4 py-2 text-sm text-on-surface-variant">
+            {staff.length} / {maxStaff}
+          </span>
+          <button
+            type="button"
+            onClick={openHireModal}
+            disabled={!hasFreeSlot}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            + {t("hireTitle")}
+          </button>
+        </div>
+      </header>
+
+      {loadError && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="rounded-lg border border-error/30 px-3 py-1.5 font-medium hover:bg-error/10"
+          >
+            {t("retry")}
+          </button>
+        </div>
+      )}
+
+      {!team?.id ? (
+        <div className="rounded-2xl border border-outline-variant/15 bg-surface-container-low p-10 text-center text-on-surface-variant">
+          {t("loadFailed")}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {Array.from({ length: slotCount }).map((_, index) => {
+            const member = orderedStaff[index];
+            if (!member) {
+              return (
+                <button
+                  key={`empty-${index}`}
+                  type="button"
+                  onClick={openHireModal}
+                  disabled={!hasFreeSlot}
+                  className="group flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/30 bg-surface-container-low/50 p-5 text-center transition-colors hover:border-primary/50 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-outline-variant/20 bg-surface-container text-on-surface-variant transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                    <AppIcon name="add" className="text-2xl" />
+                  </span>
+                  <span className="mt-4 text-sm font-semibold text-on-surface">
+                    {t("emptySlot")}
+                  </span>
+                  <span className="mt-1 text-xs text-on-surface-variant">
+                    {hasFreeSlot ? t("emptyHint") : t("full")}
+                  </span>
+                </button>
+              );
+            }
+
+            const role = ROLE_ORDER.find((item) => item.value === member.role);
+            const noEffect = NO_EFFECT_ROLES.has(member.role);
+
+            return (
+              <div
+                key={member.id}
+                className="flex min-h-64 flex-col rounded-2xl border border-outline-variant/15 bg-surface-container-low p-5 shadow-[0_16px_40px_rgba(0,0,0,0.28)]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                    <AppIcon
+                      name={role?.icon ?? "person"}
+                      className="text-xl"
+                    />
+                  </span>
+                  <span
+                    className={`rounded-full bg-surface-container px-2 py-1 font-label text-[10px] font-bold ${coachLevelColorClass(member.level)}`}
+                  >
+                    {coachLevelLabel(member.level)}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 truncate font-headline text-lg font-bold text-on-surface">
+                  {member.name}
+                </h2>
+                <p className="mt-1 text-xs font-medium text-primary">
+                  {t(`roles.${member.role}`)}
+                </p>
+
+                {noEffect && (
+                  <span className="mt-2 w-fit rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-0.5 text-[10px] font-semibold text-signal-amber">
+                    {t("noEffectBadge")}
+                  </span>
+                )}
+
+                <div className="mt-4 space-y-2 border-t border-outline-variant/10 pt-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-on-surface-variant">
+                      {t("weeklySalary")}
+                    </span>
+                    <span className="font-semibold text-on-surface">
+                      {formatMoney(member.salary)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-on-surface-variant">
+                      {t("contractExpiry")}
+                    </span>
+                    <span className="font-medium text-on-surface">
+                      {formatDate(member.contractExpiry)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-auto flex items-center gap-2 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => void toggleAutoRenew(member)}
+                    disabled={busyStaffId === member.id}
+                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                      member.autoRenew
+                        ? "border-positive/30 bg-positive/10 text-positive"
+                        : "border-outline-variant/25 bg-surface-container text-on-surface-variant"
+                    }`}
+                  >
+                    {t("autoRenew")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFireTarget(member)}
+                    className="rounded-lg border border-error/25 px-2 py-1.5 text-[11px] font-medium text-error transition-colors hover:bg-error/10"
+                  >
+                    {t("fire")}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showHireModal && cost && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          onClick={() => setShowHireModal(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-headline text-xl font-bold text-on-surface">
+                  {t("hireTitle")}
+                </h2>
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  {t("subtitle", { max: maxStaff })}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHireModal(false)}
+                className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"
+                aria-label={t("cancel")}
+              >
+                <AppIcon name="close" className="text-lg" />
+              </button>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ROLE_ORDER.map((role) => {
+                const hired = activeRoles.has(role.value);
+                const selected = selectedRole === role.value;
+                return (
+                  <button
+                    key={role.value}
+                    type="button"
+                    disabled={hired}
+                    onClick={() => setSelectedRole(role.value)}
+                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                      hired
+                        ? "cursor-not-allowed border-outline-variant/10 bg-surface-container/40 opacity-45"
+                        : selected
+                          ? "border-primary bg-primary/10"
+                          : "border-outline-variant/15 bg-surface-container-low hover:border-primary/40"
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                        selected
+                          ? "bg-primary text-on-primary"
+                          : "bg-surface-container text-on-surface-variant"
+                      }`}
+                    >
+                      <AppIcon name={role.icon} className="text-base" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-on-surface">
+                        {t(`roles.${role.value}`)}
+                        {NO_EFFECT_ROLES.has(role.value) && (
+                          <span className="rounded-full border border-signal-amber/25 px-1.5 py-0.5 text-[9px] font-bold text-signal-amber">
+                            {t("noEffectBadge")}
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-relaxed text-on-surface-variant">
+                        {t(`roleEffects.${role.value}`)}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                {t("level")}
+              </p>
+              <div className="grid grid-cols-5 gap-2">
+                {[1, 2, 3, 4, 5].map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setSelectedLevel(level)}
+                    className={`rounded-xl border p-2 text-center transition-colors ${
+                      selectedLevel === level
+                        ? "border-primary bg-primary/10"
+                        : "border-outline-variant/15 bg-surface-container-low hover:border-primary/40"
+                    }`}
+                  >
+                    <AppIcon
+                      name="star"
+                      className={`mx-auto text-lg ${coachLevelColorClass(level)}`}
+                    />
+                    <span
+                      className={`mt-1 block text-sm font-bold ${coachLevelColorClass(level)}`}
+                    >
+                      {coachLevelLabel(level)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-2 rounded-xl bg-surface-container-low p-4 text-sm">
+              <div className="flex justify-between">
+                <span className="text-on-surface-variant">
+                  {t("signingFee")}
+                </span>
+                <span className="font-semibold text-on-surface">
+                  {formatMoney(cost.signingFeesByLevel[selectedLevel] ?? 0)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-on-surface-variant">
+                  {t("weeklySalary")}
+                </span>
+                <span className="font-semibold text-on-surface">
+                  {formatMoney(cost.salaryByLevel[selectedLevel] ?? 0)}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowHireModal(false)}
+                disabled={isHiring}
+                className="flex-1 rounded-lg bg-surface-container px-4 py-2.5 text-sm font-medium text-on-surface hover:bg-surface-container-highest"
+              >
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleHire()}
+                disabled={isHiring || activeRoles.has(selectedRole)}
+                className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isHiring ? t("hiring") : t("hire")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {fireTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          onClick={() => setFireTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="font-headline text-xl font-bold text-on-surface">
+              {t("fireTitle")}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
+              {t("fireConfirm", { name: fireTarget.name })}
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setFireTarget(null)}
+                disabled={isFiring}
+                className="flex-1 rounded-lg bg-surface-container px-4 py-2.5 text-sm font-medium text-on-surface hover:bg-surface-container-highest"
+              >
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleFire()}
+                disabled={isFiring}
+                className="flex-1 rounded-lg bg-error px-4 py-2.5 text-sm font-semibold text-on-error hover:bg-error/90 disabled:opacity-50"
+              >
+                {isFiring ? t("firing") : t("fire")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

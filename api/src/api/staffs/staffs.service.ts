@@ -26,6 +26,9 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual, Repository } from 'typeorm';
 import { FinanceService } from '../finance/finance.service';
 
+/** Hard cap on active staff per club. */
+export const MAX_STAFF_PER_TEAM = 5;
+
 export const STAFF_SALARY: Record<StaffLevel, number> = {
   [StaffLevel.LEVEL_1]: 500,
   [StaffLevel.LEVEL_2]: 2000,
@@ -127,41 +130,53 @@ export class StaffsService implements OnModuleInit {
     userId: string,
     trainedSkill?: string,
   ): Promise<StaffEntity> {
+    if (!Object.values(StaffRole).includes(role)) {
+      throw new BadRequestException(`Unknown staff role: ${role}`);
+    }
+
     // Validate trainedSkill if provided
     if (trainedSkill) {
       const category = getTrainingCategoryForRole(role);
-      const validSkills = SKILL_CATEGORY_MAP[category] || [];
+      const validSkills = category ? SKILL_CATEGORY_MAP[category] || [] : [];
       if (!validSkills.includes(trainedSkill)) {
         throw new BadRequestException(
           `Invalid trained skill "${trainedSkill}" for role ${role}. Valid skills: ${validSkills.join(', ')}`,
         );
       }
     }
-    // Check if role already filled
-    const existing = await this.staffRepo.findOne({
-      where: { teamId, role, isActive: true },
+
+    const activeStaff = await this.staffRepo.find({
+      where: { teamId, isActive: true },
     });
-    if (existing) {
+
+    if (activeStaff.length >= MAX_STAFF_PER_TEAM) {
+      throw new BadRequestException(
+        `球队最多只能聘用${MAX_STAFF_PER_TEAM}名职员`,
+      );
+    }
+
+    // Check if role already filled
+    if (activeStaff.some((s) => s.role === role)) {
       throw new BadRequestException(`Team already has an active ${role}`);
     }
 
-    // Check specialized coach limit (max 2, excluding HEAD_COACH, TEAM_DOCTOR, and FITNESS_COACH)
+    // Check specialized coach limit (max 2). FITNESS_COACH is
+    // stamina-only and TEAM_DOCTOR is recovery-only, so neither
+    // occupies a specialized slot.
     const specializedRoles = [
+      StaffRole.STRENGTH_COACH,
       StaffRole.PSYCHOLOGY_COACH,
       StaffRole.TECHNICAL_COACH,
       StaffRole.SET_PIECE_COACH,
       StaffRole.GOALKEEPER_COACH,
     ];
     if (specializedRoles.includes(role)) {
-      const activeSpecializedCoaches = await this.staffRepo.find({
-        where: { teamId, isActive: true },
-      });
-      const currentSpecializedCount = activeSpecializedCoaches.filter((s) =>
+      const currentSpecializedCount = activeStaff.filter((s) =>
         specializedRoles.includes(s.role),
       ).length;
       if (currentSpecializedCount >= 2) {
         throw new BadRequestException(
-          '球队最多只能有2个专项教练（技术/心理/定位球/门将）',
+          '球队最多只能有2个专项教练（力量/技术/心理/定位球/门将）',
         );
       }
     }
@@ -300,9 +315,9 @@ export class StaffsService implements OnModuleInit {
   /** Update a coach's trained skill.
    *
    * Senior coaches validate `trainedSkill` against the role's fixed
-   * category's skill list (e.g. a FITNESS_COACH can pick any of
-   * `['pace', 'strength']`). The historical YOUTH_COACH role is no
-   * longer hireable, so the category-pick branch was removed. */
+   * category's skill list (e.g. a STRENGTH_COACH can pick any of
+   * `['pace', 'strength']`). FITNESS_COACH and TEAM_DOCTOR are not
+   * assignable and therefore accept no trained skill. */
   async updateTrainedSkill(
     staffId: string,
     trainedSkill: string | null,
@@ -311,7 +326,7 @@ export class StaffsService implements OnModuleInit {
 
     if (trainedSkill) {
       const category = getTrainingCategoryForRole(staff.role);
-      const validSkills = SKILL_CATEGORY_MAP[category] || [];
+      const validSkills = category ? SKILL_CATEGORY_MAP[category] || [] : [];
       if (!validSkills.includes(trainedSkill)) {
         throw new BadRequestException(
           `Invalid trained skill "${trainedSkill}" for role ${staff.role}. Valid skills: ${validSkills.join(', ')}`,
@@ -325,9 +340,8 @@ export class StaffsService implements OnModuleInit {
 
   /** Assign a player to a coach.
    *
-   * Every coach role resolves the assignment's `trainingCategory`
-   * from their own `StaffRole` via `getTrainingCategoryForRole` —
-   * the YOUTH_COACH path is gone.
+   * Only specialized coaches are assignable. A player can hold at most
+   * one coach assignment; assigning a new coach replaces the old one.
    */
   async assignPlayer(
     coachId: string,
@@ -345,8 +359,30 @@ export class StaffsService implements OnModuleInit {
       throw new NotFoundException('Player not found');
     }
 
+    if (player.teamId !== coach.teamId) {
+      throw new BadRequestException(
+        'Cannot assign a player from another team',
+      );
+    }
+
+    const assignableRoles = [
+      StaffRole.STRENGTH_COACH,
+      StaffRole.PSYCHOLOGY_COACH,
+      StaffRole.TECHNICAL_COACH,
+      StaffRole.SET_PIECE_COACH,
+      StaffRole.GOALKEEPER_COACH,
+    ];
+    if (!assignableRoles.includes(coach.role)) {
+      throw new BadRequestException(
+        `Coach role ${coach.role} cannot be assigned to players`,
+      );
+    }
+
     // Goalkeeper coaches can only train goalkeepers
-    if (coach.role === 'goalkeeper_coach' && !player.isGoalkeeper) {
+    if (
+      coach.role === StaffRole.GOALKEEPER_COACH &&
+      !player.isGoalkeeper
+    ) {
       throw new BadRequestException(
         'Goalkeeper coaches can only train goalkeepers',
       );
@@ -364,16 +400,8 @@ export class StaffsService implements OnModuleInit {
       );
     }
 
-    // Check if player already assigned to this coach
-    const existingAssignment = await this.assignmentRepo.findOne({
-      where: { coachId, playerId },
-    });
-    if (existingAssignment) {
-      throw new BadRequestException('Player already assigned to this coach');
-    }
-
-    // Resolve the training category for this assignment. Every role
-    // owns a fixed category now (see `getTrainingCategoryForRole`).
+    // Resolve the training category for this assignment. Only
+    // specialized roles reach this point.
     const trainingCategory = getTrainingCategoryForRole(coach.role);
 
     if (!trainingCategory) {
@@ -382,17 +410,8 @@ export class StaffsService implements OnModuleInit {
       );
     }
 
-    // Check training category conflict - player can only have one coach per category
-    // If conflict exists with a different coach, auto-unassign from the old coach first
-    const conflictingAssignment = await this.assignmentRepo.findOne({
-      where: { playerId, trainingCategory },
-    });
-    if (conflictingAssignment) {
-      if (conflictingAssignment.coachId !== coachId) {
-        // Auto-unassign from the old coach in the same category
-        await this.assignmentRepo.remove(conflictingAssignment);
-      }
-    }
+    // One coach per player: drop every existing assignment first.
+    await this.assignmentRepo.delete({ playerId });
 
     const assignment = this.assignmentRepo.create({
       coachId,
@@ -510,12 +529,15 @@ export class StaffsService implements OnModuleInit {
       'Obi',
     ];
     const prefix = {
-      [StaffRole.HEAD_COACH]: 'Coach',
       [StaffRole.FITNESS_COACH]: 'Coach',
+      [StaffRole.STRENGTH_COACH]: 'Coach',
       [StaffRole.PSYCHOLOGY_COACH]: 'Dr.',
       [StaffRole.TECHNICAL_COACH]: 'Coach',
       [StaffRole.SET_PIECE_COACH]: 'Coach',
       [StaffRole.GOALKEEPER_COACH]: 'Coach',
+      [StaffRole.TACTICAL_ASSISTANT]: 'Coach',
+      [StaffRole.FINANCE_DIRECTOR]: 'Director',
+      [StaffRole.PSYCHOLOGY_EXPERT]: 'Dr.',
       [StaffRole.TEAM_DOCTOR]: 'Dr.',
     }[role];
     const first = firstNames[Math.floor(Math.random() * firstNames.length)];

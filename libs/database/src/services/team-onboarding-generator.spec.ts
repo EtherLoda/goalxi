@@ -5,7 +5,6 @@ import {
   DEFAULT_OVR_MIN,
   DEFAULT_OVR_MAX,
   ACTIVE_SPECIALTIES,
-  StaffRole,
 } from '../index';
 import type { LeagueEntity, TeamEntity, Uuid } from '../index';
 import type { EntityManager } from 'typeorm';
@@ -127,7 +126,7 @@ describe('createTeam — contract', () => {
     );
   });
 
-  it('emits 2 staff rows (head coach + fitness coach) for both bot and manager', async () => {
+  it('emits no default staff rows for either bot or manager', async () => {
     for (const isBot of [true, false]) {
       const manager = noopEntityManager();
       await createTeam(manager, {
@@ -140,10 +139,7 @@ describe('createTeam — contract', () => {
       const staff = manager.__created.filter(
         (r: any) => 'role' in r && 'salary' in r,
       );
-      expect(staff.length).toBe(2);
-      const roles = staff.map((s: any) => s.role);
-      expect(roles).toContain(StaffRole.HEAD_COACH);
-      expect(roles).toContain(StaffRole.FITNESS_COACH);
+      expect(staff).toHaveLength(0);
     }
   });
 });

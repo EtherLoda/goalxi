@@ -166,7 +166,10 @@ describe('StadiumConstructionProcessor', () => {
     constructionRepo.find.mockResolvedValueOnce([row]);
 
     const stadium = mockStadiumEntity({ capacity: 10_000 });
-    const financeRepo = { findOne: jest.fn().mockResolvedValue(null), save: jest.fn() };
+    const financeRepo = {
+      findOne: jest.fn().mockResolvedValue(null),
+      save: jest.fn(),
+    };
     dataSource.transaction.mockImplementationOnce(async (cb: any) =>
       cb(makeTxManager(stadium, financeRepo)),
     );

@@ -146,12 +146,8 @@ export class InitService {
       weatherResult,
       announcementResult,
     ] = await Promise.all([
-      this.tacticsPresetGenerator
-        .generate()
-        .then(() => 'tactics presets'),
-      this.scoutSeedGenerator
-        .generate()
-        .then(() => 'scout seeds'),
+      this.tacticsPresetGenerator.generate().then(() => 'tactics presets'),
+      this.scoutSeedGenerator.generate().then(() => 'scout seeds'),
       this.scheduleGenerator
         .generateSeason1Schedule(options.initDate)
         .then(() => 'schedule'),

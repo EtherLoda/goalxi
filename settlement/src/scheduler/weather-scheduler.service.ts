@@ -1,4 +1,9 @@
-import { Injectable, Logger, Inject, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  Inject,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Cron } from '@nestjs/schedule';
 import { GAME_SETTINGS } from '@goalxi/database';

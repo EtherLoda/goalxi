@@ -100,7 +100,7 @@ describe('MatchSchedulerService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-      cronLockPassThrough,
+        cronLockPassThrough,
         MatchSchedulerService,
         {
           provide: LOGGER_SERVICE,

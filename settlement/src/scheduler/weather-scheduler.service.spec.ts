@@ -17,7 +17,7 @@ describe('WeatherSchedulerService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-      cronLockPassThrough,
+        cronLockPassThrough,
         WeatherSchedulerService,
         LOGGER_SERVICE_PROVIDER,
         {

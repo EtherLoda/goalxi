@@ -101,13 +101,16 @@ For every match, form determines a **status bonus** that's applied to the final 
 
 ### How form changes
 
-Form is settled by a background worker at **Thursday 00:00 UTC (`condition-settlement`)**, which drives the current value toward a hidden baseline (plus a small random perturbation). The baseline is built from **minutes played, fan emotion, head-coach level, and current injury status** — that's it. **Form has nothing to do with how well the player actually performed on the pitch, and nothing to do with training** (training only changes skills, not form).
+Form is updated during the **weekly training settlement** (Thursday 00:00 UTC), in the same transaction as stamina and training results. Each week only about **1/3 of the squad** is recalculated; the longer a player has gone without a form change, the higher his chance of being selected. Players not selected keep their exact form for the week.
 
-Practical implications:
-- **Plenty of minutes** (60+ in a single match) → hidden baseline ≈ 3.5, form holds / climbs
-- **No match played** → hidden baseline ≈ 2.5, form slowly drifts down
-- **High fan emotion** → hidden baseline nudges up
-- **Playing through an injury** → hidden baseline -0.5 (clear drag)
+Factors:
+- **Minutes since the last weekly update**: 90+ is best, 45-89 gives a small boost, 1-44 a slight drag, 0 a clear drop
+- **Stamina**: better post-match stamina makes it easier to hold or improve form
+- **Training**: being in the locked training roster and actually training gives a small boost; a skill level-up adds a tiny extra
+- **Injury**: playing through an injury clearly drags form down
+- **Hidden personal baseline, composure/experience-driven consistency, and a small random component**
+
+**Results, fan emotion, opponent strength and league position are not used.** Those would make strong teams stay strong and weak teams stay weak.
 
 ### How form relates to PWI
 
@@ -115,7 +118,8 @@ PWI display also factors in form (high form → PWI displays a bit higher, low f
 
 ### How to read it
 
-- The radar chart / player card shows a "state arrow" (`↑ / → / ↓`)
+- Player cards show a **5-band label**: Hot / Good / Steady / Poor / Cold
+- Exact decimals are not shown; don't judge a player from one week's move — form has genuine random noise
 
 ### When form matters
 

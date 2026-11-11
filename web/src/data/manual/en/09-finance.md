@@ -45,13 +45,13 @@ The team earns and spends money — this chapter covers **where the money comes 
 | Item | Who pays | Notes |
 |---|---|---|
 | **Player wages** | 11+ starters | sum of each player's `currentWage` |
-| **Coach wages** | head + fitness + specialised | **head coach ×2**; 2k-25k/week by level |
+| **Coach wages** | fitness + strength + specialised | 2k-25k/week by level |
 | **Youth team** | all teams | flat 25,000/week |
 | **Stadium maintenance** | teams with a built stadium | capacity × 2/week |
 
 **Player wages** are the biggest fixed cost. Higher skill = higher wage.
 
-**Coach wages**: 5 levels, 2k-25k/week. **Head coach ×2** on top of level (L1 head = 4k, L5 head = 50k).
+**Coach wages**: 5 levels, 2k-25k/week. **A newly created team starts with no coaches** — fitness / strength / specialised coaches all begin charging only after you hire them.
 
 **Youth team** 25k/week **regardless of whether you've signed any youth players** (the background system runs anyway).
 
@@ -135,7 +135,7 @@ Go to "Club" → "Finance":
 ❌ **"100k starting balance is a lot"** — looks big, but **a single S-tier coach signing = -2M**, a single skill-18 player = -500k-1M, a few moves and you're broke
 ❌ **"Prize money is easy"** — **only 8th place earns 1M**. 9th+ = 0. Mid-table teams live on **sponsorship + tickets**, not prizes
 ❌ **"No income on away weeks"** — no tickets, but **wages still pay, youth still deducts, coaches still deduct** — pure-expense week
-❌ **"Coach wages only count what you hired"** — no, **head + fitness + all specialised coaches + all players** are counted
+❌ **"Coach wages only count what you hired"** — no, **fitness + strength + all specialised coaches + all players** are counted
 ❌ **"Youth doesn't deduct if I didn't sign anyone"** — it does, 25k/week, regardless of youth activity
 
 ---

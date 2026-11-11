@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, type Staff, type CoachAssignment, type TrainingPlayer, type StaffCostSummary, type TrainingUpdate } from "@/lib/api";
+import { api, type Staff, type CoachAssignment, type TrainingPlayer, type StaffCostSummary, type TrainingUpdate, type TrainingRosterLock } from "@/lib/api";
 
 interface CoachPlayerWithGK extends CoachAssignment {
   isGoalkeeper: boolean;
@@ -13,10 +13,11 @@ interface CoachPlayerWithGK extends CoachAssignment {
 import PlayerStatsCard from "@/components/player/PlayerStatsCard";
 import { barClassFor } from "@/components/player/skill-display";
 import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
+import { SKILL_LEVELS } from "@/lib/constants";
 
 const STAFF_ROLE_LABELS: Record<string, { label: string; labelEn: string }> = {
-  head_coach: { label: "主教练", labelEn: "Head Coach" },
   fitness_coach: { label: "体能教练", labelEn: "Fitness Coach" },
+  strength_coach: { label: "力量教练", labelEn: "Strength Coach" },
   psychology_coach: { label: "心理教练", labelEn: "Psychology Coach" },
   technical_coach: { label: "技术教练", labelEn: "Technical Coach" },
   set_piece_coach: { label: "定位球教练", labelEn: "Set Piece Coach" },
@@ -25,6 +26,7 @@ const STAFF_ROLE_LABELS: Record<string, { label: string; labelEn: string }> = {
 };
 
 const SPECIALIZED_COACH_TYPES = [
+  { value: "strength_coach", label: "力量教练", labelEn: "Strength Coach" },
   { value: "technical_coach", label: "技术教练", labelEn: "Technical Coach" },
   { value: "psychology_coach", label: "心理教练", labelEn: "Psychology Coach" },
   { value: "set_piece_coach", label: "定位球教练", labelEn: "Set Piece Coach" },
@@ -33,6 +35,10 @@ const SPECIALIZED_COACH_TYPES = [
 
 // Skills available for each coach category
 const COACH_SKILLS: Record<string, { value: string; label: string; labelEn: string }[]> = {
+  strength_coach: [
+    { value: "pace", label: "速度", labelEn: "Pace" },
+    { value: "strength", label: "力量", labelEn: "Strength" },
+  ],
   technical_coach: [
     { value: "finishing", label: "射门", labelEn: "Finishing" },
     { value: "passing", label: "传球", labelEn: "Passing" },
@@ -71,6 +77,16 @@ const formatDate = (dateStr: string) => {
   return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
+const formatLockTime = (dateStr: string, locale: string) => {
+  return new Date(dateStr).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 // Get skill label by key
 const getSkillLabel = (skillKey: string, locale: string): string => {
   for (const [coachType, skills] of Object.entries(COACH_SKILLS)) {
@@ -88,6 +104,7 @@ export default function TrainingPage() {
   const { team } = useAuth();
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [trainingPreview, setTrainingPreview] = useState<TrainingPlayer[]>([]);
+  const [rosterLock, setRosterLock] = useState<TrainingRosterLock | null>(null);
   const [assignments, setAssignments] = useState<Map<string, CoachAssignment[]>>(new Map());
   const [staminaIntensity, setStaminaIntensity] = useState(0.1);
   const [isLoading, setIsLoading] = useState(true);
@@ -175,14 +192,16 @@ export default function TrainingPage() {
       api.training.getLatestUpdate(),
       api.training.getAvailableUpdates(),
       api.game.getCurrent(),
+      api.training.getRosterLock(),
     ])
-      .then(([staff, preview, costs, latest, available, game]) => {
+      .then(([staff, preview, costs, latest, available, game, lock]) => {
         setStaffList(staff);
         setTrainingPreview(preview);
         setCostSummary(costs);
         setLatestUpdate(latest);
         setAvailableUpdates(available);
         setCurrentGame(game);
+        setRosterLock(lock);
 
         // Set default selection to current game week
         setSelectedSeason(game.season);
@@ -392,9 +411,9 @@ export default function TrainingPage() {
     }
   };
 
-  // Specialized coaches exclude fitness coach
+  // Specialized coaches exclude the stamina-only fitness coach
   const specializedCoaches = staffList.filter(s =>
-    ["psychology_coach", "technical_coach", "set_piece_coach", "goalkeeper_coach"].includes(s.role)
+    ["strength_coach", "psychology_coach", "technical_coach", "set_piece_coach", "goalkeeper_coach"].includes(s.role)
   );
   const fitnessCoach = staffList.find(s => s.role === "fitness_coach");
 
@@ -661,6 +680,42 @@ export default function TrainingPage() {
           </p>
         </div>
       </header>
+
+      {/* Roster lock status */}
+      {rosterLock && (
+        <div
+          className={`mb-6 flex items-start gap-3 rounded-xl border p-4 ${
+            rosterLock.locked
+              ? 'border-signal-amber/30 bg-signal-amber/5'
+              : 'border-accent/25 bg-accent/5'
+          }`}
+        >
+          <AppIcon
+            name={rosterLock.locked ? 'lock' : 'schedule'}
+            className={`mt-0.5 text-lg ${
+              rosterLock.locked ? 'text-signal-amber' : 'text-accent'
+            }`}
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-on-surface">
+              {rosterLock.locked
+                ? t('training.rosterLockedTitle')
+                : t('training.rosterUnlockedTitle')}
+            </p>
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              {rosterLock.locked
+                ? t('training.rosterLockedDescription', {
+                    time: rosterLock.lockedAt
+                      ? formatLockTime(rosterLock.lockedAt, locale)
+                      : formatLockTime(rosterLock.lockDeadline, locale),
+                  })
+                : t('training.rosterUnlockedDescription', {
+                    time: formatLockTime(rosterLock.lockDeadline, locale),
+                  })}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Stamina Training Intensity */}
       <div className="bg-surface-container-low rounded-xl border border-outline-variant/15 p-5 shadow-[0_12px_32px_rgba(0,0,0,0.4)] mb-6">
@@ -1003,113 +1058,44 @@ export default function TrainingPage() {
                         {update.playerName}
                       </Link>
                     </div>
-                    {/* Changes */}
-                    <div className="flex-1 flex flex-wrap gap-2">
-                      {update.changes.map((change, idx) => {
-                        const fieldKey = change.field.startsWith('skill:')
-                          ? change.field.replace('skill:', '')
-                          : change.field === 'stamina'
-                            ? 'stamina'
-                            : change.field === 'form'
-                              ? 'form'
-                              : change.field;
-                        const isUp = change.newValue > change.oldValue;
-                        const colors: Record<string, string> = {
-                          stamina: 'bg-positive/20 text-positive-bright border-positive/30',
-                          form: 'bg-signal-amber/20 text-signal-gold border-signal-amber/30',
-                        };
-                        const colorClass = colors[fieldKey] || 'bg-accent/20 text-accent border-accent/30';
-                        const icon = isUp ? '↑' : '↓';
-
-                        // Stamina levels (1-5)
-                        const staminaLevels: Record<number, { zh: string; en: string }> = {
-                          1: { zh: '空槽', en: 'Empty' },
-                          2: { zh: '气喘', en: 'Winded' },
-                          3: { zh: '平稳', en: 'Steady' },
-                          4: { zh: '充沛', en: 'Vibrant' },
-                          5: { zh: '无限', en: 'Bottomless' },
-                        };
-
-                        // Form levels (1-5)
-                        const formLevels: Record<number, { zh: string; en: string }> = {
-                          1: { zh: '失魂', en: 'Lost' },
-                          2: { zh: '冰冷', en: 'Cold' },
-                          3: { zh: '稳定', en: 'Stable' },
-                          4: { zh: '火热', en: 'Hot' },
-                          5: { zh: '巅峰', en: 'Peak' },
-                        };
-
-                        // Skill level names (1-20)
-                        const skillLevels: Record<number, { zh: string; en: string }> = {
-                          1: { zh: '差劲', en: 'Terrible' },
-                          2: { zh: '欠缺', en: 'Deficient' },
-                          3: { zh: '入门', en: 'Novice' },
-                          4: { zh: '平庸', en: 'Mediocre' },
-                          5: { zh: '熟练', en: 'Proficient' },
-                          6: { zh: '粗通', en: 'Basic' },
-                          7: { zh: '扎实', en: 'Solid' },
-                          8: { zh: '优秀', en: 'Excellent' },
-                          9: { zh: '杰出', en: 'Outstanding' },
-                          10: { zh: '精湛', en: 'Skilled' },
-                          11: { zh: '超群', en: 'Superlative' },
-                          12: { zh: '职业级', en: 'Professional' },
-                          13: { zh: '卓越', en: 'Exceptional' },
-                          14: { zh: '精英级', en: 'Elite' },
-                          15: { zh: '统治级', en: 'Dominant' },
-                          16: { zh: '大师级', en: 'Master' },
-                          17: { zh: '宗师', en: 'Grand Master' },
-                          18: { zh: '王牌', en: 'Ace' },
-                          19: { zh: '传奇级', en: 'Legendary' },
-                          20: { zh: '超凡入圣', en: 'Transcendent' },
-                        };
-
-                        // Field labels
-                        const fieldLabels: Record<string, { zh: string; en: string }> = {
-                          stamina: { zh: '体能', en: 'Stamina' },
-                          form: { zh: '状态', en: 'Form' },
-                          pace: { zh: '速度', en: 'Pace' },
-                          strength: { zh: '力量', en: 'Strength' },
-                          finishing: { zh: '射门', en: 'Finishing' },
-                          passing: { zh: '传球', en: 'Passing' },
-                          dribbling: { zh: '盘带', en: 'Dribbling' },
-                          defending: { zh: '防守', en: 'Defending' },
-                          positioning: { zh: '跑位', en: 'Positioning' },
-                          composure: { zh: '冷静', en: 'Composure' },
-                          freeKicks: { zh: '任意球', en: 'Free Kicks' },
-                          penalties: { zh: '点球', en: 'Penalties' },
-                          reflexes: { zh: '反应', en: 'Reflexes' },
-                          handling: { zh: '扑救', en: 'Handling' },
-                          aerial: { zh: '空中', en: 'Aerial' },
-                        };
-
-                        const isStamina = fieldKey === 'stamina';
-                        const isForm = fieldKey === 'form';
-                        const isSkill = !isStamina && !isForm;
-
-                        const fieldLabel = fieldLabels[fieldKey] || { zh: fieldKey, en: fieldKey };
-                        const oldLabel = isSkill
-                          ? skillLevels[change.oldValue]?.[locale === 'zh' ? 'zh' : 'en'] || change.oldValue
-                          : isStamina
-                            ? staminaLevels[change.oldValue]?.[locale === 'zh' ? 'zh' : 'en'] || change.oldValue
-                            : formLevels[change.oldValue]?.[locale === 'zh' ? 'zh' : 'en'] || change.oldValue;
-                        const newLabel = isSkill
-                          ? skillLevels[change.newValue]?.[locale === 'zh' ? 'zh' : 'en'] || change.newValue
-                          : isStamina
-                            ? staminaLevels[change.newValue]?.[locale === 'zh' ? 'zh' : 'en'] || change.newValue
-                            : formLevels[change.newValue]?.[locale === 'zh' ? 'zh' : 'en'] || change.newValue;
-
-                        return (
-                          <span
-                            key={idx}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border ${colorClass}`}
-                          >
-                            <span className="opacity-70">{locale === 'zh' ? fieldLabel.zh : fieldLabel.en}</span>
-                            <span>{oldLabel}</span>
-                            <span className={isUp ? 'text-positive-soft' : 'text-red-400'}>{icon}</span>
-                            <span>{newLabel}</span>
-                          </span>
-                        );
-                      })}
+                    {/* Changes grouped into form / stamina / skills */}
+                    <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {[
+                        {
+                          key: "form",
+                          label: t("training.formFull"),
+                          changes: update.changes.filter((change) => change.field === "form"),
+                        },
+                        {
+                          key: "stamina",
+                          label: t("training.staminaFull"),
+                          changes: update.changes.filter((change) => change.field === "stamina"),
+                        },
+                        {
+                          key: "skills",
+                          label: t("training.skillsFull"),
+                          changes: update.changes.filter((change) => change.field.startsWith("skill:")),
+                        },
+                      ].map((group) => (
+                        <div key={group.key} className="rounded-lg border border-edge/20 bg-ink-800/40 p-3">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted mb-2">
+                            {group.label}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {group.changes.length === 0 ? (
+                              <span className="text-xs text-muted/50">—</span>
+                            ) : (
+                              group.changes.map((change, idx) => (
+                                <WeeklyChangeChip
+                                  key={`${change.field}-${idx}`}
+                                  change={change}
+                                  locale={locale}
+                                />
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}
@@ -1216,6 +1202,17 @@ export default function TrainingPage() {
                       {/* Expanded Skills */}
                       {isExpanded && player.skillBreakdown && player.skillBreakdown.length > 0 && (
                         <div className="mt-2 p-3 bg-ink-900 rounded-xl border border-edge/20">
+                          <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-ink-800/70 px-2.5 py-2">
+                            <span className="text-[10px] font-bold text-on-surface-variant">
+                              {t('training.trainingExposure', {
+                                percent: Math.round((player.exposure ?? 0) * 100),
+                                minutes: player.recentMatchMinutes ?? 0,
+                              })}
+                            </span>
+                            <span className="text-[10px] font-bold text-accent">
+                              +{player.weeklyPoints.toFixed(1)} pts
+                            </span>
+                          </div>
                           {/* Skills Grid - 4 columns */}
                           <div className="grid grid-cols-2 gap-4">
                             {['physical', 'technical', 'mental', 'setPieces'].map(cat => {
@@ -1549,5 +1546,70 @@ export default function TrainingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+const WEEKLY_FIELD_LABELS: Record<string, { zh: string; en: string }> = {
+  stamina: { zh: "体能", en: "Stamina" },
+  form: { zh: "状态", en: "Form" },
+  pace: { zh: "速度", en: "Pace" },
+  strength: { zh: "力量", en: "Strength" },
+  finishing: { zh: "射门", en: "Finishing" },
+  passing: { zh: "传球", en: "Passing" },
+  dribbling: { zh: "盘带", en: "Dribbling" },
+  defending: { zh: "防守", en: "Defending" },
+  positioning: { zh: "跑位", en: "Positioning" },
+  composure: { zh: "冷静", en: "Composure" },
+  freeKicks: { zh: "任意球", en: "Free Kicks" },
+  penalties: { zh: "点球", en: "Penalties" },
+  reflexes: { zh: "反应", en: "Reflexes" },
+  handling: { zh: "扑救", en: "Handling" },
+  aerial: { zh: "空中", en: "Aerial" },
+};
+
+function WeeklyChangeChip({
+  change,
+  locale,
+}: {
+  change: { field: string; oldValue: number; newValue: number };
+  locale: string;
+}) {
+  const fieldKey = change.field.startsWith("skill:")
+    ? change.field.replace("skill:", "")
+    : change.field;
+  const isForm = fieldKey === "form";
+  const isStamina = fieldKey === "stamina";
+  const isSkill = !isForm && !isStamina;
+  const isUp = change.newValue > change.oldValue;
+  const language = locale === "zh" ? "zh" : "en";
+
+  const colorClass = isForm
+    ? "bg-signal-amber/20 text-signal-gold border-signal-amber/30"
+    : isStamina
+      ? "bg-positive/20 text-positive-bright border-positive/30"
+      : "bg-accent/20 text-accent border-accent/30";
+
+  const fieldLabel = WEEKLY_FIELD_LABELS[fieldKey] ?? {
+    zh: fieldKey,
+    en: fieldKey,
+  };
+  const oldLabel = isSkill
+    ? SKILL_LEVELS[change.oldValue]?.[language] ?? change.oldValue
+    : change.oldValue;
+  const newLabel = isSkill
+    ? SKILL_LEVELS[change.newValue]?.[language] ?? change.newValue
+    : change.newValue;
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border ${colorClass}`}
+    >
+      <span className="opacity-70">{fieldLabel[language]}</span>
+      <span>{oldLabel}</span>
+      <span className={isUp ? "text-positive-soft" : "text-red-400"}>
+        {isUp ? "↑" : "↓"}
+      </span>
+      <span>{newLabel}</span>
+    </span>
   );
 }

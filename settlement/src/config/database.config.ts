@@ -44,6 +44,7 @@ import {
   ForumThreadEntity,
   ForumPostEntity,
   ForumReactionEntity,
+  TrainingRosterLockEntity,
 } from '@goalxi/database';
 
 @Injectable()
@@ -66,6 +67,7 @@ export class DatabaseConfigService implements TypeOrmOptionsFactory {
       database: this.configService.getOrThrow('DATABASE_NAME', { infer: true }),
       entities: [
         AnnouncementEntity,
+        TrainingRosterLockEntity,
         CupEntity,
         // Cup*Entity trio: registered here so every submodule
         // that does `TypeOrmModule.forFeature([CupRoundEntity])`

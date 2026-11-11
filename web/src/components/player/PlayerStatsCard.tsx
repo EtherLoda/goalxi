@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { CATEGORY_BARS, CATEGORY_COLORS, SKILL_CATEGORIES, SKILL_MAX, formatSkillLabel, getCategoryName } from "./skill-display";
 import { ExperienceTierLabel } from "../ExperienceTierLabel";
+import { formTier } from "@/lib/condition-tone";
 
 interface SkillBarProps {
   label: string;
@@ -106,11 +107,12 @@ export default function PlayerStatsCard({
 
   const formOrCondition = player.form ?? player.condition ?? 0;
   const formColor =
-    formOrCondition >= 4
+    formOrCondition >= 4.2
       ? "text-accent"
-      : formOrCondition >= 2
+      : formOrCondition >= 2.6
         ? "text-signal-lime"
         : "text-red-400";
+  const formLabel = t(`formTier.${formTier(formOrCondition)}`);
 
   // Build skills data from skillBreakdown or currentSkills
   let skillsData: SkillData[] = [];
@@ -177,7 +179,7 @@ export default function PlayerStatsCard({
             <span className="text-[7px] text-muted">STA</span>
           </div>
           <div className="flex flex-col items-center">
-            <span className={`text-sm font-black ${formColor}`}>{Math.floor(formOrCondition)}</span>
+            <span className={`text-[10px] font-black leading-none ${formColor}`}>{formLabel}</span>
             <span className="text-[7px] text-muted">{locale === "zh" ? "状态" : "FRM"}</span>
           </div>
           <div className="flex flex-col items-center">
@@ -232,7 +234,7 @@ export default function PlayerStatsCard({
           </span>
         </div>
         <div className="bg-ink-700 rounded-xl p-2 flex flex-col items-center justify-center border border-edge/10">
-          <div className={`text-lg font-black ${formColor}`}>{Math.floor(formOrCondition)}</div>
+          <div className={`text-[11px] font-black leading-none ${formColor}`}>{formLabel}</div>
           <span className="text-[8px] font-bold uppercase tracking-widest text-muted">
             {locale === "zh" ? "状态" : "FRM"}
           </span>

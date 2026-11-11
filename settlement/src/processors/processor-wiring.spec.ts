@@ -41,13 +41,15 @@ describe('settlement processor registration (wiring tripwire)', () => {
     expect(processorClasses.length).toBeGreaterThan(0);
 
     const moduleSources = moduleFiles.map((f) =>
-    stripComments(readFileSync(f, 'utf8')),
-  );
+      stripComments(readFileSync(f, 'utf8')),
+    );
 
     const unregistered = processorClasses.filter(
       ({ className }) =>
-        !moduleSources.some(
-          (src) => new RegExp(`providers:\\s*\\[[^\\]]*\\b${className}\\b`, 's').test(src),
+        !moduleSources.some((src) =>
+          new RegExp(`providers:\\s*\\[[^\\]]*\\b${className}\\b`, 's').test(
+            src,
+          ),
         ),
     );
 
@@ -111,7 +113,9 @@ describe('settlement cron timezone (wiring tripwire)', () => {
       let m: RegExpExecArray | null;
       while ((m = re.exec(src)) !== null) {
         const rest = src.slice(m.index + m[0].length - 1);
-        if (!/^\s*,\s*\{[^}]*timeZone:\s*GAME_SETTINGS\.CRON_TIME_ZONE/.test(rest)) {
+        if (
+          !/^\s*,\s*\{[^}]*timeZone:\s*GAME_SETTINGS\.CRON_TIME_ZONE/.test(rest)
+        ) {
           offenders.push(`${file}: ${m[0].replace(/\s+/g, ' ')}`);
         }
       }
@@ -122,7 +126,9 @@ describe('settlement cron timezone (wiring tripwire)', () => {
 
   it('found at least one @Cron to scan', () => {
     const total = schedulerFiles.reduce(
-      (n, f) => (n + (stripComments(readFileSync(f, 'utf8')).match(/@Cron\(/g) ?? []).length),
+      (n, f) =>
+        n +
+        (stripComments(readFileSync(f, 'utf8')).match(/@Cron\(/g) ?? []).length,
       0,
     );
     expect(total).toBeGreaterThan(5);

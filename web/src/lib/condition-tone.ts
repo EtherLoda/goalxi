@@ -28,3 +28,19 @@ export function conditionTier(value: number): ConditionTier {
   return 'low';
 }
 
+export type FormTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
+
+/**
+ * Form is intentionally disclosed as one of five bands, never as the
+ * underlying 0–5.99 number. The exact value is a hidden engine state —
+ * exposing it would let a manager read the weekly noise and optimise
+ * around the RNG instead of judging the squad.
+ */
+export function formTier(value: number): FormTier {
+  if (value >= 4.6) return 'excellent';
+  if (value >= 3.9) return 'good';
+  if (value >= 3.1) return 'steady';
+  if (value >= 2.4) return 'poor';
+  return 'bad';
+}
+

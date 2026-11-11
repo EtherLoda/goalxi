@@ -114,7 +114,7 @@ describe('LeagueAwardService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-      cronLockPassThrough,
+        cronLockPassThrough,
         LeagueAwardService,
         LOGGER_SERVICE_PROVIDER,
         {

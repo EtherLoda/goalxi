@@ -2200,6 +2200,15 @@ export const api = {
     getCostSummary: async (): Promise<StaffCostSummary> => {
       return request<StaffCostSummary>("/staffs/cost-summary");
     },
+    setAutoRenew: async (
+      staffId: string,
+      autoRenew: boolean,
+    ): Promise<Staff> => {
+      return request<Staff>(`/staffs/${staffId}/auto-renew`, {
+        method: "POST",
+        body: JSON.stringify({ autoRenew }),
+      });
+    },
     /**
      * Get the active team doctor for any team. Used by the Medical Room
      * to show the recovery bonus (1 + level × 0.1).
@@ -2242,6 +2251,9 @@ export const api = {
   training: {
     getWeeklyPoints: async (): Promise<TrainingPlayer[]> => {
       return request<TrainingPlayer[]>("/training/weekly-points");
+    },
+    getRosterLock: async (): Promise<TrainingRosterLock> => {
+      return request<TrainingRosterLock>("/training/roster-lock");
     },
     getLatestUpdate: async (): Promise<TrainingUpdate | null> => {
       return request<TrainingUpdate | null>("/training/latest-update");
@@ -2910,6 +2922,7 @@ interface Staff {
 
 interface StaffCostSummary {
   staffCount: number;
+  maxStaff: number;
   weeklySalary: number;
   signingFeesByLevel: Record<number, number>;
   salaryByLevel: Record<number, number>;
@@ -2945,6 +2958,18 @@ interface TrainingPlayer {
   weeklyPoints: number;
   skillBreakdown: TrainingSkill[];
   isGoalkeeper: boolean;
+  recentMatchMinutes: number;
+  exposure: number;
+  isLocked: boolean;
+}
+
+interface TrainingRosterLock {
+  locked: boolean;
+  season: number;
+  week: number;
+  lockedAt?: string;
+  lockDeadline: string;
+  playerIds: number[];
 }
 
 interface TrainingUpdateChange {
@@ -3022,6 +3047,7 @@ export type {
   Staff,
   StaffCostSummary,
   TrainingPlayer,
+  TrainingRosterLock,
   CoachAssignment,
   TrainingUpdate,
   SearchTeamResult,

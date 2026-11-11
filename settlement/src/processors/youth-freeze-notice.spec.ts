@@ -48,11 +48,9 @@ import { join } from 'path';
  */
 const REPO = join(__dirname, '..', '..', '..');
 
-const read = (...parts: string[]) =>
-  readFileSync(join(REPO, ...parts), 'utf8');
+const read = (...parts: string[]) => readFileSync(join(REPO, ...parts), 'utf8');
 
-const exists = (...parts: string[]) =>
-  existsSync(join(REPO, ...parts));
+const exists = (...parts: string[]) => existsSync(join(REPO, ...parts));
 
 describe('youth subsystem freeze', () => {
   const CLAUDE_MD = read('CLAUDE.md');
@@ -88,7 +86,9 @@ describe('youth subsystem freeze', () => {
 
       // The two facts a reader needs to avoid a wild-goose chase.
       expect(section).toMatch(/scout/i);
-      expect(section).toMatch(/isYouth\s*=\s*false|is_youth|not been developed|no longer/i);
+      expect(section).toMatch(
+        /isYouth\s*=\s*false|is_youth|not been developed|no longer/i,
+      );
     });
 
     it('still allows minimal bug fixes where code does run', () => {
@@ -122,9 +122,9 @@ describe('youth subsystem freeze', () => {
           'youth-progression.processor.ts',
         ),
       ).toBe(false);
-      expect(
-        exists('settlement', 'src', 'youth-progression.module.ts'),
-      ).toBe(false);
+      expect(exists('settlement', 'src', 'youth-progression.module.ts')).toBe(
+        false,
+      );
     });
 
     it('does not register the queues that had no producers', () => {
@@ -139,7 +139,13 @@ describe('youth subsystem freeze', () => {
     });
 
     it('has no promote / release endpoints', () => {
-      const controller = read('api', 'src', 'api', 'player', 'player.controller.ts');
+      const controller = read(
+        'api',
+        'src',
+        'api',
+        'player',
+        'player.controller.ts',
+      );
       expect(controller).not.toContain(':id/promote');
       expect(controller).not.toContain(':id/release');
 
@@ -161,7 +167,15 @@ describe('youth subsystem freeze', () => {
         'matches/[id]',
       ]) {
         expect(
-          exists('web', 'src', 'app', '[locale]', 'youth', ...route.split('/'), 'page.tsx'),
+          exists(
+            'web',
+            'src',
+            'app',
+            '[locale]',
+            'youth',
+            ...route.split('/'),
+            'page.tsx',
+          ),
         ).toBe(false);
       }
 
@@ -177,7 +191,14 @@ describe('youth subsystem freeze', () => {
     it('the live scout discovery page is untouched', () => {
       // The removal above must not have taken the scout inbox with it —
       // scout discovery is the ONLY way a new player enters the world.
-      const scouts = read('web', 'src', 'app', '[locale]', 'scouts', 'page.tsx');
+      const scouts = read(
+        'web',
+        'src',
+        'app',
+        '[locale]',
+        'scouts',
+        'page.tsx',
+      );
       expect(scouts).toContain('ScoutCard');
       expect(scouts).not.toContain('youth/squad');
     });
@@ -198,12 +219,12 @@ describe('youth subsystem freeze', () => {
     // The whole point of only removing the runtime surface: restoring
     // the feature must not require a data migration.
     it('keeps the youth entities', () => {
-      expect(exists('libs', 'database', 'src', 'entities', 'youth-league.entity.ts')).toBe(
-        true,
-      );
-      expect(exists('libs', 'database', 'src', 'entities', 'youth-team.entity.ts')).toBe(
-        true,
-      );
+      expect(
+        exists('libs', 'database', 'src', 'entities', 'youth-league.entity.ts'),
+      ).toBe(true);
+      expect(
+        exists('libs', 'database', 'src', 'entities', 'youth-team.entity.ts'),
+      ).toBe(true);
     });
 
     it('keeps the player youth columns', () => {

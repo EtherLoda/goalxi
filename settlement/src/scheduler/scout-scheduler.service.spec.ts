@@ -55,7 +55,7 @@ describe('ScoutSchedulerService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-      cronLockPassThrough,
+        cronLockPassThrough,
         ScoutSchedulerService,
         { provide: LOGGER_SERVICE, useValue: mockLogger },
         { provide: getRepositoryToken(TeamEntity), useValue: mockTeamRepo },

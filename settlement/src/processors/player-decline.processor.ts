@@ -77,10 +77,7 @@ export class PlayerDeclineProcessor extends WorkerHost {
     // filter is the only thing standing between a youth and a
     // 0.011*a² decline.
     const seniorPlayers = players.filter(
-      (p) =>
-        p.team &&
-        p.team.isBot === false &&
-        p.isYouth === false,
+      (p) => p.team && p.team.isBot === false && p.isYouth === false,
     );
     this.logger.info(
       `[PlayerDeclineProcessor] Scanned ${players.length} player(s); ` +

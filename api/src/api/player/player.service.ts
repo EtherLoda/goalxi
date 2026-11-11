@@ -5,6 +5,7 @@ import {
   calculatePotentialAbility,
   formatPWI,
   getYouthSkillKeys,
+  MAX_SENIOR_SQUAD_SIZE,
   PlayerEntity,
   PlayerSkills,
   PROMOTION_REVEAL_THRESHOLD,
@@ -81,6 +82,10 @@ export class PlayerService {
   }
 
   async create(reqDto: CreatePlayerReqDto): Promise<PlayerResDto> {
+    if (reqDto.teamId) {
+      await this.assertSquadCapacity(reqDto.teamId);
+    }
+
     const [currentSkills, potentialSkills] = this.generateRandomSkills(
       reqDto.isGoalkeeper || false,
     );
@@ -108,7 +113,12 @@ export class PlayerService {
     if (reqDto.name) player.name = reqDto.name;
     if (reqDto.nationality !== undefined)
       player.nationality = reqDto.nationality;
-    if (reqDto.teamId !== undefined) player.teamId = reqDto.teamId;
+    if (reqDto.teamId !== undefined && reqDto.teamId !== player.teamId) {
+      if (reqDto.teamId) {
+        await this.assertSquadCapacity(reqDto.teamId);
+      }
+      player.teamId = reqDto.teamId;
+    }
     if (reqDto.createdDay !== undefined) player.createdDay = reqDto.createdDay;
     if (reqDto.isGoalkeeper !== undefined)
       player.isGoalkeeper = reqDto.isGoalkeeper;
@@ -132,6 +142,10 @@ export class PlayerService {
     teamId?: string,
     nationality?: string,
   ): Promise<PlayerResDto[]> {
+    if (teamId) {
+      await this.assertSquadCapacity(teamId, count);
+    }
+
     const players: PlayerResDto[] = [];
 
     for (let i = 0; i < count; i++) {
@@ -163,6 +177,21 @@ export class PlayerService {
     }
 
     return players;
+  }
+
+  /** Reject any roster-ingress path that would exceed the senior cap. */
+  private async assertSquadCapacity(
+    teamId: string,
+    incoming: number = 1,
+  ): Promise<void> {
+    const current = await PlayerEntity.count({
+      where: { teamId, isYouth: false },
+    });
+    if (current + incoming > MAX_SENIOR_SQUAD_SIZE) {
+      throw new BadRequestException(
+        `Squad is full (max ${MAX_SENIOR_SQUAD_SIZE} senior players)`,
+      );
+    }
   }
 
   private generateRandomSkills(

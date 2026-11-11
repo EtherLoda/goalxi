@@ -31,9 +31,7 @@ describe('InitService — wipe-list tripwires', () => {
   // Strip // line comments and /* … */ block comments so
   // the regex only sees code. Same trick as the
   // tactics-preset tripwire spec.
-  const code = source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
   // Pull the `tables` array literal out of the source. We
   // grab everything from the first `const tables = [` to
@@ -46,9 +44,9 @@ describe('InitService — wipe-list tripwires', () => {
   }
   const tableNames = Array.from(
     new Set(
-      Array.from(
-        arrayMatch[1].matchAll(/'([^']+)'|"([^"]+)"/g),
-      ).flatMap((m) => [m[1], m[2]].filter(Boolean) as string[]),
+      Array.from(arrayMatch[1].matchAll(/'([^']+)'|"([^"]+)"/g)).flatMap((m) =>
+        [m[1], m[2]].filter(Boolean),
+      ),
     ),
   );
 
@@ -59,12 +57,14 @@ describe('InitService — wipe-list tripwires', () => {
     // four tables are the cup family and ALL must be in
     // the wipe list, or the cup scheduler runs against
     // ghost rows on the next init.
-    expect(tableNames).toEqual(expect.arrayContaining([
-      'cup',
-      'cup_round',
-      'cup_entry',
-      'cup_bracket_slot',
-    ]));
+    expect(tableNames).toEqual(
+      expect.arrayContaining([
+        'cup',
+        'cup_round',
+        'cup_entry',
+        'cup_bracket_slot',
+      ]),
+    );
   });
 
   it('does not wipe the RFC 0002 event dictionary tables', () => {
@@ -130,10 +130,7 @@ describe('InitService — no system / bot user', () => {
   const path = require('path');
 
   function read(rel: string): string {
-    return fs.readFileSync(
-      path.join(__dirname, '..', '..', rel),
-      'utf8',
-    );
+    return fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
   }
 
   it('InitService does not import or instantiate UserGenerator', () => {
@@ -164,9 +161,7 @@ describe('InitService — no system / bot user', () => {
     // runs when the settlement process boots against a
     // missing `system_config.init_date`. Pin the absence
     // of the user generator on that side too.
-    const moduleSource = read(
-      'src/bootstrap/bootstrap.module.ts',
-    );
+    const moduleSource = read('src/bootstrap/bootstrap.module.ts');
     expect(moduleSource).not.toMatch(/UserGenerator/);
   });
 
@@ -250,9 +245,7 @@ describe('InitService — parallel pass (5-9)', () => {
   // Strip comments so a docstring mention of
   // `Promise.all` (the "what" prose) doesn't trip the
   // test on its own commentary.
-  const code = source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
   it('runs presets / scout seeds / schedule / weather / announcements in parallel via Promise.all', () => {
     // The 5 generator calls must all sit inside one

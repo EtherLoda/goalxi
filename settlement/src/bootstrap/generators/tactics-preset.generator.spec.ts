@@ -156,9 +156,7 @@ describe('TacticsPresetGenerator', () => {
     );
     // Strip // line comments and /* … */ block comments so
     // the regex only sees code.
-    const code = raw
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\/\/.*$/gm, '');
+    const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
     it('does not use the lenient Number() + isFinite + ?? 0 pattern', () => {
       // Number(...) on a stringified id, isFinite as the gate,

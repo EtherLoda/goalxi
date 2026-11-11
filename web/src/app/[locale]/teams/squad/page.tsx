@@ -16,7 +16,7 @@ import {
 } from '@/components/squad/squad-sort';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore } from '@/stores/gameStore';
-import { conditionToneClass } from '@/lib/condition-tone';
+import { conditionToneClass, formTier } from '@/lib/condition-tone';
 import { api, type Player, type PlayerEvent, type Team } from '@/lib/api';
 
 /** One "label + value" cell in the page header strip. */
@@ -197,8 +197,8 @@ function SquadPageContent() {
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat
             label={t('squad.avgForm')}
-            value={averageCondition.form.toFixed(1)}
-            tone={conditionToneClass(averageCondition.form, 4, 2)}
+            value={t(`squad.formTier.${formTier(averageCondition.form)}`)}
+            tone={conditionToneClass(averageCondition.form, 4.2, 2.6)}
           />
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat

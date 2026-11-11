@@ -5,6 +5,7 @@ import { PlayerEntity } from './player.entity';
 
 @Entity('coach_player_assignment')
 @Unique(['coachId', 'playerId'])
+@Unique('UQ_coach_player_assignment_player', ['playerId'])
 export class CoachPlayerAssignmentEntity extends AbstractEntity {
     @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_coach_player_assignment_id' })
     id!: string;
@@ -33,23 +34,28 @@ export class CoachPlayerAssignmentEntity extends AbstractEntity {
 /**
  * Get the training category for a coach role.
  *
- * Every senior coach role owns a fixed category. The `trainedSkill`
- * field on `StaffEntity` narrows the choice *within* that category
- * (e.g. a `TECHNICAL_COACH` picks one of finishing/passing/dribbling/
+ * Only roles that can be assigned to a player return a category.
+ * `FITNESS_COACH` is stamina-only and `TEAM_DOCTOR` is recovery-only,
+ * so neither is assignable. The `trainedSkill` field on
+ * `StaffEntity` narrows the choice *within* the category (e.g. a
+ * `TECHNICAL_COACH` picks one of finishing/passing/dribbling/
  * defending). Callers that need the runtime skill should look at
  * `staff.trainedSkill` directly, not this helper.
  */
 export function getTrainingCategoryForRole(role: StaffRole): string | null {
     const map: Record<StaffRole, string | null> = {
-        [StaffRole.HEAD_COACH]: 'tactics',
-        [StaffRole.FITNESS_COACH]: 'physical',
+        [StaffRole.FITNESS_COACH]: null,
+        [StaffRole.STRENGTH_COACH]: 'physical',
         [StaffRole.PSYCHOLOGY_COACH]: 'mental',
         [StaffRole.TECHNICAL_COACH]: 'technical',
         [StaffRole.SET_PIECE_COACH]: 'setPieces',
         [StaffRole.GOALKEEPER_COACH]: 'goalkeeper',
-        [StaffRole.TEAM_DOCTOR]: 'recovery',
+        [StaffRole.TEAM_DOCTOR]: null,
+        [StaffRole.TACTICAL_ASSISTANT]: null,
+        [StaffRole.FINANCE_DIRECTOR]: null,
+        [StaffRole.PSYCHOLOGY_EXPERT]: null,
     };
-    return map[role] ?? 'technical';
+    return map[role] ?? null;
 }
 
 /**

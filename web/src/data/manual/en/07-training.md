@@ -3,7 +3,7 @@ order: 7
 slug: training
 title: Training
 status: full
-lastUpdated: 2026-08-30
+lastUpdated: 2026-11-11
 relatedChapters: [2, 3, 4, 8, 9]
 relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, outfield-skills-meaning, gk-skills-vs-outfield]
 ---
@@ -13,7 +13,8 @@ relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, o
 Between matches, your team is in **training**. Training's purpose is to:
 - Recover stamina (every match drains it)
 - Grow skills (long-term development)
-- Earn experience (see [chapter 4](04-player-attributes.md))
+
+> Experience is **not** earned from training — only from match appearances. See [chapter 4](04-player-attributes.md).
 
 This chapter covers **how to set training**, **how to hire coaches**, **how to assign players**, and **when skills grow**.
 
@@ -23,9 +24,11 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 
 ## Training schedule
 
-- **Weekly training tick**: **Thursday** (player data updates)
+- **Training roster lock**: **Wednesday 22:00 UTC** — 2 hours before the weekly tick
+- **Weekly training tick**: **Thursday 00:00 UTC** (player data updates)
+- **Only players on the locked roster** receive that week's specialised training
 - **Stamina intensity**: **adjustable once per week**
-- **Coach assignments**: editable any time (changes take effect at the next tick)
+- **Coach assignments / main trained skill**: editable before the lock; changes after it take effect next week
 
 > On Monday the **35+ decay system** also runs in the background (see [chapter 4](04-player-attributes.md)). **That's decay, not training** — the two are separate.
 
@@ -54,8 +57,8 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 
 | Role | Function |
 |---|---|
-| **Head coach** | baseline training bonus for the whole team (each level adds more) |
-| **Fitness coach** | stamina recovery bonus |
+| **Fitness coach** | stamina recovery bonus for the whole team (not assigned to players) |
+| **Strength coach** | trains 2 physical skills: pace / strength |
 | **Technical coach** | trains 4 skills: finishing / passing / dribbling / defending |
 | **Psychology coach** | trains 2 skills: positioning / composure |
 | **Set piece coach** | trains 2 skills: free kicks / penalties |
@@ -65,9 +68,10 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 > Set pieces and free kicks / penalties **train especially fast**. Mental skills (positioning / composure) also train fast. Physical skills (pace / strength) train slower.
 
 **How many players per coach**:
-- **Head coach** and **fitness coach**: the whole team
-- **Specialised coach** (technical / psychology / set piece / GK): **max 3 players each**
-- **Total specialised coaches per team**: **2 max** (excludes head coach and team doctor)
+- **Fitness coach**: not assigned to players; whole-team stamina recovery
+- **Specialised coach** (strength / technical / psychology / set piece / GK): **max 3 players each**
+- **Total specialised coaches per team**: **2 max** (excludes fitness coach and team doctor)
+- **Each player can follow at most 1 coach**
 
 **Coaches themselves**:
 - Have a **level** (**S / A / B / C / D** in five tiers, S highest, D lowest); higher level = bigger training bonus
@@ -87,10 +91,11 @@ Each specialised coach can take **up to 3 players**. Assignment flow:
 4. **Save** the assignment
 
 **Rules**:
-- **One player can be assigned to multiple specialised coaches** (each coach gives that player their own weekly points)
+- **Each player can follow only 1 coach**; assigning a new coach replaces the old one
 - **Goalkeepers can only go to a GK coach**
 - Coach full at 3 → no more additions
 - Training page shows "coaches full" → can't hire a 3rd specialised coach
+- Assignments changed **after Wednesday 22:00 UTC** do not affect this week's locked roster
 
 ---
 
@@ -105,8 +110,8 @@ Each specialised coach can pick **1 "main trained skill"**:
 **How it works**:
 - When the coach trains the player, **the main skill is prioritised**
 - If the player **hasn't hit potential** on that skill → train it
-- If that skill **has hit potential** → pick another random skill not yet at potential
-- **Skip the choice** → pick a random skill not yet at potential each week
+- If that skill **has hit potential** → pick another random skill not yet at potential **within that coach's category**
+- **Skip the choice** → pick a random skill **within that coach's category** each week
 
 > How to change: Training page → coach card → "trained skill" dropdown.
 
@@ -117,7 +122,7 @@ Each specialised coach can pick **1 "main trained skill"**:
 At the Thursday tick, an assigned player gets **specialised training points**, spent by the following rules:
 
 1. **Spend on the "main trained skill" first** (if not at potential)
-2. Otherwise **pick a random skill not yet at potential**
+2. Otherwise **pick a random skill not yet at potential within that coach's category**
 3. Points convert to a **skill increase** by **current skill level**:
    - **Low-level skills** grow fast (cheap)
    - **High-level skills** grow slow (expensive; the higher, the more expensive)
@@ -126,9 +131,29 @@ At the Thursday tick, an assigned player gets **specialised training points**, s
 **Practical meaning**:
 - Training a low-potential player AND a high-potential player → low-potential maxes out fast (wasted), high-potential is slow but high-yield
 - **Don't train one skill only** — growth is spread; maxed skills are parked
-- **Pick the main skill well** — 16 weeks per season, what you train is mostly fixed
+- **Pick the main skill well** — 11 weeks per season, what you train is mostly fixed
 
-> How much growth also depends on **age**, **coach level**, and the **skill's training speed** (below).
+> How much growth also depends on **age**, **coach level**, the **skill's training speed**, and **recent match minutes** (below).
+
+---
+
+## Appearance coefficient (does training count?)
+
+Specialised training points are not paid out in full. They are multiplied by an **appearance coefficient** based on **minutes played in official matches since the previous training tick**:
+
+| Recent match minutes | Appearance coefficient |
+|---|---|
+| 0 minutes | **20%** |
+| 90 minutes | **60%** |
+| 180 minutes or more | **100%** |
+
+**Rules**:
+- It counts minutes in the **most recent training cycle**, not the whole season
+- It affects **specialised skill points only**; **stamina recovery is unaffected**
+- A player with few minutes still trains, but at 20%–100% effect
+- Players you want to develop need **match time**; leaving them on the bench slows growth significantly
+
+> The training page shows each player's weekly **training coefficient** and recent minutes. Once the roster is locked, the coefficient reflects the locked roster.
 
 ---
 
@@ -151,12 +176,13 @@ At the Thursday tick, an assigned player gets **specialised training points**, s
 
 At the bottom of the Training page, there's a **weekly training update** list:
 - Which season / which week
-- Per player: **skill before / skill after / what grew**
+- Each player's changes are split into **form / stamina / skills**
+- **Form and stamina only show changes that cross an integer band** (4.x → 5.x or 4.x → 3.x is shown; 4.1 → 4.9 stays in 4.x and is hidden); skill level-ups always show
 - Filter by season + week to find a specific historical week
 
 **How to use it**:
 - See if your core players are growing on schedule
-- Investigate "why did this player not move this week" — possibly unassigned, maxed, or too old
+- Investigate "why did this player not move this week" — possibly not in the locked roster, unassigned, maxed, too old, or too few recent minutes
 - Plan the next week's assignment changes
 
 ---
@@ -168,8 +194,9 @@ At the bottom of the Training page, there's a **weekly training update** list:
 3. **Upgrade coaches** (level up for bigger bonuses)
 4. **Assign players** to coaches (drag-and-drop, max 3 per coach)
 5. **Set the coach's "main trained skill"** (optional)
-6. **Wait for the Thursday tick**
-7. **Read the training history** to confirm the growth
+6. **Finish before Wednesday 22:00 UTC** — after the lock, this week's roster is fixed
+7. **Wait for the Thursday tick**
+8. **Read the training history** to confirm the growth
 
 ---
 
@@ -177,10 +204,12 @@ At the bottom of the Training page, there's a **weekly training update** list:
 
 ❌ **Stamina intensity too high / too low** — higher = less tired but slower skill growth, lower = opposite. Extreme values break the balance; near default is safest
 ❌ **Changing stamina intensity more than once a week** — the system only allows one change; wait for next Thursday
-❌ **Hiring 3 specialised coaches** — **max 2**, and team doctor / head coach don't count toward that
+❌ **Hiring 3 specialised coaches** — **max 2**; fitness coach / team doctor don't count toward that
 ❌ **One coach with 4 players** — max 3
 ❌ **"I hired a technical coach but the player didn't grow"** — the player may have **hit potential on that skill** — pick a different skill, or a different player
-❌ **"I changed the main trained skill but the player still trains elsewhere"** — the main skill **is at potential**; the system falls back to random
+❌ **"I changed the main trained skill but the player still trains elsewhere"** — the main skill **is at potential**; the system then picks a random skill within that coach's category
+❌ **"I changed assignments on Wednesday night and nothing happened"** — the roster **locks at Wednesday 22:00 UTC**; this week uses the locked roster
+❌ **"The player is on the roster but grows slowly"** — possibly **too few recent minutes**; the appearance coefficient can be as low as 20%
 ❌ **"My 36-year-old veteran won't grow"** — **age lowers efficiency**, normal, not a bug
 ❌ **"A veteran's skill dropped"** — that's the **35+ decay system** (see [chapter 4](04-player-attributes.md)), not training
 ❌ **Players disappear after firing a coach** — they don't; they go back to "unassigned", just no one is coaching them
@@ -194,7 +223,7 @@ At the bottom of the Training page, there's a **weekly training update** list:
 |---|---|
 | **Skills** (chapter 2) | training grows skills; **stops at potential** |
 | **Positions** (chapter 3) | when growing, prefer headline skills for the position |
-| **Other attributes** (chapter 4) | training also grants experience; affects form |
+| **Other attributes** (chapter 4) | training does **not** grant experience; experience comes from match appearances |
 | **Coaches** (chapter 8) | higher coach level = bigger training bonus |
 | **Finance** (chapter 9) | coaches have **wages**; higher level = more expensive |
 | **35+ decay** | separate from training — one grows, one drops; two systems |

@@ -288,7 +288,7 @@ describe('CupSchedulerService — materialize round', () => {
    * `stadium-team-A` / `stadium-team-C` per the default
    * `stadiumRepo.find` mock in `build()`.
    */
-  it('stamps `stadiumId` on every cup match (home team\'s stadium)', async () => {
+  it("stamps `stadiumId` on every cup match (home team's stadium)", async () => {
     const mocks = build();
     const round: CupRoundEntity = {
       id: 'round-1' as Uuid,

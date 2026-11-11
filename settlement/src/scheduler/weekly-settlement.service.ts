@@ -5,14 +5,11 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import {
   GAME_SETTINGS,
-  currentSeasonWeek, resolveGameStart,
+  currentSeasonWeek,
+  resolveGameStart,
 } from '@goalxi/database';
 
-type SettlementKind =
-  | 'training'
-  | 'condition'
-  | 'construction'
-  | 'fan';
+type SettlementKind = 'training' | 'condition' | 'construction' | 'fan';
 
 /**
  * Weekly training, condition, stadium construction, and fan

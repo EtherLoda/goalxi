@@ -104,8 +104,18 @@ const SUFFIXES = ['FC', 'United', 'Club', 'City', 'Athletic'];
  * animals.
  */
 const MASCOTS = [
-  '雄狮', '蓝鲸', '火焰', '飞鹰', '金龙', '白虎', '玄武', '朱雀',
-  '麒麟', '猎豹', '战狼', '凤凰',
+  '雄狮',
+  '蓝鲸',
+  '火焰',
+  '飞鹰',
+  '金龙',
+  '白虎',
+  '玄武',
+  '朱雀',
+  '麒麟',
+  '猎豹',
+  '战狼',
+  '凤凰',
 ];
 
 /**
@@ -117,8 +127,18 @@ const MASCOTS = [
  * visual distinctiveness from the mascot pool.
  */
 const SPONSORS = [
-  '能源', '钢铁', '通讯', '航空', '金融', '物流', '化工', '电子',
-  '重工', '汽车', '制药', '建工',
+  '能源',
+  '钢铁',
+  '通讯',
+  '航空',
+  '金融',
+  '物流',
+  '化工',
+  '电子',
+  '重工',
+  '汽车',
+  '制药',
+  '建工',
 ];
 
 /**
@@ -130,7 +150,10 @@ const SPONSORS = [
  * iterates them in a single place.
  */
 type NameStyle = 'suffix' | 'mascot' | 'sponsor';
-const NAME_STYLES: ReadonlyArray<{ style: NameStyle; values: readonly string[] }> = [
+const NAME_STYLES: ReadonlyArray<{
+  style: NameStyle;
+  values: readonly string[];
+}> = [
   { style: 'suffix', values: SUFFIXES },
   { style: 'mascot', values: MASCOTS },
   { style: 'sponsor', values: SPONSORS },
@@ -292,9 +315,7 @@ export class TeamGenerator {
    * claim flow (which is the only path that needs a
    * real `userId`).
    */
-  async generateAllTeams(
-    options: GenerateAllTeamsOptions = {},
-  ): Promise<void> {
+  async generateAllTeams(options: GenerateAllTeamsOptions = {}): Promise<void> {
     const count = await this.teamRepo.count();
     if (count > 0) {
       this.logger.info(
@@ -574,8 +595,10 @@ export class TeamGenerator {
     // pre-builds a shuffled, deduped pool of `count`
     // names per league rather than computing one
     // name at a time.
-    return pickNamesForLeague(tier, Math.max(index + 1, 1), new Set())[index] ??
-      '第1联队';
+    return (
+      pickNamesForLeague(tier, Math.max(index + 1, 1), new Set())[index] ??
+      '第1联队'
+    );
   }
 
   /**

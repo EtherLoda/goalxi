@@ -103,6 +103,7 @@ export default function Sidebar() {
         { labelKey: "search", href: `/${locale}/search`, icon: "search" },
         { labelKey: "transfers", href: `/${locale}/transfers?team=${currentTeamId}`, icon: "swap_horiz" },
         { labelKey: "training", href: `/${locale}/training?team=${currentTeamId}`, icon: "fitness_center" },
+        { labelKey: "staff", href: `/${locale}/staff?team=${currentTeamId}`, icon: "groups" },
         { labelKey: "medical", href: `/${locale}/club/medical?team=${currentTeamId}`, icon: "medical_services" },
         { labelKey: "finance", href: `/${locale}/club/finance?team=${currentTeamId}`, icon: "account_balance_wallet" },
       ],

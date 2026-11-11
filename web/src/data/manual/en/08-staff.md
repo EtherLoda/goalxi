@@ -1,16 +1,18 @@
 ---
 order: 8
 slug: staff
-title: Coaches
+title: Staff
 status: full
-lastUpdated: 2026-08-30
+lastUpdated: 2026-11-11
 relatedChapters: [7, 9]
 relatedEntries: [comparing-two-players]
 ---
 
-# Coaches
+# Staff
 
-Coaches (also called staff) train your players, recover their stamina, and speed up injury recovery. This chapter covers **how to hire, how to upgrade (by replacing), how to fire, and what it costs**.
+Staff includes coaches, the team doctor, and management roles. Coaches train your players and recover their stamina, the doctor speeds up injury recovery, and some management roles are currently placeholders. All staff are managed from the dedicated **Staff page**.
+
+This chapter covers **how to hire, how to replace, how to fire, and what it costs**. Each club can employ at most **5 staff members** at once; the page shows five slots, and clicking an empty slot opens the hire dialog.
 
 > The training mechanics themselves (assignments, how skills grow) are in [chapter 7](07-training.md). Injury mechanics are in [chapter 4](04-player-attributes.md). Coach wages vs your budget are in [chapter 9: Finance](09-finance.md).
 
@@ -35,39 +37,47 @@ Every coach has one of **5 levels**:**S / A / B / C / D** (S highest, D lowest).
 
 ---
 
-## 7 coach roles
+## 10 staff roles
 
 | Role | Function | Quantity limit |
 |---|---|---|
-| **Head coach** | baseline training bonus for the whole team | 1 |
-| **Fitness coach** | stamina recovery bonus | 1 |
+| **Fitness coach** | whole-team stamina recovery (not assigned to players) | 1 |
+| **Strength coach** | trains 2 physical skills: pace / strength | max 2 specialised (total) |
 | **Technical coach** | trains 4 skills: finishing / passing / dribbling / defending | max 2 specialised (total) |
 | **Psychology coach** | trains 2 skills: positioning / composure | ↑ |
 | **Set piece coach** | trains 2 skills: free kicks / penalties | ↑ |
 | **Goalkeeper coach** | trains 3 GK skills: reflexes / handling / aerial | ↑ |
 | **Team doctor** | speeds up injury recovery | 1 |
+| **Tactical assistant** | no gameplay effect yet | 1 |
+| **Finance director** | no gameplay effect yet | 1 |
+| **Psychology expert** | no gameplay effect yet | 1 |
 
 **Core rules**:
-- **One role, one coach** (head / fitness / doctor)
-- **Total specialised coaches (technical / psychology / set piece / GK) ≤ 2** — you can have at most 2 specialised coaches at once
+- **At most 5 staff per club** (all roles combined); once full, fire someone before hiring
+- **One role, one staff member** (fitness / strength / technical / psychology / set piece / GK / doctor / tactical assistant / finance director / psychology expert)
+- **Total specialised coaches (strength / technical / psychology / set piece / GK) ≤ 2** — you can have at most 2 specialised coaches at once
 - Already 2 specialised? Can't hire a 3rd — fire one first
-- Doctor is independent — **does not count toward the specialised limit**
+- Doctor, fitness coach, tactical assistant, finance director and psychology expert are independent — **they do not count toward the specialised limit**
+- **Tactical assistant, finance director and psychology expert are placeholders with no gameplay effect yet**
+- **Each player can follow at most 1 specialised coach**
+- A newly created team **starts with no staff**; even the fitness coach must be hired
 
 ---
 
 ## Hiring
 
-Training page → "Hire specialised coach" / "Hire fitness coach".
+Staff page → click any empty slot → choose a role.
 
 **Steps**:
-1. Pick a role
+1. Pick one of the 10 roles
 2. Pick a level (D / C / B / A / S)
 3. (Specialised coach) Pick a main trained skill
 4. See the **signing fee + weekly wage** preview
-5. Confirm → cash deducted → coach active
+5. Confirm → cash deducted → staff member active
 
 **Rules**:
-- The role already has an active coach → **can't hire** (fire the old one first)
+- The role already has an active staff member → **can't hire** (fire the old one first)
+- The club already has 5 staff → **can't hire**; fire someone first
 - Specialised total already at 2 → can't hire a 3rd
 - **Insufficient cash** → system rejects ("Insufficient funds")
 - After hire, **signing fee deducted immediately** (one-time) + **weekly wage starts ticking**
@@ -76,7 +86,7 @@ Training page → "Hire specialised coach" / "Hire fitness coach".
 
 ## Firing
 
-**How to fire**: Training page → coach card → "Fire" → confirm.
+**How to fire**: Staff page → staff card → "Fire" → confirm.
 
 **Effect**:
 - Coach becomes **inactive** immediately (`isActive = false`)
@@ -111,7 +121,7 @@ Each specialised coach can take **up to 3 players**. The detailed mechanics are 
 
 ## Team doctor (managed separately)
 
-**The doctor isn't in the Training page** — they're managed in the Medical Room.
+**The doctor isn't in the Training page** — manage them from the Staff page or the Medical Room.
 
 **Function**: **speed up injury recovery**. Higher level = faster recovery.
 
@@ -129,15 +139,15 @@ Each specialised coach can take **up to 3 players**. The detailed mechanics are 
 
 ## Contracts and renewals
 
-Every coach has a **contract**:
-- **Expiry date** (default 16 weeks)
+Every staff member has a **contract**:
+- **Expiry date** (default 1 season, currently 11 weeks)
 - **Auto-renew** (default true)
-- Renewal **costs nothing** — just extends the contract by 16 weeks
-- **Turn off auto-renew** → at the expiry date the coach **auto-deactivates** (no new contract)
+- Renewal **costs nothing** — just extends the contract by 1 season
+- **Turn off auto-renew** → at the expiry date the staff member **auto-deactivates** (no new contract)
 
 **At season end**:
-- Auto-renew on → renew 16 weeks, stays active
-- Auto-renew off → deactivates; you have no coach next season
+- Auto-renew on → renew 1 season, stays active
+- Auto-renew off → deactivates; you have no staff member next season
 
 **Manual early termination**: just **fire** (immediate deactivation + may pay termination fee)
 
@@ -145,30 +155,30 @@ Every coach has a **contract**:
 
 ## How to operate (overview)
 
-1. **View current coaches** → Training page, coach cards (level, role, assigned players)
+1. **View current staff** → Staff page, 5 slots with level, role and contract
 2. **Fire old ones** (if replacing)
-3. **Hire new ones** → pick role → pick level → pick main skill → confirm payment
-4. **Assign players to specialised coaches** (drag, max 3 per coach)
+3. **Hire new ones** → click an empty slot → pick role → pick level → pick main skill → confirm payment
+4. **Assign players to specialised coaches** → Training page, drag, max 3 per coach
 5. **Set the main trained skill** per coach (specialised coaches' "trained skill" dropdown)
-6. **Manage the doctor separately** → Medical Room → hire / renew / fire
+6. **The doctor can also be managed separately** → Medical Room → hire / renew / fire
 7. **Wait for the Thursday tick**
 
 ---
 
 ## 5-tier price reference
 
-| Level | Weekly wage | Signing fee (16 weeks' wage) |
+| Level | Weekly wage | Signing fee (11 weeks' wage) |
 |---|---|---|
-| D | 500 | 8,000 |
-| C | 2,000 | 32,000 |
-| B | 8,000 | 128,000 |
-| A | 32,000 | 512,000 |
-| S | 128,000 | 2,048,000 |
+| D | 500 | 5,500 |
+| C | 2,000 | 22,000 |
+| B | 8,000 | 88,000 |
+| A | 32,000 | 352,000 |
+| S | 128,000 | 1,408,000 |
 
 **Practical guidance**:
 - **Early game** (just took over the team): **don't hire anyone**, save up for a few weeks
-- **First core squad forming**: **D head + D fitness** (1k / week combined) is enough
-- **Mid-table**: **C-B specialised** (10-20k / week total) + D head
+- **First core squad forming**: **D strength + D fitness** (1k / week combined) is enough
+- **Mid-table**: **C-B specialised** (10-20k / week total) + D strength
 - **Pushing for the title**: **A-S** (a single S = 130k / week; signing fee 2M+). **Don't sign without checking the budget first** (see [chapter 9: Finance](09-finance.md))
 
 > Wages auto-deduct weekly. **Check [chapter 9: Finance](09-finance.md) before signing.**
@@ -178,6 +188,7 @@ Every coach has a **contract**:
 ## Common mistakes
 
 ❌ **"I already have a coach and want to upgrade"** — no in-place upgrade; **fire then rehire**
+❌ **"I want a 6th staff member"** — **max 5 staff per club**; fire one first
 ❌ **"I want a 3rd specialised coach"** — **max 2 specialised**; fire one first
 ❌ **"I hired but don't see the coach"** — payment may have failed; refresh the Training page
 ❌ **"I fired but didn't get a refund"** — **signing fee is non-refundable**; you only stop paying the weekly wage

@@ -19,8 +19,9 @@ import {
   floorWageToHundreds,
   generateScoutCandidate,
   getYouthSkillKeys,
+  MAX_SENIOR_SQUAD_SIZE,
 } from '@goalxi/database';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { getRandomNameByNationality } from '../../constants/name-database';
@@ -299,6 +300,15 @@ export class ScoutsService {
       );
     }
     const { playerData } = candidate;
+
+    const squadSize = await this.playerRepo.count({
+      where: { teamId: candidate.teamId, isYouth: false },
+    });
+    if (squadSize >= MAX_SENIOR_SQUAD_SIZE) {
+      throw new BadRequestException(
+        `Squad is full (max ${MAX_SENIOR_SQUAD_SIZE} senior players)`,
+      );
+    }
 
     const youthTeam = await this.youthTeamRepo.findOne({
       where: { teamId: candidate.teamId },

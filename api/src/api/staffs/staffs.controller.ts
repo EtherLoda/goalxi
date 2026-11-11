@@ -22,7 +22,12 @@ import { Repository } from 'typeorm';
 import { CurrentUser } from '../../decorators/current-user.decorator';
 import { Public } from '../../decorators/public.decorator';
 import { AuthGuard } from '../../guards/auth.guard';
-import { getSigningFee, STAFF_SALARY, StaffsService } from './staffs.service';
+import {
+  getSigningFee,
+  MAX_STAFF_PER_TEAM,
+  STAFF_SALARY,
+  StaffsService,
+} from './staffs.service';
 
 @Controller({ path: 'staffs', version: '1' })
 @UseGuards(AuthGuard)
@@ -60,6 +65,7 @@ export class StaffsController {
 
     return {
       staffCount: staffs.length,
+      maxStaff: MAX_STAFF_PER_TEAM,
       weeklySalary,
       signingFeesByLevel: {
         [StaffLevel.LEVEL_1]: getSigningFee(StaffLevel.LEVEL_1),
@@ -219,6 +225,7 @@ export interface StaffDto {
 
 export interface CostSummaryDto {
   staffCount: number;
+  maxStaff: number;
   weeklySalary: number;
   signingFeesByLevel: Record<StaffLevel, number>;
   salaryByLevel: Record<number, number>;

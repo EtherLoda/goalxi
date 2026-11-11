@@ -6,10 +6,13 @@
  * - All players receive stamina recovery: staminaIntensity × 0.5 × fitnessCoachBonus
  * - Only assigned players receive specialized training:
  *   (1 - staminaIntensity) × 0.5 × assignedCoachBonus × BASE × ageFactor
+ * - Specialized training is bounded to the assigned coach's category.
  *
  * Coach limits:
- * - Max 2 specialized coaches per team (excludes HEAD_COACH, TEAM_DOCTOR)
+ * - Max 2 specialized coaches per team (strength/psychology/technical/
+ *   set-piece/goalkeeper; FITNESS_COACH and TEAM_DOCTOR are not assignable)
  * - Each specialized coach can train max 3 players
+ * - A player can be assigned to at most one coach
  * - Fitness coach provides stamina recovery bonus
  */
 
@@ -53,57 +56,57 @@ export interface CoachAssignmentInput {
 }
 
 /**
- * Calculate fitness coach bonus for stamina recovery
- * Includes head coach + fitness coach bonuses
+ * Calculate fitness coach bonus for stamina recovery.
+ * Only the specialized FITNESS_COACH contributes.
  */
 export function calculateFitnessCoachBonus(staffList: StaffEntity[]): number {
     const activeStaff = staffList.filter(s => s.isActive);
 
-    // Head coach bonus
-    const headCoach = activeStaff.find(s => s.role === StaffRole.HEAD_COACH);
-    const headBonus = headCoach
-        ? headCoach.level * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL
-        : 0;
-
-    // Fitness coach bonus
     const fitnessCoach = activeStaff.find(s => s.role === StaffRole.FITNESS_COACH);
     const fitnessBonus = fitnessCoach
         ? fitnessCoach.level * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL
         : 0;
 
-    return 1 + headBonus + fitnessBonus;
+    return 1 + fitnessBonus;
 }
 
 /**
- * Calculate assigned coach bonus for specialized training
- * Includes head coach + assigned coach bonuses
+ * Calculate assigned coach bonus for specialized training.
+ * Only the assigned coach contributes.
  */
 export function calculateAssignedCoachBonus(
-    staffList: StaffEntity[],
+    _staffList: StaffEntity[],
     assignedCoachLevel: number,
 ): number {
-    const activeStaff = staffList.filter(s => s.isActive);
-
-    // Head coach bonus
-    const headCoach = activeStaff.find(s => s.role === StaffRole.HEAD_COACH);
-    const headBonus = headCoach
-        ? headCoach.level * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL
-        : 0;
-
     // Assigned specialized coach bonus
     const assignedBonus = assignedCoachLevel * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL;
 
-    return 1 + headBonus + assignedBonus;
+    return 1 + assignedBonus;
+}
+
+/**
+ * Appearance exposure for a training week.
+ *
+ * `0.2 + 0.8 × min(1, minutes / 180)`: a player with no recent minutes
+ * still trains at 20% effectiveness; 180+ minutes in the window is the
+ * full 100%.
+ */
+export function calculateMatchExposure(recentMatchMinutes: number): number {
+    const minutes = Number.isFinite(recentMatchMinutes)
+        ? Math.max(0, recentMatchMinutes)
+        : 0;
+    return 0.2 + 0.8 * Math.min(1, minutes / 180);
 }
 
 /**
  * Calculate specialized training points for an assigned player
- * Formula: (1 - staminaIntensity) × 0.5 × assignedCoachBonus × BASE × ageFactor
+ * Formula: (1 - staminaIntensity) × 0.5 × assignedCoachBonus × BASE × ageFactor × exposure
  */
 export function calculateSpecializedTrainingPoints(
     age: number,
     staminaIntensity: number,
     assignedCoachBonus: number,
+    exposure: number = 1,
 ): number {
     const ageFactor = getAgeTrainingFactor(age);
     const basePoints = TRAINING_SETTINGS.BASE_WEEKLY_TRAINING;
@@ -112,7 +115,8 @@ export function calculateSpecializedTrainingPoints(
         * 0.5
         * assignedCoachBonus
         * basePoints
-        * ageFactor;
+        * ageFactor
+        * exposure;
 
     return Math.round(points * 100) / 100;
 }
@@ -125,28 +129,24 @@ export function calculateSpecializedTrainingPoints(
  * so the number shown to the manager and the number actually applied
  * can never drift.
  *
- * Pass the head coach's level as a plain number (use 0 when the team
- * has no head coach). `assignments` may be empty — the function then
- * returns 0.
+ * `assignments` may be empty — the function then returns 0.
  */
 export function computeWeeklyTrainingPoints(
     age: number,
     staminaIntensity: number,
-    headCoachLevel: number,
     assignments: CoachAssignmentInput[],
+    recentMatchMinutes: number = 0,
 ): number {
+    const exposure = calculateMatchExposure(recentMatchMinutes);
     let total = 0;
     for (const a of assignments) {
-        // Same shape as `calculateAssignedCoachBonus` but takes the
-        // head-coach level as a number so this function stays pure.
         const bonus =
-            1 +
-            (headCoachLevel + a.level) *
-                TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL;
+            1 + a.level * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL;
         total += calculateSpecializedTrainingPoints(
             age,
             staminaIntensity,
             bonus,
+            exposure,
         );
     }
     return Math.round(total * 100) / 100;
@@ -204,6 +204,10 @@ export function setSkillLevel(
 /**
  * Distribute training points to ONE skill
  * Points are converted to skill fractional levels without waste
+ *
+ * `allowedSkills` narrows the candidate pool to the assigned coach's
+ * category (e.g. a STRENGTH_COACH can only train pace/strength).
+ * When omitted, every skill below potential is eligible.
  */
 export function distributeTrainingPoints(
     currentSkills: PlayerSkills,
@@ -211,14 +215,19 @@ export function distributeTrainingPoints(
     totalPoints: number,
     isGoalkeeper: boolean,
     trainingSkill?: string | null,
+    allowedSkills?: string[],
 ): { gains: SkillGain[]; totalSpent: number } {
     const gains: SkillGain[] = [];
     let totalSpent = 0;
 
     const skillKeys = getPlayerSkillKeys(isGoalkeeper);
+    const allowed = allowedSkills ? new Set(allowedSkills) : null;
 
     // Filter skills that haven't reached potential
     const eligibleKeys = skillKeys.filter(key => {
+        if (allowed && !allowed.has(key)) {
+            return false;
+        }
         const currentLevel = getSkillLevel(currentSkills, key);
         const potentialLevel = getSkillLevel(potentialSkills, key);
         return currentLevel < potentialLevel;
@@ -295,11 +304,14 @@ export function applySpecializedTraining(
     assignedCoachBonus: number,
     weeksElapsed: number = 1,
     trainingSkill?: string | null,
+    allowedSkills?: string[],
+    exposure: number = 1,
 ): TrainingResult {
     const weeklyPoints = calculateSpecializedTrainingPoints(
         age,
         staminaIntensity,
         assignedCoachBonus,
+        exposure,
     );
 
     if (weeklyPoints === 0) {
@@ -318,6 +330,7 @@ export function applySpecializedTraining(
         totalPoints,
         isGoalkeeper,
         trainingSkill,
+        allowedSkills,
     );
 
     return {

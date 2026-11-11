@@ -5,8 +5,6 @@ import {
   LeagueStandingEntity,
   PlayerEntity,
   StaffEntity,
-  StaffLevel,
-  StaffRole,
   StadiumEntity,
   TeamEntity,
 } from "../index";
@@ -251,7 +249,7 @@ export interface CreatedTeam {
  *     per `TEAM_POSITION_DISTRIBUTION`), each with a v2
  *     `coreSpecialty` / `coreSpecialtyTier` (5/15/30/50
  *     distribution, position-agnostic);
- *   - head coach + fitness coach staff rows;
+ *   - no default staff rows (the manager hires coaches);
  *   - finance / fan / stadium rows (starting values differ
  *     for BOT vs manager);
  *   - a `league_standing` row (season 1, position 0).
@@ -284,8 +282,9 @@ export async function createTeam(
     ovrMax,
   });
 
-  // 4. Head coach + fitness coach.
-  const staff = await generateTeamStaff(manager, team.id, params.nationality);
+  // 4. No default staff. Coaches (including the fitness coach) must
+  //    be hired, so a fresh squad starts with no training bonuses.
+  const staff: StaffEntity[] = [];
 
   // 5. Finance / fan / stadium (values differ for bot vs
   //    manager; encapsulated inside each helper).
@@ -434,6 +433,9 @@ export async function scrubManagerSpecificData(
     teamId,
   ]);
   await manager.query(`DELETE FROM training_update WHERE team_id = $1`, [
+    teamId,
+  ]);
+  await manager.query(`DELETE FROM training_roster_lock WHERE team_id = $1`, [
     teamId,
   ]);
   await manager.query(`DELETE FROM finance WHERE team_id = $1`, [teamId]);
@@ -811,53 +813,6 @@ function wrapPlayerSkills(
 // ============================================================
 // Staff / Finance / Fan / Stadium / Standing
 // ============================================================
-
-/**
- * Generate the two default coaching staff rows that every
- * team needs to function (a head coach for the matchday-11
- * and a fitness coach for stamina recovery). Salary and
- * contract length mirror the api-side `TeamService.create`
- * defaults. 16-week contract is long enough that an owner
- * who doesn't touch the staff page for a while doesn't get
- * an instant staff crisis.
- */
-export async function generateTeamStaff(
-  manager: EntityManager,
-  teamId: string,
-  nationality: string | null,
-): Promise<StaffEntity[]> {
-  const teamNationality = nationality ?? DEFAULT_TEAM_NATIONALITY;
-  const contractExpiry = new Date(
-    Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
-  );
-
-  const head = getRandomNameByNationality(teamNationality);
-  const fitness = getRandomNameByNationality(teamNationality);
-
-  const headCoach = manager.create(StaffEntity, {
-    teamId,
-    name: `${head.firstName} ${head.lastName}`,
-    role: StaffRole.HEAD_COACH,
-    level: StaffLevel.LEVEL_2,
-    salary: 4000,
-    contractExpiry,
-    autoRenew: true,
-    isActive: true,
-    nationality: teamNationality,
-  });
-  const fitnessCoach = manager.create(StaffEntity, {
-    teamId,
-    name: `${fitness.firstName} ${fitness.lastName}`,
-    role: StaffRole.FITNESS_COACH,
-    level: StaffLevel.LEVEL_2,
-    salary: 2000,
-    contractExpiry,
-    autoRenew: true,
-    isActive: true,
-    nationality: teamNationality,
-  });
-  return manager.save([headCoach, fitnessCoach]);
-}
 
 /**
  * Create a fresh `finance` row. The starting balance differs

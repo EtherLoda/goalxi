@@ -4,6 +4,7 @@ import {
   StaffEntity,
   StaffLevel,
   StaffRole,
+  TrainingRosterLockEntity,
   TrainingUpdateEntity,
 } from '@goalxi/database';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -96,6 +97,12 @@ describe('TrainingService', () => {
             save: jest.fn(),
           },
         },
+        {
+          provide: getRepositoryToken(TrainingRosterLockEntity),
+          useValue: {
+            findOne: jest.fn().mockResolvedValue(null),
+          },
+        },
       ],
     }).compile();
 
@@ -119,8 +126,7 @@ describe('TrainingService', () => {
     });
 
     it('should return 0 weeklyPoints for unassigned players', async () => {
-      const headCoach = createStaff(StaffRole.HEAD_COACH, 3);
-      staffRepo.find.mockResolvedValue([headCoach]);
+      staffRepo.find.mockResolvedValue([]);
       assignmentRepo.find.mockResolvedValue([]);
       playerRepo.find.mockResolvedValue([
         createPlayer({ id: 'p1', name: 'Player 1' }),
@@ -134,9 +140,8 @@ describe('TrainingService', () => {
     });
 
     it('should calculate weeklyPoints for assigned players', async () => {
-      const headCoach = createStaff(StaffRole.HEAD_COACH, 5);
       const techCoach = createStaff(StaffRole.TECHNICAL_COACH, 5);
-      staffRepo.find.mockResolvedValue([headCoach, techCoach]);
+      staffRepo.find.mockResolvedValue([techCoach]);
 
       const assignment = createAssignment(techCoach.id, 'player-1');
       assignmentRepo.find.mockResolvedValue([assignment]);

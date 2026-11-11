@@ -110,7 +110,7 @@ export function DetailedRosterPlayerCard({
                     ? 'bg-primary'
                     : 'bg-outline-variant/30'
                 }`}
-                aria-label={`form ${player.form}`}
+                aria-label="form"
               />
             ))}
           </div>

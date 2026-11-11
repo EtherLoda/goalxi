@@ -46,7 +46,7 @@ describe('WeeklySettlementService', () => {
   const buildService = async (): Promise<WeeklySettlementService> => {
     const moduleRef = await Test.createTestingModule({
       providers: [
-      cronLockPassThrough,
+        cronLockPassThrough,
         WeeklySettlementService,
         { provide: LOGGER_SERVICE, useValue: logger },
         {

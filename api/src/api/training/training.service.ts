@@ -1,11 +1,14 @@
 import {
+  calculateMatchExposure,
   calculatePlayerPWI,
   CoachAssignmentInput,
   CoachPlayerAssignmentEntity,
   computeWeeklyTrainingPoints,
+  currentSeasonWeek,
   PlayerEntity,
+  resolveGameStart,
   StaffEntity,
-  StaffRole,
+  TrainingRosterLockEntity,
   TrainingUpdateEntity,
 } from '@goalxi/database';
 import { Injectable, Logger } from '@nestjs/common';
@@ -25,7 +28,13 @@ export class TrainingService {
     private assignmentRepo: Repository<CoachPlayerAssignmentEntity>,
     @InjectRepository(TrainingUpdateEntity)
     private trainingUpdateRepo: Repository<TrainingUpdateEntity>,
-  ) {}
+    @InjectRepository(TrainingRosterLockEntity)
+    private rosterLockRepo: Repository<TrainingRosterLockEntity>,
+  ) {
+    this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  private readonly gameStart: Date;
 
   /**
    * Calculate weekly training preview for all players on a team.
@@ -39,34 +48,66 @@ export class TrainingService {
     teamId: string,
     staminaIntensity: number,
   ): Promise<TrainingPreviewDto[]> {
-    const staffList = await this.staffRepo.find({
-      where: { teamId, isActive: true },
+    const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
+    const lock = await this.rosterLockRepo.findOne({
+      where: { teamId, season, week },
     });
 
-    // Head-coach level is read once per call. The shared helper takes
-    // it as a plain number so it stays pure.
-    const headCoachLevel =
-      staffList.find((s) => s.role === StaffRole.HEAD_COACH)?.level ?? 0;
-
+    // After the deadline, preview the frozen roster. Before it, project
+    // the current editable assignments. `staminaIntensity` is also
+    // frozen so a post-deadline slider change cannot alter the number.
+    const staffList = lock
+      ? []
+      : await this.staffRepo.find({ where: { teamId, isActive: true } });
     const assignments =
-      staffList.length > 0
-        ? await this.assignmentRepo.find({
-            where: {
-              coachId: In(staffList.map((s) => s.id)),
-            },
-          })
-        : [];
+      lock || staffList.length === 0
+        ? []
+        : await this.assignmentRepo.find({
+            where: { coachId: In(staffList.map((s) => s.id)) },
+          });
 
-    // A player can be assigned to up to one coach PER CATEGORY
-    // (physical/technical/mental/setPieces/goalkeeper). Keep the full
-    // list per player so the weekly-points total reflects every
-    // active coach's bonus. The single-Map fallback below matches
-    // the settlement worker's data shape.
-    const playerAssignments = new Map<number, CoachPlayerAssignmentEntity[]>();
-    for (const assignment of assignments) {
-      const list = playerAssignments.get(assignment.playerId) ?? [];
-      list.push(assignment);
-      playerAssignments.set(assignment.playerId, list);
+    const staffById = new Map(staffList.map((staff) => [staff.id, staff]));
+    const effectiveStaminaIntensity = lock
+      ? lock.staminaIntensity
+      : staminaIntensity;
+
+    // A player can be assigned to at most one coach. Keep the list
+    // shape so the preview and the settlement worker share the same
+    // data handling, including legacy rows from before the rule.
+    const playerAssignments = new Map<
+      number,
+      Array<{
+        coachId: string;
+        coachName: string;
+        coachLevel: number;
+        trainedSkill?: string | null;
+      }>
+    >();
+
+    if (lock) {
+      for (const entry of lock.entries ?? []) {
+        const list = playerAssignments.get(entry.playerId) ?? [];
+        list.push({
+          coachId: entry.coachId,
+          coachName: entry.coachName,
+          coachLevel: entry.coachLevel,
+          trainedSkill: entry.trainedSkill,
+        });
+        playerAssignments.set(entry.playerId, list);
+      }
+    } else {
+      for (const assignment of assignments) {
+        const coach = staffById.get(assignment.coachId);
+        if (!coach) continue;
+        const list = playerAssignments.get(assignment.playerId) ?? [];
+        list.push({
+          coachId: coach.id,
+          coachName: coach.name,
+          coachLevel: coach.level,
+          trainedSkill: coach.trainedSkill,
+        });
+        playerAssignments.set(assignment.playerId, list);
+      }
     }
 
     const players = await this.playerRepo.find({
@@ -78,34 +119,27 @@ export class TrainingService {
     for (const player of players) {
       if (player.isYouth) continue;
 
-      // Resolve every active coach assigned to this player in one
-      // pass, then hand the slim CoachAssignmentInput[] to the shared
-      // helper. Inactive / fired coaches are silently skipped — they
-      // show up in the assignment table but contribute nothing.
       const myAssignments = playerAssignments.get(player.id) ?? [];
       const coachInputs: CoachAssignmentInput[] = [];
       let firstCoachId: string | undefined;
       let firstCoachName: string | undefined;
       for (const assignment of myAssignments) {
-        const assignedCoach = staffList.find(
-          (s) => s.id === assignment.coachId,
-        );
-        if (!assignedCoach) continue;
         coachInputs.push({
-          level: assignedCoach.level,
-          trainedSkill: assignedCoach.trainedSkill,
+          level: assignment.coachLevel,
+          trainedSkill: assignment.trainedSkill,
         });
         if (!firstCoachId) {
-          firstCoachId = assignedCoach.id;
-          firstCoachName = assignedCoach.name;
+          firstCoachId = assignment.coachId;
+          firstCoachName = assignment.coachName;
         }
       }
 
+      const recentMatchMinutes = player.recentMatchMinutes ?? 0;
       const weeklyPoints = computeWeeklyTrainingPoints(
         player.fractionalAge,
-        staminaIntensity,
-        headCoachLevel,
+        effectiveStaminaIntensity,
         coachInputs,
+        recentMatchMinutes,
       );
 
       // Build skill breakdown
@@ -124,10 +158,34 @@ export class TrainingService {
         weeklyPoints,
         skillBreakdown,
         isGoalkeeper: player.isGoalkeeper,
+        recentMatchMinutes,
+        exposure: calculateMatchExposure(recentMatchMinutes),
+        isLocked: Boolean(lock),
       });
     }
 
     return previews;
+  }
+
+  /**
+   * Roster-lock status for the current week. The deadline is the next
+   * Wednesday 22:00 UTC; after it the preview is driven by the frozen
+   * snapshot instead of the live assignment table.
+   */
+  async getRosterLock(teamId: string): Promise<TrainingRosterLockDto> {
+    const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
+    const lock = await this.rosterLockRepo.findOne({
+      where: { teamId, season, week },
+    });
+
+    return {
+      locked: Boolean(lock),
+      season,
+      week,
+      lockedAt: lock?.lockedAt?.toISOString(),
+      lockDeadline: nextRosterLockDeadline().toISOString(),
+      playerIds: lock?.entries?.map((entry) => entry.playerId) ?? [],
+    };
   }
 
   /**
@@ -269,4 +327,34 @@ export interface TrainingPreviewDto {
   weeklyPoints: number;
   skillBreakdown: TrainingSkillDto[];
   isGoalkeeper: boolean;
+  /** Minutes accumulated since the previous training tick. */
+  recentMatchMinutes: number;
+  /** 0.2–1.0 appearance multiplier applied to this player's points. */
+  exposure: number;
+  /** True when this preview reflects the frozen roster snapshot. */
+  isLocked: boolean;
+}
+
+export interface TrainingRosterLockDto {
+  locked: boolean;
+  season: number;
+  week: number;
+  lockedAt?: string;
+  lockDeadline: string;
+  playerIds: number[];
+}
+
+/**
+ * Next Wednesday 22:00 UTC. When called on Wednesday before 22:00 the
+ * deadline is today; otherwise it is seven days out.
+ */
+function nextRosterLockDeadline(now: Date = new Date()): Date {
+  const deadline = new Date(now);
+  const daysUntilWednesday = (3 - now.getUTCDay() + 7) % 7;
+  deadline.setUTCDate(now.getUTCDate() + daysUntilWednesday);
+  deadline.setUTCHours(22, 0, 0, 0);
+  if (deadline.getTime() <= now.getTime()) {
+    deadline.setUTCDate(deadline.getUTCDate() + 7);
+  }
+  return deadline;
 }

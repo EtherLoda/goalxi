@@ -8,7 +8,6 @@ import {
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
-  StaffRole,
   TeamEntity,
   TransactionEntity,
   TransactionType,
@@ -438,8 +437,7 @@ export class FinanceService {
         FINANCE_CONSTANTS.STAFF_WAGE[
           staff.level as keyof typeof FINANCE_CONSTANTS.STAFF_WAGE
         ] || 15000;
-      const staffWage =
-        staff.role === StaffRole.HEAD_COACH ? baseWage * 2 : baseWage;
+      const staffWage = baseWage;
       expenseRows.push({
         amount: staffWage,
         type: TransactionType.STAFF_EXPENSES,

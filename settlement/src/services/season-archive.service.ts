@@ -85,21 +85,21 @@ export class SeasonArchiveService {
   ) {}
 
   /**
- * Archive all data for a completed season
- * Called during season transition (checkAndProcessSeasonStart)
- *
- * ## Idempotency
- *
- * The four `archived_*` tables have NO unique constraints (see
- * migration 1700000000009) — only non-unique indexes. So a re-run
- * appends an exact duplicate copy of the whole season.
- *
- * That matters because `SeasonTransitionService.checkAndProcessSeasonStart`
- * logs and rethrows on failure: if step 4 (schedule generation) throws
- * after steps 1-3 committed, the next week's cron re-runs this method
- * and appends another full copy. The `season-results` guard below makes
- * that harmless.
- */
+   * Archive all data for a completed season
+   * Called during season transition (checkAndProcessSeasonStart)
+   *
+   * ## Idempotency
+   *
+   * The four `archived_*` tables have NO unique constraints (see
+   * migration 1700000000009) — only non-unique indexes. So a re-run
+   * appends an exact duplicate copy of the whole season.
+   *
+   * That matters because `SeasonTransitionService.checkAndProcessSeasonStart`
+   * logs and rethrows on failure: if step 4 (schedule generation) throws
+   * after steps 1-3 committed, the next week's cron re-runs this method
+   * and appends another full copy. The `season-results` guard below makes
+   * that harmless.
+   */
   async archiveSeason(season: number): Promise<ArchiveSummary> {
     this.logger.info(
       `[SeasonArchive] Starting archive process for Season ${season}`,

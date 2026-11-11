@@ -2,12 +2,19 @@ import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 import { AbstractEntity } from './abstract.entity';
 
 export enum StaffRole {
-    HEAD_COACH = 'head_coach',
     FITNESS_COACH = 'fitness_coach',
+    /** Trains pace + strength only (physical category). */
+    STRENGTH_COACH = 'strength_coach',
     PSYCHOLOGY_COACH = 'psychology_coach',
     TECHNICAL_COACH = 'technical_coach',
     SET_PIECE_COACH = 'set_piece_coach',
     GOALKEEPER_COACH = 'goalkeeper_coach',
+    /** Tactical assistant. Hireable now; gameplay effect not implemented yet. */
+    TACTICAL_ASSISTANT = 'tactical_assistant',
+    /** Finance director. Hireable now; gameplay effect not implemented yet. */
+    FINANCE_DIRECTOR = 'finance_director',
+    /** Psychology expert. Hireable now; gameplay effect not implemented yet. */
+    PSYCHOLOGY_EXPERT = 'psychology_expert',
     /**
      * NOTE: the historical `YOUTH_COACH` role was removed when the
      * youth subsystem was paused. The corresponding enum value is

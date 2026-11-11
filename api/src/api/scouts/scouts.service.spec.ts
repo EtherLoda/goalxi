@@ -10,7 +10,11 @@ import { ScoutsService } from './scouts.service';
 
 describe('ScoutsService.selectCandidate — persistence invariants', () => {
   let service: ScoutsService;
-  let playerRepo: { create: jest.Mock; save: jest.Mock };
+  let playerRepo: {
+    create: jest.Mock;
+    save: jest.Mock;
+    count: jest.Mock;
+  };
   let candidateRepo: { findOneByOrFail: jest.Mock; delete: jest.Mock };
   let teamRepo: {
     findOneBy: jest.Mock;
@@ -77,6 +81,7 @@ describe('ScoutsService.selectCandidate — persistence invariants', () => {
       // (TypeORM would add type metadata; we don't need that here).
       create: jest.fn().mockImplementation((data) => data),
       save: jest.fn().mockImplementation(async (data) => data),
+      count: jest.fn().mockResolvedValue(0),
     };
     candidateRepo = {
       findOneByOrFail: jest.fn(),

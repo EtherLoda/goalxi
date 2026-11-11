@@ -392,9 +392,9 @@ export class CupProgressProcessor extends WorkerHost {
           : (finalSlots.find((s) => s.winnerTeamId)?.winnerTeamId ?? null);
 
       const runnerUpTeamId: Uuid | null = finalMatch
-        ? ([finalMatch.homeTeamId, finalMatch.awayTeamId].find(
+        ? (([finalMatch.homeTeamId, finalMatch.awayTeamId].find(
             (teamId) => teamId && teamId !== championTeamId,
-          ) as Uuid | undefined) ?? null
+          ) as Uuid | undefined) ?? null)
         : null;
 
       if (championTeamId) {

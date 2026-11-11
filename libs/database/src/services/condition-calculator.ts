@@ -1,102 +1,283 @@
 /**
- * Condition Calculator - Pure calculation logic for player form/condition system
- * No database or NestJS dependencies - shareable between API and Settlement
+ * Condition Calculator - pure form/condition model.
  *
- * Formula:
- * hidden = playTime基准 + fanEmotion影响 + headCoach影响 + injury影响
- * convergenceRate = 0.3 + random × 0.2
- * visible += (hidden - visible) × convergenceRate + (random - 0.5)
- * visible = clamp(visible, 0, 5.99)
+ * Form is a slow, noisy, mean-reverting state. It deliberately does NOT
+ * use match results, goals, opponent strength, table position or fan
+ * emotion: those inputs make strong teams stronger and weak teams weaker.
+ * The only match input is individual exposure (`recentMatchMinutes`).
+ *
+ * Every weekly tick selects approximately one third of a squad and
+ * recalculates only those players. The selector weights by weeks since a
+ * player's last form change, so a player cannot sit on the same value for
+ * months merely because the random draw keeps missing them.
  */
 
-export interface ConditionInputs {
-    /** 当前 visible form 值 */
+import { GAME_SETTINGS } from '../constants/game.constants';
+
+export const FORM_MIN = 1.0;
+export const FORM_MAX = 5.99;
+
+/**
+ * Hidden target range. This is deliberately wider than the old 2.0-4.8:
+ * a fully-fit, 90-minute, training-and-level-up week must be able to
+ * settle at 5.0+, otherwise the top form band is unreachable in normal
+ * play and only random shocks can touch it.
+ */
+export const FORM_TARGET_MIN = 2.0;
+export const FORM_TARGET_MAX = 5.2;
+
+/** Default share of a squad whose form is recalculated each week. */
+export const FORM_WEEKLY_CHANGE_FRACTION = 1 / 3;
+
+export interface FormUpdateInputs {
+    /** Stable player identity used for the hidden personal baseline. */
+    playerId: string | number;
     currentForm: number;
-    /** 本场比赛出场分钟数 */
-    minutesPlayed: number;
-    /** 球迷情绪 (0-100) */
-    fanEmotion: number;
-    /** 主教练 level (1-5) */
-    headCoachLevel: number;
-    /** 当前伤病值 > 0 表示受伤中 */
-    currentInjuryValue: number;
+    /** Minutes accumulated since the previous weekly training tick. */
+    recentMatchMinutes: number;
+    /** Stamina AFTER this week's stamina update. */
+    stamina: number;
+    maxStamina: number;
+    /** Whether the player was in the locked roster and actually trained. */
+    trained: boolean;
+    /** Integer skill levels gained this week (0 when none). */
+    levelsGained: number;
+    /** Any active injury (`currentInjuryValue > 0`). */
+    injured: boolean;
+    /** Mental composure, 1-20. */
+    composure: number;
+    experience: number;
+}
+
+export interface FormChangeCandidate {
+    id: number;
+    formLastChangedSeason: number;
+    formLastChangedWeek: number;
+}
+
+export interface FormSelectionOptions {
+    fraction?: number;
+    random?: () => number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.max(min, Math.min(max, value));
+}
+
+/** FNV-1a -> [0, 1). Stable per player, not exposed to clients. */
+function stableUnit(seed: string): number {
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i++) {
+        hash ^= seed.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) / 4294967296;
+}
+
+function getMatchSharpness(recentMatchMinutes: number): number {
+    if (recentMatchMinutes >= 90) return 1.15;
+    if (recentMatchMinutes >= 45) return 0.35;
+    if (recentMatchMinutes > 0) return -0.15;
+    return -0.55;
+}
+
+function getStaminaInfluence(stamina: number, maxStamina: number): number {
+    const ratio = maxStamina > 0 ? stamina / maxStamina : 0;
+    if (ratio >= 0.85) return 0.30;
+    if (ratio >= 0.70) return 0.05;
+    if (ratio >= 0.55) return -0.30;
+    return -0.70;
+}
+
+function getTrainingInfluence(trained: boolean, levelsGained: number): number {
+    if (!trained) return -0.15;
+    // Participation is the main signal. A level-up is a small confidence
+    // nudge, capped so high-potential players cannot turn training into a
+    // self-reinforcing form snowball.
+    return 0.30 + (levelsGained > 0 ? 0.05 : 0);
+}
+
+function getInjuryInfluence(injured: boolean): number {
+    return injured ? -0.55 : 0;
 }
 
 /**
- * 计算球员出场基准值
+ * A rare "everything clicked" week: full match, high post-match stamina,
+ * a locked training week and an actual skill level-up. Without this,
+ * low-baseline players could never reach the top band even in a perfect
+ * week, because their hidden baseline would cap them below 5.0.
  */
-function getPlayTimeBaseline(minutesPlayed: number): number {
-    if (minutesPlayed > 60) return 3.5;
-    if (minutesPlayed > 0) return 3.0;
-    return 2.5;
+function getEliteWeekInfluence(inputs: FormUpdateInputs): number {
+    const staminaRatio =
+        inputs.maxStamina > 0 ? inputs.stamina / inputs.maxStamina : 0;
+    if (
+        inputs.recentMatchMinutes >= 90 &&
+        staminaRatio >= 0.85 &&
+        inputs.trained &&
+        inputs.levelsGained > 0 &&
+        !inputs.injured
+    ) {
+        return 0.4;
+    }
+    return 0;
 }
 
 /**
- * 计算球迷情绪影响 (-0.3 到 +0.3)
- * fanEmotion: 0-100
+ * Hidden target form for one player-week. Exposed for tests and for
+ * debugging; never shown to players.
  */
-function getFanEmotionInfluence(fanEmotion: number): number {
-    // fanEmotion 50 = 中间, 影响为 0
-    // 高于 50 每点 +0.006, 低于 50 每点 -0.006
-    return (fanEmotion - 50) * 0.006;
+export function calculateFormTarget(inputs: FormUpdateInputs): number {
+    const base = 3.0 + (stableUnit(`form-base:${inputs.playerId}`) - 0.5) * 0.4;
+
+    const target =
+        base +
+        getMatchSharpness(inputs.recentMatchMinutes) +
+        getStaminaInfluence(inputs.stamina, inputs.maxStamina) +
+        getTrainingInfluence(inputs.trained, inputs.levelsGained) +
+        getInjuryInfluence(inputs.injured) +
+        getEliteWeekInfluence(inputs);
+
+    return clamp(target, FORM_TARGET_MIN, FORM_TARGET_MAX);
 }
 
 /**
- * 计算主教练影响 (-0.2 到 +0.2)
- * level: 1-5
+ * One stochastic step toward the hidden target.
+ *
+ * `composure` and `experience` act as a hidden consistency trait: calm,
+ * experienced players converge faster and carry less noise; young or
+ * low-composure players swing more. A low-probability shock creates the
+ * multi-week hot/cold streaks that a pure formula would not produce.
  */
-function getHeadCoachInfluence(headCoachLevel: number): number {
-    // level 3 = 中间, 影响为 0
-    // 高于 3 每级 +0.1, 低于 3 每级 -0.1
-    return (headCoachLevel - 3) * 0.1;
+export function calculateNewForm(
+    inputs: FormUpdateInputs,
+    random: () => number = Math.random,
+): number {
+    const target = calculateFormTarget(inputs);
+
+    const consistency = clamp(
+        0.70 +
+            (clamp(inputs.composure, 0, 20) / 20) * 0.50 +
+            (Math.min(Math.max(inputs.experience, 0), 200) / 200) * 0.15,
+        0.60,
+        1.40,
+    );
+
+    const rate = (0.25 + random() * 0.20) * consistency;
+    const noise = (random() - 0.5) * (0.50 - consistency * 0.15);
+
+    const shockRoll = random();
+    let shock = 0;
+    if (shockRoll < 0.05) {
+        shock = 0.35 + random() * 0.55;
+    } else if (shockRoll < 0.10) {
+        shock = -(0.35 + random() * 0.55);
+    }
+
+    let next =
+        inputs.currentForm +
+        (target - inputs.currentForm) * rate +
+        noise +
+        shock;
+
+    next = clamp(next, FORM_MIN, FORM_MAX);
+
+    // A selected player must actually move. Without this, a target equal
+    // to the current value plus zero noise could "consume" a selection
+    // and leave the player just as stale as before.
+    if (Math.abs(next - inputs.currentForm) < 0.05) {
+        const direction =
+            Math.sign(target - inputs.currentForm) ||
+            (random() < 0.5 ? -1 : 1);
+        let nudged = clamp(inputs.currentForm + direction * 0.05, FORM_MIN, FORM_MAX);
+        if (Math.abs(nudged - inputs.currentForm) < 0.001) {
+            nudged = clamp(
+                inputs.currentForm - direction * 0.05,
+                FORM_MIN,
+                FORM_MAX,
+            );
+        }
+        next = nudged;
+    }
+
+    return Math.round(next * 100) / 100;
+}
+
+/** Convenience wrapper used by the weekly settlement. */
+export function updatePlayerForm(
+    inputs: FormUpdateInputs,
+    random: () => number = Math.random,
+): number {
+    return calculateNewForm(inputs, random);
+}
+
+function weeksSinceLastChange(
+    candidate: FormChangeCandidate,
+    season: number,
+    week: number,
+): number {
+    const current = season * GAME_SETTINGS.SEASON_LENGTH_WEEKS + week;
+    const last =
+        candidate.formLastChangedSeason * GAME_SETTINGS.SEASON_LENGTH_WEEKS +
+        candidate.formLastChangedWeek;
+
+    if (
+        candidate.formLastChangedSeason <= 0 &&
+        candidate.formLastChangedWeek <= 0
+    ) {
+        return current + 1;
+    }
+
+    return Math.max(1, current - last);
 }
 
 /**
- * 计算伤病影响 (受伤中 -0.5)
+ * Weighted sample without replacement: exactly `round(n / 3)` players,
+ * with weight proportional to `weeksSinceLastChange + 1`.
+ *
+ * `random` is injectable so tests can make the draw deterministic.
  */
-function getInjuryInfluence(currentInjuryValue: number): number {
-    return currentInjuryValue > 0 ? -0.5 : 0;
-}
+export function selectPlayersForFormUpdate<T extends FormChangeCandidate>(
+    players: readonly T[],
+    season: number,
+    week: number,
+    options: FormSelectionOptions = {},
+): T[] {
+    if (players.length === 0) return [];
 
-/**
- * 计算隐藏状态 (hidden condition)
- */
-export function calculateHiddenCondition(inputs: ConditionInputs): number {
-    const { minutesPlayed, fanEmotion, headCoachLevel, currentInjuryValue } = inputs;
+    const fraction = clamp(
+        options.fraction ?? FORM_WEEKLY_CHANGE_FRACTION,
+        0,
+        1,
+    );
+    const random = options.random ?? Math.random;
+    const targetCount = Math.min(
+        players.length,
+        Math.max(1, Math.round(players.length * fraction)),
+    );
 
-    const hidden =
-        getPlayTimeBaseline(minutesPlayed) +
-        getFanEmotionInfluence(fanEmotion) +
-        getHeadCoachInfluence(headCoachLevel) +
-        getInjuryInfluence(currentInjuryValue);
+    const pool = [...players];
+    const selected: T[] = [];
 
-    return hidden;
-}
+    while (selected.length < targetCount) {
+        const weights = pool.map(
+            (player) => weeksSinceLastChange(player, season, week) + 1,
+        );
+        const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
 
-/**
- * 计算更新后的 visible form
- * 使用随机收敛率和随机噪音
- */
-export function calculateNewForm(currentForm: number, hiddenCondition: number): number {
-    // 收敛率: 0.3 - 0.5
-    const convergenceRate = 0.3 + Math.random() * 0.2;
+        let ticket = random() * totalWeight;
+        let index = pool.length - 1;
 
-    // 随机噪音: -0.5 到 +0.5
-    const noise = Math.random() - 0.5;
+        for (let i = 0; i < pool.length; i++) {
+            ticket -= weights[i];
+            if (ticket < 0) {
+                index = i;
+                break;
+            }
+        }
 
-    // 计算新值
-    let newForm = currentForm + (hiddenCondition - currentForm) * convergenceRate + noise;
+        selected.push(pool[index]);
+        pool.splice(index, 1);
+    }
 
-    // 限制范围 0 - 5.99
-    newForm = Math.max(0, Math.min(5.99, newForm));
-
-    return Math.round(newForm * 100) / 100;
-}
-
-/**
- * 完整的 form 更新计算
- */
-export function updatePlayerForm(inputs: ConditionInputs): number {
-    const hiddenCondition = calculateHiddenCondition(inputs);
-    return calculateNewForm(inputs.currentForm, hiddenCondition);
+    return selected;
 }

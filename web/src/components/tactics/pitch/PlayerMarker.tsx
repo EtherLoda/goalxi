@@ -154,11 +154,11 @@ export function PlayerMarker({
       onClick={onClick}
       role="button"
       tabIndex={0}
-      aria-label={`${player.name} (${player.position}) — stamina ${player.stamina}, form ${player.form}`}
+      aria-label={`${player.name} (${player.position}) — stamina ${player.stamina}, form`}
     >
       <div className="flex items-center gap-1">
         {/* Form — vertical dots on the LEFT of the avatar */}
-        {renderVerticalStrip(formFilled, player.form, 'full', `form ${player.form}`)}
+        {renderVerticalStrip(formFilled, player.form, 'full', 'form')}
 
         {/* Avatar */}
         <div

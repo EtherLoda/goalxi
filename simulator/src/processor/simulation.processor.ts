@@ -1393,6 +1393,12 @@ export class SimulationProcessor extends WorkerHost {
         player.careerStats.club.yellowCards += playerCards.yellowCards;
         player.careerStats.club.redCards += playerCards.redCards;
 
+        // Weekly training exposure window. Kept separate from
+        // `matchMinutes` because the condition processor resets that
+        // column during the same tick.
+        player.recentMatchMinutes =
+          (player.recentMatchMinutes ?? 0) + stats.minutesPlayed;
+
         // Calculate and update experience
         const experienceGain = calculateMatchExperience(
           match.type,

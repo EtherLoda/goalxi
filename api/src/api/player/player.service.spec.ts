@@ -13,6 +13,11 @@ describe('PlayerService', () => {
     }).compile();
 
     service = module.get<PlayerService>(PlayerService);
+
+    // Squad-cap checks count existing senior players through the
+    // static entity repository; no DataSource is initialized in unit
+    // tests, so stub it to an empty squad by default.
+    jest.spyOn(PlayerEntity, 'count').mockResolvedValue(0);
   });
 
   afterEach(() => {

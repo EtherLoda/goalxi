@@ -9,6 +9,7 @@ import {
   AuctionStatus,
   FinanceEntity,
   MatchEntity,
+  MAX_SENIOR_SQUAD_SIZE,
   PlayerEntity,
   PlayerEventEntity,
   PlayerEventType,
@@ -254,6 +255,20 @@ export class TransferProcessor extends WorkerHost {
         });
         if (!buyer) {
           throw new Error(`Buyer team ${buyerTeamId} not found`);
+        }
+
+        // 1b. Squad-cap gate. Checked inside the settlement transaction
+        // and *before* any money moves: once a bid wins, the transfer
+        // cannot be silently dropped after the buyer has paid. Throwing
+        // here routes through the existing FAILED/cleanup path, which
+        // cancels the auction and releases the locked cash.
+        const buyerSquadSize = await manager
+          .getRepository(PlayerEntity)
+          .count({ where: { teamId: buyerTeamId, isYouth: false } });
+        if (buyerSquadSize >= MAX_SENIOR_SQUAD_SIZE) {
+          throw new Error(
+            `Buyer squad is full (max ${MAX_SENIOR_SQUAD_SIZE} senior players)`,
+          );
         }
 
         // Get buyer finance with pessimistic lock to prevent TOCTOU

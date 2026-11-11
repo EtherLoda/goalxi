@@ -45,7 +45,7 @@ Your day-to-day:
 - **Transfers** — buy from the open market, list your own players, track targets
 - **Youth** — recruit prospects through your scout network and develop them into starters
 - **Finances** — wages, attendance, stadium upgrades, transfer budget
-- **Staff** — hire from 7 staff roles (fitness, psychology, technical, set piece, GK coaches, doctors, head coach)
+- **Staff** — hire from 7 staff roles (fitness, strength, psychology, technical, set piece, GK coaches, doctors)
 
 You don't have to log in every day, but winning requires **continuous management**. Players need long-term development, the squad needs long-term planning.
 

@@ -121,7 +121,7 @@ export function getSkillCategory(skillKey: string): string | null {
  */
 export function getCategoryCoachRole(category: string): string {
   const map: Record<string, string> = {
-    physical: "FITNESS_COACH",
+    physical: "STRENGTH_COACH",
     technical: "TECHNICAL_COACH",
     goalkeeper: "GOALKEEPER_COACH",
     mental: "PSYCHOLOGY_COACH",

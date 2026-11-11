@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { TeamEntity,
-  DEFAULT_JOB_OPTIONS,
-} from '@goalxi/database';
+import { TeamEntity, DEFAULT_JOB_OPTIONS } from '@goalxi/database';
 import { OnboardingProcessor } from './processors/onboarding.processor';
 
 /**

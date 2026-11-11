@@ -2,16 +2,11 @@ import { OffsetPaginatedDto } from '@/common/dto/offset-pagination/paginated.dto
 import { Uuid } from '@/common/types/common.type';
 import { isUuid } from '@/common/utils/is-uuid.util';
 import { ErrorCode } from '@/constants/error-code.constant';
-import {
-  getRandomNameByNationality,
-  getRandomNationality,
-} from '@/constants/name-database';
 import { ValidationException } from '@/exceptions/validation.exception';
 import { paginate } from '@/utils/offset-pagination';
 import {
   BenchConfig,
   FanEntity,
-  GAME_SETTINGS,
   generateUniqueShortCode,
   isValidShortCode,
   LeagueEntity,
@@ -19,18 +14,15 @@ import {
   MatchEntity,
   MatchStatus,
   normalizeShortCode,
-  StaffEntity,
-  StaffLevel,
-  StaffRole,
   StadiumEntity,
   TeamEntity,
   UserEntity,
 } from '@goalxi/database';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
 import assert from 'assert';
 import { plainToInstance } from 'class-transformer';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { CreateTeamReqDto } from './dto/create-team.req.dto';
 import { ListTeamReqDto } from './dto/list-team.req.dto';
 import { TeamResDto } from './dto/team.res.dto';
@@ -48,8 +40,6 @@ export class TeamService {
 
   constructor(
     private readonly playerService: PlayerService,
-    @InjectRepository(StaffEntity)
-    private readonly staffRepo: Repository<StaffEntity>,
     private readonly scoutsService: ScoutsService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
@@ -310,45 +300,10 @@ export class TeamService {
 
     await team.save();
 
-    // Initialize team with a starting squad of 18 players
-    // Use team's nationality for player generation to create cohesive squads
+    // Initialize team with a starting squad of 18 players.
+    // Staff are deliberately NOT created here: a new club must hire
+    // its own coaches, including the fitness coach.
     await this.playerService.generateRandom(18, team.id, team.nationality);
-
-    // Create default Level 2 head coach
-    const nationality = team.nationality || getRandomNationality();
-    const { firstName, lastName } = getRandomNameByNationality(nationality);
-    const headCoach = this.staffRepo.create({
-      teamId: team.id,
-      name: `${firstName} ${lastName}`,
-      role: StaffRole.HEAD_COACH,
-      level: StaffLevel.LEVEL_2,
-      salary: 4000,
-      contractExpiry: new Date(
-        Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
-      ),
-      autoRenew: true,
-      isActive: true,
-      nationality,
-    });
-    await this.staffRepo.save(headCoach);
-
-    // Create default Level 2 fitness coach
-    const { firstName: fitFirst, lastName: fitLast } =
-      getRandomNameByNationality(nationality);
-    const fitnessCoach = this.staffRepo.create({
-      teamId: team.id,
-      name: `${fitFirst} ${fitLast}`,
-      role: StaffRole.FITNESS_COACH,
-      level: StaffLevel.LEVEL_2,
-      salary: 2000,
-      contractExpiry: new Date(
-        Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
-      ),
-      autoRenew: true,
-      isActive: true,
-      nationality,
-    });
-    await this.staffRepo.save(fitnessCoach);
 
     // [Onboarding] Seed the first scout candidate so a new manager
     // sees something in the inbox without waiting for the weekly

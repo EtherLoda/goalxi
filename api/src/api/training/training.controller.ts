@@ -50,6 +50,15 @@ export class TrainingController {
     );
   }
 
+  /** Get this week's roster-lock status and deadline */
+  @Get('roster-lock')
+  async getRosterLock(@CurrentUser('id') userId: Uuid): Promise<any> {
+    const team = await this.teamRepo.findOneBy({ userId });
+    if (!team) return null;
+
+    return this.trainingService.getRosterLock(team.id);
+  }
+
   /** Get training status for a specific player */
   @Get('player/:id')
   async getPlayerTraining(
