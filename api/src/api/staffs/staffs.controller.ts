@@ -220,6 +220,7 @@ export interface StaffDto {
   autoRenew: boolean;
   isActive: boolean;
   nationality?: string;
+  portraitKey?: string;
   trainedSkill?: string;
 }
 
@@ -269,6 +270,10 @@ function mapStaffToDto(s: StaffEntity): StaffDto {
     autoRenew: s.autoRenew,
     isActive: s.isActive,
     nationality: s.nationality,
+    portraitKey:
+      typeof s.appearance?.portraitKey === 'string'
+        ? s.appearance.portraitKey
+        : undefined,
     trainedSkill: s.trainedSkill,
   };
 }

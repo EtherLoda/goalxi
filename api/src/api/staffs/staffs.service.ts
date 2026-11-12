@@ -25,6 +25,8 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual, Repository } from 'typeorm';
 import { FinanceService } from '../finance/finance.service';
+import { generateStaffName } from './staff-name-pools';
+import { pickStaffPortrait } from './staff-portrait-catalog';
 
 /** Hard cap on active staff per club. */
 export const MAX_STAFF_PER_TEAM = 5;
@@ -208,16 +210,24 @@ export class StaffsService implements OnModuleInit {
       Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
     );
 
+    const portrait = pickStaffPortrait(role);
+
     const staff = this.staffRepo.create({
       teamId,
-      name: this.generateStaffName(role, level),
+      name: generateStaffName(role, portrait.gender, portrait.nationality),
       role,
       level,
       salary: STAFF_SALARY[level],
       contractExpiry,
       autoRenew: true,
       isActive: true,
+      nationality: portrait.nationality,
       trainedSkill,
+      appearance: {
+        portraitKey: portrait.key,
+        gender: portrait.gender,
+        nationality: portrait.nationality,
+      },
     });
 
     await this.staffRepo.save(staff);
@@ -501,47 +511,5 @@ export class StaffsService implements OnModuleInit {
       );
     }
     return currentSeasonWeek(new Date(), this.gameStart);
-  }
-
-  private generateStaffName(role: StaffRole, level: StaffLevel): string {
-    const firstNames = [
-      'John',
-      'Mike',
-      'Carlos',
-      'Hans',
-      'Pierre',
-      'Marco',
-      'Yuki',
-      'Ali',
-      'David',
-      'Luis',
-    ];
-    const lastNames = [
-      'Smith',
-      'Garcia',
-      'Mueller',
-      'Dubois',
-      'Rossi',
-      'Tanaka',
-      'Santos',
-      'Kim',
-      'Jensen',
-      'Obi',
-    ];
-    const prefix = {
-      [StaffRole.FITNESS_COACH]: 'Coach',
-      [StaffRole.STRENGTH_COACH]: 'Coach',
-      [StaffRole.PSYCHOLOGY_COACH]: 'Dr.',
-      [StaffRole.TECHNICAL_COACH]: 'Coach',
-      [StaffRole.SET_PIECE_COACH]: 'Coach',
-      [StaffRole.GOALKEEPER_COACH]: 'Coach',
-      [StaffRole.TACTICAL_ASSISTANT]: 'Coach',
-      [StaffRole.FINANCE_DIRECTOR]: 'Director',
-      [StaffRole.PSYCHOLOGY_EXPERT]: 'Dr.',
-      [StaffRole.TEAM_DOCTOR]: 'Dr.',
-    }[role];
-    const first = firstNames[Math.floor(Math.random() * firstNames.length)];
-    const last = lastNames[Math.floor(Math.random() * lastNames.length)];
-    return `${prefix} ${first} ${last}`;
   }
 }

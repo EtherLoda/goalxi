@@ -3,7 +3,7 @@ order: 8
 slug: staff
 title: Staff
 status: full
-lastUpdated: 2026-11-11
+lastUpdated: 2026-11-12
 relatedChapters: [7, 9]
 relatedEntries: [comparing-two-players]
 ---
@@ -13,6 +13,8 @@ relatedEntries: [comparing-two-players]
 Staff includes coaches, the team doctor, and management roles. Coaches train your players and recover their stamina, the doctor speeds up injury recovery, and some management roles are currently placeholders. All staff are managed from the dedicated **Staff page**.
 
 This chapter covers **how to hire, how to replace, how to fire, and what it costs**. Each club can employ at most **5 staff members** at once; the page shows five slots, and clicking an empty slot opens the hire dialog.
+Each role has **five portrait variants**; hiring assigns one at random and generates a name from that portrait's gender and nationality.
+
 
 > The training mechanics themselves (assignments, how skills grow) are in [chapter 7](07-training.md). Injury mechanics are in [chapter 4](04-player-attributes.md). Coach wages vs your budget are in [chapter 9: Finance](09-finance.md).
 

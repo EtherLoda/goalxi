@@ -120,3 +120,8 @@ stitch_design/**/*
 web/public/event-icons-preview.html
 web/public/event-icons-v2.html
 
+
+# MOSS portrait binaries are generated locally, uploaded to Cloudflare R2,
+# and deliberately kept out of git and the web bundle.
+artifacts/staff-portrait-samples/moss/
+web/public/staff/

@@ -7,6 +7,8 @@ import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
+
 const ROLE_ORDER = [
   { value: "fitness_coach", icon: "fitness_center" },
   { value: "strength_coach", icon: "fitness_center" },
@@ -286,74 +288,94 @@ export default function StaffPage() {
             return (
               <div
                 key={member.id}
-                className="flex min-h-64 flex-col rounded-2xl border border-outline-variant/15 bg-surface-container-low p-5 shadow-[0_16px_40px_rgba(0,0,0,0.28)]"
+                className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-outline-variant/15 bg-surface-container-low shadow-[0_16px_40px_rgba(0,0,0,0.28)]"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-                    <AppIcon
-                      name={role?.icon ?? "person"}
-                      className="text-xl"
+                <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-container">
+                  {member.portraitKey && STAFF_PORTRAIT_BASE_URL ? (
+                    <img
+                      src={`${STAFF_PORTRAIT_BASE_URL}/360/${member.portraitKey}.webp`}
+                      srcSet={`${STAFF_PORTRAIT_BASE_URL}/96/${member.portraitKey}.webp 96w, ${STAFF_PORTRAIT_BASE_URL}/360/${member.portraitKey}.webp 360w`}
+                      sizes="(max-width: 640px) 90vw, (max-width: 1280px) 30vw, 18vw"
+                      alt={member.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
                     />
-                  </span>
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-primary">
+                      <AppIcon
+                        name={role?.icon ?? "person"}
+                        className="text-5xl opacity-60"
+                      />
+                    </div>
+                  )}
                   <span
-                    className={`rounded-full bg-surface-container px-2 py-1 font-label text-[10px] font-bold ${coachLevelColorClass(member.level)}`}
+                    className={`absolute right-2 top-2 rounded-full border border-black/20 bg-black/65 px-2 py-1 font-label text-[10px] font-bold backdrop-blur ${coachLevelColorClass(member.level)}`}
                   >
                     {coachLevelLabel(member.level)}
                   </span>
-                </div>
-
-                <h2 className="mt-4 truncate font-headline text-lg font-bold text-on-surface">
-                  {member.name}
-                </h2>
-                <p className="mt-1 text-xs font-medium text-primary">
-                  {t(`roles.${member.role}`)}
-                </p>
-
-                {noEffect && (
-                  <span className="mt-2 w-fit rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-0.5 text-[10px] font-semibold text-signal-amber">
-                    {t("noEffectBadge")}
+                  <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-black/55 text-white/80 backdrop-blur">
+                    <AppIcon
+                      name={role?.icon ?? "person"}
+                      className="text-sm"
+                    />
                   </span>
-                )}
-
-                <div className="mt-4 space-y-2 border-t border-outline-variant/10 pt-4 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-on-surface-variant">
-                      {t("weeklySalary")}
-                    </span>
-                    <span className="font-semibold text-on-surface">
-                      {formatMoney(member.salary)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-on-surface-variant">
-                      {t("contractExpiry")}
-                    </span>
-                    <span className="font-medium text-on-surface">
-                      {formatDate(member.contractExpiry)}
-                    </span>
-                  </div>
                 </div>
 
-                <div className="mt-auto flex items-center gap-2 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => void toggleAutoRenew(member)}
-                    disabled={busyStaffId === member.id}
-                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                      member.autoRenew
-                        ? "border-positive/30 bg-positive/10 text-positive"
-                        : "border-outline-variant/25 bg-surface-container text-on-surface-variant"
-                    }`}
-                  >
-                    {t("autoRenew")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFireTarget(member)}
-                    className="rounded-lg border border-error/25 px-2 py-1.5 text-[11px] font-medium text-error transition-colors hover:bg-error/10"
-                  >
-                    {t("fire")}
-                  </button>
+                <div className="flex flex-1 flex-col p-4">
+                  <h2 className="truncate font-headline text-base font-bold text-on-surface">
+                    {member.name}
+                  </h2>
+                  <p className="mt-1 text-xs font-medium text-primary">
+                    {t(`roles.${member.role}`)}
+                  </p>
+
+                  {noEffect && (
+                    <span className="mt-2 w-fit rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-0.5 text-[10px] font-semibold text-signal-amber">
+                      {t("noEffectBadge")}
+                    </span>
+                  )}
+
+                  <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-on-surface-variant">
+                        {t("weeklySalary")}
+                      </span>
+                      <span className="font-semibold text-on-surface">
+                        {formatMoney(member.salary)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-on-surface-variant">
+                        {t("contractExpiry")}
+                      </span>
+                      <span className="font-medium text-on-surface">
+                        {formatDate(member.contractExpiry)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-auto flex items-center gap-2 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void toggleAutoRenew(member)}
+                      disabled={busyStaffId === member.id}
+                      className={`flex-1 rounded-lg border px-2 py-1.5 text-[10px] font-medium transition-colors ${
+                        member.autoRenew
+                          ? "border-positive/30 bg-positive/10 text-positive"
+                          : "border-outline-variant/25 bg-surface-container text-on-surface-variant"
+                      }`}
+                    >
+                      {t("autoRenew")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFireTarget(member)}
+                      className="rounded-lg border border-error/25 px-2 py-1.5 text-[10px] font-medium text-error transition-colors hover:bg-error/10"
+                    >
+                      {t("fire")}
+                    </button>
+                  </div>
                 </div>
               </div>
             );

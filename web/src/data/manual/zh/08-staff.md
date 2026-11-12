@@ -3,7 +3,7 @@ order: 8
 slug: staff
 title: 职员
 status: full
-lastUpdated: 2026-11-11
+lastUpdated: 2026-11-12
 relatedChapters: [7, 9]
 relatedEntries: [comparing-two-players]
 ---
@@ -13,6 +13,8 @@ relatedEntries: [comparing-two-players]
 职员(staff)包括教练、队医和管理岗位：教练负责训练你的球员、恢复他们的体能，队医加速伤病恢复，部分管理岗位目前只有岗位本身。所有职员都在专门的**职员页面**统一管理。
 
 这章讲职员**怎么请、怎么换、怎么解约、多少钱**。每支球队最多同时聘用 **5 名职员**；页面会显示 5 个位置，点击空位即可招聘。
+每个岗位有 **5 个随机形象**；招聘时随机分配一张，并按该形象的性别和国籍生成名字。
+
 
 > 训练机制本身(怎么分配、怎么练)见 [第 7 章](07-training.md)。伤病怎么治见 [第 4 章](04-player-attributes.md)。教练工资对预算的压力见 [第 9 章:财政](09-finance.md)。
 

@@ -2917,6 +2917,7 @@ interface Staff {
   autoRenew: boolean;
   isActive: boolean;
   nationality?: string;
+  portraitKey?: string;
   trainedSkill?: string;
 }
 

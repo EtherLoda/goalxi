@@ -66,6 +66,12 @@ describe('StaffsService hiring limits', () => {
     expect(staff.role).toBe(StaffRole.FINANCE_DIRECTOR);
     expect(staff.salary).toBe(2000);
     expect(staff.name).toMatch(/^Director /);
+    expect(staff.nationality).toBeTruthy();
+    expect(staff.appearance).toMatchObject({
+      portraitKey: expect.stringMatching(/^finance_director-/),
+      gender: expect.stringMatching(/^(male|female)$/),
+      nationality: expect.any(String),
+    });
     expect(staffRepo.save).toHaveBeenCalledTimes(1);
     expect(financeService.processTransaction).toHaveBeenCalledTimes(1);
   });
