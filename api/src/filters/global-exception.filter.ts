@@ -3,6 +3,7 @@ import { ErrorDto } from '@/common/dto/error.dto';
 import { AllConfigType } from '@/config/config.type';
 import { constraintErrors } from '@/constants/constraint-errors';
 import { ErrorCode } from '@/constants/error-code.constant';
+import { RateLimitException } from '@/exceptions/rate-limit.exception';
 import { ValidationException } from '@/exceptions/validation.exception';
 import { I18nTranslations } from '@/generated/i18n.generated';
 import {
@@ -40,6 +41,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof UnprocessableEntityException) {
       error = this.handleUnprocessableEntityException(exception);
+    } else if (exception instanceof RateLimitException) {
+      error = this.handleRateLimitException(exception);
     } else if (exception instanceof ValidationException) {
       error = this.handleValidationException(exception);
     } else if (exception instanceof HttpException) {
@@ -65,7 +68,42 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       this.logger.debug(error);
     }
 
+    // 429 callers need the machine-readable retry hint on the header as
+    // well: fetch clients (and Cloudflare in front of us) read it without
+    // parsing the body.
+    if (exception instanceof RateLimitException) {
+      response.setHeader(
+        'Retry-After',
+        String(exception.retryAfterSeconds),
+      );
+    }
+
     response.status(error.statusCode).json(error);
+  }
+
+  /**
+   * Handles RateLimitException thrown by AppThrottlerGuard.
+   * @param exception RateLimitException
+   * @returns ErrorDto with the same retry hint the header carries
+   */
+  private handleRateLimitException(exception: RateLimitException): ErrorDto {
+    const statusCode = exception.getStatus();
+    const errorRes = {
+      timestamp: new Date().toISOString(),
+      statusCode,
+      error: STATUS_CODES[statusCode],
+      errorCode: ErrorCode.R000,
+      message: (this.i18n?.t(
+        ErrorCode.R000 as unknown as keyof I18nTranslations,
+      ) ?? 'Too many requests') as unknown as string,
+      retryAfterSeconds: exception.retryAfterSeconds,
+    };
+
+    this.logger.warn(
+      `[RateLimit] ${statusCode} retryAfter=${exception.retryAfterSeconds}s`,
+    );
+
+    return errorRes;
   }
 
   /**

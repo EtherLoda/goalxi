@@ -101,6 +101,9 @@ export class RedisAuctionClient implements OnApplicationShutdown {
           },
           // 单次命令最大重试次数（与重连策略独立，是 command-level retry）
           maxRetriesPerRequest: 3,
+          // 单条命令超时：网络黑洞（丢包但不 RST）时不能让请求一直挂着。
+          // 500ms 比 HTTP 超时短一个量级，出问题时立刻降级而不是等前端超时。
+          commandTimeout: 500,
         });
       },
       inject: [ConfigService],

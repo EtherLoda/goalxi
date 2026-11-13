@@ -219,6 +219,9 @@ export class StorageService {
       // `fetch` wants a view backed by a plain ArrayBuffer; a Buffer may sit on
       // a pooled/SharedArrayBuffer, so hand it a copy.
       body: new Uint8Array(buffer),
+      // R2 has no server-side timeout we control; without an AbortSignal a
+      // stalled endpoint pins the upload request until the client gives up.
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {

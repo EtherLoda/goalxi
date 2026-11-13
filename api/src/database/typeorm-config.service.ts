@@ -114,6 +114,17 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
       poolSize: this.configService.get('database.maxConnections', {
         infer: true,
       }),
+      // Timeouts are the correct defence for a slow Postgres — not a circuit
+      // breaker: the pool already serialises callers and HealthStateService
+      // covers a hard outage. Without these, one pathological query holds a
+      // pooled connection until the client gives up and a handful of them
+      // starve the whole API. `connectionTimeoutMillis` bounds how long a
+      // request waits for a pool slot before failing fast.
+      extra: {
+        statement_timeout: 10_000,
+        idle_in_transaction_session_timeout: 10_000,
+        connectionTimeoutMillis: 3_000,
+      },
       ssl: this.configService.get('database.sslEnabled', { infer: true })
         ? {
             rejectUnauthorized: this.configService.get(

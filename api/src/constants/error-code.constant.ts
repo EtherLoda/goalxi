@@ -2,6 +2,9 @@ export enum ErrorCode {
   // Common Validation
   V000 = 'common.validation.error',
 
+  // Rate limiting
+  R000 = 'common.error.rate_limited',
+
   // Validation
   V001 = 'user.validation.is_empty',
   V002 = 'user.validation.is_invalid',

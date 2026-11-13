@@ -1105,6 +1105,81 @@ function removeToken(): void {
   localStorage.removeItem("goalxi_token");
 }
 
+/**
+ * Error thrown by every API helper in this file.
+ *
+ * Callers that only read `message` keep working (`ApiError extends Error`);
+ * callers that care about *why* can branch on `status`:
+ *   429 -> back off, honour `retryAfterSeconds`
+ *   503 -> service degraded, keep showing stale data
+ *   0   -> network failure or client-side timeout (no response at all)
+ */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/** Client-side ceiling. The API's own statement timeout is 10s, so this is
+ *  long enough for a slow-but-alive backend and short enough that a stalled
+ *  request does not hang a page forever. */
+const REQUEST_TIMEOUT_MS = 15_000;
+/** Only these methods are safe to replay: no server-side state changes. */
+const RETRYABLE_METHODS = new Set(["GET", "HEAD"]);
+/** "Momentarily unavailable", not "your request is wrong". */
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const RETRY_DELAY_MS = 250;
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds;
+  const date = Date.parse(value);
+  if (Number.isFinite(date)) {
+    return Math.max(0, Math.ceil((date - Date.now()) / 1000));
+  }
+  return undefined;
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const retryAfterSeconds = parseRetryAfter(
+    response.headers.get("Retry-After"),
+  );
+  const contentType = response.headers.get("content-type") ?? "";
+  let message = "";
+
+  if (contentType.includes("application/json")) {
+    const data = await response.json().catch(() => null);
+    const raw = data?.message;
+    message = Array.isArray(raw)
+      ? raw.join("; ")
+      : typeof raw === "string"
+        ? raw
+        : "";
+  } else {
+    // Cloudflare's 429/503 pages are HTML. Calling .json() on them throws a
+    // SyntaxError that masks the real status, so drain the body instead.
+    await response.text().catch(() => undefined);
+  }
+
+  if (!message) {
+    if (response.status === 429) {
+      message = "Too many requests. Please slow down and try again shortly.";
+    } else if (response.status === 503) {
+      message = "Service is temporarily unavailable. Please retry shortly.";
+    } else {
+      message = response.statusText || `Error ${response.status}`;
+    }
+  }
+
+  return new ApiError(message, response.status, retryAfterSeconds);
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -1119,22 +1194,51 @@ async function request<T>(
     (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  const method = (options.method ?? "GET").toUpperCase();
+  // A caller-supplied signal means "I control cancellation" — never replay.
+  const canRetry = RETRYABLE_METHODS.has(method) && !options.signal;
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
-    // Prefer the API's error message, fallback to status text
-    const errorMessage =
-      errorData?.message || response.statusText || `Error ${response.status}`;
-    throw new Error(errorMessage);
+  for (let attempt = 0; ; attempt++) {
+    let response: Response;
+
+    try {
+      response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+        signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      // No response at all: DNS failure, connection reset, or our timeout.
+      if (canRetry && attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        continue;
+      }
+      const timedOut =
+        error instanceof DOMException &&
+        (error.name === "TimeoutError" || error.name === "AbortError");
+      throw new ApiError(
+        timedOut
+          ? "The request timed out. Check your connection and try again."
+          : "Network error. Check your connection and try again.",
+        0,
+      );
+    }
+
+    if (response.ok) {
+      const text = await response.text();
+      if (!text) return null as T;
+      return JSON.parse(text) as T;
+    }
+
+    if (canRetry && attempt === 0 && RETRYABLE_STATUS.has(response.status)) {
+      // Drain before retrying so the connection can be reused.
+      await response.text().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      continue;
+    }
+
+    throw await toApiError(response);
   }
-
-  const text = await response.text();
-  if (!text) return null as T;
-  return JSON.parse(text) as T;
 }
 
 // ============================================================================

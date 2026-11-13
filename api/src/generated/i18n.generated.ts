@@ -12,6 +12,7 @@ export type I18nTranslations = {
         "error": {
             "internal_server_error": string;
             "entity_not_found": string;
+            "rate_limited": string;
         };
     };
     "forum": {

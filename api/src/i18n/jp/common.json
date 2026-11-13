@@ -1,5 +1,8 @@
 {
   "validation": {
     "error": "Common validation"
+  },
+  "error": {
+    "rate_limited": "リクエストが多すぎます。しばらく待ってから再度お試しください。"
   }
 }

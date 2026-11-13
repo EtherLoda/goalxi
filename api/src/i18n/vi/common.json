@@ -1,5 +1,8 @@
 {
   "validation": {
     "error": "Common validation"
+  },
+  "error": {
+    "rate_limited": "Quá nhiều yêu cầu. Vui lòng chậm lại và thử lại sau."
   }
 }

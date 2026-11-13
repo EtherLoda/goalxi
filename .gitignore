@@ -92,6 +92,8 @@ api/scripts/reset-db.js
 # Game manual — bilingual long-form reference, lives alongside the help KB
 !web/src/data/manual/**/*.md
 !web/src/data/manual/**/index.json
+# Operations runbooks — operational specs of record, tracked like the RFCs.
+!docs/operations/**/*.md
 # Performance / perf-tracking reports under docs/perf/.
 # Kept local: these are snapshots of a calibration experiment (like the
 # debug-*.spec.ts files below), not a spec of record. Superseded by

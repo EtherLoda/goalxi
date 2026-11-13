@@ -16,6 +16,7 @@ import helmet from 'helmet';
 import { DataSource } from 'typeorm';
 import { AuthService } from './api/auth/auth.service';
 import { AppModule } from './app.module';
+import { AppThrottlerGuard } from './common/resilience/app-throttler.guard';
 import { type AllConfigType } from './config/config.type';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { AuthGuard } from './guards/auth.guard';
@@ -144,11 +145,22 @@ async function bootstrap() {
     type: VersioningType.URI,
   });
 
+  // Cloudflare -> nginx -> Nest. Exactly ONE proxy hop is trusted, so
+  // `req.ip` becomes the client address nginx put into X-Forwarded-For
+  // (`real_ip` + `X-Forwarded-For $remote_addr` in
+  // docker/nginx/default.conf). Trusting more hops — or leaving this unset
+  // behind a reverse proxy — makes every caller share the proxy IP, which
+  // collapses all rate-limit buckets into one global lock.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   // Order matters: ReadinessGuard runs first so a DB outage short-circuits
   // with 503 before AuthGuard tries to query the session table and queues
-  // every request behind the connection-pool timeout.
+  // every request behind the connection-pool timeout. AppThrottlerGuard sits
+  // between them: a flood of requests with invalid tokens must be rejected
+  // before it reaches Redis (session blacklist) and Postgres on every hit.
   app.useGlobalGuards(
     new ReadinessGuard(app.get(HealthStateService), reflector),
+    app.get(AppThrottlerGuard),
     new AuthGuard(reflector, app.get(AuthService)),
   );
   app.useGlobalFilters(new GlobalExceptionFilter(configService));

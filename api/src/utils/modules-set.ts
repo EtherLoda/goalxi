@@ -165,6 +165,10 @@ function generateModulesSet(): ModuleMetadata['imports'] {
             infer: true,
           }),
           tls: configService.get('redis.tlsEnabled', { infer: true }),
+          // Every request reads the session blacklist through this store
+          // (verifyAccessToken). A hung Redis must surface as a fast error
+          // the caller can degrade on, not as a request that waits forever.
+          commandTimeout: 500,
         }),
       };
     },

@@ -4,6 +4,7 @@
   },
   "error": {
     "internal_server_error": "Has occurred an internal server error",
-    "entity_not_found": "Entity not found"
+    "entity_not_found": "Entity not found",
+    "rate_limited": "Too many requests. Please slow down and try again shortly."
   }
 }

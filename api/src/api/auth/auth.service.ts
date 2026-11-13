@@ -355,10 +355,28 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    // Force logout if the session is in the blacklist
-    const isSessionBlacklisted = await this.cacheManager.store.get<boolean>(
-      createCacheKey(CacheKey.SESSION_BLACKLIST, payload.sessionId),
-    );
+    // Force logout if the session is in the blacklist.
+    //
+    // The cache store now has a `commandTimeout`, so a hung/down Redis
+    // rejects here instead of hanging the request. Degrade open: losing the
+    // blacklist for a few seconds is far less damaging than turning a Redis
+    // blip into "every authenticated request is a 500". The trade-off is
+    // that a logged-out session can stay usable until the blip ends or the
+    // token expires.
+    let isSessionBlacklisted = false;
+    try {
+      isSessionBlacklisted = Boolean(
+        await this.cacheManager.store.get<boolean>(
+          createCacheKey(CacheKey.SESSION_BLACKLIST, payload.sessionId),
+        ),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `[Auth] session blacklist unavailable, degrading open: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
 
     if (isSessionBlacklisted) {
       throw new UnauthorizedException();

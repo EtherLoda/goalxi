@@ -77,6 +77,10 @@ services:
       DATABASE_HOST: db
       DATABASE_PORT: "5432"
       REDIS_HOST: redis
+      # Postgres allows 200 connections in total (see db.command below).
+      # 100 per replica (the dev default) x N app containers is how a pool
+      # exhausts the server and turns a slow query into a full outage.
+      DATABASE_MAX_CONNECTIONS: "25"
     expose: ["3000"]
     depends_on:
       db:
