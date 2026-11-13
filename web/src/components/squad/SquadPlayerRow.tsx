@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
-import { conditionToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
+import { formTier, formToneClass, staminaTier, staminaToneClass } from '@/lib/condition-tone';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import type { Player } from '@/lib/api';
 
@@ -15,6 +16,7 @@ interface SquadPlayerRowProps {
   isSelected: boolean;
   locale: string;
   onSelect: (player: Player) => void;
+  statusSlot?: ReactNode;
 }
 
 
@@ -35,7 +37,7 @@ function initialsOf(name: string): string {
  * pane. A `<div role="button">` rather than a real `<button>` because a button
  * may not contain a link — and the name really does have to be a link.
  */
-export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPlayerRowProps) {
+export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlot }: SquadPlayerRowProps) {
   const t = useTranslations();
   const isGk = player.isGoalkeeper;
   // Goalkeepers are flagged by an icon beside the name instead of a "GK" word in
@@ -109,6 +111,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPl
               />
             </span>
           ) : null}
+          {statusSlot}
           {player.onTransfer ? (
             <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-secondary">
               <AppIcon name="swap_horiz" className="text-base" label={t('squad.transfer.listed')} />
@@ -131,7 +134,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPl
           </span>
           <span className="tabular-nums normal-case tracking-normal">
             <span className="text-outline">{t('squad.form')}</span>{' '}
-            <span className={conditionToneClass(player.form, 4.2, 2.6)}>
+            <span className={formToneClass(player.form)}>
               {t(`squad.formTier.${formTier(player.form)}`)}
             </span>
           </span>

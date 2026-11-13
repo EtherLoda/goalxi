@@ -6,13 +6,15 @@
  * manager optimise around weekly noise instead of judging the squad. The two
  * scales share the same boundaries so a 3.0 always reads as the middle band.
  */
-export function conditionToneClass(value: number, good: number, ok: number): string {
-  if (value >= good) return 'text-primary';
-  if (value >= ok) return 'text-tertiary';
-  return 'text-error';
-}
-
 export type StaminaTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
+
+const TIER_TONE_CLASS: Record<StaminaTier, string> = {
+  excellent: 'text-accent',
+  good: 'text-signal-lime',
+  steady: 'text-on-surface-variant',
+  poor: 'text-signal-amber',
+  bad: 'text-error',
+};
 
 /**
  * Stamina as a five-band word. `3.0` is the middle band, not a warning; the
@@ -26,20 +28,9 @@ export function staminaTier(value: number): StaminaTier {
   return 'bad';
 }
 
-/** Five-band stamina colour, aligned with the five words above. */
+/** Five-band colour, aligned with the five words above. */
 export function staminaToneClass(value: number): string {
-  switch (staminaTier(value)) {
-    case 'excellent':
-      return 'text-accent';
-    case 'good':
-      return 'text-signal-lime';
-    case 'steady':
-      return 'text-tertiary';
-    case 'poor':
-      return 'text-signal-amber';
-    case 'bad':
-      return 'text-error';
-  }
+  return TIER_TONE_CLASS[staminaTier(value)];
 }
 
 export type FormTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
@@ -56,5 +47,10 @@ export function formTier(value: number): FormTier {
   if (value >= 3.0) return 'steady';
   if (value >= 2.4) return 'poor';
   return 'bad';
+}
+
+/** Five-band form colour; the middle band is neutral, not a warning. */
+export function formToneClass(value: number): string {
+  return TIER_TONE_CLASS[formTier(value)];
 }
 

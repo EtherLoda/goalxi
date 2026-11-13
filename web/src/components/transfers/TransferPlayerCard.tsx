@@ -8,7 +8,7 @@ import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { barClassFor } from "@/components/player/skill-display";
 import { getSpecialtyLabel } from "@/lib/specialties";
 import { StatTile } from "@/components/player/profile/player-profile-primitives";
-import { conditionToneClass, formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
+import { formToneClass, formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
 import { ExperienceTierLabel } from "@/components/ExperienceTierLabel";
 import { clubHref } from "@/lib/team-view";
 import { useRouter } from "next/navigation";
@@ -229,7 +229,7 @@ export default function TransferPlayerCard({
         <StatTile
           label={t("squad.form")}
           value={t(`squad.formTier.${formTier(player.form ?? 0)}`)}
-          tone={conditionToneClass(player.form ?? 0, 4.2, 2.6)}
+          tone={formToneClass(player.form ?? 0)}
         />
         <StatTile
           label={t("squad.exp")}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { conditionToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
+import { formToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
 import { ExperienceTierLabel } from '@/components/ExperienceTierLabel';
 import type { Player } from '@/lib/api';
 import { StatTile } from './player-profile-primitives';
@@ -39,7 +39,7 @@ export function PlayerStatTiles({ player }: { player: Player }) {
       <StatTile
         label={t('squad.form')}
         value={<span className="text-body font-black">{t(`squad.formTier.${currentFormTier}`)}</span>}
-        tone={conditionToneClass(player.form, 4.2, 2.6)}
+        tone={formToneClass(player.form)}
       />
       <StatTile
         label={t('squad.exp')}

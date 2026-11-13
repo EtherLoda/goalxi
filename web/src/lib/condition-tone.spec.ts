@@ -1,4 +1,4 @@
-import { formTier, staminaTier, staminaToneClass } from './condition-tone';
+import { formTier, formToneClass, staminaTier, staminaToneClass } from './condition-tone';
 
 describe('five-band condition tiers', () => {
   it.each([
@@ -19,6 +19,22 @@ describe('five-band condition tiers', () => {
   it('puts form 3.0 in the middle band instead of poor', () => {
     expect(formTier(3.0)).toBe('steady');
     expect(formTier(2.99)).toBe('poor');
+  });
+
+  it('gives form the same five distinct bands', () => {
+    const colours = new Set([
+      formToneClass(4.8),
+      formToneClass(4.0),
+      formToneClass(3.0),
+      formToneClass(2.5),
+      formToneClass(1.0),
+    ]);
+    expect(colours.size).toBe(5);
+  });
+
+  it('keeps the middle band neutral for both stats', () => {
+    expect(staminaToneClass(3.0)).toBe('text-on-surface-variant');
+    expect(formToneClass(3.0)).toBe('text-on-surface-variant');
   });
 
   it('uses five distinct colours for stamina', () => {

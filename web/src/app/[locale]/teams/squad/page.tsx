@@ -7,16 +7,11 @@ import { AppIcon } from '@/components/icons/AppIcon';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { SquadPlayerDetail } from '@/components/squad/SquadPlayerDetail';
-import { SquadPlayerRow } from '@/components/squad/SquadPlayerRow';
-import { SquadSortMenu } from '@/components/squad/SquadSortMenu';
-import {
-  DEFAULT_SQUAD_SORT,
-  sortSquad,
-  type SquadSort,
-} from '@/components/squad/squad-sort';
+import { DEFAULT_SQUAD_SORT, type SquadSort } from '@/components/squad/squad-sort';
+import { SquadPlayerList } from '@/components/squad/SquadPlayerList';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore } from '@/stores/gameStore';
-import { conditionToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
+import { formToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
 import { api, type Player, type PlayerEvent, type Team } from '@/lib/api';
 
 /** One "label + value" cell in the page header strip. */
@@ -140,8 +135,6 @@ function SquadPageContent() {
     };
   }, [selectedPlayerId]);
 
-  const sortedPlayers = useMemo(() => sortSquad(players, sort), [players, sort]);
-
   const averageOverall = useMemo(() => {
     if (players.length === 0) return 0;
     return Math.round(players.reduce((sum, p) => sum + p.overall, 0) / players.length);
@@ -198,7 +191,7 @@ function SquadPageContent() {
           <HeaderStat
             label={t('squad.avgForm')}
             value={t(`squad.formTier.${formTier(averageCondition.form)}`)}
-            tone={conditionToneClass(averageCondition.form, 4.2, 2.6)}
+            tone={formToneClass(averageCondition.form)}
           />
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat
@@ -219,31 +212,18 @@ function SquadPageContent() {
         </GlassPanel>
       ) : (
         <div className="grid grid-cols-1 items-start gap-section lg:grid-cols-[360px_minmax(0,1fr)]">
-          <GlassPanel size="sm" className="flex flex-col overflow-hidden lg:sticky lg:top-4 lg:max-h-[calc(100dvh-140px)]">
-            <div className="flex items-center justify-between gap-tight px-micro pb-tight pt-micro">
-              <div className="flex items-baseline gap-tight">
-                <KickerLabel>{t('squad.squad')}</KickerLabel>
-                <span className="font-label text-kicker tabular-nums text-outline">
-                  {players.length} {t('squad.players')}
-                </span>
-              </div>
-              <SquadSortMenu sort={sort} onChange={setSort} />
-            </div>
-
-            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
-              <div className="flex flex-col gap-0.5">
-                {sortedPlayers.map((player) => (
-                  <SquadPlayerRow
-                    key={player.id}
-                    player={player}
-                    isSelected={selectedPlayer?.id === player.id}
-                    locale={locale}
-                    onSelect={setSelectedPlayer}
-                  />
-                ))}
-              </div>
-            </div>
-          </GlassPanel>
+          <SquadPlayerList
+            players={players}
+            selectedPlayerId={selectedPlayer?.id ?? null}
+            onSelect={setSelectedPlayer}
+            locale={locale}
+            sort={sort}
+            onSortChange={setSort}
+            title={t('squad.squad')}
+            countLabel={`${players.length} ${t('squad.players')}`}
+            emptyText={t('squad.noPlayers')}
+            className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-140px)]"
+          />
 
           <GlassPanel size="sm" className="overflow-hidden lg:sticky lg:top-4 lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto">
             {selectedPlayer ? (
