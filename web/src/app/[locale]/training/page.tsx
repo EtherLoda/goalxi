@@ -354,7 +354,9 @@ export default function TrainingPage() {
   const [workspaceView, setWorkspaceView] = useState<"assign" | "projection">("assign");
 
   const [pendingAssignments, setPendingAssignments] = useState<Map<string, Set<number>>>(new Map());
-  const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
+  const [pendingRemovals, setPendingRemovals] = useState<
+    Map<string, { coachId: string; playerId: number }>
+  >(new Map());
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [latestUpdate, setLatestUpdate] = useState<TrainingUpdate | null>(null);
 
@@ -364,10 +366,6 @@ export default function TrainingPage() {
   const [currentGame, setCurrentGame] = useState<{ season: number; week: number }>({ season: 1, week: 1 });
 
   const pendingKey = (coachId: string, playerId: number) => `${coachId}::${playerId}`;
-  const parsePendingKey = (key: string): [string, number] => {
-    const lastSepIndex = key.lastIndexOf("::");
-    return [key.slice(0, lastSepIndex), Number(key.slice(lastSepIndex + 1))];
-  };
 
   const getMaxWeekForSeason = (season: number): number => {
     if (season === currentGame.season) return currentGame.week;
@@ -505,14 +503,11 @@ export default function TrainingPage() {
     (coachId: string): CoachPlayerWithGK[] => {
       const current = assignments.get(coachId) || [];
       const pendingAddIds = pendingAssignments.get(coachId) || new Set<number>();
-      const toRemove = new Set<number>(
-        Array.from(pendingRemovals)
-          .filter((key) => key.startsWith(`${coachId}::`))
-          .map((key) => parsePendingKey(key)[1]),
-      );
-
       const currentAfterRemovals: CoachPlayerWithGK[] = current
-        .filter((assignment) => !toRemove.has(assignment.playerId))
+        .filter(
+          (assignment) =>
+            !pendingRemovals.has(pendingKey(coachId, assignment.playerId)),
+        )
         .map((assignment) => {
           const preview = trainingPreview.find((player) => player.playerId === assignment.playerId);
           const roster = players.find((player) => player.id === assignment.playerId);
@@ -573,12 +568,22 @@ export default function TrainingPage() {
       return;
     }
 
+    if (pendingRemovals.has(pendingKey(coachId, playerId))) {
+      setPendingRemovals((prev) => {
+        const next = new Map(prev);
+        next.delete(pendingKey(coachId, playerId));
+        return next;
+      });
+      setSelectedPlayerId(null);
+      return;
+    }
+
     const displayed = getDisplayedPlayers(coachId);
     if (displayed.some((player) => player.playerId === playerId)) {
       // Re-adding a player who is only pending removal restores the committed
       // assignment instead of queuing a pointless unassign+assign pair.
       setPendingRemovals((prev) => {
-        const next = new Set(prev);
+        const next = new Map(prev);
         next.delete(pendingKey(coachId, playerId));
         return next;
       });
@@ -609,7 +614,7 @@ export default function TrainingPage() {
       return next;
     });
     setPendingRemovals((prev) => {
-      const next = new Set(prev);
+      const next = new Map(prev);
       next.delete(pendingKey(coachId, playerId));
       return next;
     });
@@ -657,7 +662,9 @@ export default function TrainingPage() {
 
     const isCurrent = assignments.get(coachId)?.some((assignment) => assignment.playerId === playerId);
     if (isCurrent) {
-      setPendingRemovals((prev) => new Set(prev).add(pendingKey(coachId, playerId)));
+      setPendingRemovals((prev) =>
+        new Map(prev).set(pendingKey(coachId, playerId), { coachId, playerId }),
+      );
     }
   };
 
@@ -665,8 +672,7 @@ export default function TrainingPage() {
     if (!hasPendingChanges) return;
     setIsSaving(true);
     try {
-      for (const key of pendingRemovals) {
-        const [coachId, playerId] = parsePendingKey(key);
+      for (const { coachId, playerId } of pendingRemovals.values()) {
         await api.staff.unassignPlayer(coachId, playerId);
       }
       for (const [coachId, playerIds] of pendingAssignments) {
@@ -681,7 +687,7 @@ export default function TrainingPage() {
       coachIds.forEach((id, index) => map.set(id, assignmentLists[index]));
       setAssignments(map);
       setPendingAssignments(new Map());
-      setPendingRemovals(new Set());
+      setPendingRemovals(new Map());
 
       const preview = await api.training.getWeeklyPoints();
       setTrainingPreview(preview);
@@ -696,7 +702,7 @@ export default function TrainingPage() {
 
   const cancelPending = () => {
     setPendingAssignments(new Map());
-    setPendingRemovals(new Set());
+    setPendingRemovals(new Map());
   };
 
   const handleUpdateTrainedSkill = async (coachId: string) => {
