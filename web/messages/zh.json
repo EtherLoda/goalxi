@@ -1271,6 +1271,7 @@
     "confirmUpgrade": "确认更换",
     "expiresOn": "到期日 {date}",
     "cannotAssignGoalkeeper": "只有守门员才能分配给守门员教练",
+    "goalkeeperNeedsGoalkeeperCoach": "守门员只能分配给门将教练",
     "updateSkillSuccess": "训练技能已更新",
     "rosterLockedTitle": "训练名单已锁定",
     "rosterLockedDescription": "本周名单已于 {time} 锁定，之后修改教练分配不会影响本周训练。",

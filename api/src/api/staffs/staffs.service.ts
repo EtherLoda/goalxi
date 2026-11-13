@@ -410,6 +410,15 @@ export class StaffsService implements OnModuleInit {
         'Goalkeeper coaches can only train goalkeepers',
       );
     }
+    // Goalkeepers cannot train with outfield coaches
+    if (
+      player.isGoalkeeper &&
+      coach.role !== StaffRole.GOALKEEPER_COACH
+    ) {
+      throw new BadRequestException(
+        'Goalkeepers can only train with the goalkeeper coach',
+      );
+    }
 
     const maxPlayers = getMaxPlayersForRole(coach.role);
 

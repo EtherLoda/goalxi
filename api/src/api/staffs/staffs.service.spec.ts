@@ -111,3 +111,64 @@ describe('StaffsService hiring limits', () => {
     expect(staffRepo.find).not.toHaveBeenCalled();
   });
 });
+
+describe('StaffsService goalkeeper assignment', () => {
+  const staffRepo = { findOne: jest.fn() };
+  const assignmentRepo = {
+    count: jest.fn(),
+    delete: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
+  };
+  const playerRepo = { findOne: jest.fn() };
+  let service: StaffsService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new StaffsService(
+      staffRepo as never,
+      {} as never,
+      {} as never,
+      assignmentRepo as never,
+      playerRepo as never,
+      { manager: {} } as never,
+      {} as never,
+    );
+  });
+
+  it('rejects a goalkeeper assigned to a technical coach', async () => {
+    staffRepo.findOne.mockResolvedValue({
+      id: 'coach-1',
+      teamId: 'team-1',
+      role: StaffRole.TECHNICAL_COACH,
+      isActive: true,
+    });
+    playerRepo.findOne.mockResolvedValue({
+      id: 1,
+      teamId: 'team-1',
+      isGoalkeeper: true,
+    });
+
+    await expect(service.assignPlayer('coach-1', 1)).rejects.toThrow(
+      'Goalkeepers can only train with the goalkeeper coach',
+    );
+  });
+
+  it('rejects an outfield player assigned to a goalkeeper coach', async () => {
+    staffRepo.findOne.mockResolvedValue({
+      id: 'coach-1',
+      teamId: 'team-1',
+      role: StaffRole.GOALKEEPER_COACH,
+      isActive: true,
+    });
+    playerRepo.findOne.mockResolvedValue({
+      id: 1,
+      teamId: 'team-1',
+      isGoalkeeper: false,
+    });
+
+    await expect(service.assignPlayer('coach-1', 1)).rejects.toThrow(
+      'Goalkeeper coaches can only train goalkeepers',
+    );
+  });
+});

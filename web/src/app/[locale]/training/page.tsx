@@ -568,6 +568,10 @@ export default function TrainingPage() {
       setNotification({ type: "error", message: t("training.cannotAssignGoalkeeper") });
       return;
     }
+    if (isGoalkeeper && coach.role !== "goalkeeper_coach") {
+      setNotification({ type: "error", message: t("training.goalkeeperNeedsGoalkeeperCoach") });
+      return;
+    }
 
     const displayed = getDisplayedPlayers(coachId);
     if (displayed.some((player) => player.playerId === playerId)) {
@@ -1073,7 +1077,7 @@ export default function TrainingPage() {
                                     : "border-white/[0.06] bg-surface-container-lowest/70"
                               }`}
                             >
-                              <span className={`flex h-8 w-8 items-center justify-center rounded-lg text-[10px] font-bold ${
+                              <span className={`flex h-10 w-10 items-center justify-center rounded-lg font-headline text-label font-bold ${
                                 pendingRemoval
                                   ? "bg-error/20 text-error"
                                   : player.pending
