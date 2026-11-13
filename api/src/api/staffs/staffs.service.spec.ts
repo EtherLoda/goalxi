@@ -150,8 +150,32 @@ describe('StaffsService goalkeeper assignment', () => {
     });
 
     await expect(service.assignPlayer('coach-1', 1)).rejects.toThrow(
-      'Goalkeepers can only train with the goalkeeper coach',
+      'Goalkeepers cannot train with the technical coach',
     );
+  });
+
+  it('allows a goalkeeper assigned to a strength coach', async () => {
+    staffRepo.findOne.mockResolvedValue({
+      id: 'coach-1',
+      teamId: 'team-1',
+      role: StaffRole.STRENGTH_COACH,
+      isActive: true,
+    });
+    playerRepo.findOne.mockResolvedValue({
+      id: 1,
+      teamId: 'team-1',
+      isGoalkeeper: true,
+    });
+    assignmentRepo.count.mockResolvedValue(0);
+    assignmentRepo.delete.mockResolvedValue({});
+    assignmentRepo.create.mockImplementation((value) => value);
+    assignmentRepo.save.mockImplementation(async (value) => value);
+
+    await expect(service.assignPlayer('coach-1', 1)).resolves.toMatchObject({
+      coachId: 'coach-1',
+      playerId: 1,
+      trainingCategory: 'physical',
+    });
   });
 
   it('rejects an outfield player assigned to a goalkeeper coach', async () => {

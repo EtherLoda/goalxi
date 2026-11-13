@@ -1271,7 +1271,7 @@
     "confirmUpgrade": "Confirm Upgrade",
     "expiresOn": "Expires on {date}",
     "cannotAssignGoalkeeper": "Only goalkeepers can be assigned to goalkeeper coach",
-    "goalkeeperNeedsGoalkeeperCoach": "Goalkeepers can only be assigned to the goalkeeper coach",
+    "goalkeeperCannotTechnical": "Goalkeepers cannot be assigned to the technical coach",
     "updateSkillSuccess": "Trained skill updated",
     "rosterLockedTitle": "Training roster locked",
     "rosterLockedDescription": "This week's roster was locked at {time}. Assignment changes no longer affect this week's training.",

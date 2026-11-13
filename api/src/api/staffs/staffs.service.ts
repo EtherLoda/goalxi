@@ -410,13 +410,14 @@ export class StaffsService implements OnModuleInit {
         'Goalkeeper coaches can only train goalkeepers',
       );
     }
-    // Goalkeepers cannot train with outfield coaches
+    // Goalkeepers cannot train with the technical coach, but may train
+    // with strength, psychology, set-piece, or goalkeeper coaches.
     if (
       player.isGoalkeeper &&
-      coach.role !== StaffRole.GOALKEEPER_COACH
+      coach.role === StaffRole.TECHNICAL_COACH
     ) {
       throw new BadRequestException(
-        'Goalkeepers can only train with the goalkeeper coach',
+        'Goalkeepers cannot train with the technical coach',
       );
     }
 
