@@ -180,6 +180,8 @@ At the bottom of the Training page, there's a **weekly training update** list:
 - **Form and stamina only show changes that cross an integer band** (4.x → 5.x or 4.x → 3.x is shown; 4.1 → 4.9 stays in 4.x and is hidden); skill level-ups always show
 - Filter by season + week to find a specific historical week
 
+**Upgrade projection**: switch to **Upgrade ETA** at the top-right of the coach workspace to see 100%-attendance estimates for each assigned player. Random training shows no week count.
+
 **How to use it**:
 - See if your core players are growing on schedule
 - Investigate "why did this player not move this week" — possibly not in the locked roster, unassigned, maxed, too old, or too few recent minutes
@@ -196,7 +198,7 @@ At the bottom of the Training page, there's a **weekly training update** list:
 5. **Set the coach's "main trained skill"** (optional)
 6. **Finish before Wednesday 22:00 UTC** — after the lock, this week's roster is fixed
 7. **Wait for the Thursday tick**
-8. **Read the training history** to confirm the growth
+8. **Check the projection and training history** to confirm progress
 
 ---
 

@@ -1303,6 +1303,17 @@
     "weeksToUpgrade": "{weeks}w",
     "skillMaxed": "Max",
     "randomTraining": "Random",
+    "viewAssign": "Training plan",
+    "viewProjection": "Upgrade ETA",
+    "projectionTitle": "Upgrade projections",
+    "projectionHint": "Estimated at 100% training attendance; random training excluded.",
+    "projectionFull": "100% training",
+    "projectionPlayer": "Player",
+    "projectionCoach": "Coach",
+    "projectionTarget": "Target",
+    "projectionEta": "ETA",
+    "projectionEmpty": "No assigned players",
+    "projectionEmptyHint": "Assign players in Training plan first, then check upgrade projections.",
     "updateSkillFailed": "Failed to update trained skill"
   },
   "staff": {

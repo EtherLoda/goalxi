@@ -1303,6 +1303,17 @@
     "weeksToUpgrade": "{weeks}周",
     "skillMaxed": "已满",
     "randomTraining": "随机",
+    "viewAssign": "训练安排",
+    "viewProjection": "升级预估",
+    "projectionTitle": "升级预估",
+    "projectionHint": "按 100% 训练出场估算，不含随机训练。",
+    "projectionFull": "100% 训练",
+    "projectionPlayer": "球员",
+    "projectionCoach": "教练",
+    "projectionTarget": "目标",
+    "projectionEta": "预计",
+    "projectionEmpty": "暂无分配球员",
+    "projectionEmptyHint": "先在训练安排中分配球员，再查看升级预估。",
     "updateSkillFailed": "更新训练技能失败"
   },
   "staff": {

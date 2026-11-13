@@ -23,6 +23,17 @@ import {
   type TrainingUpdate,
 } from "@/lib/api";
 
+interface ProjectionRow {
+  playerId: number;
+  playerName: string;
+  coachId: string;
+  coachName: string;
+  coachRole: string;
+  trainedSkill: string | null;
+  weeks: number | null;
+  pending: boolean;
+}
+
 interface CoachPlayerWithGK extends CoachAssignment {
   isGoalkeeper: boolean;
   overall?: number;
@@ -219,6 +230,106 @@ function WeeklyChangeChip({
   );
 }
 
+function ProjectionView({
+  rows,
+  locale,
+}: {
+  rows: ProjectionRow[];
+  locale: string;
+}) {
+  const t = useTranslations();
+  const weekLabel = (row: ProjectionRow) => {
+    if (row.pending || !row.trainedSkill) return "—";
+    if (row.weeks == null) return t("training.skillMaxed");
+    return t("training.weeksToUpgrade", { weeks: row.weeks });
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <KickerLabel>{t("training.projectionTitle")}</KickerLabel>
+            <span className="rounded bg-surface-container-high px-1.5 py-0.5 font-label text-[10px] tabular-nums text-on-surface-variant">
+              {rows.length}
+            </span>
+          </div>
+          <p className="mt-1 text-label text-on-surface-variant">
+            {t("training.projectionHint")}
+          </p>
+        </div>
+        <span className="rounded-full border border-accent/20 bg-accent/5 px-2 py-1 font-label text-[10px] text-accent">
+          {t("training.projectionFull")}
+        </span>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/25 bg-surface-container-low/40 px-6 py-12 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
+            <AppIcon name="analytics" className="text-xl" />
+          </span>
+          <p className="font-headline text-title font-bold text-on-surface">
+            {t("training.projectionEmpty")}
+          </p>
+          <p className="max-w-[340px] text-label text-on-surface-variant/75">
+            {t("training.projectionEmptyHint")}
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <div className="min-w-[540px]">
+            <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.9fr)_78px] gap-3 border-b border-white/[0.06] px-3 pb-2 font-label text-[9px] uppercase tracking-[0.12em] text-outline">
+              <span>{t("training.projectionPlayer")}</span>
+              <span>{t("training.projectionCoach")}</span>
+              <span>{t("training.projectionTarget")}</span>
+              <span className="text-right">{t("training.projectionEta")}</span>
+            </div>
+            {rows.map((row) => {
+              const role = STAFF_ROLE_LABELS[row.coachRole] ?? {
+                label: row.coachRole,
+                labelEn: row.coachRole,
+              };
+              return (
+                <div
+                  key={row.playerId}
+                  className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.9fr)_78px] items-center gap-3 border-b border-white/[0.04] px-3 py-2.5 last:border-0"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-container text-[9px] font-bold text-on-surface-variant">
+                      {getInitials(row.playerName)}
+                    </span>
+                    <span className="min-w-0 truncate text-[11px] font-semibold text-on-surface">
+                      {row.playerName}
+                    </span>
+                    {row.pending ? (
+                      <span className="shrink-0 rounded bg-signal-amber/15 px-1 py-0.5 font-label text-[8px] text-signal-amber">
+                        {t("training.pendingBadge")}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="min-w-0 truncate text-[10px] text-on-surface-variant">
+                    {locale === "zh" ? role.label : role.labelEn}
+                  </span>
+                  <span className="min-w-0 truncate text-[10px] text-on-surface-variant">
+                    {row.trainedSkill
+                      ? getSkillLabel(row.trainedSkill, locale)
+                      : t("training.randomTraining")}
+                  </span>
+                  <span
+                    className={`text-right text-[11px] font-bold tabular-nums ${row.pending || !row.trainedSkill || row.weeks == null ? "text-on-surface-variant/55" : row.weeks <= 1 ? "text-accent" : row.weeks <= 3 ? "text-signal-lime" : "text-signal-amber"}`}
+                  >
+                    {weekLabel(row)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TrainingPage() {
   const t = useTranslations();
   const locale = useLocale();
@@ -240,6 +351,7 @@ export default function TrainingPage() {
   const [dragOverCoachId, setDragOverCoachId] = useState<string | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [sort, setSort] = useState<SquadSort>(DEFAULT_SQUAD_SORT);
+  const [workspaceView, setWorkspaceView] = useState<"assign" | "projection">("assign");
 
   const [pendingAssignments, setPendingAssignments] = useState<Map<string, Set<number>>>(new Map());
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
@@ -367,6 +479,25 @@ export default function TrainingPage() {
     });
     return map;
   }, [assignments, staffList, pendingAssignments, pendingRemovals]);
+
+  const projectionRows = useMemo<ProjectionRow[]>(() => {
+    return Array.from(playerCoachMap.entries())
+      .map(([playerId, meta]) => {
+        const player = players.find((entry) => entry.id === playerId);
+        const preview = trainingPreview.find((entry) => entry.playerId === playerId);
+        return {
+          playerId,
+          playerName: player?.name ?? preview?.playerName ?? String(playerId),
+          coachId: meta.coachId,
+          coachName: meta.coachName,
+          coachRole: meta.coachRole,
+          trainedSkill: preview?.trainedSkill ?? null,
+          weeks: preview?.weeksToNextLevel ?? null,
+          pending: meta.pending,
+        };
+      })
+      .sort((a, b) => a.coachName.localeCompare(b.coachName) || a.playerName.localeCompare(b.playerName));
+  }, [playerCoachMap, players, trainingPreview]);
 
   const totalSlots = specializedCoaches.length * MAX_PLAYERS_PER_COACH;
 
@@ -725,7 +856,8 @@ export default function TrainingPage() {
             );
           }}
           footer={
-            selectedPlayer ? (
+            workspaceView === "assign" ? (
+              selectedPlayer ? (
               <div className="flex items-center gap-2 px-1">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-label font-semibold text-on-surface">{selectedPlayer.name}</p>
@@ -747,6 +879,7 @@ export default function TrainingPage() {
                 {t("training.selectHint")}
               </p>
             )
+            ) : undefined
           }
         />
 
@@ -760,14 +893,35 @@ export default function TrainingPage() {
                     {specializedCoaches.length}/{MAX_SPECIALIZED_COACHES}
                   </span>
                 </div>
-                <p className="mt-1 text-label text-on-surface-variant">
-                  {selectedPlayer
-                    ? t("training.selectedHint", { name: selectedPlayer.name })
-                    : t("training.selectHint")}
-                </p>
+                {workspaceView === "assign" ? (
+                  <p className="mt-1 text-label text-on-surface-variant">
+                    {selectedPlayer
+                      ? t("training.selectedHint", { name: selectedPlayer.name })
+                      : t("training.selectHint")}
+                  </p>
+                ) : null}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="inline-flex rounded-lg border border-white/[0.08] bg-surface-container-lowest/60 p-0.5">
+                  {([
+                    ["assign", "training.viewAssign"],
+                    ["projection", "training.viewProjection"],
+                  ] as const).map(([view, key]) => (
+                    <button
+                      key={view}
+                      onClick={() => setWorkspaceView(view)}
+                      aria-pressed={workspaceView === view}
+                      className={`rounded-md px-2.5 py-1 font-label text-[10px] transition-colors ${
+                        workspaceView === view
+                          ? "bg-primary font-bold text-on-primary"
+                          : "text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      {t(key)}
+                    </button>
+                  ))}
+                </div>
                 {hasPendingChanges ? (
                   <span className="rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-1 font-label text-[10px] text-signal-amber">
                     {t("training.pendingChanges", { count: pendingCount })}
@@ -776,7 +930,8 @@ export default function TrainingPage() {
               </div>
             </div>
 
-            {specializedCoaches.length === 0 ? (
+            {workspaceView === "assign" ? (
+              specializedCoaches.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/25 bg-surface-container-low/40 px-6 py-12 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
                   <AppIcon name="sports" className="text-xl" />
@@ -949,18 +1104,6 @@ export default function TrainingPage() {
                                   />
                                 </span>
                               </span>
-                              <span className="mt-1.5 flex w-full items-center justify-between gap-1 text-[9px] leading-none">
-                                <span className="min-w-0 truncate text-on-surface-variant/65">
-                                  {player.trainedSkill ? getSkillLabel(player.trainedSkill, locale) : t("training.randomTraining")}
-                                </span>
-                                <span className={`shrink-0 font-bold tabular-nums ${player.weeksToNextLevel == null ? "text-on-surface-variant/55" : player.weeksToNextLevel <= 1 ? "text-accent" : player.weeksToNextLevel <= 3 ? "text-signal-lime" : "text-signal-amber"}`}>
-                                  {player.trainedSkill && player.weeksToNextLevel != null
-                                    ? t("training.weeksToUpgrade", { weeks: player.weeksToNextLevel })
-                                    : player.trainedSkill
-                                      ? t("training.skillMaxed")
-                                      : "—"}
-                                </span>
-                              </span>
                               <button
                                 onClick={() => handleUnassign(coach.id, player.playerId)}
                                 className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-error/30 bg-surface-container text-error opacity-0 transition-opacity group-hover:opacity-100"
@@ -1016,6 +1159,9 @@ export default function TrainingPage() {
                   </Link>
                 ) : null}
               </div>
+            )
+            ) : (
+              <ProjectionView rows={projectionRows} locale={locale} />
             )}
           </GlassPanel>
 

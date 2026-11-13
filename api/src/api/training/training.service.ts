@@ -144,6 +144,15 @@ export class TrainingService {
         coachInputs,
         recentMatchMinutes,
       );
+      // ETA is intentionally quoted at full attendance: a manager can
+      // reasonably reach 180 recent minutes, and the week count should not
+      // fluctuate with the current 20%-100% exposure band.
+      const weeklyPointsAtFullExposure = computeWeeklyTrainingPoints(
+        player.fractionalAge,
+        effectiveStaminaIntensity,
+        coachInputs,
+        180,
+      );
 
       // Build skill breakdown
       const skillBreakdown = this.buildSkillBreakdown(player);
@@ -161,7 +170,7 @@ export class TrainingService {
           ? estimateWeeksToNextSkillLevel(
               targetBreakdown.current,
               targetBreakdown.potential,
-              weeklyPoints,
+              weeklyPointsAtFullExposure,
               targetSkill,
             )
           : null;
@@ -344,7 +353,7 @@ export interface TrainingPreviewDto {
   assignedCoachName?: string;
   /** Fixed target skill for the assigned coach; null/undefined means random. */
   trainedSkill?: string | null;
-  /** Whole weeks until the fixed target skill reaches its next level. */
+  /** Whole weeks until the fixed target skill reaches its next level, at 100% training exposure. */
   weeksToNextLevel?: number | null;
   age: number;
   stamina: number;

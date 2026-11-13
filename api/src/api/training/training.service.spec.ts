@@ -157,6 +157,32 @@ describe('TrainingService', () => {
       expect(result[0].assignedCoachName).toBe(techCoach.name);
     });
 
+    it('quotes ETA at full attendance regardless of current minutes', async () => {
+      const techCoach = createStaff(StaffRole.TECHNICAL_COACH, 5);
+      techCoach.trainedSkill = 'passing';
+      staffRepo.find.mockResolvedValue([techCoach]);
+      assignmentRepo.find.mockResolvedValue([
+        createAssignment(techCoach.id, 'player-1'),
+      ]);
+
+      playerRepo.find.mockResolvedValue([
+        createPlayer({ id: 'player-1', name: 'Low minutes', recentMatchMinutes: 0 }),
+      ]);
+      const lowMinutes = await service.getWeeklyTrainingPreview('team-1', 0.2);
+
+      playerRepo.find.mockResolvedValue([
+        createPlayer({ id: 'player-1', name: 'Full minutes', recentMatchMinutes: 180 }),
+      ]);
+      const fullMinutes = await service.getWeeklyTrainingPreview('team-1', 0.2);
+
+      expect(lowMinutes[0].trainedSkill).toBe('passing');
+      expect(fullMinutes[0].trainedSkill).toBe('passing');
+      expect(lowMinutes[0].weeksToNextLevel).toBeGreaterThan(0);
+      expect(lowMinutes[0].weeksToNextLevel).toBe(
+        fullMinutes[0].weeksToNextLevel,
+      );
+    });
+
     it('should skip youth players', async () => {
       staffRepo.find.mockResolvedValue([]);
       assignmentRepo.find.mockResolvedValue([]);
