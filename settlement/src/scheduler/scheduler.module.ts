@@ -50,6 +50,7 @@ import { FinanceSchedulerService } from './finance-scheduler.service';
 import { PlayerWageSchedulerService } from './player-wage-scheduler.service';
 import { SeniorDeclineSchedulerService } from './senior-decline-scheduler.service';
 import { TrainingRosterLockSchedulerService } from './training-roster-lock.scheduler';
+import { StaffContractSchedulerService } from './staff-contract.scheduler';
 import { LeagueStandingService } from './league-standing.service';
 import { SeasonTransitionService } from './season-transition.service';
 import { SeasonArchiveService } from '../services/season-archive.service';
@@ -158,6 +159,7 @@ import { NotificationModule } from '../notification/notification.module';
     PlayerWageSchedulerService,
     SeniorDeclineSchedulerService,
     TrainingRosterLockSchedulerService,
+    StaffContractSchedulerService,
     LeagueStandingService,
     SeasonTransitionService,
     SeasonArchiveService,
@@ -182,6 +184,7 @@ import { NotificationModule } from '../notification/notification.module';
     PlayerWageSchedulerService,
     SeniorDeclineSchedulerService,
     TrainingRosterLockSchedulerService,
+    StaffContractSchedulerService,
     LeagueStandingService,
     SeasonTransitionService,
     SeasonArchiveService,

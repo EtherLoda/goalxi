@@ -52,8 +52,8 @@ export function StatTile({
   tooltip?: React.ReactNode;
 }) {
   return (
-    <Tooltip label={tooltip} className="flex-1">
-      <div className="flex w-full flex-col items-center gap-micro rounded-xl bg-surface-container/60 px-tight py-2">
+    <Tooltip label={tooltip} className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-micro rounded-xl bg-surface-container/60 px-tight py-2">
         <span
           className={`font-headline text-xl font-black leading-none tabular-nums ${tone}`}
         >

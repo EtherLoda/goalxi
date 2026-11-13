@@ -3,7 +3,7 @@ order: 7
 slug: training
 title: 训练
 status: full
-lastUpdated: 2026-11-11
+lastUpdated: 2026-11-13
 relatedChapters: [2, 3, 4, 8, 9]
 relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, outfield-skills-meaning, gk-skills-vs-outfield]
 ---
@@ -27,7 +27,7 @@ relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, o
 - **训练名单锁定**:**周三 22:00(UTC)**,即周四结算前 2 小时
 - **每周训练结算**:**周四 00:00(UTC)**,球员数据更新
 - **只有锁定名单内的球员**获得本周专项训练
-- **每周一次调机会**:体能训练强度**一周只能改一次**
+- **每周一次调机会**:体能训练强度在**体能与医疗**页面调整,**一周只能改一次**
 - **教练分配 / 主要训练技能**:锁定前可改;锁定后改的,下个结算日才生效
 
 > 周一还有 35+ 岁衰退系统的后台跑(见 [第 4 章](04-player-attributes.md))。**那是衰退,不是训练**——两件事分开看。
@@ -44,7 +44,7 @@ relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, o
 - **折中**:大部分队用默认值附近,赛季末调整
 
 **怎么调**:
-- 进入训练场,看体能训练滑块
+- 进入 **体能与医疗** 页面,在右侧「体能」栏拖动体能训练滑块
 - 拖到目标值
 - **保存** — 一周只能改一次
 - 改完到下个周四结算时生效
@@ -189,7 +189,7 @@ relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, o
 
 ## 完整操作流程(总结)
 
-1. **设置体能训练强度** → 保存(一周一次)
+1. 在**体能与医疗**页面设置体能训练强度 → 保存(一周一次)
 2. **签约教练**(如果你没有或要升级)
 3. **升级教练**(提高等级,加训练加成)
 4. **分配球员**到教练(拖拽,每教练最多 3 人)

@@ -1,12 +1,10 @@
 /**
- * condition-tone.ts — how a 0–6 condition value should read as text.
+ * condition-tone.ts — text bands for condition values.
  *
- * 体能 and 状态 are both stored 0–5.99 and the UI shows them as `x/6` and `x/5`.
- * Two thresholds decide the colour: above `good` it is a strength, above `ok`
- * it is playable, below that it is a warning. Kept here rather than in a
- * component because the squad list, the squad detail pane and the full player
- * profile all need the same answer, and three slightly different thresholds
- * would make the same player look fit on one screen and tired on another.
+ * 体能 and 状态 are both stored 0–5.99. They are disclosed as five words, not
+ * raw decimals: the exact value is engine state and reading it would let a
+ * manager optimise around weekly noise instead of judging the squad. The two
+ * scales share the same boundaries so a 3.0 always reads as the middle band.
  */
 export function conditionToneClass(value: number, good: number, ok: number): string {
   if (value >= good) return 'text-primary';
@@ -14,18 +12,34 @@ export function conditionToneClass(value: number, good: number, ok: number): str
   return 'text-error';
 }
 
-export type ConditionTier = 'high' | 'mid' | 'low';
+export type StaminaTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
 
 /**
- * Condition as a word. The numbers move to a tooltip: `4/5` and `3/5` are a
- * one-point difference that nobody reads as "fresh" vs "played 70 minutes",
- * and the three condition values in the strip (体能 / 状态 / 经验) have to be
- * the same kind of thing or the row looks like it mixed units.
+ * Stamina as a five-band word. `3.0` is the middle band, not a warning; the
+ * exact number stays behind a tooltip where it is available but not primary.
  */
-export function conditionTier(value: number): ConditionTier {
-  if (value >= 4) return 'high';
-  if (value >= 2) return 'mid';
-  return 'low';
+export function staminaTier(value: number): StaminaTier {
+  if (value >= 4.6) return 'excellent';
+  if (value >= 3.9) return 'good';
+  if (value >= 3.0) return 'steady';
+  if (value >= 2.4) return 'poor';
+  return 'bad';
+}
+
+/** Five-band stamina colour, aligned with the five words above. */
+export function staminaToneClass(value: number): string {
+  switch (staminaTier(value)) {
+    case 'excellent':
+      return 'text-accent';
+    case 'good':
+      return 'text-signal-lime';
+    case 'steady':
+      return 'text-tertiary';
+    case 'poor':
+      return 'text-signal-amber';
+    case 'bad':
+      return 'text-error';
+  }
 }
 
 export type FormTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
@@ -39,7 +53,7 @@ export type FormTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
 export function formTier(value: number): FormTier {
   if (value >= 4.6) return 'excellent';
   if (value >= 3.9) return 'good';
-  if (value >= 3.1) return 'steady';
+  if (value >= 3.0) return 'steady';
   if (value >= 2.4) return 'poor';
   return 'bad';
 }

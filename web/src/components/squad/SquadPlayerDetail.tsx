@@ -13,6 +13,7 @@ interface SquadPlayerDetailProps {
   locale: string;
   events: readonly PlayerEvent[];
   jerseyColor?: string | null;
+  clubName?: string | null;
 }
 
 /**
@@ -24,7 +25,13 @@ interface SquadPlayerDetailProps {
  * no "open full profile" button: the player's NAME is the link, here and in
  * the list.
  */
-export function SquadPlayerDetail({ player, locale, events, jerseyColor }: SquadPlayerDetailProps) {
+export function SquadPlayerDetail({
+  player,
+  locale,
+  events,
+  jerseyColor,
+  clubName,
+}: SquadPlayerDetailProps) {
   const t = useTranslations();
   const profileHref = `/${locale}/players/${player.id}`;
 
@@ -35,6 +42,7 @@ export function SquadPlayerDetail({ player, locale, events, jerseyColor }: Squad
         locale={locale}
         nameHref={profileHref}
         accentColor={jerseyColor}
+        clubName={clubName}
         chips={
           <>
             <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface-variant">

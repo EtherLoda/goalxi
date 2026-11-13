@@ -115,6 +115,24 @@ export class PlayerPublicResDto {
 
   @NumberField({ int: true })
   @Expose()
+  currentInjuryValue: number;
+
+  @StringFieldOptional()
+  @Expose()
+  injuryType?: string | null;
+
+  @StringFieldOptional()
+  @Expose()
+  injuryState?: 'minor' | 'severe' | null;
+
+  @Expose()
+  injuredAt?: Date | null;
+
+  @Expose()
+  estimatedRecoveryDays?: number;
+
+  @NumberField({ int: true })
+  @Expose()
   currentWage: number;
 
   @DateField()

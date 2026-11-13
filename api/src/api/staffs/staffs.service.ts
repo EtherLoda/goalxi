@@ -23,7 +23,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThanOrEqual, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { FinanceService } from '../finance/finance.service';
 import { generateStaffName } from './staff-name-pools';
 import { pickStaffPortrait } from './staff-portrait-catalog';
@@ -48,6 +48,23 @@ export const STAFF_SALARY: Record<StaffLevel, number> = {
  */
 export function getSigningFee(level: StaffLevel): number {
   return STAFF_SALARY[level] * GAME_SETTINGS.SEASON_LENGTH_WEEKS;
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Compensation owed when a staff member is dismissed before the
+ * contract expires: remaining weeks (rounded up, minimum 1) x 2x salary.
+ * Expired contracts cost nothing.
+ */
+export function calculateTerminationFee(
+  staff: Pick<StaffEntity, 'salary' | 'contractExpiry'>,
+  now: Date = new Date(),
+): number {
+  const remainingMs = staff.contractExpiry.getTime() - now.getTime();
+  if (remainingMs <= 0) return 0;
+  const remainingWeeks = Math.max(1, Math.ceil(remainingMs / WEEK_MS));
+  return remainingWeeks * staff.salary * 2;
 }
 
 export const STAFF_LEVEL_SCORE: Record<StaffLevel, number> = {
@@ -232,7 +249,9 @@ export class StaffsService implements OnModuleInit {
 
     await this.staffRepo.save(staff);
 
-    // Record signing fee transaction (non-critical, staff already created)
+    // The signing fee and the staff row must not diverge. If the ledger
+    // write fails, remove the just-created staff member and surface the
+    // error instead of silently hiring for free.
     try {
       await this.financeService.processTransaction(
         teamId as Uuid,
@@ -245,7 +264,8 @@ export class StaffsService implements OnModuleInit {
       );
     } catch (error) {
       this.logger.error('Failed to record signing fee transaction', error);
-      // Don't throw - staff was already created
+      await this.staffRepo.remove(staff);
+      throw error;
     }
 
     return staff;
@@ -269,20 +289,13 @@ export class StaffsService implements OnModuleInit {
     }
 
     // Calculate termination fee
-    const now = new Date();
-    const remainingMs = staff.contractExpiry.getTime() - now.getTime();
-    if (remainingMs <= 0) {
+    const terminationFee = calculateTerminationFee(staff);
+    if (terminationFee <= 0) {
       // Contract expired, no fee needed
       staff.isActive = false;
       await this.staffRepo.save(staff);
       return;
     }
-
-    const remainingWeeks = Math.max(
-      1,
-      Math.ceil(remainingMs / (7 * 24 * 60 * 60 * 1000)),
-    );
-    const terminationFee = remainingWeeks * staff.salary * 2;
 
     const finance = await this.financeRepo.findOne({
       where: { teamId: staff.teamId as Uuid },
@@ -465,35 +478,6 @@ export class StaffsService implements OnModuleInit {
   /** Get assignment count for a coach */
   async getAssignmentCount(coachId: string): Promise<number> {
     return this.assignmentRepo.count({ where: { coachId } });
-  }
-
-  /** Process contract renewals at season end */
-  async processSeasonEnd(): Promise<{ renewed: number; expired: number }> {
-    const now = new Date();
-    const expiring = await this.staffRepo.find({
-      where: { contractExpiry: LessThanOrEqual(now), isActive: true },
-    });
-
-    let renewed = 0;
-    let expired = 0;
-
-    for (const staff of expiring) {
-      if (staff.autoRenew) {
-        // Renew for another season (see the note on hire).
-        const newExpiry = new Date(
-          Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
-        );
-        staff.contractExpiry = newExpiry;
-        await this.staffRepo.save(staff);
-        renewed++;
-      } else {
-        staff.isActive = false;
-        await this.staffRepo.save(staff);
-        expired++;
-      }
-    }
-
-    return { renewed, expired };
   }
 
   // Single source of truth for season/week. Delegates to the

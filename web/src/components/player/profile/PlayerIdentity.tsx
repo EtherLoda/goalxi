@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
+import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import type { Player } from '@/lib/api';
 import { initialsOf, MetaCell } from './player-profile-primitives';
@@ -16,6 +17,8 @@ interface PlayerIdentityProps {
   nameHref?: string;
   /** Jersey tint for the avatar wash. Falls back to the club green. */
   accentColor?: string | null;
+  /** Club name supplied by the screen when the payload has no joined team relation. */
+  clubName?: string | null;
   /** Position / transfer / youth chips, supplied by the screen that knows which matter. */
   chips?: ReactNode;
   /** Where the club chip should navigate. Omitted = rendered as plain text. */
@@ -37,6 +40,7 @@ export function PlayerIdentity({
   chips,
   actions,
   clubHref,
+  clubName,
 }: PlayerIdentityProps) {
   const t = useTranslations();
   const lang: 'en' | 'zh' = locale === 'en' ? 'en' : 'zh';
@@ -46,7 +50,7 @@ export function PlayerIdentity({
   // arrives with 0/undefined. Print an em dash instead of a confident zero:
   // a real PWI can never be 0 (it is a power curve over skills >= 1).
   const overall = player.overall || player.pwi || 0;
-  const clubLabel = player.teamName ?? t('player_profile.freeAgent');
+  const clubLabel = clubName ?? player.teamName ?? t('player_profile.freeAgent');
 
   const nameClass =
     'font-headline text-2xl font-black leading-none tracking-tight text-on-surface';
@@ -73,6 +77,7 @@ export function PlayerIdentity({
           ) : (
             <h1 className={nameClass}>{player.name}</h1>
           )}
+          <PlayerInjuryIcon player={player} />
           {/* The id is the only stable way for a player to say "this one" in a
               support request or to a friend; the name is not unique. */}
           <span

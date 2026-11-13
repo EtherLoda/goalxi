@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { CATEGORY_BARS, CATEGORY_COLORS, SKILL_CATEGORIES, SKILL_MAX, formatSkillLabel, getCategoryName } from "./skill-display";
 import { ExperienceTierLabel } from "../ExperienceTierLabel";
-import { formTier } from "@/lib/condition-tone";
+import { formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
 
 interface SkillBarProps {
   label: string;
@@ -98,12 +98,7 @@ export default function PlayerStatsCard({
 }: PlayerStatsCardProps) {
   const t = useTranslations("squad");
 
-  const staminaColor =
-    player.stamina >= 4
-      ? "text-accent"
-      : player.stamina >= 2
-        ? "text-signal-lime"
-        : "text-red-400";
+  const staminaColor = staminaToneClass(player.stamina);
 
   const formOrCondition = player.form ?? player.condition ?? 0;
   const formColor =
@@ -113,6 +108,7 @@ export default function PlayerStatsCard({
         ? "text-signal-lime"
         : "text-red-400";
   const formLabel = t(`formTier.${formTier(formOrCondition)}`);
+  const staminaLabel = t(`staminaTier.${staminaTier(player.stamina)}`);
 
   // Build skills data from skillBreakdown or currentSkills
   let skillsData: SkillData[] = [];
@@ -175,7 +171,7 @@ export default function PlayerStatsCard({
             <span className="text-[7px] text-muted">PWI</span>
           </div>
           <div className="flex flex-col items-center">
-            <span className={`text-sm font-black ${staminaColor}`}>{Math.floor(player.stamina)}</span>
+            <span className={`text-sm font-black ${staminaColor}`}>{staminaLabel}</span>
             <span className="text-[7px] text-muted">STA</span>
           </div>
           <div className="flex flex-col items-center">
@@ -228,7 +224,7 @@ export default function PlayerStatsCard({
           <span className="text-[8px] font-bold uppercase tracking-widest text-muted">PWI</span>
         </div>
         <div className="bg-ink-700 rounded-xl p-2 flex flex-col items-center justify-center border border-edge/10">
-          <div className={`text-lg font-black ${staminaColor}`}>{Math.floor(player.stamina)}</div>
+          <div className={`text-lg font-black ${staminaColor}`}>{staminaLabel}</div>
           <span className="text-[8px] font-bold uppercase tracking-widest text-muted">
             {locale === "zh" ? "体能" : "STA"}
           </span>

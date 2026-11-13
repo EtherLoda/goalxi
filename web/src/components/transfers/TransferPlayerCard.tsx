@@ -4,10 +4,11 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { type TransferAuction } from "@/lib/api";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
+import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { barClassFor } from "@/components/player/skill-display";
 import { getSpecialtyLabel } from "@/lib/specialties";
 import { StatTile } from "@/components/player/profile/player-profile-primitives";
-import { conditionTier, conditionToneClass, formTier } from "@/lib/condition-tone";
+import { conditionToneClass, formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
 import { ExperienceTierLabel } from "@/components/ExperienceTierLabel";
 import { clubHref } from "@/lib/team-view";
 import { useRouter } from "next/navigation";
@@ -120,6 +121,7 @@ export default function TransferPlayerCard({
             >
               {player.name}
             </Link>
+            <PlayerInjuryIcon player={player} />
             <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-label text-kicker font-bold tabular-nums text-outline">
               #{player.id}
             </span>
@@ -220,8 +222,8 @@ export default function TransferPlayerCard({
         />
         <StatTile
           label={t("squad.stamina")}
-          value={t(`squad.staminaTier.${conditionTier(player.stamina ?? 0)}`)}
-          tone={conditionToneClass(player.stamina ?? 0, 4, 2)}
+          value={t(`squad.staminaTier.${staminaTier(player.stamina ?? 0)}`)}
+          tone={staminaToneClass(player.stamina ?? 0)}
           tooltip={`${Math.min(5, Math.max(0, Math.round(player.stamina ?? 0)))}/5`}
         />
         <StatTile

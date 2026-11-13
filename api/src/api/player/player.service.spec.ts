@@ -1,4 +1,9 @@
-import { PlayerEntity } from '@goalxi/database';
+import {
+  currentGameDay,
+  GAME_SETTINGS,
+  PlayerEntity,
+  StaffEntity,
+} from '@goalxi/database';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreatePlayerReqDto } from './dto/create-player.req.dto';
 import { UpdatePlayerReqDto } from './dto/update-player.req.dto';
@@ -18,6 +23,7 @@ describe('PlayerService', () => {
     // static entity repository; no DataSource is initialized in unit
     // tests, so stub it to an empty squad by default.
     jest.spyOn(PlayerEntity, 'count').mockResolvedValue(0);
+    jest.spyOn(StaffEntity, 'find').mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -316,6 +322,42 @@ describe('PlayerService', () => {
       const result = await service.findOne(String(VALID_NUMERIC_ID));
 
       expect(result.teamName).toBe('Hello Goalxi FC');
+    });
+
+    it('exposes injury state and a doctor-adjusted recovery estimate', async () => {
+      const player = Object.assign(new PlayerEntity(), {
+        id: VALID_NUMERIC_ID,
+        name: 'F1',
+        teamId: '11111111-1111-1111-1111-111111111111',
+        createdDay: currentGameDay() - 18 * GAME_SETTINGS.DAYS_PER_YEAR,
+        currentInjuryValue: 45,
+        injuryType: 'muscle',
+        injuryState: 'severe',
+        injuredAt: new Date('2026-11-01T00:00:00Z'),
+        currentSkills: {
+          physical: {},
+          technical: {},
+          mental: {},
+          setPieces: {},
+        },
+        potentialSkills: {
+          physical: {},
+          technical: {},
+          mental: {},
+          setPieces: {},
+        },
+      });
+      (PlayerEntity.findOne as jest.Mock).mockResolvedValue(player);
+      (StaffEntity.find as jest.Mock).mockResolvedValue([
+        { teamId: '11111111-1111-1111-1111-111111111111', level: 3 },
+      ]);
+
+      const result = await service.findOne(String(VALID_NUMERIC_ID));
+
+      expect(result.currentInjuryValue).toBe(45);
+      expect(result.injuryType).toBe('muscle');
+      expect(result.injuryState).toBe('severe');
+      expect(result.estimatedRecoveryDays).toBeGreaterThan(0);
     });
   });
 });

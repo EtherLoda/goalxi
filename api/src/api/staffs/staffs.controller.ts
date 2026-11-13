@@ -23,6 +23,7 @@ import { CurrentUser } from '../../decorators/current-user.decorator';
 import { Public } from '../../decorators/public.decorator';
 import { AuthGuard } from '../../guards/auth.guard';
 import {
+  calculateTerminationFee,
   getSigningFee,
   MAX_STAFF_PER_TEAM,
   STAFF_SALARY,
@@ -221,6 +222,8 @@ export interface StaffDto {
   isActive: boolean;
   nationality?: string;
   portraitKey?: string;
+  /** Compensation owed if dismissed now; 0 after expiry. */
+  terminationFee: number;
   trainedSkill?: string;
 }
 
@@ -274,6 +277,7 @@ function mapStaffToDto(s: StaffEntity): StaffDto {
       typeof s.appearance?.portraitKey === 'string'
         ? s.appearance.portraitKey
         : undefined,
+    terminationFee: calculateTerminationFee(s),
     trainedSkill: s.trainedSkill,
   };
 }

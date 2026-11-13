@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
-import { InjuryBadge } from '@/components/player/InjuryBadge';
+import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
-import { conditionToneClass, formTier } from '@/lib/condition-tone';
+import { conditionToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import type { Player } from '@/lib/api';
 
@@ -79,6 +79,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPl
           >
             {player.name}
           </Link>
+          <PlayerInjuryIcon player={player} />
           {isGk ? (
             <Tooltip label={t('squad.gkHint')} side="bottom">
               <span
@@ -113,10 +114,6 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPl
               <AppIcon name="swap_horiz" className="text-base" label={t('squad.transfer.listed')} />
             </span>
           ) : null}
-          <InjuryBadge
-            player={player}
-            estimatedDays={Math.ceil((player.currentInjuryValue ?? 0) / 8)}
-          />
         </span>
 
         <span className="mt-0.5 flex items-center gap-tight font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
@@ -128,7 +125,9 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect }: SquadPl
           <span className="h-2.5 w-px bg-outline-variant/50" />
           <span className="tabular-nums normal-case tracking-normal">
             <span className="text-outline">{t('squad.stamina')}</span>{' '}
-            <span className={conditionToneClass(player.stamina, 4, 2)}>{Math.round(player.stamina)}</span>
+            <span className={staminaToneClass(player.stamina)}>
+              {t(`squad.staminaTier.${staminaTier(player.stamina)}`)}
+            </span>
           </span>
           <span className="tabular-nums normal-case tracking-normal">
             <span className="text-outline">{t('squad.form')}</span>{' '}

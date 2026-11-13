@@ -3,7 +3,7 @@ order: 8
 slug: staff
 title: Staff
 status: full
-lastUpdated: 2026-11-12
+lastUpdated: 2026-11-13
 relatedChapters: [7, 9]
 relatedEntries: [comparing-two-players]
 ---
@@ -94,7 +94,7 @@ Staff page → click any empty slot → choose a role.
 - Coach becomes **inactive** immediately (`isActive = false`)
 - All players assigned to this coach go back to the **unassigned pool**
 - **No more weekly wage**
-- A **termination fee** may apply (weeks-of-wage compensation)
+- A **termination fee** applies; the dialog shows the exact amount (formula below)
 
 > Want to upgrade after firing? **Hire a new one** (pays the new signing fee). "Upgrading a coach" is just this flow in the system.
 
@@ -103,7 +103,7 @@ Staff page → click any empty slot → choose a role.
 ## "Upgrading" a coach = fire + rehire
 
 **There's no in-place upgrade** mechanism. So-called "upgrading" in the system is:
-1. Fire the existing coach (may pay termination fee)
+1. Fire the existing coach (pays the termination fee)
 2. Rehire at a higher level (pays new signing fee)
 3. Old player assignments are **lost — re-drag** everyone
 
@@ -141,17 +141,22 @@ Each specialised coach can take **up to 3 players**. The detailed mechanics are 
 
 ## Contracts and renewals
 
-Every staff member has a **contract**:
-- **Expiry date** (default 1 season, currently 11 weeks)
-- **Auto-renew** (default true)
-- Renewal **costs nothing** — just extends the contract by 1 season
-- **Turn off auto-renew** → at the expiry date the staff member **auto-deactivates** (no new contract)
+- Every contract lasts **77 days (11 weeks — one season)** from the hire date, not aligned to the season boundary
+- **Auto-renew is on by default**: on the expiry date the contract is extended by another 77 days
+- With auto-renew off, the staff member becomes **inactive immediately** at expiry, wages stop, and their player assignments are cleared
+- Renewal/expiry is checked **daily** in the background, not batched at season end
+- **Signing fee = 11 weeks of wages**, paid once; the weekly wage is deducted every week
 
-**At season end**:
-- Auto-renew on → renew 1 season, stays active
-- Auto-renew off → deactivates; you have no staff member next season
+## Termination fee
 
-**Manual early termination**: just **fire** (immediate deactivation + may pay termination fee)
+The dismissal dialog shows the **exact fee for that staff member**.
+
+Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly wage × 2**
+
+- Contract already expired: **0**
+- Example: wage 2,000, 11 weeks left → 2,000 × 11 × 2 = **44,000**
+- Example: wage 128,000, 11 weeks left → **2,816,000**
+- You cannot dismiss without enough balance; the fee is recorded as a club expense
 
 ---
 
@@ -194,7 +199,7 @@ Every staff member has a **contract**:
 ❌ **"I want a 3rd specialised coach"** — **max 2 specialised**; fire one first
 ❌ **"I hired but don't see the coach"** — payment may have failed; refresh the Training page
 ❌ **"I fired but didn't get a refund"** — **signing fee is non-refundable**; you only stop paying the weekly wage
-❌ **"Contract expired and the coach is gone"** — auto-renew was off; **turn it on at season end**
+❌ **"Contract expired and the coach is gone"** — auto-renew was off; **turn it on before expiry**
 ❌ **"My doctor is gone"** — same as above
 ❌ **"I changed the main trained skill but the player still trains elsewhere"** — probably the main skill **hit potential** and the system fell back to random (see [chapter 7](07-training.md))
 ❌ **"S-tier doctor is too expensive"** — depends on injury pressure. Lots of injuries → buy; few → D-C is enough

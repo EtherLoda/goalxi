@@ -1,6 +1,7 @@
 import {
   FanEntity,
   FinanceEntity,
+  FinanceSeasonSummaryEntity,
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
@@ -104,6 +105,10 @@ describe('FinanceService', () => {
         {
           provide: getRepositoryToken(PlayerEntity),
           useFactory: mockPlayerRepo,
+        },
+        {
+          provide: getRepositoryToken(FinanceSeasonSummaryEntity),
+          useValue: {},
         },
         { provide: DataSource, useFactory: mockDataSource },
       ],

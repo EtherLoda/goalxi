@@ -224,19 +224,6 @@ export default function StaffPage() {
             {t("subtitle", { max: maxStaff })}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="rounded-full border border-outline-variant/20 bg-surface-container-low px-4 py-2 text-sm text-on-surface-variant">
-            {staff.length} / {maxStaff}
-          </span>
-          <button
-            type="button"
-            onClick={openHireModal}
-            disabled={!hasFreeSlot}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            + {t("hireTitle")}
-          </button>
-        </div>
       </header>
 
       {loadError && (
@@ -542,6 +529,14 @@ export default function StaffPage() {
             <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
               {t("fireConfirm", { name: fireTarget.name })}
             </p>
+            <div className="mt-4 flex items-center justify-between rounded-lg border border-outline-variant/15 bg-surface-container-low px-4 py-3 text-sm">
+              <span className="text-on-surface-variant">
+                {t("terminationFee")}
+              </span>
+              <span className="font-semibold text-error">
+                {formatMoney(fireTarget.terminationFee)}
+              </span>
+            </div>
             <div className="mt-6 flex gap-3">
               <button
                 type="button"

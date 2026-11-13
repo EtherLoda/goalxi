@@ -640,6 +640,8 @@ interface Player {
   injuryType?: "muscle" | "ligament" | "joint" | "head" | "other" | null;
   injuryState?: "minor" | "severe" | null;
   injuredAt?: string | null;
+  /** Doctor-adjusted estimate from the API, when available. */
+  estimatedRecoveryDays?: number;
 }
 
 export interface PlayerInjuryStatus {
@@ -3022,6 +3024,7 @@ interface Staff {
   isActive: boolean;
   nationality?: string;
   portraitKey?: string;
+  terminationFee: number;
   trainedSkill?: string;
 }
 

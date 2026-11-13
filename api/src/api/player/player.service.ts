@@ -3,12 +3,16 @@ import { paginate } from '@/utils/offset-pagination';
 import {
   calculatePlayerPWI,
   calculatePotentialAbility,
+  estimateRecoveryDays,
   formatPWI,
+  GAME_SETTINGS,
   getYouthSkillKeys,
   MAX_SENIOR_SQUAD_SIZE,
   PlayerEntity,
   PlayerSkills,
   PROMOTION_REVEAL_THRESHOLD,
+  StaffEntity,
+  StaffRole,
 } from '@goalxi/database';
 import {
   BadRequestException,
@@ -18,6 +22,7 @@ import {
 } from '@nestjs/common';
 import assert from 'assert';
 import { plainToInstance } from 'class-transformer';
+import { In } from 'typeorm';
 import {
   getRandomNameByNationality,
   getRandomNationality,
@@ -55,9 +60,18 @@ export class PlayerService {
     });
 
     const DtoClass = reqDto.detailed ? PlayerResDto : PlayerPublicResDto;
+    const doctorLevels = await this.getDoctorLevels(
+      players.map((player) => player.teamId),
+    );
 
     return new OffsetPaginatedDto(
-      players.map((player) => this.mapToResDto(player, DtoClass as any)),
+      players.map((player) =>
+        this.mapToResDto(
+          player,
+          DtoClass as any,
+          doctorLevels.get(player.teamId ?? '') ?? 0,
+        ),
+      ),
       metaDto,
     );
   }
@@ -78,7 +92,11 @@ export class PlayerService {
       throw new NotFoundException('Player not found');
     }
 
-    return this.mapToResDto(player, PlayerResDto);
+    const doctorLevel = player.teamId
+      ? ((await this.getDoctorLevels([player.teamId])).get(player.teamId) ?? 0)
+      : 0;
+
+    return this.mapToResDto(player, PlayerResDto, doctorLevel);
   }
 
   async create(reqDto: CreatePlayerReqDto): Promise<PlayerResDto> {
@@ -281,9 +299,49 @@ export class PlayerService {
     return [currentSkills, potentialSkills];
   }
 
-  private mapToResDto(player: PlayerEntity, DtoClass: any = PlayerResDto): any {
+  /**
+   * Batch-resolve the active team doctor level for every team represented in a
+   * page of players. The level is needed to turn `currentInjuryValue` into the
+   * same recovery estimate the medical room shows.
+   */
+  private async getDoctorLevels(
+    teamIds: Array<string | null | undefined>,
+  ): Promise<Map<string, number>> {
+    const uniqueTeamIds = [
+      ...new Set(teamIds.filter((teamId): teamId is string => !!teamId)),
+    ];
+    if (uniqueTeamIds.length === 0) return new Map();
+
+    const doctors = await StaffEntity.find({
+      where: {
+        teamId: In(uniqueTeamIds),
+        role: StaffRole.TEAM_DOCTOR,
+        isActive: true,
+      },
+    });
+
+    return new Map(
+      doctors.map((doctor) => [doctor.teamId, Number(doctor.level)]),
+    );
+  }
+
+  private mapToResDto(
+    player: PlayerEntity,
+    DtoClass: any = PlayerResDto,
+    doctorLevel = 0,
+  ): any {
     const [years, days] = player.getExactAge();
     const pwiResult = calculatePlayerPWI(player);
+    const exactAge = years + days / GAME_SETTINGS.DAYS_PER_YEAR;
+    const estimatedRecoveryDays =
+      player.currentInjuryValue > 0
+        ? estimateRecoveryDays(
+            player.currentInjuryValue,
+            exactAge,
+            doctorLevel,
+          )
+        : undefined;
+
     return plainToInstance(DtoClass, {
       id: player.id,
       teamId: player.teamId,
@@ -314,6 +372,11 @@ export class PlayerService {
       experience: player.experience,
       form: player.form,
       stamina: player.stamina,
+      currentInjuryValue: player.currentInjuryValue ?? 0,
+      injuryType: player.injuryType ?? null,
+      injuryState: player.injuryState ?? null,
+      injuredAt: player.injuredAt ?? null,
+      estimatedRecoveryDays,
       currentWage: player.currentWage,
       createdAt: player.createdAt,
       updatedAt: player.updatedAt,

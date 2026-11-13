@@ -433,11 +433,15 @@ export class FinanceService {
       where: { teamId, isActive: true },
     });
     for (const staff of staffMembers) {
-      const baseWage =
+      // The contract salary is the source of truth shown on the staff
+      // page and used by the termination-fee calculation. The level
+      // table is legacy and must not disagree with the contract.
+      const staffWage =
+        staff.salary ||
         FINANCE_CONSTANTS.STAFF_WAGE[
           staff.level as keyof typeof FINANCE_CONSTANTS.STAFF_WAGE
-        ] || 15000;
-      const staffWage = baseWage;
+        ] ||
+        15000;
       expenseRows.push({
         amount: staffWage,
         type: TransactionType.STAFF_EXPENSES,

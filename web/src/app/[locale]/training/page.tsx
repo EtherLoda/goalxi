@@ -16,7 +16,6 @@ import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
 import { SKILL_LEVELS } from "@/lib/constants";
 
 const STAFF_ROLE_LABELS: Record<string, { label: string; labelEn: string }> = {
-  fitness_coach: { label: "体能教练", labelEn: "Fitness Coach" },
   strength_coach: { label: "力量教练", labelEn: "Strength Coach" },
   psychology_coach: { label: "心理教练", labelEn: "Psychology Coach" },
   technical_coach: { label: "技术教练", labelEn: "Technical Coach" },
@@ -106,13 +105,11 @@ export default function TrainingPage() {
   const [trainingPreview, setTrainingPreview] = useState<TrainingPlayer[]>([]);
   const [rosterLock, setRosterLock] = useState<TrainingRosterLock | null>(null);
   const [assignments, setAssignments] = useState<Map<string, CoachAssignment[]>>(new Map());
-  const [staminaIntensity, setStaminaIntensity] = useState(0.1);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   // Hire coach modal
   const [showHireModal, setShowHireModal] = useState(false);
-  const [showHireFitnessModal, setShowHireFitnessModal] = useState(false);
   const [costSummary, setCostSummary] = useState<StaffCostSummary | null>(null);
   const [selectedCoachType, setSelectedCoachType] = useState("technical_coach");
   const [selectedLevel, setSelectedLevel] = useState(1);
@@ -122,10 +119,6 @@ export default function TrainingPage() {
   // Fire coach confirmation
   const [showFireConfirm, setShowFireConfirm] = useState<string | null>(null);
   const [isFiring, setIsFiring] = useState(false);
-
-  // Upgrade fitness coach modal
-  const [showUpgradeFitnessModal, setShowUpgradeFitnessModal] = useState(false);
-  const [isUpgrading, setIsUpgrading] = useState(false);
 
   // Edit trained skill state
   const [editingTrainedSkillCoachId, setEditingTrainedSkillCoachId] = useState<string | null>(null);
@@ -170,11 +163,6 @@ export default function TrainingPage() {
     }
   }, [notification]);
 
-  // Sync localStaminaIntensity when staminaIntensity loads from API
-  useEffect(() => {
-    setLocalStaminaIntensity(staminaIntensity);
-  }, [staminaIntensity]);
-
   // Generate key for pending removal tracking (use :: separator to avoid UUID conflicts)
   const pendingKey = (coachId: string, playerId: number) => `${coachId}::${playerId}`;
   const parsePendingKey = (key: string): [string, number] => {
@@ -218,12 +206,6 @@ export default function TrainingPage() {
             setAssignments(map);
           });
 
-        // Get team's stamina intensity
-        if (team.id) {
-          api.teams.getById(team.id).then(t => {
-            setStaminaIntensity(t.staminaTrainingIntensity ?? 0.1);
-          });
-        }
       })
       .catch(console.error)
       .finally(() => setIsLoading(false));
@@ -237,27 +219,6 @@ export default function TrainingPage() {
       .then(update => setLatestUpdate(update))
       .catch(console.error);
   }, [selectedSeason, selectedWeek, team?.id]);
-
-  const [localStaminaIntensity, setLocalStaminaIntensity] = useState(staminaIntensity);
-
-  const handleStaminaIntensityChange = (newValue: number) => {
-    setLocalStaminaIntensity(newValue);
-  };
-
-  const handleSaveStamina = async () => {
-    if (!team?.id) return;
-    setIsSaving(true);
-    try {
-      await api.teams.update(team.id, { staminaTrainingIntensity: localStaminaIntensity });
-      setStaminaIntensity(localStaminaIntensity);
-      setNotification({ message: t('training.staminaSaved'), type: 'success' });
-    } catch (error) {
-      console.error("Failed to update stamina intensity:", error);
-      setNotification({ message: t('training.staminaSaveFailed'), type: 'error' });
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const handleAssignPlayer = async (coachId: string, playerId: number) => {
     try {
@@ -328,25 +289,6 @@ export default function TrainingPage() {
     }
   };
 
-  const handleHireFitnessCoach = async () => {
-    setIsHiring(true);
-    try {
-      const newStaff = await api.staff.hire("fitness_coach", selectedLevel);
-      setStaffList(prev => [...prev, newStaff]);
-      setShowHireFitnessModal(false);
-      // Refresh cost summary
-      const costs = await api.staff.getCostSummary();
-      setCostSummary(costs);
-      setNotification({ message: t('training.hireSuccess'), type: 'success' });
-    } catch (error) {
-      console.error("Failed to hire fitness coach:", error);
-      const message = error instanceof Error ? error.message : t('training.hireFailed');
-      setNotification({ message, type: 'error' });
-    } finally {
-      setIsHiring(false);
-    }
-  };
-
   const handleFireCoach = async (coachId: string) => {
     setIsFiring(true);
     try {
@@ -389,33 +331,10 @@ export default function TrainingPage() {
     }
   };
 
-  const handleUpgradeFitnessCoach = async () => {
-    if (!fitnessCoach) return;
-    setIsUpgrading(true);
-    try {
-      // Fire current fitness coach and hire new one at selected level
-      await api.staff.fire(fitnessCoach.id);
-      const newStaff = await api.staff.hire("fitness_coach", selectedLevel);
-      setStaffList(prev => [...prev.filter(s => s.id !== fitnessCoach.id), newStaff]);
-      setShowUpgradeFitnessModal(false);
-      // Refresh cost summary
-      const costs = await api.staff.getCostSummary();
-      setCostSummary(costs);
-      setNotification({ message: t('training.upgradeSuccess'), type: 'success' });
-    } catch (error) {
-      console.error("Failed to upgrade fitness coach:", error);
-      const message = error instanceof Error ? error.message : t('training.upgradeFailed');
-      setNotification({ message, type: 'error' });
-    } finally {
-      setIsUpgrading(false);
-    }
-  };
-
   // Specialized coaches exclude the stamina-only fitness coach
   const specializedCoaches = staffList.filter(s =>
     ["strength_coach", "psychology_coach", "technical_coach", "set_piece_coach", "goalkeeper_coach"].includes(s.role)
   );
-  const fitnessCoach = staffList.find(s => s.role === "fitness_coach");
 
   // Get unassigned players (players not in any assignment, excluding pending additions)
   const allAssignedPlayerIds = new Set<number>();
@@ -716,76 +635,6 @@ export default function TrainingPage() {
           </div>
         </div>
       )}
-
-      {/* Stamina Training Intensity */}
-      <div className="bg-surface-container-low rounded-xl border border-outline-variant/15 p-5 shadow-[0_12px_32px_rgba(0,0,0,0.4)] mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-headline font-bold text-on-surface">{t('training.staminaTraining')}</h3>
-          {!fitnessCoach ? (
-            <button
-              onClick={() => setShowHireFitnessModal(true)}
-              className="px-3 py-1.5 bg-primary text-on-primary rounded-lg font-medium text-xs hover:bg-primary/90 transition-colors"
-            >
-              + {t('training.hireFitnessCoach')}
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                setSelectedLevel(fitnessCoach.level);
-                setShowUpgradeFitnessModal(true);
-              }}
-              className="px-3 py-1.5 bg-green-600/80 text-white rounded-lg font-medium text-xs hover:bg-green-600 transition-colors"
-            >
-              {t('training.changeLevel')}
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-6">
-          {/* Fitness Coach Info - Left Side */}
-          {fitnessCoach ? (
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-green-500/20 to-positive-mid/20 border-2 border-green-500/30 flex items-center justify-center">
-                <span className="text-xl font-bold text-green-400">{fitnessCoach.name.charAt(0)}</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-on-surface">{fitnessCoach.name}</span>
-                <div className="flex items-center gap-2">
-                  {renderLevel(fitnessCoach.level)}
-                  <span className="text-[10px] text-on-surface-variant">
-                    · {t('training.expiresOn', { date: formatDate(fitnessCoach.contractExpiry) })}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="w-[72px]" /> /* Placeholder for alignment */
-          )}
-
-          {/* Intensity Slider */}
-          <div className="flex-1 flex items-center gap-4">
-            <input
-              type="range"
-              min="0.1"
-              max="1"
-              step="0.01"
-              value={localStaminaIntensity}
-              onChange={(e) => handleStaminaIntensityChange(parseFloat(e.target.value))}
-              className="flex-1 h-2 bg-surface-container-highest rounded-full appearance-none cursor-pointer"
-            />
-            <span className="text-2xl font-bold text-primary w-16 text-right">{Math.round(localStaminaIntensity * 100)}%</span>
-            <button
-              onClick={handleSaveStamina}
-              disabled={isSaving || localStaminaIntensity === staminaIntensity}
-              className="px-4 py-1.5 bg-primary text-on-primary rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSaving ? t('training.saving') : t('training.save')}
-            </button>
-          </div>
-        </div>
-        <p className="text-xs text-on-surface-variant mt-2">
-          {t('training.staminaDescription', { percent: Math.round((1 - staminaIntensity) * 100) })}
-        </p>
-      </div>
 
       {/* Main Content + Sidebar */}
       <div className="flex gap-6">
@@ -1380,138 +1229,6 @@ export default function TrainingPage() {
                 disabled={isHiring}
               >
                 {isHiring ? t('training.hiring') : t('training.hire')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Hire Fitness Coach Modal */}
-      {showHireFitnessModal && costSummary && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50" onClick={() => setShowHireFitnessModal(false)}>
-          <div className="bg-surface-container-high rounded-xl p-6 w-[400px] shadow-2xl" onClick={e => e.stopPropagation()}>
-            <h2 className="text-xl font-headline font-bold text-on-surface mb-6">{t('training.hireFitnessCoach')}</h2>
-
-            {/* Level */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-on-surface-variant mb-2">{t('training.coachLevel')}</label>
-              <div className="flex gap-2">
-                {[1, 2, 3, 4, 5].map(level => (
-                  <button
-                    key={level}
-                    onClick={() => setSelectedLevel(level)}
-                    className={`flex-1 p-3 rounded-lg text-center transition-colors ${
-                      selectedLevel === level
-                        ? "bg-primary text-on-primary"
-                        : "bg-surface-container-low text-on-surface hover:bg-surface-container"
-                    }`}
-                  >
-                    <AppIcon name="star" className={`text-xl mb-1 ${coachLevelColorClass(level)}`} />
-                    <div className={`text-base font-bold ${coachLevelColorClass(level)}`}>{coachLevelLabel(level)}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Cost Info */}
-            <div className="bg-surface-container-low rounded-xl p-4 mb-6 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-on-surface-variant">{t('training.signingFee')}:</span>
-                <span className="text-on-surface font-medium">${costSummary.signingFeesByLevel[selectedLevel]?.toLocaleString() || 0}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-on-surface-variant">{t('training.weeklySalary')}:</span>
-                <span className="text-on-surface font-medium">${costSummary.salaryByLevel[selectedLevel]?.toLocaleString() || 0}/周</span>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowHireFitnessModal(false)}
-                className="flex-1 px-4 py-2 bg-surface-container text-on-surface rounded-lg font-medium text-sm hover:bg-surface-container-high transition-colors"
-                disabled={isHiring}
-              >
-                {t('training.cancel')}
-              </button>
-              <button
-                onClick={handleHireFitnessCoach}
-                className="flex-1 px-4 py-2 bg-primary text-on-primary rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors"
-                disabled={isHiring}
-              >
-                {isHiring ? t('training.hiring') : t('training.hire')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Upgrade Fitness Coach Modal */}
-      {showUpgradeFitnessModal && costSummary && fitnessCoach && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50" onClick={() => setShowUpgradeFitnessModal(false)}>
-          <div className="bg-surface-container-high rounded-xl p-6 w-[400px] shadow-2xl" onClick={e => e.stopPropagation()}>
-            <h2 className="text-xl font-headline font-bold text-on-surface mb-6">{t('training.changeFitnessCoachLevel')}</h2>
-
-            {/* Current Level Info */}
-            <div className="bg-surface-container-low rounded-xl p-4 mb-6">
-              <div className="flex justify-between text-sm mb-2">
-                <span className="text-on-surface-variant">Current:</span>
-                <span className={`text-on-surface font-medium ${coachLevelColorClass(fitnessCoach.level)}`}>{coachLevelLabel(fitnessCoach.level)} (${costSummary.salaryByLevel[fitnessCoach.level]?.toLocaleString() || 0}/week)</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-on-surface-variant">{t('training.signingFee')}:</span>
-                <span className="text-on-surface font-medium">${(costSummary.signingFeesByLevel[selectedLevel] || 0).toLocaleString()}</span>
-              </div>
-            </div>
-
-            {/* Level Selection */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-on-surface-variant mb-2">{t('training.coachLevel')}</label>
-              <div className="flex gap-2">
-                {[1, 2, 3, 4, 5].map(level => (
-                  <button
-                    key={level}
-                    onClick={() => setSelectedLevel(level)}
-                    className={`flex-1 p-3 rounded-lg text-center transition-colors ${
-                      selectedLevel === level
-                        ? "bg-primary text-on-primary"
-                        : "bg-surface-container-low text-on-surface hover:bg-surface-container"
-                    }`}
-                  >
-                    <AppIcon name="star" className={`text-xl mb-1 ${coachLevelColorClass(level)}`} />
-                    <div className={`text-base font-bold ${coachLevelColorClass(level)}`}>{coachLevelLabel(level)}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* New Cost Info */}
-            <div className="bg-surface-container-low rounded-xl p-4 mb-6 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-on-surface-variant">{t('training.signingFee')}:</span>
-                <span className="text-on-surface font-medium">${(costSummary.signingFeesByLevel[selectedLevel] || 0).toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-on-surface-variant">{t('training.weeklySalary')}:</span>
-                <span className="text-on-surface font-medium">${(costSummary.salaryByLevel[selectedLevel] || 0).toLocaleString()}/周</span>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowUpgradeFitnessModal(false)}
-                className="flex-1 px-4 py-2 bg-surface-container text-on-surface rounded-lg font-medium text-sm hover:bg-surface-container-high transition-colors"
-                disabled={isUpgrading}
-              >
-                {t('training.cancel')}
-              </button>
-              <button
-                onClick={handleUpgradeFitnessCoach}
-                className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg font-medium text-sm hover:bg-green-600/90 transition-colors"
-                disabled={isUpgrading || selectedLevel === fitnessCoach.level}
-              >
-                {isUpgrading ? t('training.hiring') : t('training.confirmUpgrade')}
               </button>
             </div>
           </div>

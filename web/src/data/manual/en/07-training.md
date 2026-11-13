@@ -3,7 +3,7 @@ order: 7
 slug: training
 title: Training
 status: full
-lastUpdated: 2026-11-11
+lastUpdated: 2026-11-13
 relatedChapters: [2, 3, 4, 8, 9]
 relatedEntries: [condition-form-injury, comparing-two-players, pwi-vs-overall, outfield-skills-meaning, gk-skills-vs-outfield]
 ---
@@ -27,7 +27,7 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 - **Training roster lock**: **Wednesday 22:00 UTC** — 2 hours before the weekly tick
 - **Weekly training tick**: **Thursday 00:00 UTC** (player data updates)
 - **Only players on the locked roster** receive that week's specialised training
-- **Stamina intensity**: **adjustable once per week**
+- **Stamina intensity**: adjusted on the **Medical & Performance** page, **once per week**
 - **Coach assignments / main trained skill**: editable before the lock; changes after it take effect next week
 
 > On Monday the **35+ decay system** also runs in the background (see [chapter 4](04-player-attributes.md)). **That's decay, not training** — the two are separate.
@@ -44,7 +44,7 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 - **Balanced** = stay near the default — most teams do this
 
 **How to adjust**:
-- Open the Training page, find the stamina slider
+- Open **Medical & Performance**, then drag the stamina slider in the **Fitness** panel
 - Drag to your target value
 - **Save** — once per week only
 - Changes apply at the next Thursday tick
@@ -189,7 +189,7 @@ At the bottom of the Training page, there's a **weekly training update** list:
 
 ## Full operation flow (summary)
 
-1. **Set stamina intensity** → Save (once per week)
+1. Set stamina intensity on the **Medical & Performance** page → Save (once per week)
 2. **Hire coaches** (if you don't have any, or want to upgrade)
 3. **Upgrade coaches** (level up for bigger bonuses)
 4. **Assign players** to coaches (drag-and-drop, max 3 per coach)

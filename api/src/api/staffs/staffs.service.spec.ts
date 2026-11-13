@@ -1,5 +1,5 @@
 import { StaffEntity, StaffLevel, StaffRole } from '@goalxi/database';
-import { StaffsService } from './staffs.service';
+import { calculateTerminationFee, StaffsService } from './staffs.service';
 
 describe('StaffsService hiring limits', () => {
   const staffRepo = {
@@ -74,6 +74,28 @@ describe('StaffsService hiring limits', () => {
     });
     expect(staffRepo.save).toHaveBeenCalledTimes(1);
     expect(financeService.processTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('prices a dismissal by remaining weeks, and 0 after expiry', () => {
+    const now = new Date('2026-11-13T00:00:00Z');
+    expect(
+      calculateTerminationFee(
+        {
+          salary: 2000,
+          contractExpiry: new Date('2027-01-29T00:00:00Z'),
+        },
+        now,
+      ),
+    ).toBe(44_000);
+    expect(
+      calculateTerminationFee(
+        {
+          salary: 2000,
+          contractExpiry: new Date('2026-11-12T00:00:00Z'),
+        },
+        now,
+      ),
+    ).toBe(0);
   });
 
   it('rejects a trained skill on a role with no training category', async () => {
