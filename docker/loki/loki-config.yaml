@@ -20,6 +20,23 @@ common:
     kvstore:
       store: inmemory
 
+# Loki 4 defaults to the Thanos object-store clients (`use_thanos_objstore`
+# is true), and those read `object_store.filesystem.dir` - NOT the legacy
+# `filesystem.directory` that Loki still derives from `common.storage`.
+# Without this block the chunk store root is empty, so the first flush tries
+# to create `/fake` (the single-tenant id) at the filesystem root and dies
+# with "mkdir /fake: permission denied".
+storage_config:
+  # The deletion-request BoltDB still resolves its bucket from the legacy
+  # `filesystem.directory`, while chunks/index use the Thanos client below.
+  # Leaving it unset makes Loki try to write `/index` at the filesystem root
+  # on shutdown ("mkdir /index: permission denied").
+  filesystem:
+    directory: /loki/chunks
+  object_store:
+    filesystem:
+      dir: /loki/chunks
+
 schema_config:
   configs:
     # v13 = TSDB index + structured metadata; required for Loki 3.x.
