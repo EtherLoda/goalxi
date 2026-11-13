@@ -1300,6 +1300,9 @@
     "goToStaff": "Go to staff page to hire",
     "trainingProgress": "Training progress",
     "progressShort": "Training",
+    "weeksToUpgrade": "{weeks}w",
+    "skillMaxed": "Max",
+    "randomTraining": "Random",
     "updateSkillFailed": "Failed to update trained skill"
   },
   "staff": {

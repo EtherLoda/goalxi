@@ -1300,6 +1300,9 @@
     "goToStaff": "前往职员页签约",
     "trainingProgress": "训练进度",
     "progressShort": "训练",
+    "weeksToUpgrade": "{weeks}周",
+    "skillMaxed": "已满",
+    "randomTraining": "随机",
     "updateSkillFailed": "更新训练技能失败"
   },
   "staff": {

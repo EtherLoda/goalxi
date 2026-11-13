@@ -3058,6 +3058,8 @@ interface TrainingPlayer {
   playerName: string;
   assignedCoachId?: string;
   assignedCoachName?: string;
+  trainedSkill?: string | null;
+  weeksToNextLevel?: number | null;
   age: number;
   stamina: number;
   condition: number;

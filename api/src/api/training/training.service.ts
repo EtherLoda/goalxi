@@ -5,6 +5,7 @@ import {
   CoachPlayerAssignmentEntity,
   computeWeeklyTrainingPoints,
   currentSeasonWeek,
+  estimateWeeksToNextSkillLevel,
   PlayerEntity,
   resolveGameStart,
   StaffEntity,
@@ -123,6 +124,7 @@ export class TrainingService {
       const coachInputs: CoachAssignmentInput[] = [];
       let firstCoachId: string | undefined;
       let firstCoachName: string | undefined;
+      let firstCoachTrainedSkill: string | null = null;
       for (const assignment of myAssignments) {
         coachInputs.push({
           level: assignment.coachLevel,
@@ -131,6 +133,7 @@ export class TrainingService {
         if (!firstCoachId) {
           firstCoachId = assignment.coachId;
           firstCoachName = assignment.coachName;
+          firstCoachTrainedSkill = assignment.trainedSkill ?? null;
         }
       }
 
@@ -144,12 +147,32 @@ export class TrainingService {
 
       // Build skill breakdown
       const skillBreakdown = this.buildSkillBreakdown(player);
+      // A fixed target only applies when this player actually has that skill.
+      // Goalkeepers, for example, cannot train a technical coach's "passing".
+      const targetSkill =
+        firstCoachTrainedSkill && skillBreakdown.some((entry) => entry.skill === firstCoachTrainedSkill)
+          ? firstCoachTrainedSkill
+          : null;
+      const targetBreakdown = targetSkill
+        ? skillBreakdown.find((entry) => entry.skill === targetSkill)
+        : undefined;
+      const weeksToNextLevel =
+        targetSkill && targetBreakdown
+          ? estimateWeeksToNextSkillLevel(
+              targetBreakdown.current,
+              targetBreakdown.potential,
+              weeklyPoints,
+              targetSkill,
+            )
+          : null;
 
       previews.push({
         playerId: player.id,
         playerName: player.name,
         assignedCoachId: firstCoachId,
         assignedCoachName: firstCoachName,
+        trainedSkill: targetSkill,
+        weeksToNextLevel,
         age: player.age,
         stamina: Math.floor(player.stamina),
         condition: Math.floor(player.form),
@@ -319,6 +342,10 @@ export interface TrainingPreviewDto {
   playerName: string;
   assignedCoachId?: string;
   assignedCoachName?: string;
+  /** Fixed target skill for the assigned coach; null/undefined means random. */
+  trainedSkill?: string | null;
+  /** Whole weeks until the fixed target skill reaches its next level. */
+  weeksToNextLevel?: number | null;
   age: number;
   stamina: number;
   condition: number;

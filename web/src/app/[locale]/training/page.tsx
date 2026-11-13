@@ -28,6 +28,8 @@ interface CoachPlayerWithGK extends CoachAssignment {
   overall?: number;
   recentMatchMinutes?: number;
   exposure?: number;
+  trainedSkill?: string | null;
+  weeksToNextLevel?: number | null;
   pending?: boolean;
 }
 
@@ -389,6 +391,8 @@ export default function TrainingPage() {
             overall: roster?.overall,
             recentMatchMinutes: preview?.recentMatchMinutes ?? 0,
             exposure: preview?.exposure ?? 0.2,
+            trainedSkill: preview?.trainedSkill ?? null,
+            weeksToNextLevel: preview?.weeksToNextLevel ?? null,
           };
         });
 
@@ -406,6 +410,8 @@ export default function TrainingPage() {
           overall: roster?.overall,
           recentMatchMinutes: preview?.recentMatchMinutes ?? 0,
           exposure: preview?.exposure ?? 0.2,
+          trainedSkill: preview?.trainedSkill ?? null,
+          weeksToNextLevel: preview?.weeksToNextLevel ?? null,
           pending: true,
         };
       });
@@ -904,7 +910,7 @@ export default function TrainingPage() {
                           return (
                             <div
                               key={player.id}
-                              className={`group relative flex min-h-[104px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
+                              className={`group relative flex min-h-[120px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
                                 pendingRemoval
                                   ? "border-error/40 bg-error/10 opacity-60"
                                   : player.pending
@@ -943,6 +949,18 @@ export default function TrainingPage() {
                                   />
                                 </span>
                               </span>
+                              <span className="mt-1.5 flex w-full items-center justify-between gap-1 text-[9px] leading-none">
+                                <span className="min-w-0 truncate text-on-surface-variant/65">
+                                  {player.trainedSkill ? getSkillLabel(player.trainedSkill, locale) : t("training.randomTraining")}
+                                </span>
+                                <span className={`shrink-0 font-bold tabular-nums ${player.weeksToNextLevel == null ? "text-on-surface-variant/55" : player.weeksToNextLevel <= 1 ? "text-accent" : player.weeksToNextLevel <= 3 ? "text-signal-lime" : "text-signal-amber"}`}>
+                                  {player.trainedSkill && player.weeksToNextLevel != null
+                                    ? t("training.weeksToUpgrade", { weeks: player.weeksToNextLevel })
+                                    : player.trainedSkill
+                                      ? t("training.skillMaxed")
+                                      : "—"}
+                                </span>
+                              </span>
                               <button
                                 onClick={() => handleUnassign(coach.id, player.playerId)}
                                 className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-error/30 bg-surface-container text-error opacity-0 transition-opacity group-hover:opacity-100"
@@ -958,7 +976,7 @@ export default function TrainingPage() {
                           <button
                             key={`empty-${index}`}
                             onClick={() => handleAssignSelected(coach)}
-                            className="flex min-h-[104px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
+                            className="flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
                           >
                             <AppIcon name="add" className="text-lg" />
                             <span className="px-1 text-[9px] leading-tight">

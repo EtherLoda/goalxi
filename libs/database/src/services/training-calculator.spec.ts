@@ -7,6 +7,7 @@ import {
   applySpecializedTraining,
   computeWeeklyTrainingPoints,
   distributeTrainingPoints,
+  estimateWeeksToNextSkillLevel,
   getPlayerSkillKeys,
   getSkillLevel,
   setSkillLevel,
@@ -523,6 +524,26 @@ describe("TrainingCalculator", () => {
 
     it("returns 1.0 for unknown skill keys (safe fallback)", () => {
       expect(getSkillTrainingSpeed("unknown_skill")).toBe(1.0);
+    });
+  });
+
+  describe("estimateWeeksToNextSkillLevel", () => {
+    it("rounds up the weeks needed for the next whole level", () => {
+      // passing: 100 cost at level 10 / 1.1 speed = ~90.9 points; 50/week => 2 weeks
+      expect(estimateWeeksToNextSkillLevel(10, 12, 50, "passing")).toBe(2);
+    });
+
+    it("shows 1 week when the player is already close to the next integer", () => {
+      expect(estimateWeeksToNextSkillLevel(10.9, 12, 50, "passing")).toBe(1);
+    });
+
+    it("returns null when the next whole level is beyond potential", () => {
+      expect(estimateWeeksToNextSkillLevel(10.2, 10.95, 50, "passing")).toBeNull();
+    });
+
+    it("returns null without weekly points or with an already maxed skill", () => {
+      expect(estimateWeeksToNextSkillLevel(10, 12, 0, "passing")).toBeNull();
+      expect(estimateWeeksToNextSkillLevel(12, 12, 50, "passing")).toBeNull();
     });
   });
 });

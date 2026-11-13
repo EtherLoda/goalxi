@@ -209,6 +209,39 @@ export function setSkillLevel(
  * category (e.g. a STRENGTH_COACH can only train pace/strength).
  * When omitted, every skill below potential is eligible.
  */
+
+/**
+ * Estimate how many weekly ticks are needed before a target skill reaches
+ * its next whole level. `weeklyPoints` must already include the player's
+ * appearance exposure. Returns null when the skill cannot gain another
+ * whole level (at/near potential, no points, or unknown target).
+ */
+export function estimateWeeksToNextSkillLevel(
+    currentLevel: number,
+    potentialLevel: number,
+    weeklyPoints: number,
+    skillKey: string,
+): number | null {
+    if (!Number.isFinite(currentLevel) || !Number.isFinite(potentialLevel)) {
+        return null;
+    }
+    if (!Number.isFinite(weeklyPoints) || weeklyPoints <= 0) {
+        return null;
+    }
+
+    const nextLevel = Math.floor(currentLevel) + 1;
+    if (nextLevel > potentialLevel + 1e-9) {
+        return null;
+    }
+
+    const skillSpeed = getSkillTrainingSpeed(skillKey);
+    const upgradeCost = getSkillUpgradeCost(Math.floor(currentLevel)) / skillSpeed;
+    const levelsToNextInteger = nextLevel - currentLevel;
+    const pointsNeeded = upgradeCost * levelsToNextInteger;
+
+    return Math.max(1, Math.ceil(pointsNeeded / weeklyPoints - 1e-9));
+}
+
 export function distributeTrainingPoints(
     currentSkills: PlayerSkills,
     potentialSkills: PlayerSkills,
