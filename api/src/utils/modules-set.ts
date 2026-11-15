@@ -179,9 +179,9 @@ function generateModulesSet(): ModuleMetadata['imports'] {
   // Default is `api`, NOT `monolith`.
   //
   // The `monolith` set used to differ from `api` only in that
-  // `BackgroundModule` imported settlement's compiled `SchedulerModule`
+  // `BackgroundModule` imported orchestrator's compiled `SchedulerModule`
   // and booted its ~26 `@Cron` handlers inside this process. Since the
-  // `settlement` service boots those same crons itself, every default
+  // `orchestrator` service boots those same crons itself, every default
   // deployment ran each one twice — with no distributed lock on the
   // multi-step unwrapped writes (season transition, promotion/relegation,
   // standings init). That import is gone; see
@@ -219,9 +219,9 @@ function generateModulesSet(): ModuleMetadata['imports'] {
     //
     // NOTE: despite the name, this set registers NO cron of its own.
     // The only `@Cron` handlers reachable from `BackgroundModule` were
-    // settlement's, and those were removed (see
+    // orchestrator's, and those were removed (see
     // `api/src/background/background.module.ts`). Settlement cron is
-    // owned exclusively by the `settlement` process. If you were
+    // owned exclusively by the `orchestrator` process. If you were
     // splitting api into "HTTP" + "background" replicas, this set is
     // still correct for that — it just does not do more than `api`
     // does minus the HTTP surface.

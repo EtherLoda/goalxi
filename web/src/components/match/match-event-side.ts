@@ -2,7 +2,7 @@
  * match-event-side.ts — derive an event's "team side" from a normalized
  * `WsMatchEvent` / `MatchEvent` payload.
  *
- * Why this is non-trivial: the simulator's gateway payload only ships
+ * Why this is non-trivial: the engine's gateway payload only ships
  * `teamId` on each event, NOT a `isHome` boolean. Older payloads DO carry
  * `isHome` (boolean), so consumers have to handle both:
  *   1. `isHome === true | false` → trust it (the canonical answer)

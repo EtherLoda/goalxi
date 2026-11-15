@@ -5,7 +5,7 @@
  * DB-layer generators, BE validators) should refer to. Anything that
  * is not in this list is either (a) a legacy alias that folds into
  * one of these via `SLOT_KEY_NORMALIZER` in
- * `simulator/src/engine/utils/attribute-calculator.ts`, or (b) a
+ * `engine/src/engine/utils/attribute-calculator.ts`, or (b) a
  * youth-editor-only key with its own fold in
  * `youth-position-aliases.ts`.
  *

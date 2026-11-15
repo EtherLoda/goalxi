@@ -462,7 +462,7 @@ export class MatchCompletionService {
    *
    * The fix reads firstHalfInjuryTime / secondHalfInjuryTime /
    * extraTimeSecondHalfInjury off the MatchEntity (populated by
-   * the simulator's RFC injury-time-2026 work) and uses the
+   * the engine's RFC injury-time-2026 work) and uses the
    * engine-derived finalMinute (90 + 2H injury, or 120 + ET 2H
    * injury when hasExtraTime is true) as the full-time fallback.
    *

@@ -12,7 +12,7 @@
  * This file is the single place those 12 folds live, so the FE
  * doesn't have to mirror the engine's alias table. The engine
  * itself still uses `SLOT_KEY_NORMALIZER` in
- * `simulator/src/engine/utils/attribute-calculator.ts` for the
+ * `engine/src/engine/utils/attribute-calculator.ts` for the
  * general alias path; this file is the youth-specific pre-pass.
  */
 export const YOUTH_POSITION_ALIASES: Readonly<Record<string, string>> = Object.freeze({

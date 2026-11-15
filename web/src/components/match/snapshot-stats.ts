@@ -14,7 +14,7 @@
  *     yet (avoids divide-by-zero and signals "no data" to the UI).
  *
  * All helpers are pure: no React, no fetch. The simulator owns the
- * formula for these (see `simulator/src/engine/match.engine.ts` +
+ * formula for these (see `engine/src/engine/match.engine.ts` +
  * `duel.ts`) — this module mirrors it on the FE side.
  */
 
@@ -78,7 +78,7 @@ export function extractSnapshots(events: MatchEvent[]): MatchSnapshot[] {
  * Formula: `home.ls.pos / (home.ls.pos + away.ls.pos)`. Symmetric
  * by construction (sums to 1.0).
  *
- * Why strength-based, not `lc.mpr` / observed: the simulator's
+ * Why strength-based, not `lc.mpr` / observed: the engine's
  * `lc.mpr` only increments on the WINNER of each midfield battle.
  * If one side never wins in a lane, its `mpr` stays 0 forever and
  * the share collapses to 100% / 0% — which is mathematically true
@@ -121,7 +121,7 @@ export function lanePossessionShare(
  * `duelProbability(attPower, defPower)` model — push succeeds when
  * the attacker's `ls.atk` outweighs the defender's `ls.def`.
  *
- * Why strength-based, not `lc.pr`: the simulator's `lc.pr` only
+ * Why strength-based, not `lc.pr`: the engine's `lc.pr` only
  * accumulates when THIS side won the preceding midfield battle and
  * actually attempted a push. A side that never wins midfield battles
  * in a lane has `attempts === 0` for the whole match → the panel

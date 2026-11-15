@@ -33,9 +33,9 @@
 
 ## C1 Onboarding 端到端 — PASS(修 1 bug)
 
-**Bug found (P0)**: `settlement/src/config/database.config.ts` 的 entities 列表漏了 `AnnouncementEntity`,导致 `BootstrapService.onModuleInit` 调 `AnnouncementGenerator.generate()` 时 TypeORM 抛 `EntityMetadataNotFoundError`,**settlement 进程崩溃**。
+**Bug found (P0)**: `orchestrator/src/config/database.config.ts` 的 entities 列表漏了 `AnnouncementEntity`,导致 `BootstrapService.onModuleInit` 调 `AnnouncementGenerator.generate()` 时 TypeORM 抛 `EntityMetadataNotFoundError`,**settlement 进程崩溃**。
 
-**后果**: 所有 settlement worker 不存在 → onboarding/finance/training/transfer/player-wage 全部不工作。register API 返回 success 但 job 永远没人接。
+**后果**: 所有 orchestrator worker 不存在 → onboarding/finance/training/transfer/player-wage 全部不工作。register API 返回 success 但 job 永远没人接。
 
 **修法**: 1 行加 import + 1 行加 entity。`diff`:
 
@@ -177,8 +177,8 @@ private presetToMatchTactics(preset, matchId, teamId): MatchTacticsEntity {
 
 | 文件 | 改动 | 严重度 |
 |---|---|---|
-| `settlement/src/config/database.config.ts` | +1 import +1 entity 列表项 (AnnouncementEntity) | P0 fix |
-| `settlement/src/scheduler/match-scheduler.service.ts` | `presetToMatchTactics` 改为 async + `.save()` | P0 fix |
+| `orchestrator/src/config/database.config.ts` | +1 import +1 entity 列表项 (AnnouncementEntity) | P0 fix |
+| `orchestrator/src/scheduler/match-scheduler.service.ts` | `presetToMatchTactics` 改为 async + `.save()` | P0 fix |
 
 ## 总结一句话
 

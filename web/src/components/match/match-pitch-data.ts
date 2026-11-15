@@ -21,7 +21,7 @@ export type Lane = "left" | "center" | "right";
 
 /**
  * Per-snapshot lane strength for one team. Numbers are 1-decimal floats
- * on the 0–10 display magnitude, emitted by the simulator's
+ * on the 0–10 display magnitude, emitted by the engine's
  * `formatLanes` helper. The simulator used to emit raw 0–1000 values
  * and the FE divided by 100; that fold is now done at the engine
  * boundary so this type is the canonical display value.

@@ -23,7 +23,7 @@ export class WeatherForecastReqDto {
 
   /**
    * Logical location bucket. Defaults to `'default'` (single-shared forecast)
-   * to match the existing settlement service. Per-city buckets can be added
+   * to match the existing orchestrator service. Per-city buckets can be added
    * later without breaking the public API.
    */
   @IsOptional()

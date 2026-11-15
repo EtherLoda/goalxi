@@ -422,7 +422,7 @@ export function MatchLiveView({
               match={{
                 ...match,
                 // Same fallback as the report page: the denormalised columns
-                // are nullable, the simulator's `weather_announcement` /
+                // are nullable, the engine's `weather_announcement` /
                 // `attendance_announcement` events are the second source.
                 weather: match?.weather ?? sidebarWeather,
                 attendance: match?.attendance ?? sidebarAttendance,

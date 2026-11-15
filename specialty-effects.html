@@ -188,7 +188,7 @@
   <h1>GoalXI 特技效果总览</h1>
   <div class="sub">v2.8.1 · 12 个 active 特技 · 28 个 hook · 完整 buff 范围标注</div>
   <div class="meta">
-    <span>数据源: <b>simulator/src/engine/systems/specialty.system.ts</b></span>
+    <span>数据源: <b>engine/src/engine/systems/specialty.system.ts</b></span>
     <span>未 commit (阶段性改动, 等 push)</span>
     <span>分支: <b>main</b></span>
     <span>生成时间: <b>2026-08-25</b></span>
@@ -795,7 +795,7 @@
       <li><span class="badge-extra legacy">v2.5 wired</span> / <span class="badge-extra legacy">v2.6 移位</span> = 之前 commit 接上的或移位的 hook。</li>
       <li>tier 数字 (Gold/Silver/Bronze) 都是实际生效值 (已经走 <code>applyTierMultiplier(base, tier)</code>), 不是 base 系数。tier 概率: <b>outfield</b> Gold 5% / Silver 15% / Bronze 30% / No Spec 50% (50% 球员有特技); <b>GK (v2.8.1)</b> Gold 1% / Silver 3% / Bronze 6% / No Spec 90% (只有 10% 门将有特技, 5× 稀有 — 守门员是场上最稀缺位置, GK with spec 应该像 "discovery")。条件化 tier 比例 (Gold 10% / Silver 30% / Bronze 60% of "has spec") 两边相同, 只 NO_SPEC ceiling 不同。</li>
       <li>coef &lt; 1 的 (如 foul_rate 0.50) 走同一公式但含义翻转: tier 越高, 减免越多 — Gold COMPOSED 实际犯规率仅 37.9%。</li>
-      <li>数据全部从 <code>simulator/src/engine/systems/specialty.system.ts</code> 提取, 与 simulator 测试 391/391 + 全量 2334/2334 同步。修改 specialty 后请同步更新本页。</li>
+      <li>数据全部从 <code>engine/src/engine/systems/specialty.system.ts</code> 提取, 与 simulator 测试 391/391 + 全量 2334/2334 同步。修改 specialty 后请同步更新本页。</li>
     </ul>
   </div>
 </main>

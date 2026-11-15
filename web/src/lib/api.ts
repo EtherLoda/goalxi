@@ -45,7 +45,7 @@ interface OnboardingState {
    */
   bankruptcyUntil: string | null;
   /**
-   * The team the user owns. The settlement worker stamps the
+   * The team the user owns. The orchestrator worker stamps the
    * user-supplied club name from the register form directly
    * onto the new team row — there is no separate
    * "needsName" / "rename your club" step anymore. Once
@@ -920,7 +920,7 @@ interface MatchEvent {
   teamId?: string;
   /**
    * Numeric player id (matches the `int` column on `match_event.player_id`).
-   * The previous `string` typing lied to consumers; the simulator's
+   * The previous `string` typing lied to consumers; the engine's
    * `MatchEventEntity.playerId` is `number`, so any client code that treats
    * it as a string (e.g. `.slice()`) will throw the moment a real
    * substitution / goal lands. Use `String(playerId)` before string ops.
@@ -929,7 +929,7 @@ interface MatchEvent {
   /**
    * The second player an event is about, when the engine names one: the
    * assisting player on a goal, the interceptor on a `turnover`
-   * (`simulator/src/engine/match.engine.ts` sets it to the player who won
+   * (`engine/src/engine/match.engine.ts` sets it to the player who won
    * the ball). Absent for events that concern one player only — cards,
    * injuries, saves, kickoff.
    *
@@ -1464,7 +1464,7 @@ export const api = {
       teamName: string,
     ): Promise<RegisterResponse> => {
       // `teamName` rides the BullMQ job payload directly; the
-      // settlement worker stamps it onto the new team row
+      // orchestrator worker stamps it onto the new team row
       // during claim, so by the time the user lands on
       // `/dashboard` the club already has the name they
       // typed at register. The backend falls back to
@@ -1502,7 +1502,7 @@ export const api = {
    * route the user to `/dashboard`.
    *
    * `claim()` is a manual retry — useful if the user has been
-   * stuck in PROCESSING for too long (e.g. the settlement worker
+   * stuck in PROCESSING for too long (e.g. the orchestrator worker
    * was down during register).
    */
   onboarding: {
@@ -2632,7 +2632,7 @@ export const api = {
     /**
      * Public forecast endpoint. `date` is YYYY-MM-DD; if omitted, the
      * server uses today. The response's `date` is the *forecast target*
-     * (queried date + 1 day) — the same contract the settlement worker
+     * (queried date + 1 day) — the same contract the orchestrator worker
      * uses to publish rows.
      */
     getForecast: async (

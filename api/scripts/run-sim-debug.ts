@@ -7,7 +7,7 @@
  * What it does:
  *   1. Loads a match by id (default = the one in DEV_MATCH_ID).
  *   2. Resets status → SCHEDULED and pushes scheduledAt to ~24h ago
- *      (the simulator's lock window is 30 minutes before kickoff, so
+ *      (the engine's lock window is 30 minutes before kickoff, so
  *      "yesterday" always unlocks tactics + allows the simulation to
  *      start the moment we queue it).
  *   3. Picks the 11 best players per team (1 GK + top 10 outfield by

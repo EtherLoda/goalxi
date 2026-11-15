@@ -48,9 +48,9 @@ describe('generateModulesSet', () => {
   });
 
   // The default must be `api`, NOT `monolith`. `monolith` used to boot
-  // settlement's ~26 `@Cron` handlers in-process (via a cross-package
-  // import of `settlement/dist`), which meant every default deployment
-  // ran each settlement cron twice — see
+  // orchestrator's ~26 `@Cron` handlers in-process (via a cross-package
+  // import of `orchestrator/dist`), which meant every default deployment
+  // ran each orchestrator cron twice — see
   // `api/src/background/background.module.ts`. Regression guard: if the
   // default is ever flipped back, this test fails.
   it('should default to the api set, never monolith', async () => {
@@ -91,7 +91,7 @@ describe('generateModulesSet', () => {
 
   // Belt-and-braces on the actual invariant: `BackgroundModule` must
   // not reach into the settlement workspace. Asserted against the
-  // SOURCE rather than by `require`-ing `settlement/dist` — resolving
+  // SOURCE rather than by `require`-ing `orchestrator/dist` — resolving
   // the real module would itself reintroduce the build-order coupling
   // this test exists to prevent, and would fail whenever settlement
   // hasn't been built.
@@ -110,9 +110,9 @@ describe('generateModulesSet', () => {
     // Match the *cross-package* reference only. The `(?!\.\/)` lookahead
     // skips local relative imports so the legitimate api-owned
     // `./queues/finance-settlement/...` is not a false positive, while
-    // `../../../settlement/dist/...` still matches.
-    expect(code).not.toMatch(/from\s+['"](?!\.\/)[^'"]*settlement/);
-    expect(code).not.toMatch(/\.\.\/settlement/);
+    // `../../../orchestrator/dist/...` still matches.
+    expect(code).not.toMatch(/from\s+['"](?!\.\/)[^'"]*orchestrator/);
+    expect(code).not.toMatch(/\.\.\/orchestrator/);
     expect(code).not.toMatch(/SettlementSchedulerModule/);
     expect(code).not.toMatch(/\bSchedulerModule\b/);
   });

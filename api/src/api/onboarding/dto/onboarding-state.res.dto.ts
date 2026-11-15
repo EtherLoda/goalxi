@@ -63,7 +63,7 @@ export class OnboardingTeamSummaryDto {
  * message.
  *
  * The earlier "needs name" flag is gone: the user provides the
- * club name in the register form and the settlement worker
+ * club name in the register form and the orchestrator worker
  * stamps it directly onto the new team — no separate rename
  * step is needed (and the `/onboarding/select` page simply
  * routes the user to `/dashboard` once `hasTeam` is true).

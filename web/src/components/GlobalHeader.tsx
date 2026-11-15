@@ -9,12 +9,15 @@ import { useTranslations } from "next-intl";
 import { useGameStore } from "@/stores/gameStore";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { WeatherPill } from "@/components/weather/WeatherPill";
+import HeaderClock from "@/components/HeaderClock";
 import type { Team } from "@/lib/api";
 
 interface GameState {
   season: number;
   week: number;
-  /** Weeks in the regular season — what "MW{n}/{total}" should count to. */
+  /** Whole season length in weeks (regular weeks + the playoff week). */
+  seasonLengthWeeks: number;
+  /** League-only weeks — kept for callers that exclude the playoff week. */
   regularSeasonWeeks: number;
 }
 
@@ -185,7 +188,13 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
   // From the API, not a literal. This used to be a hardcoded 16, so once
   // the season was compressed to 11 weeks the badge read "MW16/16" for
   // the rest of the season and the progress was meaningless.
-  const totalMatchweeks = gameState?.regularSeasonWeeks ?? 0;
+  //
+  // The denominator is the WHOLE season — `SEASON_LENGTH_WEEKS` = 11, i.e.
+  // 10 league matchweeks plus the playoff week — because that is the range
+  // `currentSeasonWeek` returns (1..11). Counting to the regular season
+  // alone (10) printed "MW11/10" during the playoff week, which reads as an
+  // overflow in the one week the badge matters most.
+  const totalWeeks = gameState?.seasonLengthWeeks ?? 0;
 
   const goHome = () => {
     clearViewTeam();
@@ -248,6 +257,8 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
 
       {/* Right: Season Badge + Icons */}
       <div className="flex items-center gap-4">
+        <HeaderClock label={t("beijingTime")} locale={locale} />
+
         {gameState && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-white/5">
             <span className="font-label text-[10px] font-black uppercase tracking-widest text-primary">
@@ -255,7 +266,7 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
             </span>
             <span className="w-px h-3 bg-white/10" />
             <span className="font-label text-[10px] font-black uppercase tracking-widest text-on-surface-variant">
-              MW{gameState.week}/{totalMatchweeks}
+              MW{gameState.week}/{totalWeeks}
             </span>
           </div>
         )}

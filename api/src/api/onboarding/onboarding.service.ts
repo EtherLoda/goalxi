@@ -18,7 +18,7 @@ import { ErrorCode } from '@/constants/error-code.constant';
 import { OnboardingStateResDto } from './dto/onboarding-state.res.dto';
 
 /**
- * Payload the API hands to the settlement worker for each
+ * Payload the API hands to the orchestrator worker for each
  * `assign-team` job. Keep the shape tiny — every byte is a
  * Redis hop — and version the discriminator so a future
  * schema bump (e.g. carrying the user's locale for the
@@ -34,7 +34,7 @@ export interface AssignTeamJobPayload {
  * Read + trigger surface for the onboarding state machine.
  *
  * The actual "pick a BOT and claim it" work runs in
- * `settlement/src/processors/onboarding.processor.ts` via a
+ * `orchestrator/src/processors/onboarding.processor.ts` via a
  * BullMQ job. This service:
  *
  *   - exposes `/onboarding/state` so the frontend can poll

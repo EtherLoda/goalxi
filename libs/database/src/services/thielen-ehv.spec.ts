@@ -14,7 +14,7 @@ import {
  * algorithm. Specs here are the single source of
  * truth for the "max ≤ 2 streak" guarantee, and the
  * production-path tests in
- * `settlement/src/bootstrap/generators/schedule.generator.spec.ts`
+ * `orchestrator/src/bootstrap/generators/schedule.generator.spec.ts`
  * reuse the same helpers via the public surface.
  */
 

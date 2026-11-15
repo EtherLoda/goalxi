@@ -46,7 +46,7 @@ interface TransferSettlementJobData {
   season: number;
   timestamp: number;
   /** Inbound X-Request-Id (or generated `req-<uuid>`). Propagated by the
-   *  settlement worker so all settlement-side logs share the trace. */
+   *  orchestrator worker so all settlement-side logs share the trace. */
   traceId?: string;
 }
 

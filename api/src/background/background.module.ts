@@ -10,12 +10,12 @@ import { MatchCompletionModule } from './queues/match-completion/match-completio
 // ## Why there is no `SettlementSchedulerModule` import
 //
 // This module used to import
-// `settlement/dist/src/scheduler/scheduler.module` and boot its ~26
+// `orchestrator/dist/src/scheduler/scheduler.module` and boot its ~26
 // `@Cron` handlers inside the api process. Combined with the
-// `settlement` service ALSO booting its own `SchedulerModule`
-// (`settlement/src/app.module.ts`), the default topology — root
+// `orchestrator` service ALSO booting its own `SchedulerModule`
+// (`orchestrator/src/app.module.ts`), the default topology — root
 // `pnpm dev`, and the shipped `api/docker-compose.yml` — ran every
-// settlement cron TWICE, in two processes.
+// orchestrator cron TWICE, in two processes.
 //
 // That was not a theoretical race. The handlers that carry
 // multi-step, non-idempotent writes had no distributed lock and no
@@ -33,22 +33,22 @@ import { MatchCompletionModule } from './queues/match-completion/match-completio
 // check), which is exactly why this went unnoticed for so long: the
 // safe paths masked the unsafe ones.
 //
-// ## Rule: the settlement process is the ONLY owner of settlement cron
+// ## Rule: the orchestrator process is the ONLY owner of orchestrator cron
 //
 // Do not re-add the import. If you need new scheduled work that reads
 // or writes settlement-owned state, add a `@Cron` to
-// `settlement/src/scheduler/` — it already has the game clock, the
+// `orchestrator/src/scheduler/` — it already has the game clock, the
 // entity registrations, and the season/week anchor.
 //
 // What legitimately belongs in THIS module is only:
 //   - `email`                    — produced by `auth`, consumed here
-//   - `match-completion`         — produced by settlement's
+//   - `match-completion`         — produced by orchestrator's
 //                                  `completeMatches` cron, consumed here
-//   - `finance-settlement`       — produced by settlement's finance
+//   - `finance-settlement`       — produced by orchestrator's finance
 //                                  cron, consumed here
 //
 // Note that `match-live.scheduler.ts` also carries `@Cron` handlers, but
-// they are NOT settlement cron: they drive event *reveal* for the live
+// they are NOT orchestrator cron: they drive event *reveal* for the live
 // match socket and live in `MatchLiveModule` (under `ApiModule`).
 // Deliberately left alone.
 @Module({

@@ -22,7 +22,7 @@ import * as path from 'path';
  *   `"primary_specialty_code"` (snake_case, created
  *   in migration 1788000000000 with double quotes
  *   in the `ADD COLUMN` statement). The two don't
- *   match and the simulator's bulk-insert fails with
+ *   match and the engine's bulk-insert fails with
  *   `column "primarySpecialtyCode" of relation
  *   "match_event" does not exist`.
  *

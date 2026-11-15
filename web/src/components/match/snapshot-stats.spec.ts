@@ -5,7 +5,7 @@
  * Pure data layer — no React, no fetch. These helpers read the
  * engine-emitted `lc.pr` (push probability) and `lc.mpr` (midfield
  * probability) directly — no client-side division. See
- * `simulator/src/engine/match.engine.ts:2805` for the engine side.
+ * `engine/src/engine/match.engine.ts:2805` for the engine side.
  */
 
 import type { MatchEvent } from "@/lib/api";
@@ -172,7 +172,7 @@ describe("lanePossessionShare", () => {
   // 1.0/0 depending on RNG.
   //
   // Fixture magnitudes mirror the 0–10 display values the simulator
-  // emits (see `formatLanes` in `simulator/src/engine/match.engine.ts`).
+  // emits (see `formatLanes` in `engine/src/engine/match.engine.ts`).
   // The formula is scale-invariant so any 1× / 100× / 1000× multiple
   // of the same set would give the same result; using 6/4 etc. keeps
   // the spec consistent with what a real snapshot looks like.
@@ -300,7 +300,7 @@ describe("lanePossessionShare", () => {
 
 describe("computePushRate", () => {
   // Fixture magnitudes mirror the 0–10 display values the simulator
-  // emits (see `formatLanes` in `simulator/src/engine/match.engine.ts`).
+  // emits (see `formatLanes` in `engine/src/engine/match.engine.ts`).
   // The formula is scale-invariant: atk=6 / (atk=6 + def=4) = 0.6
   // gives the same result as 600 / (600 + 400) = 0.6.
   //

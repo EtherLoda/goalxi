@@ -41,7 +41,7 @@ export class TrainingService {
    * Calculate weekly training preview for all players on a team.
    *
    * The weekly-points math goes through `computeWeeklyTrainingPoints`
-   * — the SAME pure helper the settlement worker uses — so the number
+   * — the SAME pure helper the orchestrator worker uses — so the number
    * the manager sees on the training page can never disagree with the
    * number actually applied to the player in the Thursday tick.
    */
@@ -73,7 +73,7 @@ export class TrainingService {
       : staminaIntensity;
 
     // A player can be assigned to at most one coach. Keep the list
-    // shape so the preview and the settlement worker share the same
+    // shape so the preview and the orchestrator worker share the same
     // data handling, including legacy rows from before the rule.
     const playerAssignments = new Map<
       number,

@@ -11,7 +11,7 @@ import StadiumBackdrop from "@/components/auth/StadiumBackdrop";
 /**
  * "We are waiting on the worker" loading screen. The actual
  * selection (which league, which team, what club name) is
- * made by the settlement worker, not the user — see
+ * made by the orchestrator worker, not the user — see
  * `OnboardingService.assignTeamToUser` / `OnboardingAssigner`
  * in the API. The user's job here is to sit tight until the
  * state flips to `active`.
@@ -25,7 +25,7 @@ import StadiumBackdrop from "@/components/auth/StadiumBackdrop";
  *
  * Club name now comes from the register form: the user types
  * a `teamName` at `/auth/register`, the API enqueues it with
- * the `assign-team` job, and the settlement worker stamps it
+ * the `assign-team` job, and the orchestrator worker stamps it
  * directly onto the new team row during claim. There is no
  * separate "name your club" step on this page anymore — once
  * `hasTeam` flips to true we route the user straight to

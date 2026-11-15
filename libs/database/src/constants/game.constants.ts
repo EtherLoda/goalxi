@@ -85,13 +85,13 @@ export const GAME_SETTINGS = {
      *
      * `@nestjs/schedule` passes its options straight through to
      * `CronJob.from`, which defaults to the **server's local timezone**.
-     * Every cron in `settlement/src/scheduler/` is written and commented
+     * Every cron in `orchestrator/src/scheduler/` is written and commented
      * as UTC ("Every Monday at 00:00 UTC"), and the whole season/week
      * grid (`currentSeasonWeek`) is anchored on a UTC-Monday boundary —
      * so on a non-UTC host the daily/weekly triggers drift by up to a day
      * and can fire on the wrong weekday.
      *
-     * It happened to work because `settlement/Dockerfile` uses
+     * It happened to work because `orchestrator/Dockerfile` uses
      * `node:20-alpine` (UTC) and the compose file sets no `TZ`. That is
      * an undocumented, load-bearing assumption. Pass it explicitly:
      *
@@ -158,7 +158,7 @@ export const GAME_SETTINGS = {
      * - `currentInjuryValue >  INJURY_MINOR_VALUE_THRESHOLD` →
      *   `injuryState = 'severe'` (cannot play).
      *
-     * Calibrated 2026-08-05 to align with the simulator's mild
+     * Calibrated 2026-08-05 to align with the engine's mild
      * injury value range (20-55) — most mild injuries land in the
      * "minor / playable" bucket, but a few cross the threshold
      * (e.g. head/ligament mild at the upper end) and get treated

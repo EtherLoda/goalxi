@@ -305,10 +305,10 @@ export const EASE = {
 
 | 参数 | 状态 | 位置 |
 |---|---|---|
-| `duelK` | 生效 | `simulator/src/engine/match.engine.ts`，映射成推进对决曲线的 amplification（SLOW 1.26 / BAL 1.5 / FAST 1.74） |
+| `duelK` | 生效 | `engine/src/engine/match.engine.ts`，映射成推进对决曲线的 amplification（SLOW 1.26 / BAL 1.5 / FAST 1.74） |
 | `attackTypeWeights` | 生效 | `match.engine.ts`，与天气、路权重相乘后决定进攻方式 |
 | `counterVulnerability` | **失效** | 算出的 `counterBonus` 乘进 `effectiveAttPower`，但断球后 `pushSuccess = true` 直接跳过推进判定，`effectiveAttPower` 再也没有被读过 |
-| `shotAttempts` | **失效** | `simulator/src/engine/tactics/tactics-presets.ts` 里声明并赋了 0.9 / 1.0 / 1.1，全仓库没有任何读取点 |
+| `shotAttempts` | **失效** | `engine/src/engine/tactics/tactics-presets.ts` 里声明并赋了 0.9 / 1.0 / 1.1，全仓库没有任何读取点 |
 
 实测（N=500/格，锚点改到 1.5 之后）：推进率 SLOW 53.4% / BAL 53.0% / FAST 50.7%（12v12），主胜 39.4 / 37.6 / 40.8，进球 1.65 / 1.69 / 1.74。胜率与进球全部落在 ±2.1pp 的噪声内。
 

@@ -1,6 +1,6 @@
 packages:
   - 'api'
-  - 'settlement'
-  - 'simulator'
+  - 'engine'
+  - 'orchestrator'
   - 'web'
   - 'libs/*'

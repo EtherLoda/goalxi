@@ -16,7 +16,7 @@ import { ListCupReqDto } from './dto/list-cup.req.dto';
 /**
  * Read-only API service for the cup competition. Phase 4
  * has no admin endpoints (cup creation, scheduling, etc. all
- * live in settlement's CupGenerator / CupSchedulerService);
+ * live in orchestrator's CupGenerator / CupSchedulerService);
  * the API just surfaces the data the FE needs to render
  * bracket / cup-list / team-cup-history views.
  *

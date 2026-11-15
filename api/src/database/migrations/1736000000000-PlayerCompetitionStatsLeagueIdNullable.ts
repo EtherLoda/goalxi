@@ -6,7 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Why (live table): cup and youth matches both have `match.leagueId = null`
  * (cups set it explicitly in `cup-scheduler.service.ts`; youth rows use
- * `match.youthLeagueId` instead). The simulator's
+ * `match.youthLeagueId` instead). The engine's
  * `updatePlayerCompetitionStats` writes one row per player per
  * (league, season, player) and was hitting a NOT NULL violation for every
  * non-league match. The DB rejected the insert, the entire simulator
@@ -16,7 +16,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   - hat-trick PlayerEvent rows
  *   - player.careerStats.club increments
  *
- * Why (archive table): the settlement's `season-archive.service.ts` copies
+ * Why (archive table): the orchestrator's `season-archive.service.ts` copies
  * rows verbatim from the live table to the archive at season end. If the
  * archive's `league_id` stays NOT NULL, the archive insert would reject
  * any null source row and cup/youth stats would be silently dropped at

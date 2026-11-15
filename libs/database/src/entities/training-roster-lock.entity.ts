@@ -11,7 +11,7 @@ import { AbstractEntity } from './abstract.entity';
  * A snapshot of a team's skill-training roster, taken two hours before
  * the weekly training tick.
  *
- * The settlement worker reads this row instead of the live
+ * The orchestrator worker reads this row instead of the live
  * `coach_player_assignment` table, so a manager who changes assignments
  * between the lock and the tick cannot alter that week's training.
  *

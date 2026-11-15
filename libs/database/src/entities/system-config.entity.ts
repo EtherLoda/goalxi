@@ -11,7 +11,7 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
  *   - `init_date` (ISO 8601 date `YYYY-MM-DD`) — the date the
  *     first `pnpm init:run` ran. The first match of season 1
  *     is the following Monday at 00:00 UTC; subsequent
- *     restarts of the settlement service read this row so
+ *     restarts of the orchestrator service read this row so
  *     `currentWeekIndex()` and the match scheduler agree on
  *     the week boundary even when the env var is missing or
  *     stale.

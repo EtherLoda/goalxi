@@ -2,7 +2,7 @@
  * strength-tier.ts — lane strength (0-20) → SKILL_TIERS label + tier
  * colour + `+` modifier for half-step values.
  *
- * The engine's `formatLanes` helper (simulator/src/engine/match.engine.ts)
+ * The engine's `formatLanes` helper (engine/src/engine/match.engine.ts)
  * divides the per-lane accumulator (raw 0-2000 magnitude) by 100
  * and rounds to 1 decimal, so the FE consumes 0-20 floats:
  *

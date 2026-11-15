@@ -8,7 +8,7 @@ import { useGameStore } from "@/stores/gameStore";
  * touching the call sites.
  *
  * Server-rendered text (email templates, notification bodies,
- * settlement cron logs) is NOT switched to the user's timezone —
+ * orchestrator cron logs) is NOT switched to the user's timezone —
  * the decision in `snappy-proud-penguin.md` is "FE only".
  *
  * The helpers take a `locale` argument rather than reading
@@ -70,6 +70,26 @@ export function formatTime(value: Date | string, opts: FormatOptions): string {
         timeZone: opts.timeZone ?? readTimezone(),
         hour: "numeric",
         minute: "2-digit",
+    }).format(d);
+}
+
+/**
+ * Wall-clock time with seconds, for the live header clock.
+ *
+ * Forced to 24-hour output so the string keeps a fixed width — a
+ * per-second value that flips between "9:07:03 AM" and "10:07:03 AM"
+ * makes the header jitter. The timezone comes from `opts.timeZone`
+ * (the header pins `Asia/Shanghai`: the game's canonical clock is
+ * Beijing time, UTC+8).
+ */
+export function formatClock(value: Date | string, opts: FormatOptions): string {
+    const d = typeof value === "string" ? new Date(value) : value;
+    return new Intl.DateTimeFormat(opts.locale, {
+        timeZone: opts.timeZone ?? readTimezone(),
+        hourCycle: "h23",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
     }).format(d);
 }
 

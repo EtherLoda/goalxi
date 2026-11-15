@@ -32,16 +32,16 @@ async function bootstrap() {
   //
   // `cronOwner` is printed alongside it on purpose. Every settlement
   // `@Cron` used to be reachable from this process as well as from the
-  // `settlement` service, so a default deployment ran each one twice
+  // `orchestrator` service, so a default deployment ran each one twice
   // and double-wrote rows with no distributed lock to stop it. That
-  // import is gone; settlement cron now has exactly one owner. Printing
+  // import is gone; orchestrator cron now has exactly one owner. Printing
   // the owner every boot means anyone re-introducing a second owner
   // sees the contradiction in the logs immediately.
   const modulesSet = process.env.MODULES_SET || 'api';
 
   console.warn(
     `[Bootstrap] MODULES_SET=${modulesSet} cronOwner=settlement ` +
-      `(this process registers NO settlement cron)`,
+      `(this process registers NO orchestrator cron)`,
   );
 
   // Resolve the season/week anchor at boot. The order of
@@ -87,7 +87,7 @@ async function bootstrap() {
   app.useLogger(logger);
   logger.warn(
     `[Bootstrap] MODULES_SET=${modulesSet} cronOwner=settlement ` +
-      `(this process registers NO settlement cron)`,
+      `(this process registers NO orchestrator cron)`,
   );
 
   // Now that the TypeOrmModule has wired the DataSource, read

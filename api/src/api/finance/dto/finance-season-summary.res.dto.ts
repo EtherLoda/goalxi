@@ -3,7 +3,7 @@ import { Exclude, Expose } from 'class-transformer';
 
 /**
  * One completed season's financial totals, already reduced to positive
- * magnitudes by the settlement worker.
+ * magnitudes by the orchestrator worker.
  */
 @Exclude()
 export class FinanceSeasonSummaryResDto {

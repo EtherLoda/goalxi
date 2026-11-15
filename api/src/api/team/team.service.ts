@@ -393,7 +393,7 @@ export class TeamService {
    * leaving a half-updated row.
    *
    * Slot semantics for the engine (`POSITION_TO_BENCH_KEY` in
-   * `simulator/src/engine/match.engine.ts:136`) are unchanged: the 6
+   * `engine/src/engine/match.engine.ts:136`) are unchanged: the 6
    * keys here (`goalkeeper` / `centerBack` / `fullback` / `winger` /
    * `centralMidfield` / `forward`) are the same 6 logical buckets the
    * engine already understands.

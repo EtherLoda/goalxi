@@ -56,7 +56,7 @@ interface LeagueBotStats {
  *
  * Lives in `@goalxi/database` so both the `api` service
  * (`AuthService.register` / `OnboardingService`) and the
- * `settlement` worker (`OnboardingProcessor`) share the same
+ * `orchestrator` worker (`OnboardingProcessor`) share the same
  * algorithm and the same DB transaction semantics. The whole
  * "pick league → pick BOT → flip isBot → set user onboarding
  * status" sequence is one unit of work; splitting it across
@@ -229,7 +229,7 @@ export class OnboardingAssigner {
       const target = await this.pickAndLockInTransaction(manager);
       if (!target) {
         // Let the caller decide how to handle this. The
-        // settlement worker treats it as a fatal retry (no
+        // orchestrator worker treats it as a fatal retry (no
         // point retrying immediately if there's literally
         // nothing to claim), so we throw a recognisable error
         // type.
@@ -541,7 +541,7 @@ export class OnboardingClaimRaceError extends Error {
 
 /**
  * Thrown while a bankrupt manager is still serving their cooldown. The
- * settlement worker treats this as a permanent failure: the job was
+ * orchestrator worker treats this as a permanent failure: the job was
  * produced before the cooldown expired, and re-running it cannot help.
  */
 export class OnboardingBankruptcyCooldownError extends Error {

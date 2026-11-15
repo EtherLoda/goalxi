@@ -2694,6 +2694,7 @@
   },
   "header": {
     "myClub": "My club",
+    "beijingTime": "Beijing time (UTC+8)",
     "viewing": "Viewing",
     "exitView": "Exit and return to my club",
     "mail": "Mail",

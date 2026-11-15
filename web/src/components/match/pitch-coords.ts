@@ -248,7 +248,7 @@ export function computeMatchDimensionOffsets(
  *   Home forfeit    → 0–3 (away wins 3–0)
  *   Away forfeit    → 3–0 (home wins 3–0)
  *
- * Mirrors the score rule in `simulator/src/processor/simulation.processor.ts`
+ * Mirrors the score rule in `engine/src/processor/simulation.processor.ts`
  * → `handleRosterForfeit` so the match page renders the same result the
  * simulator persisted. If either rule ever changes, both sites need to
  * move together — pin with tests.

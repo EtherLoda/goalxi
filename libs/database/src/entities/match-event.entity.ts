@@ -127,7 +127,7 @@ export class MatchEventEntity extends BaseEntity {
      * both `WHERE NOT NULL` so they don't include the no-effect rows.
      *
      * Engine-side: only the 23 leaf multipliers in
-     * `simulator/.../systems/specialty.system.ts` write to this
+     * `engine/.../systems/specialty.system.ts` write to this
      * column, via the `SpecialtyAttributionRecorder` helper. The
      * engine orders the array so index 0 is always the primary
      * contributor (D8) — that's why the generated columns below
@@ -198,7 +198,7 @@ export class MatchEventEntity extends BaseEntity {
     // on existing rows and a SET NOT NULL. The TS entity is
     // updated to match — `nullable: false` here so any future
     // TypeORM contributor sees the constraint in code, and the
-    // simulator's bulk-insert pre-flight (see
+    // engine's bulk-insert pre-flight (see
     // simulation.processor.ts) fails fast with a clear error
     // if a new engine emit lands without an EVENT_TWO_AXIS row
     // (the 2026-08-26 production incident on a

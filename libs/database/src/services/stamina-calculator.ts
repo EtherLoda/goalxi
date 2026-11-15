@@ -14,7 +14,7 @@
 // both clamp at this value so a player can never store 6.0 — the
 // small gap (5.99 vs 6.0) gives the in-match simulator room to
 // recover above the static ceiling during half-time. See
-// simulator/src/engine/classes/Team.ts:updateCondition for the
+// engine/src/engine/classes/Team.ts:updateCondition for the
 // in-match 6.0 cap.
 export const STAMINA_MAX = 5.99;
 export const STAMINA_MIN = 0;
@@ -50,7 +50,7 @@ export const PEAK_AGE = 23;
  * season ~0.7 (on a 0-6 scale) fresher than before, at the same
  * equilibrium. Revisit if that reads wrong in play.
  *
- * Also note: `calculateFitnessDecay` in the simulator's `ConditionSystem`
+ * Also note: `calculateFitnessDecay` in the engine's `ConditionSystem`
  * is a pure in-match computation with NO write-back — `player.stamina` is
  * written in exactly one production place, the weekly tick in
  * `training.processor.ts`. So the number of fixtures per week does not

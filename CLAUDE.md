@@ -18,8 +18,8 @@ GoalXI is a football manager game with real-time match simulation, team manageme
 ```
 GoalXI/
 ├── api/           # Main API service (port 3000)
-├── simulator/     # Match simulation microservice
-├── settlement/    # Financial settlement microservice
+├── engine/        # Match simulation engine
+├── orchestrator/  # World clock + background job orchestrator
 ├── web/           # Next.js frontend (port 8000)
 ├── libs/database/ # Shared TypeORM entities
 └── pnpm-workspace.yaml
@@ -47,9 +47,9 @@ pnpm seed:run           # Seed initial data
 pnpm dev:seed           # Seed dev test data
 ```
 
-### Simulator (simulator/)
+### Engine (engine/)
 ```bash
-cd simulator
+cd engine
 pnpm start:dev          # Hot reload development
 pnpm lint               # ESLint + Prettier
 pnpm test               # Jest tests
@@ -80,7 +80,7 @@ All entities are in `libs/database/src/entities/` and extend `AbstractEntity` (i
 
 ### Match Simulation Engine
 
-The simulator microservice runs match logic in `simulator/src/engine/match.engine.ts`. Key concepts:
+The engine microservice runs match logic in `engine/src/engine/match.engine.ts`. Key concepts:
 - **Position keys**: GK, CD/CDL/CDR, LB/RB/WBL/WBR, LW/RW/LM/RM, AM/CM/DM variants, CFL/CF/CFR
 - **BenchConfig**: Maps bench positions to substitute player IDs
 - **Event types**: goals, shots, corners, fouls, cards, substitutions, injuries, penalties, offside, free kicks
@@ -147,7 +147,7 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 
 The youth flow was consolidated into `player` (RFC 0001, migration `1722000000000`). No more separate `youth_player` / `youth_match` tables — youth rows sit in the unified tables with `is_youth = true` and `youth_league_id` set.
 
-**Pyramid bootstrap** (`settlement/src/bootstrap/`):
+**Pyramid bootstrap** (`orchestrator/src/bootstrap/`):
 - `LeagueGenerator.generatePyramid()` runs first → 85 senior leagues (L1 + 4 L2 + 16 L3 + 64 L4).
 - `TeamGenerator.generateAllTeams()` populates each senior league.
 - `ScheduleGenerator.generateSeason1Schedule()` (WAVE A2) generates **senior fixtures only**. Every match it creates carries `youthLeagueId = null`; no code path emits a youth match.
@@ -245,18 +245,18 @@ TEAMLESS ──(api enqueues job)──▶ PROCESSING ──(worker claims)─�
 | Register | `api/src/api/auth/auth.service.ts` → `register()` | Creates user, queues verification email, enqueues `assign-team` BullMQ job, returns immediately with `status: 'teamless'` |
 | Poll | `GET /onboarding/state` (auth) | Returns `{ status, hasTeam, team }` — frontend polls this on every navigation |
 | Retry | `POST /onboarding/claim` (auth) | Manually re-enqueues the job if user is stuck in PROCESSING |
-| Worker | `settlement/src/processors/onboarding.processor.ts` | Consumes the job, calls `OnboardingAssigner.claim` (transactional claim + status flip), seeds the first scout candidate via `seedSeniorScoutCandidate` |
+| Worker | `orchestrator/src/processors/onboarding.processor.ts` | Consumes the job, calls `OnboardingAssigner.claim` (transactional claim + status flip), seeds the first scout candidate via `seedSeniorScoutCandidate` |
 
 **Where to look** when changing anything in this subsystem:
 
-- `libs/database/src/services/onboarding-assigner.ts` — pure assigner (`claim`, `markProcessing`, error types). Shared by API read-side and settlement write-side.
+- `libs/database/src/services/onboarding-assigner.ts` — pure assigner (`claim`, `markProcessing`, error types). Shared by API read-side and orchestrator write-side.
 - `libs/database/src/services/senior-scout-generator.ts` — pure scout seed (`generateSeniorScoutCandidate`, `seedSeniorScoutCandidate`). Both the API and the onboarding worker use it.
 - `api/src/api/onboarding/onboarding.service.ts` — read-side (`getOnboardingState`) and enqueue helper (`enqueueAssignTeam`).
 - `api/src/api/onboarding/onboarding.controller.ts` — `GET /onboarding/state` + `POST /onboarding/claim`.
 - `api/src/api/auth/auth.service.ts` (`register`) — single source of the "register → enqueue" handoff.
 - `api/src/constants/job.constant.ts` — `QueueName.ONBOARDING = 'onboarding-assignment'` and `QueuePrefix.ONBOARDING = 'onboarding'`.
-- `settlement/src/processors/onboarding.processor.ts` — worker; classifies errors (`OnboardingNoBotAvailableError` → `UnrecoverableError`, `OnboardingClaimRaceError` → retry).
-- `settlement/src/onboarding.module.ts` — wires the queue to the processor.
+- `orchestrator/src/processors/onboarding.processor.ts` — worker; classifies errors (`OnboardingNoBotAvailableError` → `UnrecoverableError`, `OnboardingClaimRaceError` → retry).
+- `orchestrator/src/onboarding.module.ts` — wires the queue to the processor.
 - `web/src/app/[locale]/onboarding/select/page.tsx` — the loading screen the user sits on while the worker runs.
 - `web/src/contexts/AuthContext.tsx` — reads `/onboarding/state` on every navigation; if `hasTeam=false`, bounces the user to `/onboarding/select`.
 

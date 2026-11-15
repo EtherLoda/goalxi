@@ -140,7 +140,7 @@ Each auction has 5 states (`AuctionStatus`):
 ```
 ACTIVE ───(timer / cancel)──→ EXPIRED / CANCELLED
    │
-   ├──(timer + bid exists)──→ SETTLING ──(settlement worker)──→ SOLD
+   ├──(timer + bid exists)──→ SETTLING ──(orchestrator worker)──→ SOLD
    │
    └──(timer + no bids)──→ EXPIRED
 ```
@@ -148,14 +148,14 @@ ACTIVE ───(timer / cancel)──→ EXPIRED / CANCELLED
 | State | Meaning | What you can do |
 |---|---|---|
 | **ACTIVE** | In progress, can bid | Buyers bid / seller waits |
-| **SETTLING** | Timer hit 0, there's a winning bid, **settlement worker is processing** | Wait (usually seconds to minutes) |
+| **SETTLING** | Timer hit 0, there's a winning bid, **orchestrator worker is processing** | Wait (usually seconds to minutes) |
 | **SOLD** | Settled — player has moved to the buyer's team | See the transaction / player event |
 | **EXPIRED** | Timer hit 0, **no bids** — went unsold | Player's `onTransfer = false`, available again |
 | **CANCELLED** | (Unused today, reserved for future) | — |
 
 **SETTLING → SOLD in detail**:
 - A cron job scans ACTIVE auctions every minute (max 500 / tick, 8 in parallel)
-- The settlement worker, in one transaction:
+- The orchestrator worker, in one transaction:
   1. Creates a `TransferTransaction` record (`AUCTION_COMPLETE` / `PENDING` → `PROCESSING` → `COMPLETED`)
   2. Updates the player's `teamId` to the buyer
   3. Converts the buyer's `lockedCash` into a real deduction

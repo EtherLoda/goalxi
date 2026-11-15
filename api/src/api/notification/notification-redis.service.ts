@@ -111,7 +111,7 @@ const GLOBAL_POLL_PAGE_SIZE = 200;
 const MAX_INBOX_SIZE = 100;
 
 /** Idempotency keys for `create({ dedupeKey })`; kept in step with the
- *  simulator's own dedupe window so both writers behave the same. */
+ *  engine's own dedupe window so both writers behave the same. */
 const DEDUPE_KEY_PREFIX = 'notifications:dedupe:';
 const DEDUPE_TTL_SECONDS = 60 * 60 * 24 * 30;
 

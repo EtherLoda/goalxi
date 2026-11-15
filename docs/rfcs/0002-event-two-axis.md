@@ -21,7 +21,7 @@
 - 扁平 enum 难加新 outcome
 - 走索引查"X 球员射了几次门"得 `WHERE data->>'outcome'='goal'` 扫 JSONB
 
-引擎侧 (`simulator/src/processor/simulation.processor.ts:1505`) 的 `mapEventType(string) → int` 是**反向查表** —— simulator 用的真相源是 `typeName` 字符串 (lower_snake)，不是 int。FE 端读 `typeName` 跟硬编码数组匹配 (`web/src/components/match/extract-key-events.ts:26-35`)。
+引擎侧 (`engine/src/processor/simulation.processor.ts:1505`) 的 `mapEventType(string) → int` 是**反向查表** —— simulator 用的真相源是 `typeName` 字符串 (lower_snake)，不是 int。FE 端读 `typeName` 跟硬编码数组匹配 (`web/src/components/match/extract-key-events.ts:26-35`)。
 
 RFC 0003 (specialty attribution) 落地时已经在 4 个地方 (`match-event.entity.ts:80-96`) 抽了部分 outcome 成 generated column (`shotType / bodyPart / cardType / injurySeverity / subPosition / penaltyOutcome`)，但**抽得不完整** —— `shotOutcome / foulOutcome / cornerOutcome / freeKickOutcome` 这 4 个还在 jsonb 里。
 
@@ -328,11 +328,11 @@ $$ LANGUAGE plpgsql;
 
 ### Phase 2：engine 写新列，reader 走 fallback (1.5 周)
 
-1. `simulator/src/processor/simulation.processor.ts`
+1. `engine/src/processor/simulation.processor.ts`
    - `mapEventType(string) → { classId, outcomeId, outcomeCode } | null` 替换原 `mapEventType`
    - bulk insert 时**同时写 3 个新列**，老 `type` / `typeName` 也写（兼容期）
-2. `simulator/src/engine/event.generator.ts`：所有 `generate*` 函数返回的对象加 3 个字段
-3. `simulator/src/engine/match.engine.ts`：200+ 处内联 event 创建加 3 个字段
+2. `engine/src/engine/event.generator.ts`：所有 `generate*` 函数返回的对象加 3 个字段
+3. `engine/src/engine/match.engine.ts`：200+ 处内联 event 创建加 3 个字段
 4. reader 改动：
    - `match-event.service.ts:232`（算分）改成 `event_class_id = 3 && outcome_id = 1`  || `event_class_id = 11`
    - `match-completion.service.ts:337-342` 改读新列

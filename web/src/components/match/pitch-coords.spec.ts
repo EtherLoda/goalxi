@@ -502,7 +502,7 @@ describe('normalizePitchLineup', () => {
 });
 
 // ============================================================================
-// forfeitScore 鈥?mirror of simulator/processor.ts handleRosterForfeit rule.
+// forfeitScore 鈥?mirror of engine/processor.ts handleRosterForfeit rule.
 // ============================================================================
 
 describe('forfeitScore', () => {

@@ -115,7 +115,7 @@ export class MatchController {
 
   @Delete(':id')
   // Admin-only: deleting a non-scheduled match would orphan its events
-  // and the simulator's lock. Was unguarded before.
+  // and the engine's lock. Was unguarded before.
   @Roles(UserRole.ADMIN)
   @UseGuards(AuthGuard, RolesGuard)
   async deleteMatch(@Param('id', ParseUUIDPipe) id: string): Promise<void> {

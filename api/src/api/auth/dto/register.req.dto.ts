@@ -18,7 +18,7 @@ export class RegisterReqDto {
    * User-supplied club name. The register form marks this
    * as required, so a real client always sends a value; the
    * `@IsOptional()` is purely a safety net for headless
-   * scripts and tests. The settlement worker writes this
+   * scripts and tests. The orchestrator worker writes this
    * directly to `team.name` so the user lands on
    * `/dashboard` with a club name they recognize — no
    * separate "rename your club" step on `/onboarding/select`.

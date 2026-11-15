@@ -177,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * retry — we deliberately do NOT call `logout()` here, the
    * way `fetchUserAndOnboarding` does, because a transient
    * onboarding-state failure is usually just a 5xx from the
-   * settlement worker and the user can recover by clicking
+   * orchestrator worker and the user can recover by clicking
    * "Check status" again.
    */
   const refreshOnboarding = useCallback(async (): Promise<OnboardingState | null> => {

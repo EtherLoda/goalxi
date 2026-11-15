@@ -125,7 +125,7 @@ export function calculateSpecializedTrainingPoints(
  * Sum the weekly training points a player would receive from one or
  * more coach assignments. Pure — does NOT mutate skills. Used by
  * both the API preview (`api/training/training.service.ts`) and the
- * settlement worker (`settlement/processors/training.processor.ts`)
+ * orchestrator worker (`orchestrator/processors/training.processor.ts`)
  * so the number shown to the manager and the number actually applied
  * can never drift.
  *

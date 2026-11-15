@@ -651,7 +651,7 @@ describe('formatEventCommentary dispatch', () => {
 
     it('goal picks the long_shot sub-section when shotType is LONG_SHOT', () => {
       // The engine serializes `shotType` via `ShotType[shot.shotType]`
-      // (simulator/src/engine/match.engine.ts:2827), so the wire
+      // (engine/src/engine/match.engine.ts:2827), so the wire
       // value is the UPPERCASE enum key (e.g. 'LONG_SHOT'), NOT the
       // i18n display string ('long-range shot'). The pre-fix test
       // used the i18n string and only passed because the formatter

@@ -4,7 +4,7 @@
 # to tail, so rotation/ownership stays with Docker.
 #
 # pino emits one JSON object per line with a `name` binding that is the
-# service (api/simulator/settlement) and an integer `level`. The
+# service (api/engine/orchestrator) and an integer `level`. The
 # `parse_logs` transform turns those into the `service` / `level` labels
 # Loki and Grafana query on.
 
@@ -13,8 +13,8 @@ type = "docker_logs"
 # Only GoalXI containers; everything else on the host is ignored.
 include_containers = [
   "goalxi-api",
-  "goalxi-settlement",
-  "goalxi-simulator",
+  "goalxi-orchestrator",
+  "goalxi-engine",
   "goalxi-web",
 ]
 # Docker's json-file records get merged back into whole lines.

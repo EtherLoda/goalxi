@@ -11,7 +11,7 @@ import { OnboardingTeamSummaryDto } from '../../onboarding/dto/onboarding-state.
  * register call returned. In the common case the value is
  * `teamless` — the user is created, the verification email
  * is queued, and a BullMQ job has been enqueued for the
- * settlement worker to claim a BOT team. The frontend should
+ * orchestrator worker to claim a BOT team. The frontend should
  * then poll `GET /onboarding/state` to learn when the worker
  * has finished and the user has been promoted to `active`.
  *

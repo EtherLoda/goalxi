@@ -6,16 +6,16 @@ module.exports = {
       rootDir: './api',
     },
     {
-      displayName: 'simulator',
-      rootDir: './simulator',
+      displayName: 'engine',
+      rootDir: './engine',
     },
     {
       displayName: 'database',
       rootDir: './libs/database',
     },
     {
-      displayName: 'settlement',
-      rootDir: './settlement',
+      displayName: 'orchestrator',
+      rootDir: './orchestrator',
     },
   ],
 };

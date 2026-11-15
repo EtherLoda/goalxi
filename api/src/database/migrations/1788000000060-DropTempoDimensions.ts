@@ -22,7 +22,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * editor never exposed a tempo control, so every stored value is
  * 'balanced' — the exact configuration the engine already treats as
  * identity (all weights 1.0, `duelK` 0.5 → amplification × 1.0). Seeded
- * presets (`settlement/src/bootstrap/generators/tactics-preset.generator.ts`)
+ * presets (`orchestrator/src/bootstrap/generators/tactics-preset.generator.ts`)
  * never set it either. Dropping therefore changes no behaviour.
  *
  * ## Down
@@ -30,7 +30,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Re-adds the column with the original default. The per-row values are not
  * recoverable, but since they were all 'balanced' that is a no-op in
  * practice. Note the down migration does NOT restore the engine — tempo has
- * to be re-implemented in `simulator/src/engine` for the column to mean
+ * to be re-implemented in `engine/src/engine` for the column to mean
  * anything again.
  *
  * ## Idempotency

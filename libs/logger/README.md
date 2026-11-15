@@ -1,6 +1,6 @@
 # `@goalxi/logger`
 
-Shared pino logger for the GoalXI monorepo (`api`, `simulator`, `settlement`).
+Shared pino logger for the GoalXI monorepo (`api`, `engine`, `orchestrator`).
 
 ## Why
 
@@ -129,7 +129,7 @@ async process(job: Job<MyJobData>): Promise<void> {
 
 End-to-end: `grep "<traceId>" logs/*.log` pulls every log line for one
 request across the api HTTP boundary, the simulator BullMQ job, and the
-settlement worker that follows it.
+orchestrator worker that follows it.
 
 ## Transports
 

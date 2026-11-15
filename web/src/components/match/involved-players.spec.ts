@@ -5,7 +5,7 @@ import type { MatchEvent } from '@/lib/api';
  * The pitch spotlight reads one thing off an event: who it names.
  *
  * These cases are the engine's actual payload shapes (see
- * `simulator/src/engine/match.engine.ts`):
+ * `engine/src/engine/match.engine.ts`):
  * - goals carry the scorer in `playerId` and the assister in `relatedPlayerId`
  *   (the serializer resolves the latter into `data.assistName`),
  * - `turnover` carries only `relatedPlayerId` — the interceptor,

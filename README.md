@@ -31,8 +31,8 @@ GoalXI is a modern, web-based football manager game where users manage their own
 This is a **pnpm workspace monorepo** with four services and shared libs:
 
 - `api/`: Main HTTP API service (NestJS) — controllers, RBAC, finance, league, match, transfer, user, etc.
-- `simulator/`: Dedicated microservice for match simulation (NestJS) — listens to the `match-simulation` BullMQ queue.
-- `settlement/`: Dedicated microservice for all post-match, weekly, and seasonal settlement (NestJS). See [Settlement module](#settlement-module) below.
+- `engine/`: Dedicated microservice for match simulation (NestJS) — listens to the `match-simulation` BullMQ queue.
+- `orchestrator/`: Dedicated microservice for all post-match, weekly, and seasonal settlement (NestJS). See [Settlement module](#settlement-module) below.
 - `libs/`: Shared libraries used by every service.
   - `libs/database/`: TypeORM entities, enums, constants, and the **shared** `currentSeasonWeek` / `resolveGameStart` helpers.
   - `libs/logger/`: Pino-based logger DI token.
@@ -86,10 +86,10 @@ This is a **pnpm workspace monorepo** with four services and shared libs:
 
 ## Settlement module
 
-`settlement/` is the post-match + weekly + seasonal bookkeeping service. It owns:
+`orchestrator/` is the post-match + weekly + seasonal bookkeeping service. It owns:
 
 - **Schedulers** (`@Cron`-driven) — `MatchSchedulerService` (preprocess → start → complete), `WeeklySettlementService` (Thursday tick), `PlayerWageSchedulerService`, `InjuryRecoveryService` (daily 02:00), `SeasonTransitionService` (Mon/Tue), `ScoutSchedulerService`, `WeatherSchedulerService`, `LeagueAwardService` (Sunday week-15), `FinanceSchedulerService`.
-- **Processors** (BullMQ workers) — `TrainingProcessor`, `ConditionProcessor`, `PlayerWageProcessor`, `StadiumConstructionProcessor`, `YouthProgressionProcessor`, `TransferProcessor`, `SimulationProcessor` (lives in `simulator/`).
+- **Processors** (BullMQ workers) — `TrainingProcessor`, `ConditionProcessor`, `PlayerWageProcessor`, `StadiumConstructionProcessor`, `YouthProgressionProcessor`, `TransferProcessor`, `SimulationProcessor` (lives in `engine/`).
 - **Cross-cutting services** — `PromotionRelegationService` (tier ladder + playoff swap), `PlayoffService`, `SeasonArchiveService` (writes the `archived_*` mirror tables at season end), `LeagueStandingService`, `SeasonSchedulerService`.
 
 ### One source of truth for the game clock
@@ -105,7 +105,7 @@ const { season, week } = currentSeasonWeek(new Date(), gameStart); // 1-indexed 
 
 - `resolveGameStart` accepts `YYYY-MM-DD` or a full ISO timestamp; falls back to today UTC midnight when unset.
 - The constant is resolved **once at service construction** and reused for every job in the process lifetime. A worker restart at 23:59 / 00:00 doesn't straddle a week boundary.
-- The fallback (no env var) is dev-only — `main.ts` in `api` and `settlement` WARN-logs loudly when it fires so the missing-config case is obvious in the boot logs.
+- The fallback (no env var) is dev-only — `main.ts` in `api` and `orchestrator` WARN-logs loudly when it fires so the missing-config case is obvious in the boot logs.
 
 **Production rule:** set `GAME_START_DATE=YYYY-MM-DD` in every replica's env. Without it, two replicas can disagree on the season anchor.
 
@@ -138,11 +138,11 @@ near-empty process.
 | `background` |    ❌    |            ✅             | a worker sidecar that needs no HTTP surface  |
 | `monolith`   |    ✅    |            ✅             | **deprecated alias of `api`** — boots the same |
 
-> **Settlement cron has exactly one owner: the `settlement`
-> service.** The API process used to mount settlement's
+> **Settlement cron has exactly one owner: the `orchestrator`
+> service.** The API process used to mount orchestrator's
 > `SchedulerModule` (via a cross-package import of
-> `settlement/dist`) and run its ~26 `@Cron` handlers *as well*.
-> Since the `settlement` service boots those same handlers itself,
+> `orchestrator/dist`) and run its ~26 `@Cron` handlers *as well*.
+> Since the `orchestrator` service boots those same handlers itself,
 > every default deployment — root `pnpm dev` and the shipped
 > `api/docker-compose.yml` — fired each one **twice, in two
 > processes**. Handlers with multi-step unwrapped writes
@@ -156,19 +156,19 @@ near-empty process.
 >
 > `monolith` remains accepted so existing deploys don't break, but
 > it is now an exact alias of `api` and does **not** imply
-> settlement cron. If you were relying on `monolith` to run the
-> game clock, note that the `settlement` container already does.
+> orchestrator cron. If you were relying on `monolith` to run the
+> game clock, note that the `orchestrator` container already does.
 
 The bootstrap log line is your canary — every API process prints
 `[Bootstrap] MODULES_SET=<value> cronOwner=settlement` at startup.
 The explicit `cronOwner` is there so that anyone re-introducing a
 second owner sees the contradiction immediately.
 
-The same concern applies to the `settlement` service: it has
+The same concern applies to the `orchestrator` service: it has
 its own `@Cron` handlers and BullMQ workers, so even a single
-`settlement` replica can race itself if two ticks overlap
+`orchestrator` replica can race itself if two ticks overlap
 (match preprocessing plus weekly settlement can both run at
-00:00). The `simulator` service is the worst case — it
+00:00). The `engine` service is the worst case — it
 double-handles a `match-simulation` job by design, and relies
 on the worker's `simulation_started_at` atomic claim to make
 that safe.
@@ -186,7 +186,7 @@ docker compose --env-file .env -f docker-compose.prod.yml up -d --build
 - Only `nginx` publishes ports (80/443); `web`, `api`, `db` and `redis` are
   reachable only on the compose network. `/api/...` and `/socket.io/...` are
   proxied to the `api` container.
-- `settlement` must stay at **one replica** — it owns every settlement cron
+- `orchestrator` must stay at **one replica** — it owns every orchestrator cron
   and its multi-step writes are not distributed-lock safe.
 - Runtime config comes from `api/.env.docker`; compose-level variables
   (passwords, public API URL) from the root `.env`.
@@ -226,12 +226,12 @@ services:
     environment:
       MODULES_SET: background  # queue consumers, no HTTP
       GAME_START_DATE: 2025-01-01
-  simulator:
-    image: goalxi-simulator
+  engine:
+    image: goalxi-engine
     environment:
       GAME_START_DATE: 2025-01-01
-  settlement:
-    image: goalxi-settlement
+  orchestrator:
+    image: goalxi-orchestrator
     environment:
       GAME_START_DATE: 2025-01-01
 ```

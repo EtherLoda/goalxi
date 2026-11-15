@@ -15,7 +15,7 @@ import { getYouthSkillKeys } from '../constants/youth-keys.constants';
  * growth-toward-potential model, which has no retirement counterpart.
  *
  * The only production caller is
- * `settlement/src/processors/youth-progression.processor.ts`.
+ * `orchestrator/src/processors/youth-progression.processor.ts`.
  */
 
 /** Minimal skill shape required by progression functions. */

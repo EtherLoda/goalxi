@@ -14,7 +14,7 @@
 #   * healthchecks + `depends_on: condition: service_healthy`;
 #   * log rotation and per-service CPU/memory limits.
 #
-# `settlement` must stay at exactly one replica: it owns every settlement
+# `orchestrator` must stay at exactly one replica: it owns every orchestrator
 # cron and its multi-step writes are not distributed-lock safe.
 
 x-logging: &default-logging
@@ -92,11 +92,11 @@ services:
     mem_limit: 1536m
     networks: [goalxi]
 
-  settlement:
+  orchestrator:
     build:
       context: .
-      dockerfile: settlement/Dockerfile
-    image: goalxi-settlement
+      dockerfile: orchestrator/Dockerfile
+    image: goalxi-orchestrator
     restart: always
     env_file: [api/.env.docker]
     environment:
@@ -114,11 +114,11 @@ services:
     mem_limit: 1024m
     networks: [goalxi]
 
-  simulator:
+  engine:
     build:
       context: .
-      dockerfile: simulator/Dockerfile
-    image: goalxi-simulator
+      dockerfile: engine/Dockerfile
+    image: goalxi-engine
     restart: always
     env_file: [api/.env.docker]
     environment:

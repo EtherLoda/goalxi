@@ -13,7 +13,7 @@
  * boundaries and CI machine timezones.
  */
 import { useGameStore } from "@/stores/gameStore";
-import { formatDatetime } from "./format-datetime";
+import { formatClock, formatDatetime } from "./format-datetime";
 
 // A known UTC instant: 2026-08-17T05:49:00Z.
 // Equivalent to 13:49 in Asia/Shanghai (UTC+8) and 01:49 in
@@ -23,6 +23,24 @@ const FIXED_UTC = new Date("2026-08-17T05:49:00.000Z");
 function setStoreTz(tz: string) {
     useGameStore.setState({ timezone: tz });
 }
+
+describe("formatClock (header clock)", () => {
+    it("renders fixed-width 24h time in Beijing time", () => {
+        // 2026-08-17T05:49:00Z is 13:49 in Asia/Shanghai; 24-hour output
+        // keeps the string one width so the ticking header never jitters.
+        expect(
+            formatClock(FIXED_UTC, { locale: "en", timeZone: "Asia/Shanghai" }),
+        ).toMatch(/13:49:00/);
+    });
+
+    it("is stable regardless of the store timezone", () => {
+        setStoreTz("America/New_York");
+        expect(
+            formatClock(FIXED_UTC, { locale: "en", timeZone: "Asia/Shanghai" }),
+        ).toMatch(/13:49:00/);
+        expect(formatClock(FIXED_UTC, { locale: "en" })).toMatch(/01:49:00/);
+    });
+});
 
 describe("formatDatetime", () => {
     beforeEach(() => {

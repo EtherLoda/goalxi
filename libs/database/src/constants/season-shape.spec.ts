@@ -39,9 +39,9 @@ import { join } from "path";
 const SCANNED_ROOTS = [
   "libs/database/src",
   "api/src",
-  "settlement/src",
-  "settlement/scripts",
-  "simulator/src",
+  "orchestrator/src",
+  "orchestrator/scripts",
+  "engine/src",
 ];
 
 /**
@@ -120,7 +120,7 @@ const ALLOWED: Record<string, string[]> = {
     // Both are regression specs that pin the *fixed* behaviour by
     // feeding week 11 in. The number under test is the week index,
     // not a season length.
-    "settlement/src/scheduler/season-transition.service.spec.ts",
+    "orchestrator/src/scheduler/season-transition.service.spec.ts",
   ],
   "second-half reverse-fixture home/away parity rule": [],
   "reverse-fixture leg derivation": [],
@@ -243,7 +243,7 @@ describe("season shape constants", () => {
 
   it("season-test-cli gates the regular season and the rollover on SEASON_LENGTH_WEEKS", () => {
     const src = readFileSync(
-      join(REPO_ROOT, "settlement/scripts/season-test-cli.ts"),
+      join(REPO_ROOT, "orchestrator/scripts/season-test-cli.ts"),
       "utf8",
     );
     expect(src).toContain(

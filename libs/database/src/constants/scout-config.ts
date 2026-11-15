@@ -129,7 +129,7 @@ export const SCOUT_CANDIDATE_TTL_DAYS = 7;
  * `isYouth=true`) which is reserved for the upcoming Youth Mode.
  *
  * `SCOUT_SENIOR_*` constants live in `@goalxi/database` rather
- * than in the API service so the settlement worker's
+ * than in the API service so the orchestrator worker's
  * `OnboardingProcessor` can produce the same shape when seeding
  * the first scout candidate for a freshly-claimed BOT team.
  */

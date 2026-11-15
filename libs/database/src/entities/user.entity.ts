@@ -25,10 +25,10 @@ export enum UserRole {
 
 /**
  * Onboarding state machine for the "register → claim a BOT team"
- * flow. The actual claim work runs in the `settlement` microservice
+ * flow. The actual claim work runs in the `orchestrator` microservice
  * via a BullMQ job (`onboarding-assignment` / `assign-team`),
  * produced by `AuthService.register` and consumed by
- * `OnboardingProcessor` in `settlement/src/processors/`.
+ * `OnboardingProcessor` in `orchestrator/src/processors/`.
  *
  * Lifecycle:
  *

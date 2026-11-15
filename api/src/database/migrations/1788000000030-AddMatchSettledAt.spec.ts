@@ -36,7 +36,7 @@ const SERVICE = readFileSync(
   'utf8',
 );
 const SCHEDULER = readFileSync(
-  join(REPO, 'settlement', 'src', 'scheduler', 'match-scheduler.service.ts'),
+  join(REPO, 'orchestrator', 'src', 'scheduler', 'match-scheduler.service.ts'),
   'utf8',
 );
 const ENTITY = readFileSync(

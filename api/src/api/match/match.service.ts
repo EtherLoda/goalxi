@@ -723,7 +723,7 @@ export class MatchService {
       in: typeof s.in === 'number' ? s.in : Number.parseInt(String(s.in), 10),
       // `condition` is optional. We only forward the values the engine
       // recognises (mirrors `EventCondition` in
-      // simulator/src/engine/types/simulation.types.ts) so a future typo
+      // engine/src/engine/types/simulation.types.ts) so a future typo
       // or stale FE build doesn't poison the row. The DTO already
       // validates this with `@IsEnum(EventCondition)`, so any value
       // that reaches here is either a known condition or undefined.

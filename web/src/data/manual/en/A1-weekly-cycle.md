@@ -16,7 +16,7 @@ GoalXI runs on **real time** (1 game day = 1 real day, 1 season = 16 weeks = 112
 
 ## 1. Daily 00:00 UTC background tasks (full table)
 
-Below is every settlement cron that runs daily / weekly. **You don't need to know these timers**; just know when new data lands.
+Below is every orchestrator cron that runs daily / weekly. **You don't need to know these timers**; just know when new data lands.
 
 | Time (UTC) | Day | Background task | Player-visible result |
 |---|---|---|---|

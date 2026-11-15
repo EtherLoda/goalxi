@@ -9,7 +9,7 @@
  * - **Extra time.** The engine's regulation halves stop at 90', but the
  *   knockout path keeps going to 105' + 120'. Every event from the ET kickoff
  *   onwards carries `data.period` prefixed `extra_time…`
- *   (`simulator/src/engine/match.engine.ts` `simulateExtraTime`), which is a
+ *   (`engine/src/engine/match.engine.ts` `simulateExtraTime`), which is a
  *   far more reliable marker than the minute: regular 2H stoppage also runs
  *   past `minute: 90` (`simulateMinute(90 + i, 'second_half_injury', true)`),
  *   so `minute > 90` would misfire on any 90'+N goal.

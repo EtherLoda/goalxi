@@ -2,7 +2,7 @@
  * RFC 0002 — Event two-axis typeName → (classId, outcomeId) mapping.
  *
  * The engine emits events with a lowercase_snake `type` string
- * (e.g. `'goal'`, `'yellow_card'`, `'half_time'`). The simulator's
+ * (e.g. `'goal'`, `'yellow_card'`, `'half_time'`). The engine's
  * `simulation.processor.ts` translates that string into:
  *
  *   - the legacy `type` int (via the `MatchEventType` enum, kept
@@ -98,7 +98,7 @@ export const EVENT_TWO_AXIS: Readonly<Record<string, EventTwoAxis>> = Object.fre
     // same class/outcome as 'shot_off_target' / 'turnover'. Required
     // because migration 1788000000002 made `event_class_id` NOT NULL
     // and a missing key here was producing a cryptic PG error in the
-    // simulator's recover-* job (2026-08-26 production incident).
+    // engine's recover-* job (2026-08-26 production incident).
     miss:                    { classId:  3, outcomeId:  4, outcomeCode: 'MISS' },
     save:                    { classId:  3, outcomeId:  2, outcomeCode: 'SAVE' },
     // 'turnover' used to be folded into SHOT/MISS, which described it as a

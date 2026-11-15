@@ -74,10 +74,12 @@ export class GameStateService implements OnModuleInit {
     // season was compressed to 11 weeks. One field here is cheaper than a
     // second request or a duplicated constant in two components.
     //
-    // `regularSeasonWeeks` is the number a "week N of M" progress
-    // indicator should count to — the regular season occupies weeks
-    // 1..M and week M+1 is the playoff week, which is not part of the
-    // league fixture list a user is looking at.
+    // `seasonLengthWeeks` (11) is the number a "week N of M" progress
+    // indicator counts to: `currentSeasonWeek` returns weeks 1..11, and
+    // week 11 is the playoff week — counting to `regularSeasonWeeks` (10)
+    // printed "MW11/10" for the whole playoff week.
+    // `regularSeasonWeeks` stays for callers that need the LEAGUE fixture
+    // range only (10 matchweeks, no playoff).
     return {
       season,
       week,

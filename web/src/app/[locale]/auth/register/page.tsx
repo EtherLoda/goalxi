@@ -42,7 +42,7 @@ export default function RegisterPage() {
       // Register via API. The backend creates the user, queues
       // the verification email, and enqueues an async
       // `assign-team` job carrying `teamName` — the
-      // settlement worker stamps that name directly onto the
+      // orchestrator worker stamps that name directly onto the
       // new team row during claim, so the user lands on
       // `/dashboard` with a club name they recognize. We do
       // not wait for the team here.

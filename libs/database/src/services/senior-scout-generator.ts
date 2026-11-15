@@ -61,7 +61,7 @@ export const DEFAULT_TEAM_NATIONALITY = "CN";
  * `DEFAULT_TEAM_NATIONALITY`. This is the senior-mode
  * equivalent of the previously-inline `generatePlayerData`
  * in `api/src/api/scouts/scouts.service.ts` — moved here so
- * the settlement worker's `OnboardingProcessor` can produce
+ * the orchestrator worker's `OnboardingProcessor` can produce
  * the exact same shape when seeding the first scout
  * candidate for a freshly-claimed BOT team.
  */
@@ -123,7 +123,7 @@ export function generateSeniorScoutCandidate(
  * Used by:
  *   - `api/src/api/scouts/scouts.service.ts` (manual refresh
  *     + weekly cron)
- *   - `settlement/src/processors/onboarding.processor.ts`
+ *   - `orchestrator/src/processors/onboarding.processor.ts`
  *     (initial seed after a fresh team claim)
  *
  * Both call sites use the exact same shape and the exact same

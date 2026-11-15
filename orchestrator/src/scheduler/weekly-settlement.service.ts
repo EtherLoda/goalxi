@@ -1,0 +1,200 @@
+import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
+import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
+import { Cron } from '@nestjs/schedule';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import {
+  GAME_SETTINGS,
+  currentSeasonWeek,
+  resolveGameStart,
+} from '@goalxi/database';
+
+type SettlementKind = 'training' | 'condition' | 'construction' | 'fan';
+
+/**
+ * Weekly training, condition, stadium construction, and fan
+ * orchestrator cron. Runs every Thursday at
+ * 00:00 UTC.
+ *
+ * Each settlement is a single "all teams" BullMQ job that the
+ * respective processor drains. The five jobs are enqueued in
+ * parallel — a Redis blip on one queue should not block the
+ * other four from landing.
+ *
+ * Idempotency contract: every jobId is a business key
+ * (`weekly-${kind}-${season}-${week}`), NOT `Date.now()`. BullMQ
+ * rejects duplicate jobIds at enqueue time, so a Thursday
+ * cron that runs twice (manual retry, deploy restart, clock
+ * skew) queues exactly one job per kind. The processors do not
+ * need to be idempotent on their own; they get to see the job
+ * exactly once.
+ *
+ * Retry: 3 attempts with exponential backoff. A full-team
+ * training tick that fails halfway (e.g. Postgres restart)
+ * retries up to 2 more times before landing in the failed
+ * list. Previously the queue had `attempts: 0` (BullMQ default)
+ * and any error went straight to dead-letter.
+ */
+import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
+import { CronLockService } from '../common/cron-lock/cron-lock.service';
+
+@Injectable()
+export class WeeklySettlementService implements OnApplicationBootstrap {
+  @Inject(CronLockService)
+  private readonly cronLock!: CronLockService;
+
+  // Resolved once at construction. see game-clock.ts doc for
+  // why a constructor capture is safer than a per-tick read.
+  private readonly gameStart: Date;
+
+  constructor(
+    @Inject(LOGGER_SERVICE)
+    private readonly logger: PinoLoggerService,
+    @InjectQueue('training-settlement')
+    private trainingQueue: Queue,
+    @InjectQueue('condition-settlement')
+    private conditionQueue: Queue,
+    @InjectQueue('construction-settlement')
+    private constructionQueue: Queue,
+    @InjectQueue('fan-settlement')
+    private fanQueue: Queue,
+  ) {
+    this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  // Only enqueues; the 4 consumers do the heavy work. The
+  // BullMQ business-key jobIds (`weekly-{kind}-{season}-week{n}`)
+  // already dedupe the enqueue, so this lock mainly stops two
+  // replicas racing the same Thursday tick.
+  @Cron('0 0 0 * * 4', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Thursday at 00:00 UTC
+  @CronLocked('settlement.weekly.enqueue', { ttlMs: 15 * 60_000 })
+  async processWeeklySettlement() {
+    const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
+
+    this.logger.info(
+      `[WeeklySettlement] Starting tick for Season ${season}, Week ${week}`,
+    );
+
+    const queues: Array<{ kind: SettlementKind; queue: Queue }> = [
+      { kind: 'training', queue: this.trainingQueue },
+      { kind: 'condition', queue: this.conditionQueue },
+      { kind: 'construction', queue: this.constructionQueue },
+      { kind: 'fan', queue: this.fanQueue },
+    ];
+
+    // Enqueue all four in parallel. Each getSettlementJobId is
+    // the same business key for the same (season, week) so a
+    // double-trigger (manual replay, restart) dedupes
+    // automatically. Each .add returns the existing-job indicator
+    // if the jobId was already taken.
+    const enqueueResults = await Promise.allSettled(
+      queues.map(async ({ kind, queue }) => {
+        const jobId = `weekly-${kind}-${season}-week${week}`;
+        const job = await queue.add(
+          `process-all-${kind}`,
+          { season, week },
+          {
+            jobId,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+            removeOnComplete: { age: 7 * 24 * 3600, count: 50 },
+            removeOnFail: { age: 30 * 24 * 3600 },
+          },
+        );
+        return { kind, jobId, jobIdFromQueue: job.id };
+      }),
+    );
+
+    const succeeded: string[] = [];
+    const failed: { kind: SettlementKind; reason: string }[] = [];
+
+    for (let i = 0; i < enqueueResults.length; i++) {
+      const r = enqueueResults[i];
+      const { kind } = queues[i];
+      if (r.status === 'fulfilled') {
+        succeeded.push(kind);
+      } else {
+        const reason =
+          r.reason instanceof Error ? r.reason.message : String(r.reason);
+        failed.push({ kind, reason });
+      }
+    }
+
+    if (failed.length === 0) {
+      this.logger.info(
+        `[WeeklySettlement] Queued all 5 settlements for Season ${season}, Week ${week}: ${succeeded.join(', ')}`,
+      );
+      return;
+    }
+
+    // Partial failure is the dangerous case: 4/5 ticks land
+    // but 1/5 silently doesn't. We log a single WARN line
+    // naming the missing kinds so on-call can re-trigger the
+    // missing one manually.
+    this.logger.warn(
+      `[WeeklySettlement] Partial enqueue for Season ${season}, Week ${week}. ` +
+        `Succeeded: [${succeeded.join(', ')}]. ` +
+        `Failed: [${failed.map((f) => `${f.kind} (${f.reason})`).join(', ')}]. ` +
+        `Re-trigger the failed kinds manually.`,
+    );
+  }
+
+  /**
+   * Daily safety net for stadium construction.
+   *
+   * `processWeeklySettlement` is the only producer for the
+   * `construction-settlement` queue, and it only fires on a Thursday 00:00
+   * tick. Miss that minute — the process was down, the machine slept, a
+   * deploy landed on the boundary — and an in-flight project stalls until the
+   * NEXT Thursday, or forever if the job was never enqueued at all. That is
+   * not hypothetical: the queue had received zero jobs in 11 weeks.
+   *
+   * The processor derives progress from `createdAt`, so an extra run is
+   * idempotent (a project that is not due yet simply rewrites the same
+   * `remainingWeeks`). The jobId carries the day, so one job per day at most.
+   */
+  @Cron('0 15 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
+  @CronLocked('settlement.construction.daily', { ttlMs: 10 * 60_000 })
+  async constructionDailyCatchUp() {
+    const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
+    const day = new Date().toISOString().slice(0, 10);
+
+    await this.constructionQueue.add(
+      'process-all-construction',
+      { season, week },
+      {
+        jobId: `construction-daily-${season}-week${week}-${day}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: { age: 7 * 24 * 3600, count: 50 },
+        removeOnFail: { age: 30 * 24 * 3600 },
+      },
+    );
+
+    this.logger.info(
+      `[WeeklySettlement] Daily construction catch-up queued for Season ${season}, Week ${week}`,
+    );
+  }
+
+  /**
+   * Catch up on boot as well.
+   *
+   * A fixed-time cron is only as reliable as the process being alive at that
+   * minute, and this machine is a dev box that gets restarted — the very
+   * failure mode that stranded a 1-week expansion. Booting is the moment we
+   * know a project may have missed days of ticks, so re-run the (idempotent)
+   * construction settlement once there. Failure is logged, never fatal:
+   * settlement must not block the whole service from starting.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.constructionDailyCatchUp();
+    } catch (err) {
+      this.logger.warn(
+        `[WeeklySettlement] Construction catch-up on boot failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+}

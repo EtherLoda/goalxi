@@ -17,7 +17,7 @@
  *   total:        10
  *
  * The 4 / 2.5 / 1.5 / 1 / 1 vector was the original engine-side
- * weight (set in `simulator/.../attribute-calculator.ts:273-284`).
+ * weight (set in `engine/.../attribute-calculator.ts:273-284`).
  * The legacy `position-fit.util.ts` `GK_WEIGHTS` table used a
  * different 5 / 3 / 2 vector with only 3 attributes — that's the
  * bug commit 5 of the position-key unification plan fixes.

@@ -115,7 +115,7 @@ export interface RecoveryResult {
  * `injuryType`, `injuryState`, `injuredAt`) inside the caller's
  * `EntityManager` transaction.
  *
- * Used by the simulator's match-completion block to commit
+ * Used by the engine's match-completion block to commit
  * the new injury rows + player-side cache atomically with the
  * rest of the match writes (events, career stats, etc.).
  *

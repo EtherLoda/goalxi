@@ -1064,8 +1064,8 @@ describe('MatchCompletionService data-flow review', () => {
     // future contributor cannot reintroduce the double-count
     // without breaking the build. A behavioural test cannot catch
     // the bug: any single call to completeMatch would just see
-    // the simulator's write, and the cache-sentinel does not
-    // protect against the simulator's pre-existing write.
+    // the engine's write, and the cache-sentinel does not
+    // protect against the engine's pre-existing write.
     it('does not declare updatePlayerStats (the double-write method is gone)', () => {
       expect((service as any).updatePlayerStats).toBeUndefined();
     });

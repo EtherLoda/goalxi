@@ -45,7 +45,7 @@ import { assertTeamOwner } from './assert-team-owner';
  *   - `listForTeam` — read-only view used by the Stadium page.
  *
  * The weekly tick (decrement `remainingWeeks`, apply capacity, refund, notify)
- * lives in `settlement/src/processors/stadium-construction.processor.ts` — the
+ * lives in `orchestrator/src/processors/stadium-construction.processor.ts` — the
  * two microservices share the database but not TypeScript code.
  *
  * Concurrency rule: one IN_PROGRESS row per team. Trying to start a second

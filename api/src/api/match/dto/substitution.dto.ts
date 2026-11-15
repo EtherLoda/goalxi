@@ -9,7 +9,7 @@ import { EventCondition } from '../types/tactical-dimensions';
  * `substitutionsV2` shape (int player ids).
  *
  * `condition` is optional — when omitted, the engine treats it as `always`
- * (see `MatchEngine.shouldFire` in `simulator/src/engine/match.engine.ts`).
+ * (see `MatchEngine.shouldFire` in `engine/src/engine/match.engine.ts`).
  * Without this field the global `ValidationPipe` with `whitelist: true` would
  * silently strip it from the wire payload and the engine would always fire
  * the sub regardless of the score.

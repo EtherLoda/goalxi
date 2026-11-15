@@ -14,7 +14,7 @@ type TranslationFunction = (key: string, params?: Record<string, string | number
 /**
  * [WAVE B4] Single source of truth for live-event type normalization.
  *
- * The simulator (simulator/src/engine/match.engine.ts) emits events using
+ * The simulator (engine/src/engine/match.engine.ts) emits events using
  * lowercase_underscore `typeName` strings (e.g. `goal`, `miss`, `save`,
  * `yellow_card`, `second_half`). The formatter switch below dispatches on
  * canonical UPPER_CASE keys (e.g. `GOAL`, `SHOT_ON_TARGET`,
@@ -277,7 +277,7 @@ function getShotType(data: any): string {
 
 function isLongShot(data: any): boolean {
   // `shotType` is the ShotType enum key serialized via
-  // `ShotType[shot.shotType]` (see simulator/src/engine/match.engine.ts:2827),
+  // `ShotType[shot.shotType]` (see engine/src/engine/match.engine.ts:2827),
   // so the wire value is the UPPERCASE enum name like `'LONG_SHOT'`.
   // The pre-fix code compared against the i18n display string
   // `'long-range shot'`, which never matches the wire value —
@@ -325,7 +325,7 @@ function isPenaltyEvent(event: MatchEvent): boolean {
   // so a shootout `penalty_goal` event still routes to the penalty
   // sub-section. Also check `data.setPieceType` because the in-game
   // penalty path emits `type: 'goal'` with `data.setPieceType: 'penalty'`
-  // (see simulator/src/engine/match.engine.ts:3826-3834).
+  // (see engine/src/engine/match.engine.ts:3826-3834).
   const rawType = (event.typeName ?? event.type ?? '').toLowerCase();
   if (rawType === 'penalty_goal' || rawType === 'penalty' || rawType === 'penalty_miss') {
     return true;

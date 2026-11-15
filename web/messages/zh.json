@@ -2694,6 +2694,7 @@
   },
   "header": {
     "myClub": "我的球队",
+    "beijingTime": "北京时间（UTC+8）",
     "viewing": "正在查看",
     "exitView": "退出查看，回到我的球队",
     "mail": "邮件",

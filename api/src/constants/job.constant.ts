@@ -2,13 +2,13 @@ export enum QueueName {
   EMAIL = 'email',
   /**
    * `onboarding-assignment` — the team-claim queue consumed by
-   * `settlement/src/processors/onboarding.processor.ts`. Produced
+   * `orchestrator/src/processors/onboarding.processor.ts`. Produced
    * by `AuthService.register` (the register hot path) and by
    * `OnboardingService.enqueueAssignTeam` (the manual retry
    * endpoint `POST /onboarding/claim`).
    *
    * Uses a distinct queue name from the `email` queue so the
-   * settlement worker can subscribe to ONLY the onboarding
+   * orchestrator worker can subscribe to ONLY the onboarding
    * stream — it does not need Redis credentials for the mail
    * delivery queue, and a noisy email backlog can't starve
    * team claims (or vice versa).

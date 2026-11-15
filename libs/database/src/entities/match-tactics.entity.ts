@@ -72,7 +72,7 @@ export class MatchTacticsEntity extends BaseEntity {
     /**
      * Per-substitution trigger condition. `undefined` / missing means
      * `always` per the engine's contract (`shouldFire` in
-     * `simulator/src/engine/match.engine.ts`). The wire path is
+     * `engine/src/engine/match.engine.ts`). The wire path is
      * FE → `SubstitutionDto` (validates with `@IsEnum(EventCondition)`)
      * → `MatchService.normaliseSubstitutions` (forwards) → this column
      * (jsonb, accepts the extra field) → `simulation.processor.ts`

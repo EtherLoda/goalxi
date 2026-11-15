@@ -12,7 +12,7 @@ import { CupService } from './cup.service';
 /**
  * Read-only API for the cup competition. Phase 4 only
  * exposes GET endpoints — cup creation, scheduling and
- * progress live in the settlement service (CupGenerator /
+ * progress live in the orchestrator service (CupGenerator /
  * CupSchedulerService / CupProgressProcessor).
  *
  * Team lookup is shared with the league/team modules via

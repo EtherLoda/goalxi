@@ -492,7 +492,7 @@ export class StaffsService implements OnModuleInit {
 
   // Single source of truth for season/week. Delegates to the
   // shared pure function in @goalxi/database so this API and
-  // every settlement cron handler agree on the value.
+  // every orchestrator cron handler agree on the value.
   private getCurrentSeasonWeek(): { season: number; week: number } {
     // `onModuleInit` populates `gameStart` before any HTTP
     // request is served (Nest awaits all `onModuleInit`

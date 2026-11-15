@@ -1,6 +1,7 @@
 import {
   FanEntity,
   FinanceEntity,
+  FinanceSeasonSummaryEntity,
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
@@ -119,6 +120,7 @@ describe('FinanceService — weekly settlement', () => {
         { provide: getRepositoryToken(StadiumEntity), useValue: {} },
         { provide: getRepositoryToken(StaffEntity), useValue: {} },
         { provide: getRepositoryToken(PlayerEntity), useValue: {} },
+        { provide: getRepositoryToken(FinanceSeasonSummaryEntity), useValue: {} },
       ],
     }).compile();
 

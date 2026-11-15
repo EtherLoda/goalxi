@@ -21,7 +21,7 @@ import { MatchEntity } from './match.entity';
  * `slotIndex` is 0-based within a round: slots 0 and 1 form
  * the first match, slots 2 and 3 form the second, etc. A bye
  * occupies a single odd slot — `homeTeamId = advancingTeamId`,
- * `awayTeamId = NULL`, `isBye = true`. The simulator/scheduler
+ * `awayTeamId = NULL`, `isBye = true`. The engine/scheduler
  * recognizes the bye and skips match creation.
  *
  * Why a separate table (instead of denormalizing into MatchEntity)?

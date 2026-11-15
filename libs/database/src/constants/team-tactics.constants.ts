@@ -8,7 +8,7 @@ import type { PositionKey } from './position-keys.constants';
  *   1. **要求**（本文件）：必须有几个位置落在哪些位置族里。这是硬门槛，
  *      不满足就不能选这个战术。它同时承担「这个战术要什么样的阵型」
  *      这一层含义，所以不需要再给每个位置单独写加成。
- *   2. **效果**（`simulator/src/engine/tactics/team-tactics.ts`）：
+ *   2. **效果**（`engine/src/engine/tactics/team-tactics.ts`）：
  *      一组**全局**风格修正，作用于整队，不按位置族加权。
  *
  * 设计要求（2026-10-18 与维护者确认）：

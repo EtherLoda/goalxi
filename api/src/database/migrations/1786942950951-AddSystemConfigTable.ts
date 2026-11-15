@@ -11,7 +11,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *     that loses `GAME_START_DATE` would silently re-anchor
  *     the season to "today", which the match scheduler
  *     would then treat as a fresh week boundary.
- *   - The settlement service already reads `GAME_START_DATE`
+ *   - The orchestrator service already reads `GAME_START_DATE`
  *     via `resolveGameStart()` in
  *     `libs/database/src/utils/game-clock.ts`. After this
  *     migration, the CLI/init flow writes the chosen date

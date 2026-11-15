@@ -15,7 +15,7 @@
  *    not claim "only the strongest applies, no stacking" (or any
  *    close variant). The engine has 4 distinct stacking classes
  *    (decision / strength / accumulator / weighted-sample); see
- *    `simulator/src/engine/systems/specialty.system.ts` and
+ *    `engine/src/engine/systems/specialty.system.ts` and
  *    `docs/specialty-v2-design.md` for the canonical split. A
  *    regression here would mean a future contributor reverts the
  *    answer to the v2.0 "team-max" wording without realizing the

@@ -12,8 +12,8 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
         it('covers every type string the engine emits', () => {
             // Authoritative list of strings the engine pushes
             // to `events` (verified by grep `events\.push` across
-            // simulator/src/engine/match.engine.ts and
-            // simulator/src/processor/simulation.processor.ts,
+            // engine/src/engine/match.engine.ts and
+            // engine/src/processor/simulation.processor.ts,
             // filtering for the `type:` field). The list is
             // 22 entries.
             //
@@ -61,7 +61,7 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
                 // Sanity: the lookup must return the row, not
                 // the null fallback. A null classId here
                 // would surface as a PG NOT NULL violation
-                // in the simulator's bulk insert path.
+                // in the engine's bulk insert path.
                 expect(getEventTwoAxis(t).classId).not.toBeNull();
             }
         });

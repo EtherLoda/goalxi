@@ -1,6 +1,7 @@
 import {
   FanEntity,
   FinanceEntity,
+  FinanceSeasonSummaryEntity,
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
@@ -96,6 +97,7 @@ describe('FinanceService — balance read-modify-write', () => {
         { provide: getRepositoryToken(StadiumEntity), useValue: {} },
         { provide: getRepositoryToken(StaffEntity), useValue: {} },
         { provide: getRepositoryToken(PlayerEntity), useValue: {} },
+        { provide: getRepositoryToken(FinanceSeasonSummaryEntity), useValue: {} },
       ],
     }).compile();
 

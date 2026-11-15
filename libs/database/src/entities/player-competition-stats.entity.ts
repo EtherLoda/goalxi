@@ -16,7 +16,7 @@ export class PlayerCompetitionStatsEntity extends AbstractEntity {
 
   // [Fix 2026-08-23] nullable: cup matches (cup-scheduler.service.ts stamps
   // leagueId = null) and youth matches (match.youthLeagueId instead) hit
-  // the simulator's updatePlayerCompetitionStats with a null leagueId.
+  // the engine's updatePlayerCompetitionStats with a null leagueId.
   // The previous NOT NULL column caused the bulk insert to fail and the
   // entire simulator transaction (events + match_team_stats + hat-trick
   // PlayerEvent + career stats) rolled back, silently losing the match.
@@ -34,7 +34,7 @@ export class PlayerCompetitionStatsEntity extends AbstractEntity {
   // let cup / youth / friendly / national-team matches share the
   // table, but the only way to tell them apart was `leagueId IS
   // NULL` - an inference that conflates every non-league
-  // competition. This column is set by the simulator's
+  // competition. This column is set by the engine's
   // `updatePlayerCompetitionStats` (using
   // `competitionTypeForMatch()` from
   // `constants/competition-type`) so the FE can render a
@@ -88,7 +88,7 @@ export class PlayerCompetitionStatsEntity extends AbstractEntity {
 
   // Total minutes played in the period (running total,
   // non-resetting across matches). Distinct from
-  // PlayerEntity.matchMinutes which the settlement's
+  // PlayerEntity.matchMinutes which the orchestrator's
   // condition.processor zeroes out after every form /
   // stamina tick. This column is the season-level
   // aggregate and survives the zeroing. The engine's

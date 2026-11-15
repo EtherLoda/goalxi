@@ -3,7 +3,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 /**
  * Recreates the `injury` table that the original `1767000000000-AddInjurySystem`
  * migration created, but was accidentally dropped during the migrations
- * consolidation refactor (commit 0efaed0). Without this table, the simulator's
+ * consolidation refactor (commit 0efaed0). Without this table, the engine's
  * bulk-insert at the end of runSimulation throws
  *   "relation 'injury' does not exist"
  * and the match aborts with a job failure.

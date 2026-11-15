@@ -92,7 +92,7 @@ export interface VarEventData {
 }
 
 /**
- * Per-snapshot lane strengths (mirrors `simulator/.../match.engine.ts:2632`
+ * Per-snapshot lane strengths (mirrors `engine/.../match.engine.ts:2632`
  * `formatLanes`). Each lane carries the team's current strength in three
  * dimensions — `atk` for attacking push power, `def` for defending against
  * push, `pos` for midfield control. Decimals to one place: the simulator
@@ -105,7 +105,7 @@ export interface SnapshotLaneStrengths {
 }
 
 /**
- * Per-snapshot lane counters (mirrors `simulator/.../match.engine.ts`
+ * Per-snapshot lane counters (mirrors `engine/.../match.engine.ts`
  * `formatCounters`). Four numbers per lane:
  *   - `att`  — running total of attacks attempted in this lane (debug).
  *   - `ps_`  — running total of push duels actually won (debug).
@@ -188,7 +188,7 @@ export type MatchEventData =
  * this event's resolution.
  *
  * RFC 0003 — see `docs/rfcs/0003-specialty-attribution.md`. The
- * 23 leaf multipliers in `simulator/.../systems/specialty.system.ts`
+ * 23 leaf multipliers in `engine/.../systems/specialty.system.ts`
  * are the only writers; everything else is a read.
  *
  * `effectKey` is the canonical `SpecialtyEvent` string

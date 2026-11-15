@@ -12,21 +12,21 @@ services:
     # — see README "Production deployment" and
     # `api/src/utils/modules-set.ts`. The `api` default (HTTP
     # controllers + the api-owned queue consumers) is correct for
-    # this stack, because the `goalxi-settlement` container below
-    # boots every settlement `@Cron`.
+    # this stack, because the `goalxi-orchestrator` container below
+    # boots every orchestrator `@Cron`.
     #   * `MODULES_SET=api`         — public HTTP API (default)
     #   * `MODULES_SET=background`  — queue consumers only, no HTTP
     #
     # Do NOT set `MODULES_SET=monolith` here. `monolith` used to mean
-    # "controllers + workers + settlement cron" — the api process
-    # imported settlement's compiled `SchedulerModule` and ran its ~26
-    # `@Cron` handlers alongside the `goalxi-settlement` container.
-    # Every settlement cron therefore fired twice, with no distributed
+    # "controllers + workers + orchestrator cron" — the api process
+    # imported orchestrator's compiled `SchedulerModule` and ran its ~26
+    # `@Cron` handlers alongside the `goalxi-orchestrator` container.
+    # Every orchestrator cron therefore fired twice, with no distributed
     # lock on the multi-step unwrapped writes (season transition,
     # promotion/relegation, standings init) → double-written rows.
     # `monolith` is still accepted as a deprecated alias of `api` so
     # existing deploys don't fail to boot, but it no longer implies
-    # settlement cron.
+    # orchestrator cron.
     environment:
       MODULES_SET: ${MODULES_SET:-api}
     ports:
@@ -34,17 +34,17 @@ services:
     depends_on:
       - db
       - redis
-      - goalxi-settlement
+      - goalxi-orchestrator
     networks:
       - goalxi-network
 
-  goalxi-settlement:
-    image: goalxi-settlement
-    container_name: goalxi-settlement
+  goalxi-orchestrator:
+    image: goalxi-orchestrator
+    container_name: goalxi-orchestrator
     restart: always
     build:
       context: ..
-      dockerfile: settlement/Dockerfile
+      dockerfile: orchestrator/Dockerfile
     env_file:
       - .env.docker
     depends_on:
@@ -53,13 +53,13 @@ services:
     networks:
       - goalxi-network
 
-  goalxi-simulator:
-    image: goalxi-simulator
-    container_name: goalxi-simulator
+  goalxi-engine:
+    image: goalxi-engine
+    container_name: goalxi-engine
     restart: always
     build:
       context: ..
-      dockerfile: simulator/Dockerfile
+      dockerfile: engine/Dockerfile
     env_file:
       - .env.docker
     depends_on:

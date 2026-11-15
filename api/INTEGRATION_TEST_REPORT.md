@@ -85,12 +85,12 @@ Full match lifecycle testing from scheduling to completion with proper timing, e
 - [x] Event scheduling with `eventScheduledTime`
 - [x] Snapshot generation at 5-minute intervals
 
-**Key Implementation** (`simulator/src/engine/match.engine.ts`):
+**Key Implementation** (`engine/src/engine/match.engine.ts`):
 - **Snapshots**: Generated at 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 46, 50, 55, 60, 65, 70, 75, 80, 85, 90 (Line 97)
 - **Score Tracking**: Events capture `scoreAfterEvent` for progressive display (Lines 574-611)
 - **Event Data**: Rich sequence data with midfield battles, attack pushes, shot details
 
-**Event Saving** (`simulator/src/processor/simulation.processor.ts`):
+**Event Saving** (`engine/src/processor/simulation.processor.ts`):
 - Events saved with `description`, `playerName`, `assistName` (Lines 300-318)
 - `relatedPlayerId` saved for assists
 - `eventScheduledTime` calculated based on match start + minute

@@ -304,7 +304,7 @@ export class CreateEventClassOutcomeDefs1788000000001 implements MigrationInterf
     // CELEBRATION=26, VAR_DECISION=30, OWN_GOAL=29, SECOND_YELLOW=101)
     // are NOT in the CASE — they exist in the enum but no live
     // engine path emits them (verified by searching for the
-    // `type: '...'` literal across the simulator's emit sites).
+    // `type: '...'` literal across the engine's emit sites).
     // Their rows, if any exist (they shouldn't outside of test
     // data), keep event_class_id NULL. See RFC 0002 §4.2
     // "Note on dead enum entries" for the Phase 3 cleanup
@@ -312,7 +312,7 @@ export class CreateEventClassOutcomeDefs1788000000001 implements MigrationInterf
     // column is dropped).
     //
     // Important: `type=5` (PASS) is NOT dead. The engine emits
-    // `'turnover'` for failed attack pushes (the simulator's
+    // `'turnover'` for failed attack pushes (the engine's
     // emit site for the attack-push fail case), and the
     // processor's `mapEventType` translates that string to
     // `MatchEventType.PASS=5`. So `type=5` rows ARE live

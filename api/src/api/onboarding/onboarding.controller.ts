@@ -10,7 +10,7 @@ import { OnboardingService } from './onboarding.service';
  * Onboarding endpoints.
  *
  * The actual claim work runs asynchronously — `AuthService.register`
- * enqueues a job, and `OnboardingProcessor` (in `settlement`)
+ * enqueues a job, and `OnboardingProcessor` (in `orchestrator`)
  * consumes it. This controller exposes:
  *
  *   - `GET /onboarding/state`  — the polling endpoint the

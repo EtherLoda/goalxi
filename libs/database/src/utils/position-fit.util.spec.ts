@@ -80,7 +80,7 @@ describe('PositionFitUtil', () => {
         // of the position-key unification plan renamed the family
         // to the shorter keys and dropped the aliases. The normalizer
         // still maps the old names to the new ones at the engine
-        // boundary (see `simulator/.../SLOT_KEY_NORMALIZER`), so
+        // boundary (see `engine/.../SLOT_KEY_NORMALIZER`), so
         // legacy data keeps working.
         it('should map 3-slot slot keys to their family weight table', () => {
             const attrs: SimulationPlayerAttributes = {

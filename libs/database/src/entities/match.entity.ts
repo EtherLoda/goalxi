@@ -178,7 +178,7 @@ export class MatchEntity extends AbstractEntity {
     lowerLeagueId?: string | null;
 
     /**
-     * `processAfterPlayoffsComplete` (settlement's
+     * `processAfterPlayoffsComplete` (orchestrator's
      * `SeasonTransitionService.processPlayoffResultsAndSwap` cron)
      * uses this column as the "already swapped" marker so re-running
      * the swap is a no-op. Nullable; null means "swap not yet applied",

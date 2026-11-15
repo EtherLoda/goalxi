@@ -18,7 +18,7 @@
  *                 allows (friendly, national_team, tournament)
  *                 but no scheduler currently generates
  *
- * The simulator's `updatePlayerCompetitionStats` writes this
+ * The engine's `updatePlayerCompetitionStats` writes this
  * value at insert time using `competitionTypeForMatch()`
  * below so the FE never has to infer bucket from `leagueId` /
  * `youthLeagueId` / `match.type` at query time.

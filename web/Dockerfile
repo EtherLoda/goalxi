@@ -26,8 +26,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # sees a lockfile importer with no matching project.
 COPY libs ./libs
 COPY api/package.json ./api/package.json
-COPY settlement/package.json ./settlement/package.json
-COPY simulator/package.json ./simulator/package.json
+COPY orchestrator/package.json ./orchestrator/package.json
+COPY engine/package.json ./engine/package.json
 COPY web/package.json ./web/package.json
 RUN pnpm install --frozen-lockfile --filter web...
 

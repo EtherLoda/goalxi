@@ -11,7 +11,7 @@ import { OnboardingService } from './onboarding.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([UserEntity, TeamEntity, StadiumEntity]),
-    // The same queue is consumed by the settlement worker. We
+    // The same queue is consumed by the orchestrator worker. We
     // register it here so the API can enqueue jobs and so the
     // service can call `getJob` for the dedup check without
     // pulling in another module.

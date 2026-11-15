@@ -7,7 +7,7 @@ import { join } from "path";
  * ## The failure mode this prevents
  *
  * Six formulas lived in two or three copies each across
- * `api/`, `settlement/` and `libs/database/`, and the copies had
+ * `api/`, `orchestrator/` and `libs/database/`, and the copies had
  * diverged:
  *
  *   - `calculatePotentialAbility` — three implementations. Two of them
@@ -29,7 +29,7 @@ import { join } from "path";
  *
  * It scans the source for re-introductions rather than trying to compare
  * behaviour. That is the same technique as
- * `settlement/src/processors/processor-wiring.spec.ts`, and it is
+ * `orchestrator/src/processors/processor-wiring.spec.ts`, and it is
  * deliberately crude — these are textual invariants, not semantic ones.
  */
 /**
@@ -101,8 +101,8 @@ describe("domain formula consolidation (wiring tripwire)", () => {
     );
 
     for (const file of walk(join(REPO_ROOT, "api/src")).concat(
-      walk(join(REPO_ROOT, "settlement/src")),
-      walk(join(REPO_ROOT, "simulator/src")),
+      walk(join(REPO_ROOT, "orchestrator/src")),
+      walk(join(REPO_ROOT, "engine/src")),
       walk(join(REPO_ROOT, "libs/database/src")),
     )) {
       const rel = relative(file);
@@ -161,8 +161,8 @@ describe("single-valued constants", () => {
       const sites: string[] = [];
 
       for (const file of walk(join(REPO_ROOT, "api/src")).concat(
-        walk(join(REPO_ROOT, "settlement/src")),
-        walk(join(REPO_ROOT, "simulator/src")),
+        walk(join(REPO_ROOT, "orchestrator/src")),
+        walk(join(REPO_ROOT, "engine/src")),
         walk(join(REPO_ROOT, "libs/database/src")),
       )) {
         if (!re.test(readFileSync(file, "utf8"))) continue;

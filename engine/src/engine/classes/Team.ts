@@ -1,0 +1,501 @@
+import {
+  TacticalPlayer,
+  Lane,
+  Phase,
+  TeamSnapshot,
+} from '../types/simulation.types';
+import {
+  AttributeCalculator,
+  normalizePositionKey,
+} from '../utils/attribute-calculator';
+import { NEUTRAL_STYLE, StyleModifiers } from '../style';
+import { gkSetPieceRating } from '@goalxi/database';
+import { ConditionSystem } from '../systems/condition.system';
+import { Player } from '../../types/player.types';
+import { PitchWidth } from '../types/tactics-config';
+import { WIDTH_MODIFIERS } from '../tactics/tactics-presets';
+import { attackLaneMultiplier, defenseLaneMultiplier, gkSaveMultiplier, teamProductEventMultiplier } from '../systems/specialty.system';
+
+export class Team {
+  private snapshot: TeamSnapshot | null = null;
+  public playerFitness: Float32Array;
+  private playerToIdx: Map<number, number> = new Map();
+  /**
+   * Players who have already been injured during the current
+   * match. The injury system uses this to skip a player that
+   * was already picked for an injury event earlier in the
+   * match — without it, a second `checkAndGenerateInjury`
+   * call could re-injure the same player, stacking injury rows
+   * and confusing the post-match notification flow (P2-#10).
+   *
+   * Per-instance, so a fresh `Team` per match starts with an
+   * empty set.
+   */
+  public injuredThisMatch: Set<number> = new Set();
+
+  /**
+   * Number of *voluntary* substitutions this team has made so far in the
+   * current match.
+   *
+   * Only manager-queued `swap` instructions count. An injury-forced
+   * replacement also goes through `substitutePlayer`, but must NOT
+   * increment this — the cap (`GAME_SETTINGS.MATCH_MAX_SUBSTITUTIONS`)
+   * limits the manager's own decisions, not medical luck. Enforced in
+   * `MatchEngine.applyInstructionsForTeam`.
+   *
+   * Per-instance, so a fresh `Team` per match starts at 0.
+   */
+  public activeSubstitutions: number = 0;
+
+  /**
+   * The real `team.id` from the database.
+   *
+   * Used as the key for per-team match aggregates
+   * (`MatchEngine.setPieceStats`) so that two teams sharing a display name
+   * cannot collide. Falls back to `name` for specs and for any caller that
+   * builds a `Team` without a persisted row.
+   */
+  public readonly teamId: string;
+
+  /**
+   * 本队的打法风格修正系数。默认全中性，等价于「没有风格」。
+   *
+   * 由调用方（processor / spec）在构造 `MatchEngine` 之前赋值；引擎只读。
+   * 每个实例持有自己的一份拷贝，避免两队共享同一个对象而互相污染。
+   */
+  public style: StyleModifiers = { ...NEUTRAL_STYLE };
+
+  constructor(
+    public name: string,
+    public players: TacticalPlayer[],
+    public doctorLevel: number = 0,
+    teamId: string = '',
+  ) {
+    this.teamId = teamId || name;
+    this.playerFitness = new Float32Array(players.length);
+    // Initialize Fitness to starting Stamina
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      const player = p.player as Player;
+      this.playerToIdx.set(player.id, i);
+      this.playerFitness[i] = player.currentStamina || 3.0;
+      p.entryMinute = 0;
+      p.teamName = this.name;
+    }
+  }
+
+  /**
+   * Get player energy by player ID
+   */
+  getPlayerEnergy(playerId: number): number | undefined {
+    const idx = this.playerToIdx.get(playerId);
+    return idx !== undefined ? this.playerFitness[idx] : undefined;
+  }
+
+  /**
+   * Updates player fitness levels based on minutes played.
+   */
+  updateCondition(minutesDelta: number, isHalfTime: boolean = false) {
+    for (let i = 0; i < this.players.length; i++) {
+      const p = this.players[i];
+      if (p.isSentOff) continue;
+
+      const player = p.player as Player;
+      let current = this.playerFitness[i];
+
+      // Decay
+      if (minutesDelta > 0) {
+        current -=
+          ConditionSystem.calculateFitnessDecay(minutesDelta) *
+          this.style.fitnessDecay;
+      }
+
+      // Recovery
+      if (isHalfTime) {
+        current += ConditionSystem.calculateRecovery(player.currentStamina);
+      }
+
+      // In-match cap is 6.0 — the DB-side `STAMINA_MAX` is 5.99
+      // (see libs/database/src/services/stamina-calculator.ts), so a
+      // player at full 5.99 can recover up to 6.0 in one half-time
+      // break. The 1.0 floor keeps the engine's fitness factor
+      // from going degenerate when a player runs out of gas.
+      if (current > 6.0) current = 6.0;
+      if (current < 1.0) current = 1.0;
+
+      this.playerFitness[i] = current;
+    }
+  }
+
+  /**
+   * Generates a new snapshot of effective team strengths.
+   * 使用缓存的贡献值，只需应用multiplier
+   * @param minute 当前比赛分钟，用于计算clutch_player加成
+   */
+  updateSnapshot(minute: number = 0, pitchWidth?: PitchWidth) {
+    const lanes: Lane[] = ['left', 'center', 'right'];
+    const laneStrengths: TeamSnapshot['laneStrengths'] = {
+      left: { attack: 0, defense: 0, possession: 0 },
+      center: { attack: 0, defense: 0, possession: 0 },
+      right: { attack: 0, defense: 0, possession: 0 },
+    };
+
+    for (let i = 0; i < this.players.length; i++) {
+      const p = this.players[i];
+      if (p.isSentOff) continue;
+
+      const player = p.player as Player;
+      const currentFit = this.playerFitness[i];
+
+      // Calculate Performance Multiplier
+      let multiplier = ConditionSystem.calculateMultiplier(
+        currentFit,
+        player.currentStamina,
+        player.form,
+        player.experience,
+      );
+
+      // v2 SPEEDSTER / first-light boost (formerly FSTRT) is folded
+      // into the snapshot's per-lane strength via the pace
+      // contribution hook. We don't add an early-minute multiplier
+      // here because (a) it's already in the snapshot, and
+      // (b) the COMPOSED late-game branch is a *shoot-rating* buff
+      // (see simulateKeyMoment), not a lane-strength multiplier —
+      // keeping it out of the lane loop preserves the "decision
+      // quality" scope from the spec.
+
+      // HOIST: `attackLaneMultiplier` / `defenseLaneMultiplier` are
+      // pure functions of `player.coreSpecialty` + `coreSpecialtyTier`
+      // — both are player attributes that don't change during a
+      // match. The legacy code recomputed them 3× per lane × 2
+      // (att/def) = 6 times per player per snapshot (2376 calls /
+      // match on an 11-vs-11 line-up × 18 snapshots), each doing 5
+      // Map.gets + a Math.pow tier scaling. Hoisting them out of
+      // the lane loop reduces that to 2 calls per player per
+      // snapshot (792 calls / match — a 67% reduction) with no
+      // behavior change. See
+      // `docs/specialty-v2-design.md` for the v2 hook design.
+      const attLaneMult = attackLaneMultiplier(player);
+      const defLaneMult = defenseLaneMultiplier(player);
+
+      // 打法风格按位置族给本球员的贡献倍率（默认 1.0）。
+      // 与 `injuryPenalty` 不同，这一个不写进 AttributeCalculator 的缓存 ——
+      // 缓存按 (player, positionKey, lane, phase) 建键，而风格是**队伍**属性，
+      // 让缓存看见风格会污染同队其它风格的复用。
+      const familyMult =
+        this.style.positionFamilyMultipliers?.[
+          normalizePositionKey(p.positionKey)
+        ] ?? 1;
+      // 合并成一个因子，避免每次都要乘两遍（也避免超长行）。
+      // familyMult 默认 1 ⇒ `multiplier * 1 === multiplier`，结果不变。
+      const playerMult = multiplier * familyMult;
+
+      // 一次取出该球员全部 9 个贡献值（见
+      // `AttributeCalculator.getContributionBlock`）。原来是 3 lane × 3 phase
+      // 共 9 次字符串键缓存查找，每 5 分钟每人重来一遍；数值完全相同。
+      const block = AttributeCalculator.getContributionBlock(
+        player,
+        p.positionKey,
+      );
+
+      for (let li = 0; li < 3; li++) {
+        const lane = lanes[li];
+        const base = li * 3;
+        laneStrengths[lane].attack += block[base] * playerMult * attLaneMult;
+        laneStrengths[lane].defense +=
+          block[base + 1] * playerMult * defLaneMult;
+        laneStrengths[lane].possession += block[base + 2] * playerMult;
+      }
+    }
+
+    // Apply pitch width modifiers to attack, defense, and possession
+    // NARROW: concentrate through center; WIDE: spread to flanks
+    const widthMults = WIDTH_MODIFIERS[pitchWidth ?? PitchWidth.BALANCED];
+    for (const lane of lanes) {
+      laneStrengths[lane].attack *= widthMults[lane];
+      laneStrengths[lane].defense *= widthMults[lane];
+      laneStrengths[lane].possession *= widthMults[lane];
+    }
+
+    // 球队战术：分路 × 分阶段的贡献倍率（缺省不改 ⇒ 逐位不变）。
+    // 放在宽度修正之后：宽度描述「球场被拉宽还是收窄」，战术描述「这套
+    // 打法在哪条路更强」，两者都是球队级乘数，直接相乘即可。加权平均
+    // 必须等于 1.00（见 style.ts 的 §LanePhaseMultipliers），所以这里
+    // 不需要再做归一化 —— 归一化是战术表自己保证的。
+    const lanePhase = this.style.lanePhaseMultipliers;
+    if (lanePhase) {
+      for (const lane of lanes) {
+        const m = lanePhase[lane];
+        if (!m) continue;
+        if (m.attack !== undefined) laneStrengths[lane].attack *= m.attack;
+        if (m.defense !== undefined) laneStrengths[lane].defense *= m.defense;
+        if (m.possession !== undefined) {
+          laneStrengths[lane].possession *= m.possession;
+        }
+      }
+    }
+
+    // v2 SWEEPER_KEEPER aura — boosts the whole team's defense lane
+    // strength. Strength-class team multiplier — every SWEEPER_KEEPER
+    // on the pitch contributes multiplicatively, capped at 1.20
+    // (a single Gold SWEEPER_KEEPER is 1.07; two GKs on the pitch
+    // isn't possible so the cap is generous). After the v2.4
+    // position-aware split, SWEEPER_KEEPER only rolls for GK
+    // candidates, so the practical effect is identical to "the
+    // starting GK's commandDefenseMultiplier" — but going through
+    // the team helper means the SWEEPER_KEEPER hook stays in the
+    // same shape as the other strength-class hooks (push_defense).
+    const cmdMult = teamProductEventMultiplier(
+      this.players,
+      'command_defense',
+      /* cap */ 1.20,
+    );
+    if (cmdMult > 1.0) {
+      for (const lane of lanes) {
+        laneStrengths[lane].defense *= cmdMult;
+      }
+    }
+
+    // Round all lane strengths
+    const roundedLaneStrengths: TeamSnapshot['laneStrengths'] = {
+      left: {
+        attack: parseFloat(laneStrengths.left.attack.toFixed(2)),
+        defense: parseFloat(laneStrengths.left.defense.toFixed(2)),
+        possession: parseFloat(laneStrengths.left.possession.toFixed(2)),
+      },
+      center: {
+        attack: parseFloat(laneStrengths.center.attack.toFixed(2)),
+        defense: parseFloat(laneStrengths.center.defense.toFixed(2)),
+        possession: parseFloat(laneStrengths.center.possession.toFixed(2)),
+      },
+      right: {
+        attack: parseFloat(laneStrengths.right.attack.toFixed(2)),
+        defense: parseFloat(laneStrengths.right.defense.toFixed(2)),
+        possession: parseFloat(laneStrengths.right.possession.toFixed(2)),
+      },
+    };
+
+    // GK Rating - 使用缓存
+    const gk = this.getGoalkeeper();
+    let gkRating = 100;
+    if (gk && !gk.isSentOff) {
+      const player = gk.player as Player;
+      const idx = this.playerToIdx.get(player.id);
+      const currentFit = this.playerFitness[idx];
+      const multiplier = ConditionSystem.calculateMultiplier(
+        currentFit,
+        player.currentStamina,
+        player.form,
+        player.experience,
+      );
+
+      const rawRating =
+        AttributeCalculator.calculateAndCacheGKSaveRating(player);
+      // v2 SAVING_MASTER — multiplies the GK's save rating. 1.0 / 1.10 /
+      // 1.40 for B/S/G. Applied at the snapshot level (rather than
+      // inside calculateAndCacheGKSaveRating) so the raw rating stays
+      // in the cache untransformed, which keeps the AttributeCalculator
+      // pure and testable.
+      const specialtyMult = gkSaveMultiplier(player);
+      gkRating = parseFloat((rawRating * multiplier * specialtyMult).toFixed(2));
+    }
+
+    this.snapshot = {
+      laneStrengths: roundedLaneStrengths,
+      gkRating,
+    };
+  }
+
+  /**
+   * Marks a player as sent off.
+   */
+  sendOffPlayer(playerId: number) {
+    const idx = this.playerToIdx.get(playerId);
+    if (idx !== undefined) {
+      const p = this.players[idx];
+      p.isSentOff = true;
+      this.playerFitness[idx] = 1.0; // Minimal fitness
+    }
+  }
+
+  /**
+   * Performs a substitution.
+   */
+  substitutePlayer(outId: number, inTacticalPlayer: TacticalPlayer) {
+    const index = this.players.findIndex(
+      (p) => (p.player as Player).id === outId,
+    );
+    if (index !== -1) {
+      const outPlayer = this.players[index];
+      if (outPlayer.isSentOff) return; // Cannot sub out a sent off player
+
+      // Add new player
+      const newPlayer = inTacticalPlayer.player as Player;
+
+      // Map index to new player
+      this.playerToIdx.delete(outId);
+      this.playerToIdx.set(newPlayer.id, index);
+
+      this.playerFitness[index] = newPlayer.currentStamina || 3.0;
+      inTacticalPlayer.entryMinute = 0;
+      inTacticalPlayer.isSentOff = false;
+      inTacticalPlayer.yellowCards = 0;
+      inTacticalPlayer.teamName = this.name;
+      // Inherit the position key from the player being substituted out — 'SUB'
+      // in subMap is a placeholder; the real position is determined by the
+      // swap instruction's newPosition (which is the out-player's position).
+      inTacticalPlayer.positionKey = outPlayer.positionKey;
+      this.players[index] = inTacticalPlayer;
+
+      // 预缓存新球员的贡献值
+      AttributeCalculator.preCachePlayerContributions(
+        newPlayer,
+        inTacticalPlayer.positionKey,
+      );
+    }
+  }
+
+  /**
+   * Moves a player to a new position.
+   */
+  movePlayer(playerId: number, newPosition: string) {
+    const p = this.players.find((p) => (p.player as Player).id === playerId);
+    if (p && !p.isSentOff) {
+      p.positionKey = newPosition;
+      // 重新缓存新位置的所有贡献值
+      AttributeCalculator.preCachePlayerContributions(
+        p.player as Player,
+        newPosition,
+      );
+    }
+  }
+
+  /**
+   * Checks if a position is currently occupied.
+   */
+  isPositionOccupied(positionKey: string): boolean {
+    return this.players.some(
+      (p) => p.positionKey === positionKey && !p.isSentOff,
+    );
+  }
+
+  calculateLaneStrength(lane: Lane, phase: Phase): number {
+    if (this.snapshot) {
+      return parseFloat(this.snapshot.laneStrengths[lane][phase].toFixed(2));
+    }
+    return 0;
+  }
+
+  getGoalkeeper(): TacticalPlayer | undefined {
+    return this.players.find((p) => p.positionKey === 'GK');
+  }
+
+  getSnapshot(): TeamSnapshot | null {
+    return this.snapshot;
+  }
+
+  /**
+   * Get average freeKicks skill of the team (excluding sent off players)
+   */
+  getAvgFreeKicks(): number {
+    const players = this.players.filter(
+      (p) => !p.isSentOff && !p.positionKey.includes('GK'),
+    );
+    if (players.length === 0) return 10;
+
+    let total = 0;
+    let count = 0;
+    for (const p of players) {
+      const player = p.player as Player;
+      const freeKicks = player.attributes.freeKicks ?? 10;
+      total += freeKicks;
+      count++;
+    }
+    return count > 0 ? total / count : 10;
+  }
+
+  /**
+   * Get average penalties skill of the team (excluding sent off players)
+   */
+  getAvgPenalties(): number {
+    const players = this.players.filter(
+      (p) => !p.isSentOff && !p.positionKey.includes('GK'),
+    );
+    if (players.length === 0) return 10;
+
+    let total = 0;
+    let count = 0;
+    for (const p of players) {
+      const player = p.player as Player;
+      const penalties = player.attributes.penalties ?? 10;
+      total += penalties;
+      count++;
+    }
+    return count > 0 ? total / count : 10;
+  }
+
+  /**
+   * Get the best set-piece taker for a specific type
+   */
+  getBestSetPieceTaker(
+    type: 'corner' | 'free_kick' | 'penalty',
+  ): TacticalPlayer | undefined {
+    const candidates = this.players.filter(
+      (p) => !p.isSentOff && !p.positionKey.includes('GK'),
+    );
+    if (candidates.length === 0) return undefined;
+
+    let bestPlayer = candidates[0];
+    let bestScore = -Infinity;
+
+    for (const p of candidates) {
+      const player = p.player as Player;
+
+      let score = 0;
+      if (type === 'penalty') {
+        score = (player.attributes.penalties ?? 10) * 2;
+      } else {
+        score = (player.attributes.freeKicks ?? 10) * 2;
+      }
+
+      // AM/CM position bonus
+      if (p.positionKey.includes('AM') || p.positionKey.includes('CM')) {
+        score *= 1.3;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestPlayer = p;
+      }
+    }
+
+    return bestPlayer;
+  }
+
+  /**
+   * Goalkeeper's set-piece defense rating.
+   *
+   * Returns 0-20 (the same magnitude as the `freeKicks`
+   * attribute). This is the rating the corner / indirect
+   * FK / direct FK / penalty formulas multiply by 0.2 to
+   * build the defender sum — see `match.engine.ts:resolveCorner`
+   * and the set-piece callsites for the formula.
+   *
+   * The historical implementation used `(... ) / 9`, which
+   * put the rating in the 1-22 range and made the GK look
+   * arbitrarily weaker on set pieces than the engine-side
+   * `getSnapshot().gkRating` would suggest. The /10 divisor
+   * here gives a clean 0-20 range — the design intent of
+   * 'GK is a 20% factor on set pieces' is now visible in
+   * the math (max-skill GK contributes `20 × 0.2 = 4`
+   * against the attacker's free-kick sum which lands at
+   * ~12 at max skill).
+   */
+  getGoalkeeperSetPieceRating(): number {
+    const gk = this.getGoalkeeper();
+    if (!gk) return 10;
+
+    const player = gk.player as Player;
+    return gkSetPieceRating(player.attributes);
+  }
+}

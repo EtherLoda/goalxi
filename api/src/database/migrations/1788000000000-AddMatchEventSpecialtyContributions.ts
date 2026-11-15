@@ -4,7 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Adds `specialty_contributions` to `match_event` for RFC 0003
  * (Specialty Attribution — see `docs/rfcs/0003-specialty-attribution.md`).
  *
- * The engine's specialty v2 system (`simulator/.../systems/specialty.system.ts`)
+ * The engine's specialty v2 system (`engine/.../systems/specialty.system.ts`)
  * has 23 leaf multipliers that are applied at 22+ call sites. Until this
  * migration those multipliers were applied to the math and immediately
  * discarded — there was no record of "this event was influenced by
