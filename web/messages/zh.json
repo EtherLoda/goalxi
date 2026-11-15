@@ -2424,7 +2424,7 @@
       "page": {
         "eyebrow": "设置",
         "title": "俱乐部设置",
-        "subtitle": "管理身份、训练和替补席。",
+        "subtitle": "管理俱乐部名称、队徽、球衣配色和简介。",
         "sections": {
           "info": "身份"
         }
@@ -2569,6 +2569,33 @@
         "subtitle": "时间按此时区显示。服务器端事件仍按 UTC 跑。",
         "detect": "从浏览器自动检测",
         "currentPreview": "当前时间:{time}",
+        "current": "当前",
+        "zones": {
+          "midway": "中途岛",
+          "honolulu": "檀香山",
+          "anchorage": "安克雷奇",
+          "losAngeles": "洛杉矶",
+          "denver": "丹佛",
+          "chicago": "芝加哥",
+          "newYork": "纽约",
+          "halifax": "哈利法克斯",
+          "saoPaulo": "圣保罗",
+          "southGeorgia": "南乔治亚",
+          "capeVerde": "佛得角",
+          "london": "伦敦",
+          "paris": "巴黎",
+          "helsinki": "赫尔辛基",
+          "istanbul": "伊斯坦布尔",
+          "dubai": "迪拜",
+          "karachi": "卡拉奇",
+          "dhaka": "达卡",
+          "bangkok": "曼谷",
+          "beijing": "北京",
+          "tokyo": "东京",
+          "sydney": "悉尼",
+          "noumea": "努美阿",
+          "auckland": "奥克兰"
+        },
         "saved": "已保存。",
         "saving": "保存中..."
       }

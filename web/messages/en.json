@@ -2424,7 +2424,7 @@
       "page": {
         "eyebrow": "Settings",
         "title": "Club Settings",
-        "subtitle": "Manage identity, training, and bench configuration.",
+        "subtitle": "Manage the club name, crest, jersey colors, and bio.",
         "sections": {
           "info": "Identity"
         }
@@ -2569,6 +2569,33 @@
         "subtitle": "Times are shown in this zone. Server-side events still run in UTC.",
         "detect": "Detect from browser",
         "currentPreview": "Current time: {time}",
+        "current": "current",
+        "zones": {
+          "midway": "Midway",
+          "honolulu": "Honolulu",
+          "anchorage": "Anchorage",
+          "losAngeles": "Los Angeles",
+          "denver": "Denver",
+          "chicago": "Chicago",
+          "newYork": "New York",
+          "halifax": "Halifax",
+          "saoPaulo": "São Paulo",
+          "southGeorgia": "South Georgia",
+          "capeVerde": "Cape Verde",
+          "london": "London",
+          "paris": "Paris",
+          "helsinki": "Helsinki",
+          "istanbul": "Istanbul",
+          "dubai": "Dubai",
+          "karachi": "Karachi",
+          "dhaka": "Dhaka",
+          "bangkok": "Bangkok",
+          "beijing": "Beijing",
+          "tokyo": "Tokyo",
+          "sydney": "Sydney",
+          "noumea": "Nouméa",
+          "auckland": "Auckland"
+        },
         "saved": "Saved.",
         "saving": "Saving..."
       }
