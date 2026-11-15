@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AppIcon } from "@/components/icons/AppIcon";
 import { formatClock } from "@/lib/format-datetime";
 
 /**
@@ -44,17 +43,10 @@ export default function HeaderClock({ label, locale }: HeaderClockProps) {
     <span
       title={label}
       aria-label={label}
-      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-surface-container/60 border border-white/5"
+      className="flex items-center px-2.5 py-1.5 rounded-full bg-surface-container/60 border border-white/5"
     >
-      <AppIcon
-        name="schedule"
-        className="text-[13px] text-on-surface-variant/70"
-      />
       <span className="font-label text-[10px] font-black tracking-widest text-on-surface-variant tabular-nums">
         {now ? formatClock(now, { locale, timeZone: GAME_TIMEZONE }) : "--:--:--"}
-      </span>
-      <span className="font-label text-[9px] font-black uppercase tracking-widest text-primary/70">
-        UTC+8
       </span>
     </span>
   );

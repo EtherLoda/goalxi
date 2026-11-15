@@ -2698,7 +2698,8 @@
     "viewing": "正在查看",
     "exitView": "退出查看，回到我的球队",
     "mail": "邮件",
-    "mailUnread": "{count} 封未读邮件"
+    "mailUnread": "{count} 封未读邮件",
+    "settings": "设置"
   },
   "weather": {
     "title": "球场天气",

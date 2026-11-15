@@ -2698,7 +2698,8 @@
     "viewing": "Viewing",
     "exitView": "Exit and return to my club",
     "mail": "Mail",
-    "mailUnread": "{count} unread mail"
+    "mailUnread": "{count} unread mail",
+    "settings": "Settings"
   },
   "weather": {
     "title": "Stadium weather",
