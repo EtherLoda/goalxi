@@ -114,8 +114,10 @@ export function isBenchSlot(key: string): key is BenchSlot {
 
 /**
  * Pitch coordinates for all 18 pitch slots in default 4-3-3-ish spread.
- * The container SVG uses `viewBox="0 0 100 100"` with `preserveAspectRatio="none"`,
- * so values are interpreted as percentages of the rendered pitch area.
+ * The container's SVG is stretched onto the pitch area with
+ * `preserveAspectRatio="none"` (its own viewBox is 75 x 100 so the box matches
+ * the container and its circles stay round), so these values are read as
+ * percentages of the rendered pitch area, not as SVG user units.
  *
  * Layout convention:
  *   y = 0 → opponent goal (top)

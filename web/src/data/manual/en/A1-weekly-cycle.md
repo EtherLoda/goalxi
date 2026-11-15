@@ -285,7 +285,7 @@ In practice there's a few hours to 1 day of "switch-over":
 |---|---|
 | **Match** (Chapter 6) | 06:00 UTC kickoff, 90 min (Chapter 6) |
 | **Training** (Chapter 7) | **Thursday** settlement (Chapter 7) |
-| **Tactics** (Chapter 15) | **10 minutes before kickoff** submit lock (Chapter 15) |
+| **Tactics** (Chapter 15) | **30 minutes before kickoff** submit lock (Chapter 15) |
 | **League** (Chapter 20) | **Wed + Sat** matches |
 | **Cup** (Chapter 21) | **Tue + Thu** matches |
 | **Player attributes** (Chapter 4) | **Mon** decline + **Thu** form settlement |

@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import React from 'react';
-import type { Player } from '@/lib/api';
-import type { PitchSlot } from '../types';
-import { PITCH_COORDS } from './pitch-grid';
-import { PlayerMarker } from './PlayerMarker';
+import React from "react";
+import type { Player } from "@/lib/api";
+import type { PitchSlot } from "../types";
+import { PITCH_COORDS } from "./pitch-grid";
+import { PlayerMarker } from "./PlayerMarker";
 
 interface PositionSlotProps {
   slot: PitchSlot;
@@ -22,13 +22,16 @@ interface PositionSlotProps {
   counterScaleX?: number;
   /** True while a player is dragged over this (already filled) slot. */
   isDropTarget?: boolean;
+  /** True when the roster rail has this slot's player selected. */
+  isSelected?: boolean;
+  onSelect?: () => void;
   onDrop: (playerId: number) => void;
   onRemove: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
 }
 
-const DRAG_MIME = 'application/x-goalxi-player';
+const DRAG_MIME = "application/x-goalxi-player";
 
 /**
  * A single position slot on the pitch — either a player marker or an empty target.
@@ -43,6 +46,8 @@ export function PositionSlot({
   isDragging,
   counterScaleX = 1,
   isDropTarget = false,
+  isSelected = false,
+  onSelect,
   onDrop,
   onRemove,
   onDragStart,
@@ -53,7 +58,7 @@ export function PositionSlot({
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    e.dataTransfer.dropEffect = 'move';
+    e.dataTransfer.dropEffect = "move";
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -76,10 +81,12 @@ export function PositionSlot({
       ? undefined
       : {
           transform: `scaleX(${counterScaleX})`,
-          transformOrigin: 'center center',
+          transformOrigin: "center center",
         };
   const innerClassName =
-    counterScaleX === 1 ? undefined : 'transition-transform duration-slow ease-standard';
+    counterScaleX === 1
+      ? undefined
+      : "transition-transform duration-slow ease-standard";
 
   // Keyboard model: exactly ONE focusable element per slot. A filled slot
   // already has one — the marker is `role="button" tabIndex={0}` — so the
@@ -89,7 +96,7 @@ export function PositionSlot({
   // slot.
   const wrapperFocusable = player
     ? {}
-    : { tabIndex: 0, role: 'button' as const, 'aria-label': slot };
+    : { tabIndex: 0, role: "button" as const, "aria-label": slot };
 
   return (
     <div
@@ -108,6 +115,8 @@ export function PositionSlot({
             slot={slot}
             isGkSlot={isGkSlot}
             isDropTarget={isDropTarget}
+            isSelected={isSelected}
+            onClick={onSelect}
             onRemove={onRemove}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
@@ -124,22 +133,22 @@ export function PositionSlot({
             className={`flex h-[52px] w-[52px] items-center justify-center rounded-full transition-[border-color,background-color,box-shadow] duration-base ${
               isDragOver
                 ? isGkSlot
-                  ? 'border-2 border-solid border-tertiary bg-tertiary/20 ring-2 ring-tertiary/30'
-                  : 'border-2 border-solid border-primary bg-primary/20 ring-2 ring-primary/30'
+                  ? "border-2 border-solid border-tertiary bg-tertiary/20 ring-2 ring-tertiary/30"
+                  : "border-2 border-solid border-primary bg-primary/20 ring-2 ring-primary/30"
                 : isGkSlot
-                  ? 'border border-dashed border-tertiary/30 bg-tertiary/[0.04]'
-                  : 'border border-dashed border-white/20 bg-white/[0.03]'
-            } ${isDragging ? 'cursor-pointer' : ''}`}
+                  ? "border border-dashed border-tertiary/30 bg-tertiary/[0.04]"
+                  : "border border-dashed border-white/20 bg-white/[0.03]"
+            } ${isDragging ? "cursor-pointer" : ""}`}
           >
             <span
               className={`font-label text-kicker tracking-widest uppercase ${
                 isDragOver
                   ? isGkSlot
-                    ? 'text-tertiary'
-                    : 'text-primary'
+                    ? "text-tertiary"
+                    : "text-primary"
                   : isGkSlot
-                    ? 'text-tertiary/85'
-                    : 'text-outline'
+                    ? "text-tertiary/85"
+                    : "text-outline"
               }`}
             >
               {slot}

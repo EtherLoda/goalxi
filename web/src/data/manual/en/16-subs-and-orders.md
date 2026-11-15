@@ -26,8 +26,7 @@ One line: **every in-match adjustment is planned before kickoff — once the mat
 | **Position moves** | **Unlimited** |
 | One adjustment = | minute + condition + (sub: who off / who on — move: who moves where) |
 | Trigger conditions | 6 (always / leading / trailing / tied / not leading / not trailing) |
-| UI lock | about **30 minutes** before kickoff (editor goes read-only) |
-| Server hard lock | about **10 minutes** before kickoff (server rejects the submission) |
+| Lock | about **30 minutes** before kickoff: editor goes read-only and the server rejects new submissions |
 
 ---
 
@@ -172,8 +171,7 @@ Players get injured during a match, and a serious injury **means they must come 
 | State | What happens |
 |---|---|
 | More than 30 minutes before kickoff | change anything (lineup / bench / adjustments / tactics) |
-| About **30 minutes** before | **UI lock**: editor becomes read-only, with a countdown |
-| About **10 minutes** before | **server lock**: new submissions are rejected |
+| About **30 minutes** before | **lock**: editor becomes read-only (with a countdown) and the server rejects new submissions |
 | Match in progress | **locked**, nothing can change |
 | Match finished | history, nothing can change |
 
@@ -229,7 +227,7 @@ Players get injured during a match, and a serious injury **means they must come 
 
 ❌ **"If it is queued, it happens"**: the condition keeps waiting, but at the moment it runs it can still fail — the player coming off is no longer on the pitch, or the move target is already occupied. An order that has run never runs a second time.
 
-❌ **"I can still edit after the lock"**: once the UI is locked, stop trying — the server starts rejecting about 10 minutes before kickoff.
+❌ **"I can still edit after the lock"**: once the UI is locked, stop trying — the server starts rejecting at the same moment.
 
 ❌ **"I can replace a sent-off player"**: **you cannot.** You play a man down and cover with moves.
 

@@ -61,7 +61,7 @@ relatedEntries: []
 - 引擎阈值常量(`PROMOTION_REVEAL_THRESHOLD` 等)
 
 可以写:
-- 玩家**玩几场就能观察**的游戏机制(经验倍率 5x,等级 1-20,战术 deadline 10 分钟)
+- 玩家**玩几场就能观察**的游戏机制(经验倍率 5x,等级 1-20,战术 deadline 30 分钟)
 - tier 标签(`L0 None` → `L20 Beyond Compare`)
 - 相对定性比较("W 头牌是 pace + dribbling")
 

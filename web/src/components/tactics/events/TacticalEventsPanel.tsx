@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * TacticalEventsPanel — the planned substitutions and position moves.
@@ -12,14 +12,14 @@
  * 换人 step) and collapsing it would leave the step empty.
  */
 import { AppIcon } from "@/components/icons/AppIcon";
-import React, { useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { AnimatePresence, motion } from 'motion/react';
-import type { Player } from '@/lib/api';
-import type { TacticalEvent } from '../types';
-import { GlassPanel } from '@/components/ui/GlassPanel';
-import { TacticalEventRow } from './TacticalEventRow';
-import { EASE, DURATION } from '@/lib/motion';
+import React, { useState } from "react";
+import { useTranslations } from "next-intl";
+import { AnimatePresence, motion } from "motion/react";
+import type { Player } from "@/lib/api";
+import type { TacticalEvent } from "../types";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { TacticalEventRow } from "./TacticalEventRow";
+import { EASE, DURATION } from "@/lib/motion";
 
 interface TacticalEventsPanelProps {
   events: TacticalEvent[];
@@ -50,7 +50,7 @@ export function TacticalEventsPanel({
   collapsible = true,
   defaultCollapsed = true,
 }: TacticalEventsPanelProps) {
-  const t = useTranslations('tactics.events');
+  const t = useTranslations("tactics.events");
   const [open, setOpen] = useState(() => !collapsible || !defaultCollapsed);
   const isOpen = !collapsible || open;
 
@@ -82,7 +82,7 @@ export function TacticalEventsPanel({
             </span>
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-sm font-black uppercase tracking-[0.08em] text-on-surface">
-                <span className="truncate">{t('title')}</span>
+                <span className="truncate">{t("title")}</span>
                 {events.length > 0 ? (
                   <span className="shrink-0 rounded-md bg-primary/15 px-1.5 py-0.5 text-kicker font-bold tabular-nums text-primary">
                     {events.length}
@@ -90,7 +90,7 @@ export function TacticalEventsPanel({
                 ) : null}
               </span>
               <span className="block text-kicker font-bold uppercase tracking-widest text-outline truncate">
-                {t('subtitle')}
+                {t("subtitle")}
               </span>
             </span>
             {collapsible ? (
@@ -112,7 +112,7 @@ export function TacticalEventsPanel({
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label text-kicker font-bold uppercase tracking-widest hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <AppIcon name="swap_horiz" className="text-[12px]" />
-              {t('sub')}
+              {t("sub")}
             </button>
             <button
               type="button"
@@ -121,27 +121,33 @@ export function TacticalEventsPanel({
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-tertiary/20 text-tertiary border border-tertiary/30 font-label text-kicker font-bold uppercase tracking-widest hover:bg-tertiary/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <AppIcon name="open_with" className="text-[12px]" />
-              {t('move')}
+              {t("move")}
             </button>
           </div>
         </div>
 
         {isOpen ? (
-          <div id="tactical-events-body">
+          <div id="tactical-events-body" className="flex flex-col gap-2">
             {events.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed border-outline-variant/20 rounded-xl">
                 <div className="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center mb-2">
-                  <AppIcon name="event_busy" className="text-[20px] text-outline" />
+                  <AppIcon
+                    name="event_busy"
+                    className="text-[20px] text-outline"
+                  />
                 </div>
                 <p className="font-label text-kicker font-bold uppercase tracking-widest text-outline px-4">
-                  {t('empty')}
+                  {t("empty")}
                 </p>
                 <p className="mt-1.5 max-w-[300px] px-4 font-body text-label leading-relaxed text-on-surface-variant/75">
-                  {t('emptyHint')}
+                  {t("emptyHint")}
+                </p>
+                <p className="mt-2 max-w-[300px] px-4 font-body text-kicker leading-relaxed text-primary/70">
+                  {t("dragHint")}
                 </p>
               </div>
             ) : (
-              <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+              <div className="space-y-2 pr-1">
                 <AnimatePresence initial={false}>
                   {events.map((event, idx) => (
                     <TacticalEventRow

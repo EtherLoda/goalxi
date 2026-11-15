@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * DetailedRosterPlayerCard — "PlayerStatsCard" style card used by the
@@ -12,10 +12,11 @@
  * each row scannable when 17+ players are listed.
  */
 import { AppIcon } from "@/components/icons/AppIcon";
-import React, { useRef } from 'react';
-import { useLocale } from 'next-intl';
-import type { Player } from '@/lib/api';
-import { SkillBar } from '@/components/player/PlayerStatsCard';
+import React, { useRef } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Player } from "@/lib/api";
+import { SkillBar } from "@/components/player/PlayerStatsCard";
+import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import {
   CATEGORY_BARS,
   CATEGORY_COLORS,
@@ -23,34 +24,40 @@ import {
   type SkillCategory,
   formatSkillLabel,
   getCategoryName,
-} from '@/components/player/skill-display';
-import { usePlayerDrag } from '../shared/usePlayerDrag';
+} from "@/components/player/skill-display";
+import { usePlayerDrag } from "../shared/usePlayerDrag";
 
 interface DetailedRosterPlayerCardProps {
   player: Player;
   isAssigned?: boolean;
+  /** True when the pitch marker for this player is the selected one. */
+  isSelected?: boolean;
+  onSelect?: () => void;
   onDragStart?: (e: React.DragEvent) => void;
   onDragEnd?: (e: React.DragEvent) => void;
 }
 
 function initials(name: string): string {
   return name
-    .split(' ')
+    .split(" ")
     .map((s) => s[0])
     .filter(Boolean)
     .slice(0, 2)
-    .join('')
+    .join("")
     .toUpperCase();
 }
 
 export function DetailedRosterPlayerCard({
   player,
   isAssigned = false,
+  isSelected = false,
+  onSelect,
   onDragStart,
   onDragEnd,
 }: DetailedRosterPlayerCardProps) {
   const locale = useLocale();
-  const safeLocale: 'en' | 'zh' = locale === 'zh' ? 'zh' : 'en';
+  const safeLocale: "en" | "zh" = locale === "zh" ? "zh" : "en";
+  const tCommon = useTranslations("common");
   const avatarRef = useRef<HTMLDivElement>(null);
 
   const drag = usePlayerDrag(player.id, {
@@ -64,10 +71,21 @@ export function DetailedRosterPlayerCard({
       draggable
       onDragStart={drag.onDragStart}
       onDragEnd={drag.onDragEnd}
-      className={`group relative flex flex-col gap-2.5 rounded-xl border bg-surface-container p-3 cursor-grab active:cursor-grabbing transition ${
-        isAssigned
-          ? 'border-outline-variant/20 opacity-60 grayscale'
-          : 'border-outline-variant/40 hover:border-primary/60 hover:bg-surface-container-high'
+      onClick={onSelect}
+      role="button"
+      tabIndex={0}
+      aria-pressed={isSelected}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        onSelect?.();
+      }}
+      className={`group relative flex cursor-grab flex-col gap-2.5 rounded-xl border bg-surface-container p-3 transition active:cursor-grabbing ${
+        isSelected
+          ? "border-on-surface/40 bg-white/[0.06] ring-1 ring-on-surface/30"
+          : isAssigned
+            ? "border-outline-variant/20 opacity-60 grayscale"
+            : "border-outline-variant/40 hover:border-primary/60 hover:bg-surface-container-high"
       }`}
       data-player-id={player.id}
       data-testid={`roster-player-detailed-${player.id}`}
@@ -78,8 +96,8 @@ export function DetailedRosterPlayerCard({
           ref={avatarRef}
           className={`w-9 h-9 rounded-lg flex items-center justify-center font-headline font-extrabold text-kicker shrink-0 ${
             player.isGoalkeeper
-              ? 'bg-tertiary/15 border border-tertiary/40 text-tertiary'
-              : 'bg-primary/15 border border-primary/40 text-primary'
+              ? "bg-tertiary/15 border border-tertiary/40 text-tertiary"
+              : "bg-primary/15 border border-primary/40 text-primary"
           }`}
         >
           {initials(player.name)}
@@ -88,17 +106,28 @@ export function DetailedRosterPlayerCard({
           <div className="font-headline font-bold text-sm text-on-surface truncate">
             {player.name}
           </div>
-          <div className="font-label text-kicker tracking-widest uppercase text-outline truncate">
-            {player.position}
+          <div className="flex min-w-0 items-center gap-1.5 font-label text-kicker tracking-widest uppercase text-outline">
+            <span className="truncate">{player.position}</span>
+            <span aria-hidden>·</span>
+            {/* Age to the day: two 27-year-olds are months apart in development,
+                and the season turns over in weeks, so the day count matters
+                here more than the year does. */}
+            <span className="tabular-nums normal-case tracking-normal whitespace-nowrap">
+              {tCommon("ageFormat", { y: player.age, d: player.ageDays })}
+            </span>
+            {player.coreSpecialty ? (
+              <SpecialtyIcon
+                code={player.coreSpecialty}
+                tier={player.coreSpecialtyTier}
+                size="sm"
+                tooltipSide="bottom"
+              />
+            ) : null}
           </div>
         </div>
         <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
           <div className="font-headline font-black text-lg text-primary leading-none">
             {player.overall}
-          </div>
-          {/* Age */}
-          <div className="font-label text-kicker tracking-widest uppercase text-outline">
-            {player.age}y
           </div>
           {/* Form — 5 dots */}
           <div className="flex items-center gap-0.5 justify-end">
@@ -107,8 +136,8 @@ export function DetailedRosterPlayerCard({
                 key={i}
                 className={`w-1.5 h-1.5 rounded-full ${
                   i < Math.max(0, Math.min(5, Math.round(player.form)))
-                    ? 'bg-primary'
-                    : 'bg-outline-variant/30'
+                    ? "bg-primary"
+                    : "bg-outline-variant/30"
                 }`}
                 aria-label="form"
               />
@@ -123,8 +152,8 @@ export function DetailedRosterPlayerCard({
                   key={i}
                   className={`w-1 h-2 rounded-sm ${
                     i < Math.max(0, Math.min(5, Math.round(player.stamina)))
-                      ? 'bg-positive'
-                      : 'bg-outline-variant/30'
+                      ? "bg-positive"
+                      : "bg-outline-variant/30"
                   }`}
                   aria-label={`stamina ${player.stamina}`}
                 />
@@ -152,9 +181,9 @@ export function DetailedRosterPlayerCard({
 
 interface SkillCategoryGroupProps {
   cat: SkillCategory;
-  currentSkills: Player['currentSkills'] | undefined;
-  potentialSkills: Player['potentialSkills'] | undefined;
-  locale: 'en' | 'zh';
+  currentSkills: Player["currentSkills"] | undefined;
+  potentialSkills: Player["potentialSkills"] | undefined;
+  locale: "en" | "zh";
 }
 
 function SkillCategoryGroup({
@@ -180,7 +209,9 @@ function SkillCategoryGroup({
       <div className="space-y-1">
         {entries.map(([skill, value]) => {
           const current = value ?? 0;
-          const potentialMap = potentialSkills?.[cat] as Record<string, number> | undefined;
+          const potentialMap = potentialSkills?.[cat] as
+            | Record<string, number>
+            | undefined;
           const potential = potentialMap?.[skill] ?? current;
           return (
             <SkillBar

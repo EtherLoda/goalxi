@@ -9,7 +9,11 @@
  * Mirrors the backend `MATCH_TACTICS_DEADLINE_MINUTES` constant.
  */
 
-import { LOCK_THRESHOLD_MINUTES, type MatchStatus } from '@/components/tactics/types';
+import {
+  LOCK_THRESHOLD_MINUTES,
+  LOCK_WARNING_MINUTES,
+  type MatchStatus,
+} from '@/components/tactics/types';
 
 export interface MatchLockInfo {
   /** True if match is still scheduled AND > 30 min from kickoff. */
@@ -49,6 +53,16 @@ export function getMatchLockInfo(
     hasStarted,
     isFinished,
   };
+}
+
+/**
+ * True while the match is still editable but inside the warning window — the
+ * only moment the tactics header spells the remaining time out instead of
+ * hiding it. Lives here rather than in a component so the header and the entry
+ * button read the same threshold.
+ */
+export function isLockWarning(countdownSeconds: number, isLocked: boolean): boolean {
+  return !isLocked && countdownSeconds <= LOCK_WARNING_MINUTES * 60;
 }
 
 /**

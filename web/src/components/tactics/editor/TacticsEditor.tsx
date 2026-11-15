@@ -1,10 +1,16 @@
-'use client';
+"use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { useTranslations } from 'next-intl';
-import { api, type Match, type Player, type Preset } from '@/lib/api';
-import { useAuth } from '@/contexts/AuthContext';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { api, type Match, type Player, type Preset } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   computeLockState,
   reducer,
@@ -12,13 +18,13 @@ import {
   selectUnassignedPlayerIds,
   useTacticsState,
   type Action,
-} from '../use-tactics-state';
-import { hydratePreset, hydrateTactics } from '../api-helpers';
+} from "../use-tactics-state";
+import { hydratePreset, hydrateTactics } from "../api-helpers";
 import {
   type ValidationContext,
   type ValidatorPlayer,
   validateLineup,
-} from '../lineup-validator';
+} from "../lineup-validator";
 import {
   MAX_VOLUNTARY_SUBSTITUTIONS,
   type BenchMap,
@@ -31,18 +37,23 @@ import {
   type TacticsDraft,
   type TeamTacticCodeValue,
   createEmptyDraft,
-} from '../types';
-import { EditorWorkspace } from './EditorWorkspace';
-import { EditorHeader } from './EditorHeader';
-import { EditorTabs } from './EditorTabs';
-import { EditorActionBar, EditorStepNav } from './EditorStepper';
-import { PresetDrawer } from '../presets/PresetDrawer';
-import { useEditorViewport } from './use-editor-viewport';
-import { useUrlTab } from './use-url-tab';
-import { useEditorDrag } from '../shared/usePlayerDrag';
-import { useTeamTactics } from '../team-tactic/use-team-tactics';
-import { checkTactic } from '../team-tactic/requirement';
-import type { RosterDensity } from '../roster/PlayerRoster';
+} from "../types";
+import { EditorWorkspace } from "./EditorWorkspace";
+import { EditorHeader } from "./EditorHeader";
+import { EditorTabs } from "./EditorTabs";
+import { EditorActionBar, EditorStepNav } from "./EditorStepper";
+import { LoadStep } from "../load/LoadStep";
+import { OverwritePresetDialog } from "../presets/OverwritePresetDialog";
+import { ToastHost } from "../shared/ToastHost";
+import { ReviewIssues } from "../review/ReviewIssues";
+import { useRecentLineups } from "../load/use-recent-lineups";
+import type { RecentLineup } from "../load/recent-lineups";
+import { useEditorViewport } from "./use-editor-viewport";
+import { useUrlTab } from "./use-url-tab";
+import { useEditorDrag } from "../shared/usePlayerDrag";
+import { useTeamTactics } from "../team-tactic/use-team-tactics";
+import { checkTactic } from "../team-tactic/requirement";
+import type { RosterDensity } from "../roster/PlayerRoster";
 
 interface TacticsEditorProps {
   matchId: string;
@@ -57,9 +68,10 @@ interface TacticsEditorProps {
  *  - The Bento grid of sections
  */
 export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
-  const t = useTranslations('tactics');
+  const t = useTranslations("tactics");
+  const locale = useLocale();
   const { team } = useAuth();
-  const teamId = team?.id ?? '';
+  const teamId = team?.id ?? "";
 
   // ---------------------------------------------------------------------
   // Server data
@@ -69,10 +81,12 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const [dataReady, setDataReady] = React.useState(false);
   const [dataError, setDataError] = React.useState<string | null>(null);
   // Roster density — personal view preference, not persisted (per project pattern).
-  const [density, setDensity] = React.useState<RosterDensity>('detailed');
+  // Defaults to compact: the rail is a pick list, and one-line rows fit far more
+  // players without scrolling; the detailed card stays one toggle away.
+  const [density, setDensity] = React.useState<RosterDensity>("compact");
 
   // Initial lock state from match
-  const matchStatus: MatchStatus = (match.status as MatchStatus) ?? 'scheduled';
+  const matchStatus: MatchStatus = (match.status as MatchStatus) ?? "scheduled";
   const initialLock: LockState = useMemo(
     () => computeLockState(matchStatus, match.scheduledAt, Date.now()),
     [matchStatus, match.scheduledAt],
@@ -81,7 +95,9 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // ---------------------------------------------------------------------
   // Reducer
   // ---------------------------------------------------------------------
-  const { state, dispatch, formation, isGkPlaced } = useTacticsState({ initialLock });
+  const { state, dispatch, formation, isGkPlaced } = useTacticsState({
+    initialLock,
+  });
   const stateRef = useRef<EditorState>(state);
   stateRef.current = state;
 
@@ -101,16 +117,17 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         if (cancelled) return;
         setPresets(presetList);
         setPlayers(playerList.items);
-        const myTactics = tacticsRes.homeTactics?.teamId === teamId
-          ? tacticsRes.homeTactics
-          : tacticsRes.awayTactics?.teamId === teamId
-            ? tacticsRes.awayTactics
-            : null;
-        dispatch({ type: 'HYDRATE', payload: hydrateTactics(myTactics) });
+        const myTactics =
+          tacticsRes.homeTactics?.teamId === teamId
+            ? tacticsRes.homeTactics
+            : tacticsRes.awayTactics?.teamId === teamId
+              ? tacticsRes.awayTactics
+              : null;
+        dispatch({ type: "HYDRATE", payload: hydrateTactics(myTactics) });
         setDataReady(true);
       } catch (err) {
         if (cancelled) return;
-        setDataError(err instanceof Error ? err.message : 'Failed to load');
+        setDataError(err instanceof Error ? err.message : "Failed to load");
         setDataReady(true);
       }
     })();
@@ -125,7 +142,11 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   useEffect(() => {
     if (state.lock.isLocked) return;
     const tick = () => {
-      dispatch({ type: 'TICK_LOCK', now: Date.now(), scheduledAt: match.scheduledAt });
+      dispatch({
+        type: "TICK_LOCK",
+        now: Date.now(),
+        scheduledAt: match.scheduledAt,
+      });
     };
     tick();
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -140,14 +161,14 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       }
     };
     const onVis = () => {
-      if (document.visibilityState === 'visible') start();
+      if (document.visibilityState === "visible") start();
       else stop();
     };
     start();
-    document.addEventListener('visibilitychange', onVis);
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       stop();
-      document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [state.lock.isLocked, match.scheduledAt, dispatch]);
 
@@ -162,11 +183,15 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
 
   const validatorPlayersById = useMemo(() => {
     const m = new Map<number, ValidatorPlayer>();
-    for (const p of players) m.set(p.id, { id: p.id, isGoalkeeper: p.isGoalkeeper, name: p.name });
+    for (const p of players)
+      m.set(p.id, { id: p.id, isGoalkeeper: p.isGoalkeeper, name: p.name });
     return m;
   }, [players]);
 
-  const teamPlayerIds = useMemo(() => new Set(players.map((p) => p.id)), [players]);
+  const teamPlayerIds = useMemo(
+    () => new Set(players.map((p) => p.id)),
+    [players],
+  );
 
   // The gate needs the requirement table, which is fetched async and cached
   // at module scope — calling the hook here as well as inside the workspace
@@ -175,7 +200,11 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const tacticGate = useMemo(() => {
     if (!state.draft.teamTactic) return null;
     if (!teamTactics.table) return null; // cannot check yet; do not invent a failure
-    return checkTactic(state.draft.lineup, state.draft.teamTactic, teamTactics.table);
+    return checkTactic(
+      state.draft.lineup,
+      state.draft.teamTactic,
+      teamTactics.table,
+    );
   }, [state.draft.teamTactic, state.draft.lineup, teamTactics.table]);
 
   useEffect(() => {
@@ -185,7 +214,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       playersById: validatorPlayersById,
       tacticGate,
     };
-    dispatch({ type: 'REVALIDATE', ctx });
+    dispatch({ type: "REVALIDATE", ctx });
   }, [state.draft, teamPlayerIds, validatorPlayersById, tacticGate, dispatch]);
 
   // ---------------------------------------------------------------------
@@ -198,14 +227,16 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const seenErrorKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const currentKeys = new Set(state.validation.errors.map((e) => e.key));
-    const newKeys = [...currentKeys].filter((k) => !seenErrorKeysRef.current.has(k));
+    const newKeys = [...currentKeys].filter(
+      (k) => !seenErrorKeysRef.current.has(k),
+    );
     for (const key of newKeys.slice(0, 3)) {
       const err = state.validation.errors.find((e) => e.key === key);
       if (err) {
         showToast(
-          'warning',
+          "warning",
           t(`validation.${err.key}` as never, err.params as never),
-          '',
+          "",
         );
       }
     }
@@ -225,7 +256,10 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const firstBlocking = state.validation.errors[0];
   const blockedReason =
     firstBlocking && !state.lock.isLocked
-      ? t(`validation.${firstBlocking.key}` as never, firstBlocking.params as never)
+      ? t(
+          `validation.${firstBlocking.key}` as never,
+          firstBlocking.params as never,
+        )
       : null;
 
   // ---------------------------------------------------------------------
@@ -233,6 +267,9 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // ---------------------------------------------------------------------
   const viewport = useEditorViewport();
   const [tab, setTab] = useUrlTab();
+  // Only fires when 加载 is actually opened — the fast path (阵容 straight to
+  // submit) must not pay for five per-match tactics lookups.
+  const recent = useRecentLineups(teamId, matchId, tab === "load");
   const drag = useEditorDrag();
   const resetDrag = drag.reset;
 
@@ -257,15 +294,15 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
-      if (toSlot === 'GK' && !player.isGoalkeeper) {
-        showToast('error', t('validation.gkOnlyInGk'), '');
+      if (toSlot === "GK" && !player.isGoalkeeper) {
+        showToast("error", t("validation.gkOnlyInGk"), "");
         return;
       }
-      if (toSlot !== 'GK' && player.isGoalkeeper) {
-        showToast('error', t('validation.outfieldersNotInGk'), '');
+      if (toSlot !== "GK" && player.isGoalkeeper) {
+        showToast("error", t("validation.outfieldersNotInGk"), "");
         return;
       }
-      dispatch({ type: 'ASSIGN_PITCH', from: fromSlot, to: toSlot, playerId });
+      dispatch({ type: "ASSIGN_PITCH", from: fromSlot, to: toSlot, playerId });
     },
     [state.lock.isLocked, playersById, dispatch, t],
   );
@@ -275,15 +312,15 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
-      if (toSlot === 'BENCH_GK' && !player.isGoalkeeper) {
-        showToast('error', t('validation.benchGkOnly'), '');
+      if (toSlot === "BENCH_GK" && !player.isGoalkeeper) {
+        showToast("error", t("validation.benchGkOnly"), "");
         return;
       }
-      if (toSlot !== 'BENCH_GK' && player.isGoalkeeper) {
-        showToast('error', t('validation.benchGkOnly'), '');
+      if (toSlot !== "BENCH_GK" && player.isGoalkeeper) {
+        showToast("error", t("validation.benchGkOnly"), "");
         return;
       }
-      dispatch({ type: 'ASSIGN_BENCH', from: fromSlot, to: toSlot, playerId });
+      dispatch({ type: "ASSIGN_BENCH", from: fromSlot, to: toSlot, playerId });
     },
     [state.lock.isLocked, playersById, dispatch, t],
   );
@@ -292,9 +329,9 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // Dimension change
   // ---------------------------------------------------------------------
   const handleDimensionChange = useCallback(
-    (key: 'pitchWidth' | 'defensiveLine', value: string) => {
+    (key: "pitchWidth" | "defensiveLine", value: string) => {
       if (state.lock.isLocked) return;
-      dispatch({ type: 'SET_DIMENSION', key, value: value as never });
+      dispatch({ type: "SET_DIMENSION", key, value: value as never });
     },
     [state.lock.isLocked, dispatch],
   );
@@ -302,7 +339,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const handleTeamTacticChange = useCallback(
     (tactic: TeamTacticCodeValue | null) => {
       if (state.lock.isLocked) return;
-      dispatch({ type: 'SET_TEAM_TACTIC', tactic });
+      dispatch({ type: "SET_TEAM_TACTIC", tactic });
     },
     [state.lock.isLocked, dispatch],
   );
@@ -316,23 +353,31 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     // validator catch it) keeps the draft clean: a rejected row would show as
     // a warning toast but still occupy the panel, and the submit path would
     // then refuse the whole form for a row the player never wanted.
-    const subCount = state.draft.events.filter((e) => e.kind === 'sub').length;
+    const subCount = state.draft.events.filter((e) => e.kind === "sub").length;
     if (subCount >= MAX_VOLUNTARY_SUBSTITUTIONS) {
       showToast(
-        'error',
-        t('validation.tooManySubs' as never, { max: MAX_VOLUNTARY_SUBSTITUTIONS } as never),
-        '',
+        "error",
+        t(
+          "validation.tooManySubs" as never,
+          { max: MAX_VOLUNTARY_SUBSTITUTIONS } as never,
+        ),
+        "",
       );
       return;
     }
-    dispatch({ type: 'ADD_EVENT', event: { kind: 'sub', minute: 60, outId: 0, inId: 0 } });
+    dispatch({
+      type: "ADD_EVENT",
+      // 0 = "not decided yet" — the card starts at 0 and the validator blocks
+      // the submit until the manager picks a real minute.
+      event: { kind: "sub", minute: 0, outId: 0, inId: 0 },
+    });
   }, [state.lock.isLocked, state.draft.events, dispatch, t]);
 
   const handleAddMove = useCallback(() => {
     if (state.lock.isLocked) return;
     dispatch({
-      type: 'ADD_EVENT',
-      event: { kind: 'move', minute: 60, playerId: 0, toSlot: 'CML' },
+      type: "ADD_EVENT",
+      event: { kind: "move", minute: 0, playerId: 0, toSlot: "CML" },
     });
   }, [state.lock.isLocked, dispatch]);
 
@@ -340,14 +385,35 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // Preset handlers
   // ---------------------------------------------------------------------
   const [showSaveDialog, setShowSaveDialog] = React.useState(false);
+  // Overwrite is confirmed in a dialog, and the dialog is mounted HERE rather
+  // than inside PresetCard: the preset list lives in a .glass-panel, whose
+  // backdrop-filter makes it the containing block for position:fixed children.
+  const [overwriteTarget, setOverwriteTarget] = React.useState<Preset | null>(
+    null,
+  );
 
   const handleApplyPreset = useCallback(
     (preset: Preset) => {
       if (state.lock.isLocked) return;
-      dispatch({ type: 'APPLY_PRESET', preset: hydratePreset(preset) });
-      showToast('success', t('submitSuccess'), preset.name);
+      dispatch({ type: "APPLY_PRESET", preset: hydratePreset(preset) });
+      showToast("success", t("submitSuccess"), preset.name);
     },
     [state.lock.isLocked, dispatch, t],
+  );
+
+  /**
+   * Apply a past match's lineout. Marked dirty by the reducer: the player is
+   * still expected to look at 阵容 and press 发出指令, and a silent "already
+   * submitted" state would be a lie.
+   */
+  const handleApplyRecent = useCallback(
+    (lineup: RecentLineup) => {
+      if (state.lock.isLocked) return;
+      dispatch({ type: "APPLY_LOADOUT", loadout: lineup.payload });
+      showToast("success", t("load.applied"), lineup.opponentName);
+      setTab("lineup");
+    },
+    [state.lock.isLocked, dispatch, setTab, t],
   );
 
   const handleDeletePreset = useCallback(
@@ -356,9 +422,13 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       try {
         await api.presets.remove(teamId, preset.id);
         setPresets((prev) => prev.filter((p) => p.id !== preset.id));
-        showToast('success', t('presets.delete'), preset.name);
+        showToast("success", t("presets.delete"), preset.name);
       } catch (err) {
-        showToast('error', err instanceof Error ? err.message : 'Delete failed', '');
+        showToast(
+          "error",
+          err instanceof Error ? err.message : "Delete failed",
+          "",
+        );
       }
     },
     [state.lock.isLocked, teamId, t],
@@ -367,17 +437,88 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const handleConfirmSavePreset = useCallback(
     async (name: string, isDefault: boolean) => {
       try {
-        const { serializePreset } = await import('../api-helpers');
-        const payload = serializePreset(name, isDefault, stateRef.current.draft);
+        const { serializePreset } = await import("../api-helpers");
+        const payload = serializePreset(
+          name,
+          isDefault,
+          stateRef.current.draft,
+        );
         const created = await api.presets.create(teamId, payload);
         setPresets((prev) => [created, ...prev]);
         setShowSaveDialog(false);
-        showToast('success', t('presets.save'), name);
+        showToast("success", t("presets.save"), name);
       } catch (err) {
-        showToast('error', err instanceof Error ? err.message : 'Save failed', '');
+        showToast(
+          "error",
+          err instanceof Error ? err.message : "Save failed",
+          "",
+        );
       }
     },
     [teamId, t],
+  );
+
+  /**
+   * Overwrite an existing preset with the CURRENT draft, keeping its name and
+   * default flag. The dialog is not involved: the name already exists, so the
+   * only thing the manager can change here is the lineup on the pitch.
+   */
+  const handleOverwritePreset = useCallback(
+    async (preset: Preset) => {
+      if (state.lock.isLocked) return;
+      try {
+        const { serializePreset } = await import("../api-helpers");
+        const payload = serializePreset(
+          preset.name,
+          preset.isDefault,
+          stateRef.current.draft,
+        );
+        const updated = await api.presets.update(teamId, preset.id, payload);
+        setPresets((prev) =>
+          prev.map((p) => (p.id === updated.id ? updated : p)),
+        );
+        showToast("success", t("presets.overwritten"), preset.name);
+      } catch (err) {
+        showToast(
+          "error",
+          err instanceof Error ? err.message : "Overwrite failed",
+          "",
+        );
+      }
+    },
+    [state.lock.isLocked, teamId, t],
+  );
+
+  /**
+   * Make one preset the team default. Only the flag is sent: the API DTO is a
+   * PartialType, and re-sending the current draft here would silently turn a
+   * "set as default" click into an overwrite. The server unsets the previous
+   * default in the same write.
+   */
+  const handleSetDefaultPreset = useCallback(
+    async (preset: Preset) => {
+      if (state.lock.isLocked || preset.isDefault) return;
+      // Flip locally first: the round trip is invisible on a fast link but a
+      // star that stays hollow for 200ms reads as "the click did nothing".
+      setPresets((prev) => withDefault(prev, preset.id));
+      try {
+        await api.presets.update(teamId, preset.id, { isDefault: true });
+        showToast("success", t("presets.defaultSet"), preset.name);
+      } catch (err) {
+        showToast(
+          "error",
+          err instanceof Error ? err.message : "Set default failed",
+          "",
+        );
+        // Pull the server truth back so a rejected default cannot linger.
+        try {
+          setPresets(await api.presets.list(teamId));
+        } catch {
+          // Ignore: the toast already reported the failure.
+        }
+      }
+    },
+    [state.lock.isLocked, teamId, t],
   );
 
   // ---------------------------------------------------------------------
@@ -387,22 +528,39 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     if (state.lock.isLocked || state.submit.isSubmitting) return;
     if (!state.validation.isValid) {
       const first = state.validation.errors[0];
-      if (first) showToast('error', t(`validation.${first.key}` as never), '');
+      if (first) showToast("error", t(`validation.${first.key}` as never), "");
       return;
     }
-    dispatch({ type: 'SUBMIT_START' });
+    dispatch({ type: "SUBMIT_START" });
     try {
-      const { serializeTactics } = await import('../api-helpers');
+      const { serializeTactics } = await import("../api-helpers");
       const payload = serializeTactics(matchId, teamId, stateRef.current.draft);
       await api.matches.submitTactics(matchId, payload);
-      dispatch({ type: 'SUBMIT_OK' });
-      showToast('success', t('submitSuccess'), t('submitSuccessDesc', { formation, events: state.draft.events.length }));
+      dispatch({ type: "SUBMIT_OK" });
+      showToast(
+        "success",
+        t("submitSuccess"),
+        t("submitSuccessDesc", {
+          formation,
+          events: state.draft.events.length,
+        }),
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('submitError');
-      dispatch({ type: 'SUBMIT_ERR', message: msg });
-      showToast('error', t('submitError'), msg);
+      const msg = err instanceof Error ? err.message : t("submitError");
+      dispatch({ type: "SUBMIT_ERR", message: msg });
+      showToast("error", t("submitError"), msg);
     }
-  }, [state.lock.isLocked, state.submit.isSubmitting, state.validation, state.draft.events.length, matchId, teamId, dispatch, formation, t]);
+  }, [
+    state.lock.isLocked,
+    state.submit.isSubmitting,
+    state.validation,
+    state.draft.events.length,
+    matchId,
+    teamId,
+    dispatch,
+    formation,
+    t,
+  ]);
 
   // ---------------------------------------------------------------------
   // Derived lists
@@ -420,37 +578,62 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
 
   const assignedIds = useMemo(() => {
     const s = new Set<number>();
-    for (const id of Object.values(state.draft.lineup)) if (id !== null && id !== undefined) s.add(id);
-    for (const id of Object.values(state.draft.bench)) if (id !== null && id !== undefined) s.add(id);
+    for (const id of Object.values(state.draft.lineup))
+      if (id !== null && id !== undefined) s.add(id);
+    for (const id of Object.values(state.draft.bench))
+      if (id !== null && id !== undefined) s.add(id);
     return s;
   }, [state.draft]);
 
   const starters = useMemo(
-    () => players.filter((p) => state.draft.lineup[p.id as never] !== null && state.draft.lineup[p.id as never] !== undefined),
+    () =>
+      players.filter(
+        (p) =>
+          state.draft.lineup[p.id as never] !== null &&
+          state.draft.lineup[p.id as never] !== undefined,
+      ),
     [players, state.draft.lineup],
   );
   // simpler: derive from ids in lineup only
-  const starterIds = useMemo(() => new Set(Object.values(state.draft.lineup).filter((v): v is number => v !== null && v !== undefined) as number[]), [state.draft.lineup]);
-  const benchOnlyIds = useMemo(() => new Set(Object.values(state.draft.bench).filter((v): v is number => v !== null && v !== undefined) as number[]), [state.draft.bench]);
-  const startersList = useMemo(() => players.filter((p) => starterIds.has(p.id)), [players, starterIds]);
-  const benchPlayersList = useMemo(() => players.filter((p) => benchOnlyIds.has(p.id)), [players, benchOnlyIds]);
+  const starterIds = useMemo(
+    () =>
+      new Set(
+        Object.values(state.draft.lineup).filter(
+          (v): v is number => v !== null && v !== undefined,
+        ) as number[],
+      ),
+    [state.draft.lineup],
+  );
+  const benchOnlyIds = useMemo(
+    () =>
+      new Set(
+        Object.values(state.draft.bench).filter(
+          (v): v is number => v !== null && v !== undefined,
+        ) as number[],
+      ),
+    [state.draft.bench],
+  );
+  const startersList = useMemo(
+    () => players.filter((p) => starterIds.has(p.id)),
+    [players, starterIds],
+  );
+  const benchPlayersList = useMemo(
+    () => players.filter((p) => benchOnlyIds.has(p.id)),
+    [players, benchOnlyIds],
+  );
   const pitchPlayers = startersList;
 
-  // ---------------------------------------------------------------------
-  // Header summary — "窄 · 防线低 · 双翼齐飞"
-  // ---------------------------------------------------------------------
-  const headerSummary = useMemo(() => {
-    const width = t(`dimensions.pitchWidth.${state.draft.pitchWidth}` as never);
-    const line = t(`dimensions.defensiveLine.${state.draft.defensiveLine}` as never);
-    const tactic = state.draft.teamTactic
-      ? t(`teamTactic.codes.${state.draft.teamTactic}` as never)
-      : t('teamTactic.none');
-    return `${width} · ${line} · ${tactic}`;
-  }, [state.draft.pitchWidth, state.draft.defensiveLine, state.draft.teamTactic, t]);
-
-  // An empty pitch computes to "0-0-0", which reads as a scoreline in a
-  // header that already sits under a match title. Show an em dash instead.
-  const formationLabel = startersList.length > 0 ? formation : '—';
+  // The header answers "which fixture, and when" — the formation and the
+  // tactical dimensions are edited in 阵容 / 球队指示, so repeating them up
+  // here only competed with the header's one loud element (发出指令).
+  const competitionLabel = useMemo(() => {
+    if (match.type === "cup" || match.cupId) return t("competition.cup");
+    if (match.type === "playoff") return t("competition.playoff");
+    if (match.type === "friendly") return t("competition.friendly");
+    if (match.type === "tournament") return t("competition.tournament");
+    if (match.type === "national_team") return t("competition.nationalTeam");
+    return match.leagueName ?? t("competition.league");
+  }, [match.type, match.cupId, match.leagueName, t]);
 
   // ---------------------------------------------------------------------
   // Loading / error
@@ -466,7 +649,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           <div className="h-9 w-24 rounded-lg bg-surface-container-low animate-pulse" />
           <div className="h-9 w-32 rounded-lg bg-surface-container-low animate-pulse" />
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">
           <div className="flex flex-col gap-3">
             <div className="h-9 rounded-lg bg-surface-container-low animate-pulse" />
             <div className="aspect-[3/4] max-h-[calc(100vh-260px)] rounded-2xl bg-surface-container-low animate-pulse" />
@@ -481,7 +664,9 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     return (
       <div className="glass-panel rounded-2xl p-8 text-center">
         <AppIcon name="error" className="text-3xl text-error mb-2 block" />
-        <p className="font-label text-xs tracking-widest uppercase text-on-surface">{dataError}</p>
+        <p className="font-label text-xs tracking-widest uppercase text-on-surface">
+          {dataError}
+        </p>
       </div>
     );
   }
@@ -493,10 +678,19 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // document two wildly different heights, and switching between them makes
   // the browser clamp the scroll offset — the whole page jumps.
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1120px] flex-col gap-4 lg:h-auto">
+    // 1040px, not 1120px: the roster rail is a fixed 380px inside this box,
+    // so every pixel taken off the cap comes off the pitch column — which is
+    // what the 3:4 pitch wanted, since at 1120px it ran taller than the
+    // viewport on a 1440px screen. The rail itself is untouched.
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1040px] flex-col gap-4 lg:h-auto">
       <EditorHeader
-        formation={formationLabel}
-        summary={headerSummary}
+        homeTeamName={match.homeTeam?.name ?? "—"}
+        awayTeamName={match.awayTeam?.name ?? "—"}
+        matchType={match.type}
+        cupRound={match.cupRound ?? null}
+        competitionLabel={competitionLabel}
+        scheduledAt={match.scheduledAt}
+        locale={locale}
         isDirty={state.draft.isDirty}
         lock={state.lock}
         isSubmitting={state.submit.isSubmitting}
@@ -505,35 +699,53 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         // On mobile the submit button lives in the sticky footer so it is
         // reachable from every step; a second one in the header would be two
         // primary buttons competing for the same thumb.
-        showSubmit={viewport === 'desktop'}
+        showSubmit={viewport === "desktop"}
         center={
-          viewport === 'desktop' ? <EditorTabs active={tab} onChange={handleTabChange} /> : undefined
-        }
-        presetSlot={
-          <PresetDrawer
-            presets={presets}
-            activePresetId={state.draft.activePresetId}
-            disabled={state.lock.isLocked}
-            onApply={handleApplyPreset}
-            onDelete={handleDeletePreset}
-            onSaveNew={() => setShowSaveDialog(true)}
-          />
+          viewport === "desktop" ? (
+            <EditorTabs active={tab} onChange={handleTabChange} />
+          ) : undefined
         }
       />
-      {viewport === 'mobile' ? (
+      {viewport === "mobile" ? (
         <EditorStepNav active={tab} onChange={handleTabChange} />
       ) : null}
       <div
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:flex-none lg:overflow-visible"
         id="editor-tabpanel"
-        role={viewport === 'desktop' ? 'tabpanel' : undefined}
+        role={viewport === "desktop" ? "tabpanel" : undefined}
+        // All four steps are real tabpanels now: each one keeps the pitch and
+        // swaps only its rail, so every step button does own the panel below it.
         aria-labelledby={
-          viewport === 'desktop'
-            ? `editor-tab-${tab === 'lineup' ? 'lineup' : 'tactics'}`
-            : undefined
+          viewport === "desktop" ? `editor-tab-${tab}` : undefined
         }
       >
         <EditorWorkspace
+          loadPanel={
+            <LoadStep
+              presets={presets}
+              activePresetId={state.draft.activePresetId}
+              disabled={state.lock.isLocked}
+              onApplyPreset={handleApplyPreset}
+              onDeletePreset={handleDeletePreset}
+              onOverwritePreset={setOverwriteTarget}
+              onSetDefaultPreset={handleSetDefaultPreset}
+              onSaveNew={() => setShowSaveDialog(true)}
+              recent={recent.items}
+              recentStatus={recent.status}
+              recentError={recent.error}
+              onApplyRecent={handleApplyRecent}
+            />
+          }
+          reviewPanel={
+            <ReviewIssues
+              validation={state.validation}
+              canSubmit={state.validation.isValid && !state.lock.isLocked}
+              isSubmitting={state.submit.isSubmitting}
+              showSubmit={viewport === "desktop"}
+              onSubmit={handleSubmit}
+              onGoTo={handleTabChange}
+            />
+          }
           view={viewport}
           tab={tab}
           lineup={state.draft.lineup}
@@ -555,19 +767,21 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           isLocked={state.lock.isLocked}
           onPitchDrop={handlePitchDrop}
           onBenchDrop={handleBenchDrop}
-          onRemovePitch={(slot) => dispatch({ type: 'REMOVE', slot })}
-          onRemoveBench={(slot) => dispatch({ type: 'REMOVE', slot })}
+          onRemovePitch={(slot) => dispatch({ type: "REMOVE", slot })}
+          onRemoveBench={(slot) => dispatch({ type: "REMOVE", slot })}
           onDimensionChange={handleDimensionChange}
           onAddSub={handleAddSub}
           onAddMove={handleAddMove}
-          onUpdateEvent={(index, patch) => dispatch({ type: 'UPDATE_EVENT', index, patch })}
-          onRemoveEvent={(index) => dispatch({ type: 'REMOVE_EVENT', index })}
+          onUpdateEvent={(index, patch) =>
+            dispatch({ type: "UPDATE_EVENT", index, patch })
+          }
+          onRemoveEvent={(index) => dispatch({ type: "REMOVE_EVENT", index })}
           onDragStart={drag.startFromSlot}
           onDragEnd={drag.end}
           onRosterDragStart={drag.startFromRoster}
         />
       </div>
-      {viewport === 'mobile' ? (
+      {viewport === "mobile" ? (
         <EditorActionBar
           active={tab}
           onChange={handleTabChange}
@@ -577,6 +791,17 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           blockedReason={blockedReason}
         />
       ) : null}
+      <ToastHost />
+      {overwriteTarget && (
+        <OverwritePresetDialog
+          presetName={overwriteTarget.name}
+          onCancel={() => setOverwriteTarget(null)}
+          onConfirm={() => {
+            void handleOverwritePreset(overwriteTarget);
+            setOverwriteTarget(null);
+          }}
+        />
+      )}
       {showSaveDialog && (
         <SavePresetDialogComponent
           onCancel={() => setShowSaveDialog(false)}
@@ -591,9 +816,32 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
 // Toast helper — emits a CustomEvent picked up by app's toast system (if any)
 // ============================================================================
 
-function showToast(level: 'success' | 'error' | 'warning' | 'info', title: string, message: string) {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent('goalxi:toast', { detail: { level, title, message } }));
+/**
+ * Local mirror of the server's default handling: exactly one preset carries the
+ * flag, and the default sorts first — same order as `PresetService.findAll`
+ * (`order: { isDefault: 'DESC', createdAt: 'DESC' }`).
+ */
+function withDefault(presets: Preset[], defaultId: string): Preset[] {
+  return presets
+    .map((preset) =>
+      preset.id === defaultId
+        ? { ...preset, isDefault: true }
+        : preset.isDefault
+          ? { ...preset, isDefault: false }
+          : preset,
+    )
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+}
+
+function showToast(
+  level: "success" | "error" | "warning" | "info",
+  title: string,
+  message: string,
+) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("goalxi:toast", { detail: { level, title, message } }),
+  );
 }
 
 // ============================================================================
@@ -601,5 +849,7 @@ function showToast(level: 'success' | 'error' | 'warning' | 'info', title: strin
 // ============================================================================
 
 const SavePresetDialogComponent = React.lazy(() =>
-  import('../presets/SavePresetDialog').then((m) => ({ default: m.SavePresetDialog })),
+  import("../presets/SavePresetDialog").then((m) => ({
+    default: m.SavePresetDialog,
+  })),
 );

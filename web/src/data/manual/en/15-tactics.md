@@ -202,14 +202,13 @@ Tactics are submitted **before kickoff**, locked the moment the match starts:
 | Phase | What you can do |
 |---|---|
 | **Scheduled** | Submit / edit tactics (as many times as you want) |
-| **Tactics locked** (~30 min before kickoff, UI auto-locks) | **No more edits**, UI shows a countdown |
+| **Tactics locked** (~30 min before kickoff, UI auto-locks, server rejects) | **No more edits**, UI shows a countdown |
 | **In progress** | Match is live, tactics are frozen, no mid-game changes |
 
 > **Lock timing**:
-> - **UI lock** (editor goes read-only): **~30 min before kickoff**
-> - **Backend hard lock** (server refuses new submissions): **~10 min before kickoff**
+> **Lock time**: **~30 min before kickoff**. The editor goes read-only and the server **at the same moment** starts refusing new submissions.
 >
-> The two times don't match — the UI is conservative and locks 20 min before the backend does. In practice, once the UI locks, stop trying.
+> So once the editor locks, the submission really is gone — stop trying.
 
 **How to avoid missing the lock**:
 - Submit tactics **at least 1 hour before kickoff**
@@ -249,7 +248,7 @@ Tactical **style** is set **pre-match**. Mid-match (at a specified minute + cond
 ❌ **"Narrow = parking the bus"**: narrow = **central play**, not parking the bus; 5-3-2 + narrow = possession
 ❌ **"Defensive line height = playing style"**: line height is an **attacking press / counter-exposure** trade-off, not the style itself
 ❌ **"Tactics are independent of players"**: tactics tie tightly to **headline skills**; strong-vs-weak with weak players = wasted tactics
-❌ **"I can still edit after lock"**: once the UI locks, stop trying; the backend also refuses new submissions ~10 min before kickoff
+❌ **"I can still edit after lock"**: the UI lock and the server rejection happen together — stop trying
 ❌ **"The 2 dimensions are independent"**: they **interact** (high + slow CB = disaster; narrow + no central players = wasted)
 ❌ **"Push the line up to win"**: high line **isn't a free win**, depends on CB speed + opponent's counter threat
 ❌ **"Try all 5 formations"**: formation picks the **positions**, tactics pick the **style**; **first pick the formation that fits your squad, then tune the tactics**

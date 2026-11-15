@@ -1,18 +1,18 @@
-'use client';
+"use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useTranslations } from 'next-intl';
-import { clsx } from 'clsx';
-import { formatLockCountdown, getMatchLockInfo } from '@/lib/match-lock';
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { clsx } from "clsx";
+import { formatLockCountdown, getMatchLockInfo } from "@/lib/match-lock";
 
 interface TacticsEntryButtonProps {
   matchId: string;
   matchStatus: string;
   scheduledAt: string;
   /** Render as a small "icon-only" button (for list rows) or full CTA. */
-  variant?: 'icon' | 'full' | 'compact';
+  variant?: "icon" | "full" | "compact";
   /** Locale for the link href. */
   locale: string;
   className?: string;
@@ -23,24 +23,37 @@ interface TacticsEntryButtonProps {
 /**
  * The "Set Tactics" entry button for scheduled matches.
  *
- * - `canSet` (status=scheduled, >30 min away): solid primary pill with neon glow
- * - Locked (within 30 min or already started): amber pill with pulse dot + lock
+ * - `canSet` (status=scheduled, outside the 30-min UI window): solid primary
+ *   pill with neon glow
+ * - Locked (inside the window, or already started): a neutral greyed-out pill
+ *   with a lock glyph. Disabled has to read as "this is not an action any
+ *   more", not as an amber warning to acknowledge — the amber version looked
+ *   clickable and, on the fixtures list, competed with the real score badges.
  * - Finished: returns null (no entry shown)
  */
 export function TacticsEntryButton({
   matchId,
   matchStatus,
   scheduledAt,
-  variant = 'icon',
+  variant = "icon",
   locale,
-  className = '',
+  className = "",
   now,
 }: TacticsEntryButtonProps) {
-  const t = useTranslations('tactics.entry');
+  const t = useTranslations("tactics.entry");
   // Lazy initializer: Date.now() only runs once on mount, so the function
   // stays pure across re-renders. Production callers always pass `now` from
   // a parent interval tick; the default only matters for tests / SSR.
-  const [fallbackNow] = useState(() => Date.now());
+  const [fallbackNow, setFallbackNow] = useState(() => Date.now());
+  // Callers that pass `now` own the tick (one timer for a whole list). The
+  // league fixtures board does not pass one, and without a timer of our own a
+  // row that mounted 40 minutes before kickoff would stay clickable right
+  // through the deadline.
+  useEffect(() => {
+    if (now !== undefined) return;
+    const id = window.setInterval(() => setFallbackNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, [now]);
   const effectiveNow = now ?? fallbackNow;
   const info = getMatchLockInfo(matchStatus, scheduledAt, effectiveNow);
   const href = `/${locale}/matches/${matchId}/tactics`;
@@ -52,24 +65,25 @@ export function TacticsEntryButton({
   // with a footprint would either push the name into truncation or overlap
   // it. A 16px glyph with a colour glow is still unambiguous, and the
   // title/aria-label carry the full sentence.
-  if (variant === 'compact') {
+  if (variant === "compact") {
     const label = info.canSet
-      ? t('setTactics')
+      ? t("setTactics")
       : info.hasStarted
-        ? t('locked')
-        : t('locksIn', {
-            time: formatLockCountdown(info.secondsUntilLock) ?? '0s',
+        ? t("locked")
+        : t("locksIn", {
+            time: formatLockCountdown(info.secondsUntilLock) ?? "0s",
           });
 
     if (!info.canSet) {
       return (
         <span
           className={clsx(
-            'inline-flex shrink-0 items-center justify-center text-tertiary/70',
+            "inline-flex shrink-0 items-center justify-center text-outline/60",
             className,
           )}
           title={label}
           aria-label={label}
+          aria-disabled="true"
           data-testid="tactics-entry-locked"
         >
           <AppIcon name="lock" className="text-[13px]" />
@@ -81,9 +95,9 @@ export function TacticsEntryButton({
       <Link
         href={href}
         className={clsx(
-          'inline-flex shrink-0 items-center justify-center text-primary',
-          'drop-shadow-[0_0_6px_rgba(0,228,121,0.65)]',
-          'transition-[filter] hover:brightness-125',
+          "inline-flex shrink-0 items-center justify-center text-primary",
+          "drop-shadow-[0_0_6px_rgba(0,228,121,0.65)]",
+          "transition-[filter] hover:brightness-125",
           className,
         )}
         title={label}
@@ -98,69 +112,63 @@ export function TacticsEntryButton({
   // -- Locked (within 30 min or already started) -----------------------
   if (!info.canSet) {
     const title = info.hasStarted
-      ? t('locked')
-      : t('locksIn', { time: formatLockCountdown(info.secondsUntilLock) ?? '0s' });
+      ? t("locked")
+      : t("locksIn", {
+          time: formatLockCountdown(info.secondsUntilLock) ?? "0s",
+        });
 
-    if (variant === 'icon') {
+    if (variant === "icon") {
       return (
         <span
           className={clsx(
-            'inline-flex items-center justify-center w-9 h-9 rounded-full',
-            'bg-tertiary/10 border border-tertiary/30 text-tertiary',
-            'shadow-[0_0_12px_rgba(233,195,73,0.18)]',
-            'cursor-not-allowed',
+            "inline-flex items-center justify-center w-9 h-9 rounded-full",
+            "bg-white/[0.04] border border-white/10 text-outline",
+            "cursor-not-allowed",
             className,
           )}
           title={title}
           aria-label={title}
+          aria-disabled="true"
           data-testid="tactics-entry-locked"
         >
-          <span className="relative inline-flex">
-            <AppIcon name="lock" className="text-base" />
-            {/* V10: this used to be `animate-pulse` — an infinite blink, the
-                strongest attention signal the design system has, on a state
-                that lasts until kickoff. A locked button is not an event; it
-                is a fact. Static dot, colour carries the meaning. */}
-            <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-tertiary" />
-          </span>
+          {/* V10: no pulse and no dot — a locked button is a fact, not an
+              event, and the grey itself carries the meaning. */}
+          <AppIcon name="lock" className="text-base" />
         </span>
       );
     }
     return (
       <span
         className={clsx(
-          'inline-flex items-center gap-2 px-4 h-10 rounded-full',
-          'bg-tertiary/10 border border-tertiary/30 text-tertiary',
-          'shadow-[0_0_12px_rgba(233,195,73,0.18)]',
-          'cursor-not-allowed font-headline text-xs font-black uppercase tracking-wider',
+          "inline-flex items-center gap-2 px-4 h-10 rounded-full",
+          "bg-white/[0.04] border border-white/10 text-outline",
+          "cursor-not-allowed font-headline text-xs font-black uppercase tracking-wider",
           className,
         )}
         title={title}
+        aria-disabled="true"
         data-testid="tactics-entry-locked"
       >
-        <span className="relative inline-flex">
-          <AppIcon name="lock" className="text-base" />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-tertiary" />
-        </span>
+        <AppIcon name="lock" className="text-base" />
         <span>{title}</span>
       </span>
     );
   }
 
   // -- Active ----------------------------------------------------------
-  if (variant === 'icon') {
+  if (variant === "icon") {
     return (
       <Link
         href={href}
         className={clsx(
-          'group inline-flex items-center justify-center w-9 h-9 rounded-full',
-          'bg-primary text-on-primary',
-          'shadow-[0_0_18px_rgba(0,228,121,0.45)] hover:shadow-[0_0_24px_rgba(0,228,121,0.7)]',
-          'hover:scale-105 active:scale-95 transition-[transform,box-shadow] duration-quick',
+          "group inline-flex items-center justify-center w-9 h-9 rounded-full",
+          "bg-primary text-on-primary",
+          "shadow-[0_0_18px_rgba(0,228,121,0.45)] hover:shadow-[0_0_24px_rgba(0,228,121,0.7)]",
+          "hover:scale-105 active:scale-95 transition-[transform,box-shadow] duration-quick",
           className,
         )}
-        title={t('setTactics')}
-        aria-label={t('setTactics')}
+        title={t("setTactics")}
+        aria-label={t("setTactics")}
         data-testid="tactics-entry"
       >
         <AppIcon name="tune" className="text-base" />
@@ -171,18 +179,21 @@ export function TacticsEntryButton({
     <Link
       href={href}
       className={clsx(
-        'group inline-flex items-center gap-2 px-5 h-10 rounded-full',
-        'bg-primary text-on-primary',
-        'shadow-[0_0_18px_rgba(0,228,121,0.45)] hover:shadow-[0_0_28px_rgba(0,228,121,0.75)]',
-        'hover:scale-[1.02] active:scale-[0.98] transition-[transform,box-shadow] duration-quick',
-        'font-headline text-xs font-black uppercase tracking-wider',
+        "group inline-flex items-center gap-2 px-5 h-10 rounded-full",
+        "bg-primary text-on-primary",
+        "shadow-[0_0_18px_rgba(0,228,121,0.45)] hover:shadow-[0_0_28px_rgba(0,228,121,0.75)]",
+        "hover:scale-[1.02] active:scale-[0.98] transition-[transform,box-shadow] duration-quick",
+        "font-headline text-xs font-black uppercase tracking-wider",
         className,
       )}
       data-testid="tactics-entry"
     >
       <AppIcon name="tune" className="text-base" />
-      <span>{t('setTactics')}</span>
-      <AppIcon name="arrow_forward" className="text-base opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-[opacity,margin] duration-quick" />
+      <span>{t("setTactics")}</span>
+      <AppIcon
+        name="arrow_forward"
+        className="text-base opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-[opacity,margin] duration-quick"
+      />
     </Link>
   );
 }

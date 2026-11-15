@@ -24,7 +24,7 @@ GoalXI lets you:
 Matches follow a **set-up-then-watch** model, not real-time / not turn-based / not "manage while it plays":
 
 - **Pre-match** (more than 10 min before kickoff) → you set the **starting XI, bench, tactics, and team orders**
-- **T-minus 10 minutes** → tactics lock; no further changes
+- **T-minus 30 minutes** → tactics lock; no further changes
 - **Match day** → the game auto-simulates per your setup; events stream in one by one (the scoreboard updates live, like watching a small broadcast)
 - **During play** → there are **no in-match actions** (no subs / no tactical changes / no live orders)
 - **Post-match** → full event timeline, player ratings, and event history
@@ -63,7 +63,7 @@ A typical week (league vs cup schedules differ slightly):
 | **Saturday** | League matchday #2 |
 | **Sunday** | Free day: list / sign / stadium upgrade / adjust training |
 
-All matches kick off at **UTC 06:00** (14:00 China time / 08:00 Europe / 02:00 US East). Tactics **lock 10 minutes before kickoff** — late changes won't apply.
+All matches kick off at **UTC 06:00** (14:00 China time / 08:00 Europe / 02:00 US East). Tactics **lock 30 minutes before kickoff** — late changes won't apply.
 
 Each season is **16 weeks**, then promotion / relegation + cup finals + awards + season archive.
 

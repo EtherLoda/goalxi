@@ -1,7 +1,8 @@
 /**
  * match-lock.spec.ts — unit tests for the shared 30-min lock logic.
  */
-import { getMatchLockInfo, formatLockCountdown } from './match-lock';
+import { getMatchLockInfo, formatLockCountdown, isLockWarning } from './match-lock';
+import { LOCK_WARNING_MINUTES } from '@/components/tactics/types';
 
 describe('getMatchLockInfo', () => {
   it('canSet=true when scheduled > 30 min away', () => {
@@ -74,6 +75,22 @@ describe('getMatchLockInfo', () => {
     const info = getMatchLockInfo('tactics_locked', future);
     expect(info.isLocked).toBe(true);
     expect(info.canSet).toBe(false);
+  });
+});
+
+describe('isLockWarning', () => {
+  it('never fires once the match is locked', () => {
+    expect(isLockWarning(0, true)).toBe(false);
+    expect(isLockWarning(LOCK_WARNING_MINUTES * 60, true)).toBe(false);
+  });
+
+  it('fires inside the warning window, boundary included', () => {
+    expect(isLockWarning(LOCK_WARNING_MINUTES * 60, false)).toBe(true);
+    expect(isLockWarning(LOCK_WARNING_MINUTES * 60 - 1, false)).toBe(true);
+  });
+
+  it('stays quiet outside the warning window', () => {
+    expect(isLockWarning(LOCK_WARNING_MINUTES * 60 + 1, false)).toBe(false);
   });
 });
 

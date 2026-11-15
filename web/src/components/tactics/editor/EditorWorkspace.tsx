@@ -1,19 +1,18 @@
-'use client';
+"use client";
 
-import React, { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { motion } from 'motion/react';
-import type { Player } from '@/lib/api';
-import { PlayerRoster, type RosterDensity } from '../roster/PlayerRoster';
-import { PitchField } from '../pitch/PitchField';
-import { BenchStrip } from '../bench/BenchStrip';
-import { DimensionsPanel } from '../dimensions/DimensionsPanel';
-import { TacticalEventsPanel } from '../events/TacticalEventsPanel';
-import { TeamTacticBar } from '../team-tactic/TeamTacticBar';
-import { TeamTacticPicker } from '../team-tactic/TeamTacticPicker';
-import { useTeamTactics } from '../team-tactic/use-team-tactics';
-import { GlassPanel } from '@/components/ui/GlassPanel';
-import { KickerLabel } from '@/components/ui/KickerLabel';
+import React, { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { motion } from "motion/react";
+import type { Player } from "@/lib/api";
+import { PlayerRoster, type RosterDensity } from "../roster/PlayerRoster";
+import { PitchField } from "../pitch/PitchField";
+import { BenchStrip } from "../bench/BenchStrip";
+import { DimensionsPanel } from "../dimensions/DimensionsPanel";
+import { TacticalEventsPanel } from "../events/TacticalEventsPanel";
+import { TeamTacticPicker } from "../team-tactic/TeamTacticPicker";
+import { useTeamTactics } from "../team-tactic/use-team-tactics";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { KickerLabel } from "@/components/ui/KickerLabel";
 import type {
   BenchSlot,
   DefensiveLineValue,
@@ -23,10 +22,10 @@ import type {
   PositionKey,
   TacticalEvent,
   TeamTacticCodeValue,
-} from '../types';
-import type { EditorTab } from './use-url-tab';
-import type { EditorViewport } from './use-editor-viewport';
-import { DURATION, EASE } from '@/lib/motion';
+} from "../types";
+import { EDITOR_TABS, type EditorTab } from "./use-url-tab";
+import type { EditorViewport } from "./use-editor-viewport";
+import { DURATION, EASE } from "@/lib/motion";
 
 interface EditorWorkspaceProps {
   view: EditorViewport;
@@ -55,11 +54,22 @@ interface EditorWorkspaceProps {
   isDragging: boolean;
   isLocked: boolean;
   // Handlers
-  onPitchDrop: (toSlot: PitchSlot, playerId: number, fromSlot: PositionKey | null) => void;
-  onBenchDrop: (toSlot: BenchSlot, playerId: number, fromSlot: PositionKey | null) => void;
+  onPitchDrop: (
+    toSlot: PitchSlot,
+    playerId: number,
+    fromSlot: PositionKey | null,
+  ) => void;
+  onBenchDrop: (
+    toSlot: BenchSlot,
+    playerId: number,
+    fromSlot: PositionKey | null,
+  ) => void;
   onRemovePitch: (slot: PitchSlot) => void;
   onRemoveBench: (slot: BenchSlot) => void;
-  onDimensionChange: (key: 'pitchWidth' | 'defensiveLine', value: string) => void;
+  onDimensionChange: (
+    key: "pitchWidth" | "defensiveLine",
+    value: string,
+  ) => void;
   onAddSub: () => void;
   onAddMove: () => void;
   onUpdateEvent: (index: number, patch: Partial<TacticalEvent>) => void;
@@ -67,55 +77,87 @@ interface EditorWorkspaceProps {
   onDragStart: (slot: PositionKey) => void;
   onDragEnd: () => void;
   onRosterDragStart: (playerId: number) => void;
+  /** 加载 rail — owned by `TacticsEditor` (recent lineups + presets). */
+  loadPanel: React.ReactNode;
+  /** 检阅 rail footer — the validation checklist, owned by `TacticsEditor`. */
+  reviewPanel: React.ReactNode;
 }
 
 /**
- * Renders the panel combination for the current shell position.
+ * The editor workspace — one pitch, four right rails.
  *
- * Two structural rules from the design doc are enforced here, not in CSS:
+ * Every step keeps the pitch and the bench where they are and swaps only the
+ * rail beside them:
  *
- *  - the 阵容 tab is exactly two columns (pitch, then a fixed 420px roster),
- *    because the roster is the thing being dragged FROM and must not move
- *    when the ball goes in;
- *  - the 战术与换人 tab has NO pitch. It carries the family tally instead,
- *    which is the only information the deployment gate actually needs, and
- *    dropping the pitch there is what removes the third scroll container.
+ *   加载 → recent lineups + presets     阵容 → the squad roster
+ *   球队指示 → the change plan          检阅 → style + team tactic + checks
  *
- * Presets are not rendered here at all: they live in the header drawer,
- * because applying one is a file operation rather than a tactical decision.
+ * That is a deliberate reversal of the earlier layout, where 加载 and 检阅
+ * replaced the whole view and 球队指示 dropped the pitch. A manager who is
+ * writing "at 60' bring on the winger" needs to see which winger is on the
+ * pitch and which is on the bench; hiding the board to show the form made the
+ * one screen that needs context the one screen without it. Keeping the board
+ * mounted also means a drag that starts on the pitch can end on a change card
+ * without the board unmounting mid-gesture.
+ *
+ * The roster is the only scroll container — it caps its own height and scrolls
+ * once the cap is reached, so the panel hugs its content instead of stretching
+ * to a viewport-tall rail — while the other rails simply flow. On mobile the
+ * rail stacks above the board for every step except 阵容, where the board is
+ * what the step is about.
  */
 export function EditorWorkspace(props: EditorWorkspaceProps) {
   const {
-    view, tab,
-    lineup, bench, playersById, players, assignedPlayerIds,
-    pitchWidth, defensiveLine,
-    teamTactic, onTeamTacticChange,
-    events, starters, benchPlayers, pitchPlayers,
-    density, onDensityChange,
-    isDragging, isLocked,
-    onPitchDrop, onBenchDrop, onRemovePitch, onRemoveBench,
+    view,
+    tab,
+    lineup,
+    bench,
+    playersById,
+    players,
+    assignedPlayerIds,
+    pitchWidth,
+    defensiveLine,
+    teamTactic,
+    onTeamTacticChange,
+    events,
+    starters,
+    benchPlayers,
+    pitchPlayers,
+    density,
+    onDensityChange,
+    isDragging,
+    isLocked,
+    onPitchDrop,
+    onBenchDrop,
+    onRemovePitch,
+    onRemoveBench,
     onDimensionChange,
-    onAddSub, onAddMove, onUpdateEvent, onRemoveEvent,
-    onDragStart, onDragEnd, onRosterDragStart,
+    onAddSub,
+    onAddMove,
+    onUpdateEvent,
+    onRemoveEvent,
+    onDragStart,
+    onDragEnd,
+    onRosterDragStart,
+    loadPanel,
+    reviewPanel,
   } = props;
 
-  const t = useTranslations('tactics.teamTactic');
+  const t = useTranslations("tactics.teamTactic");
   const teamTactics = useTeamTactics();
-
-  const tacticBar = (
-    <TeamTacticBar
-      lineup={lineup}
-      teamTactic={teamTactic}
-      table={teamTactics.table}
-      isLoading={teamTactics.isLoading}
-      error={teamTactics.error}
-      isLocked={isLocked}
-    />
-  );
 
   // Keyboard placement needs the list of players still sitting on the bench
   // touchline — i.e. everyone not already on the pitch or the bench.
   const availablePlayers = players.filter((p) => !assignedPlayerIds.has(p.id));
+
+  // Which pitch player the user last pointed at, from either end: clicking a
+  // marker selects the roster row (which scrolls to it), clicking a row rings
+  // the marker. Kept here because the pitch and the rail are siblings.
+  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  // Clicking the already-selected player clears the highlight.
+  const handleSelectPlayer = (playerId: number) => {
+    setSelectedPlayerId((prev) => (prev === playerId ? null : playerId));
+  };
 
   const pitchColumn = (
     <div className="flex flex-col gap-gutter">
@@ -136,6 +178,8 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
           onRemove={onRemovePitch}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
+          selectedPlayerId={selectedPlayerId}
+          onSelectPlayer={handleSelectPlayer}
         />
       </div>
       <BenchStrip
@@ -160,7 +204,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
       />
       <GlassPanel size="sm">
         <div className="flex items-center gap-micro mb-tight">
-          <KickerLabel>{t('title')}</KickerLabel>
+          <KickerLabel>{t("title")}</KickerLabel>
         </div>
         <TeamTacticPicker
           value={teamTactic}
@@ -175,7 +219,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     </div>
   );
 
-  const changesPanel = (collapsible: boolean, defaultCollapsed: boolean) => (
+  const instructionsPanel = (
     <TacticalEventsPanel
       events={events}
       starters={starters}
@@ -186,8 +230,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
       onAddMove={onAddMove}
       onUpdate={onUpdateEvent}
       onRemove={onRemoveEvent}
-      collapsible={collapsible}
-      defaultCollapsed={defaultCollapsed}
+      collapsible={false}
     />
   );
 
@@ -197,18 +240,35 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
       assignedPlayerIds={assignedPlayerIds}
       density={density}
       onDensityChange={onDensityChange}
+      selectedPlayerId={selectedPlayerId}
+      onSelectPlayer={handleSelectPlayer}
       onDragStart={onRosterDragStart}
       onDragEnd={onDragEnd}
     />
   );
+
+  const reviewColumn = (
+    <div className="flex flex-col gap-gutter">
+      {tacticPanel}
+      {reviewPanel}
+    </div>
+  );
+
+  const rightColumn =
+    tab === "load"
+      ? loadPanel
+      : tab === "lineup"
+        ? roster
+        : tab === "instructions"
+          ? instructionsPanel
+          : reviewColumn;
 
   // ------------------------------------------------------------- animation
   // Tab content fades; it does NOT slide horizontally on desktop, because the
   // panels scroll and a lateral move reads as a scroll jump. Mobile steps DO
   // slide, in the direction the user walked, because there is no shared
   // horizontal context to conflict with.
-  const STEPS: EditorTab[] = ['lineup', 'tactics', 'changes'];
-  const stepIndex = STEPS.indexOf(tab);
+  const stepIndex = EDITOR_TABS.indexOf(tab);
   // Direction is state, not a ref: a ref read during render is what
   // `react-hooks/refs` exists to catch, and here the value genuinely takes part
   // in the render output (the sign of the x offset).
@@ -218,62 +278,45 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     setPreviousStep(stepIndex);
   }, [stepIndex]);
 
-  const content = (() => {
-    // ---------------------------------------------------------------- mobile
-    if (view === 'mobile') {
-      if (tab === 'lineup') {
-        return (
-          <div className="flex flex-col gap-gutter">
-            {tacticBar}
-            {pitchColumn}
-            {roster}
-          </div>
-        );
-      }
-      if (tab === 'tactics') {
-        return tacticPanel;
-      }
-      return changesPanel(false, false);
-    }
+  const board = (
+    <div className="flex min-w-0 flex-col gap-gutter">{pitchColumn}</div>
+  );
 
-    // --------------------------------------------------------------- desktop
-    if (tab === 'lineup') {
-      return (
-        <div
-          className="grid grid-cols-1 items-start justify-center gap-section lg:grid-cols-[minmax(0,1fr)_380px]"
-          // The roster gets a fixed 380px — enough for the detailed card
-          // (name row + ten skill bars) without wrapping — and every remaining
-          // pixel goes to the pitch. The pitch keeps its 3:4 aspect, so a wider
-          // column also means a taller one: it is allowed to run past the
-          // fold rather than being capped back to a postage stamp.
-          data-testid="lineup-grid"
-        >
-          <div className="flex min-w-0 flex-col gap-gutter">
-            {tacticBar}
-            {pitchColumn}
-          </div>
-          {/* The roster owns the only scroll container on this tab. It needs an
-              explicit height (not just max-height): `PlayerRoster` is
-              `flex flex-col h-full` and its list is `flex-1 overflow-y-auto`,
-              which only scrolls when the ancestor's height is definite. */}
-          <div className="overflow-hidden lg:sticky lg:top-4 lg:h-[calc(100vh-150px)]">
-            {roster}
-          </div>
-        </div>
-      );
-    }
-
-    // 战术与换人 tab: a single centred column, not two halves. The tactics
-    // panel is two rows of chips and the changes panel is a collapsed list, so
-    // side-by-side halves left a screen-tall hole under the shorter one.
-    // Stacked and width-capped it reads as a form, which is what it is.
-    return (
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-gutter">
-        {tacticPanel}
-        {changesPanel(true, true)}
+  const grid = (
+    <div
+      className="grid grid-cols-1 items-start justify-center gap-section lg:grid-cols-[minmax(0,1fr)_380px]"
+      // The rail gets a fixed 380px — enough for the detailed roster card
+      // (name row + ten skill bars) without wrapping — and every remaining
+      // pixel goes to the pitch. The pitch keeps its 3:4 aspect, so a wider
+      // column also means a taller one: it is allowed to run past the fold
+      // rather than being capped back to a postage stamp.
+      data-testid="editor-grid"
+    >
+      {board}
+      {/* No fixed height here: `PlayerRoster` caps itself (`max-h`) so the
+          panel ends just below its last name instead of stretching to a
+          viewport-tall rail, and its inner list is the only scroll container.
+          A definite ancestor height used to force that stretch. */}
+      <div
+        className={
+          tab === "lineup" ? "lg:sticky lg:top-4" : "flex flex-col gap-gutter"
+        }
+        data-testid="editor-rail"
+      >
+        {rightColumn}
       </div>
+    </div>
+  );
+
+  const content =
+    view === "mobile" && tab !== "lineup" ? (
+      <div className="flex flex-col gap-gutter">
+        {rightColumn}
+        {pitchColumn}
+      </div>
+    ) : (
+      grid
     );
-  })();
 
   // Moving focus into the new panel after a tab change is what makes the tab
   // bar usable by keyboard at all: without it, focus stays on the tab button
@@ -287,7 +330,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
       hasMountedRef.current = true;
       return;
     }
-    if (view !== 'desktop') return;
+    if (view !== "desktop") return;
     const first = panelRef.current?.querySelector<HTMLElement>(
       'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
     );
@@ -298,22 +341,15 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     <motion.div
       ref={panelRef}
       key={`${view}-${tab}`}
-      role={view === 'desktop' ? 'tabpanel' : undefined}
-      id={view === 'desktop' ? 'editor-tabpanel' : undefined}
-      aria-labelledby={
-        view === 'desktop'
-          ? `editor-tab-${tab === 'lineup' ? 'lineup' : 'tactics'}`
-          : undefined
-      }
       initial={
-        view === 'mobile'
+        view === "mobile"
           ? { opacity: 0, x: direction * 24 }
           : { opacity: 0, y: 8 }
       }
       animate={{ opacity: 1, x: 0, y: 0 }}
       transition={{
-        duration: view === 'mobile' ? DURATION.base : DURATION.quick,
-        ease: view === 'mobile' ? EASE.entrance : EASE.standard,
+        duration: view === "mobile" ? DURATION.base : DURATION.quick,
+        ease: view === "mobile" ? EASE.entrance : EASE.standard,
       }}
     >
       {content}

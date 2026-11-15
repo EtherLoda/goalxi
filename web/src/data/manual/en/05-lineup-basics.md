@@ -178,7 +178,7 @@ scheduled → tactics_locked → in_progress → completed
 - **completed** — match finished
 
 **When does it lock**:
-- **The UI auto-locks the editor 30 minutes before kickoff** (with a countdown)
+- **The UI auto-locks the editor 30 minutes before kickoff, and the server starts rejecting submissions at the same moment** (with a countdown)
 - Kickoff = locked
 - After lock, view-only
 

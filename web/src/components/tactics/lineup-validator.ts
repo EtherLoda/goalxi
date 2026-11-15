@@ -16,7 +16,7 @@ import {
   type PositionKey,
   type TacticalEvent,
   type TacticsDraft,
-} from './types';
+} from "./types";
 
 // ============================================================================
 // Player shape (minimal — only what the validator needs)
@@ -43,7 +43,11 @@ export interface ValidationContext {
    */
   tacticGate?: {
     ok: boolean;
-    missing: readonly { families: readonly string[]; have: number; need: number }[];
+    missing: readonly {
+      families: readonly string[];
+      have: number;
+      need: number;
+    }[];
   } | null;
 }
 
@@ -75,32 +79,38 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
   //    but runtime data from server might include unknowns).
   for (const slot of Object.keys(draft.lineup) as PitchSlot[]) {
     if (!PITCH_SLOTS.includes(slot)) {
-      errors.push({ key: 'invalidSlot', params: { slot } });
+      errors.push({ key: "invalidSlot", params: { slot } });
     }
   }
 
   // -- 2. Bench slot keys must be valid
   for (const slot of Object.keys(draft.bench) as BenchSlot[]) {
     if (!BENCH_SLOT_SET.has(slot)) {
-      errors.push({ key: 'invalidSlot', params: { slot } });
+      errors.push({ key: "invalidSlot", params: { slot } });
     }
   }
 
   // -- 3. Pitch player count 9-11
   const pitchCount = countFilled(draft.lineup);
   if (pitchCount < 9) {
-    errors.push({ key: 'playerCountMin', params: { count: pitchCount } });
+    errors.push({ key: "playerCountMin", params: { count: pitchCount } });
   }
   if (pitchCount > 11) {
-    errors.push({ key: 'playerCountMax', params: { count: pitchCount } });
+    errors.push({ key: "playerCountMax", params: { count: pitchCount } });
   }
 
   // -- 4. All assigned playerIds must belong to the team
   const allAssigned: { slot: PositionKey; playerId: number }[] = [];
-  for (const [slot, playerId] of Object.entries(draft.lineup) as [PitchSlot, number | undefined][]) {
+  for (const [slot, playerId] of Object.entries(draft.lineup) as [
+    PitchSlot,
+    number | undefined,
+  ][]) {
     if (playerId) allAssigned.push({ slot, playerId });
   }
-  for (const [slot, playerId] of Object.entries(draft.bench) as [BenchSlot, number | undefined][]) {
+  for (const [slot, playerId] of Object.entries(draft.bench) as [
+    BenchSlot,
+    number | undefined,
+  ][]) {
     if (playerId) allAssigned.push({ slot, playerId });
   }
 
@@ -108,7 +118,7 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
     if (!teamPlayerIds.has(playerId)) {
       const player = playersById.get(playerId);
       errors.push({
-        key: 'playerNotInTeam',
+        key: "playerNotInTeam",
         params: { player: player?.name ?? playerId },
       });
     }
@@ -116,21 +126,27 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
 
   // -- 5. GK slot: must be present, must be a goalkeeper
   if (!draft.lineup.GK) {
-    errors.push({ key: 'goalkeeperRequired', params: {} });
+    errors.push({ key: "goalkeeperRequired", params: {} });
   } else {
     const gkId = draft.lineup.GK;
     const gk = playersById.get(gkId);
     if (gk && !gk.isGoalkeeper) {
-      errors.push({ key: 'gkOnlyInGk', params: { player: gk.name } });
+      errors.push({ key: "gkOnlyInGk", params: { player: gk.name } });
     }
   }
 
   // -- 6. No outfielders in GK (outfield slots cannot hold a GK)
-  for (const [slot, playerId] of Object.entries(draft.lineup) as [PitchSlot, number | undefined][]) {
-    if (slot === 'GK' || !playerId) continue;
+  for (const [slot, playerId] of Object.entries(draft.lineup) as [
+    PitchSlot,
+    number | undefined,
+  ][]) {
+    if (slot === "GK" || !playerId) continue;
     const player = playersById.get(playerId);
     if (player?.isGoalkeeper) {
-      errors.push({ key: 'outfieldersNotInGk', params: { player: player.name, slot } });
+      errors.push({
+        key: "outfieldersNotInGk",
+        params: { player: player.name, slot },
+      });
     }
   }
 
@@ -138,27 +154,33 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
   if (draft.bench.BENCH_GK) {
     const player = playersById.get(draft.bench.BENCH_GK);
     if (player && !player.isGoalkeeper) {
-      errors.push({ key: 'benchGkOnly', params: { player: player.name } });
+      errors.push({ key: "benchGkOnly", params: { player: player.name } });
     }
   }
 
   // -- 8. Other bench slots: cannot be a goalkeeper
-  for (const [slot, playerId] of Object.entries(draft.bench) as [BenchSlot, number | undefined][]) {
-    if (slot === 'BENCH_GK' || !playerId) continue;
+  for (const [slot, playerId] of Object.entries(draft.bench) as [
+    BenchSlot,
+    number | undefined,
+  ][]) {
+    if (slot === "BENCH_GK" || !playerId) continue;
     const player = playersById.get(playerId);
     if (player?.isGoalkeeper) {
-      errors.push({ key: 'benchGkOnly', params: { player: player.name } });
+      errors.push({ key: "benchGkOnly", params: { player: player.name } });
     }
   }
 
   // -- 9. No duplicate players on the pitch (bench duplicates of pitch are allowed)
   const pitchIds = new Set<number>();
-  for (const [slot, playerId] of Object.entries(draft.lineup) as [PitchSlot, number | undefined][]) {
+  for (const [slot, playerId] of Object.entries(draft.lineup) as [
+    PitchSlot,
+    number | undefined,
+  ][]) {
     if (!playerId) continue;
     if (pitchIds.has(playerId)) {
       const player = playersById.get(playerId);
       errors.push({
-        key: 'duplicatePlayer',
+        key: "duplicatePlayer",
         params: { player: player?.name ?? playerId, slot },
       });
     }
@@ -167,29 +189,36 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
 
   // -- 10. Tactical events: playerIds must exist; moves must be to a different slot
   for (const event of draft.events) {
-    if (event.kind === 'sub') {
+    // A change with no minute cannot be serialized: the API validates 1..90 for
+    // a substitution and 1..120 for a move, so a 0 here would 422 the WHOLE
+    // form after the manager thought everything was set. Catch it locally.
+    if (!(event.minute >= 1)) {
+      errors.push({ key: "eventMinuteMissing", params: {} });
+    }
+
+    if (event.kind === "sub") {
       const out = playersById.get(event.outId);
       const inn = playersById.get(event.inId);
       if (out && inn && out.isGoalkeeper !== inn.isGoalkeeper) {
         errors.push({
-          key: 'eventPlayerMissing',
+          key: "eventPlayerMissing",
           params: { minute: event.minute },
         });
       }
-    } else if (event.kind === 'move') {
+    } else if (event.kind === "move") {
       const currentSlot = findSlotOfPlayer(draft, event.playerId);
       if (currentSlot === null) {
         errors.push({
-          key: 'eventPlayerMissing',
+          key: "eventPlayerMissing",
           params: { minute: event.minute },
         });
       } else if (currentSlot === event.toSlot) {
         errors.push({
-          key: 'moveToSamePosition',
+          key: "moveToSamePosition",
           params: { minute: event.minute },
         });
       } else if (!ALL_POSITION_KEY_SET.has(event.toSlot)) {
-        errors.push({ key: 'invalidSlot', params: { slot: event.toSlot } });
+        errors.push({ key: "invalidSlot", params: { slot: event.toSlot } });
       }
     }
   }
@@ -198,10 +227,10 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
   // Only `sub` events count — `move` events are position changes, not
   // substitutions, and injury replacements are made by the engine at match
   // time and never appear in this draft.
-  const subCount = draft.events.filter((e) => e.kind === 'sub').length;
+  const subCount = draft.events.filter((e) => e.kind === "sub").length;
   if (subCount > MAX_VOLUNTARY_SUBSTITUTIONS) {
     errors.push({
-      key: 'tooManySubs',
+      key: "tooManySubs",
       params: { max: MAX_VOLUNTARY_SUBSTITUTIONS, count: subCount },
     });
   }
@@ -210,10 +239,10 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
   // Moves are free, so this is not a game rule — it exists because the API
   // rejects more than `MAX_POSITION_MOVES` outright, and a 422 after the whole
   // form was sent is not a diagnosable error for the player.
-  const moveCount = draft.events.filter((e) => e.kind === 'move').length;
+  const moveCount = draft.events.filter((e) => e.kind === "move").length;
   if (moveCount > MAX_POSITION_MOVES) {
     errors.push({
-      key: 'tooManyMoves',
+      key: "tooManyMoves",
       params: { max: MAX_POSITION_MOVES, count: moveCount },
     });
   }
@@ -224,11 +253,11 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
   // only feedback would be a 400 from the API after the whole form was sent.
   if (draft.teamTactic && ctx.tacticGate && !ctx.tacticGate.ok) {
     errors.push({
-      key: 'teamTacticUnmet',
+      key: "teamTacticUnmet",
       params: {
         detail: ctx.tacticGate.missing
-          .map((m) => `${m.families.join('/')} ${m.have}/${m.need}`)
-          .join(', '),
+          .map((m) => `${m.families.join("/")} ${m.have}/${m.need}`)
+          .join(", "),
       },
     });
   }
@@ -243,7 +272,9 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
 // Helpers (exported for testing and reuse)
 // ============================================================================
 
-export function countFilled(lineup: Partial<Record<PitchSlot, number | null>>): number {
+export function countFilled(
+  lineup: Partial<Record<PitchSlot, number | null>>,
+): number {
   return Object.values(lineup).filter((v): v is number => Boolean(v)).length;
 }
 
@@ -251,10 +282,16 @@ export function findSlotOfPlayer(
   draft: TacticsDraft,
   playerId: number,
 ): PositionKey | null {
-  for (const [slot, id] of Object.entries(draft.lineup) as [PitchSlot, number | undefined][]) {
+  for (const [slot, id] of Object.entries(draft.lineup) as [
+    PitchSlot,
+    number | undefined,
+  ][]) {
     if (id === playerId) return slot;
   }
-  for (const [slot, id] of Object.entries(draft.bench) as [BenchSlot, number | undefined][]) {
+  for (const [slot, id] of Object.entries(draft.bench) as [
+    BenchSlot,
+    number | undefined,
+  ][]) {
     if (id === playerId) return slot;
   }
   return null;

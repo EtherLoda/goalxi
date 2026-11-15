@@ -61,7 +61,7 @@ Do not write:
 - Engine threshold constants (`PROMOTION_REVEAL_THRESHOLD` etc.)
 
 You may write:
-- Game mechanics observable by playing (EXP multiplier 5x, level 1-20, tactic deadline 10 min)
+- Game mechanics observable by playing (EXP multiplier 5x, level 1-20, tactic deadline 30 min)
 - Tier labels (`L0 None` → `L20 Beyond Compare`)
 - Relative qualitative comparisons ("W headline is pace + dribbling")
 

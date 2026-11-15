@@ -9,18 +9,41 @@
 /**
  * Where the player is inside the editor.
  *
- * Desktop renders two tabs (阵容 / 战术与换人) and folds `changes` into the
- * tactical tab; mobile renders three steps. The value is shared so a link
- * copied on a phone (`?tab=changes`) still lands on the right place, and so
- * resizing the window never invents a new position.
+ * The editor is a four-step wizard: 加载 → 阵容 → 球队指示 → 检阅, and 发出指令 is
+ * the action at the end rather than a fifth step:
+ *
+ *  - `load`         recent lineups from the last five completed matches + presets
+ *  - `lineup`       the pitch, the bench and the roster — the default landing spot
+ *  - `instructions` pitch width / defensive line / team tactic + the substitution plan
+ *  - `review`       read-only recap of lineup + shape + tactic before submitting
+ *
+ * `changes` and `tactics` are the pre-wizard values. They are still accepted on
+ * the way in (a bookmarked `?tab=changes` should not drop the player on 阵容)
+ * but they are folded into `instructions`, which now owns the substitution plan.
  */
-export type EditorTab = 'lineup' | 'tactics' | 'changes';
+export type EditorTab = 'load' | 'lineup' | 'instructions' | 'review';
 
-export const EDITOR_TABS: readonly EditorTab[] = ['lineup', 'tactics', 'changes'];
+export const EDITOR_TABS: readonly EditorTab[] = ['load', 'lineup', 'instructions', 'review'];
+
+/** 阵容 is where the editor opens; 加载 is an optional shortcut, not a gate. */
+export const DEFAULT_EDITOR_TAB: EditorTab = 'lineup';
+
+/**
+ * Old URL values → new steps. A Map (not an object literal) so a hostile
+ * `?tab=__proto__` cannot resolve to anything at all.
+ */
+const LEGACY_TABS = new Map<string, EditorTab>([
+  ['tactics', 'instructions'],
+  ['changes', 'instructions'],
+]);
 
 /** Anything unrecognised (including a missing parameter) means "阵容". */
 export function parseEditorTab(raw: string | null | undefined): EditorTab {
-  return EDITOR_TABS.includes(raw as EditorTab) ? (raw as EditorTab) : 'lineup';
+  if (typeof raw === 'string') {
+    const legacy = LEGACY_TABS.get(raw);
+    if (legacy) return legacy;
+  }
+  return EDITOR_TABS.includes(raw as EditorTab) ? (raw as EditorTab) : DEFAULT_EDITOR_TAB;
 }
 
 /**
@@ -37,7 +60,7 @@ export function tabHref(
   tab: EditorTab,
 ): string {
   const params = new URLSearchParams(currentQuery);
-  if (tab === 'lineup') params.delete('tab');
+  if (tab === DEFAULT_EDITOR_TAB) params.delete('tab');
   else params.set('tab', tab);
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;

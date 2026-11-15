@@ -79,6 +79,9 @@ export type Action =
   | { type: 'SUBMIT_OK' }
   | { type: 'SUBMIT_ERR'; message: string }
   | { type: 'APPLY_PRESET'; preset: PresetPayload }
+  /** Apply a whole saved lineout (a recent match's tactics) — lineup, bench,
+   *  shape and tactic plan in one step, marked as an unsaved change. */
+  | { type: 'APPLY_LOADOUT'; loadout: HydratePayload }
   | { type: 'REVALIDATE'; ctx: ValidationContext };
 
 // ============================================================================
@@ -321,6 +324,14 @@ export function reducer(state: EditorState, action: Action): EditorState {
           isDirty: false,
         },
       };
+    }
+
+    case 'APPLY_LOADOUT': {
+      // Reuses HYDRATE for the field mapping, then flags the draft dirty: a
+      // recent lineout is a starting point the player still has to submit,
+      // unlike the server snapshot HYDRATE restores when the page loads.
+      const hydrated = reducer(state, { type: 'HYDRATE', payload: action.loadout });
+      return { ...hydrated, draft: { ...hydrated.draft, isDirty: true } };
     }
 
     case 'REVALIDATE': {

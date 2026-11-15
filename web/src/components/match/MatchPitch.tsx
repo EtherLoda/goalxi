@@ -301,18 +301,21 @@ export function MatchPitch({
   }
   return (
     <div className="relative w-full aspect-video rounded-none overflow-hidden border border-white/5 bg-ink-750">
-          {/* Single SVG: pitch markings span the whole pitch. */}
+          {/* Single SVG: pitch markings span the whole pitch. The viewBox is
+              100 x 56.25 — the container's 16:9 ratio, NOT 100 x 100 — because
+              `preserveAspectRatio="none"` stretches the box onto the element;
+              with a square viewBox every circle rendered as a wide ellipse. */}
           <svg
             className="absolute inset-0 w-full h-full"
-            viewBox="0 0 100 100"
+            viewBox="0 0 100 56.25"
             preserveAspectRatio="none"
           >
             {/* Outer rectangle */}
             <rect
               x="2"
-              y="6"
+              y="3.375"
               width="96"
-              height="88"
+              height="49.5"
               fill="none"
               stroke="rgba(0,228,121,0.18)"
               strokeWidth="0.3"
@@ -320,47 +323,47 @@ export function MatchPitch({
             {/* Halfway line (vertical at x=50) */}
             <line
               x1="50"
-              y1="6"
+              y1="3.375"
               x2="50"
-              y2="94"
+              y2="52.875"
               stroke="rgba(0,228,121,0.18)"
               strokeWidth="0.3"
             />
             {/* Center circle */}
             <circle
               cx="50"
-              cy="50"
+              cy="28.125"
               r="6"
               fill="none"
               stroke="rgba(0,228,121,0.18)"
               strokeWidth="0.3"
             />
-            <circle cx="50" cy="50" r="0.4" fill="rgba(0,228,121,0.4)" />
+            <circle cx="50" cy="28.125" r="0.4" fill="rgba(0,228,121,0.4)" />
 
             {/* Home penalty area (left goal) */}
             <path
-              d="M 4 30 L 16 30 L 16 70 L 4 70"
+              d="M 4 16.875 L 16 16.875 L 16 39.375 L 4 39.375"
               fill="none"
               stroke="rgba(0,228,121,0.18)"
               strokeWidth="0.3"
             />
             {/* Away penalty area (right goal) */}
             <path
-              d="M 96 30 L 84 30 L 84 70 L 96 70"
+              d="M 96 16.875 L 84 16.875 L 84 39.375 L 96 39.375"
               fill="none"
               stroke="rgba(0,228,121,0.18)"
               strokeWidth="0.3"
             />
             {/* Home goal area (small box) */}
             <path
-              d="M 4 38 L 10 38 L 10 62 L 4 62"
+              d="M 4 21.375 L 10 21.375 L 10 34.875 L 4 34.875"
               fill="none"
               stroke="rgba(0,228,121,0.12)"
               strokeWidth="0.3"
             />
             {/* Away goal area (small box) */}
             <path
-              d="M 96 38 L 90 38 L 90 62 L 96 62"
+              d="M 96 21.375 L 90 21.375 L 90 34.875 L 96 34.875"
               fill="none"
               stroke="rgba(0,228,121,0.12)"
               strokeWidth="0.3"

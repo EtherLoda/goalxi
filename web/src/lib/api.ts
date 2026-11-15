@@ -2101,10 +2101,12 @@ export const api = {
         body: JSON.stringify(payload),
       });
     },
+    // PATCH-shaped update: the API DTO is a PartialType of the create payload,
+    // so flipping a single flag (e.g. `isDefault`) is a valid body.
     update: async (
       teamId: string,
       presetId: string,
-      payload: CreatePresetPayload,
+      payload: Partial<CreatePresetPayload>,
     ): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets/${presetId}`, {
         method: "PUT",
@@ -2480,9 +2482,7 @@ export const api = {
       return request<MailUnreadCountResponse>("/mail/unread-count");
     },
 
-    getPermission: async (
-      userId: string,
-    ): Promise<MailPermissionResponse> => {
+    getPermission: async (userId: string): Promise<MailPermissionResponse> => {
       return request<MailPermissionResponse>(
         `/mail/users/${encodeURIComponent(userId)}/permission`,
       );
@@ -2828,9 +2828,9 @@ interface LeagueNewsResponse {
 }
 
 /** Announcement categories. Mirrors the API enum. */
-export type AnnouncementType = 'GENERAL' | 'FEATURE' | 'EVENT' | 'MAINTENANCE';
+export type AnnouncementType = "GENERAL" | "FEATURE" | "EVENT" | "MAINTENANCE";
 
-export type AnnouncementTone = 'primary' | 'tertiary' | 'error';
+export type AnnouncementTone = "primary" | "tertiary" | "error";
 
 /**
  * One staff announcement as the API serves it: already localised, with

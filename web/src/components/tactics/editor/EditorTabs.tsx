@@ -3,7 +3,9 @@
 import React, { useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion } from 'motion/react';
+import { AppIcon } from '@/components/icons/AppIcon';
 import type { EditorTab } from './use-url-tab';
+import { EDITOR_TABS } from './use-url-tab';
 import { DURATION, EASE } from '@/lib/motion';
 
 interface EditorTabsProps {
@@ -12,21 +14,24 @@ interface EditorTabsProps {
 }
 
 /**
- * Desktop tab bar. Two tabs, not three: the substitution plan is a rarely
- * touched section and lives inside the tactical tab rather than on a tab of
- * its own. `changes` is still a valid URL value so a mobile link survives,
- * but on desktop it highlights the tactical tab.
+ * Desktop step bar. All four steps are visible — it is a wizard, so the
+ * player should be able to see where 发出指令 sits without walking there:
+ *
+ *   加载 → 阵容 → 球队指示 → 检阅
+ *
+ * 加载 is not on the critical path (阵容 is the landing step and most matches
+ * never load anything), so it is rendered as the first step rather than as a
+ * gate: opening it never empties the draft.
  */
-const DESKTOP_TABS = ['lineup', 'tactics'] as const;
-type DesktopTab = (typeof DESKTOP_TABS)[number];
-
-function toDesktopTab(tab: EditorTab): DesktopTab {
-  return tab === 'lineup' ? 'lineup' : 'tactics';
-}
+const TAB_ICONS = {
+  load: 'place_item',
+  lineup: 'view_module',
+  instructions: 'tune',
+  review: 'done_all',
+} as const;
 
 export function EditorTabs({ active, onChange }: EditorTabsProps) {
   const t = useTranslations('tactics');
-  const activeDesktop = toDesktopTab(active);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Roving tabindex: only the selected tab is in the tab order, and the
@@ -35,19 +40,19 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
   // before reaching the panel.
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const current = DESKTOP_TABS.indexOf(activeDesktop);
+      const current = EDITOR_TABS.indexOf(active);
       let next = -1;
-      if (event.key === 'ArrowRight') next = (current + 1) % DESKTOP_TABS.length;
-      else if (event.key === 'ArrowLeft') next = (current + DESKTOP_TABS.length - 1) % DESKTOP_TABS.length;
+      if (event.key === 'ArrowRight') next = (current + 1) % EDITOR_TABS.length;
+      else if (event.key === 'ArrowLeft') next = (current + EDITOR_TABS.length - 1) % EDITOR_TABS.length;
       else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = DESKTOP_TABS.length - 1;
+      else if (event.key === 'End') next = EDITOR_TABS.length - 1;
       if (next < 0) return;
       event.preventDefault();
-      onChange(DESKTOP_TABS[next]);
+      onChange(EDITOR_TABS[next]);
       const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
       buttons?.[next]?.focus();
     },
-    [activeDesktop, onChange],
+    [active, onChange],
   );
 
   return (
@@ -60,8 +65,9 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
       // and a second translucent surface on top of the first read as a seam.
       className="flex shrink-0 items-center gap-1 rounded-xl bg-surface-container/70 p-1"
     >
-      {DESKTOP_TABS.map((tab) => {
-        const selected = tab === activeDesktop;
+      {EDITOR_TABS.map((tab, index) => {
+        const selected = tab === active;
+        const done = index < EDITOR_TABS.indexOf(active);
         return (
           <button
             key={tab}
@@ -73,10 +79,10 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab)}
             className={[
-              // `whitespace-nowrap` is load-bearing: "战术与换人" is four CJK
-              // glyphs plus wide tracking, and without it the label breaks
-              // across two lines and makes the bar 60px tall.
-              'relative whitespace-nowrap px-5 py-2 rounded-xl font-label text-xs tracking-widest uppercase',
+              // `whitespace-nowrap` is load-bearing: the CJK labels are wide
+              // glyphs with wide tracking, and without it a label breaks across
+              // two lines and makes the bar 60px tall.
+              'relative flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-xl font-label text-xs tracking-widest uppercase',
               'transition-colors duration-quick',
               selected
                 ? 'text-primary'
@@ -84,9 +90,9 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
             ].join(' ')}
           >
             {/* The selected tab is a shared-layout element, so the highlight
-                slides between the two buttons instead of fading out of one
-                and into the other. `layoutId` is what makes it continuous —
-                two independent highlights read as two separate states. */}
+                slides between the buttons instead of fading out of one and into
+                the other. `layoutId` is what makes it continuous — two
+                independent highlights read as two separate states. */}
             {selected && (
               <motion.span
                 layoutId="editor-tab-indicator"
@@ -94,6 +100,13 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
                 transition={{ duration: DURATION.base, ease: EASE.standard }}
               />
             )}
+            <AppIcon
+              name={TAB_ICONS[tab]}
+              className={[
+                'relative z-10 text-[15px]',
+                done && !selected ? 'text-primary/60' : '',
+              ].join(' ')}
+            />
             <span className="relative z-10">{t(`tabs.${tab}`)}</span>
           </button>
         );

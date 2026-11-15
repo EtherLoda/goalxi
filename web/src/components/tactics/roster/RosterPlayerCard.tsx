@@ -1,90 +1,138 @@
-'use client';
+"use client";
 
-import { AppIcon } from "@/components/icons/AppIcon";
-import React, { useRef } from 'react';
-import type { Player } from '@/lib/api';
-import { usePlayerDrag } from '../shared/usePlayerDrag';
+import React, { useRef } from "react";
+import { useTranslations } from "next-intl";
+import type { Player } from "@/lib/api";
+import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
+import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
+import { formTier } from "@/lib/condition-tone";
+import { usePlayerDrag } from "../shared/usePlayerDrag";
 
 interface RosterPlayerCardProps {
   player: Player;
   isAssigned: boolean;
+  /**
+   * The value of the skill the roster is currently sorted by. Present only for
+   * a skill sort: the row is name-only otherwise, and a sort whose ordering
+   * cannot be checked is a sort nobody trusts.
+   */
+  metric?: { label: string; value: number };
+  /** True when the pitch marker for this player is the selected one. */
+  isSelected?: boolean;
+  onSelect?: () => void;
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
-}
-
-function staminaBars(stamina: number): number {
-  return Math.max(0, Math.min(5, Math.round(stamina)));
 }
 
 function formDots(form: number): number {
   return Math.max(0, Math.min(5, Math.round(form)));
 }
 
-export function RosterPlayerCard({ player, isAssigned, onDragStart, onDragEnd }: RosterPlayerCardProps) {
-  const avatarRef = useRef<HTMLDivElement>(null);
+/**
+ * Compact roster row (`density = 'compact'`).
+ *
+ * One line per player: the name, the specialty glyph (when they have one), the
+ * injury marker and the five form dots — plus the sorted skill's value while a
+ * skill sort is active. The initials avatar, the stamina bars and the overall
+ * rating the old card carried are gone — with 17+ names in a 380px rail the
+ * vertical space is what lets a manager scan the whole bench without scrolling,
+ * and those figures are still one toggle away in the detailed card.
+ *
+ * The row itself is both the drag source and the native drag ghost: with the
+ * avatar gone there is no small element left to lift, and dragging the whole
+ * row reads better than the browser's default snapshot of it.
+ *
+ * Form is disclosed as a band (the dots plus their `aria-label`), never as the
+ * 0–5.99 number behind them.
+ */
+export function RosterPlayerCard({
+  player,
+  isAssigned,
+  metric,
+  isSelected = false,
+  onSelect,
+  onDragStart,
+  onDragEnd,
+}: RosterPlayerCardProps) {
+  const t = useTranslations();
+  const rowRef = useRef<HTMLDivElement>(null);
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
     onEnd: onDragEnd,
-    dragImageRef: avatarRef,
+    dragImageRef: rowRef,
   });
+
+  const filled = formDots(player.form);
+  const formLabel = t(`squad.formTier.${formTier(player.form)}`);
+
+  // Selection uses the same neutral ring as the pitch marker — primary is the
+  // "you can drop here" colour, so borrowing it for "this is selected" would
+  // make the rail lie about what can be done.
+  const tone = isSelected
+    ? "border-on-surface/40 bg-white/[0.08] ring-1 ring-on-surface/40"
+    : isAssigned
+      ? // A left edge marks "already on the pitch": the roster is one sorted
+        // list now, so that has to be readable without a divider.
+        "border-white/[0.06] border-l-2 border-l-primary/50 bg-white/[0.02]"
+      : "border-white/[0.06] hover:border-primary/30 hover:bg-surface-container-high";
 
   return (
     <div
+      ref={rowRef}
       draggable
       onDragStart={drag.onDragStart}
       onDragEnd={drag.onDragEnd}
-      className={`group relative flex items-center gap-3 p-3 rounded-xl border bg-surface-container cursor-grab active:cursor-grabbing transition ${
-        isAssigned
-          ? 'border-outline-variant/20 opacity-60 grayscale'
-          : 'border-outline-variant/40 hover:border-primary/60 hover:bg-surface-container-high'
+      onClick={onSelect}
+      role="button"
+      tabIndex={0}
+      aria-pressed={isSelected}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        onSelect?.();
+      }}
+      className={`group flex cursor-grab items-center gap-tight rounded-lg border px-tight py-1.5 transition-colors duration-quick active:cursor-grabbing ${tone} ${
+        isAssigned && !isSelected ? "opacity-60" : ""
       }`}
       data-player-id={player.id}
       data-testid={`roster-player-${player.id}`}
     >
-      <div
-        ref={avatarRef}
-        className={`w-10 h-10 rounded-full flex items-center justify-center font-headline font-extrabold text-kicker shrink-0 ${
-          player.isGoalkeeper
-            ? 'bg-tertiary/15 border border-tertiary/40 text-tertiary'
-            : 'bg-primary/15 border border-primary/40 text-primary'
-        }`}
+      <span className="min-w-0 flex-1 truncate font-body text-sm text-on-surface">
+        {player.name}
+      </span>
+      {/* Only rendered when the player actually has one — a column of "—"
+          placeholders would cost the same width and say nothing. The tooltip
+          opens downward because this list scrolls. */}
+      {player.coreSpecialty ? (
+        <SpecialtyIcon
+          code={player.coreSpecialty}
+          tier={player.coreSpecialtyTier}
+          size="sm"
+          tooltipSide="bottom"
+        />
+      ) : null}
+      {metric && (
+        <span
+          title={metric.label}
+          className="shrink-0 font-label text-kicker tabular-nums text-on-surface-variant"
+        >
+          {metric.value}
+        </span>
+      )}
+      <PlayerInjuryIcon player={player} />
+      <span
+        role="img"
+        aria-label={formLabel}
+        title={formLabel}
+        className="flex shrink-0 items-center gap-[3px]"
       >
-        {player.name
-          .split(' ')
-          .map((s) => s[0])
-          .filter(Boolean)
-          .slice(0, 2)
-          .join('')
-          .toUpperCase()}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="font-headline font-bold text-sm text-on-surface truncate">{player.name}</div>
-        <div className="font-label text-kicker tracking-widest uppercase text-outline">
-          {player.position}
-        </div>
-      </div>
-      <div className="text-right shrink-0">
-        <div className="font-headline font-black text-lg text-primary leading-none">{player.overall}</div>
-        <div className="flex items-center gap-1 mt-1 justify-end">
-          <AppIcon name="bolt" className="text-kicker text-outline" />
-          <div className="flex gap-0.5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span
-                key={i}
-                className={`w-1 h-2 rounded-sm ${i < staminaBars(player.stamina) ? 'bg-positive' : 'bg-outline-variant/30'}`}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-1 mt-0.5 justify-end">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <span
-              key={i}
-              className={`w-1.5 h-1.5 rounded-full ${i < formDots(player.form) ? 'bg-primary' : 'bg-outline-variant/30'}`}
-            />
-          ))}
-        </div>
-      </div>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <span
+            key={i}
+            className={`h-1.5 w-1.5 rounded-full ${i < filled ? "bg-primary" : "bg-outline-variant/30"}`}
+          />
+        ))}
+      </span>
     </div>
   );
 }

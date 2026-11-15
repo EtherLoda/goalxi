@@ -178,7 +178,7 @@ relatedEntries: [position-keys-glossary, skill-priority-w, skill-priority-cb, sk
 - **已结束**:比赛完成
 
 **什么时候锁**:
-- **比赛前 30 分钟,UI 自动锁住编辑器**(此时 UI 还会显示倒计时)
+- **比赛前 30 分钟,UI 自动锁住编辑器,服务器同时也开始拒收提交**(UI 显示倒计时)
 - 比赛开球即锁
 - 锁后只能看,不能改
 
