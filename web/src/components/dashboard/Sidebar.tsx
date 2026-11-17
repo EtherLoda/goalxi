@@ -110,11 +110,12 @@ export default function Sidebar() {
     },
     {
       titleKey: "academy",
-      // Youth mode is parked for a later iteration — only the
-      // senior scouting inbox is reachable for now. Keep the
-      // `academy` section title so the locale string stays in use.
+      // Scouting feeds the academy roster (RFC 0002); the academy
+      // section now holds both the discovery inbox and the training
+      // ground itself.
       items: [
         { labelKey: "scouting", href: `/${locale}/scouts?team=${currentTeamId}`, icon: "travel_explore" },
+        { labelKey: "academy", href: "/" + locale + "/academy?team=" + currentTeamId, icon: "school" },
       ],
     },
   ] as const;

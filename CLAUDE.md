@@ -114,38 +114,58 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 
 **MVP scope**: No category creation (seeded only), no edits (delete + repost), no Markdown, no view count, no moderator system. See `C:\Users\Administrator\.claude\plans\robust-exploring-meerkat.md` for the deferred P1+ work.
 
-### Youth Pipeline (post-RFC 0001)
+### Youth Academy (ACTIVE — RFC 0002)
 
-> **FROZEN — do not develop, extend, or "improve" this subsystem without
-> an explicit go-ahead from the maintainer.**
+> **Status: active development, gated behind `youth.enabled`.**
 >
-> Youth development is paused indefinitely. **New players enter the
-> world through scout discovery only** — `ScoutsService.selectCandidate`
-> creates every player with `isYouth = false` and `youthLeagueId = null`.
-> The code below is **documentation of what remains**, not a
-> specification of what should be built. Specifically:
+> Youth was frozen from RFC 0001 until 2026-11-17.
+> `docs/rfcs/0002-youth-academy-reactivation.md` supersedes the old FROZEN
+> notice and records decisions D1-D22; the design lives in
+> `docs/design/youth-academy-blueprint.md` (v0.6) and the build order in
+> `docs/design/youth-academy-dev-plan.md`.
 >
-> - **No new features.** Do not add youth scouts, youth tactics depth,
->   academy upgrades, loan pathways, or a Youth Mode toggle.
-> - **Do not "fix" the known rough edges** listed under *Known
->   limitations* — several were left deliberately, and "fixing" one
->   silently re-activates a path nobody has validated.
-> - **The reveal/promote loop is half-wired on purpose.** See *Known
->   limitations* → "The promotion gate can never be satisfied for a
->   team-less youth". Fixing it requires a product decision, not a code
->   change.
-> - **The pipeline is inert, and has been for a while.** Nothing creates
->   youth leagues, youth teams or youth fixtures, so nothing simulates
->   them either. `GET /players?isYouth=true` returns an empty list.
-> - **Bug fixes are still welcome** only where code is genuinely
->   running. Keep them minimal and self-contained.
+> **Build status (2026-11-17)**: **M0 + M1 + M2 landed** — migrations
+> `1789500000000`…`1789590000000`, the `team_academy` /
+> `youth_training_log` / `youth_offer` / `youth_fixture_request` entities, the
+> `YOUTH_ENABLED` flag, the match-scope guard spec, the pure-function layers
+> (`youth-academy.ts`, `youth-fog.ts`), the `youth-settlement` worker (5th job
+> of `weekly-settlement`), the `/academy` API + 4 UI pages, fog channels
+> (training hits / full matches / observation points), the single youth-coach
+> slot and the academy-debut tag are in the tree. M3 (rating, promises,
+> sell-on, intake booms, weekly report, hall of fame) is next.
 >
-> If you believe something here genuinely must change, say so and wait
-> for an answer rather than fixing it in passing. A drive-by "cleanup"
-> in this area has already caused one regression (the un-swappable
-> playoff ladder, fixed in the 2026-09 batch).
+> **Scope** (D2/D17): only **player-owned** teams have an academy. BOT teams
+> never draw youth, never train, never field a youth side. There is **no youth
+> league and no youth cup** — each academy plays at most one match per week
+> (booked against another player, matched from a pool, or against a training
+> partner side). `is_youth = true` rows therefore always carry
+> `youth_league_id = null`.
+>
+> **Rules that shape the code**:
+> - **Zero youth wage, zero release fee** (D12, revised 2026-11-17): a youth
+>   costs nothing per week and can be released for free. Cost lives in the
+>   academy (operation + facilities), not on the roster.
+> - **3 training slots, 1 youth coach** (D13/D21): only the 3 designated
+>   players train each week, and only one youth coach can be hired.
+> - **Random training item by match position** (D14): the position the player
+>   actually played picks the trained skill from a weight table; the manager
+>   picks the player, not the drill.
+> - **Full training needs 90 minutes** (D15): `exposure = min(1, minutes / 90)`.
+> - **No positional plasticity** (D16): the senior game has no position
+>   familiarity, so youth has none either.
+> - **No world injection** (D17): BOT rosters never change, so the pipeline
+>   cannot lean on BOT supply.
+> - **Roster 16-20, intake only at 15-16, purge at 17** (D18/D19).
+> - **No promotion gate** (D6) and **direct promotion to the senior squad**
+>   (D7): `is_youth=false` + `reveal_level=0` in one step, plus a
+>   first-team debut tag.
+> - **No trial camp** (D20) and **no mentor/stall mechanics** (D10).
+>
+> Historical note: the pre-RFC-0002 pipeline (youth leagues, the weekly
+> progression worker, the promotion gate) is documented further down. Do not
+> resurrect it — RFC 0002 replaces it with the academy design above.
 
-The youth flow was consolidated into `player` (RFC 0001, migration `1722000000000`). No more separate `youth_player` / `youth_match` tables — youth rows sit in the unified tables with `is_youth = true` and `youth_league_id` set.
+The youth flow was consolidated into `player` (RFC 0001, migration `1722000000000`). No more separate `youth_player` / `youth_match` tables — youth rows sit in the unified tables with `is_youth = true` and `youth_league_id` **always `null`** (RFC 0002 D2: no youth league exists).
 
 **Pyramid bootstrap** (`orchestrator/src/bootstrap/`):
 - `LeagueGenerator.generatePyramid()` runs first → 85 senior leagues (L1 + 4 L2 + 16 L3 + 64 L4).
@@ -154,7 +174,7 @@ The youth flow was consolidated into `player` (RFC 0001, migration `172200000000
 
   The `youth-structure.generator.ts` that used to create the 1:1 `youth_league` / `youth_team` rows was never registered in `BootstrapModule`, so it never ran. It has since been deleted along with the rest of the inert runtime surface. That means no youth rows exist, and the youth fixtures it was documented as feeding were never generated in the first place.
 
-**Youth coach model** — *paused*: the `StaffRole.YOUTH_COACH` enum member, the
+**Youth coach model** — *removed in the YOUTH_COACH-removal batch, restored by RFC 0002 D5*: the `StaffRole.YOUTH_COACH` enum member, the
 `applyYouthCoachCategoryTraining` helper, and the youth-coach branches in
 `staffs.service.ts` were removed in the YOUTH_COACH-removal batch. The
 Postgres enum value was dropped by migration `1724000000000`. The
@@ -164,23 +184,49 @@ functions it called remain in
 `libs/database/src/services/youth-progression.ts`.
 Re-introducing the role requires restoring the enum value, the training
 helper, and the validation/assignment branches together; don't peel them
-back apart.
+back apart. **State after M2 (2026-11-17)**: all three pieces are wired.
+Migration `1789550000000-RestoreYouthCoachRole` re-added the enum value,
+`coach-player-assignment.getTrainingCategoryForRole` returns `null` for the
+role (the youth coach multiplies the whole academy, it is not assigned to
+an individual), `staffs.service.hire`'s existing "role already filled" check
+enforces one youth coach per club (D13), and `team_academy.coach_staff_id`
+is set by `POST /academy/coach` / cleared by `DELETE /academy/coach`. The
+settlement tick reads that coach's level into `computeYouthQuality`
+(`coach = 1 + 0.04 × level`).
 
-**Promotion gate** (WAVE B1) — *endpoint removed, constant kept*:
-- `PlayerService.promote()` required ≥ **5/10** revealed skills (goalkeeper
-  ≥ **5/9**) before flipping `is_youth=false`. It could only ever return
-  400, because nothing in the codebase creates `is_youth = true`, so the
-  route and the method have been removed. The threshold constant and the
-  player columns it guarded are untouched.
-- Constant: `PROMOTION_REVEAL_THRESHOLD = 0.5` in `libs/database/src/constants/youth-keys.constants.ts`. Update `revealLevel` together with `revealedSkills.length` (the processor keeps them in sync).
-- Curl/Postman cannot bypass — the gate runs on the server before any state mutation.
+**Promotion gate** — *abolished (RFC 0002 D6)*:
+- `PROMOTION_REVEAL_THRESHOLD = 0.5` stays in
+  `libs/database/src/constants/youth-keys.constants.ts` only as fog
+  documentation; nothing reads it as a gate any more.
+- `POST /academy/players/:id/promote` flips `is_youth=false` and
+  `reveal_level=0` in one transaction (D7: direct promotion to the senior
+  squad, no trial loan, no reveal requirement). The readiness score is
+  advisory UI copy only.
+- Keep `revealLevel` in sync with `revealedSkills.length` when the fog
+  processor runs; the gate no longer depends on it.
 
-**Release endpoint** (WAVE B2) — *removed*, same reason as `promote`
-above: it also required `is_youth = true`. The generic
-`DELETE /players/:id` is preserved untouched for admin-level hard deletes.
+**Release endpoint** — *restored by RFC 0002 (D12)*:
+- `POST /academy/players/:id/release` removes a youth row at **zero cost**:
+  youth wage and release fee are both 0, so there is no compensation, no
+  refund and no negotiation to compute.
+- The generic `DELETE /players/:id` remains admin-only for hard deletes.
 
 **Down-migration gotcha** (WAVE B3):
 - `1722000000000-UnifyYouthIntoPlayer.down()` originally selected `p."joined_at"` from the unified `player` table. That column was already dropped by migration `1721000000000` (ReplaceBirthdayWithCreatedDay), so a real rollback would 5xx. The down() now backfills `joined_at` with `p."created_at"`. There is a static-tripwire spec at `1722000000000-UnifyYouthIntoPlayer.spec.ts` that fails if the bad reference reappears.
+
+**Foreign-key typing** (2026-11 academy build):
+- `player.id` is an **incrementing INTEGER**
+  (see PrimaryGeneratedColumn('increment', { type: 'int' }) in
+  `libs/database/src/entities/player.entity.ts`), while `team.id` / `staff.id`
+  are uuid. A new table that references `player` must declare its column as
+  `integer`; typing it `uuid` compiles, unit-tests stay green, and then fails
+  at `CREATE TABLE` with `foreign key constraint ... cannot be implemented`.
+  This bit `youth_training_log` and `youth_offer` in M0 and was only caught by
+  running the migration against a real Postgres.
+- `libs/database` entities are **not** matched by the api boot-time glob
+  (`__dirname + '/../**/*.entity{.ts,.js}'`), so a new one must be added to
+  **both** `api/src/database/data-source.ts` and
+  `api/src/database/typeorm-config.service.ts` `entities` arrays.
 
 **Tactical dimensions** (WAVE B4):
 - `YouthTacticsEditor` (`web/src/components/youth/YouthTacticsEditor.tsx`) drives `tempo` / `pitchWidth` / `defensiveLine` from user-controlled state via the `TacticalDimensionRow` toggle-row component. Initialized from `initialTactics` when present; falls back to `balanced` / `balanced` / `mid`. i18n keys live under `youth.matches.editor.{tempo,pitchWidth,defensiveLine}` in `web/messages/{en,zh}.json`.
@@ -189,32 +235,33 @@ above: it also required `is_youth = true`. The generic
 - `libs/database/src/constants/youth-keys.constants.ts` — `PROMOTION_REVEAL_THRESHOLD`, `YOUTH_PROMOTION_*`.
 - `libs/database/src/services/youth-progression.ts` — pure functions: `applyWeeklyGrowth`, `pickNextRevealSkills`. **No production caller any more**; kept so the subsystem can be restored without rewriting the maths.
 - `api/src/api/scouts/scouts.service.ts` (`selectCandidate`) — player is dropped here with: `position` (from candidate), `potentialAbility` recomputed from `potentialSkills` (NOT a hardcoded 50 anymore), `revealLevel` derived from `revealedSkills.length`.
+- `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), facilities (Lv1-5), the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2).
+- `libs/database/src/services/youth-academy.ts` — pure model: `youthAgeFactor`, `trainingWeightsForPosition`, `rollTrainingSkill`, `computeYouthTp` / `computeYouthTpCeiling` (the 0.95× cap), `simulateYouthMatch`, `youthReadiness`. No I/O.
+- `libs/database/src/services/youth-fog.ts` — the fog model: `normalizeYouthFog`, `applyTrainingFog` (3 hits → +1 known), `applyFullMatchFog` (every 3 full matches → mental +1), `revealSkill`, `pickFogTarget`, `fogKnown` / `fogAwareness`. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
+- `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → purges 17-year-olds.
+- `api/src/api/match/match-completion.service.ts` (`markAcademyDebuts`) — stamps `academy_debut_day`, bumps fan sentiment by 3 and logs a line the first time a promoted youth plays senior minutes. Idempotent via `academy_debut_day IS NULL`.
+- `api/src/api/academy/` — `/academy/*` controller (overview, roster, slots, fixtures, offers, observe, coach, promote, release).
+- `web/src/app/[locale]/academy/` — the four academy pages (`page.tsx`, `signings/`, `players/[id]/`, `fixtures/`); `web/src/components/academy/AcademyUi.tsx` for the shared cards.
 
-**Known limitations** — *left deliberately under the freeze. Do not
-"fix" these without maintainer sign-off; each one looks like a bug but
-repairing it re-opens a path the paused subsystem never validated.*
+**Historical pitfalls from the frozen era** — the maths and columns still
+exist, but each item is resolved or moot under RFC 0002. Do not re-fix them.
 
-- **The promotion gate can never be satisfied for a team-less youth.**
-  `YouthProgressionProcessor` skips `!player.teamId` rows *before*
-  calling `pickNextRevealSkills`, so their `revealedSkills` stays `[]`
-  forever; `PlayerService.promote()` requires ≥ 5 revealed. A team-less
-  youth is therefore permanently unpromotable. In practice no such rows
-  exist — `youth-structure.generator.ts` only creates `youth_team` rows
-  for senior teams that have a `leagueId`, and `selectCandidate` always
-  sets `teamId` — so this is defensive dead code, not a live defect. The
-  options were A (also reveal team-less youth), B (special-case the gate
-  in `promote`, which WAVE B1 exists to prevent), C (assert they can't
-  exist). **C is the honest one** but needs a data audit first.
-- **`PlayerEntity.matchMinutes` is excluded for youth in
-  `resetMatchMinutesForBotTeam` but included in the senior path.** Youth
-  on bot teams therefore accumulate minutes unbounded — the same growth
-  class the senior branch was fixed for. Left alone because bot-academy
-  state is itself frozen.
-- **`player.generation`/age semantics are loose.** `applyWeeklyGrowth`
-  has no age curve (unlike senior `getAgeTrainingFactor`), so a
-  long-tenured `is_youth` row keeps growing at the 16-year-old rate.
-- **No youth retirement.** A player who never gets promoted stays youth
-  forever and grows without bound toward potential.
+- **The team-less youth hole is closed by construction.** RFC 0002 D2 says
+  only player-owned teams have an academy, and `selectCandidate` always
+  attaches `teamId`, so a team-less `is_youth` row cannot be created. If one
+  appears, treat it as data corruption — do not special-case it in the
+  progression code.
+- **`matchMinutes` is no longer a youth growth input.** The academy exposure
+  signal comes from the rows of `youth_training_log` for that week, not from
+  the lifetime counter, so the bot-team reset asymmetry no longer affects
+  growth. Leave the senior reset untouched.
+- **`applyWeeklyGrowth` has no age curve and is not the academy model.** RFC
+  0002 D9 uses `youthAgeFactor` (14→0.70 … 19→0.75) with a **0.95× cap**
+  against the same-age senior TP. The legacy function stays in
+  `libs/database/src/services/youth-progression.ts` for reference only.
+- **Youth retirement does not exist; ageing out does.** Under D19 a player is
+  purged from the academy at 17, bounding tenure to 1-2 seasons, so the
+  unbounded-growth class cannot occur.
 
 ### Onboarding pipeline (manager register → claim a BOT team)
 

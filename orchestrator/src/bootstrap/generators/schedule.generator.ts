@@ -97,7 +97,11 @@ export class ScheduleGenerator {
    * 85 leagues = 20,400 matches for the full pyramid.
    */
   async generateSeason1Schedule(initDate: Date): Promise<void> {
-    const count = await this.matchRepo.count({ where: { season: 1 } });
+    // RFC 0002: the bootstrap only ever emits senior fixtures; youth rows
+    // (created later by the weekly tick) must not make this guard skip.
+    const count = await this.matchRepo.count({
+      where: { season: 1, isYouth: false },
+    });
     if (count > 0) {
       this.logger.info(
         `[ScheduleGenerator] ${count} season-1 match(es) already exist, skipping`,

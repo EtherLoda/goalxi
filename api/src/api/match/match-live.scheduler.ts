@@ -164,8 +164,11 @@ export class MatchLiveScheduler {
     // tick would re-broadcast the same lineup every 30s for the entire
     // 5-minute pre-kickoff window, and every subscribed client would
     // overwrite its in-memory `lineup` state on each tick.
+    // RFC 0002: senior broadcasts only. Youth fixtures are resolved by the
+    // weekly youth tick and never enter the live-broadcast pipeline.
     const upcomingMatches = await this.matchRepository.find({
       where: {
+        isYouth: false,
         status: MatchStatus.TACTICS_LOCKED,
         scheduledAt: LessThanOrEqual(lineupCutoff),
         lineupBroadcastAt: IsNull(),
@@ -251,8 +254,13 @@ export class MatchLiveScheduler {
     // after the broadcast, only the first tick can win the broadcast.
     const completedMatches = await this.matchRepository.find({
       where: [
-        { status: MatchStatus.COMPLETED, matchEndBroadcastAt: IsNull() },
         {
+          isYouth: false,
+          status: MatchStatus.COMPLETED,
+          matchEndBroadcastAt: IsNull(),
+        },
+        {
+          isYouth: false,
           status: MatchStatus.IN_PROGRESS,
           actualEndTime: LessThanOrEqual(now),
           matchEndBroadcastAt: IsNull(),

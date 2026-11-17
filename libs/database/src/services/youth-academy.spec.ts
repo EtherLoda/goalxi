@@ -1,0 +1,289 @@
+import { GK_KEYS, OUTFIELD_KEYS } from '../constants/youth-keys.constants';
+import type { YouthSkillKey } from '../constants/youth-keys.constants';
+import type { PlayerSkills } from '../entities/player.entity';
+import { computeYouthTpCeiling } from './adult-training-tp';
+import { getSkillLevel } from './training-calculator';
+import {
+  ACADEMY_RATING_MULTIPLIER,
+  FACILITY_LEVEL_MULTIPLIER,
+  PERSONALITY_MULTIPLIER,
+  YOUTH_AGE_FACTOR,
+  YOUTH_POSITION_WEIGHTS,
+  applyYouthTp,
+  computeYouthQuality,
+  computeYouthTp,
+  exposureFromMinutes,
+  pairPoolTeams,
+  rollTrainingSkill,
+  shouldPurgeYouth,
+  simulateYouthMatch,
+  skillInterval,
+  trainingPositionGroup,
+  trainingWeightsForPosition,
+  youthReadiness,
+} from './youth-academy';
+
+/** Deterministic RNG so a failed distribution test is reproducible. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeSkills(level: number, isGoalkeeper = false): PlayerSkills {
+  const technical = isGoalkeeper
+    ? { reflexes: level, handling: level, aerial: level }
+    : { finishing: level, passing: level, dribbling: level, defending: level };
+  return {
+    physical: { pace: level, strength: level },
+    technical,
+    mental: { positioning: level, composure: level },
+    setPieces: { freeKicks: level, penalties: level },
+  } as PlayerSkills;
+}
+
+describe('training weights', () => {
+  const groups = Object.keys(YOUTH_POSITION_WEIGHTS) as Array<keyof typeof YOUTH_POSITION_WEIGHTS>;
+
+  it('sums to exactly 1.00 for every position group', () => {
+    for (const group of groups) {
+      const sum = Object.values(YOUTH_POSITION_WEIGHTS[group]).reduce((a, b) => a + (b ?? 0), 0);
+      expect(sum).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('never weights a key a goalkeeper does not have', () => {
+    for (const key of Object.keys(YOUTH_POSITION_WEIGHTS.GK)) {
+      expect(GK_KEYS).toContain(key as YouthSkillKey);
+    }
+  });
+
+  it('folds position codes into groups, defaulting to CM', () => {
+    expect(trainingPositionGroup('CBL')).toBe('CB');
+    expect(trainingPositionGroup('wbr')).toBe('FB');
+    expect(trainingPositionGroup('CDM')).toBe('DM');
+    expect(trainingPositionGroup('LST')).toBe('ST');
+    expect(trainingPositionGroup(null)).toBe('CM');
+    expect(trainingPositionGroup('XYZ')).toBe('CM');
+  });
+});
+
+describe('rollTrainingSkill', () => {
+  it('draws only keys from the player own key set', () => {
+    const random = mulberry32(7);
+    for (let i = 0; i < 500; i += 1) {
+      expect(GK_KEYS).toContain(rollTrainingSkill('GK', random));
+      expect(OUTFIELD_KEYS).toContain(rollTrainingSkill('CD', random));
+    }
+  });
+
+  it('follows the position distribution (defending leads for a CB)', () => {
+    const random = mulberry32(11);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 20000; i += 1) {
+      const key = rollTrainingSkill('CD', random);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const defending = (counts.get('defending') ?? 0) / 20000;
+    expect(defending).toBeGreaterThan(0.25);
+    expect(defending).toBeLessThan(0.31);
+    const penalties = (counts.get('penalties') ?? 0) / 20000;
+    expect(penalties).toBeLessThan(0.02);
+  });
+
+  it('is deterministic for a fixed seed', () => {
+    const a = mulberry32(99);
+    const b = mulberry32(99);
+    const first = Array.from({ length: 20 }, () => rollTrainingSkill('CM', a));
+    const second = Array.from({ length: 20 }, () => rollTrainingSkill('CM', b));
+    expect(first).toEqual(second);
+  });
+});
+
+describe('computeYouthQuality', () => {
+  it('multiplies academy, facility, personality and coach', () => {
+    const quality = computeYouthQuality({
+      academyRating: 3,
+      facilityLevel: 3,
+      personality: 'balanced',
+      coachLevel: 3,
+    });
+    expect(quality.academy).toBe(ACADEMY_RATING_MULTIPLIER[3]);
+    expect(quality.facility).toBe(FACILITY_LEVEL_MULTIPLIER[3]);
+    expect(quality.personality).toBe(PERSONALITY_MULTIPLIER.balanced);
+    expect(quality.coach).toBeCloseTo(1.12, 6);
+    expect(quality.quality).toBeCloseTo(1.176, 4);
+  });
+
+  it('clamps a missing coach to 1.00 and an unknown personality to balanced', () => {
+    const quality = computeYouthQuality({ academyRating: 1, facilityLevel: 1 });
+    expect(quality.coach).toBe(1);
+    expect(quality.personality).toBe(1);
+    expect(quality.quality).toBeCloseTo(0.95 * 0.9, 4);
+  });
+});
+
+describe('computeYouthTp', () => {
+  it('reproduces the blueprint worked example (16yo, 3-star, L3 facility, L3 coach)', () => {
+    const { quality } = computeYouthQuality({
+      academyRating: 3,
+      facilityLevel: 3,
+      personality: 'balanced',
+      coachLevel: 3,
+    });
+    const result = computeYouthTp({ age: 16, quality, exposure: 1 });
+    expect(result.ageFactor).toBe(YOUTH_AGE_FACTOR[16]);
+    expect(result.raw).toBeCloseTo(31.05, 2);
+    expect(result.tp).toBeCloseTo(31.05, 2);
+    expect(result.capped).toBe(false);
+  });
+
+  it('never exceeds 95% of a same-age senior with full coaching, however rich the academy', () => {
+    for (const age of [15, 16, 17, 18, 19]) {
+      const result = computeYouthTp({ age, quality: 3.5, exposure: 1 });
+      expect(result.capped).toBe(true);
+      expect(result.tp).toBe(computeYouthTpCeiling(age));
+      expect(result.tp).toBeLessThan(30 * 1.25);
+    }
+  });
+
+  it('scales linearly with exposure and is zero when the player did not play', () => {
+    const full = computeYouthTp({ age: 16, quality: 1.1, exposure: 1 });
+    const half = computeYouthTp({ age: 16, quality: 1.1, exposure: 0.5 });
+    const none = computeYouthTp({ age: 16, quality: 1.1, exposure: 0 });
+    expect(half.tp).toBeCloseTo(full.tp / 2, 2);
+    expect(none.tp).toBe(0);
+  });
+
+  it('maps minutes to exposure with a full 90 required for 1.0', () => {
+    expect(exposureFromMinutes(0)).toBe(0);
+    expect(exposureFromMinutes(45)).toBeCloseTo(0.5, 6);
+    expect(exposureFromMinutes(90)).toBe(1);
+    expect(exposureFromMinutes(120)).toBe(1);
+    expect(exposureFromMinutes(Number.NaN)).toBe(0);
+  });
+});
+
+describe('applyYouthTp', () => {
+  it('spends points on one skill and stops at potential', () => {
+    const current = makeSkills(8);
+    const potential = makeSkills(12);
+    const gain = applyYouthTp(current, potential, 'passing', 5000);
+    expect(gain.from).toBe(8);
+    expect(gain.to).toBe(12);
+    expect(gain.maxed).toBe(true);
+    expect(getSkillLevel(current, 'passing')).toBe(12);
+  });
+
+  it('leaves fractional progress when the pool cannot buy a full level', () => {
+    const current = makeSkills(8);
+    const potential = makeSkills(15);
+    const gain = applyYouthTp(current, potential, 'passing', 32.5);
+    expect(gain.to).toBeGreaterThan(8);
+    expect(gain.to).toBeLessThan(9);
+    expect(gain.spent).toBeCloseTo(32.5, 2);
+    expect(gain.maxed).toBe(false);
+  });
+
+  it('does nothing when the skill is already at potential', () => {
+    const current = makeSkills(12);
+    const gain = applyYouthTp(current, makeSkills(12), 'pace', 100);
+    expect(gain.spent).toBe(0);
+    expect(gain.to).toBe(12);
+  });
+});
+
+describe('purge', () => {
+  it('purges at 17 and keeps 16 year olds', () => {
+    expect(shouldPurgeYouth(15)).toBe(false);
+    expect(shouldPurgeYouth(16)).toBe(false);
+    expect(shouldPurgeYouth(17)).toBe(true);
+    expect(shouldPurgeYouth(18)).toBe(true);
+    expect(shouldPurgeYouth(Number.NaN)).toBe(false);
+  });
+});
+
+describe('youthReadiness', () => {
+  it('calls a 19-year-old who matches the senior median ready', () => {
+    const result = youthReadiness({ overall: 55, seniorPositionMedian: 55, age: 19, hasPreContract: true });
+    expect(result.band).toBe('ready');
+    expect(result.score).toBeCloseTo(1, 4);
+  });
+
+  it('blocks a 15-year-old far below the senior median', () => {
+    const result = youthReadiness({ overall: 15, seniorPositionMedian: 60, age: 15, hasPreContract: false });
+    expect(result.band).toBe('blocked');
+    expect(result.overallRatio).toBeCloseTo(0.25, 4);
+  });
+});
+
+describe('skillInterval', () => {
+  it('narrows with each reveal step and clamps to the skill range', () => {
+    expect(skillInterval(0, 10)).toEqual({ known: 0, min: 1, max: 20, exact: false });
+    expect(skillInterval(1, 10)).toEqual({ known: 1, min: 6, max: 14, exact: false });
+    expect(skillInterval(2, 18)).toEqual({ known: 2, min: 16, max: 20, exact: false });
+    expect(skillInterval(3, 10)).toEqual({ known: 3, min: 10, max: 10, exact: true });
+  });
+});
+
+describe('simulateYouthMatch', () => {
+  it('produces non-negative integer goals and a home edge over 4000 matches', () => {
+    const random = mulberry32(2026);
+    let homeGoals = 0;
+    let awayGoals = 0;
+    let homeWins = 0;
+    let awayWins = 0;
+    let draws = 0;
+    const runs = 4000;
+    for (let i = 0; i < runs; i += 1) {
+      const result = simulateYouthMatch({ homeStrength: 50, awayStrength: 50, random });
+      expect(Number.isInteger(result.homeGoals)).toBe(true);
+      expect(Number.isInteger(result.awayGoals)).toBe(true);
+      expect(result.homeGoals).toBeGreaterThanOrEqual(0);
+      homeGoals += result.homeGoals;
+      awayGoals += result.awayGoals;
+      if (result.homeGoals > result.awayGoals) homeWins += 1;
+      else if (result.homeGoals < result.awayGoals) awayWins += 1;
+      else draws += 1;
+    }
+    const meanHome = homeGoals / runs;
+    const meanAway = awayGoals / runs;
+    expect(meanHome).toBeGreaterThan(1.15);
+    expect(meanHome).toBeLessThan(1.6);
+    expect(meanAway).toBeGreaterThan(0.9);
+    expect(meanAway).toBeLessThan(1.35);
+    expect(homeWins).toBeGreaterThan(awayWins);
+    const drawRate = draws / runs;
+    expect(drawRate).toBeGreaterThan(0.18);
+    expect(drawRate).toBeLessThan(0.36);
+  });
+
+  it('rewards the stronger side', () => {
+    const strong = simulateYouthMatch({ homeStrength: 80, awayStrength: 40, random: mulberry32(3) });
+    expect(strong.homeLambda).toBeGreaterThan(strong.awayLambda);
+    expect(strong.homeLambda).toBeCloseTo(1.35 + 0.9 * 0.4, 2);
+  });
+});
+
+describe('pairPoolTeams', () => {
+  it('pairs by rating and leaves the odd team out', () => {
+    const entries = [
+      { teamId: 'a', rating: 5, joinedAt: 1 },
+      { teamId: 'b', rating: 1, joinedAt: 2 },
+      { teamId: 'c', rating: 4, joinedAt: 3 },
+      { teamId: 'd', rating: 2, joinedAt: 4 },
+      { teamId: 'e', rating: 3, joinedAt: 5 },
+    ];
+    const { pairs, leftovers } = pairPoolTeams(entries);
+    expect(pairs).toHaveLength(2);
+    expect(leftovers).toHaveLength(1);
+    expect(leftovers[0].teamId).toBe('a');
+    const paired = pairs.flat().map((entry) => entry.teamId);
+    expect(new Set(paired).size).toBe(4);
+  });
+});

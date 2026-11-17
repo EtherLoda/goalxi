@@ -23,9 +23,13 @@ import {
   SessionEntity,
   SystemConfigEntity,
   TacticsPresetEntity,
+  TeamAcademyEntity,
   TeamEntity,
   TransactionEntity,
   UserEntity,
+  YouthOfferEntity,
+  YouthTrainingLogEntity,
+  YouthFixtureRequestEntity,
 } from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -102,6 +106,13 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
         // resolves at boot and the post-init
         // `system_config.init_date` is readable.
         SystemConfigEntity,
+        // RFC 0002 (youth academy) — see the matching note in
+        // `data-source.ts`: libs/database entities are not matched by the
+        // api/src glob, so they have to be listed.
+        TeamAcademyEntity,
+        YouthTrainingLogEntity,
+        YouthOfferEntity,
+        YouthFixtureRequestEntity,
       ],
       // Exclude `*.spec.ts` / `*.spec.js` so Jest tripwire specs that
       // live next to migrations (see 1722000000000-UnifyYouthIntoPlayer

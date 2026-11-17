@@ -9,7 +9,12 @@ import {
   resolveGameStart,
 } from '@goalxi/database';
 
-type SettlementKind = 'training' | 'condition' | 'construction' | 'fan';
+type SettlementKind =
+  | 'training'
+  | 'condition'
+  | 'construction'
+  | 'fan'
+  | 'youth';
 
 /**
  * Weekly training, condition, stadium construction, and fan
@@ -58,11 +63,13 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
     private constructionQueue: Queue,
     @InjectQueue('fan-settlement')
     private fanQueue: Queue,
+    @InjectQueue('youth-settlement')
+    private youthQueue: Queue,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
-  // Only enqueues; the 4 consumers do the heavy work. The
+  // Only enqueues; the 5 consumers do the heavy work. The
   // BullMQ business-key jobIds (`weekly-{kind}-{season}-week{n}`)
   // already dedupe the enqueue, so this lock mainly stops two
   // replicas racing the same Thursday tick.
@@ -80,6 +87,7 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
       { kind: 'condition', queue: this.conditionQueue },
       { kind: 'construction', queue: this.constructionQueue },
       { kind: 'fan', queue: this.fanQueue },
+      { kind: 'youth', queue: this.youthQueue },
     ];
 
     // Enqueue all four in parallel. Each getSettlementJobId is

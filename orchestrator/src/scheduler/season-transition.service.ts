@@ -376,6 +376,7 @@ export class SeasonTransitionService {
     // `playoffSwappedAt IS NULL` filter is the idempotency latch.
     const playoffMatches = await this.matchRepository.find({
       where: {
+        isYouth: false,
         season,
         week: SEASON_LAST_WEEK,
         type: MatchType.PLAYOFF,
@@ -465,8 +466,10 @@ export class SeasonTransitionService {
     season: number,
     week: number,
   ): Promise<boolean> {
+    // RFC 0002: the weekly gate counts senior league fixtures only. Youth
+    // fixtures are settled inside the youth tick and never block the turn.
     const totalMatches = await this.matchRepository.count({
-      where: { season, week, type: MatchType.LEAGUE },
+      where: { season, week, type: MatchType.LEAGUE, isYouth: false },
     });
 
     if (totalMatches === 0) {
@@ -479,6 +482,7 @@ export class SeasonTransitionService {
         week,
         type: MatchType.LEAGUE,
         status: MatchStatus.COMPLETED,
+        isYouth: false,
       },
     });
 
@@ -498,6 +502,7 @@ export class SeasonTransitionService {
       where: {
         season,
         type: MatchType.PLAYOFF,
+        isYouth: false,
       },
     });
 
@@ -511,6 +516,7 @@ export class SeasonTransitionService {
         season,
         type: MatchType.PLAYOFF,
         status: MatchStatus.COMPLETED,
+        isYouth: false,
       },
     });
 

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AcademyModule } from './academy/academy.module';
 import { AnnouncementModule } from './announcement/announcement.module';
 import { AuthModule } from './auth/auth.module';
 import { CupModule } from './cup/cup.module';
@@ -63,6 +64,7 @@ import { WeatherModule } from './weather/weather.module';
     WeatherModule,
     VisitsModule,
     CupModule,
+    AcademyModule,
   ],
 })
 export class ApiModule {}

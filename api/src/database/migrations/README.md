@@ -100,6 +100,72 @@ This document provides an overview of all database migrations in the GoalXI proj
   here. Future plans for column removal, if any, should land as
   a separate migration with its own data backfill.
 
+### 12. **AddTeamAcademy** (1789500000000)
+
+- **File**: `1789500000000-AddTeamAcademy.ts`
+- **Purpose**: RFC 0002 — the academy as a property of a senior club.
+- **Changes**:
+  - Creates `team_academy` (unique `team_id`, `rating` 1-5, `capacity`
+    default 16, `facility_level` 1-5, nullable `coach_staff_id` → `staff`,
+    `founded_week`, `season_intake_bonus`).
+  - Backfills **only** clubs with `team.user_id IS NOT NULL` (D2: BOT clubs
+    never get an academy).
+- **Reversible**: `down()` drops the table (the cascade drops the index).
+
+### 13. **AddYouthTrainingLog** (1789510000000)
+
+- **File**: `1789510000000-AddYouthTrainingLog.ts`
+- **Purpose**: RFC 0002 — per-player, per-week training audit trail.
+- **Changes**:
+  - Creates `youth_training_log` with `slot_index` (nullable = outside the
+    three weekly slots, 0 TP), `skill_key`, `exposure_minutes`,
+    `tp_granted` and the `breakdown` JSONB that records the multipliers in
+    force at grant time.
+  - Indexes `(player_id, season, week)` and `(team_id, season, week)`.
+  - Deliberately **not** unique on `(player_id, season, week)`: the weekly
+    tick may re-run and correct its own row.
+
+### 14. **AddYouthOffer** (1789520000000)
+
+- **File**: `1789520000000-AddYouthOffer.ts`
+- **Purpose**: RFC 0002 — the intake inbox.
+- **Changes**:
+  - Creates `youth_offer` (`team_id`, unique `player_id`, `age_weeks`,
+    `expires_at`, `status` in `open|signed|declined`).
+  - Index `(team_id, status)` for the academy inbox query.
+
+### 15. **MakeMatchLeagueNullable** (1789530000000)
+
+- **File**: `1789530000000-MakeMatchLeagueNullable.ts`
+- **Purpose**: RFC 0002 — a youth fixture has no league.
+- **Changes**:
+  - `ALTER COLUMN match.league_id DROP NOT NULL`. The FK to `league` is
+    kept; only the constraint is dropped.
+- **Reversible**: `down()` deletes rows with a NULL `league_id` (only youth
+  fixtures can have one) and then restores NOT NULL.
+
+### 16. **AddMatchYouthFlags** (1789540000000)
+
+- **File**: `1789540000000-AddMatchYouthFlags.ts`
+- **Purpose**: RFC 0002 — let every senior query exclude youth fixtures.
+- **Changes**:
+  - Adds `is_youth` (default false) and `youth_kind`
+    (`academy` | `sparring`, NULL for senior rows) plus a CHECK that pairs
+    them.
+  - Index `(is_youth, season, week)`.
+- **Note**: `api/src/senior-match-scope.guard.spec.ts` (M0-8) fails any match
+  query that filters on neither `isYouth` nor `leagueId`.
+
+### 17. **RestoreYouthCoachRole** (1789550000000)
+
+- **File**: `1789550000000-RestoreYouthCoachRole.ts`
+- **Purpose**: RFC 0002 (D5) — bring back `StaffRole.YOUTH_COACH`.
+- **Changes**:
+  - `ALTER TYPE staff_role_enum ADD VALUE IF NOT EXISTS 'youth_coach'`.
+    Adds the label only; no rows are touched.
+- **Reversible**: `down()` is intentionally a no-op — dropping the label
+  would break any `team_academy.coach_staff_id` pointing at a youth coach.
+
 ## Running Migrations
 
 ### Apply Pending Migrations

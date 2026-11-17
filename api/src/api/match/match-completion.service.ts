@@ -14,6 +14,7 @@ import {
   TeamEntity,
   TICKET_PRICE_MULTIPLIER,
   TransactionType,
+  currentGameDay,
   tryParsePlayerId,
   Uuid,
 } from '@goalxi/database';
@@ -569,9 +570,64 @@ export class MatchCompletionService {
       );
     }
 
+    // RFC 0002 section 6.7 - the academy debut moment. A promoted youth who
+    // plays his first senior minute gets the permanent academy-product tag
+    // stamped with the game day, plus a small fan-emotion bump. Only senior
+    // fixtures count: youth matches also write minutes, and a debut in the
+    // academy side is not a first-team debut.
+    if (!match.isYouth) {
+      await this.markAcademyDebuts(playerMinutes);
+    }
+
     this.logger.debug(
       `[MatchCompletion] Added match minutes for ${playerMinutes.size} players in match ${matchId} (finalMinute=${finalMinute})`,
     );
+  }
+
+  /**
+   * Stamp `academyDebutDay` on promoted youths playing their first senior
+   * minutes. Idempotent: the filter is `academyDebutDay IS NULL`, so a
+   * retried completion cannot re-fire the news or the fan bump.
+   */
+  private async markAcademyDebuts(
+    playerMinutes: Map<number, { teamId: string; minutes: number }>,
+  ): Promise<void> {
+    const ids = [...playerMinutes.entries()]
+      .filter(([, data]) => data.minutes > 0)
+      .map(([id]) => id);
+    if (ids.length === 0) return;
+
+    const debutants = await this.playerRepository.find({
+      where: {
+        id: In(ids),
+        academyProduct: true,
+        academyDebutDay: IsNull(),
+        isYouth: false,
+      },
+    });
+    if (debutants.length === 0) return;
+
+    const day = currentGameDay();
+    for (const player of debutants) {
+      player.academyDebutDay = day;
+      await this.playerRepository.save(player);
+      if (player.teamId) {
+        await this.fanRepository
+          .createQueryBuilder()
+          .update(FanEntity)
+          .set({ fanEmotion: () => 'LEAST(100, fan_emotion + 3)' })
+          .where('team_id = :teamId', { teamId: player.teamId })
+          .execute();
+      }
+      this.logger.info(
+        '[MatchCompletion] Academy debut: player ' +
+          player.id +
+          ' (' +
+          player.name +
+          ') day ' +
+          day,
+      );
+    }
   }
 
   /**

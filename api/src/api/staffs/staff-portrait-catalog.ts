@@ -368,6 +368,44 @@ export const STAFF_PORTRAITS: StaffPortrait[] = [
     nationality: 'IN',
     name: 'Arjun Mehta',
   },
+  // RFC 0002 (D5): the youth coach role is back. Five variants so the
+  // catalog spec's "at least five per role" rule keeps holding and the hire
+  // screen does not repeat the same face every academy.
+  {
+    key: 'youth_coach-m1',
+    role: StaffRole.YOUTH_COACH,
+    gender: 'male',
+    nationality: 'GB',
+    name: 'Owen Pritchard',
+  },
+  {
+    key: 'youth_coach-f1',
+    role: StaffRole.YOUTH_COACH,
+    gender: 'female',
+    nationality: 'ES',
+    name: 'Paula Rivas',
+  },
+  {
+    key: 'youth_coach-m2',
+    role: StaffRole.YOUTH_COACH,
+    gender: 'male',
+    nationality: 'JP',
+    name: 'Daichi Mori',
+  },
+  {
+    key: 'youth_coach-f2',
+    role: StaffRole.YOUTH_COACH,
+    gender: 'female',
+    nationality: 'BR',
+    name: 'Renata Alves',
+  },
+  {
+    key: 'youth_coach-m3',
+    role: StaffRole.YOUTH_COACH,
+    gender: 'male',
+    nationality: 'DE',
+    name: 'Jonas Keller',
+  },
 ];
 
 const byRole = new Map<StaffRole, StaffPortrait[]>();

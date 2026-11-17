@@ -18,6 +18,7 @@ describe('WeeklySettlementService', () => {
     condition: { add: jest.Mock };
     construction: { add: jest.Mock };
     fan: { add: jest.Mock };
+    youth: { add: jest.Mock };
   };
   let logger: {
     info: jest.Mock;
@@ -34,6 +35,7 @@ describe('WeeklySettlementService', () => {
         add: jest.fn().mockResolvedValue({ id: 'construction-job' }),
       },
       fan: { add: jest.fn().mockResolvedValue({ id: 'fan-job' }) },
+      youth: { add: jest.fn().mockResolvedValue({ id: 'youth-job' }) },
     };
     logger = {
       info: jest.fn(),
@@ -62,6 +64,10 @@ describe('WeeklySettlementService', () => {
           useValue: queues.construction,
         },
         { provide: getQueueToken('fan-settlement'), useValue: queues.fan },
+        {
+          provide: getQueueToken('youth-settlement'),
+          useValue: queues.youth,
+        },
       ],
     }).compile();
     return moduleRef.get(WeeklySettlementService);
@@ -84,7 +90,7 @@ describe('WeeklySettlementService', () => {
     expect(trainingCall[2].jobId).not.toMatch(/^\d{10,}$/);
   });
 
-  it('enqueues all four settlements in one tick', async () => {
+  it('enqueues all five settlements in one tick', async () => {
     service = await buildService();
 
     await service.processWeeklySettlement();
@@ -93,9 +99,10 @@ describe('WeeklySettlementService', () => {
     expect(queues.condition.add).toHaveBeenCalledTimes(1);
     expect(queues.construction.add).toHaveBeenCalledTimes(1);
     expect(queues.fan.add).toHaveBeenCalledTimes(1);
+    expect(queues.youth.add).toHaveBeenCalledTimes(1);
   });
 
-  it('all four jobIds are unique within the tick (BullMQ dedup per-queue only)', async () => {
+  it('all five jobIds are unique within the tick (BullMQ dedup per-queue only)', async () => {
     service = await buildService();
 
     await service.processWeeklySettlement();
@@ -105,8 +112,9 @@ describe('WeeklySettlementService', () => {
       queues.condition.add.mock.calls[0][2].jobId,
       queues.construction.add.mock.calls[0][2].jobId,
       queues.fan.add.mock.calls[0][2].jobId,
+      queues.youth.add.mock.calls[0][2].jobId,
     ];
-    expect(new Set(ids).size).toBe(4);
+    expect(new Set(ids).size).toBe(5);
   });
 
   it('sets attempts + backoff so transient failures retry', async () => {
@@ -119,7 +127,7 @@ describe('WeeklySettlementService', () => {
     expect(opts.backoff).toEqual({ type: 'exponential', delay: 60_000 });
   });
 
-  it('does not crash when one of the four enqueues fails — the others still land', async () => {
+  it('does not crash when one of the five enqueues fails — the others still land', async () => {
     service = await buildService();
 
     // Make the condition queue throw; the other four should
@@ -132,6 +140,7 @@ describe('WeeklySettlementService', () => {
     expect(queues.training.add).toHaveBeenCalledTimes(1);
     expect(queues.construction.add).toHaveBeenCalledTimes(1);
     expect(queues.fan.add).toHaveBeenCalledTimes(1);
+    expect(queues.youth.add).toHaveBeenCalledTimes(1);
     expect(queues.condition.add).toHaveBeenCalledTimes(1);
 
     const warnCalls = logger.warn.mock.calls.map((c) => String(c[0]));

@@ -1,0 +1,457 @@
+import { GAME_SETTINGS } from '../constants/game.constants';
+import {
+  getSkillUpgradeCost,
+  getSkillTrainingSpeed,
+} from '../constants/training.constants';
+import { GK_KEYS, OUTFIELD_KEYS } from '../constants/youth-keys.constants';
+import type { YouthSkillKey } from '../constants/youth-keys.constants';
+import type { PlayerSkills } from '../entities/player.entity';
+import { computeYouthTpCeiling } from './adult-training-tp';
+import { getSkillLevel, setSkillLevel } from './training-calculator';
+
+/**
+ * RFC 0002 youth academy — the maths, with no I/O.
+ *
+ * Everything in this file is a pure function so the weekly settlement, the
+ * API read models and the tests all agree on the same numbers. The frozen
+ * predecessor (./youth-progression.ts) is deliberately NOT imported: it
+ * grows a player every week with no exposure gate, which is the exact
+ * behaviour RFC 0002 replaced.
+ */
+
+/** Age at which a youth player enters the academy (D19). */
+export const YOUTH_INTAKE_MIN_AGE = 15;
+export const YOUTH_INTAKE_MAX_AGE = 16;
+
+/** A youth is purged the week he turns 17 (D19). */
+export const YOUTH_PURGE_AGE = 17;
+
+/** Absolute cap on a single skill level, shared with the senior domain. */
+export const YOUTH_SKILL_MAX = 20;
+
+/**
+ * Youth age curve (D9). Slower than the senior curve on purpose: a 16-year-
+ * old must not out-train a 16-year-old senior just because he is in the
+ * academy. The senior curve clamps at 1.0 for 17 and below; this table
+ * peaks at 0.92 at 17 and falls afterwards, because a 19-year-old academy
+ * player is a failure case, not a prospect.
+ */
+export const YOUTH_AGE_FACTOR: Readonly<Record<number, number>> = Object.freeze({
+  14: 0.70,
+  15: 0.80,
+  16: 0.88,
+  17: 0.92,
+  18: 0.85,
+  19: 0.75,
+});
+
+export function youthAgeFactor(age: number): number {
+  const rounded = Number.isFinite(age) ? Math.floor(age) : YOUTH_INTAKE_MIN_AGE;
+  if (rounded <= 14) return YOUTH_AGE_FACTOR[14];
+  if (rounded >= 19) return YOUTH_AGE_FACTOR[19];
+  return YOUTH_AGE_FACTOR[rounded];
+}
+
+export type YouthPositionGroup = 'GK' | 'CB' | 'FB' | 'DM' | 'CM' | 'AMW' | 'ST';
+
+const POSITION_GROUP_MAP: Readonly<Record<string, YouthPositionGroup>> = Object.freeze({
+  GK: 'GK',
+  CD: 'CB', CBL: 'CB', CBR: 'CB', CDL: 'CB', CDR: 'CB', SW: 'CB', CB: 'CB',
+  LCB: 'CB', RCB: 'CB',
+  LB: 'FB', RB: 'FB', WBL: 'FB', WBR: 'FB',
+  DM: 'DM', DML: 'DM', DMR: 'DM', CDM: 'DM', CDM1: 'DM', CDM2: 'DM',
+  CM: 'CM', CML: 'CM', CMR: 'CM', LCM: 'CM', RCM: 'CM',
+  AM: 'AMW', AML: 'AMW', AMR: 'AMW', LAM: 'AMW', RAM: 'AMW', CAM: 'AMW',
+  LW: 'AMW', RW: 'AMW', LM: 'AMW', RM: 'AMW',
+  CF: 'ST', CFL: 'ST', CFR: 'ST', ST: 'ST', LST: 'ST', RST: 'ST',
+});
+
+/** Fold any senior position code into one of the seven training groups. */
+export function trainingPositionGroup(position?: string | null): YouthPositionGroup {
+  if (!position) return 'CM';
+  return POSITION_GROUP_MAP[position.toUpperCase()] ?? 'CM';
+}
+
+/**
+ * Training weights per group (D14/D15). Each row sums to exactly 1.00:
+ * 60% primary attributes, 30% secondary, 10% long tail. The weekly slot
+ * draws ONE skill from this distribution, so a centre-back who rolls
+ * 'penalties' burns his week — that is the intended risk, and it is why
+ * the weights are published in the blueprint instead of hidden.
+ */
+export const YOUTH_POSITION_WEIGHTS: Readonly<
+  Record<YouthPositionGroup, Readonly<Partial<Record<YouthSkillKey, number>>>>
+> = Object.freeze({
+  GK: { reflexes: 0.32, handling: 0.28, aerial: 0.18, positioning: 0.12, composure: 0.04, pace: 0.02, strength: 0.02, freeKicks: 0.01, penalties: 0.01 },
+  CB: { defending: 0.28, strength: 0.18, positioning: 0.14, pace: 0.12, composure: 0.10, passing: 0.08, dribbling: 0.04, finishing: 0.03, freeKicks: 0.02, penalties: 0.01 },
+  FB: { pace: 0.26, defending: 0.22, positioning: 0.12, passing: 0.12, dribbling: 0.10, strength: 0.08, composure: 0.05, finishing: 0.03, freeKicks: 0.01, penalties: 0.01 },
+  DM: { defending: 0.26, positioning: 0.20, passing: 0.14, composure: 0.12, strength: 0.10, pace: 0.08, dribbling: 0.05, finishing: 0.03, freeKicks: 0.01, penalties: 0.01 },
+  CM: { passing: 0.24, dribbling: 0.16, positioning: 0.14, composure: 0.12, defending: 0.10, pace: 0.08, finishing: 0.06, strength: 0.05, freeKicks: 0.03, penalties: 0.02 },
+  AMW: { dribbling: 0.24, passing: 0.20, pace: 0.16, finishing: 0.14, composure: 0.10, positioning: 0.06, strength: 0.05, defending: 0.03, freeKicks: 0.01, penalties: 0.01 },
+  ST: { finishing: 0.30, pace: 0.18, positioning: 0.12, composure: 0.12, strength: 0.12, dribbling: 0.06, passing: 0.05, defending: 0.02, freeKicks: 0.02, penalties: 0.01 },
+});
+
+export function trainingWeightsForPosition(
+  position?: string | null,
+): Readonly<Partial<Record<YouthSkillKey, number>>> {
+  return YOUTH_POSITION_WEIGHTS[trainingPositionGroup(position)];
+}
+
+/**
+ * Draw this week's training skill for a player at `position` (D15).
+ *
+ * Deterministic given `random`, which is what makes the weekly settlement
+ * replayable: the tick stores the rolled key in youth_training_log, so a
+ * retry can reproduce the same draw instead of re-rolling and double-
+ * training the squad.
+ */
+export function rollTrainingSkill(
+  position: string | null | undefined,
+  random: () => number = Math.random,
+): YouthSkillKey {
+  const weights = trainingWeightsForPosition(position);
+  const isGoalkeeper = trainingPositionGroup(position) === 'GK';
+  const keys = isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
+  let total = 0;
+  for (const key of keys) total += weights[key] ?? 0;
+  let roll = random() * total;
+  for (const key of keys) {
+    const weight = weights[key] ?? 0;
+    if (weight <= 0) continue;
+    roll -= weight;
+    if (roll <= 0) return key;
+  }
+  return keys[keys.length - 1];
+}
+
+/* ------------------------------------------------------------------ */
+/* Quality: academy rating x facility x personality x coach (4.2)      */
+/* ------------------------------------------------------------------ */
+
+export const ACADEMY_RATING_MULTIPLIER: Readonly<Record<number, number>> = Object.freeze({
+  1: 0.90, 2: 0.96, 3: 1.00, 4: 1.06, 5: 1.12,
+});
+
+export const FACILITY_LEVEL_MULTIPLIER: Readonly<Record<number, number>> = Object.freeze({
+  1: 0.95, 2: 1.00, 3: 1.05, 4: 1.10, 5: 1.15,
+});
+
+export type YouthPersonality = 'professional' | 'balanced' | 'casual' | 'volatile';
+
+export const PERSONALITY_MULTIPLIER: Readonly<Record<YouthPersonality, number>> = Object.freeze({
+  professional: 1.10,
+  balanced: 1.00,
+  volatile: 0.95,
+  casual: 0.90,
+});
+
+/** Each youth-coach level adds 4% to the whole academy (D13: one coach). */
+export const YOUTH_COACH_BONUS_PER_LEVEL = 0.04;
+export const YOUTH_COACH_MAX_LEVEL = 5;
+
+export interface YouthQualityInput {
+  academyRating: number;
+  facilityLevel: number;
+  personality?: YouthPersonality | string | null;
+  coachLevel?: number | null;
+}
+
+export interface YouthQualityBreakdown {
+  academy: number;
+  facility: number;
+  personality: number;
+  coach: number;
+  quality: number;
+}
+
+const round4 = (value: number): number => Math.round(value * 10000) / 10000;
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
+
+export function computeYouthQuality(input: YouthQualityInput): YouthQualityBreakdown {
+  const academy = ACADEMY_RATING_MULTIPLIER[clamp(Math.round(input.academyRating), 1, 5)];
+  const facility = FACILITY_LEVEL_MULTIPLIER[clamp(Math.round(input.facilityLevel), 1, 5)];
+  const personalityKey = (input.personality ?? 'balanced') as YouthPersonality;
+  const personality = PERSONALITY_MULTIPLIER[personalityKey] ?? PERSONALITY_MULTIPLIER.balanced;
+  const coachLevel = clamp(Math.round(input.coachLevel ?? 0), 0, YOUTH_COACH_MAX_LEVEL);
+  const coach = 1 + coachLevel * YOUTH_COACH_BONUS_PER_LEVEL;
+  return {
+    academy,
+    facility,
+    personality,
+    coach,
+    quality: round4(academy * facility * personality * coach),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Weekly TP (4.1)                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Exposure for a youth match: only a full 90 earns the full week (D16). */
+export function exposureFromMinutes(minutes: number): number {
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  return clamp(minutes / 90, 0, 1);
+}
+
+export interface YouthTpInput {
+  age: number;
+  quality: number;
+  exposure: number;
+}
+
+export interface YouthTpCalculation {
+  base: number;
+  ageFactor: number;
+  quality: number;
+  exposure: number;
+  raw: number;
+  cap: number;
+  tp: number;
+  capped: boolean;
+}
+
+/**
+ * TP_week = min(30 x youthAgeFactor x quality x exposure, 0.95 x adultTp).
+ *
+ * The cap is the anti-exploit clause (D9): no academy, however well
+ * funded, may out-train a same-age senior with a full coaching staff.
+ */
+export function computeYouthTp(input: YouthTpInput): YouthTpCalculation {
+  const base = 30;
+  const ageFactor = youthAgeFactor(input.age);
+  const quality = Number.isFinite(input.quality) ? Math.max(0, input.quality) : 0;
+  const exposure = clamp(Number.isFinite(input.exposure) ? input.exposure : 0, 0, 1);
+  const raw = base * ageFactor * quality * exposure;
+  const cap = computeYouthTpCeiling(input.age);
+  const tp = round2(Math.min(raw, cap));
+  return {
+    base,
+    ageFactor,
+    quality: round4(quality),
+    exposure: round4(exposure),
+    raw: round2(raw),
+    cap,
+    tp,
+    capped: raw > cap,
+  };
+}
+
+/**
+ * Apply a week's training points to a single skill, the way the senior
+ * distributor does: pay the level cost in full, and leave a fractional
+ * remainder on the last level when the pool runs out.
+ */
+export interface YouthSkillGain {
+  skill: YouthSkillKey;
+  from: number;
+  to: number;
+  spent: number;
+  maxed: boolean;
+}
+
+export function applyYouthTp(
+  currentSkills: PlayerSkills,
+  potentialSkills: PlayerSkills,
+  skill: YouthSkillKey,
+  tp: number,
+): YouthSkillGain {
+  const from = getSkillLevel(currentSkills, skill);
+  const potential = Math.min(getSkillLevel(potentialSkills, skill), YOUTH_SKILL_MAX);
+  const speed = getSkillTrainingSpeed(skill);
+  let level = from;
+  let pool = Math.max(0, Number.isFinite(tp) ? tp : 0);
+  let spent = 0;
+  for (let guard = 0; guard < 40 && pool > 1e-9; guard += 1) {
+    if (level + 1e-9 >= potential) break;
+    const cost = getSkillUpgradeCost(Math.floor(level)) / speed;
+    if (pool + 1e-9 >= cost) {
+      pool -= cost;
+      spent += cost;
+      level += 1;
+    } else {
+      spent += pool;
+      level += pool / cost;
+      pool = 0;
+    }
+  }
+  const to = round4(Math.min(level, potential));
+  setSkillLevel(currentSkills, skill, to);
+  return { skill, from, to, spent: round4(spent), maxed: to + 1e-9 >= potential };
+}
+
+/* ------------------------------------------------------------------ */
+/* Age, purge, readiness (4.11 / 5)                                    */
+/* ------------------------------------------------------------------ */
+
+export function youthAgeFromCreatedDay(createdDay: number, currentDay: number): number {
+  return Math.floor((currentDay - createdDay) / GAME_SETTINGS.DAYS_PER_YEAR);
+}
+
+/** D19: the week a youth turns 17 he leaves the academy. */
+export function shouldPurgeYouth(age: number): boolean {
+  return Number.isFinite(age) && age >= YOUTH_PURGE_AGE;
+}
+
+export type YouthReadinessBand = 'blocked' | 'caution' | 'ready';
+
+export const YOUTH_READY_THRESHOLD = 0.45;
+export const YOUTH_BLOCKED_THRESHOLD = 0.30;
+
+/** Age maturity table, linearly interpolated between whole years. */
+const AGE_MATURITY: ReadonlyArray<[number, number]> = [
+  [15, 0.20], [16, 0.45], [17, 0.70], [18, 0.85], [19, 1.00],
+];
+
+export function youthAgeMaturity(age: number): number {
+  const value = Number.isFinite(age) ? age : 15;
+  if (value <= AGE_MATURITY[0][0]) return AGE_MATURITY[0][1];
+  for (let i = 1; i < AGE_MATURITY.length; i += 1) {
+    const [upperAge, upperValue] = AGE_MATURITY[i];
+    if (value <= upperAge) {
+      const [lowerAge, lowerValue] = AGE_MATURITY[i - 1];
+      const t = (value - lowerAge) / (upperAge - lowerAge);
+      return round4(lowerValue + (upperValue - lowerValue) * t);
+    }
+  }
+  return AGE_MATURITY[AGE_MATURITY.length - 1][1];
+}
+
+export interface YouthReadinessInput {
+  overall: number;
+  seniorPositionMedian: number;
+  age: number;
+  hasPreContract: boolean;
+}
+
+export interface YouthReadinessResult {
+  score: number;
+  band: YouthReadinessBand;
+  overallRatio: number;
+  ageMaturity: number;
+  contractReadiness: number;
+}
+
+/**
+ * Promotion readiness = 0.5 x OVR vs senior median + 0.3 x age + 0.2 x
+ * contract. Purely advisory (D6): the manager decides, the score explains.
+ */
+export function youthReadiness(input: YouthReadinessInput): YouthReadinessResult {
+  const median = input.seniorPositionMedian > 0 ? input.seniorPositionMedian : input.overall;
+  const overallRatio = round4(clamp(median > 0 ? input.overall / median : 0, 0, 1.2));
+  const ageMaturity = youthAgeMaturity(input.age);
+  const contractReadiness = input.hasPreContract ? 1 : 0.5;
+  const score = round4(
+    clamp(0.5 * Math.min(overallRatio, 1) + 0.3 * ageMaturity + 0.2 * contractReadiness, 0, 1),
+  );
+  const band: YouthReadinessBand =
+    score >= YOUTH_READY_THRESHOLD ? 'ready' : score >= YOUTH_BLOCKED_THRESHOLD ? 'caution' : 'blocked';
+  return { score, band, overallRatio, ageMaturity, contractReadiness };
+}
+
+/**
+ * Fog interval for a skill (blueprint 3.5). known = 0..3 reveal steps:
+ * 0 = unknown (full 1..20 band), 1 = +/-4, 2 = +/-2, 3 = exact.
+ */
+export interface SkillInterval {
+  known: number;
+  min: number;
+  max: number;
+  exact: boolean;
+}
+
+export function skillInterval(known: number, value: number, max = YOUTH_SKILL_MAX): SkillInterval {
+  const step = clamp(Math.round(known), 0, 3);
+  const safeValue = clamp(Math.round(value), 1, max);
+  if (step <= 0) return { known: 0, min: 1, max, exact: false };
+  const halfWidth = step === 1 ? 4 : step === 2 ? 2 : 0;
+  return {
+    known: step,
+    min: clamp(safeValue - halfWidth, 1, max),
+    max: clamp(safeValue + halfWidth, 1, max),
+    exact: step === 3,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Light match model (M1-4)                                            */
+/* ------------------------------------------------------------------ */
+
+export const YOUTH_HOME_LAMBDA = 1.35;
+export const YOUTH_AWAY_LAMBDA = 1.10;
+export const YOUTH_STRENGTH_SLOPE = 0.9;
+export const YOUTH_MIN_LAMBDA = 0.15;
+
+function samplePoisson(lambda: number, random: () => number): number {
+  if (lambda <= 0) return 0;
+  const limit = Math.exp(-lambda);
+  let product = 1;
+  let goals = 0;
+  do {
+    goals += 1;
+    product *= random();
+  } while (product > limit && goals < 15);
+  return goals - 1;
+}
+
+export interface YouthMatchSimInput {
+  homeStrength: number;
+  awayStrength: number;
+  random?: () => number;
+}
+
+export interface YouthMatchSimResult {
+  homeGoals: number;
+  awayGoals: number;
+  homeLambda: number;
+  awayLambda: number;
+}
+
+/**
+ * Deliberately NOT the senior engine: a youth match is a scoring context
+ * for exposure and morale, not a tactical simulation. Two Poisson draws
+ * with a strength-shifted mean land on the same league-wide distribution
+ * (home ~1.35, away ~1.10, ~27% draws) at a fraction of the cost.
+ */
+export function simulateYouthMatch(input: YouthMatchSimInput): YouthMatchSimResult {
+  const random = input.random ?? Math.random;
+  const diff = clamp((input.homeStrength - input.awayStrength) / 100, -0.6, 0.6);
+  const homeLambda = Math.max(YOUTH_MIN_LAMBDA, YOUTH_HOME_LAMBDA + YOUTH_STRENGTH_SLOPE * diff);
+  const awayLambda = Math.max(YOUTH_MIN_LAMBDA, YOUTH_AWAY_LAMBDA - YOUTH_STRENGTH_SLOPE * diff);
+  return {
+    homeGoals: samplePoisson(homeLambda, random),
+    awayGoals: samplePoisson(awayLambda, random),
+    homeLambda: round2(homeLambda),
+    awayLambda: round2(awayLambda),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Pool pairing (M1-3)                                                 */
+/* ------------------------------------------------------------------ */
+
+export interface PoolEntry {
+  teamId: string;
+  rating: number;
+  joinedAt: number;
+}
+
+export interface PoolPairing {
+  pairs: Array<[PoolEntry, PoolEntry]>;
+  leftovers: PoolEntry[];
+}
+
+/** Pair the pool by closest academy rating; the odd team out plays a bot. */
+export function pairPoolTeams(entries: readonly PoolEntry[]): PoolPairing {
+  const sorted = [...entries].sort((a, b) =>
+    a.rating === b.rating ? a.joinedAt - b.joinedAt : a.rating - b.rating,
+  );
+  const pairs: Array<[PoolEntry, PoolEntry]> = [];
+  const leftovers: PoolEntry[] = [];
+  for (let i = 0; i + 1 < sorted.length; i += 2) {
+    pairs.push([sorted[i], sorted[i + 1]]);
+  }
+  if (sorted.length % 2 === 1) leftovers.push(sorted[sorted.length - 1]);
+  return { pairs, leftovers };
+}

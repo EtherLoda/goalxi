@@ -1,6 +1,141 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 
+// ---------- Youth academy DTOs (RFC 0002) ----------
+
+export interface AcademySkill {
+  key: string;
+  awareness: number;
+  min: number;
+  max: number;
+  value: number | null;
+}
+
+export interface AcademyPlayer {
+  id: number;
+  name: string;
+  age: number;
+  position: string | null;
+  isGoalkeeper: boolean;
+  overall: number;
+  /** Null until the ceiling has been scouted (M2 fog); see potentialKnown. */
+  potentialTier: string | null;
+  potentialKnown: boolean;
+  readiness: { score: number; band: "blocked" | "caution" | "ready" };
+  slotIndex: number | null;
+  awareness: number;
+  skills: AcademySkill[];
+  lastTraining: {
+    season: number;
+    week: number;
+    skillKey: string | null;
+    tp: number;
+  } | null;
+}
+
+export interface AcademyTrainingRow {
+  season: number;
+  week: number;
+  skillKey: string | null;
+  tp: number;
+  exposureMinutes: number;
+  breakdown: Record<string, unknown> | null;
+}
+
+export interface AcademyPlayerDetail extends AcademyPlayer {
+  season: number;
+  week: number;
+  history: AcademyTrainingRow[];
+}
+
+export interface AcademyFixtureRequest {
+  id: string;
+  season: number;
+  week: number;
+  kind: "invite" | "pool";
+  status: "open" | "accepted" | "declined" | "matched";
+  fromTeamId: string;
+  toTeamId: string | null;
+}
+
+export interface AcademyOverview {
+  academy: {
+    id: string;
+    rating: number;
+    capacity: number;
+    facilityLevel: number;
+    coach: AcademyCoach | null;
+    /** Youth coaches on the books and not yet assigned (D13: one at most). */
+    availableCoaches: AcademyCoach[];
+    /** Shared observation budget, refilled every week (M2 §6.1). */
+    observationPoints: number;
+    slots: number[];
+    foundedWeek: number;
+  };
+  season: number;
+  week: number;
+  counts: {
+    total: number;
+    ready: number;
+    caution: number;
+    blocked: number;
+    trainedThisWeek: number;
+  };
+  thisWeek: {
+    played: boolean;
+    request: AcademyFixtureRequest | null;
+    incoming: AcademyFixtureRequest[];
+  };
+}
+
+export interface AcademyFixtureResult {
+  id: string;
+  season: number;
+  week: number;
+  kind: "academy" | "sparring" | null;
+  opponent: { id: string; name: string } | null;
+  homeScore: number;
+  awayScore: number;
+}
+
+export interface AcademyFixturesState {
+  season: number;
+  week: number;
+  request: AcademyFixtureRequest | null;
+  incoming: AcademyFixtureRequest[];
+  recent: AcademyFixtureResult[];
+}
+
+export interface AcademyOffer {
+  id: string;
+  playerId: number;
+  name: string;
+  age: number;
+  position: string | null;
+  isGoalkeeper: boolean;
+  potentialTier: string | null;
+  awareness: number;
+  skills: AcademySkill[];
+  expiresAt: string;
+}
+
+export interface AcademyCoach {
+  id: string;
+  name: string;
+  level: number;
+}
+
+export interface AcademyObservationResult extends AcademyPlayerDetail {
+  observationPoints: number;
+}
+
+export interface AcademyOffersState {
+  season: number;
+  week: number;
+  drawsLeft: number;
+  offers: AcademyOffer[];
+}
+
 interface LoginResponse {
   userId: string;
   accessToken: string;
@@ -2570,6 +2705,96 @@ export const api = {
   // players and matches are reached via the senior endpoints with
   // `isYouth=true` / `type='youth_league'` filters. Scouts (the
   // transient candidate report) is independent and stays here.
+  // ---------- Youth academy (RFC 0002) ----------
+  // Every route is scoped to the caller's club server-side, so no team
+  // id is ever passed from the client.
+  academy: {
+    overview: async (): Promise<AcademyOverview> => {
+      return request<AcademyOverview>("/academy");
+    },
+    players: async (): Promise<AcademyPlayer[]> => {
+      return request<AcademyPlayer[]>("/academy/players");
+    },
+    player: async (id: number): Promise<AcademyPlayerDetail> => {
+      return request<AcademyPlayerDetail>("/academy/players/" + id);
+    },
+    setSlots: async (playerIds: number[]): Promise<{ slots: number[] }> => {
+      return request<{ slots: number[] }>("/academy/slots", {
+        method: "PATCH",
+        body: JSON.stringify({ playerIds }),
+      });
+    },
+    fixtures: async (): Promise<AcademyFixturesState> => {
+      return request<AcademyFixturesState>("/academy/fixtures");
+    },
+    requestFixture: async (
+      kind: "pool" | "invite",
+      toTeamId?: string,
+    ): Promise<AcademyFixtureRequest> => {
+      return request<AcademyFixtureRequest>("/academy/fixtures", {
+        method: "POST",
+        body: JSON.stringify({ kind, toTeamId }),
+      });
+    },
+    acceptFixture: async (id: string): Promise<AcademyFixtureRequest> => {
+      return request<AcademyFixtureRequest>("/academy/fixtures/" + id + "/accept", {
+        method: "POST",
+      });
+    },
+    declineFixture: async (id: string): Promise<{ success: boolean }> => {
+      return request<{ success: boolean }>("/academy/fixtures/" + id + "/decline", {
+        method: "POST",
+      });
+    },
+    cancelFixture: async (id: string): Promise<{ success: boolean }> => {
+      return request<{ success: boolean }>("/academy/fixtures/" + id, {
+        method: "DELETE",
+      });
+    },
+    promote: async (id: number): Promise<{ id: number; isYouth: boolean }> => {
+      return request<{ id: number; isYouth: boolean }>("/academy/players/" + id + "/promote", {
+        method: "POST",
+      });
+    },
+    release: async (id: number): Promise<{ id: number; released: boolean }> => {
+      return request<{ id: number; released: boolean }>("/academy/players/" + id + "/release", {
+        method: "POST",
+      });
+    },
+    offers: async (): Promise<AcademyOffersState> => {
+      return request<AcademyOffersState>("/academy/offers");
+    },
+    drawOffer: async (): Promise<AcademyOffersState> => {
+      return request<AcademyOffersState>("/academy/offers/refresh", { method: "POST" });
+    },
+    signOffer: async (id: string): Promise<AcademyOffersState> => {
+      return request<AcademyOffersState>("/academy/offers/" + id + "/sign", { method: "POST" });
+    },
+    declineOffer: async (id: string): Promise<AcademyOffersState> => {
+      return request<AcademyOffersState>("/academy/offers/" + id + "/decline", { method: "POST" });
+    },
+    /** Spend observation points: "physical" (1) reveals one body skill,
+     *  "review" (2) reveals the potential ceiling. */
+    observe: async (
+      id: number,
+      kind: "physical" | "review",
+    ): Promise<AcademyObservationResult> => {
+      return request<AcademyObservationResult>("/academy/players/" + id + "/observe", {
+        method: "POST",
+        body: JSON.stringify({ kind }),
+      });
+    },
+    assignCoach: async (staffId: string): Promise<{ coach: AcademyCoach | null }> => {
+      return request<{ coach: AcademyCoach | null }>("/academy/coach", {
+        method: "POST",
+        body: JSON.stringify({ staffId }),
+      });
+    },
+    detachCoach: async (): Promise<{ coach: AcademyCoach | null }> => {
+      return request<{ coach: AcademyCoach | null }>("/academy/coach", { method: "DELETE" });
+    },
+  },
+
   scouts: {
     listCandidates: async (): Promise<ScoutCandidate[]> => {
       return request<ScoutCandidate[]>("/scouts/candidates");

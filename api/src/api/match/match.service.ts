@@ -94,7 +94,10 @@ export class MatchService {
       // schedule generator (commit `79ee912`). Pin the join
       // here so the list endpoint behaves the same as the
       // single-match fetch.
-      .leftJoinAndSelect('match.stadium', 'stadium');
+      .leftJoinAndSelect('match.stadium', 'stadium')
+      // RFC 0002: youth academy fixtures share this table and reuse
+      // `type = 'friendly'`, so they must be excluded here explicitly.
+      .where('match.isYouth = false');
 
     if (leagueId) {
       let actualLeagueId = leagueId;

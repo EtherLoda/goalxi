@@ -592,7 +592,7 @@ export class LeagueAwardService {
     week: number,
   ): Promise<boolean> {
     const totalMatches = await this.matchRepo.count({
-      where: { season, week, type: MatchType.LEAGUE },
+      where: { season, week, type: MatchType.LEAGUE, isYouth: false },
     });
 
     if (totalMatches === 0) {
@@ -605,6 +605,7 @@ export class LeagueAwardService {
         week,
         type: MatchType.LEAGUE,
         status: MatchStatus.COMPLETED,
+        isYouth: false,
       },
     });
 

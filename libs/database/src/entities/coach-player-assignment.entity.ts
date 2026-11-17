@@ -54,6 +54,12 @@ export function getTrainingCategoryForRole(role: StaffRole): string | null {
         [StaffRole.TACTICAL_ASSISTANT]: null,
         [StaffRole.FINANCE_DIRECTOR]: null,
         [StaffRole.PSYCHOLOGY_EXPERT]: null,
+        // RFC 0002 (D5): the youth coach is never assigned to an individual
+        // player — it is a single academy-wide multiplier held on
+        // `team_academy.coach_staff_id`. Mapping it to null keeps
+        // `getTrainingCategoryForRole` honest instead of inventing a
+        // per-player category the weekly tick would never read.
+        [StaffRole.YOUTH_COACH]: null,
     };
     return map[role] ?? null;
 }

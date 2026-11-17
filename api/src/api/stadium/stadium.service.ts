@@ -204,8 +204,10 @@ export class StadiumService {
     ]);
 
     // 当前赛季已完成的主场比赛(最多取 30 场,够一个完整赛季)
+    // RFC 0002: 青训比赛共享 match 表且复用 type='friendly'，看台统计只算成年队。
     const homeMatches = await this.matchRepository.find({
       where: {
+        isYouth: false,
         homeTeamId: teamId,
         season,
         status: MatchStatus.COMPLETED,
@@ -250,8 +252,16 @@ export class StadiumService {
     // fixture ahead of it reports null rather than inventing a sky.
     const upcoming = await this.matchRepository.find({
       where: [
-        { homeTeamId: stadium.teamId, status: MatchStatus.SCHEDULED },
-        { awayTeamId: stadium.teamId, status: MatchStatus.SCHEDULED },
+        {
+          isYouth: false,
+          homeTeamId: stadium.teamId,
+          status: MatchStatus.SCHEDULED,
+        },
+        {
+          isYouth: false,
+          awayTeamId: stadium.teamId,
+          status: MatchStatus.SCHEDULED,
+        },
       ],
       order: { scheduledAt: 'ASC' },
       take: 3,
@@ -314,7 +324,11 @@ export class StadiumService {
     if (!stadium) return [];
 
     const matches = await this.matchRepository.find({
-      where: { homeTeamId: teamId, status: MatchStatus.COMPLETED },
+      where: {
+        isYouth: false,
+        homeTeamId: teamId,
+        status: MatchStatus.COMPLETED,
+      },
       order: { completedAt: 'DESC' },
       take: limit,
       relations: { league: true },

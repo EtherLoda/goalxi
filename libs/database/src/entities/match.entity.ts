@@ -29,6 +29,17 @@ export enum MatchType {
     PLAYOFF = 'playoff',  // 升降级附加赛
 }
 
+/**
+ * RFC 0002 — which intake path produced a youth fixture. `ACADEMY` is a
+ * booked match between two real academies (counts towards the record);
+ * `SPARRING` is the system-provided陪练 opponent (less exposure, never
+ * counted in a win/loss record).
+ */
+export enum YouthMatchKind {
+    ACADEMY = 'academy',
+    SPARRING = 'sparring',
+}
+
 @Entity('match')
 @Index(['leagueId', 'season', 'week'])
 @Index(['homeTeamId'])
@@ -42,11 +53,19 @@ export enum MatchType {
 // playoff gate, which count by (season, week, type, status) with no
 // league filter. See migration 1788000000020.
 @Index(['season', 'week', 'type', 'status'])
+// Youth tick / academy fixture list (RFC 0002, migration 1789540000000).
+@Index(['isYouth', 'season', 'week'])
 export class MatchEntity extends AbstractEntity {
     @PrimaryGeneratedColumn('uuid')
     id!: string;
 
-    @Column({ name: 'league_id', type: 'uuid' })
+    /**
+     * RFC 0002: nullable. A youth academy fixture has no league — it is the
+     * weekly academy match or a booked friendly between two academies. The FK
+     * to `league` is still in place (migration 1789530000000 only dropped
+     * NOT NULL), so a non-null value is always a real league.
+     */
+    @Column({ name: 'league_id', type: 'uuid', nullable: true })
     leagueId!: string | null;
 
     @ManyToOne(() => LeagueEntity)
@@ -89,6 +108,21 @@ export class MatchEntity extends AbstractEntity {
 
     @Column({ type: 'varchar', length: 30, default: MatchType.LEAGUE })
     type!: MatchType;
+
+    /**
+     * RFC 0002. True for a youth academy fixture. Youth fixtures reuse
+     * `type = 'friendly'`, so **every senior query must filter on
+     * `isYouth = false`** — filtering by `type` alone would leak youth games
+     * into senior friendly lists, competition stats and fixture calendars.
+     * The M0-8 guard spec (api/test/youth-match-scope.guard.spec.ts) fails
+     * when a match query filters on neither `leagueId` nor `isYouth`.
+     */
+    @Column({ name: 'is_youth', type: 'boolean', default: false })
+    isYouth!: boolean;
+
+    /** Only set when `isYouth` is true (DB CHECK enforces the pairing). */
+    @Column({ name: 'youth_kind', type: 'varchar', length: 16, nullable: true })
+    youthKind!: YouthMatchKind | null;
 
     @Column({ name: 'home_score', type: 'int', nullable: true })
     homeScore?: number;

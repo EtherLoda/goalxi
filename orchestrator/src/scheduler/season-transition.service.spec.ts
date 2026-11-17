@@ -300,6 +300,7 @@ describe('SeasonTransitionService', () => {
       // the final week's own matches have not been played either.
       expect(mockMatchRepository.count).toHaveBeenCalledWith({
         where: {
+          isYouth: false,
           season: 1,
           week: PLAYOFF_TRIGGER_WEEK,
           type: MatchType.LEAGUE,

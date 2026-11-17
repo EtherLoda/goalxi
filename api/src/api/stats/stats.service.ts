@@ -154,8 +154,18 @@ export class StatsService {
     // Get all completed matches for this team in the specified season
     const matches = await this.matchRepository.find({
       where: [
-        { homeTeamId: teamId, season, status: MatchStatus.COMPLETED },
-        { awayTeamId: teamId, season, status: MatchStatus.COMPLETED },
+        {
+          isYouth: false,
+          homeTeamId: teamId,
+          season,
+          status: MatchStatus.COMPLETED,
+        },
+        {
+          isYouth: false,
+          awayTeamId: teamId,
+          season,
+          status: MatchStatus.COMPLETED,
+        },
       ],
     });
 

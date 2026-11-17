@@ -21,13 +21,17 @@ import {
   StaffEntity,
   SystemConfigEntity,
   TacticsPresetEntity,
+  TeamAcademyEntity,
   TeamEntity,
   TrainingRosterLockEntity,
   TransactionEntity,
   UserEntity,
   WeatherEntity,
   YouthLeagueEntity,
+  YouthOfferEntity,
   YouthTeamEntity,
+  YouthTrainingLogEntity,
+  YouthFixtureRequestEntity,
 } from '@goalxi/database';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
@@ -76,6 +80,13 @@ export const AppDataSource = new DataSource({
     WeatherEntity,
     SystemConfigEntity,
     TrainingRosterLockEntity,
+    // RFC 0002 (youth academy). Listed explicitly because the boot-time
+    // glob only covers api/src entities; anything that lives in
+    // libs/database must be named here or TypeORM has no metadata for it.
+    TeamAcademyEntity,
+    YouthTrainingLogEntity,
+    YouthOfferEntity,
+    YouthFixtureRequestEntity,
   ],
   // Exclude `*.spec.ts` / `*.spec.js` so Jest tripwire specs that live next
   // to migrations (see 1722000000000-UnifyYouthIntoPlayer.spec.ts) are not

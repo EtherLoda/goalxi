@@ -519,11 +519,22 @@ export class SeasonSchedulerService {
   }
 
   async getTeamMatchesPlayed(teamId: string, season: number): Promise<number> {
+    // RFC 0002: senior appearances only — youth fixtures share the table.
     const homeMatches = await this.matchRepository.count({
-      where: { homeTeamId: teamId, season, status: MatchStatus.COMPLETED },
+      where: {
+        isYouth: false,
+        homeTeamId: teamId,
+        season,
+        status: MatchStatus.COMPLETED,
+      },
     });
     const awayMatches = await this.matchRepository.count({
-      where: { awayTeamId: teamId, season, status: MatchStatus.COMPLETED },
+      where: {
+        isYouth: false,
+        awayTeamId: teamId,
+        season,
+        status: MatchStatus.COMPLETED,
+      },
     });
     return homeMatches + awayMatches;
   }

@@ -144,8 +144,11 @@ export class MatchSchedulerService {
         `(${GAME_SETTINGS.MATCH_TACTICS_DEADLINE_MINUTES} minutes from now)`,
     );
 
+    // RFC 0002: youth academy fixtures are simulated by the weekly youth
+    // tick, not by the senior tactics-lock scheduler.
     const matches = await this.matchRepository.find({
       where: {
+        isYouth: false,
         status: MatchStatus.SCHEDULED,
         tacticsLocked: false,
         scheduledAt: LessThanOrEqual(lockThreshold),
@@ -372,6 +375,7 @@ export class MatchSchedulerService {
     );
     const stuckMatches = await this.matchRepository.find({
       where: {
+        isYouth: false,
         status: MatchStatus.TACTICS_LOCKED,
         scheduledAt: LessThan(stuckThreshold),
         // Simulated already, awaiting `completeMatches`. Not stuck.
@@ -527,6 +531,7 @@ export class MatchSchedulerService {
 
     const matches = await this.matchRepository.find({
       where: {
+        isYouth: false,
         status: MatchStatus.TACTICS_LOCKED,
         scheduledAt: LessThanOrEqual(now),
       },
@@ -591,8 +596,9 @@ export class MatchSchedulerService {
     // (simulation processor leaves status as TACTICS_LOCKED, expecting scheduler to finalize)
     const matches = await this.matchRepository.find({
       where: [
-        { status: MatchStatus.IN_PROGRESS },
+        { isYouth: false, status: MatchStatus.IN_PROGRESS },
         {
+          isYouth: false,
           status: MatchStatus.TACTICS_LOCKED,
           simulationCompletedAt: Not(IsNull()),
         },
@@ -774,8 +780,10 @@ export class MatchSchedulerService {
       now.getTime() - RECONCILE_SETTLED_GRACE_MINUTES * 60 * 1000,
     );
 
+    // RFC 0002: only senior matches go through prize/settlement accounting.
     const unsettled = await this.matchRepository.find({
       where: {
+        isYouth: false,
         status: MatchStatus.COMPLETED,
         settledAt: IsNull(),
         completedAt: LessThan(settledThreshold),

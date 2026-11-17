@@ -15,14 +15,16 @@ export enum StaffRole {
     FINANCE_DIRECTOR = 'finance_director',
     /** Psychology expert. Hireable now; gameplay effect not implemented yet. */
     PSYCHOLOGY_EXPERT = 'psychology_expert',
-    /**
-     * NOTE: the historical `YOUTH_COACH` role was removed when the
-     * youth subsystem was paused. The corresponding enum value is
-     * dropped from the Postgres `staff_role_enum` by migration
-     * 1724000000000. Do not reintroduce the enum member without
-     * also restoring the downstream training + assignment code.
-     */
     TEAM_DOCTOR = 'team_doctor',
+    /**
+     * RFC 0002 (D5) — restored. A club may hold at most one youth coach,
+     * referenced by `team_academy.coach_staff_id`; the coach multiplies the
+     * academy's weekly training points and nothing else. The Postgres enum
+     * value comes back in migration 1789550000000, which must ship together
+     * with this member and the hiring/validation branches in
+     * `api/src/api/staffs/staffs.service.ts` — the three are one unit.
+     */
+    YOUTH_COACH = 'youth_coach',
 }
 
 export enum StaffLevel {

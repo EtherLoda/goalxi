@@ -1,0 +1,403 @@
+# 青训系统开发计划（v0.1）
+
+> 配套文档：[青训系统设计蓝图 v0.5](../youth-academy-blueprint.md) 已定稿 D1-D20。
+> 本文只解决一件事：**按什么顺序、动哪些文件、怎样才算做完**。
+> 状态：草案，等待评审。评审通过前不写代码。
+
+---
+
+## 0. 范围与前置
+
+### 0.1 本 episode 做什么
+
+| 范围 | 内容 |
+|---|---|
+| 招募 | 球探抽卡产出 15-16 岁候选、试训观察点、签约（零工资） |
+| 培养 | 3 个训练名额、1 名青训教练、每周四按位置权重随机抽一项、90 分钟才算满曝光 |
+| 比赛 | 每周 1 场青训赛：预约其他玩家 / 入池匹配 / 陪练队兜底 |
+| 特色 | 迷雾四渠道、准备度、学院评级、承诺、二次分成、招生大年、首秀标签 |
+| 工程 | 新表 + 迁移、API、周四 tick、页面、feature flag |
+
+### 0.2 明确不做
+
+- 世界供给注入、BOT 退役/换人（D17）
+- 青训联赛 / 积分榜 / 升降级 / 青训杯（D8）
+- 试训营独立玩法（**本 episode 砍掉**，观察点直接并入球员档案）
+- 疲劳、早熟晚熟、停滞检测、导师制、合作俱乐部、PvP 挖角、位置可塑性
+- **成年队/青训队训练量提速**：已确认方向，但不在本 episode，见 §12
+
+### 0.3 三个必须先解决的阻断项
+
+| # | 阻断项 | 为什么必须先做 | 产出 |
+|---|---|---|---|
+| **P1** | 写 RFC 0002 并替换 `CLAUDE.md` 的 FROZEN 段 | 仓库规范目前写着“禁止开发青训、禁止修复已知粗糙处”。不先改规范，M0 的第一个提交就和规范冲突，后面的 agent 会把它当违规 | `docs/rfcs/0002-youth-academy-reactivation.md` + CLAUDE.md 段落替换（**替换，不是删除**：保留历史与已知坑） |
+| **P2** | 决策：恢复 `YOUTH_COACH` 还是复用现有教练 | 迁移 `1724000000000` 已把 PG enum 值删掉。恢复要三件套一起做（enum + 训练助手 + 校验/分配），漏一件就写库报错 | 结论写进 RFC 0002；若恢复，M0 加一条 `ALTER TYPE ... ADD VALUE`（与删除迁移对称） |
+| **P3** | 冻结期遗留的守护测试怎么处理 | `orchestrator/src/processors/youth-freeze-notice.spec.ts` 断言“青训是冻的”。功能一开，它会红，而它红得有理——不能直接删掉糊过去 | **已完成（2026-11-17）**：删除旧 spec，新增 `youth-activation.spec.ts`，9 条断言分成三组——契约（CLAUDE.md ACTIVE / RFC D1-D22 / 两份文档在盘）、冻结期仍该保留的不变量（无 youth-structure 生成器、赛程只发成年队、无 `/youth/*` 路由复活、`youth_league` 无写入）、成年路径未被动（球探页、player 的 5 个 youth 列）。flag 关闭时的双断言留给 M0 的 feature-flag 测试 |
+
+> P1-P3 没完成，M0 不开工。它们合计约 0.5 周，且全是文档与测试，不碰业务代码。
+
+---
+
+## 1. 决策快照（实现时按这张表写，不再讨论）
+
+| # | 决定 | 实现常量位置 |
+|---|---|---|
+| D2 | 只有玩家球队有学院 | `team_academy` 只给 `team.userId != null` 的行建记录 |
+| D5 | 恢复 1 名青训教练 | `StaffRole.YOUTH_COACH`（P2 决议） |
+| D6/D7 | 无晋升闸门，直接晋级 | 复用 `PlayerService.promote` 的“翻 `is_youth=false` + `reveal_level=0`” |
+| D8 | 每周 1 场，预约或入池 | §5 比赛链路 |
+| D9 | 成长上限 = 同年龄成年队的 95% | `min(30 × youthAgeFactor × quality × exposure, 0.95 × adultTp)` |
+| D12 | 青年零工资、零解约费（2026-11-17 修订） | `YOUTH_FLAT_WAGE = 0` / `YOUTH_RELEASE_FEE = 0` |
+| D13 | 3 个训练名额，1 名教练 | `YOUTH_SLOT_COUNT = 3` |
+| D14 | 训练项目按本周比赛位置随机 | 权重表 `YOUTH_POSITION_WEIGHTS` |
+| D15 | 曝光 = 分钟/90 | `exposure = min(1, minutes / 90)` |
+| D17 | 不注入、BOT 不换人 | 无代码，只有“不要写” |
+| D18 | 名单 ≥16 | `academy.capacity` 下限 16 |
+| D19 | 只收 15-16 岁，满 17 清理 | 清理任务在周四 tick |
+| D16/D20 | 无位置可塑性、无试训营 | 不建表、不做页面 |
+| N12 | **A：维持 3 个名额** | 接受“13 人待命”，毕业≈入学潜力 |
+
+---
+
+## 2. 数据模型
+
+### 2.1 新表：`team_academy`
+
+```ts
+@Entity('team_academy')
+@Index(['teamId'], { unique: true })
+class TeamAcademyEntity extends AbstractEntity {
+  teamId: string;                 // FK -> team.id, ON DELETE CASCADE
+  rating: number;                 // 学院评级 1-5（★）
+  capacity: number;               // 默认 16，评级放宽到 16/18/20
+  facilityLevel: number;          // 1-5，维护费 0/3k/8k/18k/40k
+  coachStaffId: string | null;    // FK -> staff.id，一名青训教练
+  foundedWeek: number;            // 建院时的赛季周
+  seasonIntakeBonus: number;      // 招生大年标记（5%/赛季）
+}
+```
+
+**不新表的部分**：训练名额、每周抽项结果、TP 结算都写进 `youth_training_log`（2.2），**不挂在 player 上**——player 行已经够宽，且历史需要留档。
+
+### 2.2 新表：`youth_training_log`
+
+```ts
+@Entity('youth_training_log')
+@Index(['playerId', 'season', 'week'])
+class YouthTrainingLogEntity extends AbstractEntity {
+  playerId: string;
+  teamId: string;
+  season: number;
+  week: number;
+  slotIndex: number | null;       // null = 未进名额（0 TP）
+  skillKey: string | null;        // 本周抽中的技能
+  exposureMinutes: number;        // 本周青训赛出场分钟
+  tpGranted: number;              // 实数，用于审计
+  breakdown: object;              // { base, ageFactor, quality, exposure, cap }
+}
+```
+
+为什么不直接改 `current_skills` 就完事：抽中哪项、给了多少 TP、被上限砍了多少，是调试与玩家申诉的唯一依据；没有 breakdown，任何“为什么他没长”的问题都只能猜。
+
+### 2.3 新表：`youth_offer`（招生候选）
+
+```ts
+@Entity('youth_offer')
+class YouthOfferEntity extends AbstractEntity {
+  teamId: string;
+  playerId: string;               // 候选本身已落 player（is_youth = true, teamId = null）
+  ageWeeks: number;               // 15 或 16 岁
+  expiresAt: Date;                // 本周末
+  status: 'open' | 'signed' | 'declined';
+}
+```
+
+复用 `player` 行而不是复制一份候选快照：候选一旦生成就要能被观察点揭示，重复存两份会漂。
+
+### 2.4 改动既有表
+
+| 表 | 改动 | 理由 |
+|---|---|---|
+| `match` | `league_id` 改 nullable；新增 `is_youth boolean default false` | 青训赛没有联赛；`league_id` 现在是 NOT NULL + FK（见 §3 迁移） |
+| `match` | 新增 `youth_kind varchar(16) null`（`academy` / `sparring`） | 区分“玩家对玩家”与“陪练队”，陪练场不计战绩 |
+| `player` | 无结构改动 | `is_youth` / `reveal_level` / `revealed_skills` / `youth_league_id` 已存在 |
+| `staff` | 可能恢复 enum 值 | 取决于 P2 |
+| `team` | 无改动 | 学院信息全在新表 |
+
+> `youth_league_id` 保留但**永远写 null**。设计文档与代码注释都写清楚，避免下一个人以为它该有值。
+
+---
+
+## 3. 迁移清单
+
+编号沿用现有 `17xxxxxxxxxx` 时间戳（当前最新 `1789400000000`），新迁移从 `1789500000000` 起。
+
+| # | 迁移 | 内容 | down 要点 |
+|---|---|---|---|
+| **T1** | `1789500000000-AddTeamAcademy` | 建 `team_academy` + 唯一索引 `team_id`；只回填 `team.user_id IS NOT NULL` 的队 | `DROP TABLE` |
+| **T2** | `1789510000000-AddYouthTrainingLog` | 建 `youth_training_log` + `(player_id, season, week)` 索引 | `DROP TABLE` |
+| **T3** | `1789520000000-AddYouthOffer` | 建 `youth_offer` + `(team_id, status)` 索引 | `DROP TABLE` |
+| **T4** | `1789530000000-MakeMatchLeagueNullable` | `ALTER COLUMN league_id DROP NOT NULL`；**不动 FK**（null 值天然不校验） | 回滚前必须先删 `is_youth=true` 的行，否则 set NOT NULL 会失败——down 里显式删除并记日志 |
+| **T5** | `1789540000000-AddMatchYouthFlags` | `is_youth` / `youth_kind` 两列 + `(is_youth, season, week)` 索引 | `DROP COLUMN` |
+| **T6** | `1789550000000-RestoreYouthCoachRole`（条件） | `ALTER TYPE staff_role_enum ADD VALUE 'YOUTH_COACH'`；PG 里 `ADD VALUE` 不能在事务块内与使用同事务，迁移要单独提交 | 反向无 `DROP VALUE`（PG 不支持），只能留值不建角色——down 里注释说明 |
+
+**T4 是唯一有数据风险的改动**。守护测试：扫描 `match` 的所有查询，凡是不带 `leagueId` 过滤的，必须显式带 `is_youth = false` 或 `type` 过滤，否则青训赛会混进联赛积分/赛程统计。
+
+校验脚本（M0 验收用）：
+
+```sql
+-- 必须为 0：青训赛出现在联赛积分计算里
+SELECT count(*) FROM match m
+JOIN league_standing s ON s.league_id = m.league_id
+WHERE m.is_youth = true;
+```
+
+---
+
+## 4. 常量与纯函数放哪
+
+| 内容 | 位置 | 说明 |
+|---|---|---|
+| `YOUTH_SLOT_COUNT = 3` | `libs/database/src/constants/youth-keys.constants.ts` | 与 `PROMOTION_REVEAL_THRESHOLD` 同文件；后者在 D6 之后不再用于拦截，但常量保留 |
+| `YOUTH_FLAT_WAGE = 0` / `YOUTH_RELEASE_FEE = 0` / `PRE_CONTRACT_WAGE = 1500` | 同上 | 零值也走常量，避免服务里硬编码 0 |
+| `YOUTH_AGE_FACTOR`（14:0.70 … 19:0.75） | `libs/database/src/services/youth-academy.ts`（新） | 纯函数模块，无 Nest 依赖 |
+| `YOUTH_POSITION_WEIGHTS`（7 组，每组和为 1） | 同上 | 权重表是内部数据，**不得**出现在任何玩家可见文案 |
+| `rollTrainingSkill(position, weights, random)` | 同上 | 纯函数，可种子化测试 |
+| `computeYouthTp(...)` | 同上 | 返回 `{ tp, breakdown }`，与 `youth_training_log.breakdown` 同构 |
+| `advancePurge(foundAt, week)` | 同上 | 判断是否满 17 岁该清理 |
+
+现有 `libs/database/src/services/youth-progression.ts` 里的 `applyWeeklyGrowth` / `pickNextRevealSkills` **不复用**：前者是“每项技能都涨”，与本设计的“单项集中”冲突；后者的 50/50 揭示节奏要按 §4.7 的四渠道重写。文件保留（历史 + 未来参考），但新代码不 import 它——M1 加一条 lint 规则或在文件头写清楚，防止有人图省事接回去。
+
+---
+
+## 5. 比赛链路（每周 1 场）
+
+### 5.1 三种对手，一条记录
+
+| 对手来源 | 触发 | `match` 行 | 曝光 |
+|---|---|---|---|
+| 玩家预约 | 一方发起，另一方接受 | `type='friendly'`, `is_youth=true`, `league_id=null`, `youth_kind='academy'` | ×1.0 |
+| 入池匹配 | 周三 12:00 前报名，系统按评级配对 | 同上 | ×1.0 |
+| 陪练队 | 前两者都没有时的兜底 | 同上，`youth_kind='sparring'` | ×0.8，不计战绩 |
+
+双方 `team_id` 用**俱乐部自己的 team 行**（不是新造青年队行）——这是 RFC 0001 “青年是 player 的一种状态”的直接延续，也免掉了 `youth_team` 复活。阵容由各自的 16 人学院名单里选 11 人。
+
+> 陪练队是**系统临时拼的虚拟阵容**，不是 BOT 球队。BOT 全程不参与青训（D2/D17），陪练队只在比赛行里存在，不写任何 BOT 数据。
+
+### 5.2 时间轴（UTC）
+
+```
+周一    学院页开放本周操作（名额 / 阵容 / 预约）
+周三 12:00  入池报名截止，系统配对
+周三 20:00  青训赛开赛（固定，N2）
+周三 21:30  比赛结算 → 回写 youth_training_log.exposureMinutes
+周四 00:00  weekly-settlement 触发 → 训练结 TP → 满 17 岁清理
+```
+
+顺序不能反：**曝光必须先于训练**，否则周四算 TP 时读不到本周分钟。这是最容易写错的一处，M1 要有一条集成测试钉住这个顺序。
+
+### 5.3 引擎：不碰 `MatchEngine`
+
+新增 `engine/src/engine/youth-match.engine.ts`，只输出比分与进球者，不算战术、不算体能、不算伤停：
+
+```
+λ_home = 1.35, λ_away = 1.10, 方差 = 1 + 0.35 × N（N = 双方首发总能力差 / 10）
+进球分配：按首发 11 人的位置权重抽人，射手记 match_event
+```
+
+复用点：`engine/src/engine/convex-regression.spec.ts` 的分布校验方法，拿来验证青训比分不出现 12-0 这类离群值。M1 直接加一组用例，不新写测试框架。
+
+### 5.4 幂等与防刷
+
+- 唯一约束：`(team_id, season, week)` 上“每队每周最多一场青训赛”，用部分索引 `WHERE is_youth`。
+- 预约被放鸽子 → 当周禁预约（唯一惩罚），自动降级为陪练队，不至于整周零曝光。
+- 陪练场占比 >70% 时给 UI 提示，**不加额外惩罚**（不加机制，先观察）。
+
+---
+
+## 6. 周四 tick：训练结算与清理
+
+### 6.1 接进现有周结算
+
+`orchestrator/src/scheduler/weekly-settlement.service.ts` 现在并行 enqueue 4 个 job（`training` / `condition` / `construction` / `fan`）。青训作为**第 5 个**加进去，jobId `youth-academy:${season}:${week}`，与其余四个一样“一队一次、批量 drain”。
+
+不新建 cron：多一个 cron 就多一处时区、锁、幂等的坑，而青训本来就跟训练同一时刻。
+
+### 6.2 结算顺序（一个事务内，按队处理）
+
+```
+for each academy in team_academy (只玩家队):
+  1. 读本周 youth_training_log 的 exposureMinutes（周三 21:30 已写）
+  2. 对 3 个名额：
+       skill = log.skillKey（周三已抽）
+       tp = min(30 × ageFactor × quality × exposure, 0.95 × adultTp)
+       把 tp 折成技能点，调 getSkillUpgradeCost 累加
+  3. 写回 player.current_skills + log.tpGranted + breakdown
+  4. 满 17 岁（15 岁入队 + 2 赛季）→ 未晋升则清理：team_id = null, is_youth 保持 true？
+     见 6.3
+```
+
+### 6.3 满 17 岁清理的三个细节
+
+1. **顺序**：先处理玩家已点晋升的（走 `promote`），再清理剩下的，避免把刚点晋升的人清掉。
+2. **去向**：转自由市场（N13 建议）。具体做法是 `team_id = null`、`is_youth = true` 保留，由系统在下一个转会窗挂牌；不进 BOT（D17）。
+3. **名额释放**：清理必须同时把该球员从 3 个名额里摘掉，否则下周名额会被幽灵占用。
+
+### 6.4 上限怎么算
+
+`0.95 × adultTp` 里的 `adultTp` 要和成年队训练用同一套公式（`training-calculator.ts` 的 `(1 - staminaIntensity) × 0.5 × coachBonus × BASE × ageFactor × exposure`）。M0 先把这段抽成可复用纯函数 `computeAdultTpForAge(age, ...)`，否则青训会自己抄一遍，两边漂移。
+
+> 抄一遍的后果不是“差一点”，而是上限锚点错了以后，18-19 岁会出现成长断崖（青训给得比成年队还高，一晋升就掉下来）。
+
+---
+
+## 7. API 面
+
+新模块 `api/src/api/academy/`，全部 `@UseGuards(JwtAuthGuard)`，身份只从 JWT 取，**不接受 body 传 teamId**（照抄 onboarding 修掉的那个洞的教训）。
+
+| 方法 | 路径 | 说明 | 校验 |
+|---|---|---|---|
+| GET | `/academy` | 学院概览：评级、容量、设施、教练、本周状态 | 有 team |
+| GET | `/academy/offers` | 本周招生候选（含观察点进度） | — |
+| POST | `/academy/offers/refresh` | 抽卡，3 次/周 | 复用 `WEEKLY_DRAW_CAP` |
+| POST | `/academy/offers/:id/sign` | 签约：0 工资，占名额 | 15-16 岁、容量、未过期 |
+| POST | `/academy/offers/:id/decline` | 放弃 | — |
+| GET | `/academy/players` | 名单（含迷雾区间、准备度） | 按队过滤 |
+| PUT | `/academy/slots` | 设置 3 个名额（顺序即 slotIndex） | 恰好 ≤3、必须在册 |
+| GET | `/academy/players/:id` | 球员档案：揭示进度、本周抽项、TP 历史 | 归属校验 |
+| POST | `/academy/players/:id/promote` | 晋升一线队（无闸门） | 15-16 岁、在册 |
+| POST | `/academy/players/:id/release` | 解约（0 费用，D12 修订） | 在册 |
+| GET | `/academy/matches` | 本周与历史青训赛 | — |
+| POST | `/academy/invites` | 预约某队 | 对方有学院 |
+| POST | `/academy/invites/:id/accept` | 接受 | 本周无赛 |
+| POST | `/academy/pool/join` | 入池 | 周三 12:00 前 |
+| PUT | `/academy/matches/:id/lineup` | 提交首发 11 人 | 在册、非伤停 |
+
+约定：所有写接口返回变更后的完整快照（前端不做乐观拼装），错误用现有 `GlobalExceptionFilter` 的结构。
+
+**晋升复用**：`PlayerService.promote` 的方法体还在（路由在 WAVE B1 被删），M1 直接接回来，删掉 5/10 揭示阈值判断（D6），保留 `reveal_level=0` 重置。
+
+---
+
+## 8. 前端
+
+| 路由 | 页面 | 核心内容 |
+|---|---|---|
+| `/[locale]/academy` | 学院首页 | 评级/容量/设施/教练；3 个名额卡；本周比赛状态；下周操作清单 |
+| `/[locale]/academy/players` | 名单 | 16 人列表，迷雾区间、年龄倒计时、准备度；默认按“本周是否在练 + 年龄倒计时”排 |
+| `/[locale]/academy/players/[id]` | 档案 | 四层揭示进度、本周抽中项、TP 曲线、晋升/解约 |
+| `/[locale]/academy/matches` | 比赛 | 本周对手、阵容、上周比分与出场分钟 |
+| `/[locale]/academy/signings` | 招生 | 本周候选卡、观察点按钮、签约确认 |
+
+i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（含 `scouts.refreshCapReached` 等旧键），M1 **整块重写**而不是逐键修补，避免出现“界面上说 3/3，后端其实是 3 次上限”这类文案-实现漂移。
+
+泄漏审计（每次 PR 过一遍）：
+- 列表默认不按 OVR 排序（D12 的工资不再泄漏能力，排序也不能泄漏）；
+- 不显示 PA 数字，只显示区间；
+- 不出现“命中率”“权重”“系数”任何字样；
+- 准备度是百分比 + 一句自然语言理由，不是公式。
+
+---
+
+## 9. 里程碑
+
+### M0 基座（1.5 周）
+
+| 任务 | 文件 | 验收 |
+|---|---|---|
+| M0-1 RFC 0002 | `docs/rfcs/0002-youth-academy-reactivation.md` | ✅ 覆盖 D2/D5/D6/D7/D17/D19 与 P2 结论 |
+| M0-2 替换 FROZEN 段 | `CLAUDE.md` | ✅ 改为 “Youth Academy (ACTIVE — RFC 0002)”，历史坑改称 Historical pitfalls |
+| M0-3 冻结测试改造 | `orchestrator/src/processors/youth-activation.spec.ts` | ✅ 9 断言 3 组（契约 / 冻结期不变量 / 成年路径）；旧 `youth-freeze-notice.spec.ts` 删除 |
+| M0-4 迁移 T1-T6 | `api/src/database/migrations/` | ✅ 真实 PG 上 `up` → `down`×6 → `up` 全通过；T4 down 有保护 |
+| M0-5 `team_academy` 回填 | 同一迁移 | ✅ 开发库实测 3 支玩家队 = 3 行，BOT 0 行 |
+| M0-6 feature flag | `libs/database/src/constants/youth-feature.ts` | ✅ `YOUTH_ENABLED` 默认关；M0 不接任何读写，关=冻结期行为 |
+| M0-7 抽 `computeAdultTpForAge` | `libs/database/src/services/adult-training-tp.ts` | ✅ 不动成年结算，用“漂移锁”测试把 `calculateSpecializedTrainingPoints(age,0,2,1)` 钉到同一年龄池 |
+| M0-8 守护测试 | `api/src/senior-match-scope.guard.spec.ts` | ✅ 扫描 api+orchestrator 全部 match 查询；9 处成年查询补 `isYouth: false` |
+
+**M0 状态（2026-11-17 收尾，已验证）**
+
+- 计划写的是 T1-T5，实际落了 **T1-T6**：恢复 `YOUTH_COACH`（D5）必须单独一条迁移，PG 的 `ALTER TYPE … ADD VALUE` 不能和用到该值的语句同事务。
+- **真库验证暴露了一个 tsc 和单测都抓不到的错误**：`player.id` 是 `integer`（`PlayerEntity` 用 `@PrimaryGeneratedColumn('increment', { type: 'int' })`），初版把 `youth_training_log.player_id` / `youth_offer.player_id` 写成 `uuid`，`CREATE TABLE` 直接报 `foreign key constraint "FK_youth_training_log_player_id" cannot be implemented`。已改为 `integer` 并重跑整套 up/down。**凡是新建表引用 `player`，外键列必须是 `integer` 而不是 `uuid`。**
+- T6 的 `down()` 故意 no-op，所以回滚后 `staff_role_enum` 里的 `youth_coach` 仍会留在库中；重跑 `up` 依赖 `ADD VALUE IF NOT EXISTS` 幂等。
+- 三个新实体必须同时登记进 `api/src/database/data-source.ts` 和 `api/src/database/typeorm-config.service.ts` 的 `entities` 数组 —— 启动期的 glob 只覆盖 `api/src`，`libs/database` 的实体不会被自动发现。
+
+### M1 最小闭环（3 周）
+
+招生 → 签约 → 名额 → 每周一场 → 训练结算 → 晋升 → 首秀标签。
+
+| 任务 | 状态 | 落点 |
+|---|---|---|
+| M1-1 纯函数：`rollTrainingSkill` / `computeYouthTp` / `advancePurge` | ✅ | `libs/database/src/services/youth-academy.ts` + 31 条种子化单测 |
+| M1-2 周四 tick 接进 weekly-settlement | ✅ | `orchestrator/src/youth.module.ts`（队列 `youth-settlement`，weekly-settlement 第 5 个 job） |
+| M1-3 青训赛创建与结算 | ✅ | `orchestrator/src/processors/youth.processor.ts`（一队一周一场，陪练场 `BOT_ACADEMY_STRENGTH = 45` 兜底） |
+| M1-4 轻量比分引擎 | ✅ | `simulateYouthMatch`（λ 1.35 / 1.10，4000 场分布测试） |
+| M1-5 API 端点 | ✅ 15 个 | `api/src/api/academy/academy.{controller,service}.ts`（含 4 个招生端点） |
+| M1-6 前端页面 | ✅ 4 页 | `/academy`、`/academy/signings`、`/academy/players/[id]`、`/academy/fixtures` |
+| M1-7 promote 复活（无闸门） | ✅ | `academy.service.ts` `promote()`：`is_youth=false`、`reveal_level=0`、`currentWage ≥ 2000` |
+
+**M1 验收（可玩性门槛）**：一个 L4 玩家，从零到首秀，全程每周只需 1 个动作，总操作时间 <10 分钟。
+
+### M2 深度（2.5 周）
+
+| 任务 | 状态 | 落点 |
+|---|---|---|
+| M2-1 迷雾模型 | ✅ | `libs/database/src/services/youth-fog.ts`（`applyTrainingFog` / `applyFullMatchFog` / `revealSkill` / `pickFogTarget`）+ 9 条单测 |
+| M2-2 训练与出场揭示 | ✅ | `orchestrator/src/processors/youth.processor.ts`：命中技能 3 次 +1、打满一场计入 mental 每 3 场 +1、写回 `youthFog` / `revealedSkills` / `revealLevel` |
+| M2-3 观察点预算 | ✅ | 迁移 `1789590000000`（`team_academy.obs_week` / `obs_points`）+ `academy.service.observe`（体测 1 点、录像 2 点）；每周刷新、全学院共享 |
+| M2-4 青年教练指派 | ✅ | `POST/DELETE /academy/coach` + `overview.availableCoaches`；`staffs.service.hire` 的「role already filled」天然落实 D13（一队一名） |
+| M2-5 首秀标签 | ✅ | `api/src/api/match/match-completion.service.ts` `markAcademyDebuts`：首次成年出场写 `academy_debut_day`、球迷情绪 +3、日志；幂等靠 `academy_debut_day IS NULL` |
+| M2-6 前端接线 | ✅ | 球员详情页情报采集卡（体测/录像 + 剩余点数）、总览页教练指派/解除、招生卡潜力未知态 |
+
+**验收**：玩家能说出“我为什么把这 3 个放进名额”和“我为什么还不知道他的潜力”。
+
+### M3 meta（2 周）
+
+学院评级、承诺、二次分成、招生大年、周报、名人堂。
+
+**验收**：第二赛季的招生决策与第一赛季不同。
+
+---
+
+## 10. 测试策略
+
+| 层 | 内容 |
+|---|---|
+| 单测 | 纯函数（权重、TP、清理、准备度）；`getSkillUpgradeCost` 边界 |
+| 集成 | 迁移 up/down；周四 tick 顺序；一队一周一场 |
+| 引擎 | 青训比分分布（复用 `convex-regression.spec.ts` 的方法） |
+| 守护 | 联赛/杯赛统计不含 `is_youth`；玩家文案不含权重/系数 |
+| 手工 | 一个赛季 walkthrough：招生 → 名额 → 比赛 → 晋升 → 清理 |
+
+---
+
+## 11. 发布与回滚
+
+- **默认关闭**：`youth.enabled = false`，所有新页面 404、所有新接口 403。
+- **灰度**：`YOUTH_BETA_USER_IDS` 白名单，先放 5-10 个玩家。不做按联赛灰度——学院是“队”的属性，按联赛切会出现同联赛有人有学院有人没有的怪状态。
+- **回滚**：关 flag 即可（数据留表，成年队零影响）。不回滚迁移：T4/T5 是加列与放宽约束，留着无害；真要回滚，先删 `is_youth=true` 再 `SET NOT NULL`。
+
+---
+
+## 12. 明确不在本 episode
+
+| 项 | 原因 | 将来要动哪 |
+|---|---|---|
+| 成年队 + 青训队训练量提速 | 影响全部玩家，需要重标 `BASE_WEEKLY_TRAINING`、`getAgeTrainingFactor`、`getSkillUpgradeCost` 三者，单独 episode | `libs/database/src/constants/training.constants.ts` |
+| 试训营 | 本 episode 砍掉；观察点并入档案 | 若恢复：新增 `academy_trial` 表 + 一个页面 |
+| 世界供给注入 | D17 取消 | 无 |
+| BOT 参与青训 | D2/D17 | 无 |
+
+---
+
+## 13. 工作量汇总
+
+| 阶段 | 内容 | 工期 |
+|---|---|---|
+| P0 | RFC 0002 + 解冻 + 冻结测试改造 | 0.5 周 |
+| M0 | 基座（迁移、flag、纯函数抽取、守护测试） | 1 周 |
+| M1 | 最小闭环 | 3 周 |
+| M2 | 深度 | 2.5 周 |
+| M3 | meta | 2 周 |
+| — | **合计** | **9 周**（含 20% 缓冲约 10.5 周） |
+
+关键路径：**M0-7（抽成年队 TP 纯函数）→ M1-2（tick 顺序）→ M1-4（比分引擎）**。这三处任何一处返工都会吃掉缓冲，其余任务可以并行。
