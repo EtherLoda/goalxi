@@ -56,7 +56,6 @@ import { TeamGenerator } from '../src/bootstrap/generators/team.generator';
 import { ScheduleGenerator } from '../src/bootstrap/generators/schedule.generator';
 import { WeatherGenerator } from '../src/bootstrap/generators/weather.generator';
 import { TacticsPresetGenerator } from '../src/bootstrap/generators/tactics-preset.generator';
-import { ScoutSeedGenerator } from '../src/bootstrap/generators/scout-seed.generator';
 import { AnnouncementGenerator } from '../src/bootstrap/generators/announcement.generator';
 
 function printHelp(): void {
@@ -262,11 +261,6 @@ async function main(): Promise<number> {
       ds.getRepository(TeamEntity),
       ds.getRepository(PlayerEntity),
     );
-    const scoutGen = new ScoutSeedGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
-      ds.getRepository(TeamEntity),
-      ds.getRepository(ScoutCandidateEntity),
-    );
     const announcementGen = new AnnouncementGenerator(
       asLogger<LOGGER_TYPE>(consoleLogger),
       ds.getRepository(AnnouncementEntity),
@@ -280,7 +274,6 @@ async function main(): Promise<number> {
       scheduleGen,
       weatherGen,
       presetGen,
-      scoutGen,
       announcementGen,
     );
 

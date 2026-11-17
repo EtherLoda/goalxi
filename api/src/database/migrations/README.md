@@ -166,6 +166,87 @@ This document provides an overview of all database migrations in the GoalXI proj
 - **Reversible**: `down()` is intentionally a no-op — dropping the label
   would break any `team_academy.coach_staff_id` pointing at a youth coach.
 
+### 18. **AddAcademyMeta** (1789600000000)
+
+RFC 0002 M3. Carries the academy's long-term state and the sell-on clause.
+
+- `team_academy.rating_points` (int, default 300, CHECK 100..500) — the
+  fractional part of the star rating, so two promotions (+0.4) are not lost
+  to rounding. Backfilled as `rating * 100`.
+- `team_academy.season_promotions` / `season_starter_apps` / `season_youth_wins`
+  / `season_breaches` (int, default 0) — counters the season rollover folds
+  into `rating_points` (max ±1 star per season) and then resets.
+- `player.sell_on_team_id` (uuid, FK team ON DELETE SET NULL),
+  `sell_on_pct` (smallint, CHECK 1..100), `sell_on_expires_season` (int) —
+  the 15% / 3-season clause stamped when an academy product is promoted.
+- `youth_promise` — one promise per player (partial unique index on
+  `player_id WHERE status = 'open'`), resolved at season rollover.
+- `academy_hall_of_fame` — one row per promoted academy product;
+  `player_id` is nullable and `player_name` is copied because the player row
+  can be deleted later.
+
+Reversible: `down()` drops both tables, the three player columns and the five
+`team_academy` columns.
+
+### 19. **AddAcademySeasonLatch** (1789610000000)
+
+RFC 0002 M3. `team_academy.last_rolled_season` (int, NOT NULL DEFAULT 0) makes
+the season-rollover cron idempotent: an academy already rolled for the season
+is skipped instead of taking a second rating step. Existing rows default to 0,
+so the first rollover after deploy processes every academy once.
+
+Reversible: `down()` drops the column.
+
+### 20. **ResetAutoCreatedAcademies** (1789620000000)
+
+RFC 0002 founding change. Opening `/academy` used to create an empty
+`team_academy` row through `ensureAcademy`; the manager now presses **Open
+the academy** (`POST /academy/found`) instead. Leftover shells — no youth
+player, no coach, no training log, no hall-of-fame entry — would hide that
+call to action, so they are deleted. Any academy that ever held a player is
+left untouched.
+
+Irreversible by design: the deleted rows carry no data, and `down()` is a
+no-op.
+
+### 21. **SplitYouthPlayers** (1789630000000)
+
+Moves youth players out of `player` into their own `youth_player` table.
+RFC 0001 had folded every youth row into `player` behind `is_youth = true`,
+but the academy only ever needs name, nationality, position, the two skill
+blocks, the fog state and `created_day`. Keeping them in `player` forced
+every academy query to carry stamina / form / wage / contract / career
+columns that must never be displayed for a youth, and left the row one
+forgotten `WHERE is_youth = false` away from leaking into a senior list.
+
+What `up()` does:
+
+1. Creates `youth_player` — `id SERIAL` PK, `academy_id uuid NULL` (FK
+   `team_academy` ON DELETE CASCADE; `NULL` means an unsigned intake
+   candidate), `name varchar(80)`, `nationality varchar(2)`,
+   `position varchar(8)`, `is_goalkeeper bool`, `current_skills jsonb`,
+   `potential_skills jsonb`, `potential_ability int DEFAULT 50` (CHECK
+   0..100), `core_specialty`, `core_specialty_tier`, `youth_fog jsonb`,
+   `potential_revealed bool DEFAULT false`, `created_day int`, timestamps,
+   and `IDX_youth_player_academy`.
+2. Copies every `player` row with `is_youth = true`, **preserving `id`**, and
+   then advances the sequence with
+   `setval(pg_get_serial_sequence('youth_player','id'), GREATEST(max(id),1))`
+   so a promoted youth keeps the same id in `player`.
+3. Repoints the foreign keys of `youth_training_log` and `youth_offer` at
+   `youth_player` (ON DELETE CASCADE).
+4. Gives `youth_promise` a `player_name varchar(80)` snapshot, makes
+   `player_id` nullable and repoints its FK at `youth_player` ON DELETE SET
+   NULL — a promise must survive the promotion that fulfils it.
+5. `DELETE FROM player WHERE is_youth = true`.
+6. Adds the renamable `team_academy.name varchar(80)`.
+
+`down()` is destructive: it re-inserts the youth rows into `player` with
+`is_youth = true`, drops the three new `youth_promise` columns, points the
+two logging tables back at `player`, and drops `youth_player`. Data written
+to `youth_player` after `up()` survives the round trip only because `down()`
+copies it back — do not run it as a casual rollback.
+
 ## Running Migrations
 
 ### Apply Pending Migrations

@@ -43,9 +43,9 @@ export class PlayerService {
 
     const filters: any = {};
     if (reqDto.teamId) filters.teamId = reqDto.teamId;
-    // [RFC 0001] ?isYouth=true filters to youth players. When omitted,
-    // returns all (the old /youth-players endpoint behavior is merged
-    // into this one).
+    // Legacy RFC 0001 filter, kept so old clients do not 400. Youth rows
+    // moved to `youth_player` (1789630000000-SplitYouthPlayers), so
+    // ?isYouth=true now matches nothing — use GET /academy/players.
     if (reqDto.isYouth !== undefined) filters.isYouth = reqDto.isYouth;
 
     if (Object.keys(filters).length > 0) {

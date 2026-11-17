@@ -269,6 +269,53 @@
         "coachHire": "去聘用青年教练",
         "coachAttached": "教练已上任",
         "coachDetached": "已解除教练",
+        "rename": {
+          "title": "重命名青训队",
+          "placeholder": "青训队名称",
+          "save": "保存",
+          "cancel": "取消",
+          "done": "青训队名称已更新"
+        },
+        "found": {
+          "title": "开启青训学院",
+          "desc": "青训学院是俱乐部的长期投资：每周 3 个训练名额、一场青训比赛，以及面向未来的招生。开启后球探会带回 11 名 15-16 岁的初始学员，能力和潜力都很普通。",
+          "cta": "开启青训",
+          "working": "正在开启…",
+          "hint": "零周薪 · 由你决定何时关闭",
+          "done": "青训学院已开启"
+        },
+        "intakeBoom": "招生大年",
+        "intakeBoomHint": "本赛季招生会额外补入几名高潜球员，记得去招生页挑人。",
+        "season": {
+          "title": "本赛季累计",
+          "promotions": "提拔",
+          "starterApps": "首发",
+          "wins": "青训胜场",
+          "breaches": "违约",
+          "hint": "赛季末按这些数据结算学院评级"
+        },
+        "hall": {
+          "title": "名人堂",
+          "empty": "还没有青训出品进入一线队",
+          "season": "S{season} 提拔",
+          "appsGoals": "{apps} 场 · {goals} 球"
+        },
+        "promise": {
+          "title": "赛季承诺",
+          "hint": "向球员承诺出场或晋升。赛季末未兑现会记一次违约，影响学院评级。",
+          "makeApps": "承诺本赛季 {target} 次首发",
+          "makePromotion": "承诺本赛季晋升",
+          "cancel": "撤回承诺",
+          "created": "承诺已建立",
+          "cancelledToast": "承诺已撤回",
+          "progress": "{progress}/{target}",
+          "typeAppearances": "出场承诺",
+          "typePromotion": "晋升承诺",
+          "statusFulfilled": "已兑现",
+          "statusBroken": "未兑现",
+          "statusCancelled": "已撤回",
+          "empty": "暂无承诺"
+        },
         "promoteConfirm": "把 {name} 提拔到一线队？",
         "promoted": "{name} 已提拔",
         "releaseConfirm": "解约 {name}？学员会直接离队，不产生费用。",
@@ -370,36 +417,6 @@
       "position": {
         "GK": "门将",
         "OUT": "外场"
-      }
-    },
-    "scouts": {
-      "title": "球探报告",
-      "empty": "收件箱暂无候选。点击下方按钮立即抽 3 张，或等待每周六 06:00 UTC 自动补充。",
-      "expiresIn": "{hours} 小时后过期",
-      "select": "签下",
-      "skip": "跳过",
-      "selectSuccess": "{name} 已加入一线队",
-      "selectConfirmTitle": "签下 {name}？",
-      "selectConfirmBody": "此候选将加入你的青训，开始揭密流程（揭密进度约需 {weeks} 周）。",
-      "nextReport": "下次自动报告：{time}",
-      "revealedSkillsCount": "已揭示能力（{count}）",
-      "expired": "已过期",
-      "flipDeep": "翻看完整档案",
-      "back": "返回",
-      "deepTitle": "完整档案",
-      "deepSkillsLabel": "能力拆解",
-      "refresh": "抽一张",
-      "refreshNext": "抽下一张",
-      "refreshing": "抽取中…",
-      "refreshSuccess": "已抽到新候选",
-      "refreshError": "抽卡失败",
-      "refreshEmpty": "本轮没抽到候选,稍后再试。",
-      "refreshCapReached": "本周抽卡次数已用完 (3/3)",
-      "abilityTendency": {
-        "physical": "身体素质突出",
-        "technical": "技术能力出色",
-        "mental": "精神素质优异",
-        "balanced": "综合均衡"
       }
     }
   },

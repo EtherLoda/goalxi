@@ -220,22 +220,22 @@ describe('InitService — no system / bot user', () => {
 
 /**
  * Source-level tripwire for the "parallel pass" at
- * the tail of the init pipeline. Steps 5-9
- * (presets / scout seeds / schedule / weather /
- * announcements) all read from the team + league
+ * the tail of the init pipeline. Steps 5-8
+ * (presets / schedule / weather / announcements)
+ * all read from the team + league
  * tables that steps 3-4 just populated, and they
  * each write to a disjoint table — so they run in
  * parallel via `Promise.all` rather than serially.
  *
  * The parallel pass saves ~2s of wall-clock on a
- * `--force` init. Re-serialising the five
+ * `--force` init. Re-serialising the four
  * generators (i.e. dropping the `Promise.all`)
  * would silently bring the regression back; the
  * tripwire pins the source so a future "clean-up"
  * that unwraps the parallel pass to "make it
  * easier to read" fails the test.
  */
-describe('InitService — parallel pass (5-9)', () => {
+describe('InitService — parallel pass (5-8)', () => {
   const fs = require('fs');
   const path = require('path');
   const source = fs.readFileSync(
@@ -247,8 +247,8 @@ describe('InitService — parallel pass (5-9)', () => {
   // test on its own commentary.
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
-  it('runs presets / scout seeds / schedule / weather / announcements in parallel via Promise.all', () => {
-    // The 5 generator calls must all sit inside one
+  it('runs presets / schedule / weather / announcements in parallel via Promise.all', () => {
+    // The 4 generator calls must all sit inside one
     // `Promise.all([...])` block, NOT a serial chain
     // of `await`s. The structural shape is the only
     // thing the tripwire cares about — a future
@@ -258,13 +258,12 @@ describe('InitService — parallel pass (5-9)', () => {
     // forbid is the bare `await x; await y; await z;`
     // serialisation.
     expect(code).toMatch(/Promise\.all\(\s*\[/);
-    // All five generators must appear in the
+    // All four generators must appear in the
     // Promise.all array — pinning the set pins the
     // contract that no generator is silently dropped
     // or re-serialised by mistake.
     for (const name of [
       'tacticsPresetGenerator',
-      'scoutSeedGenerator',
       'scheduleGenerator',
       'weatherGenerator',
       'announcementGenerator',

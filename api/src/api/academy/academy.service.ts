@@ -2,10 +2,12 @@ import { Injectable, BadRequestException, NotFoundException, ForbiddenException 
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
+  AcademyHallOfFameEntity,
   DEFAULT_TIER_DISTRIBUTION,
   GAME_SETTINGS,
   MatchEntity,
   PlayerEntity,
+  YouthPlayerEntity,
   SCOUT_ABILITY_CHANCE,
   SCOUT_ABILITY_POOL,
   SCOUT_GOALKEEPER_CHANCE,
@@ -24,6 +26,17 @@ import {
   YouthTrainingLogEntity,
   YOUTH_SLOT_COUNT,
   YOUTH_PHYSICAL_KEYS,
+  YOUTH_SELL_ON_PCT,
+  YOUTH_PROMOTION_DEFAULT_WAGE,
+  YouthPromiseEntity,
+  YouthPromiseStatus,
+  YouthPromiseType,
+  PROMISE_DEFAULT_APPS,
+  PROMISE_MIN_APPS,
+  intakeBoomSize,
+  promisePercent,
+  ratingFromPoints,
+  sellOnExpirySeason,
   calculatePlayerPWI,
   currentGameDay,
   currentSeasonWeek,
@@ -47,6 +60,17 @@ import { calculatePotentialAbility } from '../../utils/player-generator';
 const OBSERVATION_POINTS_PER_WEEK = 3;
 const OBSERVE_COST = 1;
 const REVIEW_COST = 2;
+
+/**
+ * Founding XI (2026-11-17): one keeper, ten outfield, spread over the
+ * pitch so the first training week has a sensible lineup.
+ */
+const STARTER_SQUAD_LAYOUT = [
+  'GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'ST', 'ST',
+];
+/** Ordinary quality: the scouts find mean-12 ceilings, the founding eleven get 8. */
+const STARTER_SQUAD_GAUSSIAN_MEAN = 8;
+const STARTER_SQUAD_GAUSSIAN_STDDEV = 1.8;
 
 const OUTFIELD_KEYS = [
   'pace', 'strength', 'finishing', 'passing', 'dribbling',
@@ -98,6 +122,8 @@ export class AcademyService {
     private readonly academyRepo: Repository<TeamAcademyEntity>,
     @InjectRepository(PlayerEntity)
     private readonly playerRepo: Repository<PlayerEntity>,
+    @InjectRepository(YouthPlayerEntity)
+    private readonly youthRepo: Repository<YouthPlayerEntity>,
     @InjectRepository(TeamEntity)
     private readonly teamRepo: Repository<TeamEntity>,
     @InjectRepository(YouthTrainingLogEntity)
@@ -108,6 +134,10 @@ export class AcademyService {
     private readonly matchRepo: Repository<MatchEntity>,
     @InjectRepository(YouthOfferEntity)
     private readonly offerRepo: Repository<YouthOfferEntity>,
+    @InjectRepository(YouthPromiseEntity)
+    private readonly promiseRepo: Repository<YouthPromiseEntity>,
+    @InjectRepository(AcademyHallOfFameEntity)
+    private readonly hallRepo: Repository<AcademyHallOfFameEntity>,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
@@ -123,20 +153,56 @@ export class AcademyService {
   }
 
   /**
-   * Teams created after the T1 backfill have no academy row yet, so
-   * the first visit creates one. Rating is derived from the club's
-   * standing (ELO) at creation; it does not drift on its own.
+   * Founding is explicit (2026-11-17): a manager with a new club has no
+   * academy until they open the page and press the button. Founding also
+   * seeds an ordinary eleven so the first week is playable.
    */
-  async ensureAcademy(team: TeamEntity): Promise<TeamAcademyEntity> {
-    const existing = await this.academyRepo.findOneBy({ teamId: team.id });
-    if (existing) return existing;
+  async found(userId: Uuid) {
+    const team = await this.ownedTeam(userId);
+    const existing = await this.findAcademy(team);
+    if (!existing) {
+      const academy = await this.createAcademy(team);
+      await this.seedStarterSquad(team, academy);
+    }
+    return this.overview(userId);
+  }
+
+  private findAcademy(team: TeamEntity): Promise<TeamAcademyEntity | null> {
+    return this.academyRepo.findOneBy({ teamId: team.id });
+  }
+
+  /** Rename the academy. A blank name falls back to the club name. */
+  async rename(userId: Uuid, name: string) {
+    const team = await this.ownedTeam(userId);
+    const academy = await this.requireAcademy(team);
+    const trimmed = (name ?? '').trim().slice(0, 80);
+    academy.name = trimmed.length ? trimmed : null;
+    await this.academyRepo.save(academy);
+    return { name: academy.name ?? team.name + ' Academy' };
+  }
+
+  /**
+   * Every mutating endpoint needs an academy that already exists; throwing
+   * here keeps a half-open academy (no roster, no coach) from being used.
+   */
+  private async requireAcademy(team: TeamEntity): Promise<TeamAcademyEntity> {
+    const academy = await this.findAcademy(team);
+    if (!academy) {
+      throw new BadRequestException('Academy has not been founded yet');
+    }
+    return academy;
+  }
+
+  private async createAcademy(team: TeamEntity): Promise<TeamAcademyEntity> {
     const rating =
       team.eloRating >= 1600 ? 4 : team.eloRating >= 1450 ? 3 : team.eloRating >= 1300 ? 2 : 1;
     const capacity = rating >= 5 ? 20 : rating >= 4 ? 18 : 16;
     const { season, week } = this.seasonWeek();
     const created = this.academyRepo.create({
       teamId: team.id,
+      name: (team.name + ' Academy').slice(0, 80),
       rating,
+      ratingPoints: rating * 100,
       capacity,
       facilityLevel: 1,
       coachStaffId: null,
@@ -147,12 +213,42 @@ export class AcademyService {
     return this.academyRepo.save(created);
   }
 
+  /**
+   * Founding XI: one keeper and ten outfield players, all 15-16 and
+   * deliberately ordinary (mean potential 8, not the 12 a scout finds).
+   * They are academy players, not signings, so they never touch an offer.
+   */
+  private async seedStarterSquad(
+    team: TeamEntity,
+    academy: TeamAcademyEntity,
+  ): Promise<void> {
+    const players = STARTER_SQUAD_LAYOUT.map((position) => {
+      const player = this.buildCandidateOnce(team, {
+        position,
+        gaussianMean: STARTER_SQUAD_GAUSSIAN_MEAN,
+        gaussianStdDev: STARTER_SQUAD_GAUSSIAN_STDDEV,
+      });
+      player.academyId = academy.id;
+      return player;
+    });
+    await this.youthRepo.save(players);
+  }
+
   async overview(userId: Uuid) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
     const { season, week } = this.seasonWeek();
-    const players = await this.playerRepo.find({
-      where: { teamId: team.id, isYouth: true },
+    const academy = await this.findAcademy(team);
+    if (!academy) {
+      return {
+        academy: null,
+        season,
+        week,
+        counts: { total: 0, ready: 0, caution: 0, blocked: 0, trainedThisWeek: 0 },
+        thisWeek: { played: false, request: null, incoming: [] },
+      };
+    }
+    const players = await this.youthRepo.find({
+      where: { academyId: academy.id },
     });
     const logs = await this.logRepo.find({
       where: { season, week, teamId: team.id },
@@ -178,9 +274,18 @@ export class AcademyService {
     return {
       academy: {
         id: academy.id,
+        name: academy.name ?? team.name + ' Academy',
         rating: academy.rating,
+        ratingPoints: academy.ratingPoints,
         capacity: academy.capacity,
         facilityLevel: academy.facilityLevel,
+        intakeBoom: academy.seasonIntakeBonus > 0,
+        season: {
+          promotions: academy.seasonPromotions,
+          starterApps: academy.seasonStarterApps,
+          wins: academy.seasonYouthWins,
+          breaches: academy.seasonBreaches,
+        },
         coach,
         availableCoaches: await this.availableCoaches(team.id),
         observationPoints: this.observationPoints(academy),
@@ -206,9 +311,9 @@ export class AcademyService {
 
   async roster(userId: Uuid): Promise<AcademyPlayerDto[]> {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
-    const players = await this.playerRepo.find({
-      where: { teamId: team.id, isYouth: true },
+    const academy = await this.requireAcademy(team);
+    const players = await this.youthRepo.find({
+      where: { academyId: academy.id },
       order: { id: 'ASC' },
     });
     const { season, week } = this.seasonWeek();
@@ -227,7 +332,7 @@ export class AcademyService {
 
   async playerDetail(userId: Uuid, playerId: number) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const player = await this.requireYouth(team, playerId);
     const { season, week } = this.seasonWeek();
     const history = await this.logRepo.find({
@@ -254,7 +359,7 @@ export class AcademyService {
 
   async setSlots(userId: Uuid, playerIds: number[]) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const unique = [...new Set(playerIds)];
     if (unique.length > YOUTH_SLOT_COUNT) {
       throw new BadRequestException(
@@ -262,8 +367,8 @@ export class AcademyService {
       );
     }
     if (unique.length > 0) {
-      const owned = await this.playerRepo.count({
-        where: { id: In(unique), teamId: team.id, isYouth: true },
+      const owned = await this.youthRepo.count({
+        where: { id: In(unique), academyId: academy.id },
       });
       if (owned !== unique.length) {
         throw new BadRequestException('A slot player must be a youth player of your club');
@@ -276,7 +381,7 @@ export class AcademyService {
 
   async fixtures(userId: Uuid) {
     const team = await this.ownedTeam(userId);
-    await this.ensureAcademy(team);
+    await this.requireAcademy(team);
     const { season, week } = this.seasonWeek();
     const request = await this.requestRepo.findOneBy({
       season,
@@ -320,7 +425,7 @@ export class AcademyService {
     toTeamId?: string,
   ) {
     const team = await this.ownedTeam(userId);
-    await this.ensureAcademy(team);
+    await this.requireAcademy(team);
     const { season, week } = this.seasonWeek();
     const played = await this.matchRepo.exists({
       where: { season, week, isYouth: true, homeTeamId: team.id },
@@ -396,44 +501,233 @@ export class AcademyService {
    */
   async promote(userId: Uuid, playerId: number) {
     const team = await this.ownedTeam(userId);
-    await this.ensureAcademy(team);
-    const player = await this.requireYouth(team, playerId);
-    player.isYouth = false;
-    player.academyProduct = true;
-    player.revealLevel = 0;
-    player.revealedSkills = [];
-    player.potentialRevealed = true;
-    player.currentWage = Math.max(2000, player.currentWage ?? 0);
-    await this.playerRepo.save(player);
-    await this.dropFromSlots(team.id, [player.id]);
-    return { id: player.id, isYouth: false };
+    const academy = await this.requireAcademy(team);
+    const youth = await this.requireYouth(team, playerId);
+    const { season, week } = this.seasonWeek();
+    // The youth row becomes a senior row: same id, new table, senior shape.
+    const senior = this.playerRepo.create({
+      teamId: team.id,
+      name: youth.name,
+      nationality: youth.nationality ?? team.nationality ?? null,
+      createdDay: youth.createdDay,
+      isYouth: false,
+      isGoalkeeper: youth.isGoalkeeper,
+      position: youth.position ?? null,
+      currentSkills: youth.currentSkills,
+      potentialSkills: youth.potentialSkills,
+      potentialAbility: youth.potentialAbility,
+      coreSpecialty: youth.coreSpecialty ?? null,
+      coreSpecialtyTier: (youth.coreSpecialtyTier ?? null) as PlayerEntity['coreSpecialtyTier'],
+      currentWage: YOUTH_PROMOTION_DEFAULT_WAGE,
+      revealLevel: 0,
+      revealedSkills: [],
+      potentialRevealed: true,
+      youthFog: {},
+      academyProduct: true,
+    });
+    // M3 sell-on: the academy keeps a slice of his next fee for three seasons.
+    senior.sellOnTeamId = team.id;
+    senior.sellOnPct = YOUTH_SELL_ON_PCT;
+    senior.sellOnExpiresSeason = sellOnExpirySeason(season);
+    await this.playerRepo.save(senior);
+    await this.resolvePromotionPromise(team, youth, season, week);
+    await this.recordHallOfFame(team, senior, season);
+    await this.youthRepo.delete({ id: youth.id });
+    await this.dropFromSlots(team.id, [youth.id]);
+    academy.seasonPromotions += 1;
+    await this.academyRepo.save(academy);
+    return { id: senior.id, isYouth: false };
   }
 
-  /** D12: releasing a youth is free (no fee, no severance). He becomes
-   * a free agent rather than being deleted, so nothing is destroyed. */
+  /** Induct a graduate into the club's hall of fame (idempotent). */
+  private async recordHallOfFame(
+    team: TeamEntity,
+    player: PlayerEntity,
+    season: number,
+  ) {
+    const existing = await this.hallRepo.findOneBy({
+      teamId: team.id,
+      playerId: player.id,
+    });
+    if (existing) return;
+    await this.hallRepo.save(
+      this.hallRepo.create({
+        teamId: team.id,
+        playerId: player.id,
+        playerName: player.name,
+        position: player.position ?? null,
+        promotedSeason: season,
+        debutDay: player.academyDebutDay ?? null,
+        appearances: player.careerStats?.club?.matches ?? 0,
+        goals: player.careerStats?.club?.goals ?? 0,
+      }),
+    );
+  }
+
+  /** Fulfil an open promotion promise, if the club made one. */
+  private async resolvePromotionPromise(
+    team: TeamEntity,
+    player: YouthPlayerEntity,
+    season: number,
+    week: number,
+  ) {
+    const promise = await this.promiseRepo.findOneBy({
+      teamId: team.id,
+      playerId: player.id,
+      status: YouthPromiseStatus.OPEN,
+      type: YouthPromiseType.PROMOTION,
+    });
+    if (!promise) return;
+    promise.status = YouthPromiseStatus.FULFILLED;
+    promise.progress = 1;
+    promise.resolvedWeek = week;
+    promise.season = season;
+    await this.promiseRepo.save(promise);
+  }
+
+  /** Promises made to academy players, newest first. */
+  async promises(userId: Uuid) {
+    const team = await this.ownedTeam(userId);
+    const rows = await this.promiseRepo.find({
+      where: { teamId: team.id },
+      order: { createdAt: 'DESC' },
+      take: 60,
+    });
+    const players = rows.length
+      ? await this.youthRepo.find({
+          where: { id: In([...new Set(rows.map((r) => r.playerId))]) },
+        })
+      : [];
+    const byId = new Map(players.map((player) => [player.id, player]));
+    return rows.map((row) => this.promiseDto(row, byId.get(row.playerId)));
+  }
+
+  /**
+   * Make one promise to one youth. Only one may be open at a time, which
+   * is enforced by a partial unique index as well as this check.
+   */
+  async createPromise(
+    userId: Uuid,
+    playerId: number,
+    type: string,
+    target?: number,
+  ) {
+    const team = await this.ownedTeam(userId);
+    await this.requireAcademy(team);
+    const player = await this.requireYouth(team, playerId);
+    if (type !== YouthPromiseType.APPEARANCES && type !== YouthPromiseType.PROMOTION) {
+      throw new BadRequestException("type must be 'appearances' or 'promotion'");
+    }
+    const open = await this.promiseRepo.findOneBy({
+      playerId: player.id,
+      status: YouthPromiseStatus.OPEN,
+    });
+    if (open) throw new BadRequestException('A promise is already open for this player');
+    const { season, week } = this.seasonWeek();
+    const requested =
+      type === YouthPromiseType.PROMOTION
+        ? 1
+        : Math.round(Number(target ?? PROMISE_DEFAULT_APPS));
+    const resolvedTarget = Math.max(
+      type === YouthPromiseType.PROMOTION ? 1 : PROMISE_MIN_APPS,
+      Math.min(40, Number.isFinite(requested) ? requested : PROMISE_DEFAULT_APPS),
+    );
+    const saved = await this.promiseRepo.save(
+      this.promiseRepo.create({
+        teamId: team.id,
+        playerId: player.id,
+        season,
+        type: type as YouthPromiseType,
+        target: resolvedTarget,
+        progress: 0,
+        status: YouthPromiseStatus.OPEN,
+        madeWeek: week,
+        playerName: player.name,
+      }),
+    );
+    return this.promiseDto(saved, player);
+  }
+
+  /** Withdraw an open promise. No rating penalty — nothing was broken yet. */
+  async cancelPromise(userId: Uuid, id: string) {
+    const team = await this.ownedTeam(userId);
+    const promise = await this.promiseRepo.findOneBy({ id, teamId: team.id });
+    if (!promise) throw new NotFoundException('Promise not found');
+    if (promise.status !== YouthPromiseStatus.OPEN) {
+      throw new BadRequestException('Promise is already resolved');
+    }
+    const { week } = this.seasonWeek();
+    promise.status = YouthPromiseStatus.CANCELLED;
+    promise.resolvedWeek = week;
+    await this.promiseRepo.save(promise);
+    return { id: promise.id, status: promise.status };
+  }
+
+  /** Graduates inducted by this club, newest crop first. */
+  async hallOfFame(userId: Uuid) {
+    const team = await this.ownedTeam(userId);
+    const rows = await this.hallRepo.find({
+      where: { teamId: team.id },
+      order: { promotedSeason: 'DESC', createdAt: 'DESC' },
+      take: 50,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      playerId: row.playerId,
+      name: row.playerName,
+      position: row.position,
+      promotedSeason: row.promotedSeason,
+      debutDay: row.debutDay,
+      appearances: row.appearances,
+      goals: row.goals,
+    }));
+  }
+
+  private promiseDto(row: YouthPromiseEntity, player?: YouthPlayerEntity | null) {
+    const view = {
+      type: row.type === YouthPromiseType.PROMOTION ? ('promotion' as const) : ('appearances' as const),
+      target: row.target,
+      progress: row.progress,
+      status: row.status as 'open' | 'fulfilled' | 'broken' | 'cancelled',
+    };
+    return {
+      id: row.id,
+      playerId: row.playerId,
+      playerName: player?.name ?? row.playerName,
+      playerPosition: player?.position ?? null,
+      season: row.season,
+      madeWeek: row.madeWeek,
+      resolvedWeek: row.resolvedWeek ?? null,
+      percent: promisePercent(view),
+      ...view,
+    };
+  }
+
+  /**
+   * D12: releasing a youth is free (no fee, no severance). The row lives
+   * in its own table, so he simply leaves the academy.
+   */
   async release(userId: Uuid, playerId: number) {
     const team = await this.ownedTeam(userId);
-    await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const player = await this.requireYouth(team, playerId);
-    player.isYouth = false;
-    player.teamId = null;
-    player.youthLeagueId = null;
-    player.revealLevel = 0;
-    player.revealedSkills = [];
-    player.potentialRevealed = true;
-    await this.playerRepo.save(player);
+    await this.youthRepo.delete({ id: player.id });
     await this.dropFromSlots(team.id, [player.id]);
+    academy.slotPlayerIds = (academy.slotPlayerIds ?? []).filter(
+      (id) => id !== player.id,
+    );
+    await this.academyRepo.save(academy);
     return { id: player.id, released: true };
   }
 
   /**
-   * Intake + extra draws. Candidates are materialised as `player` rows
-   * with `is_youth = true` and `team_id = null`, so the same fog +
-   * reveal rules apply before signing (RFC 0002 §3.3).
+   * Intake + extra draws. Candidates are materialised as `youth_player`
+   * rows with `academy_id = null`, so the same fog + reveal rules apply
+   * before signing (RFC 0002 §3.3).
    */
   async offers(userId: Uuid) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const { season, week } = this.seasonWeek();
     const weekKey = season * 100 + week;
     if (academy.intakeWeek !== weekKey) {
@@ -445,7 +739,7 @@ export class AcademyService {
   /** One extra scouting draw, capped at three per week (D13 budget). */
   async drawOffer(userId: Uuid) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const { season, week } = this.seasonWeek();
     const weekKey = season * 100 + week;
     if (academy.drawWeek !== weekKey) {
@@ -457,43 +751,30 @@ export class AcademyService {
     }
     academy.drawsThisWeek += 1;
     await this.academyRepo.save(academy);
-    const candidate = this.buildCandidate(team);
-    await this.playerRepo.save(candidate);
-    await this.offerRepo.save(
-      this.offerRepo.create({
-        teamId: team.id,
-        playerId: candidate.id,
-        ageWeeks: candidate.age * 11,
-        expiresAt: endOfCurrentWeek(),
-        status: YouthOfferStatus.OPEN,
-      }),
-    );
+    await this.addCandidate(team, this.buildCandidate(team));
     return this.offerSnapshot(team, academy);
   }
 
   /** Sign a candidate: zero wage, one roster slot, no reveal gate. */
   async signOffer(userId: Uuid, offerId: string) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const offer = await this.requireOffer(team, offerId);
     if (offer.expiresAt.getTime() < Date.now()) {
       offer.status = YouthOfferStatus.DECLINED;
       await this.offerRepo.save(offer);
       throw new BadRequestException('Offer expired');
     }
-    const roster = await this.playerRepo.count({
-      where: { teamId: team.id, isYouth: true },
+    const roster = await this.youthRepo.count({
+      where: { academyId: academy.id },
     });
     if (roster >= academy.capacity) {
       throw new BadRequestException('Academy is full');
     }
-    const player = await this.playerRepo.findOneBy({ id: offer.playerId });
+    const player = await this.youthRepo.findOneBy({ id: offer.playerId });
     if (!player) throw new NotFoundException('Candidate not found');
-    player.teamId = team.id;
-    player.isYouth = true;
-    player.youthLeagueId = null;
-    player.currentWage = 0;
-    await this.playerRepo.save(player);
+    player.academyId = academy.id;
+    await this.youthRepo.save(player);
     offer.status = YouthOfferStatus.SIGNED;
     await this.offerRepo.save(offer);
     return this.offerSnapshot(team, academy);
@@ -502,11 +783,11 @@ export class AcademyService {
   /** Decline a candidate — the placeholder player row is discarded. */
   async declineOffer(userId: Uuid, offerId: string) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const offer = await this.requireOffer(team, offerId);
     offer.status = YouthOfferStatus.DECLINED;
     await this.offerRepo.save(offer);
-    await this.playerRepo.delete({ id: offer.playerId });
+    await this.youthRepo.delete({ id: offer.playerId });
     return this.offerSnapshot(team, academy);
   }
 
@@ -537,27 +818,24 @@ export class AcademyService {
     for (const offer of stale) {
       offer.status = YouthOfferStatus.DECLINED;
       await this.offerRepo.save(offer);
-      await this.playerRepo.delete({ id: offer.playerId });
+      await this.youthRepo.delete({ id: offer.playerId });
     }
     const size = Math.min(
       YOUTH_INTAKE_MAX,
       YOUTH_INTAKE_SIZE +
         (academy.rating >= 4 ? 1 : 0) +
-        (academy.rating >= 5 ? 1 : 0) +
-        (academy.seasonIntakeBonus > 0 ? 1 : 0),
+        (academy.rating >= 5 ? 1 : 0),
     );
     for (let index = 0; index < size; index += 1) {
-      const candidate = this.buildCandidate(team);
-      await this.playerRepo.save(candidate);
-      await this.offerRepo.save(
-        this.offerRepo.create({
-          teamId: team.id,
-          playerId: candidate.id,
-          ageWeeks: candidate.age * 11,
-          expiresAt: endOfCurrentWeek(),
-          status: YouthOfferStatus.OPEN,
-        }),
-      );
+      await this.addCandidate(team, this.buildCandidate(team));
+    }
+    // Bumper year (M3): two or three extra candidates with a real ceiling,
+    // so the flag changes what the manager sees rather than just the count.
+    if (academy.seasonIntakeBonus > 0) {
+      const extra = intakeBoomSize();
+      for (let index = 0; index < extra; index += 1) {
+        await this.addCandidate(team, this.buildCandidate(team, 75));
+      }
     }
     academy.intakeWeek = weekKey;
     academy.drawWeek = weekKey;
@@ -565,22 +843,58 @@ export class AcademyService {
     await this.academyRepo.save(academy);
   }
 
-  /** 15-16 year-old candidate, materialised but not yet attached. */
-  private buildCandidate(team: TeamEntity): PlayerEntity {
+  private async addCandidate(team: TeamEntity, candidate: YouthPlayerEntity) {
+    await this.youthRepo.save(candidate);
+    await this.offerRepo.save(
+      this.offerRepo.create({
+        teamId: team.id,
+        playerId: candidate.id,
+        ageWeeks: candidate.age * 11,
+        expiresAt: endOfCurrentWeek(),
+        status: YouthOfferStatus.OPEN,
+      }),
+    );
+  }
+
+  /**
+   * 15-16 year-old candidate, materialised but not yet attached.
+   * `minPotential` re-rolls until the ceiling is high enough (bumper years).
+   */
+  private buildCandidate(team: TeamEntity, minPotential?: number): YouthPlayerEntity {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const candidate = this.buildCandidateOnce(team);
+      if (!minPotential || candidate.potentialAbility >= minPotential) return candidate;
+    }
+    return this.buildCandidateOnce(team);
+  }
+
+  /**
+   * `position` forces the slot (used by the founding XI); `gaussianMean`
+   * lowers the ceiling so the starter squad is not a free golden generation.
+   */
+  private buildCandidateOnce(
+    team: TeamEntity,
+    options: { position?: string; gaussianMean?: number; gaussianStdDev?: number } = {},
+  ): YouthPlayerEntity {
     const nationality = team.nationality ?? 'CN';
+    const forcedPosition = options.position;
     const raw = generateScoutCandidate({
       tierDistribution: DEFAULT_TIER_DISTRIBUTION,
       algorithm: 'gaussian',
-      gaussianMean: 12,
-      gaussianStdDev: 2.5,
+      gaussianMean: options.gaussianMean ?? 12,
+      gaussianStdDev: options.gaussianStdDev ?? 2.5,
       impactCoefficients: SCOUT_IMPACT_COEFFICIENTS,
       currentRatio: [0.35, 0.65],
       abilityPool: SCOUT_ABILITY_POOL,
       abilityChance: SCOUT_ABILITY_CHANCE,
       revealedSkillCount: 1,
-      outfieldPositions: SCOUT_OUTFIELD_POSITIONS as unknown as string[],
+      outfieldPositions: forcedPosition && forcedPosition !== 'GK'
+        ? [forcedPosition]
+        : (SCOUT_OUTFIELD_POSITIONS as unknown as string[]),
       positionSkillImpact: SCOUT_POSITION_SKILL_IMPACT,
-      goalkeeperChance: SCOUT_GOALKEEPER_CHANCE,
+      goalkeeperChance: forcedPosition
+        ? (forcedPosition === 'GK' ? 1 : 0)
+        : SCOUT_GOALKEEPER_CHANCE,
       ageRange: [15, 16],
       pickRandomNationality: () => nationality,
       getRandomNameByNationality,
@@ -593,33 +907,22 @@ export class AcademyService {
       raw.potentialSkills as unknown as Parameters<typeof calculatePotentialAbility>[0],
       raw.isGoalkeeper,
     );
-    return this.playerRepo.create({
-      teamId: null,
+    return this.youthRepo.create({
+      academyId: null,
       name: raw.name,
       nationality,
       isGoalkeeper: raw.isGoalkeeper,
-      isYouth: true,
-      youthLeagueId: null,
-      onTransfer: false,
       currentSkills: raw.currentSkills,
       potentialSkills: raw.potentialSkills,
       position: raw.position ?? null,
       coreSpecialty: raw.coreSpecialty ?? null,
       coreSpecialtyTier: raw.coreSpecialtyTier ?? null,
-      experience: 0,
-      form: 3,
-      stamina: 3,
-      matchMinutes: 0,
-      currentWage: 0,
       potentialAbility,
       createdDay,
-      currentInjuryValue: 0,
-      revealLevel: 1,
-      revealedSkills: raw.revealedSkills.slice(0, 1),
+      // One skill is already known when the dossier lands; the rest of the
+      // fog is narrowed by training and matches.
+      youthFog: normalizeYouthFog({}, raw.revealedSkills.slice(0, 1)),
       potentialRevealed: false,
-      careerStats: {
-        club: { matches: 0, goals: 0, assists: 0, tackles: 0, yellowCards: 0, redCards: 0 },
-      },
     });
   }
 
@@ -634,7 +937,7 @@ export class AcademyService {
       order: { createdAt: 'ASC' },
     });
     const players = rows.length
-      ? await this.playerRepo.find({ where: { id: In(rows.map((row) => row.playerId)) } })
+      ? await this.youthRepo.find({ where: { id: In(rows.map((row) => row.playerId)) } })
       : [];
     const byId = new Map(players.map((player) => [player.id, player]));
     return {
@@ -651,7 +954,7 @@ export class AcademyService {
     };
   }
 
-  private offerDto(row: YouthOfferEntity, player: PlayerEntity) {
+  private offerDto(row: YouthOfferEntity, player: YouthPlayerEntity) {
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     const fog = this.fogOf(player);
     return {
@@ -688,7 +991,7 @@ export class AcademyService {
    */
   async observe(userId: Uuid, playerId: number, kind: string) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const player = await this.requireYouth(team, playerId);
     const cost = kind === 'physical' ? OBSERVE_COST : kind === 'review' ? REVIEW_COST : 0;
     if (cost === 0) {
@@ -706,8 +1009,6 @@ export class AcademyService {
       if (!target) throw new BadRequestException('Every skill is already known');
       const next = revealSkill(this.fogOf(player), target);
       player.youthFog = next.state;
-      player.revealedSkills = keys.filter((key) => fogKnown(next.state, key) >= 3);
-      player.revealLevel = player.revealedSkills.length;
     } else {
       if (player.potentialRevealed) {
         throw new BadRequestException('Potential is already known');
@@ -715,7 +1016,7 @@ export class AcademyService {
       player.potentialRevealed = true;
     }
     academy.obsPoints -= cost;
-    await this.playerRepo.save(player);
+    await this.youthRepo.save(player);
     await this.academyRepo.save(academy);
     const detail = await this.playerDetail(userId, playerId);
     return { ...detail, observationPoints: academy.obsPoints };
@@ -724,7 +1025,7 @@ export class AcademyService {
   /** Attach one youth coach (D13: at most one per club). */
   async assignCoach(userId: Uuid, staffId: string) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     const staff = await this.staffRepo().findOne({ where: { id: staffId } } as any);
     if (!staff) throw new NotFoundException('Staff not found');
     const row = staff as Record<string, any>;
@@ -740,14 +1041,14 @@ export class AcademyService {
 
   async detachCoach(userId: Uuid) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.ensureAcademy(team);
+    const academy = await this.requireAcademy(team);
     academy.coachStaffId = null;
     await this.academyRepo.save(academy);
     return { coach: null };
   }
 
-  private fogOf(player: PlayerEntity) {
-    return normalizeYouthFog(player.youthFog, player.revealedSkills);
+  private fogOf(player: YouthPlayerEntity) {
+    return normalizeYouthFog(player.youthFog);
   }
 
   private weekKey(): number {
@@ -789,10 +1090,14 @@ export class AcademyService {
     await this.academyRepo.save(academy);
   }
 
-  private async requireYouth(team: TeamEntity, playerId: number): Promise<PlayerEntity> {
-    const player = await this.playerRepo.findOneBy({ id: playerId });
+  private async requireYouth(
+    team: TeamEntity,
+    playerId: number,
+  ): Promise<YouthPlayerEntity> {
+    const player = await this.youthRepo.findOneBy({ id: playerId });
     if (!player) throw new NotFoundException('Player not found');
-    if (player.teamId !== team.id || !player.isYouth) {
+    const academy = await this.academyRepo.findOneBy({ teamId: team.id });
+    if (!academy || player.academyId !== academy.id) {
       throw new ForbiddenException('Not a youth player of your club');
     }
     return player;
@@ -821,7 +1126,7 @@ export class AcademyService {
     return medians;
   }
 
-  private readinessOf(player: PlayerEntity, bench: Map<string, number>) {
+  private readinessOf(player: YouthPlayerEntity, bench: Map<string, number>) {
     const overall = this.overallOf(player);
     const median =
       bench.get(player.position ?? 'ANY') ?? bench.get('ANY') ?? 55;
@@ -833,16 +1138,21 @@ export class AcademyService {
     });
   }
 
-  private overallOf(player: PlayerEntity): number {
+  private overallOf(player: YouthPlayerEntity | PlayerEntity): number {
     try {
-      return calculatePlayerPWI(player).pwi;
+      // Youth rows carry no form; 3.0 is the neutral value the PWI expects.
+      const seniorish =
+        'form' in player && typeof player.form === 'number'
+          ? (player as PlayerEntity)
+          : ({ ...player, form: 3 } as unknown as PlayerEntity);
+      return calculatePlayerPWI(seniorish).pwi;
     } catch {
       return 0;
     }
   }
 
   private playerDto(
-    player: PlayerEntity,
+    player: YouthPlayerEntity,
     slotIndex: number,
     lastLog: YouthTrainingLogEntity | undefined,
     bench: Map<string, number>,

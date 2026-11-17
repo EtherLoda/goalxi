@@ -52,10 +52,7 @@ export interface OnboardingAssignmentResult {
  *   1. flips the user to PROCESSING so the frontend can render
  *      the loading screen;
  *   2. calls `OnboardingAssigner.claim`;
- *   3. on success, seeds the team's first senior scout
- *      candidate so the new manager has something to look at
- *      in the inbox;
- *   4. classifies errors so BullMQ retries only the ones that
+ *   3. classifies errors so BullMQ retries only the ones that
  *      are worth retrying.
  *
  * Error classification:

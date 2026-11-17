@@ -17,7 +17,7 @@ type SettlementKind =
   | 'youth';
 
 /**
- * Weekly training, condition, stadium construction, and fan
+ * Weekly training, condition, stadium construction, fan and youth
  * orchestrator cron. Runs every Thursday at
  * 00:00 UTC.
  *
@@ -25,6 +25,10 @@ type SettlementKind =
  * respective processor drains. The five jobs are enqueued in
  * parallel — a Redis blip on one queue should not block the
  * other four from landing.
+ *
+ * Every queue this service injects must also be registered in
+ * `SchedulerModule` (the producer side), even when the consumer
+ * processor lives in its own module (e.g. `YouthModule`).
  *
  * Idempotency contract: every jobId is a business key
  * (`weekly-${kind}-${season}-${week}`), NOT `Date.now()`. BullMQ
@@ -90,7 +94,7 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
       { kind: 'youth', queue: this.youthQueue },
     ];
 
-    // Enqueue all four in parallel. Each getSettlementJobId is
+    // Enqueue all five in parallel. Each getSettlementJobId is
     // the same business key for the same (season, week) so a
     // double-trigger (manual replay, restart) dedupes
     // automatically. Each .add returns the existing-job indicator

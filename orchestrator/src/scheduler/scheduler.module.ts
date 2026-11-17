@@ -9,7 +9,6 @@ import {
   PlayerEntity,
   InjuryEntity,
   TeamEntity,
-  ScoutCandidateEntity,
   StaffEntity,
   LeagueEntity,
   LeagueStandingEntity,
@@ -30,6 +29,8 @@ import {
   CupEntity,
   CupRoundEntity,
   CupBracketSlotEntity,
+  TeamAcademyEntity,
+  YouthPromiseEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { LeagueAwardService } from './league-award.service';
@@ -45,7 +46,6 @@ import { SeasonSchedulerService } from './season-scheduler.service';
 import { PromotionRelegationService } from './promotion-relegation.service';
 import { PlayoffService } from './playoff.service';
 import { TeamGeneratorService } from './team-generator.service';
-import { ScoutSchedulerService } from './scout-scheduler.service';
 import { FinanceSchedulerService } from './finance-scheduler.service';
 import { PlayerWageSchedulerService } from './player-wage-scheduler.service';
 import { SeniorDeclineSchedulerService } from './senior-decline-scheduler.service';
@@ -55,6 +55,7 @@ import { LeagueStandingService } from './league-standing.service';
 import { SeasonTransitionService } from './season-transition.service';
 import { SeasonArchiveService } from '../services/season-archive.service';
 import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
+import { AcademySeasonService } from '../services/academy-season.service';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
@@ -108,6 +109,15 @@ import { NotificationModule } from '../notification/notification.module';
       name: 'fan-settlement',
       defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
+    // Produced by `WeeklySettlementService` (5th weekly job) and consumed by
+    // `YouthProcessor` in `YouthModule`. The producer and the consumer live in
+    // different modules, so the queue has to be registered on BOTH sides —
+    // registering it only in `YouthModule` makes Nest fail to resolve the
+    // `BullQueue_youth-settlement` token here at boot.
+    BullModule.registerQueue({
+      name: 'youth-settlement',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
+    }),
     TypeOrmModule.forFeature([
       MatchEntity,
       MatchTacticsEntity,
@@ -116,7 +126,6 @@ import { NotificationModule } from '../notification/notification.module';
       InjuryEntity,
 
       TeamEntity,
-      ScoutCandidateEntity,
       StaffEntity,
       LeagueEntity,
       LeagueStandingEntity,
@@ -137,6 +146,8 @@ import { NotificationModule } from '../notification/notification.module';
       CupEntity,
       CupRoundEntity,
       CupBracketSlotEntity,
+      TeamAcademyEntity,
+      YouthPromiseEntity,
     ]),
     NotificationModule,
   ],
@@ -154,7 +165,6 @@ import { NotificationModule } from '../notification/notification.module';
     PromotionRelegationService,
     PlayoffService,
     TeamGeneratorService,
-    ScoutSchedulerService,
     FinanceSchedulerService,
     PlayerWageSchedulerService,
     SeniorDeclineSchedulerService,
@@ -164,6 +174,7 @@ import { NotificationModule } from '../notification/notification.module';
     SeasonTransitionService,
     SeasonArchiveService,
     FinanceSeasonSummaryService,
+    AcademySeasonService,
   ],
   exports: [
     LeagueAwardService,
@@ -179,7 +190,6 @@ import { NotificationModule } from '../notification/notification.module';
     PromotionRelegationService,
     PlayoffService,
     TeamGeneratorService,
-    ScoutSchedulerService,
     FinanceSchedulerService,
     PlayerWageSchedulerService,
     SeniorDeclineSchedulerService,
@@ -189,6 +199,7 @@ import { NotificationModule } from '../notification/notification.module';
     SeasonTransitionService,
     SeasonArchiveService,
     FinanceSeasonSummaryService,
+    AcademySeasonService,
   ],
 })
 export class SchedulerModule {}

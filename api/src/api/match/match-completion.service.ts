@@ -10,6 +10,7 @@ import {
   MatchTacticsEntity,
   MatchType,
   PlayerEntity,
+  TeamAcademyEntity,
   StadiumEntity,
   TeamEntity,
   TICKET_PRICE_MULTIPLIER,
@@ -597,6 +598,8 @@ export class MatchCompletionService {
       .map(([id]) => id);
     if (ids.length === 0) return;
 
+    await this.countAcademyStarts(ids, playerMinutes);
+
     const debutants = await this.playerRepository.find({
       where: {
         id: In(ids),
@@ -627,6 +630,37 @@ export class MatchCompletionService {
           ') day ' +
           day,
       );
+    }
+  }
+
+  /**
+   * M3 rating input: every senior appearance by an academy graduate counts
+   * toward the academy's season score. Deliberately separate from the debut
+   * stamp — a 300-appearance graduate keeps feeding the club's rating.
+   */
+  private async countAcademyStarts(
+    ids: number[],
+    playerMinutes: Map<number, { teamId: string; minutes: number }>,
+  ): Promise<void> {
+    const players = await this.playerRepository.find({
+      where: { id: In(ids), academyProduct: true, isYouth: false },
+    });
+    if (players.length === 0) return;
+
+    const counts = new Map<string, number>();
+    for (const player of players) {
+      const teamId = playerMinutes.get(player.id)?.teamId ?? player.teamId;
+      if (!teamId) continue;
+      counts.set(teamId, (counts.get(teamId) ?? 0) + 1);
+    }
+    for (const [teamId, count] of counts) {
+      await this.dataSource
+        .getRepository(TeamAcademyEntity)
+        .createQueryBuilder()
+        .update(TeamAcademyEntity)
+        .set({ seasonStarterApps: () => 'season_starter_apps + ' + count })
+        .where('team_id = :teamId', { teamId })
+        .execute();
     }
   }
 

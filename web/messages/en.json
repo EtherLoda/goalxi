@@ -269,6 +269,53 @@
         "coachHire": "Hire a youth coach",
         "coachAttached": "Coach assigned",
         "coachDetached": "Coach detached",
+        "rename": {
+          "title": "Rename the youth team",
+          "placeholder": "Academy name",
+          "save": "Save",
+          "cancel": "Cancel",
+          "done": "Academy name updated"
+        },
+        "found": {
+          "title": "Open the academy",
+          "desc": "The academy is a long-term investment: three training slots a week, one youth fixture, and an intake aimed at the future. Founding brings in eleven 15-16 year-olds of ordinary ability and potential.",
+          "cta": "Open academy",
+          "working": "Opening…",
+          "hint": "Zero weekly wage · close it whenever you like",
+          "done": "Academy opened"
+        },
+        "intakeBoom": "Bumper intake",
+        "intakeBoomHint": "Extra high-potential candidates this season — check the intake page.",
+        "season": {
+          "title": "This season",
+          "promotions": "Promotions",
+          "starterApps": "Starts",
+          "wins": "Youth wins",
+          "breaches": "Breaches",
+          "hint": "These feed the academy rating at season end"
+        },
+        "hall": {
+          "title": "Hall of fame",
+          "empty": "No academy graduate has reached the first team yet",
+          "season": "Promoted S{season}",
+          "appsGoals": "{apps} apps · {goals} goals"
+        },
+        "promise": {
+          "title": "Season promise",
+          "hint": "Promise appearances or promotion. Breaking it at season end counts against the academy rating.",
+          "makeApps": "Promise {target} starts this season",
+          "makePromotion": "Promise promotion this season",
+          "cancel": "Withdraw promise",
+          "created": "Promise on record",
+          "cancelledToast": "Promise withdrawn",
+          "progress": "{progress}/{target}",
+          "typeAppearances": "Appearances",
+          "typePromotion": "Promotion",
+          "statusFulfilled": "Kept",
+          "statusBroken": "Broken",
+          "statusCancelled": "Withdrawn",
+          "empty": "No promise on record"
+        },
         "promoteConfirm": "Promote {name} to the senior squad?",
         "promoted": "{name} promoted",
         "releaseConfirm": "Release {name}? The player leaves for free.",
@@ -370,36 +417,6 @@
       "position": {
         "GK": "GK",
         "OUT": "Outfield"
-      }
-    },
-    "scouts": {
-      "title": "Scout Reports",
-      "empty": "No candidates in the inbox. Tap below to draw a fresh report, or wait for the Saturday 06:00 UTC auto-batch.",
-      "expiresIn": "Expires in {hours}h",
-      "select": "Sign",
-      "skip": "Skip",
-      "selectSuccess": "{name} signed to your senior squad",
-      "selectConfirmTitle": "Sign {name}?",
-      "selectConfirmBody": "This candidate joins your academy and starts the reveal process (~{weeks} weeks).",
-      "nextReport": "Next auto-report: {time}",
-      "revealedSkillsCount": "Revealed skills ({count})",
-      "expired": "Expired",
-      "flipDeep": "Flip to dossier",
-      "back": "Back",
-      "deepTitle": "Profile dossier",
-      "deepSkillsLabel": "Skill breakdown",
-      "refresh": "Draw",
-      "refreshNext": "Draw next",
-      "refreshing": "Drawing…",
-      "refreshSuccess": "Drew a new candidate",
-      "refreshError": "Failed to draw candidate",
-      "refreshEmpty": "No candidate was generated. Try again.",
-      "refreshCapReached": "Weekly cap reached (3/3)",
-      "abilityTendency": {
-        "physical": "Physical standout",
-        "technical": "Technical standout",
-        "mental": "Mental standout",
-        "balanced": "All-round"
       }
     }
   },

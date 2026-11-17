@@ -35,6 +35,8 @@ export interface YouthTpBreakdown {
     skillFrom?: number;
     skillTo?: number;
     spent?: number;
+    /** Fog confidence steps this week's training earned (M3 report input). */
+    revealed?: string[];
     /** Set instead of the multipliers when the player sat outside a slot. */
     reason?: string;
 }

@@ -30,6 +30,8 @@ import {
   YouthOfferEntity,
   YouthTrainingLogEntity,
   YouthFixtureRequestEntity,
+  YouthPromiseEntity,
+  AcademyHallOfFameEntity,
 } from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -113,6 +115,8 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
         YouthTrainingLogEntity,
         YouthOfferEntity,
         YouthFixtureRequestEntity,
+        YouthPromiseEntity,
+        AcademyHallOfFameEntity,
       ],
       // Exclude `*.spec.ts` / `*.spec.js` so Jest tripwire specs that
       // live next to migrations (see 1722000000000-UnifyYouthIntoPlayer

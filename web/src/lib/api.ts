@@ -61,6 +61,7 @@ export interface AcademyFixtureRequest {
 export interface AcademyOverview {
   academy: {
     id: string;
+    name: string;
     rating: number;
     capacity: number;
     facilityLevel: number;
@@ -69,9 +70,20 @@ export interface AcademyOverview {
     availableCoaches: AcademyCoach[];
     /** Shared observation budget, refilled every week (M2 §6.1). */
     observationPoints: number;
+    /** Hundredths of a star (100..500); the fraction `rating` rounds away. */
+    ratingPoints: number;
+    /** Bumper intake year: +2-3 elite candidates in this season's intake. */
+    intakeBoom: boolean;
+    /** Season counters folded into the rating at the next rollover (M3). */
+    season: {
+      promotions: number;
+      starterApps: number;
+      wins: number;
+      breaches: number;
+    };
     slots: number[];
     foundedWeek: number;
-  };
+  } | null;
   season: number;
   week: number;
   counts: {
@@ -127,6 +139,33 @@ export interface AcademyCoach {
 
 export interface AcademyObservationResult extends AcademyPlayerDetail {
   observationPoints: number;
+}
+
+export interface AcademyPromise {
+  id: string;
+  playerId: number;
+  playerName: string;
+  playerPosition: string | null;
+  season: number;
+  madeWeek: number;
+  resolvedWeek: number | null;
+  type: "appearances" | "promotion";
+  target: number;
+  progress: number;
+  status: "open" | "fulfilled" | "broken" | "cancelled";
+  /** 0-100 progress toward the target, computed server-side. */
+  percent: number;
+}
+
+export interface AcademyHallOfFameEntry {
+  id: string;
+  playerId: number | null;
+  name: string;
+  position: string | null;
+  promotedSeason: number;
+  debutDay: number | null;
+  appearances: number;
+  goals: number;
 }
 
 export interface AcademyOffersState {
@@ -2712,6 +2751,10 @@ export const api = {
     overview: async (): Promise<AcademyOverview> => {
       return request<AcademyOverview>("/academy");
     },
+    /** Found the academy (one-off): creates it and seeds an ordinary eleven. */
+    found: async (): Promise<AcademyOverview> => {
+      return request<AcademyOverview>("/academy/found", { method: "POST" });
+    },
     players: async (): Promise<AcademyPlayer[]> => {
       return request<AcademyPlayer[]>("/academy/players");
     },
@@ -2793,28 +2836,30 @@ export const api = {
     detachCoach: async (): Promise<{ coach: AcademyCoach | null }> => {
       return request<{ coach: AcademyCoach | null }>("/academy/coach", { method: "DELETE" });
     },
-  },
-
-  scouts: {
-    listCandidates: async (): Promise<ScoutCandidate[]> => {
-      return request<ScoutCandidate[]>("/scouts/candidates");
+    promises: async (): Promise<AcademyPromise[]> => {
+      return request<AcademyPromise[]>("/academy/promises");
     },
-    /**
-     * Manually generate a fresh batch of 3 scout candidates for the
-     * current team. Server returns the newly-created candidates only
-     * (not a replacement) — caller should merge into the existing
-     * list. Used by the empty-state "立即抽卡" CTA.
-     */
-    refreshCandidates: async (): Promise<ScoutCandidate[]> => {
-      return request<ScoutCandidate[]>("/scouts/refresh", { method: "POST" });
-    },
-    selectCandidate: async (id: string): Promise<YouthPlayer> => {
-      return request<YouthPlayer>(`/scouts/${id}/select`, { method: "POST" });
-    },
-    skipCandidate: async (id: string): Promise<{ success: boolean }> => {
-      return request<{ success: boolean }>(`/scouts/${id}/skip`, {
+    createPromise: async (
+      playerId: number,
+      type: "appearances" | "promotion",
+      target?: number,
+    ): Promise<AcademyPromise> => {
+      return request<AcademyPromise>("/academy/players/" + playerId + "/promise", {
         method: "POST",
+        body: JSON.stringify({ type, target }),
       });
+    },
+    cancelPromise: async (id: string): Promise<AcademyPromise> => {
+      return request<AcademyPromise>("/academy/promises/" + id, { method: "DELETE" });
+    },
+    rename: async (name: string): Promise<{ name: string }> => {
+      return request<{ name: string }>("/academy/name", {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      });
+    },
+    hallOfFame: async (): Promise<AcademyHallOfFameEntry[]> => {
+      return request<AcademyHallOfFameEntry[]>("/academy/hall-of-fame");
     },
   },
 
@@ -3084,17 +3129,6 @@ interface AnnouncementListResponse {
 
 // ---------- Youth / Scout domain types ----------
 
-/**
- * Per-skill current value revealed by scouting (others stay hidden behind
- * a `?` UI marker). For an unrevealed key the entry is absent from the
- * `revealedSkills` array; for revealed ones both `current` and `potential`
- * are exposed.
- */
-interface YouthRevealedSkill {
-  key: string;
-  current: number;
-  potential: number;
-}
 
 export interface YouthPlayer {
   id: string;
@@ -3116,60 +3150,7 @@ export interface YouthPlayer {
   potentialSkills?: Record<string, string>;
 }
 
-export interface ScoutCandidate {
-  id: string;
-  name: string;
-  age: number;
-  /**
-   * Day-of-year (0..111) within the candidate's current age. Together
-   * with `age` this drives the "17y 12d" style display used on the
-   * senior player page — same shape, same format.
-   */
-  ageDays: number;
-  nationality: string;
-  isGoalkeeper: boolean;
-  potentialTier?: string;
-  potentialRevealed: boolean;
-  revealedSkills: YouthRevealedSkill[];
-  /**
-   * Full current / potential skill vectors in the same nested
-   * PlayerSkills shape used by the senior player page. Surfaced so
-   * the scout card can render every skill as a labelled bar
-   * (mirrors the player-page skill matrix) instead of just the few
-   * `revealedSkills` rows.
-   */
-  currentSkills: unknown;
-  potentialSkills: unknown;
-  /**
-   * v2 core specialty (preferred over `abilities` for new code).
-   * 50% of candidates have `coreSpecialty === null` (the no-spec
-   * branch of the 5/15/30/50 distribution) — the ScoutCard renders
-   * a neutral "—" chip in that case.
-   */
-  coreSpecialty?: string | null;
-  coreSpecialtyTier?: "GOLD" | "SILVER" | "BRONZE";
-  /**
-   * Legacy v1 single-ability list. Kept for the migration window;
-   * mirrors `coreSpecialty` when present. New code should read
-   * `coreSpecialty` + `coreSpecialtyTier` instead.
-   */
-  abilities?: string[];
-  /**
-   * Manual draws remaining in the current game-week for the team.
-   * The cap is `WEEKLY_DRAW_CAP` (3); the counter resets on the
-   * first draw after a week boundary. Surfaced on every response
-   * so the UI can disable the DRAW button without a separate
-   * status call.
-   */
-  weeklyDrawsRemaining: number;
-  /** Maximum manual draws per team per game-week. */
-  weeklyCap: number;
-  /**
-   * Server-side expiry timestamp (7 days after generation). The web
-   * UI no longer surfaces this — the inbox auto-prunes on refresh.
-   */
-  expiresAt: string;
-}
+
 
 interface YouthMatchTeamSummary {
   id: string;

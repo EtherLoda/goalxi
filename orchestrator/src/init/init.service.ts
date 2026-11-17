@@ -12,7 +12,6 @@ import { TeamGenerator } from '../bootstrap/generators/team.generator';
 import { ScheduleGenerator } from '../bootstrap/generators/schedule.generator';
 import { WeatherGenerator } from '../bootstrap/generators/weather.generator';
 import { TacticsPresetGenerator } from '../bootstrap/generators/tactics-preset.generator';
-import { ScoutSeedGenerator } from '../bootstrap/generators/scout-seed.generator';
 import { AnnouncementGenerator } from '../bootstrap/generators/announcement.generator';
 import { InitOptions } from './init.types';
 
@@ -41,19 +40,17 @@ import { InitOptions } from './init.types';
  *                        teams have no owning user —
  *                        `team.userId` lands as null
  *                        for every row.
- *   5-9. parallel pass — presets / scout seeds /
- *                        schedule / weather /
- *                        announcements. Each reads
- *                        from the team + league tables
- *                        that steps 3-4 just populated
- *                        and writes to a disjoint table,
- *                        so they run in parallel via
- *                        `Promise.all`. Wall-clock
- *                        for the parallel pass is
- *                        `max(t_presets, t_scout,
- *                        t_schedule, t_weather,
- *                        t_announcement)` instead of
- *                        the sum.
+ *   5-8. parallel pass — presets / schedule /
+ *                        weather / announcements.
+ *                        Each reads from the team +
+ *                        league tables that steps 3-4
+ *                        just populated and writes to a
+ *                        disjoint table, so they run in
+ *                        parallel via `Promise.all`.
+ *                        Wall-clock for the pass is
+ *                        `max(t_presets, t_schedule,
+ *                        t_weather, t_announcement)`
+ *                        instead of the sum.
  *
  * Each step is idempotent on its own — re-running init
  * without `--force` is a no-op for every step that's
@@ -73,7 +70,6 @@ export class InitService {
     private readonly scheduleGenerator: ScheduleGenerator,
     private readonly weatherGenerator: WeatherGenerator,
     private readonly tacticsPresetGenerator: TacticsPresetGenerator,
-    private readonly scoutSeedGenerator: ScoutSeedGenerator,
     private readonly announcementGenerator: AnnouncementGenerator,
   ) {}
 
@@ -122,18 +118,16 @@ export class InitService {
     });
     this.logger.info('[Init] teams ensured');
 
-    // 5-9. presets / scout seeds / schedule / weather
-    //     / announcements all read from the team +
-    //     league tables that steps 3-4 just populated,
-    //     and they each write to a disjoint table
-    //     (`tactics_preset`, `scout_candidate`,
-    //     `match`, `weather`, `announcement`). Run
-    //     them in parallel via Promise.all instead
-    //     of serially — for the full 1360-team
-    //     pyramid, presets + scout seeds + schedule
-    //     each take a few hundred ms on their own; the
-    //     serial stack added up to ~2s of wall-clock
-    //     on a `--force` init. Parallel: max(time).
+    // 5-8. presets / schedule / weather / announcements
+    //     all read from the team + league tables that
+    //     steps 3-4 just populated, and they each write
+    //     to a disjoint table (`tactics_preset`, `match`,
+    //     `weather`, `announcement`). Run them in
+    //     parallel via Promise.all instead of serially —
+    //     for the full 1360-team pyramid each takes a few
+    //     hundred ms on its own; the serial stack added up
+    //     to ~2s of wall-clock on a `--force` init.
+    //     Parallel: max(time).
     //
     //     Each generator's idempotency contract
     //     (every step is a no-op if its data is
@@ -141,13 +135,11 @@ export class InitService {
     //     safe across re-runs.
     const [
       presetsResult,
-      scoutResult,
       scheduleResult,
       weatherResult,
       announcementResult,
     ] = await Promise.all([
       this.tacticsPresetGenerator.generate().then(() => 'tactics presets'),
-      this.scoutSeedGenerator.generate().then(() => 'scout seeds'),
       this.scheduleGenerator
         .generateSeason1Schedule(options.initDate)
         .then(() => 'schedule'),
@@ -161,7 +153,6 @@ export class InitService {
     this.logger.info(
       `[Init] parallel pass ensured (${[
         presetsResult,
-        scoutResult,
         scheduleResult,
         weatherResult,
         announcementResult,

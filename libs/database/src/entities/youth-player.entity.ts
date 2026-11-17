@@ -1,0 +1,85 @@
+import { AbstractEntity } from './abstract.entity';
+import type { YouthFogState } from '../services/youth-fog';
+import { TeamAcademyEntity } from './team-academy.entity';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { GAME_SETTINGS } from '../constants/game.constants';
+import { currentGameDay } from '../utils/game-clock';
+import type { PlayerSkills } from './player.entity';
+
+/**
+ * RFC 0002 addendum — a youth player lives in its own table.
+ *
+ * Deliberately absent: form, stamina, wage, contract, career stats, match
+ * minutes, PWI inputs, nationality history, senior transfer fields. A youth
+ * row is a prospect inside one academy, not a cheap senior player; the
+ * promotion endpoint copies the columns that survive into a `player` row.
+ *
+ * `academy_id` is nullable only for intake candidates: the scout brings a
+ * player in, the offer points at this row, and signing attaches it to the
+ * academy. Declining deletes the row (offer cascades).
+ */
+@Entity('youth_player')
+@Index(['academyId'])
+export class YouthPlayerEntity extends AbstractEntity {
+  constructor(data?: Partial<YouthPlayerEntity>) {
+    super();
+    Object.assign(this, data);
+  }
+
+  @PrimaryGeneratedColumn('increment', {
+    type: 'int',
+    primaryKeyConstraintName: 'PK_youth_player_id',
+  })
+  id!: number;
+
+  @Column({ name: 'academy_id', type: 'uuid', nullable: true })
+  academyId!: string | null;
+
+  @ManyToOne(() => TeamAcademyEntity, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'academy_id' })
+  academy?: TeamAcademyEntity | null;
+
+  @Column({ type: 'varchar', length: 80 })
+  name!: string;
+
+  @Column({ type: 'varchar', length: 2, nullable: true })
+  nationality?: string | null;
+
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  position?: string | null;
+
+  @Column({ name: 'is_goalkeeper', type: 'boolean', default: false })
+  isGoalkeeper!: boolean;
+
+  @Column({ name: 'current_skills', type: 'jsonb' })
+  currentSkills!: PlayerSkills;
+
+  @Column({ name: 'potential_skills', type: 'jsonb' })
+  potentialSkills!: PlayerSkills;
+
+  @Column({ name: 'potential_ability', type: 'int', default: 50 })
+  potentialAbility!: number;
+
+  @Column({ name: 'core_specialty', type: 'varchar', length: 32, nullable: true })
+  coreSpecialty?: string | null;
+
+  @Column({ name: 'core_specialty_tier', type: 'varchar', length: 8, nullable: true })
+  coreSpecialtyTier?: string | null;
+
+  @Column({ name: 'youth_fog', type: 'jsonb', default: () => "'{}'::jsonb" })
+  youthFog!: YouthFogState;
+
+  @Column({ name: 'potential_revealed', type: 'boolean', default: false })
+  potentialRevealed!: boolean;
+
+  @Column({ name: 'created_day', type: 'int', default: 0 })
+  createdDay!: number;
+
+  get daysAlive(): number {
+    return currentGameDay() - this.createdDay;
+  }
+
+  get age(): number {
+    return Math.floor(this.daysAlive / GAME_SETTINGS.DAYS_PER_YEAR);
+  }
+}

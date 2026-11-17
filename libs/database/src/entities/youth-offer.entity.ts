@@ -13,9 +13,9 @@ export enum YouthOfferStatus {
 }
 
 /**
- * RFC 0002 — an intake candidate already materialised as a `player` row
- * with `is_youth = true` and `team_id = null`. The offer row only carries
- * the commercial/timebox state; skills live on the player so the same fog
+ * RFC 0002 — an intake candidate already materialised as a `youth_player`
+ * row with `academy_id = NULL`. The offer row only carries the
+ * commercial/timebox state; skills live on the candidate so the same fog
  * rules and reveal channels apply before signing.
  *
  * One open offer per candidate. Expiry is the end of the game week in

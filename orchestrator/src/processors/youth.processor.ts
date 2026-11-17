@@ -8,11 +8,14 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
-  PlayerEntity,
   TeamAcademyEntity,
   TeamEntity,
   YouthFixtureRequestEntity,
   YouthMatchKind,
+  YouthPromiseEntity,
+  YouthPromiseStatus,
+  YouthPromiseType,
+  YouthPlayerEntity,
   YouthTrainingLogEntity,
   calculatePlayerPWI,
   computeYouthQuality,
@@ -41,7 +44,7 @@ const FULL_MATCH_MINUTES = 90;
 interface Side {
   teamId: string;
   starters: number[];
-  squad: PlayerEntity[];
+  squad: YouthPlayerEntity[];
   strength: number;
 }
 
@@ -52,9 +55,10 @@ interface PlannedFixture {
   requestIds: string[];
 }
 
-function skillStrength(player: PlayerEntity): number {
+function skillStrength(player: YouthPlayerEntity): number {
   try {
-    return calculatePlayerPWI(player).weightedSum;
+    // Youth rows have no form column; 3.0 is the neutral PWI input.
+    return calculatePlayerPWI({ ...player, form: 3 } as any).weightedSum;
   } catch {
     return 30;
   }
@@ -66,7 +70,7 @@ function skillStrength(player: PlayerEntity): number {
  * position-weighted skill sum. Deterministic for a given squad, so a
  * retried tick produces the same lineup.
  */
-function pickLineup(squad: PlayerEntity[], slotIds: number[]): number[] {
+function pickLineup(squad: YouthPlayerEntity[], slotIds: number[]): number[] {
   const byId = new Map(squad.map((player) => [player.id, player]));
   const starters: number[] = [];
   for (const id of slotIds) {
@@ -82,7 +86,7 @@ function pickLineup(squad: PlayerEntity[], slotIds: number[]): number[] {
   return starters;
 }
 
-function sideStrength(squad: PlayerEntity[], starters: number[]): number {
+function sideStrength(squad: YouthPlayerEntity[], starters: number[]): number {
   const picked = squad.filter((player) => starters.includes(player.id));
   if (picked.length === 0) return 0;
   const total = picked.reduce((sum, player) => sum + skillStrength(player), 0);
@@ -146,15 +150,18 @@ export class YouthSettlementProcessor extends WorkerHost {
       return { academies: academies.length, fixtures: 0, trained: 0, purged: 0 };
     }
 
-    const players = await manager.getRepository(PlayerEntity).find({
-      where: { teamId: In(teamIds), isYouth: true },
+    const academyIds = academies.map((academy) => academy.id);
+    const players = await manager.getRepository(YouthPlayerEntity).find({
+      where: { academyId: In(academyIds) },
     });
-    const squadByTeam = new Map<string, PlayerEntity[]>();
+    const squadByTeam = new Map<string, YouthPlayerEntity[]>();
     for (const player of players) {
-      if (!player.teamId) continue;
-      const squad = squadByTeam.get(player.teamId) ?? [];
+      if (!player.academyId) continue;
+      const owner = academies.find((row) => row.id === player.academyId);
+      if (!owner) continue;
+      const squad = squadByTeam.get(owner.teamId) ?? [];
       squad.push(player);
-      squadByTeam.set(player.teamId, squad);
+      squadByTeam.set(owner.teamId, squad);
     }
 
     const botTeams = await manager.getRepository(TeamEntity).find({
@@ -187,6 +194,7 @@ export class YouthSettlementProcessor extends WorkerHost {
     );
 
     let trained = 0;
+    const winners = new Set<TeamAcademyEntity>();
     for (const fixture of fixtures) {
       const simulated = simulateYouthMatch({
         homeStrength: fixture.home.strength,
@@ -210,6 +218,21 @@ export class YouthSettlementProcessor extends WorkerHost {
       });
       await manager.getRepository(MatchEntity).save(match);
 
+      // M3 rating input: a youth win counts for the academy that won it.
+      const winningTeamId =
+        simulated.homeGoals > simulated.awayGoals
+          ? fixture.home.teamId
+          : simulated.awayGoals > simulated.homeGoals
+            ? fixture.away.teamId
+            : null;
+      if (winningTeamId) {
+        const winningAcademy = academyByTeam.get(winningTeamId);
+        if (winningAcademy) {
+          winningAcademy.seasonYouthWins += 1;
+          winners.add(winningAcademy);
+        }
+      }
+
       for (const side of [fixture.home, fixture.away]) {
         const academy = academyByTeam.get(side.teamId);
         if (!academy) continue;
@@ -223,7 +246,9 @@ export class YouthSettlementProcessor extends WorkerHost {
       }
     }
 
-    const purged = await this.purgeGraduates(manager, academies, academyByTeam);
+    const purged = await this.purgeGraduates(manager, academies);
+
+    if (winners.size > 0) await academyRepo.save([...winners]);
 
     return {
       academies: academies.length,
@@ -375,14 +400,11 @@ export class YouthSettlementProcessor extends WorkerHost {
       // Fog channels (RFC 0002 section 6.1): the weekly observation budget
       // is refilled for every youth, a full 90 narrows the mental pair, and
       // the trained skill accumulates hits (3 hits = one confidence step).
-      const skillKeys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
-      let fog = normalizeYouthFog(player.youthFog, player.revealedSkills);
+      let fog = normalizeYouthFog(player.youthFog);
       if (exposureMinutes >= FULL_MATCH_MINUTES) {
         fog = applyFullMatchFog(fog).state;
       }
       player.youthFog = fog;
-      player.revealedSkills = revealedSkillKeys(fog, skillKeys);
-      player.revealLevel = player.revealedSkills.length;
 
       if (slotIndex < 0) {
         rows.push(
@@ -418,10 +440,8 @@ export class YouthSettlementProcessor extends WorkerHost {
       const skillKey = rollTrainingSkill(player.position);
       const gain = applyYouthTp(player.currentSkills, player.potentialSkills, skillKey, tp.tp);
 
-      const withTraining = applyTrainingFog(fog, skillKey).state;
-      player.youthFog = withTraining;
-      player.revealedSkills = revealedSkillKeys(withTraining, skillKeys);
-      player.revealLevel = player.revealedSkills.length;
+      const trainingFog = applyTrainingFog(fog, skillKey);
+      player.youthFog = trainingFog.state;
 
       if (tp.tp > 0) trained += 1;
 
@@ -450,60 +470,71 @@ export class YouthSettlementProcessor extends WorkerHost {
             skillFrom: gain.from,
             skillTo: gain.to,
             spent: gain.spent,
+            // M3: the report counts confidence steps earned this week; the
+            // tick is the only place that knows the before/after fog state.
+            revealed: trainingFog.revealed ? [skillKey] : [],
           },
         }),
       );
 
-      await manager.getRepository(PlayerEntity).save(player);
+      await manager.getRepository(YouthPlayerEntity).save(player);
     }
 
     if (rows.length > 0) await logRepo.save(rows);
+
+    // M3 promises: a start counts toward "N starts this season".
+    if (side.starters.length > 0) {
+      const promiseRepo = manager.getRepository(YouthPromiseEntity);
+      const promises = await promiseRepo.find({
+        where: {
+          teamId: academy.teamId,
+          season,
+          status: YouthPromiseStatus.OPEN,
+          type: YouthPromiseType.APPEARANCES,
+          playerId: In(side.starters),
+        },
+      });
+      for (const promise of promises) {
+        promise.progress = Math.min(promise.target, promise.progress + 1);
+        if (promise.progress >= promise.target) {
+          promise.status = YouthPromiseStatus.FULFILLED;
+          promise.resolvedWeek = week;
+        }
+      }
+      if (promises.length > 0) await promiseRepo.save(promises);
+    }
+
     void squadById;
     return trained;
   }
 
   /**
-   * D19: a youth who has turned 17 leaves the academy the same week. He
-   * becomes a free agent rather than being deleted — the manager may still
-   * find him on the free-agent list, and his skills are real.
+   * D19: a youth who has turned 17 leaves the academy the same week. Rows
+   * live in `youth_player` now, so ageing out deletes the row instead of
+   * detaching a senior row.
    */
   private async purgeGraduates(
     manager: EntityManager,
     academies: TeamAcademyEntity[],
-    academyByTeam: Map<string, TeamAcademyEntity>,
   ): Promise<number> {
-    const teamIds = academies.map((academy) => academy.teamId);
-    const players = await manager.getRepository(PlayerEntity).find({
-      where: { teamId: In(teamIds), isYouth: true },
+    const academyIds = academies.map((academy) => academy.id);
+    const players = await manager.getRepository(YouthPlayerEntity).find({
+      where: { academyId: In(academyIds) },
     });
-    let purged = 0;
-    for (const player of players) {
-      if (!shouldPurgeYouth(player.age)) continue;
-      player.isYouth = false;
-      player.teamId = null;
-      player.youthLeagueId = null;
-      player.revealLevel = 0;
-      player.revealedSkills = [];
-      player.potentialRevealed = true;
-      await manager.getRepository(PlayerEntity).save(player);
-
-      const academy = player.teamId ? academyByTeam.get(player.teamId) : undefined;
-      void academy;
-      purged += 1;
+    const purgedIds = players
+      .filter((player) => shouldPurgeYouth(player.age))
+      .map((player) => player.id);
+    if (purgedIds.length > 0) {
+      await manager.getRepository(YouthPlayerEntity).delete({ id: In(purgedIds) });
     }
-
     for (const academy of academies) {
       const ids = academy.slotPlayerIds ?? [];
-      const remaining = ids.filter((id) => {
-        const player = players.find((candidate) => candidate.id === id);
-        return player ? player.isYouth : false;
-      });
+      const remaining = ids.filter((id) => !purgedIds.includes(id));
       if (remaining.length !== ids.length) {
         academy.slotPlayerIds = remaining;
         await manager.getRepository(TeamAcademyEntity).save(academy);
       }
     }
-
-    return purged;
+    return purgedIds.length;
   }
 }

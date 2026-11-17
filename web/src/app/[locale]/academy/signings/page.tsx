@@ -13,13 +13,18 @@ export default function AcademySigningsPage() {
   const locale = useLocale();
 
   const [state, setState] = useState<AcademyOffersState | null>(null);
+  const [intakeBoom, setIntakeBoom] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const next = await api.academy.offers();
+    const [next, overview] = await Promise.all([
+      api.academy.offers(),
+      api.academy.overview(),
+    ]);
     setState(next);
+    setIntakeBoom(overview.academy?.intakeBoom ?? false);
   }, []);
 
   useEffect(() => {
@@ -87,6 +92,18 @@ export default function AcademySigningsPage() {
           </div>
         }
       />
+
+      {intakeBoom ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-5 py-4">
+          <AppIcon name="auto_awesome" className="mt-0.5 text-base text-primary" />
+          <div>
+            <p className="font-headline text-sm font-black text-frost">{t("intakeBoom")}</p>
+            <p className="mt-1 font-headline text-[11px] leading-relaxed text-primary/80">
+              {t("intakeBoomHint")}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="rounded-2xl border border-white/5 bg-surface-container/40 px-5 py-16 text-center font-headline text-sm text-muted">

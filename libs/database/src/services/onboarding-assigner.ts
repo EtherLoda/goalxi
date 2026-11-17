@@ -7,7 +7,6 @@ import {
   Uuid,
   DEFAULT_TEAM_NAME,
   createTeam,
-  seedSeniorScoutCandidate,
 } from '../index';
 import { DataSource, EntityManager } from 'typeorm';
 
@@ -303,25 +302,6 @@ export class OnboardingAssigner {
         warningSentSeason: null,
         criticalSentSeason: null,
       });
-
-      // Step 2 — seed one scout candidate so the new manager
-      // has something to look at in the inbox without waiting
-      // for the Saturday cron. Best-effort: if generation
-      // throws, the claim still succeeds (the manager can
-      // still hit "draw" on day 1 — the per-week cap is the
-      // gate, not the seed).
-      try {
-        await seedSeniorScoutCandidate(
-          manager,
-          created.team.id,
-          created.team.nationality,
-        );
-      } catch {
-        // Swallow — the claim is the load-bearing write. The
-        // settlement processor's existing warn-level log
-        // covers the failure; we just don't want a bad
-        // random roll to bounce the user back to TEAMLESS.
-      }
 
       // Step 3 — flip onboarding status in the same
       // transaction so a crash between the writes can't leave

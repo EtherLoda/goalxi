@@ -18,8 +18,6 @@ import { NotificationModule } from './notification/notification.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { PlayerEventModule } from './player-event/player-event.module';
 import { PlayerModule } from './player/player.module';
-import { ScoutsModule } from './scouts/scouts.module';
-
 import { SearchModule } from './search/search.module';
 import { StadiumModule } from './stadium/stadium.module';
 import { StaffsModule } from './staffs/staffs.module';
@@ -48,7 +46,6 @@ import { WeatherModule } from './weather/weather.module';
     MatchLiveModule,
     StatsModule,
     InjuryModule,
-    ScoutsModule,
     SearchModule,
     StaffsModule,
     TrainingModule,

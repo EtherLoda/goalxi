@@ -7,8 +7,7 @@ import { StaffEntity } from './staff.entity';
  * RFC 0002 — Youth Academy. One row per manager-owned club (D2: BOT clubs
  * never get an academy row). This is the academy's identity + upgrade
  * state; per-week activity lives in `youth_training_log`, and the roster
- * itself is just `player` rows with `is_youth = true` and
- * `team_id` set to the parent club.
+ * itself is `youth_player` rows pointing back at this academy.
  *
  * There is deliberately NO `youth_team` link here. The old
  * `youth_team` / `youth_league` pyramid is not re-activated: an academy
@@ -28,6 +27,14 @@ export class TeamAcademyEntity extends AbstractEntity {
     @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'team_id' })
     team?: TeamEntity;
+
+    /**
+     * The academy's own name (e.g. "Northgate Academy"). Renamable — the
+     * youth side is an entity the manager names, not just a hidden property
+     * of the senior club. Null falls back to the senior club's name.
+     */
+    @Column({ type: 'varchar', length: 80, nullable: true })
+    name!: string | null;
 
     /** Academy rating 1-5 (displayed as stars). Opens capacity 16/18/20. */
     @Column({ type: 'int', default: 1 })
@@ -83,6 +90,31 @@ export class TeamAcademyEntity extends AbstractEntity {
     /** Extra scouting draws used this week (cap 3, see AcademyService). */
     @Column({ name: 'draws_this_week', type: 'int', default: 0 })
     drawsThisWeek!: number;
+
+    /**
+     * Rating progress in hundredths of a star (100..500). `rating` is the
+     * rounded display tier; fractional season progress is carried here so a
+     * single promotion (0.2 stars) is not lost to rounding.
+     */
+    @Column({ name: 'rating_points', type: 'int', default: 300 })
+    ratingPoints!: number;
+
+    /** Season counters read by the rating formula, reset at season start. */
+    @Column({ name: 'season_promotions', type: 'int', default: 0 })
+    seasonPromotions!: number;
+
+    @Column({ name: 'season_starter_apps', type: 'int', default: 0 })
+    seasonStarterApps!: number;
+
+    @Column({ name: 'season_youth_wins', type: 'int', default: 0 })
+    seasonYouthWins!: number;
+
+    @Column({ name: 'season_breaches', type: 'int', default: 0 })
+    seasonBreaches!: number;
+
+    /** Season whose rollover already consumed the counters above. */
+    @Column({ name: 'last_rolled_season', type: 'int', default: 0 })
+    lastRolledSeason!: number;
 
     /** Week key the observation budget below belongs to. */
     @Column({ name: 'obs_week', type: 'int', default: 0 })

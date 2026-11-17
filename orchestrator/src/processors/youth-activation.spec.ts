@@ -122,18 +122,6 @@ describe('youth academy activation (RFC 0002)', () => {
   });
 
   describe('the senior path still works', () => {
-    it('the live scout discovery page is untouched', () => {
-      const scouts = read(
-        'web',
-        'src',
-        'app',
-        '[locale]',
-        'scouts',
-        'page.tsx',
-      );
-      expect(scouts).toContain('ScoutCard');
-    });
-
     it('the unified player table keeps the youth columns', () => {
       const playerEntity = read(
         'libs',

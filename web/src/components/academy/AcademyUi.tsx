@@ -179,7 +179,7 @@ export function PageHeader({
   right,
 }: {
   kicker?: string;
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   right?: ReactNode;
 }) {

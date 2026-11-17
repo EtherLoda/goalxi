@@ -149,6 +149,20 @@ export class PlayerEntity extends AbstractEntity {
     @Column({ name: 'academy_debut_day', type: 'int', nullable: true })
     academyDebutDay?: number | null;
 
+    /**
+     * [RFC 0002 M3] Sell-on clause: the club that sold this academy product
+     * keeps `sellOnPct` percent of his next transfer fee until
+     * `sellOnExpiresSeason`. All three are null for ordinary players.
+     */
+    @Column({ name: 'sell_on_team_id', type: 'uuid', nullable: true })
+    sellOnTeamId?: string | null;
+
+    @Column({ name: 'sell_on_pct', type: 'smallint', nullable: true })
+    sellOnPct?: number | null;
+
+    @Column({ name: 'sell_on_expires_season', type: 'int', nullable: true })
+    sellOnExpiresSeason?: number | null;
+
     @Column({ name: 'youth_league_id', type: 'uuid', nullable: true })
     youthLeagueId?: string | null;
 

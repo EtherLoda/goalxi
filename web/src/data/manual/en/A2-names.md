@@ -165,7 +165,7 @@ MVP **does not support cross-league transfers** (see [Chapter 18](18-transfer.md
 
 ### Scout candidates' names
 
-Scout candidates (`GET /scouts/candidates`) use the **same** `getRandomNameByNationality()` function — same source as your team players.
+Academy intake and free agents use the **same** `getRandomNameByNationality()` function — same source as your team players.
 
 ---
 

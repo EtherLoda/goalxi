@@ -85,7 +85,7 @@ class TeamAcademyEntity extends AbstractEntity {
 @Entity('youth_training_log')
 @Index(['playerId', 'season', 'week'])
 class YouthTrainingLogEntity extends AbstractEntity {
-  playerId: string;
+  playerId: number;               // 整数：youth_player.id（原为 player.id）
   teamId: string;
   season: number;
   week: number;
@@ -105,14 +105,16 @@ class YouthTrainingLogEntity extends AbstractEntity {
 @Entity('youth_offer')
 class YouthOfferEntity extends AbstractEntity {
   teamId: string;
-  playerId: string;               // 候选本身已落 player（is_youth = true, teamId = null）
+  playerId: number;               // 候选本身已落 youth_player（academy_id = null）
   ageWeeks: number;               // 15 或 16 岁
   expiresAt: Date;                // 本周末
   status: 'open' | 'signed' | 'declined';
 }
 ```
 
-复用 `player` 行而不是复制一份候选快照：候选一旦生成就要能被观察点揭示，重复存两份会漂。
+复用候选行而不是复制一份快照：候选一旦生成就要能被观察点揭示，重复存两份会漂。
+
+> **2026-11-18 修订**：候选与青训球员现在都住在 `youth_player`（`academy_id = null` 即未签约候选），不再落 `player`。`youth_offer.player_id` 与 `youth_training_log.player_id` 都是 `integer`，指向 `youth_player.id`；细节见 §14.1 与 `api/src/database/migrations/README.md` 第 21 条。
 
 ### 2.4 改动既有表
 
@@ -120,7 +122,7 @@ class YouthOfferEntity extends AbstractEntity {
 |---|---|---|
 | `match` | `league_id` 改 nullable；新增 `is_youth boolean default false` | 青训赛没有联赛；`league_id` 现在是 NOT NULL + FK（见 §3 迁移） |
 | `match` | 新增 `youth_kind varchar(16) null`（`academy` / `sparring`） | 区分“玩家对玩家”与“陪练队”，陪练场不计战绩 |
-| `player` | 无结构改动 | `is_youth` / `reveal_level` / `revealed_skills` / `youth_league_id` 已存在 |
+| `player` | ~~无结构改动~~（已被 `1789630000000-SplitYouthPlayers` 取代） | 青训行已迁到 `youth_player`；`is_youth` / `reveal_level` / `revealed_skills` / `youth_league_id` 保留但不再写入 |
 | `staff` | 可能恢复 enum 值 | 取决于 P2 |
 | `team` | 无改动 | 学院信息全在新表 |
 
@@ -257,7 +259,8 @@ for each academy in team_academy (只玩家队):
 
 | 方法 | 路径 | 说明 | 校验 |
 |---|---|---|---|
-| GET | `/academy` | 学院概览：评级、容量、设施、教练、本周状态 | 有 team |
+| GET | `/academy` | 学院概览：评级、容量、设施、教练、本周状态；未开启时 `academy: null` | 有 team |
+| POST | `/academy/found` | 开启学院：建行 + 生成 11 名 15-16 岁初始学员（能力与潜力普通） | 未开启过（幂等） |
 | GET | `/academy/offers` | 本周招生候选（含观察点进度） | — |
 | POST | `/academy/offers/refresh` | 抽卡，3 次/周 | 复用 `WEEKLY_DRAW_CAP` |
 | POST | `/academy/offers/:id/sign` | 签约：0 工资，占名额 | 15-16 岁、容量、未过期 |
@@ -333,6 +336,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 | M1-4 轻量比分引擎 | ✅ | `simulateYouthMatch`（λ 1.35 / 1.10，4000 场分布测试） |
 | M1-5 API 端点 | ✅ 15 个 | `api/src/api/academy/academy.{controller,service}.ts`（含 4 个招生端点） |
 | M1-6 前端页面 | ✅ 4 页 | `/academy`、`/academy/signings`、`/academy/players/[id]`、`/academy/fixtures` |
+| M1-8 显式开启学院 | ✅ | `POST /academy/found`：`academy.service.found` 建行并按 `STARTER_SQUAD_LAYOUT`（GK/CB×2/LB/RB/DM/CM×2/AM/ST×2）生成 11 名低均值初始学员；旧自动建行路径删除，`overview` 未开启时返回 `academy: null` |
 | M1-7 promote 复活（无闸门） | ✅ | `academy.service.ts` `promote()`：`is_youth=false`、`reveal_level=0`、`currentWage ≥ 2000` |
 
 **M1 验收（可玩性门槛）**：一个 L4 玩家，从零到首秀，全程每周只需 1 个动作，总操作时间 <10 分钟。
@@ -352,7 +356,16 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ### M3 meta（2 周）
 
-学院评级、承诺、二次分成、招生大年、周报、名人堂。
+| 任务 | 状态 | 落点 |
+|---|---|---|
+| M3-1 学院评级重算 | ✅ | 迁移 `1789600000000` 的 `rating_points` + `1789610000000` 的 `last_rolled_season`；纯函数 `libs/database/src/services/youth-meta.ts` 的 `evaluateAcademyRating`；赛季首周在 `orchestrator/src/services/academy-season.service.ts` 结算：提拔 ×20 / 首发 ×1 / 青训胜 ×5 / 违约 −10，单季封顶 ±100 点（±1 星），容量随星数 16/18/20 |
+| M3-2 承诺 | ✅ | 表 `youth_promise`（一球员最多一条 open，partial unique index）；`POST /academy/players/:id/promise`、`DELETE /academy/promises/:id`；出场承诺由 `youth.processor` 每周按首发推进，赛季末未兑现记 `season_breaches` 并影响评级 |
+| M3-3 二次分成 | ✅ | `player.sell_on_team_id / sell_on_pct / sell_on_expires_season`；`promote` 时挂 15% / 3 赛季；`orchestrator/src/processors/transfer.processor.ts` 在改 `teamId` 之前结算，卖方扣、条款球队收，各记一条流水，随后清空条款列 |
+| M3-4 招生大年 | ✅ | `rollIntakeBoom()` 5%/队/赛季写入 `team_academy.season_intake_bonus`；`academy.service.generateIntake` 额外补 2-3 名 PA ≥ 75 的候选；总览页徽章 + 招生页横幅 |
+| M3-5 周报 | ✅ | `api/src/api/academy/academy-report.service.ts`：周六 09:00 站内信，双语模板 `buildAcademyWeeklyReport`，`dedupeKey = academy-report:{teamId}:{season}-{week}`，无内容不发 |
+| M3-6 名人堂 | ✅ | 表 `academy_hall_of_fame` + `GET /academy/hall-of-fame`；晋升时入榜，球员后续出场/进球由 `transfer.processor` 回填 |
+
+**偏差记录**：蓝图 §6.7 设想“退役后入名人堂”，但本仓库没有退役流程（`grep retire` 只有注释），所以 M3 改为**晋升即入榜**，`player_id` 允许为空（球员行被删后保留姓名快照）。同赛季提拔数也直接进评级。
 
 **验收**：第二赛季的招生决策与第一赛季不同。
 
@@ -401,3 +414,46 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 | — | **合计** | **9 周**（含 20% 缓冲约 10.5 周） |
 
 关键路径：**M0-7（抽成年队 TP 纯函数）→ M1-2（tick 顺序）→ M1-4（比分引擎）**。这三处任何一处返工都会吃掉缓冲，其余任务可以并行。
+
+---
+
+## 14. 2026-11-18 增量（M3 收尾）
+
+### 14.1 青训拆表（`1789630000000-SplitYouthPlayers`）
+
+用户 m02484 要求把青训球员与成年队球员彻底分开处理（青训不显示体能/状态/PWI/经验，技能大量迷雾）。方案 B（单表 + `academy_id` + 生成列）被否，改为独立 `youth_player` 表。
+
+- 新表 `youth_player`：`id SERIAL` 主键、`academy_id uuid NULL`（FK `team_academy` CASCADE；`NULL` = 未签约的招生候选）、`name`/`nationality`/`position`/`is_goalkeeper`、`current_skills`/`potential_skills` jsonb、`potential_ability`、`core_specialty(_tier)`、`youth_fog`、`potential_revealed`、`created_day`。没有工资、体能、状态、合同、生涯数据列。
+- 迁移保留原 `id` 搬迁 `is_youth` 行并 `setval`，`youth_training_log`/`youth_offer` 的 FK 重指 `youth_player`；`youth_promise` 增 `player_name` 快照、`player_id` 可空并指向 `youth_player`（SET NULL）；最后 `DELETE FROM player WHERE is_youth = true`。
+- 实体 `libs/database/src/entities/youth-player.entity.ts`；`team-academy.entity.ts` 增 `name`（可改名，空则回退队名）。
+- `api/src/api/academy/academy.service.ts`：10 个 repo（含 `youthRepo`）；roster/overview/playerDetail/slots/offers/intake/observe/promises/hall-of-fame 全部走 `youthRepo`；`promote` 把 youth 行写成同名 id 的 `player` 行（`currentWage = YOUTH_PROMOTION_DEFAULT_WAGE`、`potentialRevealed = true`、`academyProduct = true`、sell-on 三列），再解析承诺、记名人堂、删 youth 行、清 slots。
+- `orchestrator/src/processors/youth.processor.ts`：`Side.squad` 与 `pickLineup`/`sideStrength` 改 `YouthPlayerEntity`；结算按 `academyId` 分组；只写 `youthFog`；17 岁清理用 `youthRepo.delete`。
+- `api/src/api/academy/academy.controller.ts` 增 `PATCH /academy/name`；`web` 仪表盘标题可点铅笔重命名（i18n `youth.academy.rename.*`）。
+
+### 14.2 删除球探链路
+
+- 删 `api/src/api/scouts/*`、`orchestrator/src/bootstrap/generators/scout-seed.generator.ts`、`orchestrator/src/scheduler/scout-scheduler.service.ts`（含 spec），以及 `api.module` / `team.module` / `team.service` / `scheduler.module` / `bootstrap.module` / `bootstrap.service` / `init.service` / `scripts/init.ts` / `onboarding-assigner.ts` 中的引用。
+- 前端删 `web/messages/{zh,en}.json` 的 `youth.scouts` 块、`web/src/lib/api.ts` 的 `scouts` 命名空间与 `ScoutCandidate` 类型、`web/test/scout-onboarding.spec.ts`。
+- 保留 `web/src/lib/scout-narrative.ts`（`SKILL_LEVELS` 仍被训练页与 `lib/constants.ts` 使用）；`senior-scout-generator.ts` 与 `scout_candidate` 表暂留但无调用方。
+
+### 14.3 设施语义（当前实现）
+
+`team_academy.facility_level`（Lv1-5）目前**只**参与 `FACILITY_LEVEL_MULTIPLIER {1:0.95, 2:1.00, 3:1.05, 4:1.10, 5:1.15}`，在 `computeYouthQuality` 中乘进每周 TP。没有维护费扣款、没有伤病减免、也没有升级接口（`POST /academy/facility` 未实现）。`finance.service.ts:453-457` 的 `YOUTH_TEAM_COST = 25000/week` 是青训整体运营成本的历史常量，与 `facility_level` 无关。
+
+### 14.4 验证结果（2026-11-18）
+
+| 检查 | 结果 |
+|---|---|
+| `libs/database` jest | 41 suites / 584 tests 全绿 |
+| `api` `tsc --noEmit` | 0 错误 |
+| `api` academy 相关 jest | 3 suites / 9 tests 全绿 |
+| `orchestrator` `tsc --noEmit` | 仅既有无关 spec 错误 |
+| `orchestrator` youth/scheduler/init/bootstrap/onboarding jest | 11 suites 全绿 |
+| `web` `tsc --noEmit` | 0 错误 |
+| `web` `next build` | 成功（首次 Google Fonts 超时，重试通过） |
+
+### 14.5 仍未完成
+
+- 五页 IA 重组（`/academy`、`/academy/squad`、`/academy/matches`、`/academy/staff`、`/academy/signings`）尚未实施，见 `docs/design/academy-ia.md`。
+- 设施升级接口与维护费；伤病减免未实现。
+- 球员档案页仍在 `/academy/players/[id]`，待迁到 `/academy/squad/[id]`。

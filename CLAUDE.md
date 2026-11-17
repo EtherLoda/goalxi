@@ -124,22 +124,42 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > `docs/design/youth-academy-blueprint.md` (v0.6) and the build order in
 > `docs/design/youth-academy-dev-plan.md`.
 >
-> **Build status (2026-11-17)**: **M0 + M1 + M2 landed** — migrations
-> `1789500000000`…`1789590000000`, the `team_academy` /
-> `youth_training_log` / `youth_offer` / `youth_fixture_request` entities, the
-> `YOUTH_ENABLED` flag, the match-scope guard spec, the pure-function layers
-> (`youth-academy.ts`, `youth-fog.ts`), the `youth-settlement` worker (5th job
-> of `weekly-settlement`), the `/academy` API + 4 UI pages, fog channels
-> (training hits / full matches / observation points), the single youth-coach
-> slot and the academy-debut tag are in the tree. M3 (rating, promises,
-> sell-on, intake booms, weekly report, hall of fame) is next.
+> **Build status (2026-11-18)**: **M0 + M1 + M2 + M3 landed**, plus the
+> `1789630000000-SplitYouthPlayers` refactor that moved youths out of
+> `player` — migrations `1789500000000`…`1789630000000`, the `team_academy` /
+> `youth_player` / `youth_training_log` / `youth_offer` / `youth_fixture_request` /
+> `youth_promise` / `academy_hall_of_fame` entities, the `YOUTH_ENABLED` flag,
+> the match-scope guard spec, the pure-function layers (`youth-academy.ts`,
+> `youth-fog.ts`, `youth-meta.ts`), the `youth-settlement` worker (5th job of
+> `weekly-settlement`), the `/academy` API + 4 UI pages, fog channels (training
+> hits / full matches / observation points), the single youth-coach slot, the
+> academy-debut tag, the season rating rollover, promises, the sell-on clause,
+> bumper intakes, the weekly report mail and the hall of fame are in the tree.
+> Academy rows are **not** created on first visit any more: `POST
+> /academy/found` opens the academy and seeds eleven 15-16 year-old starters of
+> ordinary ability, so `GET /academy` returns `academy: null` until the manager
+> presses the button. The academy also has a renamable `team_academy.name`
+> (`PATCH /academy/name`; blank falls back to the club name).
+>
+> **Youth players live in their own table** (`youth_player`, int id, FK to
+> `team_academy`, only for players whose club actually has an academy).
+> They are **not** `player` rows any more: a youth has no fitness, form, PWI
+> inputs, wage, contract or career stats, and most of his skills are fogged, so
+> keeping him in `player` forced every query to carry columns that must never
+> display. Intake candidates are `youth_player` rows with `academy_id = null`
+> until signed. Promotion copies the row into `player` (same id) and deletes
+> the youth row; ageing out at 17 deletes it. The legacy `player.is_youth` /
+> `reveal_level` / `revealed_skills` columns still exist (senior code reads
+> them) but **no code creates youth rows there**; a query that filters
+> `is_youth = true` on `player` will always be empty.
+> Remaining work is balance, visual polish and the flag rollout.
 >
 > **Scope** (D2/D17): only **player-owned** teams have an academy. BOT teams
 > never draw youth, never train, never field a youth side. There is **no youth
 > league and no youth cup** — each academy plays at most one match per week
 > (booked against another player, matched from a pool, or against a training
-> partner side). `is_youth = true` rows therefore always carry
-> `youth_league_id = null`.
+> partner side). No youth league exists, so there is no league column on
+> `youth_player` at all.
 >
 > **Rules that shape the code**:
 > - **Zero youth wage, zero release fee** (D12, revised 2026-11-17): a youth
@@ -160,12 +180,20 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   (D7): `is_youth=false` + `reveal_level=0` in one step, plus a
 >   first-team debut tag.
 > - **No trial camp** (D20) and **no mentor/stall mechanics** (D10).
+> - **Facilities are a training multiplier only** (2026-11-18): `facility_level`
+>   feeds `FACILITY_LEVEL_MULTIPLIER` (Lv1 0.95 … Lv5 1.15) into the weekly TP.
+>   There is no upkeep charge, no injury reduction, and no upgrade endpoint yet;
+>   the old `YOUTH_TEAM_COST` deduction in `finance.service.ts` is a legacy
+>   constant unrelated to the academy.
+> - **The scout inbox is gone** (2026-11-18): the whole `/scouts/*` API, the
+>   `ScoutsModule`, the weekly scout cron and the senior-scout seed in onboarding
+>   were deleted. Youths arrive only through `/academy/signings`.
 >
 > Historical note: the pre-RFC-0002 pipeline (youth leagues, the weekly
 > progression worker, the promotion gate) is documented further down. Do not
 > resurrect it — RFC 0002 replaces it with the academy design above.
 
-The youth flow was consolidated into `player` (RFC 0001, migration `1722000000000`). No more separate `youth_player` / `youth_match` tables — youth rows sit in the unified tables with `is_youth = true` and `youth_league_id` **always `null`** (RFC 0002 D2: no youth league exists).
+**Superseded 2026-11-18**: RFC 0001 first consolidated youth into `player` (migration `1722000000000`), but the academy build reversed that for *youth* rows — see `1789630000000-SplitYouthPlayers` and `youth_player` above. `player.is_youth` and `youth_league_id` remain as dead columns for senior code; do not write youth rows there.
 
 **Pyramid bootstrap** (`orchestrator/src/bootstrap/`):
 - `LeagueGenerator.generatePyramid()` runs first → 85 senior leagues (L1 + 4 L2 + 16 L3 + 64 L4).
@@ -227,6 +255,15 @@ settlement tick reads that coach's level into `computeYouthQuality`
   (`__dirname + '/../**/*.entity{.ts,.js}'`), so a new one must be added to
   **both** `api/src/database/data-source.ts` and
   `api/src/database/typeorm-config.service.ts` `entities` arrays.
+- A service can only inject a repository its **own** module registered in
+  `TypeOrmModule.forFeature([...])` — no module here re-exports
+  `TypeOrmModule`, so a repository is never visible across module boundaries.
+  `api/src/dependency-wiring.guard.spec.ts` cross-checks every
+  `@InjectRepository(X)` against the owning module's `forFeature` list. This
+  is the failure that slipped through M3: `AcademyReportService` injected
+  `UserEntity` while `AcademyModule` registered nine other entities, so the
+  whole API refused to boot with `Nest can't resolve dependencies ...
+  UserEntityRepository`.
 
 **Tactical dimensions** (WAVE B4):
 - `YouthTacticsEditor` (`web/src/components/youth/YouthTacticsEditor.tsx`) drives `tempo` / `pitchWidth` / `defensiveLine` from user-controlled state via the `TacticalDimensionRow` toggle-row component. Initialized from `initialTactics` when present; falls back to `balanced` / `balanced` / `mid`. i18n keys live under `youth.matches.editor.{tempo,pitchWidth,defensiveLine}` in `web/messages/{en,zh}.json`.
@@ -234,23 +271,29 @@ settlement tick reads that coach's level into `computeYouthQuality`
 **Where to look** when changing anything in this subsystem:
 - `libs/database/src/constants/youth-keys.constants.ts` — `PROMOTION_REVEAL_THRESHOLD`, `YOUTH_PROMOTION_*`.
 - `libs/database/src/services/youth-progression.ts` — pure functions: `applyWeeklyGrowth`, `pickNextRevealSkills`. **No production caller any more**; kept so the subsystem can be restored without rewriting the maths.
-- `api/src/api/scouts/scouts.service.ts` (`selectCandidate`) — player is dropped here with: `position` (from candidate), `potentialAbility` recomputed from `potentialSkills` (NOT a hardcoded 50 anymore), `revealLevel` derived from `revealedSkills.length`.
-- `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), facilities (Lv1-5), the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2).
+- `api/src/api/academy/academy.service.ts` (`promote`) — the youth row becomes a senior `player` row here (same id, `potentialRevealed = true`, sell-on clause stamped), then the youth row is deleted. Candidates are `youth_player` rows with `academy_id = null`; signing sets the academy id.
+- `libs/database/src/entities/youth-player.entity.ts` — the youth roster row: `academyId` (nullable only for intake candidates), `currentSkills` / `potentialSkills`, `potentialAbility`, `youthFog`, `potentialRevealed`, `createdDay`, no wage/stamina/form/career stats.
+- `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), renamable `name`, facilities (Lv1-5), the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2).
 - `libs/database/src/services/youth-academy.ts` — pure model: `youthAgeFactor`, `trainingWeightsForPosition`, `rollTrainingSkill`, `computeYouthTp` / `computeYouthTpCeiling` (the 0.95× cap), `simulateYouthMatch`, `youthReadiness`. No I/O.
 - `libs/database/src/services/youth-fog.ts` — the fog model: `normalizeYouthFog`, `applyTrainingFog` (3 hits → +1 known), `applyFullMatchFog` (every 3 full matches → mental +1), `revealSkill`, `pickFogTarget`, `fogKnown` / `fogAwareness`. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
 - `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → purges 17-year-olds.
+- Queue wiring (boot-critical): `youth-settlement` is registered **twice** — `SchedulerModule` (producer side, because `WeeklySettlementService` injects the queue) and `YouthModule` (consumer side, because the `@Processor` lives there). `BullModule.registerQueue` providers do not cross module boundaries, so dropping either half fails at boot with `Nest can't resolve dependencies ... BullQueue_youth-settlement`. `orchestrator/src/scheduler/scheduler-module-wiring.spec.ts` cross-checks every `@InjectQueue` against `registerQueue` so the pair cannot drift.
 - `api/src/api/match/match-completion.service.ts` (`markAcademyDebuts`) — stamps `academy_debut_day`, bumps fan sentiment by 3 and logs a line the first time a promoted youth plays senior minutes. Idempotent via `academy_debut_day IS NULL`.
-- `api/src/api/academy/` — `/academy/*` controller (overview, roster, slots, fixtures, offers, observe, coach, promote, release).
+- `libs/database/src/services/youth-meta.ts` — M3 pure model: `evaluateAcademyRating` (±1 star per season, points clamped 100-500), `rollIntakeBoom` / `intakeBoomSize`, `sellOnCut` / `sellOnExpirySeason`, `promisePercent`, `buildAcademyWeeklyReport`.
+- `orchestrator/src/services/academy-season.service.ts` — season rollover cron (`@CronLocked`, Monday 10:00 UTC): resolves promises, recomputes the rating from `season_promotions` / `season_starter_apps` / `season_youth_wins` / `season_breaches`, resets the counters, rolls the bumper-intake flag. Idempotent through `last_rolled_season`.
+- `api/src/api/academy/academy-report.service.ts` — Saturday weekly report mail (`academy-report:{teamId}:{season}-{week}` dedupe key); skips clubs with nothing to report and BOT clubs (no user).
+- `orchestrator/src/processors/transfer.processor.ts` — settles the sell-on clause before the player changes hands (seller pays, clause club receives, two ledger rows) and backfills the hall-of-fame appearance/goal counters.
+- `api/src/api/academy/` — `/academy/*` controller (overview, roster, slots, fixtures, offers, observe, coach, promises, hall of fame, promote, release).
 - `web/src/app/[locale]/academy/` — the four academy pages (`page.tsx`, `signings/`, `players/[id]/`, `fixtures/`); `web/src/components/academy/AcademyUi.tsx` for the shared cards.
 
 **Historical pitfalls from the frozen era** — the maths and columns still
 exist, but each item is resolved or moot under RFC 0002. Do not re-fix them.
 
 - **The team-less youth hole is closed by construction.** RFC 0002 D2 says
-  only player-owned teams have an academy, and `selectCandidate` always
-  attaches `teamId`, so a team-less `is_youth` row cannot be created. If one
-  appears, treat it as data corruption — do not special-case it in the
-  progression code.
+  only player-owned teams have an academy, and signing always stamps
+  `academy_id`, so a team-less youth row cannot exist. Intake candidates are
+  the only rows with `academy_id = null`, and they are not roster members.
+  If an attached row loses its academy, treat it as data corruption.
 - **`matchMinutes` is no longer a youth growth input.** The academy exposure
   signal comes from the rows of `youth_training_log` for that week, not from
   the lifetime counter, so the bot-team reset asymmetry no longer affects
@@ -292,12 +335,12 @@ TEAMLESS ──(api enqueues job)──▶ PROCESSING ──(worker claims)─�
 | Register | `api/src/api/auth/auth.service.ts` → `register()` | Creates user, queues verification email, enqueues `assign-team` BullMQ job, returns immediately with `status: 'teamless'` |
 | Poll | `GET /onboarding/state` (auth) | Returns `{ status, hasTeam, team }` — frontend polls this on every navigation |
 | Retry | `POST /onboarding/claim` (auth) | Manually re-enqueues the job if user is stuck in PROCESSING |
-| Worker | `orchestrator/src/processors/onboarding.processor.ts` | Consumes the job, calls `OnboardingAssigner.claim` (transactional claim + status flip), seeds the first scout candidate via `seedSeniorScoutCandidate` |
+| Worker | `orchestrator/src/processors/onboarding.processor.ts` | Consumes the job, calls `OnboardingAssigner.claim` (transactional claim + status flip). The old scout-seed step was removed with the `/scouts/*` API. |
 
 **Where to look** when changing anything in this subsystem:
 
 - `libs/database/src/services/onboarding-assigner.ts` — pure assigner (`claim`, `markProcessing`, error types). Shared by API read-side and orchestrator write-side.
-- `libs/database/src/services/senior-scout-generator.ts` — pure scout seed (`generateSeniorScoutCandidate`, `seedSeniorScoutCandidate`). Both the API and the onboarding worker use it.
+- `libs/database/src/services/senior-scout-generator.ts` — pure scout seed (`generateSeniorScoutCandidate`, `seedSeniorScoutCandidate`). **No caller any more** (the `/scouts/*` API and onboarding seed were removed 2026-11-18); kept only so the table helper is not lost.
 - `api/src/api/onboarding/onboarding.service.ts` — read-side (`getOnboardingState`) and enqueue helper (`enqueueAssignTeam`).
 - `api/src/api/onboarding/onboarding.controller.ts` — `GET /onboarding/state` + `POST /onboarding/claim`.
 - `api/src/api/auth/auth.service.ts` (`register`) — single source of the "register → enqueue" handoff.

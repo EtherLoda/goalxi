@@ -1,0 +1,119 @@
+import { AcademyService } from './academy.service';
+
+const TEAM_ID = 'team-1';
+
+function buildTeam() {
+  return {
+    id: TEAM_ID,
+    name: 'Test FC',
+    eloRating: 1500,
+    nationality: 'CN',
+  } as any;
+}
+
+function buildHarness() {
+  let stored: any = null;
+  const savedYouth: any[] = [];
+  let nextId = 1;
+  const academyRepo = {
+    findOneBy: jest.fn(async () => stored),
+    create: jest.fn((row: any) => row),
+    save: jest.fn(async (row: any) => {
+      stored = { id: 'academy-1', ratings: undefined, ...row };
+      return stored;
+    }),
+  };
+  const playerRepo = {
+    create: jest.fn((row: any) => row),
+    save: jest.fn(async (row: any) => row),
+    find: jest.fn(async () => []),
+    findOneBy: jest.fn(async () => null),
+    count: jest.fn(async () => 0),
+    delete: jest.fn(async () => ({ affected: 1 })),
+  };
+  const youthRepo = {
+    create: jest.fn((row: any) => row),
+    save: jest.fn(async (rows: any) => {
+      const list = Array.isArray(rows) ? rows : [rows];
+      for (const row of list) {
+        if (!row.id) row.id = nextId++;
+        if (!savedYouth.includes(row)) savedYouth.push(row);
+      }
+      return rows;
+    }),
+    find: jest.fn(async () => savedYouth),
+    findOneBy: jest.fn(async () => null),
+    count: jest.fn(async () => savedYouth.length),
+    delete: jest.fn(async () => ({ affected: 1 })),
+  };
+  const staffRepo = { find: jest.fn(async () => []), findOne: jest.fn(async () => null) };
+  const teamRepo = {
+    findOneBy: jest.fn(async () => buildTeam()),
+    manager: { getRepository: jest.fn(() => staffRepo) },
+  };
+  const emptyRepo = () => ({
+    find: jest.fn(async () => []),
+    findOneBy: jest.fn(async () => null),
+    exists: jest.fn(async () => false),
+    count: jest.fn(async () => 0),
+    save: jest.fn(async (row: any) => row),
+  });
+  const service = new AcademyService(
+    academyRepo as any,
+    playerRepo as any,
+    youthRepo as any,
+    teamRepo as any,
+    emptyRepo() as any,
+    emptyRepo() as any,
+    emptyRepo() as any,
+    emptyRepo() as any,
+    emptyRepo() as any,
+    emptyRepo() as any,
+  );
+  return { service, academyRepo, savedYouth, getStored: () => stored };
+}
+
+describe('AcademyService founding (2026-11-17)', () => {
+  it('reports no academy until the manager founds one', async () => {
+    const { service, academyRepo } = buildHarness();
+    const overview = await service.overview('user-1' as any);
+    expect(overview.academy).toBeNull();
+    expect(overview.counts.total).toBe(0);
+    expect(academyRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('seeds an ordinary eleven into youth_player on founding', async () => {
+    const { service, savedYouth, getStored } = buildHarness();
+    const overview = await service.found('user-1' as any);
+
+    expect(getStored()).not.toBeNull();
+    expect(savedYouth).toHaveLength(11);
+    expect(overview.academy).not.toBeNull();
+
+    const keepers = savedYouth.filter((p) => p.isGoalkeeper);
+    expect(keepers).toHaveLength(1);
+    for (const player of savedYouth) {
+      expect(player.academyId).toBe('academy-1');
+      expect(player.potentialAbility).toBeGreaterThan(0);
+      expect(player.position).toBeTruthy();
+      expect(player.potentialRevealed).toBe(false);
+    }
+  });
+
+  it('keeps the founding squad ordinary rather than a golden generation', async () => {
+    const { service, savedYouth } = buildHarness();
+    await service.found('user-1' as any);
+    const abilities = savedYouth.map((p) => p.potentialAbility as number);
+    const average = abilities.reduce((sum, pa) => sum + pa, 0) / abilities.length;
+    expect(Math.max(...abilities)).toBeLessThan(75);
+    expect(average).toBeLessThan(65);
+  });
+
+  it('is idempotent: a second founding adds no players', async () => {
+    const { service, savedYouth } = buildHarness();
+    await service.found('user-1' as any);
+    const afterFirst = savedYouth.length;
+    await service.found('user-1' as any);
+    expect(savedYouth).toHaveLength(afterFirst);
+  });
+});

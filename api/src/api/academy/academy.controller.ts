@@ -26,10 +26,26 @@ import { AcademyService } from './academy.service';
 export class AcademyController {
   constructor(private readonly academyService: AcademyService) {}
 
-  /** Headline numbers for the academy dashboard. */
+  /** Headline numbers for the academy dashboard. `academy: null` means
+   * the club has not founded one yet. */
   @Get()
   overview(@CurrentUser('id') userId: Uuid) {
     return this.academyService.overview(userId);
+  }
+
+  /** Found the academy: creates the row and seeds an ordinary eleven. */
+  @Post('found')
+  found(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.found(userId);
+  }
+
+  /** Rename the academy (blank name falls back to the club name). */
+  @Patch('name')
+  rename(
+    @CurrentUser('id') userId: Uuid,
+    @Body() body: { name?: string },
+  ) {
+    return this.academyService.rename(userId, body?.name ?? '');
   }
 
   /** This week's intake candidates + remaining extra draws. */
@@ -58,6 +74,39 @@ export class AcademyController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.academyService.declineOffer(userId, id);
+  }
+
+  /** Promises made to academy players (open + history). */
+  @Get('promises')
+  promises(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.promises(userId);
+  }
+
+  /** Make a promise: N starts this season, or promotion by season end. */
+  @Post('players/:id/promise')
+  createPromise(
+    @CurrentUser('id') userId: Uuid,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { type?: string; target?: number },
+  ) {
+    if (body?.type !== 'appearances' && body?.type !== 'promotion') {
+      throw new BadRequestException("type must be 'appearances' or 'promotion'");
+    }
+    return this.academyService.createPromise(userId, id, body.type, body.target);
+  }
+
+  @Delete('promises/:id')
+  cancelPromise(
+    @CurrentUser('id') userId: Uuid,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.academyService.cancelPromise(userId, id);
+  }
+
+  /** Graduates inducted into the club's hall of fame. */
+  @Get('hall-of-fame')
+  hallOfFame(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.hallOfFame(userId);
   }
 
   /** Roster with fogged skills + readiness band + slot marker. */

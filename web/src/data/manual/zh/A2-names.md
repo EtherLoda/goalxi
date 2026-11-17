@@ -165,7 +165,7 @@ Stadium
 
 ### 球探的球员名
 
-球探候选(`GET /scouts/candidates`)也是用**同样**的 `getRandomNameByNationality()` 函数生成 — 跟主队球员**同源**。
+青训招生与自由球员也是用**同样**的 `getRandomNameByNationality()` 函数生成 — 跟主队球员**同源**。
 
 ---
 

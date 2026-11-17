@@ -32,7 +32,6 @@ import { UpdateTeamReqDto } from './dto/update-team.req.dto';
 
 import { PlayerEntity } from '@goalxi/database';
 import { PlayerService } from '../player/player.service';
-import { ScoutsService } from '../scouts/scouts.service';
 
 @Injectable()
 export class TeamService {
@@ -40,7 +39,6 @@ export class TeamService {
 
   constructor(
     private readonly playerService: PlayerService,
-    private readonly scoutsService: ScoutsService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -304,24 +302,6 @@ export class TeamService {
     // Staff are deliberately NOT created here: a new club must hire
     // its own coaches, including the fitness coach.
     await this.playerService.generateRandom(18, team.id, team.nationality);
-
-    // [Onboarding] Seed the first scout candidate so a new manager
-    // sees something in the inbox without waiting for the weekly
-    // Saturday cron. Best-effort — the call is idempotent (server
-    // enforces the week-end expiry window, and the inbox UX pulls
-    // one card at a time on demand thereafter).
-    try {
-      await this.scoutsService.generateOneCandidate(team.id);
-    } catch (err) {
-      // Was `console.warn` — moved to the structured logger so
-      // the line lands in the central pino sink with the same
-      // traceId as the team.create request that triggered it.
-      this.logger.warn(
-        `[TeamService.create] Failed to seed initial scout candidates for team ${team.id}: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-    }
 
     return this.mapToResDto(team);
   }

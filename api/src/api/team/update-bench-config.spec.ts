@@ -9,7 +9,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { PlayerService } from '../player/player.service';
-import { ScoutsService } from '../scouts/scouts.service';
 import { BenchConfigBodyDto } from './dto/update-bench-config.req.dto';
 import { TeamService } from './team.service';
 
@@ -85,10 +84,6 @@ describe('TeamService.updateBenchConfig', () => {
         {
           provide: PlayerService,
           useValue: { generateRandom: jest.fn() },
-        },
-        {
-          provide: ScoutsService,
-          useValue: {},
         },
       ],
     }).compile();

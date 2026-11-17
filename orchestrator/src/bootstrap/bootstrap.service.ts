@@ -5,7 +5,6 @@ import { LeagueGenerator } from './generators/league.generator';
 import { ScheduleGenerator } from './generators/schedule.generator';
 import { WeatherGenerator } from './generators/weather.generator';
 import { TacticsPresetGenerator } from './generators/tactics-preset.generator';
-import { ScoutSeedGenerator } from './generators/scout-seed.generator';
 import { AnnouncementGenerator } from './generators/announcement.generator';
 import { CupGenerator } from './generators/cup.generator';
 import {
@@ -51,7 +50,6 @@ export class BootstrapService implements OnModuleInit {
     private readonly scheduleGenerator: ScheduleGenerator,
     private readonly weatherGenerator: WeatherGenerator,
     private readonly tacticsPresetGenerator: TacticsPresetGenerator,
-    private readonly scoutSeedGenerator: ScoutSeedGenerator,
     private readonly announcementGenerator: AnnouncementGenerator,
     private readonly cupGenerator: CupGenerator,
   ) {}
@@ -94,7 +92,6 @@ export class BootstrapService implements OnModuleInit {
     await this.scheduleGenerator.generateSeason1Schedule(initDate);
     await this.weatherGenerator.generateInitialWeather(initDate);
     await this.tacticsPresetGenerator.generate();
-    await this.scoutSeedGenerator.generate();
     await this.announcementGenerator.generate(initDate);
     // Cup is generated for the CURRENT season — same number
     // the schedule generator uses. For season 2+ the

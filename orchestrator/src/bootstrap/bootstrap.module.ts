@@ -13,7 +13,6 @@ import {
   WeatherEntity,
   LeagueStandingEntity,
   SystemConfigEntity,
-  ScoutCandidateEntity,
   TacticsPresetEntity,
   AnnouncementEntity,
   CupEntity,
@@ -27,7 +26,6 @@ import { TeamGenerator } from './generators/team.generator';
 import { ScheduleGenerator } from './generators/schedule.generator';
 import { WeatherGenerator } from './generators/weather.generator';
 import { TacticsPresetGenerator } from './generators/tactics-preset.generator';
-import { ScoutSeedGenerator } from './generators/scout-seed.generator';
 import { AnnouncementGenerator } from './generators/announcement.generator';
 import { CupGenerator } from './generators/cup.generator';
 
@@ -54,7 +52,6 @@ import { CupGenerator } from './generators/cup.generator';
       WeatherEntity,
       LeagueStandingEntity,
       SystemConfigEntity,
-      ScoutCandidateEntity,
       TacticsPresetEntity,
       AnnouncementEntity,
       CupEntity,
@@ -70,7 +67,6 @@ import { CupGenerator } from './generators/cup.generator';
     ScheduleGenerator,
     WeatherGenerator,
     TacticsPresetGenerator,
-    ScoutSeedGenerator,
     AnnouncementGenerator,
     CupGenerator,
   ],
@@ -81,7 +77,6 @@ import { CupGenerator } from './generators/cup.generator';
     ScheduleGenerator,
     WeatherGenerator,
     TacticsPresetGenerator,
-    ScoutSeedGenerator,
     AnnouncementGenerator,
     CupGenerator,
   ],

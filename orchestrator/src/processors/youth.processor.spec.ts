@@ -3,11 +3,12 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
-  PlayerEntity,
   TeamAcademyEntity,
   TeamEntity,
   YouthFixtureRequestEntity,
   YouthMatchKind,
+  YouthPlayerEntity,
+  YouthPromiseEntity,
   YouthTrainingLogEntity,
 } from '@goalxi/database';
 import { YouthSettlementProcessor } from './youth.processor';
@@ -73,13 +74,19 @@ class FakeRepo {
     const rows = await this.find(options);
     return rows.length;
   }
+  async delete(criteria: any) {
+    const values = criteria?.id instanceof FindOperator ? criteria.id.value : [];
+    const list = Array.isArray(values) ? values : [values];
+    this.rows = this.rows.filter((row) => !list.includes(row.id));
+    return { affected: 1 };
+  }
 }
 
 interface Harness {
   processor: YouthSettlementProcessor;
   repos: Map<any, FakeRepo>;
   academy: TeamAcademyEntity;
-  players: PlayerEntity[];
+  players: any[];
 }
 
 function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean } = {}): Harness {
@@ -97,23 +104,21 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
   const ages = options.playerAges ?? [16, 16, 16, 15, 16];
   const players = ages.map((age, index) => ({
     id: index + 1,
-    teamId,
-    isYouth: true,
+    academyId: 'academy-1',
     age,
     position: index === 0 ? 'GK' : 'CM',
     isGoalkeeper: index === 0,
-    form: 3,
-    stamina: 3,
     potentialAbility: 70,
     currentSkills: skillsAt(8),
     potentialSkills: skillsAt(18),
-  })) as unknown as PlayerEntity[];
+    youthFog: { skills: {}, fullMatches: 0 },
+  }));
 
   const bot = { id: 'bot-1', isBot: true } as unknown as TeamEntity;
 
   const repos = new Map<any, FakeRepo>();
   repos.set(TeamAcademyEntity, new FakeRepo([academy]));
-  repos.set(PlayerEntity, new FakeRepo(players));
+  repos.set(YouthPlayerEntity, new FakeRepo(players));
   repos.set(TeamEntity, new FakeRepo([bot]));
   repos.set(MatchEntity, new FakeRepo([]));
   repos.set(YouthFixtureRequestEntity, new FakeRepo([]));
@@ -125,6 +130,7 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
         : [],
     ),
   );
+  repos.set(YouthPromiseEntity, new FakeRepo([]));
   repos.set('staff', new FakeRepo([{ id: 'coach-1', level: 3 }]));
 
   const manager = {
@@ -191,9 +197,9 @@ describe('YouthSettlementProcessor', () => {
     );
 
     expect(result.purged).toBe(1);
-    const graduated = harness.players[0];
-    expect(graduated.isYouth).toBe(false);
-    expect(graduated.teamId).toBeNull();
+    const remaining = harness.repos.get(YouthPlayerEntity)!.rows;
+    expect(remaining).toHaveLength(harness.players.length - 1);
+    expect(remaining.some((row) => row.id === 1)).toBe(false);
 
     const academy = harness.repos.get(TeamAcademyEntity)!.rows[0];
     expect(academy.slotPlayerIds).toEqual([2, 3]);

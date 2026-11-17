@@ -110,11 +110,10 @@ export default function Sidebar() {
     },
     {
       titleKey: "academy",
-      // Scouting feeds the academy roster (RFC 0002); the academy
-      // section now holds both the discovery inbox and the training
-      // ground itself.
+      // The old scout inbox (/scouts) was removed with the academy rebuild:
+      // youth arrive through /academy/signings, and the senior draw it also
+      // served now has no entry point.
       items: [
-        { labelKey: "scouting", href: `/${locale}/scouts?team=${currentTeamId}`, icon: "travel_explore" },
         { labelKey: "academy", href: "/" + locale + "/academy?team=" + currentTeamId, icon: "school" },
       ],
     },

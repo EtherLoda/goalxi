@@ -78,6 +78,7 @@ describe('MatchCompletionService data-flow review', () => {
   let dataSource: {
     transaction: jest.Mock;
     createQueryBuilder: jest.Mock;
+    getRepository: jest.Mock;
     _txManager: { getRepository: jest.Mock; createQueryBuilder: jest.Mock };
     _txUpdateChain: Record<string, jest.Mock>;
   };
@@ -110,6 +111,9 @@ describe('MatchCompletionService data-flow review', () => {
       where: jest.fn().mockReturnThis(),
       execute: jest.fn().mockResolvedValue({ affected: 1 }),
     };
+    // M3 counts academy starts for the rating; that happens outside the
+    // transaction, so the data source itself needs a repository mock.
+    const mockAcademyRepo = { createQueryBuilder: jest.fn().mockReturnValue(txUpdateChain) };
     const txManager = {
       getRepository: jest.fn().mockImplementation((entity: any) => {
         if (entity?.name === 'LeagueStandingEntity') return mockStandingRepo;
@@ -121,6 +125,10 @@ describe('MatchCompletionService data-flow review', () => {
     dataSource = {
       transaction: jest.fn(async (cb: any) => cb(txManager)),
       createQueryBuilder: jest.fn().mockReturnValue(txUpdateChain),
+      getRepository: jest.fn().mockImplementation((entity: any) => {
+        if (entity?.name === 'TeamAcademyEntity') return mockAcademyRepo;
+        return { find: jest.fn(), findOne: jest.fn(), save: jest.fn() };
+      }),
       _txManager: txManager,
       _txUpdateChain: txUpdateChain,
     };

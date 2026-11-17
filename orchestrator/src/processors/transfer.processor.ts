@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, DataSource } from 'typeorm';
 import { Job } from 'bullmq';
 import {
+  AcademyHallOfFameEntity,
   AuctionEntity,
   AuctionStatus,
   FinanceEntity,
@@ -15,6 +16,7 @@ import {
   PlayerEventType,
   PlayerTransactionEntity,
   scheduleSeasonWeek,
+  sellOnCut,
   TeamEntity,
   TransactionEntity,
   TransactionType,
@@ -334,16 +336,83 @@ export class TransferProcessor extends WorkerHost {
         });
         await transactionRepo.save(sellerTransaction);
 
-        // 4. Update player team
+        // 4. Sell-on clause (RFC 0002 M3). The academy that produced the
+        // player keeps a slice of his next fee for three seasons. The cut
+        // comes out of the seller's proceeds, so the buyer's bill and the
+        // total money in the world are unchanged.
         const player = await playerRepo.findOne({
           where: { id: playerId },
         });
         if (!player) {
           throw new Error(`Player ${playerId} not found`);
         }
+
+        const clauseTeamId = player.sellOnTeamId;
+        const clausePct = player.sellOnPct ?? 0;
+        const clauseExpires = player.sellOnExpiresSeason ?? 0;
+        if (
+          clauseTeamId &&
+          clausePct > 0 &&
+          clauseExpires >= season &&
+          clauseTeamId !== sellerTeamId
+        ) {
+          const cut = sellOnCut(amount, clausePct);
+          if (cut > 0) {
+            const clauseFinance = await manager
+              .createQueryBuilder(FinanceEntity, 'finance')
+              .where('finance.teamId = :teamId', { teamId: clauseTeamId })
+              .setLock('pessimistic_write')
+              .getOne();
+            if (!clauseFinance) {
+              this.jobLog.warn(
+                `[TransferProcessor] Sell-on clause skipped: no finance row for team ${clauseTeamId}`,
+              );
+            } else {
+              sellerFinance.balance -= cut;
+              clauseFinance.balance += cut;
+              await financeRepo.save([sellerFinance, clauseFinance]);
+              await transactionRepo.save([
+                manager.create(TransactionEntity, {
+                  teamId: sellerTeamId as Uuid,
+                  amount: -cut,
+                  type: TransactionType.TRANSFER_OUT,
+                  season,
+                  week: settlementWeek,
+                  description: `Sell-on clause paid for player ${playerId}`,
+                  relatedId: transactionId,
+                }),
+                manager.create(TransactionEntity, {
+                  teamId: clauseTeamId as Uuid,
+                  amount: cut,
+                  type: TransactionType.TRANSFER_IN,
+                  season,
+                  week: settlementWeek,
+                  description: `Sell-on clause received for player ${playerId}`,
+                  relatedId: transactionId,
+                }),
+              ]);
+            }
+          }
+        }
+        player.sellOnTeamId = null;
+        player.sellOnPct = null;
+        player.sellOnExpiresSeason = null;
         player.teamId = buyerTeamId;
         player.onTransfer = false;
         await playerRepo.save(player);
+
+        // 4b. Refresh the producing club's hall-of-fame record while the
+        // player row still carries his totals.
+        if (player.academyProduct) {
+          await manager.getRepository(AcademyHallOfFameEntity).update(
+            { playerId: player.id },
+            {
+              appearances: player.careerStats?.club?.matches ?? 0,
+              goals: player.careerStats?.club?.goals ?? 0,
+              debutDay: player.academyDebutDay ?? null,
+            },
+          );
+        }
 
         // 5. Update auction status
         // No `endsAt` here. The column used to be stamped in
