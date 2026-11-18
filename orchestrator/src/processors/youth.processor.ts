@@ -423,10 +423,9 @@ export class YouthSettlementProcessor extends WorkerHost {
         continue;
       }
 
-      const { quality, academy: academyMultiplier, facility, personality, coach: coachMultiplier } =
+      const { quality, academy: academyMultiplier, personality, coach: coachMultiplier } =
         computeYouthQuality({
           academyRating: academy.rating,
-          facilityLevel: academy.facilityLevel,
           personality: 'balanced' as YouthPersonality,
           coachLevel,
         });
@@ -464,7 +463,6 @@ export class YouthSettlementProcessor extends WorkerHost {
             cappedBy: Math.max(0, Math.round((tp.raw - tp.tp) * 100) / 100),
             capped: tp.capped,
             academy: academyMultiplier,
-            facility,
             personality,
             coach: coachMultiplier,
             skillFrom: gain.from,

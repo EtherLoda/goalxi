@@ -204,7 +204,6 @@ export class AcademyService {
       rating,
       ratingPoints: rating * 100,
       capacity,
-      facilityLevel: 1,
       coachStaffId: null,
       foundedWeek: season * 100 + week,
       seasonIntakeBonus: 0,
@@ -278,7 +277,6 @@ export class AcademyService {
         rating: academy.rating,
         ratingPoints: academy.ratingPoints,
         capacity: academy.capacity,
-        facilityLevel: academy.facilityLevel,
         intakeBoom: academy.seasonIntakeBonus > 0,
         season: {
           promotions: academy.seasonPromotions,

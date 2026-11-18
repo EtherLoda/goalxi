@@ -70,7 +70,6 @@ class TeamAcademyEntity extends AbstractEntity {
   teamId: string;                 // FK -> team.id, ON DELETE CASCADE
   rating: number;                 // 学院评级 1-5（★）
   capacity: number;               // 默认 16，评级放宽到 16/18/20
-  facilityLevel: number;          // 1-5，维护费 0/3k/8k/18k/40k
   coachStaffId: string | null;    // FK -> staff.id，一名青训教练
   foundedWeek: number;            // 建院时的赛季周
   seasonIntakeBonus: number;      // 招生大年标记（5%/赛季）
@@ -259,7 +258,7 @@ for each academy in team_academy (只玩家队):
 
 | 方法 | 路径 | 说明 | 校验 |
 |---|---|---|---|
-| GET | `/academy` | 学院概览：评级、容量、设施、教练、本周状态；未开启时 `academy: null` | 有 team |
+| GET | `/academy` | 学院概览：评级、容量、教练、本周状态；未开启时 `academy: null` | 有 team |
 | POST | `/academy/found` | 开启学院：建行 + 生成 11 名 15-16 岁初始学员（能力与潜力普通） | 未开启过（幂等） |
 | GET | `/academy/offers` | 本周招生候选（含观察点进度） | — |
 | POST | `/academy/offers/refresh` | 抽卡，3 次/周 | 复用 `WEEKLY_DRAW_CAP` |
@@ -286,7 +285,7 @@ for each academy in team_academy (只玩家队):
 
 | 路由 | 页面 | 核心内容 |
 |---|---|---|
-| `/[locale]/academy` | 学院首页 | 评级/容量/设施/教练；3 个名额卡；本周比赛状态；下周操作清单 |
+| `/[locale]/academy` | 学院首页 | 评级/容量/教练；3 个名额卡；本周比赛状态；下周操作清单 |
 | `/[locale]/academy/players` | 名单 | 16 人列表，迷雾区间、年龄倒计时、准备度；默认按“本周是否在练 + 年龄倒计时”排 |
 | `/[locale]/academy/players/[id]` | 档案 | 四层揭示进度、本周抽中项、TP 曲线、晋升/解约 |
 | `/[locale]/academy/matches` | 比赛 | 本周对手、阵容、上周比分与出场分钟 |
@@ -436,9 +435,11 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 - 前端删 `web/messages/{zh,en}.json` 的 `youth.scouts` 块、`web/src/lib/api.ts` 的 `scouts` 命名空间与 `ScoutCandidate` 类型、`web/test/scout-onboarding.spec.ts`。
 - 保留 `web/src/lib/scout-narrative.ts`（`SKILL_LEVELS` 仍被训练页与 `lib/constants.ts` 使用）；`senior-scout-generator.ts` 与 `scout_candidate` 表暂留但无调用方。
 
-### 14.3 设施语义（当前实现）
+### 14.3 设施维度已移除（2026-11-18）
 
-`team_academy.facility_level`（Lv1-5）目前**只**参与 `FACILITY_LEVEL_MULTIPLIER {1:0.95, 2:1.00, 3:1.05, 4:1.10, 5:1.15}`，在 `computeYouthQuality` 中乘进每周 TP。没有维护费扣款、没有伤病减免、也没有升级接口（`POST /academy/facility` 未实现）。`finance.service.ts:453-457` 的 `YOUTH_TEAM_COST = 25000/week` 是青训整体运营成本的历史常量，与 `facility_level` 无关。
+`team_academy.facility_level` 与 `FACILITY_LEVEL_MULTIPLIER {1:0.95 … 5:1.15}` 已整体删除（迁移 `1789640000000-RemoveAcademyFacility`）。理由：它与青年教练乘在同一条周 TP 上（`quality = 学院 × 性格 × 教练`），Lv5 只差 5 个百分点，两个升级按钮对玩家没有区别。训练速度归教练独占。
+
+随之取消：`POST /academy/facility` 升级接口、周维护费、以及 `academy-ia.md` 里的设施卡与设施缺口。前端原「训练设施」统计位改为「本周观察点」。`finance.service.ts:453-457` 的 `YOUTH_TEAM_COST = 25000/week` 是青训整体运营成本的历史常量，一直与 `facility_level` 无关。
 
 ### 14.4 验证结果（2026-11-18）
 
@@ -455,5 +456,4 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 ### 14.5 仍未完成
 
 - 五页 IA 重组（`/academy`、`/academy/squad`、`/academy/matches`、`/academy/staff`、`/academy/signings`）尚未实施，见 `docs/design/academy-ia.md`。
-- 设施升级接口与维护费；伤病减免未实现。
 - 球员档案页仍在 `/academy/players/[id]`，待迁到 `/academy/squad/[id]`。

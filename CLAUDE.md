@@ -164,7 +164,7 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > **Rules that shape the code**:
 > - **Zero youth wage, zero release fee** (D12, revised 2026-11-17): a youth
 >   costs nothing per week and can be released for free. Cost lives in the
->   academy (operation + facilities), not on the roster.
+>   academy (operation + the youth coach), not on the roster.
 > - **3 training slots, 1 youth coach** (D13/D21): only the 3 designated
 >   players train each week, and only one youth coach can be hired.
 > - **Random training item by match position** (D14): the position the player
@@ -180,11 +180,14 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   (D7): `is_youth=false` + `reveal_level=0` in one step, plus a
 >   first-team debut tag.
 > - **No trial camp** (D20) and **no mentor/stall mechanics** (D10).
-> - **Facilities are a training multiplier only** (2026-11-18): `facility_level`
->   feeds `FACILITY_LEVEL_MULTIPLIER` (Lv1 0.95 … Lv5 1.15) into the weekly TP.
->   There is no upkeep charge, no injury reduction, and no upgrade endpoint yet;
->   the old `YOUTH_TEAM_COST` deduction in `finance.service.ts` is a legacy
->   constant unrelated to the academy.
+> - **Facilities are gone** (2026-11-18): `team_academy.facility_level`,
+>   `FACILITY_LEVEL_MULTIPLIER` and the facility stat card were deleted by
+>   migration `1789640000000-RemoveAcademyFacility`. The axis duplicated the
+>   youth coach — both multiplied the same weekly TP (coach Lv5 = 1.20 vs
+>   facility Lv5 = 1.15), so the two upgrade buttons did the same thing.
+>   Training speed is the coach's job alone:
+>   `quality = academy x personality x coach`. Do not reintroduce a
+>   knowledge/web layer silently.
 > - **The scout inbox is gone** (2026-11-18): the whole `/scouts/*` API, the
 >   `ScoutsModule`, the weekly scout cron and the senior-scout seed in onboarding
 >   were deleted. Youths arrive only through `/academy/signings`.
@@ -273,7 +276,7 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `libs/database/src/services/youth-progression.ts` — pure functions: `applyWeeklyGrowth`, `pickNextRevealSkills`. **No production caller any more**; kept so the subsystem can be restored without rewriting the maths.
 - `api/src/api/academy/academy.service.ts` (`promote`) — the youth row becomes a senior `player` row here (same id, `potentialRevealed = true`, sell-on clause stamped), then the youth row is deleted. Candidates are `youth_player` rows with `academy_id = null`; signing sets the academy id.
 - `libs/database/src/entities/youth-player.entity.ts` — the youth roster row: `academyId` (nullable only for intake candidates), `currentSkills` / `potentialSkills`, `potentialAbility`, `youthFog`, `potentialRevealed`, `createdDay`, no wage/stamina/form/career stats.
-- `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), renamable `name`, facilities (Lv1-5), the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2).
+- `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), renamable `name`, the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2). Facilities were removed in 2026-11-18 — do not add a second training multiplier.
 - `libs/database/src/services/youth-academy.ts` — pure model: `youthAgeFactor`, `trainingWeightsForPosition`, `rollTrainingSkill`, `computeYouthTp` / `computeYouthTpCeiling` (the 0.95× cap), `simulateYouthMatch`, `youthReadiness`. No I/O.
 - `libs/database/src/services/youth-fog.ts` — the fog model: `normalizeYouthFog`, `applyTrainingFog` (3 hits → +1 known), `applyFullMatchFog` (every 3 full matches → mental +1), `revealSkill`, `pickFogTarget`, `fogKnown` / `fogAwareness`. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
 - `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → purges 17-year-olds.

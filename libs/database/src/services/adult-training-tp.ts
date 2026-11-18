@@ -35,7 +35,7 @@ export function computeAdultTpForAge(age: number): number {
  * (1 - staminaIntensity) * 0.5 * coachBonus * BASE * ageFactor, and the
  * maximum coachBonus is 1 + 5 levels * 0.05 = 1.25. Comparing a youth's
  * quality multipliers against the bare pool (no coach) would make every
- * mid-tier academy hit the cap at 16 and turn facility upgrades into dead
+ * mid-tier academy hit the cap at 16 and turn coach upgrades into dead
  * buttons.
  */
 export function computeYouthTpCeiling(age: number): number {

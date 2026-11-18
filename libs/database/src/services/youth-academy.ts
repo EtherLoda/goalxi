@@ -125,15 +125,21 @@ export function rollTrainingSkill(
 }
 
 /* ------------------------------------------------------------------ */
-/* Quality: academy rating x facility x personality x coach (4.2)      */
+/* Quality: academy rating x personality x coach (4.2)                 */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Three multipliers, one job each: the star rating is what the club has
+ * earned, personality is the player, the coach is the weekly spend.
+ *
+ * A fourth "facility" multiplier (Lv1 0.95 ... Lv5 1.15) used to sit here
+ * and was removed on 2026-11-18: it multiplied exactly the same weekly TP
+ * as the coach, so the two upgrade buttons were indistinguishable — a
+ * manager simply bought both. The team_academy.facility_level column went
+ * with it (migration 1789640000000).
+ */
 export const ACADEMY_RATING_MULTIPLIER: Readonly<Record<number, number>> = Object.freeze({
   1: 0.90, 2: 0.96, 3: 1.00, 4: 1.06, 5: 1.12,
-});
-
-export const FACILITY_LEVEL_MULTIPLIER: Readonly<Record<number, number>> = Object.freeze({
-  1: 0.95, 2: 1.00, 3: 1.05, 4: 1.10, 5: 1.15,
 });
 
 export type YouthPersonality = 'professional' | 'balanced' | 'casual' | 'volatile';
@@ -151,14 +157,12 @@ export const YOUTH_COACH_MAX_LEVEL = 5;
 
 export interface YouthQualityInput {
   academyRating: number;
-  facilityLevel: number;
   personality?: YouthPersonality | string | null;
   coachLevel?: number | null;
 }
 
 export interface YouthQualityBreakdown {
   academy: number;
-  facility: number;
   personality: number;
   coach: number;
   quality: number;
@@ -171,17 +175,15 @@ const clamp = (value: number, min: number, max: number): number =>
 
 export function computeYouthQuality(input: YouthQualityInput): YouthQualityBreakdown {
   const academy = ACADEMY_RATING_MULTIPLIER[clamp(Math.round(input.academyRating), 1, 5)];
-  const facility = FACILITY_LEVEL_MULTIPLIER[clamp(Math.round(input.facilityLevel), 1, 5)];
   const personalityKey = (input.personality ?? 'balanced') as YouthPersonality;
   const personality = PERSONALITY_MULTIPLIER[personalityKey] ?? PERSONALITY_MULTIPLIER.balanced;
   const coachLevel = clamp(Math.round(input.coachLevel ?? 0), 0, YOUTH_COACH_MAX_LEVEL);
   const coach = 1 + coachLevel * YOUTH_COACH_BONUS_PER_LEVEL;
   return {
     academy,
-    facility,
     personality,
     coach,
-    quality: round4(academy * facility * personality * coach),
+    quality: round4(academy * personality * coach),
   };
 }
 

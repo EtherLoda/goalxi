@@ -348,10 +348,10 @@ function AcademyPageInner() {
           }
         />
         <StatTile
-          icon="fitness_center"
-          label={t("facility")}
-          value={"Lv " + (academy?.facilityLevel ?? "—")}
-          hint={t("slotsHint")}
+          icon="visibility"
+          label={t("observation")}
+          value={String(academy?.observationPoints ?? 0)}
+          hint={t("observationHint")}
         />
         <StatTile
           icon="groups"

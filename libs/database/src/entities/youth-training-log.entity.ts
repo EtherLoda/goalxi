@@ -13,7 +13,7 @@ export interface YouthTpBreakdown {
     base: number;
     /** Youth age curve multiplier (0.70-0.92). */
     ageFactor: number;
-    /** Academy rating x facility x personality x coach (0.80-1.35). */
+    /** Academy rating x personality x coach (0.81-1.48). */
     quality: number;
     /** Match exposure multiplier: min(1, minutes / 90). */
     exposure: number;
@@ -29,6 +29,7 @@ export interface YouthTpBreakdown {
     // support question ("why did my ★5 academy only give 12 points?")
     // can be answered from one row without replaying the week.
     academy?: number;
+    /** @deprecated facility multiplier; only rows written before 2026-11-18. */
     facility?: number;
     personality?: number;
     coach?: number;

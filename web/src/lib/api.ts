@@ -64,7 +64,6 @@ export interface AcademyOverview {
     name: string;
     rating: number;
     capacity: number;
-    facilityLevel: number;
     coach: AcademyCoach | null;
     /** Youth coaches on the books and not yet assigned (D13: one at most). */
     availableCoaches: AcademyCoach[];

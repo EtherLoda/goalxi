@@ -96,7 +96,6 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     teamId,
     rating: 3,
     capacity: 16,
-    facilityLevel: 3,
     coachStaffId: null,
     slotPlayerIds: [1, 2, 3],
   } as unknown as TeamAcademyEntity;

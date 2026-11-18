@@ -5,7 +5,6 @@ import { computeYouthTpCeiling } from './adult-training-tp';
 import { getSkillLevel } from './training-calculator';
 import {
   ACADEMY_RATING_MULTIPLIER,
-  FACILITY_LEVEL_MULTIPLIER,
   PERSONALITY_MULTIPLIER,
   YOUTH_AGE_FACTOR,
   YOUTH_POSITION_WEIGHTS,
@@ -106,40 +105,37 @@ describe('rollTrainingSkill', () => {
 });
 
 describe('computeYouthQuality', () => {
-  it('multiplies academy, facility, personality and coach', () => {
+  it('multiplies academy rating, personality and coach', () => {
     const quality = computeYouthQuality({
       academyRating: 3,
-      facilityLevel: 3,
       personality: 'balanced',
       coachLevel: 3,
     });
     expect(quality.academy).toBe(ACADEMY_RATING_MULTIPLIER[3]);
-    expect(quality.facility).toBe(FACILITY_LEVEL_MULTIPLIER[3]);
     expect(quality.personality).toBe(PERSONALITY_MULTIPLIER.balanced);
     expect(quality.coach).toBeCloseTo(1.12, 6);
-    expect(quality.quality).toBeCloseTo(1.176, 4);
+    expect(quality.quality).toBeCloseTo(1.12, 4);
   });
 
   it('clamps a missing coach to 1.00 and an unknown personality to balanced', () => {
-    const quality = computeYouthQuality({ academyRating: 1, facilityLevel: 1 });
+    const quality = computeYouthQuality({ academyRating: 1 });
     expect(quality.coach).toBe(1);
     expect(quality.personality).toBe(1);
-    expect(quality.quality).toBeCloseTo(0.95 * 0.9, 4);
+    expect(quality.quality).toBeCloseTo(0.9, 4);
   });
 });
 
 describe('computeYouthTp', () => {
-  it('reproduces the blueprint worked example (16yo, 3-star, L3 facility, L3 coach)', () => {
+  it('reproduces the blueprint worked example (16yo, 3-star, L3 coach)', () => {
     const { quality } = computeYouthQuality({
       academyRating: 3,
-      facilityLevel: 3,
       personality: 'balanced',
       coachLevel: 3,
     });
     const result = computeYouthTp({ age: 16, quality, exposure: 1 });
     expect(result.ageFactor).toBe(YOUTH_AGE_FACTOR[16]);
-    expect(result.raw).toBeCloseTo(31.05, 2);
-    expect(result.tp).toBeCloseTo(31.05, 2);
+    expect(result.raw).toBeCloseTo(29.57, 2);
+    expect(result.tp).toBeCloseTo(29.57, 2);
     expect(result.capped).toBe(false);
   });
 

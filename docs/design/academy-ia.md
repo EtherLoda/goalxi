@@ -6,6 +6,7 @@
 > - 用户否决了 §5 的方案 B（单表 `player` + `academy_id` + 生成列），改为独立 `youth_player` 表（迁移 `1789630000000-SplitYouthPlayers`，见 dev-plan §14.1）。本文 §5 仅作决策记录保留。
 > - 后端 `POST /scouts/*` 全链路已删除（controller/service/module/narrative/spec、周度 cron、onboarding seed、前端 `scouts` 命名空间与 `youth.scouts` i18n）。
 > - 五页 IA 重组（仪表盘 / 阵容 / 比赛 / 职员 / 招生）**仍未执行**；当前页面仍是 `/academy`、`/academy/signings`、`/academy/fixtures`、`/academy/players/[id]`。
+> - **设施维度已移除**（2026-11-18，迁移 `1789640000000-RemoveAcademyFacility`）。下文 §3 的设施卡、§5 的 `POST /academy/facility` 缺口、§6 的设施升级数值与 §7 的 P2 设施条目全部作废。
 范围：青训前端信息架构、old scout 页退场、`is_youth` 标记的长期风险与替代方案。
 
 ---
@@ -44,7 +45,7 @@
 | `/[locale]/academy/signings` | 招生候选 + 抽卡 | 位置正确，保留 |
 | `/[locale]/academy/players/[id]` | 档案：迷雾 / 准备度 / 情报 / 承诺 / 训练史 | 路由不在「阵容」下，和成年队 `/players/[id]` 的结构不对应 |
 | `/[locale]/academy/fixtures` | 本周预约 / 入池 / 邀请 / 历史 | 命名与成年队 `/matches` 不一致 |
-| （无） | 职员 | 教练指派塞在仪表盘里，设施升级没有入口 |
+| （无） | 职员 | 教练指派塞在仪表盘里，没有独立职员页 |
 
 ---
 
@@ -59,7 +60,7 @@
 | 阵容 | `/[locale]/academy/squad` | 名单、3 个训练名额、提拔/解约 |
 | （无侧栏）球员档案 | `/[locale]/academy/squad/[id]` | 单个球员的全部信息 |
 | 比赛 | `/[locale]/academy/matches` | 订比赛、看比分 |
-| 职员 | `/[locale]/academy/staff` | 青年教练、设施、评级 |
+| 职员 | `/[locale]/academy/staff` | 青年教练、评级 |
 | 招生 | `/[locale]/academy/signings` | 本周候选与签约 |
 
 规则：
@@ -75,7 +76,7 @@
 
 ### 4.1 仪表盘 `/academy`
 
-- 顶部：学院评级（星 + 点数条）、设施等级、容量、本周训练进度。
+- 顶部：学院评级（星 + 点数条）、容量、本周训练进度。
 - 「本周待办」三张：未填满 3 个名额 / 未订本周比赛 / 还有未处理的招生候选（有才显示）。
 - 下一场：对手、主客、时间、预计强度。
 - 名人堂最近 3 人（链接到完整榜单）。
@@ -100,7 +101,6 @@
 ### 4.5 职员 `/academy/staff`
 
 - 青年教练卡：当前教练（姓名 / 等级 / 乘数说明）、可指派列表（`overview.availableCoaches`）、解雇、`/{locale}/staff` 的聘用入口。
-- 设施卡：Lv1-5、当前 quality 系数（0.95/1.00/1.05/1.10/1.15）、周维护费、升级按钮与成本。
 - 评级卡：rating_points、本季来源明细（提拔 ×20 / 首发 ×1 / 青训胜 ×5 / 违约 −10）。
 
 ### 4.6 招生 `/academy/signings`
@@ -113,11 +113,9 @@
 
 | 缺口 | 现状 | 方案 | 成本 |
 |---|---|---|---|
-| 设施升级 | 无端点，`facilityLevel` 只在 founding 时置 1 | `POST /academy/facility`：校验余额、扣款、Lv+1 上限 5、记一条 `TransactionEntity`（类型复用 `YOUTH_TEAM`）；周维护在既有赛季结算里扣 | 0.5 天（含经济数值拍板） |
 | 青年教练聘用 | `POST /staff/hire { role: 'youth_coach', level }` 已支持，`role already filled` 已落实 D13 | 职员页直接调这个端点 + `POST /academy/coach` 指派 | 0（前端） |
 | 阵容页字段 | `GET /academy/players` 已返回全部所需 | 无 | 0 |
 
-设施升级金额不能直接写死：蓝图 §4.5 只给相对值（Lv1→2 ≈ 6 周联赛收入 … Lv4→5 ≈ 60 周），周维护 3k / 8k / 18k / 40k。建议升级价 = 周维护 × 20 = 60k / 160k / 360k / 800k，需拍板。
 
 ---
 
@@ -178,7 +176,7 @@
 |---|---|---|
 | P0 ✅ | 删球探页与侧栏项 | 已完成 |
 | P1 | 路由重组：`/academy/squad`、`/squad/[id]`、`/matches`（由 fixtures 改名）、`/staff`；仪表盘瘦身；侧栏 5 项；i18n 增补 | 0.5 天 |
-| P2 | 设施升级端点 + 职员页设施卡 + 经济数值标定 | 0.5 天 |
+| P2 | 职员页经济数值标定 | 0.5 天 |
 | P3 | `player.academy_id` 迁移 + 生成列 + 3 个写入点 + `player` 守卫 + 回归测试 | 1-1.5 天 |
 | P4 | 视觉走查：五页与成年队 page shell 对齐（间距、表头、空状态） | 0.5 天 |
 
@@ -197,6 +195,5 @@
 
 ## 9. 待拍板
 
-1. 数据模型选 **B**（推荐）还是维持 A？
-2. 设施升级价 = 周维护 × 20（60k / 160k / 360k / 800k）是否可以？
-3. 成年球探抽卡：并入 `/transfers` 重建，还是彻底删除后端端点？
+1. 数据模型：已定为独立 `youth_player` 表（方案 B 被否决，2026-11-18）。
+2. 成年球探抽卡：后端端点已彻底删除（2026-11-18）。

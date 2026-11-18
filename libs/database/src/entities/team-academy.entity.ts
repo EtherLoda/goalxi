@@ -44,10 +44,6 @@ export class TeamAcademyEntity extends AbstractEntity {
     @Column({ type: 'int', default: 16 })
     capacity!: number;
 
-    /** Facility level 1-5. Multiplies weekly training points (0.95-1.15). */
-    @Column({ name: 'facility_level', type: 'int', default: 1 })
-    facilityLevel!: number;
-
     /**
      * The single youth coach (D5/D13: exactly one). FK to `staff`; the
      * staff row's role must be `YOUTH_COACH`. Nullable so a club can run

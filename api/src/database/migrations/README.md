@@ -247,6 +247,22 @@ two logging tables back at `player`, and drops `youth_player`. Data written
 to `youth_player` after `up()` survives the round trip only because `down()`
 copies it back — do not run it as a casual rollback.
 
+### 22. **RemoveAcademyFacility** (1789640000000)
+
+Drops `team_academy.facility_level`. The column fed `FACILITY_LEVEL_MULTIPLIER`
+(Lv1 0.95 … Lv5 1.15) into `computeYouthQuality`, directly beside the youth
+coach (Lv5 = 1.20): two multipliers on the same weekly TP, so the two upgrade
+buttons did the same thing. Training speed is now the coach's job alone —
+`quality = academy rating x personality x coach` — and `computeYouthQuality`
+lost its `facilityLevel` input and its `facility` breakdown entry. The column is
+dropped entirely rather than retuned, so no code path can read it by accident.
+
+No back-fill is needed: the only writer ever set the column to 1 at founding,
+so a revert restores exactly the value the removed code wrote.
+
+Reversible: `down()` re-adds `facility_level` (`int NOT NULL DEFAULT 1`) with
+the `CHK_team_academy_facility_level` range check (1..5).
+
 ## Running Migrations
 
 ### Apply Pending Migrations

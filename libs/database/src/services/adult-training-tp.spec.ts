@@ -61,10 +61,11 @@ describe('computeAdultTpForAge', () => {
   });
 
   it('leaves headroom for a mid-tier academy at age 16', () => {
-    // Design worked example (blueprint 4.1): 16yo at a 3-star academy with a
-    // level-3 facility and a level-3 youth coach reaches 31.05 TP/week. A cap
-    // of 28.5 would silently clip it and make the facility upgrade worthless.
-    expect(computeYouthTpCeiling(16)).toBeGreaterThan(31.05);
+    // Design worked example (blueprint 4.1; facility removed 2026-11-18):
+    // 16yo at a 3-star academy with a level-3 youth coach reaches 29.57
+    // TP/week. A cap of 28.5 would silently clip it and make the coach
+    // upgrade worthless.
+    expect(computeYouthTpCeiling(16)).toBeGreaterThan(29.57);
     expect(computeYouthTpCeiling(16)).toBeCloseTo(35.63, 1);
   });
 });
