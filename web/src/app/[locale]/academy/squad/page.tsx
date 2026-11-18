@@ -1,6 +1,7 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
+import clsx from "clsx";
 import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -243,6 +244,7 @@ function SquadPageInner() {
   }
 
   const counts = overview?.counts;
+  const selectedSlot = selected ? slots.indexOf(selected.id) : -1;
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">
@@ -344,20 +346,14 @@ function SquadPageInner() {
                 <p className="mt-3 font-headline text-sm text-muted">{t("emptyRoster")}</p>
               </div>
             ) : (
-              sorted.map((player) => {
-                const slotIndex = slots.indexOf(player.id);
-                return (
-                  <AcademyPlayerRow
-                    key={player.id}
-                    player={player}
-                    slotIndex={slotIndex}
-                    slotLocked={slotIndex < 0 && slots.length >= 3}
-                    selected={player.id === selectedId}
-                    onSelect={() => setSelectedId(player.id)}
-                    onToggleSlot={() => toggleSlot(player.id)}
-                  />
-                );
-              })
+              sorted.map((player) => (
+                <AcademyPlayerRow
+                  key={player.id}
+                  player={player}
+                  selected={player.id === selectedId}
+                  onSelect={() => setSelectedId(player.id)}
+                />
+              ))
             )}
           </div>
         </GlassPanel>
@@ -441,6 +437,20 @@ function SquadPageInner() {
                   band={selected.readiness.band}
                 />
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || (selectedSlot < 0 && slots.length >= 3)}
+                    onClick={() => toggleSlot(selected.id)}
+                    title={t("slotsHint")}
+                    className={clsx(
+                      "rounded-lg border px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] transition-colors disabled:opacity-40",
+                      selectedSlot >= 0
+                        ? "border-primary/45 bg-primary/15 text-primary"
+                        : "border-outline-variant/25 text-on-surface-variant hover:border-primary/40 hover:text-primary",
+                    )}
+                  >
+                    {selectedSlot >= 0 ? t("slot") + " " + (selectedSlot + 1) : t("slots")}
+                  </button>
                   <Link
                     href={"/" + locale + "/academy/squad/" + selected.id}
                     className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary"

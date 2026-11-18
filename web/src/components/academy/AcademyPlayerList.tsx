@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
 import type { AcademyPlayer } from "@/lib/api";
 
-/** How many of the player's skills the scout has pinned at all. */
+/** How many of the player skills the scout has pinned at all. */
 export function AwarenessPips({
   awareness,
   total = 10,
@@ -31,30 +31,22 @@ function initialsOf(name: string): string {
 }
 
 /**
- * One academy row, shaped like the senior `SquadPlayerRow`: 40px avatar, name
- * over a meta line, the number on the right. Two youth-only differences: the
- * training-slot toggle sits on the left edge, and there is no wage line
- * because a youth costs nothing.
+ * One academy row, deliberately bare: avatar, name and age. The senior row
+ * carries position, fitness, form and wage; a youth has none of those, and the
+ * awareness chip, the training-slot button and the overall number were dropped
+ * on request (2026-11-18). The slot toggle now lives in the detail card.
  */
 export function AcademyPlayerRow({
   player,
-  slotIndex,
-  slotLocked,
   selected,
   onSelect,
-  onToggleSlot,
 }: {
   player: AcademyPlayer;
-  slotIndex: number;
-  slotLocked: boolean;
   selected: boolean;
   onSelect: () => void;
-  onToggleSlot: () => void;
 }) {
-  const t = useTranslations("youth.academy");
   const tCommon = useTranslations("common");
   const locale = useLocale();
-  const total = player.isGoalkeeper ? 9 : 10;
   return (
     <div
       role="button"
@@ -73,25 +65,6 @@ export function AcademyPlayerRow({
           : "border-transparent hover:bg-white/[0.03]",
       )}
     >
-      <button
-        type="button"
-        aria-pressed={slotIndex >= 0}
-        aria-label={t("slots")}
-        disabled={slotLocked}
-        onClick={(event) => {
-          event.stopPropagation();
-          onToggleSlot();
-        }}
-        className={clsx(
-          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-label text-[9px] font-bold tabular-nums transition-colors",
-          slotIndex >= 0
-            ? "border-primary/50 bg-primary/20 text-primary"
-            : "border-outline-variant/30 text-outline hover:border-primary/40 hover:text-primary",
-          slotLocked && "opacity-30",
-        )}
-      >
-        {slotIndex >= 0 ? slotIndex + 1 : "+"}
-      </button>
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-high font-headline text-[13px] font-black text-on-surface-variant">
         {initialsOf(player.name)}
       </div>
@@ -103,20 +76,8 @@ export function AcademyPlayerRow({
         >
           {player.name}
         </Link>
-        <div className="mt-0.5 flex items-center gap-tight font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
-          <span>{player.position ?? "—"}</span>
-          <span className="text-outline-variant/60">·</span>
-          <span>{tCommon("ageFormat", { y: player.age, d: player.ageDays })}</span>
-          <span className="text-outline-variant/60">·</span>
-          <AwarenessPips awareness={player.awareness} total={total} />
-        </div>
-      </div>
-      <div className="shrink-0 text-right">
-        <div className="font-headline text-lg font-black leading-none tabular-nums text-on-surface">
-          {player.overall}
-        </div>
-        <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.08em] text-outline">
-          {slotIndex >= 0 ? t("slot") + " " + (slotIndex + 1) : "—"}
+        <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
+          {tCommon("ageFormat", { y: player.age, d: player.ageDays })}
         </div>
       </div>
       <AppIcon name="chevron_right" className="shrink-0 text-[16px] text-outline" />
