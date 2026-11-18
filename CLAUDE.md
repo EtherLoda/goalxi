@@ -298,6 +298,14 @@ settlement tick reads that coach's level into `computeYouthQuality`
   (`__dirname + '/../**/*.entity{.ts,.js}'`), so a new one must be added to
   **both** `api/src/database/data-source.ts` and
   `api/src/database/typeorm-config.service.ts` `entities` arrays.
+- **A `libs/database` change needs a re-emit *and* an api restart.** The api
+  process loads `@goalxi/database` from `libs/database/dist`, and
+  `pnpm start:dev` only watches `api/src`, so a running server keeps the old
+  module: after adding an export in `libs/database/src` and re-running
+  `npx tsc`, `tsc --noEmit` passes while the live API throws
+  `(0 , _database.foo) is not a function` on the first call. Run `npx tsc` in
+  `libs/database` (it writes `dist/`), then touch any `api/src` file so the
+  watcher restarts — a restart is the only thing that reloads the module.
 - A service can only inject a repository its **own** module registered in
   `TypeOrmModule.forFeature([...])` — no module here re-exports
   `TypeOrmModule`, so a repository is never visible across module boundaries.
