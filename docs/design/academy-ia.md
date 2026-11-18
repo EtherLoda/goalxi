@@ -5,7 +5,9 @@
 > **2026-11-18 状态更新**
 > - 用户否决了 §5 的方案 B（单表 `player` + `academy_id` + 生成列），改为独立 `youth_player` 表（迁移 `1789630000000-SplitYouthPlayers`，见 dev-plan §14.1）。本文 §5 仅作决策记录保留。
 > - 后端 `POST /scouts/*` 全链路已删除（controller/service/module/narrative/spec、周度 cron、onboarding seed、前端 `scouts` 命名空间与 `youth.scouts` i18n）。
-> - 五页 IA 重组（仪表盘 / 阵容 / 比赛 / 职员 / 招生）**仍未执行**；当前页面仍是 `/academy`、`/academy/signings`、`/academy/fixtures`、`/academy/players/[id]`。
+> - 五页 IA 重组（仪表盘 / 阵容 / 比赛 / 职员 / **球探发掘**）**仍未执行**；当前页面仍是 `/academy`、`/academy/signings`、`/academy/fixtures`、`/academy/players/[id]`。
+> - **招生改为球探发掘**（2026-11-18，用户 m03070）：删除「每周自动生成候选 + 3 次抽卡」，改为雇佣球探（Lv1-3）后每周 `call` 1/2/3 次、每周最多招募 1 人、招募后当周封盘、周重置；`/academy/signings` 将被 `/academy/scouting` 取代，职员页扩为「青训教练 + 球探」。规格见 `academy-ui-rework-plan.md` §5.5 / §5.6。
+> - **UI 重组计划已另起文件**：`docs/design/academy-ui-rework-plan.md`（2026-11-18）——成年队结构镜像 + 迷雾可视化规格。本文 §3 / §4 / §7 的页面与组件部分以其为准。
 > - **设施维度已移除**（2026-11-18，迁移 `1789640000000-RemoveAcademyFacility`）。下文 §3 的设施卡、§5 的 `POST /academy/facility` 缺口、§6 的设施升级数值与 §7 的 P2 设施条目全部作废。
 范围：青训前端信息架构、old scout 页退场、`is_youth` 标记的长期风险与替代方案。
 
