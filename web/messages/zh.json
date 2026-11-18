@@ -404,6 +404,14 @@
         "fogPotential": "潜力上限",
         "lastTraining": "上次训练",
         "potentialUnknown": "潜力未知",
+        "awarenessLabel": "探索度",
+        "potentialTiers": {
+          "LOW": "低",
+          "REGULAR": "普通",
+          "HIGH_PRO": "高潜",
+          "ELITE": "精英",
+          "LEGEND": "传奇"
+        },
         "age": "年龄",
         "avgAwareness": "平均探查",
         "notFounded": "还没有开启青训学院。",

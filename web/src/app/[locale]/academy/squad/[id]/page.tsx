@@ -225,13 +225,19 @@ export default function AcademyDossierPage() {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <StatTile
-          label={t("colOvr")}
-          value={String(detail.overall)}
+          label={t("awarenessLabel")}
+          value={detail.awareness + "/" + (detail.isGoalkeeper ? 9 : 10)}
         />
-        <StatTile label={t("colReadiness")} value={detail.readiness.score} />
-        <StatTile label={t("player.potential")} value={detail.potentialTier ?? t("player.unknown")} />
+        <StatTile
+          label={t("player.potential")}
+          value={
+            detail.potentialTier
+              ? t(`potentialTiers.${detail.potentialTier}`)
+              : t("player.unknown")
+          }
+        />
         <StatTile label={t("slot")} value={detail.slotIndex === null ? "—" : detail.slotIndex + 1} />
       </div>
 

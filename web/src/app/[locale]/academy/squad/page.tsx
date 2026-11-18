@@ -1,11 +1,9 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import clsx from "clsx";
-import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   api,
   type AcademyHallOfFameEntry,
@@ -14,23 +12,14 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
-import {
-  ConfirmDialog,
-  RatingStars,
-  ReadinessMeter,
-  Toast,
-} from "@/components/academy/AcademyUi";
+import { RatingStars, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
-import {
-  AcademyListSkeleton,
-  AcademyPlayerRow,
-  AwarenessPips,
-} from "@/components/academy/AcademyPlayerList";
+import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { MetaCell } from "@/components/player/profile/player-profile-primitives";
 
-type SortKey = "overall" | "age" | "awareness" | "slot";
+type SortKey = "age" | "awareness" | "slot";
 
 function HeaderStat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -68,7 +57,6 @@ function SquadPageInner() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
   const search = useSearchParams();
   const { team } = useAuth();
 
@@ -81,8 +69,7 @@ function SquadPageInner() {
   const [slots, setSlots] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [sortKey, setSortKey] = useState<SortKey>("overall");
-  const [pending, setPending] = useState<"promote" | "release" | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("awareness");
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -139,27 +126,22 @@ function SquadPageInner() {
   const sorted = useMemo(() => {
     const list = [...players];
     if (sortKey === "age") {
-      list.sort((a, b) => a.age - b.age || a.ageDays - b.ageDays || b.overall - a.overall);
-    } else if (sortKey === "awareness") {
-      list.sort((a, b) => b.awareness - a.awareness || b.overall - a.overall);
+      list.sort((a, b) => a.age - b.age || a.ageDays - b.ageDays);
     } else if (sortKey === "slot") {
       const index = (id: number) => {
         const at = slots.indexOf(id);
         return at < 0 ? 99 : at;
       };
-      list.sort((a, b) => index(a.id) - index(b.id) || b.overall - a.overall);
+      list.sort((a, b) => index(a.id) - index(b.id) || a.age - b.age);
     } else {
-      list.sort((a, b) => b.overall - a.overall);
+      list.sort((a, b) => b.awareness - a.awareness || a.age - b.age);
     }
     return list;
   }, [players, slots, sortKey]);
 
   const selected = players.find((p) => p.id === selectedId) ?? null;
 
-  /** Averages are display-only; they never feed the readiness maths. */
-  const avgOverall = players.length
-    ? Math.round(players.reduce((sum, p) => sum + p.overall, 0) / players.length)
-    : 0;
+  /** Display-only: how much of the roster the club has actually scouted. */
   const avgAwareness = players.length
     ? (players.reduce((sum, p) => sum + p.awareness, 0) / players.length).toFixed(1)
     : "0.0";
@@ -187,48 +169,6 @@ function SquadPageInner() {
     }
   };
 
-  const toggleSlot = async (playerId: number) => {
-    if (busy) return;
-    const next = slots.includes(playerId)
-      ? slots.filter((id) => id !== playerId)
-      : slots.length >= 3
-        ? slots
-        : [...slots, playerId];
-    setSlots(next);
-    setBusy(true);
-    try {
-      await api.academy.setSlots(next);
-    } catch (err) {
-      setSlots(slots);
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "save failed" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const runAction = async () => {
-    if (!pending || !selected) return;
-    const kind = pending;
-    const player = selected;
-    setPending(null);
-    setBusy(true);
-    try {
-      if (kind === "promote") {
-        await api.academy.promote(player.id);
-        setToast({ kind: "success", text: t("promoted", { name: player.name }) });
-      } else {
-        await api.academy.release(player.id);
-        setToast({ kind: "success", text: t("released", { name: player.name }) });
-      }
-      setSelectedId(null);
-      await load();
-    } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "action failed" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   if (!isOwnTeam) {
     return (
       <div className="mx-auto max-w-6xl px-6 py-6 sm:px-8">
@@ -244,7 +184,6 @@ function SquadPageInner() {
   }
 
   const counts = overview?.counts;
-  const selectedSlot = selected ? slots.indexOf(selected.id) : -1;
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">
@@ -303,8 +242,6 @@ function SquadPageInner() {
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <HeaderStat label={t("capacity")} value={(counts?.total ?? 0) + "/" + (academy?.capacity ?? 0)} />
           <span className="h-7 w-px bg-outline-variant/40" />
-          <HeaderStat label={t("colOvr")} value={avgOverall} />
-          <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat label={t("avgAwareness")} value={avgAwareness} />
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat label={t("slots")} value={slots.length + "/3"} />
@@ -330,7 +267,6 @@ function SquadPageInner() {
                 onChange={(event) => setSortKey(event.target.value as SortKey)}
                 className="rounded border border-outline-variant/30 bg-surface px-1.5 py-1 font-label text-kicker uppercase tracking-[0.12em] text-on-surface focus:border-primary/40 focus:outline-none"
               >
-                <option value="overall">{t("sortOverall")}</option>
                 <option value="age">{t("sortAge")}</option>
                 <option value="awareness">{t("sortAwareness")}</option>
                 <option value="slot">{t("sortSlot")}</option>
@@ -410,71 +346,22 @@ function SquadPageInner() {
                       {"#" + String(selected.id).padStart(8, "0")}
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-outline-variant/25 bg-white/[0.04] px-2 py-0.5 font-label text-kicker uppercase tracking-[0.12em] text-on-surface-variant">
-                      {selected.position ?? "—"}
-                    </span>
-                    <AwarenessPips
-                      awareness={selected.awareness}
-                      total={selected.isGoalkeeper ? 9 : 10}
-                    />
-                  </div>
                   <div className="mt-panel grid grid-cols-3 gap-x-gutter">
                     <MetaCell label={t("age")}>
                       {tCommon("ageFormat", { y: selected.age, d: selected.ageDays })}
                     </MetaCell>
-                    <MetaCell label={t("colOvr")}>{selected.overall}</MetaCell>
+                    <MetaCell label={t("awarenessLabel")}>
+                      {selected.awareness + "/" + (selected.isGoalkeeper ? 9 : 10)}
+                    </MetaCell>
                     <MetaCell label={t("player.potential")}>
-                      {selected.potentialTier ?? t("potentialUnknown")}
+                      {selected.potentialTier
+                        ? t(`potentialTiers.${selected.potentialTier}`)
+                        : t("potentialUnknown")}
                     </MetaCell>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-outline-variant/15 py-3">
-                <ReadinessMeter
-                  score={selected.readiness.score}
-                  band={selected.readiness.band}
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busy || (selectedSlot < 0 && slots.length >= 3)}
-                    onClick={() => toggleSlot(selected.id)}
-                    title={t("slotsHint")}
-                    className={clsx(
-                      "rounded-lg border px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] transition-colors disabled:opacity-40",
-                      selectedSlot >= 0
-                        ? "border-primary/45 bg-primary/15 text-primary"
-                        : "border-outline-variant/25 text-on-surface-variant hover:border-primary/40 hover:text-primary",
-                    )}
-                  >
-                    {selectedSlot >= 0 ? t("slot") + " " + (selectedSlot + 1) : t("slots")}
-                  </button>
-                  <Link
-                    href={"/" + locale + "/academy/squad/" + selected.id}
-                    className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary"
-                  >
-                    {t("actions.detail")}
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setPending("promote")}
-                    className="rounded-lg bg-primary px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-primary transition-opacity disabled:opacity-40"
-                  >
-                    {t("actions.promote")}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setPending("release")}
-                    className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-outline transition-colors hover:border-error/40 hover:text-error"
-                  >
-                    {t("actions.release")}
-                  </button>
-                </div>
-              </div>
 
               <div>
                 <div className="mb-tight flex flex-wrap items-center justify-between gap-2">
@@ -505,22 +392,6 @@ function SquadPageInner() {
         </GlassPanel>
       </div>
 
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending === "release" ? t("actions.release") : t("actions.promote")}
-        body={
-          selected && pending
-            ? pending === "promote"
-              ? t("promoteConfirm", { name: selected.name })
-              : t("releaseConfirm", { name: selected.name })
-            : ""
-        }
-        confirmLabel={t("confirm")}
-        cancelLabel={t("cancel")}
-        danger={pending === "release"}
-        onConfirm={runAction}
-        onCancel={() => setPending(null)}
-      />
 
       {toast ? <Toast kind={toast.kind} text={toast.text} /> : null}
     </div>

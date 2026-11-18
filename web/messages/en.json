@@ -404,6 +404,14 @@
         "fogPotential": "Ceiling",
         "lastTraining": "Last training",
         "potentialUnknown": "Potential unknown",
+        "awarenessLabel": "Knowledge",
+        "potentialTiers": {
+          "LOW": "Low",
+          "REGULAR": "Regular",
+          "HIGH_PRO": "High potential",
+          "ELITE": "Elite",
+          "LEGEND": "Legend"
+        },
         "age": "Age",
         "avgAwareness": "Avg. known",
         "notFounded": "The academy has not been opened yet.",

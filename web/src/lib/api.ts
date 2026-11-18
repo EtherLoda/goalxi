@@ -19,14 +19,11 @@ export interface AcademyPlayer {
   ageDays: number;
   position: string | null;
   isGoalkeeper: boolean;
-  /** PWI of the player's real skills - one number, like the senior side. */
-  overall: number;
   /** Innate specialty, or null when he has none. */
   specialty: { code: string; tier: string | null } | null;
   /** Null until the ceiling has been scouted (M2 fog); see potentialKnown. */
   potentialTier: string | null;
   potentialKnown: boolean;
-  readiness: { score: number; band: "blocked" | "caution" | "ready" };
   slotIndex: number | null;
   awareness: number;
   skills: AcademySkill[];
@@ -132,7 +129,6 @@ export interface AcademyOffer {
   position: string | null;
   isGoalkeeper: boolean;
   specialty: { code: string; tier: string | null } | null;
-  overall: number;
   potentialTier: string | null;
   awareness: number;
   skills: AcademySkill[];

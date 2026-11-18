@@ -420,7 +420,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 用户 m03010 要求「青训页面按成年队的结构重组，尽量借鉴成年队的 UI 设计」，并单独设计迷雾在球员卡上的呈现；m03070 把「招生」改成「球探发掘」。计划见 `docs/design/academy-ui-rework-plan.md`，本节记录落地结果。
 
-### 15.1 路由与导航（五页）
+### 15.1 路由与导航（四页）
 
 | 路由 | 状态 | 说明 |
 |---|---|---|
@@ -454,14 +454,23 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 - `skillInterval()` / `SkillInterval` 已从 `libs/database/src/services/youth-academy.ts` 删除；`fogCurrentKnown` / `fogPotentialKnown` 分别判一侧，`fogKnown` 退化为「任一侧已知」（`awareness`、`pickFogTarget` 仍用它）。
 - 通道分工：`applyTrainingFog`（3 次命中）与 `applyFullMatchFog`（每 3 场满场，精神对）**只揭当前**——看他训练看不出上限；`observe` 的录像（2 点）走 `FogTargetKind: potential` + `revealPotential`，同时置 `potentialRevealed`；`revealSkill` 两侧都置（毕业）。
 - `AcademySkillDto = { key, current, potential }`，未揭示的一侧是 `null`（服务端不泄漏），等级 `Math.floor`（6.54 → 6）。
-- `AcademyPlayerDto` / `offerDto` **删掉 `overallRange`**，`overall` 回到单值；两者都下发 `ageDays`（`daysAlive - age × 77`），`offerDto` 另有 `specialty`。
+- `AcademyPlayerDto` / `offerDto` 删掉 `overallRange`；2026-11-18 起**连 `overall` 与 `readiness` 也删除**（PWI 由半隐藏技能算出，不属于可展示信息，见 §15.3），只留 `awareness` 与 `potentialTier`；两者都下发 `ageDays`（`daysAlive - age × 77`），`offerDto` 另有 `specialty`。
 - 候选生成 `revealedSkillCount: 4`：`candidateFog()` 把前 2 项 `revealCurrent`、后 2 项 `revealPotential`，一次叫球探给「2 个当前 + 2 个潜力」；`potentialRevealed` 仍靠录像。
 - 特技改为半盲：`youth_player.specialty_revealed`（迁移 `1789660000000-AddSpecialtyReveal`）在 `buildCandidateOnce` 里 `Math.random() < 0.5`，签约与建院阵容强制为 true；`offerDto` 只在为 true 时下发 `specialty`。
 - 叫球探对话框头部只留姓名与头像（位置 / 年龄 / OVR 那行已删，用户 m04484）；叙述里只有当前值的技能走 `pitchSkill`，只有上限的走 `pitchCeiling`。
 
 **叫球探对话框**：`callScout()` 返回后若出现新候选（按 id 做差集），弹出 `ScoutPitchDialog`，打字机（24ms 每次 +2 字符，`prefers-reduced-motion` 直接全显）逐字显示球探口吻的叙述：`pitchIntro`（姓名 / 年龄 / 天数）→ 每项已知技能的 `pitchSkill`（等级名取 `getSkillTierLabel`，如「他的速度当前是「5 合格」，最高可以到「14 超一流」」）→ `pitchSpecialty`（`getSpecialtyLabel`，仅当候选带特技）→ `pitchOutro`；未揭示技能不出现，一项都没揭示时只说 `pitchUnknown`。底部「拒绝」= 放弃该候选，「同意」= 签约。
 
-### 15.3 球探发掘（替代自动招生）
+### 15.3 卡片精简（2026-11-18，用户 m04826）
+
+- 阵容页详情卡删掉位置 / 探查度 chip（`CB 3/10` 那行）与整条动作栏（准备度条、训练名额、详情、提拔、解约）；三格 `MetaCell` 变成「年龄 / 探索度 / 潜力」，探索度写作 `awareness/总数`（门将 9、外场 10）。
+- 提拔与解约只剩档案页 `/academy/squad/[id]` 的页头按钮；训练名额暂时没有设置入口（用户说训练后续再定）。
+- 档案页的「综评 / 准备度」两块 `StatTile` 删除，改为「探索度 / 潜力 / 名额」三块。
+- `AcademyPlayerDto` 与 `offerDto` 删除 `overall` 与 `readiness`：PWI 由半隐藏技能算出，展示它等于泄漏迷雾；`overview()` 内部仍算 readiness 供 `counts.ready/caution` 使用。
+- 阵容排序去掉「综合」，默认按探索度（降序，同龄按年龄）；表头的平均综合换成平均探索。
+- 潜力档本地化：`youth.academy.potentialTiers.{LOW,REGULAR,HIGH_PRO,ELITE,LEGEND}`（低 / 普通 / 高潜 / 精英 / 传奇）。
+
+### 15.4 球探发掘（替代自动招生）
 
 - 新 `StaffRole.YOUTH_SCOUT`（迁移 `1789650000000-AddAcademyScouting`），`team_academy.scout_staff_id` 单槽；教练与球探都封顶 3 级，且**不占**一线队 5 个职员名额。
 - call 次数 = 球探等级（1/2/3）；`scout_call_week` + `scout_calls_used` 按周惰性重置；`recruit_week` 等于本周时本周封盘（签下一人后不能再 call）。
@@ -469,11 +478,11 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 - 删除 `generateIntake` 调用链与 `YOUTH_INTAKE_SIZE` / `YOUTH_INTAKE_MAX` / `YOUTH_DRAW_CAP`；繁荣年（`intakeBoom`）改为「每次 call 保底 `potentialAbility >= 75`」。
 - 新接口：`GET /academy/scouting`、`POST /academy/scouting/call`、`POST /academy/scouting/candidates/:id/sign`、`DELETE /academy/scouting/candidates/:id`、`GET /academy/staff`、`POST|DELETE /academy/coach`、`POST|DELETE /academy/scout`；下线全部 `/academy/offers/*`。
 
-### 15.4 组件策略
+### 15.5 组件策略
 
 青训另写薄组件而不改成年队组件，避免成年队回归：`AcademyFog.tsx`（`FogSkillBar` / `FogLegend` / `AcademySkillGrid`）、`AcademyPlayerList.tsx`（`AwarenessPips` / `AcademyPlayerRow` / `AcademyListSkeleton`）、`AcademyUi.tsx`（`StatTile` / `RatingStars` / `ReadinessMeter` / `ConfirmDialog` / `Toast` / `PageHeader`）。布局骨架（`max-w-[1120px]`、`lg:grid-cols-[360px_minmax(0,1fr)]`、68px header strip、40px 头像行、选中态 `border-primary bg-primary/10`）照抄 `teams/squad`。排序独立实现（综合 / 年龄 / 探查度 / 名额），不复用含体能、状态、工资维度的 `squad-sort`。
 
-### 15.5 验证
+### 15.6 验证
 
 | 检查 | 结果 |
 |---|---|
@@ -487,7 +496,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 | `web` `next build` | 通过 |
 | 迁移 `1789650000000` | 已应用于开发库 |
 
-### 15.6 仍未做
+### 15.7 仍未做
 
 - 迷雾是四态静态渲染（未探明 / 只知当前 / 只知潜力 / 已全知），每个技能都占一行；揭示瞬间没有额外动画（条宽变化靠 300ms `transition`，`prefers-reduced-motion` 下关掉）。
 - 阵容页暂无「批量设名额」快捷操作；每个名额仍需逐一点选。

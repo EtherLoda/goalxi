@@ -106,14 +106,11 @@ export interface AcademyPlayerDto {
   ageDays: number;
   position: string | null;
   isGoalkeeper: boolean;
-  /** PWI of the row's real skills - a single number, like the senior side. */
-  overall: number;
   /** Innate specialty, or null when he has none. */
   specialty: { code: string; tier: string | null } | null;
   /** null while the potential tier is still under fog. */
   potentialTier: string | null;
   potentialKnown: boolean;
-  readiness: { score: number; band: 'blocked' | 'caution' | 'ready' };
   slotIndex: number | null;
   awareness: number;
   skills: AcademySkillDto[];
@@ -1012,7 +1009,6 @@ export class AcademyService {
         player.specialtyRevealed && player.coreSpecialty
           ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
           : null,
-      overall: this.overallOf(player),
       potentialTier: !player.potentialRevealed
         ? null
         : derivePotentialTier(player.potentialAbility),
@@ -1327,8 +1323,6 @@ export class AcademyService {
   ): AcademyPlayerDto {
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     const fog = this.fogOf(player);
-    const overall = this.overallOf(player);
-    const readiness = this.readinessOf(player, bench, overall);
     return {
       id: player.id,
       name: player.name,
@@ -1339,12 +1333,10 @@ export class AcademyService {
       specialty: player.coreSpecialty
         ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
         : null,
-      overall,
       potentialTier: !player.potentialRevealed
         ? null
         : derivePotentialTier(player.potentialAbility),
       potentialKnown: player.potentialRevealed,
-      readiness: { score: readiness.score, band: readiness.band },
       slotIndex: slotIndex >= 0 ? slotIndex : null,
       awareness: fogAwareness(fog, keys),
       skills: keys.map((key) => this.skillDto(player, fog, key)),

@@ -198,7 +198,9 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   use dashes — the grid must read like the senior `PlayerSkillGrid`. There is no `skillInterval`, no ±4/±2 band and no
 >   `overallRange`; `AcademySkillDto = { key, current, potential }` leaves the
 >   un-revealed half `null`, and levels are floored (`Math.floor`, 6.54 reads
->   as 6). A scout call reveals four numbers — two current levels and two
+>   as 6). `AcademyPlayerDto` no longer ships `overall` or `readiness` either —
+>   PWI is built from half-hidden skills, so the roster shows `awareness`
+>   instead. A scout call reveals four numbers — two current levels and two
 >   ceilings, `revealedSkillCount: 4` — and the candidate's innate specialty
 >   only surfaces half the time (`youth_player.specialty_revealed`, rolled in
 >   `buildCandidateOnce`, forced true on signing and on the founding squad).
