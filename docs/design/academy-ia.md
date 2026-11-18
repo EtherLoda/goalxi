@@ -15,6 +15,7 @@
 > - **仪表盘删除**（2026-11-18，用户 m03676）：`/academy` 改为 redirect 到 `/academy/squad`，侧栏青训组去掉「仪表盘」；未建院 CTA 抽成共享组件 `web/src/components/academy/AcademyFound.tsx`，阵容/比赛/职员/球探四页都渲染它；改名移到阵容页标题，名人堂前三移到阵容页右栏空态。**职员页重做为成年队 `web/src/app/[locale]/staff/page.tsx` 的样式**：两张 `aspect-[4/5]` 头像卡（等级徽章、周薪、合同到期、更换/解雇）、虚线空位卡、聘用弹窗（1-3 级，签约费=周薪×11）与解雇弹窗（青训职员零违约金，`staffs.service.ts:333`）。
 > - **迷雾收为二态 + 叫球探对话框**（2026-11-18，用户 m04189）：每项技能只有「未知 / 已知」，已知时同时显示精确的当前值与潜力值，`skillInterval` 与 `overallRange` 全部删除（`overall` 回到单值）；`known` 只取 0/1，旧的 1/2/3 在 `normalizeYouthFog` 里归一。一次 `call` 直接揭示 3 项技能，并在新候选出现时弹出 `ScoutPitchDialog`（打字机逐字念球探的报告，底部「拒绝 / 同意」）。细节见 dev-plan §15.2。
 > - **球探页并入职员页**（2026-11-18，用户 m04101）：「叫球探」不再有独立页面——球探卡的等级徽章下方是主按钮「叫球探」（显示当周剩余次数，签下一人后禁用），卡片下方是「本周候选」区（候选卡含迷雾技能网格、签约/放弃）。`/academy/scouting` 改为 redirect 到 `/academy/staff`，`/academy/signings` 直接 redirect 到 `/academy/staff`；侧栏青训组降为三入口（squad / matches / staff）。
+> - **候选只走打字机对话框**（2026-11-18，用户 m04400）：职员页卡片下方的「本周候选」列表整个删除，「叫球探」改为球探卡底部的 📞 图标按钮（在「更换」左侧）。点一次呼叫，新候选直接弹出 `ScoutPitchDialog`（打字机叙述 + 拒绝/同意）；刷新页面时未决定的候选会自动重开。
 范围：青训前端信息架构、old scout 页退场、`is_youth` 标记的长期风险与替代方案。
 
 ---

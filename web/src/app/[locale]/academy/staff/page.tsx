@@ -3,7 +3,6 @@
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { useAuth } from "@/contexts/AuthContext";
-import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import {
   api,
   type AcademyOffer,
@@ -140,108 +139,38 @@ function StaffCard({
           />
           <DetailRow label={t("staff.contractExpiry")} value={formatDate(staff.contractExpiry)} />
         </div>
-        <div className="mt-auto pt-3">
+        <div className="mt-auto flex items-center gap-2 pt-3">
           {role === "scout" && onCall ? (
             <button
               type="button"
               disabled={busy || callsLeft <= 0 || recruitedThisWeek}
               onClick={onCall}
-              className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary transition hover:bg-primary/90 disabled:opacity-40"
+              aria-label={t("scouting.call")}
+              title={t("scouting.call")}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/40 bg-primary/15 text-primary transition hover:bg-primary/25 disabled:opacity-35"
             >
-              <AppIcon name="search" className="text-[13px]" />
-              {t("scouting.call")}
-              <span className="tabular-nums opacity-70">
-                {callsLeft}/{callsTotal}
-              </span>
+              <AppIcon name="call" className="text-[15px]" />
             </button>
           ) : null}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onHire(role)}
-              className="flex-1 rounded-lg border border-outline-variant/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface-variant transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
-            >
-              {t("staff.upgrade")}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onFire(role, staff)}
-              className="rounded-lg border border-error/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-error transition hover:bg-error/10 disabled:opacity-50"
-            >
-              {t("staff.fire")}
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onHire(role)}
+            className="flex-1 rounded-lg border border-outline-variant/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface-variant transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
+          >
+            {t("staff.upgrade")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onFire(role, staff)}
+            className="rounded-lg border border-error/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-error transition hover:bg-error/10 disabled:opacity-50"
+          >
+            {t("staff.fire")}
+          </button>
         </div>
       </div>
     </div>
-  );
-}
-
-function CandidateCard({
-  offer,
-  busy,
-  onSign,
-  onDiscard,
-}: {
-  offer: AcademyOffer;
-  busy: boolean;
-  onSign: () => void;
-  onDiscard: () => void;
-}) {
-  const t = useTranslations("youth.academy");
-  const tSkills = useTranslations("squad.skills");
-  const initials = offer.name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
-  return (
-    <article className="flex flex-col rounded-2xl border border-outline-variant/15 bg-surface-container-low p-4">
-      <header className="flex items-start gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-outline-variant/20 bg-surface-container font-headline text-sm font-black text-primary">
-          {initials}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-headline text-sm font-bold text-on-surface">{offer.name}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-label text-[10px] uppercase tracking-wider text-on-surface-variant">
-            <span className="rounded border border-outline-variant/20 px-1.5 py-0.5">{offer.position ?? "-"}</span>
-            <span>{offer.age}</span>
-            <span className="text-outline-variant">/</span>
-            <span className="font-bold text-on-surface">{offer.overall}</span>
-          </div>
-        </div>
-        <span className="rounded border border-outline-variant/20 px-1.5 py-0.5 font-label text-[8px] uppercase tracking-wider text-on-surface-variant">
-          {offer.potentialTier ?? t("potentialUnknown")}
-        </span>
-      </header>
-
-      <div className="mt-3">
-        <AcademySkillGrid skills={offer.skills} nameOf={(key) => tSkills(key)} columns={1} />
-      </div>
-
-      <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onSign}
-          className="flex-1 rounded-lg bg-primary px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary transition hover:bg-primary/90 disabled:opacity-40"
-        >
-          {t("scouting.sign")}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onDiscard}
-          className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-[10px] uppercase tracking-wider text-on-surface-variant transition hover:border-error/40 hover:text-error disabled:opacity-40"
-        >
-          {t("scouting.discard")}
-        </button>
-      </div>
-    </article>
   );
 }
 
@@ -386,6 +315,11 @@ export default function AcademyStaffPage() {
       setState(staffState);
       setCost(costSummary);
       setBoard(scoutingState);
+      // The pitch is the only surface for a candidate now, so a call that
+      // survived a page reload must not become invisible.
+      if (scoutingState.candidates.length > 0) {
+        setPitch((current) => current ?? scoutingState.candidates[0]);
+      }
     } catch {
       setNotice({ kind: "error", text: t("staff.loadFailed") });
     } finally {
@@ -555,53 +489,6 @@ export default function AcademyStaffPage() {
         {state ? " · " + t("staff.senior") + " " + state.seniorStaffCount + "/" + state.maxSeniorStaff : null}
       </p>
 
-      {board?.boom ? (
-        <div className="mx-auto mt-8 flex max-w-5xl items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5">
-          <AppIcon name="auto_awesome" className="text-sm text-amber-300" />
-          <div>
-            <div className="font-label text-[10px] font-bold uppercase tracking-wider text-amber-200">
-              {t("intakeBoom")}
-            </div>
-            <div className="font-headline text-[11px] text-amber-100/70">{t("scouting.boomHint")}</div>
-          </div>
-        </div>
-      ) : null}
-
-      {board?.recruitedThisWeek ? (
-        <div className="mx-auto mt-4 max-w-5xl rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 font-headline text-[12px] text-primary">
-          {t("scouting.recruitedHint")}
-        </div>
-      ) : null}
-
-      <section className="mx-auto mt-10 max-w-5xl">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-label text-[10px] font-black uppercase tracking-[0.18em] text-on-surface-variant">
-            {t("scouting.candidates")}
-          </h2>
-          <FogLegend />
-        </div>
-        {!board || board.candidates.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-outline-variant/25 px-6 py-12 text-center">
-            <AppIcon name="search_off" className="text-2xl text-on-surface-variant/60" />
-            <p className="mt-3 font-headline text-sm text-on-surface-variant">{t("scouting.empty")}</p>
-            <p className="mt-1 font-headline text-[11px] text-on-surface-variant/70">
-              {t("scouting.emptyHint")}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {board.candidates.map((offer) => (
-              <CandidateCard
-                key={offer.id}
-                offer={offer}
-                busy={busy}
-                onSign={() => signCandidate(offer)}
-                onDiscard={() => discardCandidate(offer)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
 
       {hiring ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setHiring(null)}>

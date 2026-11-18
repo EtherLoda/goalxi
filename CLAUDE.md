@@ -141,8 +141,8 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > `youth-fog.ts`, `youth-meta.ts`), the `youth-settlement` worker (5th job of
 > `weekly-settlement`), the `/academy` API + 4 UI pages mirroring the senior side
 > (squad / squad dossier / matches / staff; the dashboard was removed on
-> 2026-11-18 and `/academy` redirects to `/academy/squad`, and the scouting board
-> was folded into the scout card on `/academy/staff`), fog channels (training
+> 2026-11-18 and `/academy` redirects to `/academy/squad`, and scouting lives on
+> the scout card of `/academy/staff`), fog channels (training
 > hits / full matches / observation points), the single youth-coach slot, the
 > academy-debut tag, the season rating rollover, promises, the sell-on clause,
 > scout calls, the weekly report mail and the hall of fame are in the tree.
@@ -322,8 +322,11 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `web/src/app/[locale]/academy/` — four routes mirroring the senior side:
   `squad/`, `squad/[id]/` (dossier), `matches/`, plus `staff/`; the dashboard is
   gone (2026-11-18) and `page.tsx` is a server-component redirect to `squad/`.
-  The scouting board lives on the staff page: the scout card calls the scout and
-  lists this week candidates (`scouting/` is now a redirect to `staff/`). Legacy
+  Scouting lives on the staff page: the scout card's phone button calls the scout
+  (`scouting/` is a redirect to `staff/`) and the new candidate opens in
+  `ScoutPitchDialog`, the typewriter pitch with accept / reject. There is no
+  candidate list — the dialog is the only surface, so a pending candidate is
+  re-opened on load. Legacy
   `/academy/players/[id]` and `/academy/fixtures` are redirects too.
   `AcademyFound.tsx` holds the founding card every academy page renders before
   `POST /academy/found`.
