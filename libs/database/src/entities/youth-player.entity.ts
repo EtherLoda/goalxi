@@ -72,6 +72,13 @@ export class YouthPlayerEntity extends AbstractEntity {
   @Column({ name: 'potential_revealed', type: 'boolean', default: false })
   potentialRevealed!: boolean;
 
+  /**
+   * Whether the scout spotted his innate specialty. A call only surfaces it
+   * half the time; signing (and the founding squad) always reveals it.
+   */
+  @Column({ name: 'specialty_revealed', type: 'boolean', default: false })
+  specialtyRevealed!: boolean;
+
   @Column({ name: 'created_day', type: 'int', default: 0 })
   createdDay!: number;
 

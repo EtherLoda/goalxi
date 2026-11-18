@@ -191,7 +191,11 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   there is no `skillInterval`, no ±4/±2 band and no `overallRange` any more.
 >   `YouthSkillFog.known` is 0/1 (old 1/2/3 rows normalise to 1 in
 >   `normalizeYouthFog`), `revealSkill` takes no `steps`, and a scout call
->   reveals three skills outright. The scout reports through
+>   reveals **two** skills outright (each with current and potential). Levels
+>   are shown as whole numbers (`Math.floor`, so 6.54 reads as 6), and the
+>   candidate's innate specialty only surfaces half the time
+>   (`youth_player.specialty_revealed`, rolled in `buildCandidateOnce`, forced
+>   true on signing and on the founding squad). The scout reports through
 >   `ScoutPitchDialog` (typewriter, reject/accept) on `/academy/staff`.
 > - **Roster 16-20, intake only at 15-16, purge at 17** (D18/D19).
 > - **No promotion gate** (D6) and **direct promotion to the senior squad**

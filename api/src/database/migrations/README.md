@@ -297,6 +297,25 @@ Follow-up in the data model: unsettled candidates are `youth_player` rows with
 candidate only lives for the week it was called in.
 
 
+### 24. **AddSpecialtyReveal** (1789660000000)
+
+A scout call now reports the candidate's skills as plain numbers, but his
+innate specialty is only half-known: the scout might miss it. The flag lives
+on the row so a page reload cannot reroll it.
+
+What `up()` does:
+
+1. Adds `youth_player.specialty_revealed` (boolean NOT NULL DEFAULT false).
+2. Back-fills every existing row to `true` — those players were displayed
+   unconditionally before the gate, so hiding them now would look like a
+   regression.
+
+The write path: `buildCandidateOnce` rolls `Math.random() < 0.5`, 
+`signCandidate` and `seedStarterSquad` force it to `true` (`offerDto` only
+emits `specialty` when the flag is set). `down()` drops the column, which
+loses the roll but nothing else — the specialty code stays on
+`core_specialty`.
+
 ## Running Migrations
 
 ### Apply Pending Migrations

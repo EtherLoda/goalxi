@@ -250,9 +250,6 @@ function ScoutPitchDialog({
           </div>
           <div className="min-w-0">
             <div className="truncate font-headline text-sm font-bold text-on-surface">{offer.name}</div>
-            <div className="font-label text-[10px] uppercase tracking-wider text-on-surface-variant">
-              {offer.position ?? "-"} · {offer.age} · {"OVR " + offer.overall}
-            </div>
           </div>
         </div>
 

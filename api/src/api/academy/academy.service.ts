@@ -241,6 +241,9 @@ export class AcademyService {
         gaussianStdDev: STARTER_SQUAD_GAUSSIAN_STDDEV,
       });
       player.academyId = academy.id;
+      // The founding squad is roster, not a candidate: the club already knows
+      // the men it signed.
+      player.specialtyRevealed = true;
       return player;
     });
     await this.youthRepo.save(players);
@@ -805,6 +808,7 @@ export class AcademyService {
     const player = await this.youthRepo.findOneBy({ id: offer.playerId });
     if (!player) throw new NotFoundException('Candidate not found');
     player.academyId = academy.id;
+    player.specialtyRevealed = true;
     await this.youthRepo.save(player);
     offer.status = YouthOfferStatus.SIGNED;
     await this.offerRepo.save(offer);
@@ -899,7 +903,7 @@ export class AcademyService {
       currentRatio: [0.35, 0.65],
       abilityPool: SCOUT_ABILITY_POOL,
       abilityChance: SCOUT_ABILITY_CHANCE,
-      revealedSkillCount: 3,
+      revealedSkillCount: 2,
       outfieldPositions: forcedPosition && forcedPosition !== 'GK'
         ? [forcedPosition]
         : (SCOUT_OUTFIELD_POSITIONS as unknown as string[]),
@@ -931,11 +935,13 @@ export class AcademyService {
       coreSpecialtyTier: raw.coreSpecialtyTier ?? null,
       potentialAbility,
       createdDay,
-      // A scout call hands over three skills outright - each one carries both
+      // A scout call hands over two skills outright - each one carries both
       // the current and the potential level. The rest is revealed by training,
       // full matches and observation points.
-      youthFog: normalizeYouthFog({}, raw.revealedSkills.slice(0, 3)),
+      youthFog: normalizeYouthFog({}, raw.revealedSkills.slice(0, 2)),
       potentialRevealed: false,
+      // Half the scouts miss the specialty; signing always surfaces it.
+      specialtyRevealed: Math.random() < 0.5,
     });
   }
 
@@ -991,9 +997,10 @@ export class AcademyService {
       ageDays: player.daysAlive - player.age * GAME_SETTINGS.DAYS_PER_YEAR,
       position: player.position ?? null,
       isGoalkeeper: player.isGoalkeeper,
-      specialty: player.coreSpecialty
-        ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
-        : null,
+      specialty:
+        player.specialtyRevealed && player.coreSpecialty
+          ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
+          : null,
       overall: this.overallOf(player),
       potentialTier: !player.potentialRevealed
         ? null
@@ -1263,11 +1270,15 @@ export class AcademyService {
     key: string,
   ): AcademySkillDto {
     const known = fogKnown(fog, key) >= 1;
+    // Skills are stored with fractional precision but the manager reads whole
+    // levels, so both numbers are floored here (6.54 shows as 6).
     return {
       key,
       known,
-      current: known ? getSkillLevel(player.currentSkills, key) : null,
-      potential: known ? getSkillLevel(player.potentialSkills, key) : null,
+      current: known ? Math.floor(getSkillLevel(player.currentSkills, key)) : null,
+      potential: known
+        ? Math.floor(getSkillLevel(player.potentialSkills, key))
+        : null,
     };
   }
 

@@ -448,7 +448,10 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 - `applyTrainingFog` 累计 3 次命中直接揭示（不再分步）；`revealSkill(fog, key)` 去掉 `steps` 参数，`pickFogTarget` 只在未知项里随机。
 - `AcademySkillDto = { key, known, current, potential }`，`known === false` 时 `current` / `potential` 都是 `null`（服务端不泄漏）。
 - `AcademyPlayerDto` / `offerDto` **删掉 `overallRange`**，`overall` 回到单值（已知即精确，不再需要防反推）；`offerDto` 另加 `ageDays`（`daysAlive - age × 77`）与 `specialty`。
-- 候选生成 `revealedSkillCount: 3`（原 1），一次叫球探直接给三项技能的当前 + 潜力；`potentialRevealed` 仍靠录像。
+- 候选生成 `revealedSkillCount: 2`，一次叫球探直接给两项技能的当前 + 潜力；`potentialRevealed` 仍靠录像。
+- 技能等级在 DTO 里 `Math.floor`（`skillDto`），管理端只读整数：6.54 显示为 6、12.78 显示为 12。
+- 特技改为半盲：`youth_player.specialty_revealed`（迁移 `1789660000000-AddSpecialtyReveal`）在 `buildCandidateOnce` 里 `Math.random() < 0.5`，签约与建院阵容强制为 true；`offerDto` 只在为 true 时下发 `specialty`。
+- 叫球探对话框头部只留姓名与头像（位置 / 年龄 / OVR 那行已删，用户 m04484）。
 
 **叫球探对话框**：`callScout()` 返回后若出现新候选（按 id 做差集），弹出 `ScoutPitchDialog`，打字机（24ms 每次 +2 字符，`prefers-reduced-motion` 直接全显）逐字显示球探口吻的叙述：`pitchIntro`（姓名 / 年龄 / 天数）→ 每项已知技能的 `pitchSkill`（等级名取 `getSkillTierLabel`，如「他的速度当前是「5 合格」，最高可以到「14 超一流」」）→ `pitchSpecialty`（`getSpecialtyLabel`，仅当候选带特技）→ `pitchOutro`；未揭示技能不出现，一项都没揭示时只说 `pitchUnknown`。底部「拒绝」= 放弃该候选，「同意」= 签约。
 
