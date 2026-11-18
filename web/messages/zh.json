@@ -475,7 +475,10 @@
           "recruitedHint": "本周已经签下一人，球探要休息到下周。",
           "noScoutHint": "还没有球探，先去职员页聘一个。",
           "staffLink": "去职员页",
-          "boomHint": "繁荣年：本周每次叫球探都保底高潜候选。"
+          "boomHint": "繁荣年：本周每次叫球探都保底高潜候选。",
+          "callFailed": "呼叫球探失败",
+          "signFailed": "签约失败",
+          "discardFailed": "放弃失败"
         },
         "dash": {
           "todo": "本周待办",

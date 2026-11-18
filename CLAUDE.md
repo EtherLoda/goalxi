@@ -139,9 +139,10 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > `youth_promise` / `academy_hall_of_fame` entities, the `YOUTH_ENABLED` flag,
 > the match-scope guard spec, the pure-function layers (`youth-academy.ts`,
 > `youth-fog.ts`, `youth-meta.ts`), the `youth-settlement` worker (5th job of
-> `weekly-settlement`), the `/academy` API + 5 UI pages mirroring the senior side
-> (squad / squad dossier / matches / staff / scouting; the dashboard was removed on
-> 2026-11-18 and `/academy` now redirects to `/academy/squad`), fog channels (training
+> `weekly-settlement`), the `/academy` API + 4 UI pages mirroring the senior side
+> (squad / squad dossier / matches / staff; the dashboard was removed on
+> 2026-11-18 and `/academy` redirects to `/academy/squad`, and the scouting board
+> was folded into the scout card on `/academy/staff`), fog channels (training
 > hits / full matches / observation points), the single youth-coach slot, the
 > academy-debut tag, the season rating rollover, promises, the sell-on clause,
 > scout calls, the weekly report mail and the hall of fame are in the tree.
@@ -311,12 +312,14 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `api/src/api/academy/` — `/academy/*` controller: overview + `found` + `rename`,
   roster, slots, fixtures, `scouting` (call / sign / discard), `staff` (coach +
   scout hire / fire), observe, promises, hall of fame, promote, release.
-- `web/src/app/[locale]/academy/` — five routes mirroring the senior side:
-  `squad/`, `squad/[id]/` (dossier), `matches/`, `staff/`, `scouting/`; the
-  dashboard is gone (2026-11-18) and `page.tsx` is a server-component redirect
-  to `squad/`. Legacy `/academy/players/[id]`, `/academy/fixtures` and
-  `/academy/signings` are redirects too. `AcademyFound.tsx` holds the founding
-  card every academy page renders before `POST /academy/found`.
+- `web/src/app/[locale]/academy/` — three routes mirroring the senior side:
+  `squad/`, `squad/[id]/` (dossier), `matches/`, plus `staff/`; the dashboard is
+  gone (2026-11-18) and `page.tsx` is a server-component redirect to `squad/`.
+  The scouting board lives on the staff page: the scout card calls the scout and
+  lists this week candidates (`scouting/` is now a redirect to `staff/`). Legacy
+  `/academy/players/[id]` and `/academy/fixtures` are redirects too.
+  `AcademyFound.tsx` holds the founding card every academy page renders before
+  `POST /academy/found`.
   `web/src/components/academy/AcademyUi.tsx` holds the shared cards,
   `AcademyFog.tsx` the four-state fog skill bar (`FogSkillBar` / `FogLegend` /
   `AcademySkillGrid`) and `AcademyPlayerList.tsx` the squad rows. The layout

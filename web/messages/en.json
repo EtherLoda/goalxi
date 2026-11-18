@@ -462,7 +462,10 @@
           "recruitedHint": "You already signed a player this week; the scout rests until next week.",
           "noScoutHint": "No scout yet - hire one on the staff page.",
           "staffLink": "Go to staff",
-          "boomHint": "Boom year: every call this season guarantees a high-potential candidate."
+          "boomHint": "Boom year: every call this season guarantees a high-potential candidate.",
+          "callFailed": "Could not call the scout",
+          "signFailed": "Could not sign that candidate",
+          "discardFailed": "Could not pass on that candidate"
         },
         "dash": {
           "todo": "This week",

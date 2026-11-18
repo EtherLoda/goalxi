@@ -3,9 +3,12 @@
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { useAuth } from "@/contexts/AuthContext";
+import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import {
   api,
+  type AcademyOffer,
   type AcademyOverview,
+  type AcademyScoutingState,
   type AcademyStaff,
   type AcademyStaffState,
   type StaffCostSummary,
@@ -47,12 +50,20 @@ function StaffCard({
   role,
   staff,
   busy,
+  callsLeft = 0,
+  callsTotal = 0,
+  recruitedThisWeek = false,
+  onCall,
   onHire,
   onFire,
 }: {
   role: AcademyRole;
   staff: AcademyStaff | null;
   busy: boolean;
+  callsLeft?: number;
+  callsTotal?: number;
+  recruitedThisWeek?: boolean;
+  onCall?: () => void;
   onHire: (role: AcademyRole) => void;
   onFire: (role: AcademyRole, staff: AcademyStaff) => void;
 }) {
@@ -122,31 +133,117 @@ function StaffCard({
         <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
           <DetailRow label={t("staff.salary")} value={formatMoney(staff.salary) + " / " + t("staff.week")} />
           <DetailRow
-            label={role === "scout" ? t("staff.callsPerWeek") : t("staff.level")}
-            value={role === "scout" ? String(staff.level) : coachLevelLabel(staff.level)}
+            label={role === "scout" ? t("scouting.callsLeft") : t("staff.level")}
+            value={role === "scout" ? callsLeft + "/" + callsTotal : coachLevelLabel(staff.level)}
           />
           <DetailRow label={t("staff.contractExpiry")} value={formatDate(staff.contractExpiry)} />
         </div>
-        <div className="mt-auto flex items-center gap-2 pt-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onHire(role)}
-            className="flex-1 rounded-lg border border-outline-variant/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface-variant transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
-          >
-            {t("staff.upgrade")}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onFire(role, staff)}
-            className="rounded-lg border border-error/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-error transition hover:bg-error/10 disabled:opacity-50"
-          >
-            {t("staff.fire")}
-          </button>
+        <div className="mt-auto pt-3">
+          {role === "scout" && onCall ? (
+            <button
+              type="button"
+              disabled={busy || callsLeft <= 0 || recruitedThisWeek}
+              onClick={onCall}
+              className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary transition hover:bg-primary/90 disabled:opacity-40"
+            >
+              <AppIcon name="search" className="text-[13px]" />
+              {t("scouting.call")}
+              <span className="tabular-nums opacity-70">
+                {callsLeft}/{callsTotal}
+              </span>
+            </button>
+          ) : null}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onHire(role)}
+              className="flex-1 rounded-lg border border-outline-variant/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface-variant transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
+            >
+              {t("staff.upgrade")}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onFire(role, staff)}
+              className="rounded-lg border border-error/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-error transition hover:bg-error/10 disabled:opacity-50"
+            >
+              {t("staff.fire")}
+            </button>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function CandidateCard({
+  offer,
+  busy,
+  onSign,
+  onDiscard,
+}: {
+  offer: AcademyOffer;
+  busy: boolean;
+  onSign: () => void;
+  onDiscard: () => void;
+}) {
+  const t = useTranslations("youth.academy");
+  const tSkills = useTranslations("squad.skills");
+  const initials = offer.name
+    .split(" ")
+    .map((part) => part.charAt(0))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <article className="flex flex-col rounded-2xl border border-outline-variant/15 bg-surface-container-low p-4">
+      <header className="flex items-start gap-3">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-outline-variant/20 bg-surface-container font-headline text-sm font-black text-primary">
+          {initials}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-headline text-sm font-bold text-on-surface">{offer.name}</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-label text-[10px] uppercase tracking-wider text-on-surface-variant">
+            <span className="rounded border border-outline-variant/20 px-1.5 py-0.5">{offer.position ?? "-"}</span>
+            <span>{offer.age}</span>
+            <span className="text-outline-variant">/</span>
+            <span>
+              {offer.overallRange.min === offer.overallRange.max
+                ? offer.overall
+                : offer.overallRange.min + "-" + offer.overallRange.max}
+            </span>
+          </div>
+        </div>
+        <span className="rounded border border-outline-variant/20 px-1.5 py-0.5 font-label text-[8px] uppercase tracking-wider text-on-surface-variant">
+          {offer.potentialTier ?? t("potentialUnknown")}
+        </span>
+      </header>
+
+      <div className="mt-3">
+        <AcademySkillGrid skills={offer.skills} nameOf={(key) => tSkills(key)} columns={1} />
+      </div>
+
+      <div className="mt-4 flex gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onSign}
+          className="flex-1 rounded-lg bg-primary px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary transition hover:bg-primary/90 disabled:opacity-40"
+        >
+          {t("scouting.sign")}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onDiscard}
+          className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-[10px] uppercase tracking-wider text-on-surface-variant transition hover:border-error/40 hover:text-error disabled:opacity-40"
+        >
+          {t("scouting.discard")}
+        </button>
+      </div>
+    </article>
   );
 }
 
@@ -162,6 +259,7 @@ export default function AcademyStaffPage() {
   const [pickedLevel, setPickedLevel] = useState(1);
   const [fireTarget, setFireTarget] = useState<{ role: AcademyRole; staff: AcademyStaff } | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [board, setBoard] = useState<AcademyScoutingState | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -169,12 +267,14 @@ export default function AcademyStaffPage() {
       const ov = await api.academy.overview();
       setOverview(ov);
       if (!ov.academy) return;
-      const [staffState, costSummary] = await Promise.all([
+      const [staffState, costSummary, scoutingState] = await Promise.all([
         api.academy.staff(),
         api.staff.getCostSummary(),
+        api.academy.scouting(),
       ]);
       setState(staffState);
       setCost(costSummary);
+      setBoard(scoutingState);
     } catch {
       setNotice({ kind: "error", text: t("staff.loadFailed") });
     } finally {
@@ -229,6 +329,41 @@ export default function AcademyStaffPage() {
     }
   };
 
+  const callScout = async () => {
+    setBusy(true);
+    try {
+      setBoard(await api.academy.callScout());
+    } catch {
+      setNotice({ kind: "error", text: t("scouting.callFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signCandidate = async (offer: AcademyOffer) => {
+    setBusy(true);
+    try {
+      setBoard(await api.academy.signCandidate(offer.id));
+      setNotice({ kind: "ok", text: t("scouting.signed", { name: offer.name }) });
+    } catch {
+      setNotice({ kind: "error", text: t("scouting.signFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const discardCandidate = async (offer: AcademyOffer) => {
+    setBusy(true);
+    try {
+      setBoard(await api.academy.discardCandidate(offer.id));
+      setNotice({ kind: "ok", text: t("scouting.discarded") });
+    } catch {
+      setNotice({ kind: "error", text: t("scouting.discardFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!team) {
     return (
       <div className="mx-auto max-w-6xl px-6 py-16 text-center text-sm text-on-surface-variant">
@@ -278,14 +413,78 @@ export default function AcademyStaffPage() {
       </header>
 
       <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2">
-        <StaffCard role="coach" staff={state?.coach ?? null} busy={busy} onHire={openHire} onFire={(role, staff) => setFireTarget({ role, staff })} />
-        <StaffCard role="scout" staff={state?.scout ?? null} busy={busy} onHire={openHire} onFire={(role, staff) => setFireTarget({ role, staff })} />
+        <StaffCard
+          role="coach"
+          staff={state?.coach ?? null}
+          busy={busy}
+          onHire={openHire}
+          onFire={(role, staff) => setFireTarget({ role, staff })}
+        />
+        <StaffCard
+          role="scout"
+          staff={state?.scout ?? null}
+          busy={busy}
+          callsLeft={board?.callsLeft ?? 0}
+          callsTotal={board?.callsTotal ?? state?.callsTotal ?? 0}
+          recruitedThisWeek={board?.recruitedThisWeek ?? false}
+          onCall={callScout}
+          onHire={openHire}
+          onFire={(role, staff) => setFireTarget({ role, staff })}
+        />
       </div>
 
       <p className="mt-6 text-center text-xs text-on-surface-variant">
         {t("staff.capHint")}
         {state ? " · " + t("staff.senior") + " " + state.seniorStaffCount + "/" + state.maxSeniorStaff : null}
       </p>
+
+      {board?.boom ? (
+        <div className="mx-auto mt-8 flex max-w-5xl items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5">
+          <AppIcon name="auto_awesome" className="text-sm text-amber-300" />
+          <div>
+            <div className="font-label text-[10px] font-bold uppercase tracking-wider text-amber-200">
+              {t("intakeBoom")}
+            </div>
+            <div className="font-headline text-[11px] text-amber-100/70">{t("scouting.boomHint")}</div>
+          </div>
+        </div>
+      ) : null}
+
+      {board?.recruitedThisWeek ? (
+        <div className="mx-auto mt-4 max-w-5xl rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 font-headline text-[12px] text-primary">
+          {t("scouting.recruitedHint")}
+        </div>
+      ) : null}
+
+      <section className="mx-auto mt-10 max-w-5xl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-label text-[10px] font-black uppercase tracking-[0.18em] text-on-surface-variant">
+            {t("scouting.candidates")}
+          </h2>
+          <FogLegend />
+        </div>
+        {!board || board.candidates.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-outline-variant/25 px-6 py-12 text-center">
+            <AppIcon name="search_off" className="text-2xl text-on-surface-variant/60" />
+            <p className="mt-3 font-headline text-sm text-on-surface-variant">{t("scouting.empty")}</p>
+            <p className="mt-1 font-headline text-[11px] text-on-surface-variant/70">
+              {t("scouting.emptyHint")}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {board.candidates.map((offer) => (
+              <CandidateCard
+                key={offer.id}
+                offer={offer}
+                busy={busy}
+                onSign={() => signCandidate(offer)}
+                onDiscard={() => discardCandidate(offer)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       {hiring ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setHiring(null)}>
