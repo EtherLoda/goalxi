@@ -16,7 +16,6 @@ import {
   rollTrainingSkill,
   shouldPurgeYouth,
   simulateYouthMatch,
-  skillInterval,
   trainingPositionGroup,
   trainingWeightsForPosition,
   youthReadiness,
@@ -218,14 +217,6 @@ describe('youthReadiness', () => {
   });
 });
 
-describe('skillInterval', () => {
-  it('narrows with each reveal step and clamps to the skill range', () => {
-    expect(skillInterval(0, 10)).toEqual({ known: 0, min: 1, max: 20, exact: false });
-    expect(skillInterval(1, 10)).toEqual({ known: 1, min: 6, max: 14, exact: false });
-    expect(skillInterval(2, 18)).toEqual({ known: 2, min: 16, max: 20, exact: false });
-    expect(skillInterval(3, 10)).toEqual({ known: 3, min: 10, max: 10, exact: true });
-  });
-});
 
 describe('simulateYouthMatch', () => {
   it('produces non-negative integer goals and a home edge over 4000 matches', () => {

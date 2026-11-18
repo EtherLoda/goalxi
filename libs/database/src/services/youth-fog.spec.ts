@@ -20,21 +20,24 @@ describe('youth fog', () => {
     expect(fogKnown(fog, 'pace')).toBe(0);
   });
 
-  it('normalises junk and keeps legacy revealedSkills exact', () => {
+  it('normalises junk and collapses legacy confidence steps to known', () => {
     const fog = normalizeYouthFog(
-      { skills: { pace: { known: 9, hits: -3 } }, obsPoints: 'x' } as any,
-      ['passing'],
+      { skills: { pace: { known: 9, hits: -3 }, passing: { known: 2 } }, obsPoints: 'x' } as any,
+      ['finishing'],
     );
-    expect(fogKnown(fog, 'pace')).toBe(3);
+    expect(fogKnown(fog, 'pace')).toBe(1);
     expect(fog.skills.pace.hits).toBe(0);
-    expect(fogKnown(fog, 'passing')).toBe(3);
+    expect(fogKnown(fog, 'passing')).toBe(1);
+    expect(fogKnown(fog, 'finishing')).toBe(1);
     expect(normalizeYouthFog(null).skills).toEqual({});
   });
 
-  it('reveals one step per N training hits on the same skill', () => {
+  it('reveals the skill outright once the hit threshold is reached', () => {
     let fog = emptyYouthFog();
     for (let i = 1; i < YOUTH_TRAINING_HITS_PER_REVEAL; i += 1) {
-      fog = applyTrainingFog(fog, 'passing').state;
+      const step = applyTrainingFog(fog, 'passing');
+      expect(step.revealed).toBe(false);
+      fog = step.state;
       expect(fogKnown(fog, 'passing')).toBe(0);
       expect(fog.skills.passing.hits).toBe(i);
     }
@@ -44,12 +47,13 @@ describe('youth fog', () => {
     expect(done.state.skills.passing.hits).toBe(0);
   });
 
-  it('caps at exact and stops counting', () => {
+  it('stops counting hits once a skill is known', () => {
     let fog = emptyYouthFog();
     for (let i = 0; i < 12; i += 1) fog = applyTrainingFog(fog, 'pace').state;
-    expect(fogKnown(fog, 'pace')).toBe(3);
+    expect(fogKnown(fog, 'pace')).toBe(1);
     const again = applyTrainingFog(fog, 'pace');
     expect(again.revealed).toBe(false);
+    expect(again.state).toBe(fog);
     expect(fog.skills.pace.hits).toBe(0);
   });
 
@@ -58,7 +62,7 @@ describe('youth fog', () => {
     expect(applyTrainingFog(fog, null).state).toBe(fog);
   });
 
-  it('narrows the mental pair every N full matches', () => {
+  it('reveals the mental pair every N full matches', () => {
     let fog = emptyYouthFog();
     for (let i = 1; i < YOUTH_MATCHES_PER_MENTAL_REVEAL; i += 1) {
       const step = applyFullMatchFog(fog);
@@ -71,30 +75,37 @@ describe('youth fog', () => {
     expect(fogKnown(step.state, 'composure')).toBe(1);
   });
 
-  it('revealSkill raises one skill and reports whether it moved', () => {
+  it('does not re-report a mental skill that is already known', () => {
+    let fog = revealSkill(emptyYouthFog(), 'positioning').state;
+    for (let i = 0; i < YOUTH_MATCHES_PER_MENTAL_REVEAL; i += 1) {
+      fog = applyFullMatchFog(fog).state;
+    }
+    expect(fogKnown(fog, 'positioning')).toBe(1);
+    expect(fogKnown(fog, 'composure')).toBe(1);
+  });
+
+  it('revealSkill reveals once and then reports no movement', () => {
     const fog = emptyYouthFog();
     const once = revealSkill(fog, 'finishing');
     expect(once.revealed).toBe(true);
     expect(fogKnown(once.state, 'finishing')).toBe(1);
-    let exact = once.state;
-    for (let i = 0; i < 4; i += 1) exact = revealSkill(exact, 'finishing').state;
-    expect(fogKnown(exact, 'finishing')).toBe(3);
-    expect(revealSkill(exact, 'finishing').revealed).toBe(false);
+    expect(revealSkill(once.state, 'finishing').revealed).toBe(false);
   });
 
-  it('pickFogTarget prefers the least known skill', () => {
-    const fog = normalizeYouthFog({ skills: { pace: { known: 2 } } });
+  it('pickFogTarget only picks hidden skills', () => {
+    const fog = normalizeYouthFog({ skills: { pace: { known: 1 } } });
     expect(pickFogTarget(fog, ['pace', 'strength'], () => 0)).toBe('strength');
-    const allExact = normalizeYouthFog({
-      skills: { pace: { known: 3 }, strength: { known: 3 } },
+    const allKnown = normalizeYouthFog({
+      skills: { pace: { known: 1 }, strength: { known: 1 } },
     });
-    expect(pickFogTarget(allExact, ['pace', 'strength'])).toBeNull();
+    expect(pickFogTarget(allKnown, ['pace', 'strength'])).toBeNull();
   });
 
-  it('revealedSkillKeys only returns exact skills', () => {
+  it('revealedSkillKeys and fogAwareness count known skills', () => {
     const fog = normalizeYouthFog({
-      skills: { pace: { known: 3 }, strength: { known: 2 } },
+      skills: { pace: { known: 1 }, strength: { known: 0 } },
     });
     expect(revealedSkillKeys(fog, ['pace', 'strength', 'passing'])).toEqual(['pace']);
+    expect(fogAwareness(fog, ['pace', 'strength', 'passing'])).toBe(1);
   });
 });

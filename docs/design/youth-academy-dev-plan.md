@@ -435,16 +435,22 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ### 15.2 迷雾在 UI 上的呈现（`web/src/components/academy/AcademyFog.tsx`）
 
-同一根 20 级轨道按 `awareness` 分四态，带宽即不确定性，**不泄漏精确值**：
+**2026-11-18 改版（用户 m04189）**：迷雾由「`awareness` 0-3 四态区间」收成**二分**——每项技能只有「未知 / 已知」，已知时同时给出**精确的当前值与潜力值**，不再有区间带。
 
-| `awareness` | 视觉 | 文案 |
+| `known` | 视觉 | 文案 |
 |---|---|---|
-| 0 | 虚线框 + 45° 斜纹、无填充 | `?` |
-| 1 | 40% 宽带（`value ± 4`） | `5–13` |
-| 2 | 20% 带（`value ± 2`）+ 中心刻线 | `7–11` |
-| 3 | 与 `SkillBar` 一致的实心条 | 精确值 |
+| 0 未知 | 虚线框 + 45° 斜纹、无填充 | `?` |
+| 1 已知 | 同一条 20 级轨道两层：`bg-primary/25` 画到潜力上限、`bg-primary` 画到当前值 | `current → potential` |
 
-随之而来的防泄漏改动：`AcademyPlayerDto` / `offerDto` 不再下发精确 `overall`（PWI 由真实技能算出，可直接反推隐藏项），改为 `overallRange {min, max}`（用各项技能区间上下界各算一次 PWI），`overall` 只在 `awareness === 3` 时有意义；阵容页的综合排序按区间中点排。
+连带改动：
+
+- `skillInterval()` 与 `SkillInterval` 已从 `libs/database/src/services/youth-academy.ts` 删除；`YouthSkillFog.known` 只取 0/1（旧的 1/2/3 由 `normalizeYouthFog` 归一为 1）。
+- `applyTrainingFog` 累计 3 次命中直接揭示（不再分步）；`revealSkill(fog, key)` 去掉 `steps` 参数，`pickFogTarget` 只在未知项里随机。
+- `AcademySkillDto = { key, known, current, potential }`，`known === false` 时 `current` / `potential` 都是 `null`（服务端不泄漏）。
+- `AcademyPlayerDto` / `offerDto` **删掉 `overallRange`**，`overall` 回到单值（已知即精确，不再需要防反推）；`offerDto` 另加 `ageDays`（`daysAlive - age × 77`）与 `specialty`。
+- 候选生成 `revealedSkillCount: 3`（原 1），一次叫球探直接给三项技能的当前 + 潜力；`potentialRevealed` 仍靠录像。
+
+**叫球探对话框**：`callScout()` 返回后若出现新候选（按 id 做差集），弹出 `ScoutPitchDialog`，打字机（24ms 每次 +2 字符，`prefers-reduced-motion` 直接全显）逐字显示球探口吻的叙述：`pitchIntro`（姓名 / 年龄 / 天数）→ 每项已知技能的 `pitchSkill`（等级名取 `getSkillTierLabel`，如「他的速度当前是「5 合格」，最高可以到「14 超一流」」）→ `pitchSpecialty`（`getSpecialtyLabel`，仅当候选带特技）→ `pitchOutro`；未揭示技能不出现，一项都没揭示时只说 `pitchUnknown`。底部「拒绝」= 放弃该候选，「同意」= 签约。
 
 ### 15.3 球探发掘（替代自动招生）
 
@@ -474,7 +480,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ### 15.6 仍未做
 
-- 迷雾揭示的动画细节（收窄过渡、`prefers-reduced-motion` 降级）只做了静态四态。
+- 迷雾只做了「未知 / 已知」两态的静态渲染；揭示瞬间没有额外动画（条宽变化靠 300ms `transition`，`prefers-reduced-motion` 下关掉）。
 - 阵容页暂无「批量设名额」快捷操作；每个名额仍需逐一点选。
 - 球探候选目前不显示国籍/惯用脚等身份信息（`youth_player` 有 `nationality`，未下发）。
 

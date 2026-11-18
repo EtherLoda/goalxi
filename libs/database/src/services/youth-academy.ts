@@ -352,29 +352,6 @@ export function youthReadiness(input: YouthReadinessInput): YouthReadinessResult
   return { score, band, overallRatio, ageMaturity, contractReadiness };
 }
 
-/**
- * Fog interval for a skill (blueprint 3.5). known = 0..3 reveal steps:
- * 0 = unknown (full 1..20 band), 1 = +/-4, 2 = +/-2, 3 = exact.
- */
-export interface SkillInterval {
-  known: number;
-  min: number;
-  max: number;
-  exact: boolean;
-}
-
-export function skillInterval(known: number, value: number, max = YOUTH_SKILL_MAX): SkillInterval {
-  const step = clamp(Math.round(known), 0, 3);
-  const safeValue = clamp(Math.round(value), 1, max);
-  if (step <= 0) return { known: 0, min: 1, max, exact: false };
-  const halfWidth = step === 1 ? 4 : step === 2 ? 2 : 0;
-  return {
-    known: step,
-    min: clamp(safeValue - halfWidth, 1, max),
-    max: clamp(safeValue + halfWidth, 1, max),
-    exact: step === 3,
-  };
-}
 
 /* ------------------------------------------------------------------ */
 /* Light match model (M1-4)                                            */

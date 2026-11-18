@@ -5,10 +5,10 @@ const API_BASE_URL =
 
 export interface AcademySkill {
   key: string;
-  awareness: number;
-  min: number;
-  max: number;
-  value: number | null;
+  /** false = fogged; true = current and potential are both exact. */
+  known: boolean;
+  current: number | null;
+  potential: number | null;
 }
 
 export interface AcademyPlayer {
@@ -17,10 +17,10 @@ export interface AcademyPlayer {
   age: number;
   position: string | null;
   isGoalkeeper: boolean;
-  /** Midpoint of `overallRange`. */
+  /** PWI of the player's real skills - one number, like the senior side. */
   overall: number;
-  /** Fog-honest band: the PWI the manager could be looking at. */
-  overallRange: { min: number; max: number };
+  /** Innate specialty, or null when he has none. */
+  specialty: { code: string; tier: string | null } | null;
   /** Null until the ceiling has been scouted (M2 fog); see potentialKnown. */
   potentialTier: string | null;
   potentialKnown: boolean;
@@ -125,10 +125,12 @@ export interface AcademyOffer {
   playerId: number;
   name: string;
   age: number;
+  /** Exact age in days, used by the scout pitch copy. */
+  ageDays: number;
   position: string | null;
   isGoalkeeper: boolean;
+  specialty: { code: string; tier: string | null } | null;
   overall: number;
-  overallRange: { min: number; max: number };
   potentialTier: string | null;
   awareness: number;
   skills: AcademySkill[];

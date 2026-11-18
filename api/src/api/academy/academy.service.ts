@@ -49,8 +49,6 @@ import {
   normalizeYouthFog,
   pickFogTarget,
   revealSkill,
-  setSkillLevel,
-  skillInterval,
   youthReadiness,
 } from '@goalxi/database';
 import type { PlayerSkills } from '@goalxi/database';
@@ -92,12 +90,12 @@ const GK_KEYS = [
 
 export interface AcademySkillDto {
   key: string;
-  /** 0 = unknown, 1 = +/-4, 2 = +/-2, 3 = exact. */
-  awareness: number;
-  min: number;
-  max: number;
-  /** Present only at awareness 3, so the client cannot leak a hidden number. */
-  value: number | null;
+  /** false = still fogged; true = both numbers below are exact. */
+  known: boolean;
+  /** Current skill level; null while the skill is fogged. */
+  current: number | null;
+  /** Potential skill level; null while the skill is fogged. */
+  potential: number | null;
 }
 
 export interface AcademyPlayerDto {
@@ -106,10 +104,10 @@ export interface AcademyPlayerDto {
   age: number;
   position: string | null;
   isGoalkeeper: boolean;
-  /** Midpoint of `overallRange`; equals the true PWI once every skill is known. */
+  /** PWI of the row's real skills - a single number, like the senior side. */
   overall: number;
-  /** Fog-honest band: PWI computed from the low and high end of every interval. */
-  overallRange: { min: number; max: number };
+  /** Innate specialty, or null when he has none. */
+  specialty: { code: string; tier: string | null } | null;
   /** null while the potential tier is still under fog. */
   potentialTier: string | null;
   potentialKnown: boolean;
@@ -269,7 +267,7 @@ export class AcademyService {
     });
     const bench = await this.seniorMedians(team.id);
     const readiness = players.map((p) =>
-      this.readinessOf(p, bench, this.overallBand(p).mid),
+      this.readinessOf(p, bench, this.overallOf(p)),
     );
     const ready = readiness.filter((r) => r.band === 'ready').length;
     const caution = readiness.filter((r) => r.band === 'caution').length;
@@ -901,7 +899,7 @@ export class AcademyService {
       currentRatio: [0.35, 0.65],
       abilityPool: SCOUT_ABILITY_POOL,
       abilityChance: SCOUT_ABILITY_CHANCE,
-      revealedSkillCount: 1,
+      revealedSkillCount: 3,
       outfieldPositions: forcedPosition && forcedPosition !== 'GK'
         ? [forcedPosition]
         : (SCOUT_OUTFIELD_POSITIONS as unknown as string[]),
@@ -933,9 +931,10 @@ export class AcademyService {
       coreSpecialtyTier: raw.coreSpecialtyTier ?? null,
       potentialAbility,
       createdDay,
-      // One skill is already known when the dossier lands; the rest of the
-      // fog is narrowed by training and matches.
-      youthFog: normalizeYouthFog({}, raw.revealedSkills.slice(0, 1)),
+      // A scout call hands over three skills outright - each one carries both
+      // the current and the potential level. The rest is revealed by training,
+      // full matches and observation points.
+      youthFog: normalizeYouthFog({}, raw.revealedSkills.slice(0, 3)),
       potentialRevealed: false,
     });
   }
@@ -984,31 +983,23 @@ export class AcademyService {
   private offerDto(row: YouthOfferEntity, player: YouthPlayerEntity) {
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     const fog = this.fogOf(player);
-    const band = this.overallBand(player);
     return {
       id: row.id,
       playerId: player.id,
       name: player.name,
       age: player.age,
+      ageDays: player.daysAlive - player.age * GAME_SETTINGS.DAYS_PER_YEAR,
       position: player.position ?? null,
       isGoalkeeper: player.isGoalkeeper,
-      overall: band.mid,
-      overallRange: { min: band.min, max: band.max },
+      specialty: player.coreSpecialty
+        ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
+        : null,
+      overall: this.overallOf(player),
       potentialTier: !player.potentialRevealed
         ? null
         : derivePotentialTier(player.potentialAbility),
       awareness: fogAwareness(fog, keys),
-      skills: keys.map((key) => {
-        const known = fogKnown(fog, key);
-        const interval = skillInterval(known, getSkillLevel(player.currentSkills, key));
-        return {
-          key,
-          awareness: known,
-          min: interval.min,
-          max: interval.max,
-          value: known >= 3 ? getSkillLevel(player.currentSkills, key) : null,
-        };
-      }),
+      skills: keys.map((key) => this.skillDto(player, fog, key)),
       expiresAt: row.expiresAt,
     };
   }
@@ -1262,36 +1253,22 @@ export class AcademyService {
   }
 
   /**
-   * PWI as the manager can know it: a hidden skill contributes its whole
-   * interval, so the range narrows as the fog lifts and collapses to a single
-   * number at awareness 3. Sorting and readiness use the midpoint.
+   * One skill as the manager sees it. A fogged skill exposes neither number;
+   * a known skill exposes both the current and the potential level outright
+   * (2026-11-18: no more +/-4 / +/-2 bands).
    */
-  private overallBand(player: YouthPlayerEntity): {
-    min: number;
-    max: number;
-    mid: number;
-  } {
-    const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
-    const fog = this.fogOf(player);
-    const low = this.cloneSkills(player.currentSkills);
-    const high = this.cloneSkills(player.currentSkills);
-    for (const key of keys) {
-      const known = fogKnown(fog, key);
-      const interval = skillInterval(known, getSkillLevel(player.currentSkills, key));
-      setSkillLevel(low, key, interval.min);
-      setSkillLevel(high, key, interval.max);
-    }
-    const min = this.overallOf({ ...player, currentSkills: low });
-    const max = this.overallOf({ ...player, currentSkills: high });
-    return { min, max, mid: Math.round((min + max) / 2) };
-  }
-
-  private cloneSkills(skills: PlayerSkills): PlayerSkills {
-    const clone = {} as Record<string, Record<string, number>>;
-    for (const [category, values] of Object.entries(skills ?? {})) {
-      clone[category] = { ...(values as Record<string, number>) };
-    }
-    return clone as unknown as PlayerSkills;
+  private skillDto(
+    player: YouthPlayerEntity,
+    fog: ReturnType<typeof normalizeYouthFog>,
+    key: string,
+  ): AcademySkillDto {
+    const known = fogKnown(fog, key) >= 1;
+    return {
+      key,
+      known,
+      current: known ? getSkillLevel(player.currentSkills, key) : null,
+      potential: known ? getSkillLevel(player.potentialSkills, key) : null,
+    };
   }
 
   private overallOf(
@@ -1320,16 +1297,18 @@ export class AcademyService {
   ): AcademyPlayerDto {
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     const fog = this.fogOf(player);
-    const band = this.overallBand(player);
-    const readiness = this.readinessOf(player, bench, band.mid);
+    const overall = this.overallOf(player);
+    const readiness = this.readinessOf(player, bench, overall);
     return {
       id: player.id,
       name: player.name,
       age: player.age,
       position: player.position ?? null,
       isGoalkeeper: player.isGoalkeeper,
-      overall: band.mid,
-      overallRange: { min: band.min, max: band.max },
+      specialty: player.coreSpecialty
+        ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
+        : null,
+      overall,
       potentialTier: !player.potentialRevealed
         ? null
         : derivePotentialTier(player.potentialAbility),
@@ -1337,18 +1316,7 @@ export class AcademyService {
       readiness: { score: readiness.score, band: readiness.band },
       slotIndex: slotIndex >= 0 ? slotIndex : null,
       awareness: fogAwareness(fog, keys),
-      skills: keys.map((key) => {
-        const known = fogKnown(fog, key);
-        const value = getSkillLevel(player.currentSkills, key);
-        const interval = skillInterval(known, value);
-        return {
-          key,
-          awareness: known,
-          min: interval.min,
-          max: interval.max,
-          value: known === 3 ? value : null,
-        };
-      }),
+      skills: keys.map((key) => this.skillDto(player, fog, key)),
       lastTraining: lastLog
         ? {
             season: lastLog.season,

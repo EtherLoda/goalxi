@@ -186,6 +186,13 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   familiarity, so youth has none either.
 > - **No world injection** (D17): BOT rosters never change, so the pipeline
 >   cannot lean on BOT supply.
+> - **Fog is binary** (2026-11-18): a skill is either unknown (`?`) or known,
+>   and a known skill shows **both** its exact current and potential level —
+>   there is no `skillInterval`, no ±4/±2 band and no `overallRange` any more.
+>   `YouthSkillFog.known` is 0/1 (old 1/2/3 rows normalise to 1 in
+>   `normalizeYouthFog`), `revealSkill` takes no `steps`, and a scout call
+>   reveals three skills outright. The scout reports through
+>   `ScoutPitchDialog` (typewriter, reject/accept) on `/academy/staff`.
 > - **Roster 16-20, intake only at 15-16, purge at 17** (D18/D19).
 > - **No promotion gate** (D6) and **direct promotion to the senior squad**
 >   (D7): `is_youth=false` + `reveal_level=0` in one step, plus a
@@ -301,7 +308,7 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `libs/database/src/entities/youth-player.entity.ts` — the youth roster row: `academyId` (nullable only for intake candidates), `currentSkills` / `potentialSkills`, `potentialAbility`, `youthFog`, `potentialRevealed`, `createdDay`, no wage/stamina/form/career stats.
 - `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), renamable `name`, the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2). Facilities were removed in 2026-11-18 — do not add a second training multiplier.
 - `libs/database/src/services/youth-academy.ts` — pure model: `youthAgeFactor`, `trainingWeightsForPosition`, `rollTrainingSkill`, `computeYouthTp` / `computeYouthTpCeiling` (the 0.95× cap), `simulateYouthMatch`, `youthReadiness`. No I/O.
-- `libs/database/src/services/youth-fog.ts` — the fog model: `normalizeYouthFog`, `applyTrainingFog` (3 hits → +1 known), `applyFullMatchFog` (every 3 full matches → mental +1), `revealSkill`, `pickFogTarget`, `fogKnown` / `fogAwareness`. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
+- `libs/database/src/services/youth-fog.ts` — the fog model, **binary since 2026-11-18**: `known` is 0 (unknown) or 1 (known, and then both the current and the potential level are shown). `normalizeYouthFog` collapses every legacy 1/2/3 to 1; `applyTrainingFog` (3 hits → known), `applyFullMatchFog` (every 3 full matches → mental pair), `revealSkill` (no `steps`), `pickFogTarget` (unknown keys only), `fogKnown` / `fogAwareness`. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
 - `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → purges 17-year-olds.
 - Queue wiring (boot-critical): `youth-settlement` is registered **twice** — `SchedulerModule` (producer side, because `WeeklySettlementService` injects the queue) and `YouthModule` (consumer side, because the `@Processor` lives there). `BullModule.registerQueue` providers do not cross module boundaries, so dropping either half fails at boot with `Nest can't resolve dependencies ... BullQueue_youth-settlement`. `orchestrator/src/scheduler/scheduler-module-wiring.spec.ts` cross-checks every `@InjectQueue` against `registerQueue` so the pair cannot drift.
 - `api/src/api/match/match-completion.service.ts` (`markAcademyDebuts`) — stamps `academy_debut_day`, bumps fan sentiment by 3 and logs a line the first time a promoted youth plays senior minutes. Idempotent via `academy_debut_day IS NULL`.
@@ -312,7 +319,7 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `api/src/api/academy/` — `/academy/*` controller: overview + `found` + `rename`,
   roster, slots, fixtures, `scouting` (call / sign / discard), `staff` (coach +
   scout hire / fire), observe, promises, hall of fame, promote, release.
-- `web/src/app/[locale]/academy/` — three routes mirroring the senior side:
+- `web/src/app/[locale]/academy/` — four routes mirroring the senior side:
   `squad/`, `squad/[id]/` (dossier), `matches/`, plus `staff/`; the dashboard is
   gone (2026-11-18) and `page.tsx` is a server-component redirect to `squad/`.
   The scouting board lives on the staff page: the scout card calls the scout and
@@ -321,7 +328,7 @@ settlement tick reads that coach's level into `computeYouthQuality`
   `AcademyFound.tsx` holds the founding card every academy page renders before
   `POST /academy/found`.
   `web/src/components/academy/AcademyUi.tsx` holds the shared cards,
-  `AcademyFog.tsx` the four-state fog skill bar (`FogSkillBar` / `FogLegend` /
+  `AcademyFog.tsx` the binary fog skill bar (`FogSkillBar` / `FogLegend` /
   `AcademySkillGrid`) and `AcademyPlayerList.tsx` the squad rows. The layout
   skeleton is copied from `teams/squad` on purpose rather than shared.
 

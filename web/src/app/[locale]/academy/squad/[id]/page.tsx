@@ -200,7 +200,7 @@ export default function AcademyDossierPage() {
             </span>
             <span>{detail.age}</span>
             <span className="text-white/10">·</span>
-            <AwarenessPips awareness={detail.awareness} />
+            <AwarenessPips awareness={detail.awareness} total={detail.isGoalkeeper ? 9 : 10} />
             <span>{t("player.awareness")}</span>
           </div>
         </div>
@@ -227,11 +227,7 @@ export default function AcademyDossierPage() {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <StatTile
           label={t("colOvr")}
-          value={
-            detail.overallRange.min === detail.overallRange.max
-              ? String(detail.overall)
-              : detail.overallRange.min + "–" + detail.overallRange.max
-          }
+          value={String(detail.overall)}
         />
         <StatTile label={t("colReadiness")} value={detail.readiness.score} />
         <StatTile label={t("player.potential")} value={detail.potentialTier ?? t("player.unknown")} />

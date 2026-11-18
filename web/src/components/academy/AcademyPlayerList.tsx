@@ -7,19 +7,14 @@ import type { AcademyPlayer } from "@/lib/api";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { ReadinessMeter } from "@/components/academy/AcademyUi";
 
-/** Fog awareness as three pips: how much of this player the staff really know. */
-export function AwarenessPips({ awareness }: { awareness: number }) {
+/** How many of the player's skills the staff have seen outright (fog lifted). */
+export function AwarenessPips({ awareness, total = 10 }: { awareness: number; total?: number }) {
   return (
-    <span className="flex items-center gap-0.5" title={"Awareness " + awareness + "/3"}>
-      {[1, 2, 3].map((step) => (
-        <span
-          key={step}
-          className={clsx(
-            "h-1 w-2.5 rounded-full",
-            step <= awareness ? "bg-primary/80" : "bg-white/10",
-          )}
-        />
-      ))}
+    <span
+      className="font-label text-[10px] font-bold tabular-nums text-muted"
+      title={awareness + "/" + total}
+    >
+      {awareness}/{total}
     </span>
   );
 }
@@ -83,7 +78,7 @@ export function AcademyPlayerRow({
           <span className="text-white/10">·</span>
           <span>{player.age}</span>
           <span className="text-white/10">·</span>
-          <AwarenessPips awareness={player.awareness} />
+          <AwarenessPips awareness={player.awareness} total={player.isGoalkeeper ? 9 : 10} />
         </div>
       </button>
 

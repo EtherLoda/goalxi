@@ -14,8 +14,10 @@ import {
   type StaffCostSummary,
 } from "@/lib/api";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
-import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { getSkillTierLabel } from "@/lib/skill-tier";
+import { getSpecialtyLabel } from "@/lib/specialties";
+import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 
@@ -133,7 +135,7 @@ function StaffCard({
         <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
           <DetailRow label={t("staff.salary")} value={formatMoney(staff.salary) + " / " + t("staff.week")} />
           <DetailRow
-            label={role === "scout" ? t("scouting.callsLeft") : t("staff.level")}
+            label={role === "scout" ? t("scouting.callsLeft") : t("staff.levelLabel")}
             value={role === "scout" ? callsLeft + "/" + callsTotal : coachLevelLabel(staff.level)}
           />
           <DetailRow label={t("staff.contractExpiry")} value={formatDate(staff.contractExpiry)} />
@@ -209,11 +211,7 @@ function CandidateCard({
             <span className="rounded border border-outline-variant/20 px-1.5 py-0.5">{offer.position ?? "-"}</span>
             <span>{offer.age}</span>
             <span className="text-outline-variant">/</span>
-            <span>
-              {offer.overallRange.min === offer.overallRange.max
-                ? offer.overall
-                : offer.overallRange.min + "-" + offer.overallRange.max}
-            </span>
+            <span className="font-bold text-on-surface">{offer.overall}</span>
           </div>
         </div>
         <span className="rounded border border-outline-variant/20 px-1.5 py-0.5 font-label text-[8px] uppercase tracking-wider text-on-surface-variant">
@@ -247,6 +245,118 @@ function CandidateCard({
   );
 }
 
+function ScoutPitchDialog({
+  offer,
+  busy,
+  onAccept,
+  onReject,
+}: {
+  offer: AcademyOffer;
+  busy: boolean;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  const t = useTranslations("youth.academy");
+  const tSkills = useTranslations("squad.skills");
+  const locale = useLocale() === "zh" ? "zh" : "en";
+  const pitch = useMemo(() => {
+    const lines: string[] = [
+      t("scouting.pitchIntro", { name: offer.name, age: offer.age, days: offer.ageDays }),
+    ];
+    const known = offer.skills.filter((skill) => skill.known && skill.current !== null);
+    if (known.length === 0) lines.push(t("scouting.pitchUnknown"));
+    for (const skill of known) {
+      const current = skill.current ?? 0;
+      const potential = Math.max(current, skill.potential ?? current);
+      lines.push(
+        t("scouting.pitchSkill", {
+          skill: tSkills(skill.key),
+          current: getSkillTierLabel(current, locale),
+          currentLevel: current,
+          potential: getSkillTierLabel(potential, locale),
+          potentialLevel: potential,
+        }),
+      );
+    }
+    if (offer.specialty) {
+      lines.push(
+        t("scouting.pitchSpecialty", {
+          specialty: getSpecialtyLabel(offer.specialty.code, locale),
+          tier: offer.specialty.tier ?? "",
+        }),
+      );
+    }
+    lines.push(t("scouting.pitchOutro"));
+    return lines.join("\n");
+  }, [offer, t, tSkills, locale]);
+
+  // Reduced motion shows the whole pitch at once; otherwise the first frame
+  // starts empty and an interval types the lines out.
+  const [shown, setShown] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? pitch.length
+      : 0,
+  );
+  const done = shown >= pitch.length;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let cursor = 0;
+    const timer = window.setInterval(() => {
+      cursor += 2;
+      setShown(Math.min(cursor, pitch.length));
+      if (cursor >= pitch.length) window.clearInterval(timer);
+    }, 24);
+    return () => window.clearInterval(timer);
+  }, [pitch]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/30 bg-primary/10 font-headline text-sm font-black text-primary">
+            <AppIcon name="visibility" className="text-base" />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate font-headline text-sm font-bold text-on-surface">{offer.name}</div>
+            <div className="font-label text-[10px] uppercase tracking-wider text-on-surface-variant">
+              {offer.position ?? "-"} · {offer.age} · {"OVR " + offer.overall}
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-5 min-h-32 whitespace-pre-line font-headline text-sm leading-relaxed text-on-surface">
+          {pitch.slice(0, shown)}
+          {!done ? (
+            <span className="ml-0.5 inline-block h-4 w-[2px] animate-pulse bg-primary align-[-2px]" />
+          ) : null}
+        </p>
+
+        <div className="mt-6 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onReject}
+            className="rounded-lg border border-outline-variant/25 px-4 py-2 font-label text-[11px] font-bold uppercase tracking-wider text-on-surface-variant transition hover:border-error/40 hover:text-error disabled:opacity-40"
+          >
+            {t("scouting.reject")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onAccept}
+            className="rounded-lg bg-primary px-4 py-2 font-label text-[11px] font-bold uppercase tracking-wider text-on-primary transition hover:bg-primary/90 disabled:opacity-40"
+          >
+            {t("scouting.accept")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AcademyStaffPage() {
   const t = useTranslations("youth.academy");
   const { team } = useAuth();
@@ -260,6 +370,7 @@ export default function AcademyStaffPage() {
   const [fireTarget, setFireTarget] = useState<{ role: AcademyRole; staff: AcademyStaff } | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [board, setBoard] = useState<AcademyScoutingState | null>(null);
+  const [pitch, setPitch] = useState<AcademyOffer | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -332,7 +443,11 @@ export default function AcademyStaffPage() {
   const callScout = async () => {
     setBusy(true);
     try {
-      setBoard(await api.academy.callScout());
+      const before = new Set((board?.candidates ?? []).map((offer) => offer.id));
+      const next = await api.academy.callScout();
+      setBoard(next);
+      const fresh = next.candidates.find((offer) => !before.has(offer.id));
+      if (fresh) setPitch(fresh);
     } catch {
       setNotice({ kind: "error", text: t("scouting.callFailed") });
     } finally {
@@ -344,6 +459,7 @@ export default function AcademyStaffPage() {
     setBusy(true);
     try {
       setBoard(await api.academy.signCandidate(offer.id));
+      setPitch(null);
       setNotice({ kind: "ok", text: t("scouting.signed", { name: offer.name }) });
     } catch {
       setNotice({ kind: "error", text: t("scouting.signFailed") });
@@ -356,6 +472,7 @@ export default function AcademyStaffPage() {
     setBusy(true);
     try {
       setBoard(await api.academy.discardCandidate(offer.id));
+      setPitch(null);
       setNotice({ kind: "ok", text: t("scouting.discarded") });
     } catch {
       setNotice({ kind: "error", text: t("scouting.discardFailed") });
@@ -506,7 +623,7 @@ export default function AcademyStaffPage() {
 
             <div className="mt-5">
               <div className="mb-2 font-label text-[10px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">
-                {t("staff.level")}
+                {t("staff.levelLabel")}
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {Array.from({ length: maxLevel }, (_, index) => index + 1).map((level) => (
@@ -587,6 +704,15 @@ export default function AcademyStaffPage() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {pitch ? (
+        <ScoutPitchDialog
+          offer={pitch}
+          busy={busy}
+          onAccept={() => void signCandidate(pitch)}
+          onReject={() => void discardCandidate(pitch)}
+        />
       ) : null}
 
       {notice ? (
