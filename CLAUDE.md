@@ -192,9 +192,10 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   onto both). Training and full matches reveal the *current* level only —
 >   watching a boy train says nothing about his ceiling — a video review
 >   reveals a ceiling, and `revealSkill` sets both (graduation). The UI draws
->   three states: current only → solid bar; ceiling only → hollow dashed
->   track; both → pale ceiling bar behind the solid bar; neither → the row is
->   not rendered at all. There is no `skillInterval`, no ±4/±2 band and no
+>   every skill of the position on the senior bar: current only → solid bar;
+>   ceiling only → pale bar at 25% opacity; both → pale ceiling bar behind the
+>   solid bar; neither → an empty track with `?/?`. Never hide a row and never
+>   use dashes — the grid must read like the senior `PlayerSkillGrid`. There is no `skillInterval`, no ±4/±2 band and no
 >   `overallRange`; `AcademySkillDto = { key, current, potential }` leaves the
 >   un-revealed half `null`, and levels are floored (`Math.floor`, 6.54 reads
 >   as 6). A scout call reveals four numbers — two current levels and two
@@ -349,7 +350,7 @@ settlement tick reads that coach's level into `computeYouthQuality`
   `AcademyFound.tsx` holds the founding card every academy page renders before
   `POST /academy/found`.
   `web/src/components/academy/AcademyUi.tsx` holds the shared cards,
-  `AcademyFog.tsx` the three-state fog skill grid (`FogSkillBar` /
+  `AcademyFog.tsx` the four-state fog skill grid (`FogSkillBar` /
   `FogSkillRow` / `FogLegend` / `AcademySkillGrid`, grouped like the senior
   `PlayerSkillGrid`) and `AcademyPlayerList.tsx` the squad rows. The layout
   skeleton is copied from `teams/squad` on purpose rather than shared.

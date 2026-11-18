@@ -437,14 +437,16 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 **2026-11-18 改版（用户 m04189 → m04567）**：迷雾先由「`awareness` 0-3 四态区间」收成二分，随后又把**当前能力**与**潜力上限**拆成两个独立揭示位——「只知潜力要显示虚色条」用单一 `known` 表达不了。
 
+**2026-11-18 二次改版（用户 m04788）**：改成与成年队 `PlayerSkillGrid` / `SkillBar` 完全同款——**每个技能的每一行都渲染**，不再整行隐藏；去掉虚线边框与斜纹，未探明的那一侧只留空轨道 / 半透明条。
+
 | `current` / `potential` | 视觉 | 文案 |
 |---|---|---|
-| 都未知 | 该行**整行不渲染**（不占位、不留空轨道） | — |
-| 只知当前 | 实心条：`bg-primary` 画到当前值 | `current / ?` |
-| 只知潜力 | 虚线边框 + `bg-primary/20` 填充画到潜力 | `? / potential` |
-| 都已知 | 同一条 20 级轨道两层：`bg-primary/25` 画到潜力上限、`bg-primary` 画到当前值 | `current → potential` |
+| 都未知 | 空轨道（`bg-surface-container-highest`，无填充、无虚线） | `? / ?` |
+| 只知当前 | 分类色实心条画到当前值 | `current / ?` |
+| 只知潜力 | 分类色 `opacity-25` 画到潜力上限 | `? / potential` |
+| 都已知 | 同一条 20 级轨道两层：`opacity-25` 画到潜力上限、实心画到当前值 | `current / potential` |
 
-技能网格按成年队 `PlayerSkillGrid` 的 4 列分类（身体 / 技术 / 心理 / 定位球，`groupSkills(skillSpecsFor(isGoalkeeper))` + `CATEGORY_ACCENT`）渲染，空分类与空行都不渲染。
+技能网格按成年队 `PlayerSkillGrid` 的 4 列分类（身体 / 技术 / 心理 / 定位球，`groupSkills(skillSpecsFor(isGoalkeeper))` + `CATEGORY_ACCENT`）与同一套分类色（`CATEGORY_COLORS` / `CATEGORY_BARS`：accent / signal-blue / signal-lilac / signal-gold）渲染；行结构与 `SkillBar` 一致（`text-[10px] font-bold uppercase tracking-wider`，右侧 `当前/潜力`）。`FogLegend` 只解释三态：空轨道 = 未探明、半透明 = 潜力上限、实心 = 当前能力。
 
 连带改动：
 
@@ -487,7 +489,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ### 15.6 仍未做
 
-- 迷雾只做了三态（未知 / 只知当前 / 只知潜力 / 已全知）的静态渲染，未揭示的行整行不渲染；揭示瞬间没有额外动画（条宽变化靠 300ms `transition`，`prefers-reduced-motion` 下关掉）。
+- 迷雾是四态静态渲染（未探明 / 只知当前 / 只知潜力 / 已全知），每个技能都占一行；揭示瞬间没有额外动画（条宽变化靠 300ms `transition`，`prefers-reduced-motion` 下关掉）。
 - 阵容页暂无「批量设名额」快捷操作；每个名额仍需逐一点选。
 - 球探候选目前不显示国籍/惯用脚等身份信息（`youth_player` 有 `nationality`，未下发）。
 
