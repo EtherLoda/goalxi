@@ -32,6 +32,7 @@ import {
   YouthTeamEntity,
   YouthTrainingLogEntity,
   YouthFixtureRequestEntity,
+  YouthPlayerEntity,
   YouthPromiseEntity,
   AcademyHallOfFameEntity,
 } from '@goalxi/database';
@@ -89,6 +90,7 @@ export const AppDataSource = new DataSource({
     YouthTrainingLogEntity,
     YouthOfferEntity,
     YouthFixtureRequestEntity,
+    YouthPlayerEntity,
     YouthPromiseEntity,
     AcademyHallOfFameEntity,
   ],

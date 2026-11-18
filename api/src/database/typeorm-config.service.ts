@@ -30,6 +30,7 @@ import {
   YouthOfferEntity,
   YouthTrainingLogEntity,
   YouthFixtureRequestEntity,
+  YouthPlayerEntity,
   YouthPromiseEntity,
   AcademyHallOfFameEntity,
 } from '@goalxi/database';
@@ -115,6 +116,7 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
         YouthTrainingLogEntity,
         YouthOfferEntity,
         YouthFixtureRequestEntity,
+        YouthPlayerEntity,
         YouthPromiseEntity,
         AcademyHallOfFameEntity,
       ],
