@@ -4,6 +4,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { api, type AcademyFixturesState, type SearchTeamResult } from "@/lib/api";
+import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { PageHeader, Toast } from "@/components/academy/AcademyUi";
 
 export default function AcademyMatchesPage() {
@@ -15,7 +16,15 @@ export default function AcademyMatchesPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
+  const [founded, setFounded] = useState(true);
+
   const load = useCallback(async () => {
+    const ov = await api.academy.overview();
+    if (!ov.academy) {
+      setFounded(false);
+      return;
+    }
+    setFounded(true);
     setState(await api.academy.fixtures());
   }, []);
 
@@ -66,6 +75,10 @@ export default function AcademyMatchesPage() {
   };
 
   const played = state?.request?.status === "accepted" || state?.recent.some((row) => row.season === state?.season && row.week === state?.week);
+
+  if (!founded) {
+    return <AcademyFoundPanel onFounded={load} />;
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">

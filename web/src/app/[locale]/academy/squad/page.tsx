@@ -5,10 +5,17 @@ import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { api, type AcademyOverview, type AcademyPlayer } from "@/lib/api";
+import {
+  api,
+  type AcademyHallOfFameEntry,
+  type AcademyOverview,
+  type AcademyPlayer,
+} from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import {
   ConfirmDialog,
+  RatingStars,
   ReadinessMeter,
   Toast,
 } from "@/components/academy/AcademyUi";
@@ -58,6 +65,9 @@ function SquadPageInner() {
   const [sortKey, setSortKey] = useState<SortKey>("overall");
   const [pending, setPending] = useState<"promote" | "release" | null>(null);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [hall, setHall] = useState<AcademyHallOfFameEntry[]>([]);
 
   const load = useCallback(async () => {
     const ov = await api.academy.overview();
@@ -68,6 +78,10 @@ function SquadPageInner() {
     }
     const roster = await api.academy.players();
     setPlayers(roster);
+    void api.academy
+      .hallOfFame()
+      .then((entries) => setHall(entries))
+      .catch(() => setHall([]));
     setSlots(ov.academy.slots.slice(0, 3));
     setSelectedId((prev) =>
       prev !== null && roster.some((p) => p.id === prev) ? prev : null,
@@ -123,6 +137,29 @@ function SquadPageInner() {
 
   const selected = players.find((p) => p.id === selectedId) ?? null;
 
+  const saveName = async () => {
+    const next = nameDraft.trim();
+    if (!next) {
+      setRenaming(false);
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await api.academy.rename(next);
+      setOverview((prev) =>
+        prev && prev.academy
+          ? { ...prev, academy: { ...prev.academy, name: result.name } }
+          : prev,
+      );
+      setRenaming(false);
+      setToast({ kind: "success", text: t("rename.done") });
+    } catch (err) {
+      setToast({ kind: "error", text: err instanceof Error ? err.message : t("rename.failed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleSlot = async (playerId: number) => {
     if (busy) return;
     const next = slots.includes(playerId)
@@ -176,17 +213,7 @@ function SquadPageInner() {
   const academy = overview?.academy;
 
   if (!loading && !academy) {
-    return (
-      <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8">
-        <p className="font-headline text-sm text-muted">{t("notFounded")}</p>
-        <Link
-          href={"/" + locale + "/academy"}
-          className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary"
-        >
-          {t("found.cta")}
-        </Link>
-      </div>
-    );
+    return <AcademyFoundPanel onFounded={load} />;
   }
 
   const counts = overview?.counts;
@@ -198,13 +225,55 @@ function SquadPageInner() {
           <div className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-primary/80">
             YOUTH SQUAD
           </div>
-          <div className="font-headline text-lg font-black text-frost">
-            {academy?.name ?? t("title")}
-          </div>
+          {renaming ? (
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                value={nameDraft}
+                maxLength={80}
+                autoFocus
+                onChange={(event) => setNameDraft(event.target.value)}
+                className="w-52 rounded border border-white/15 bg-surface px-2 py-1 font-headline text-sm text-frost focus:border-primary/50 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={saveName}
+                className="rounded bg-primary px-2.5 py-1 font-label text-[9px] font-bold uppercase tracking-wider text-on-primary disabled:opacity-40"
+              >
+                {t("rename.save")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRenaming(false)}
+                className="font-label text-[9px] uppercase tracking-wider text-faint hover:text-frost"
+              >
+                {t("rename.cancel")}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-1 flex items-center gap-2">
+              <div className="font-headline text-lg font-black text-frost">
+                {academy?.name ?? t("title")}
+              </div>
+              <button
+                type="button"
+                aria-label={t("rename.title")}
+                onClick={() => {
+                  setNameDraft(academy?.name ?? "");
+                  setRenaming(true);
+                }}
+                className="rounded p-1 text-faint transition-colors hover:text-frost"
+              >
+                <AppIcon name="edit" className="text-[14px]" />
+              </button>
+            </div>
+          )}
         </div>
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+          <HeaderStat label={t("rating")} value={<RatingStars rating={academy?.rating ?? 0} />} />
           <HeaderStat label={t("capacity")} value={(counts?.total ?? 0) + "/" + (academy?.capacity ?? 0)} />
           <HeaderStat label={t("readiness.ready")} value={counts?.ready ?? 0} />
+          <HeaderStat label={t("observation")} value={academy?.observationPoints ?? 0} />
           <HeaderStat label={t("slots")} value={slots.length + "/3"} />
         </div>
       </div>
@@ -258,11 +327,41 @@ function SquadPageInner() {
 
         <section className="rounded-2xl border border-white/5 bg-surface-container/40">
           {!selected ? (
-            <div className="px-6 py-20 text-center">
-              <AppIcon name="person" className="text-3xl text-faint" />
-              <p className="mt-3 font-headline text-sm text-muted">{t("pickHint")}</p>
-              <p className="mt-1 font-headline text-xs text-faint">{t("fogHint")}</p>
-            </div>
+            <>
+              <div className="px-6 py-16 text-center">
+                <AppIcon name="person" className="text-3xl text-faint" />
+                <p className="mt-3 font-headline text-sm text-muted">{t("pickHint")}</p>
+                <p className="mt-1 font-headline text-xs text-faint">{t("fogHint")}</p>
+              </div>
+              {hall.length ? (
+                <div className="border-t border-white/5 px-5 py-4">
+                  <div className="flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.18em] text-muted">
+                    <AppIcon name="emoji_events" className="text-[14px] text-primary/80" />
+                    {t("hall.title")}
+                  </div>
+                  <ul className="mt-3 space-y-2">
+                    {hall.slice(0, 3).map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-headline text-[12px] font-bold text-frost">
+                            {entry.name}
+                          </div>
+                          <div className="font-label text-[9px] uppercase tracking-wider text-faint">
+                            {entry.position ?? "—"} · {t("hall.season", { season: entry.promotedSeason })}
+                          </div>
+                        </div>
+                        <div className="shrink-0 font-label text-[10px] tabular-nums text-muted">
+                          {t("hall.appsGoals", { apps: entry.appearances, goals: entry.goals })}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </>
           ) : (
             <div className="space-y-6 p-5">
               <header className="flex flex-wrap items-start gap-4">

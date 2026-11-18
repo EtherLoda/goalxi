@@ -1,275 +1,405 @@
 "use client";
 
+import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  api,
+  type AcademyOverview,
+  type AcademyStaff,
+  type AcademyStaffState,
+  type StaffCostSummary,
+} from "@/lib/api";
+import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { useTranslations } from "next-intl";
-import { api, type AcademyStaff, type AcademyStaffState } from "@/lib/api";
-import { PageHeader, RatingStars, Toast } from "@/components/academy/AcademyUi";
+import { useCallback, useEffect, useState } from "react";
 
-function money(value: number) {
-  return value.toLocaleString();
+const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
+
+type AcademyRole = "coach" | "scout";
+
+const ROLE_ICONS: Record<AcademyRole, "school" | "visibility"> = {
+  coach: "school",
+  scout: "visibility",
+};
+
+// Fallback salary ladder, used before /staffs/cost-summary has loaded.
+const SALARY_FALLBACK: Record<number, number> = { 1: 500, 2: 2000, 3: 8000 };
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function formatMoney(value: number): string {
+  return "$" + value.toLocaleString();
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-on-surface-variant">{label}</span>
+      <span className="font-semibold text-on-surface">{value}</span>
+    </div>
+  );
 }
 
 function StaffCard({
-  staff,
   role,
-  title,
-  hint,
+  staff,
   busy,
   onHire,
   onFire,
 }: {
+  role: AcademyRole;
   staff: AcademyStaff | null;
-  role: "coach" | "scout";
-  title: string;
-  hint: string;
   busy: boolean;
-  onHire: (level: number) => void;
-  onFire: () => void;
+  onHire: (role: AcademyRole) => void;
+  onFire: (role: AcademyRole, staff: AcademyStaff) => void;
 }) {
   const t = useTranslations("youth.academy");
-  const [picking, setPicking] = useState(false);
+  const icon = ROLE_ICONS[role];
+  const roleLabel = role === "coach" ? t("staff.coach") : t("staff.scout");
+  const roleHint = role === "coach" ? t("staff.coachHint") : t("staff.scoutHint");
 
-  const salaryFor = (level: number) => [0, 500, 2000, 8000][level] ?? 0;
+  if (!staff) {
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onHire(role)}
+        className="group flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/30 bg-surface-container-low/50 p-5 text-center transition hover:border-primary/50 hover:bg-primary/5 disabled:opacity-60"
+      >
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-outline-variant/20 bg-surface-container/60 text-on-surface-variant transition group-hover:border-primary/40 group-hover:text-primary">
+          <AppIcon name={icon} className="text-2xl" />
+        </span>
+        <span className="mt-4 text-sm font-semibold text-on-surface">{t("staff.emptySlot")}</span>
+        <span className="mt-1 px-4 text-center text-xs text-on-surface-variant">{roleLabel}</span>
+        <span className="mt-2 px-4 text-center text-[11px] leading-relaxed text-on-surface-variant/70">{roleHint}</span>
+      </button>
+    );
+  }
+
+  const portraitUrl =
+    staff.portraitKey && STAFF_PORTRAIT_BASE_URL
+      ? STAFF_PORTRAIT_BASE_URL + "/360/" + staff.portraitKey + ".webp"
+      : null;
 
   return (
-    <section className="rounded-2xl border border-white/5 bg-surface-container/40 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <AppIcon
-              name={role === "coach" ? "school" : "visibility"}
-              className="text-base text-primary"
-            />
-            <h2 className="font-headline text-sm font-black uppercase tracking-wider text-frost">
-              {title}
-            </h2>
+    <div className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-outline-variant/15 bg-surface-container-low shadow-[0_16px_40px_rgba(0,0,0,0.28)]">
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-container">
+        {portraitUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={portraitUrl}
+            alt={staff.name}
+            srcSet={
+              STAFF_PORTRAIT_BASE_URL + "/96/" + staff.portraitKey + ".webp 96w, " +
+              STAFF_PORTRAIT_BASE_URL + "/360/" + staff.portraitKey + ".webp 360w"
+            }
+            sizes="(min-width: 640px) 33vw, 100vw"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <AppIcon name={icon} className="text-5xl text-on-surface-variant/60" />
           </div>
-          <p className="mt-1 font-headline text-[11px] leading-relaxed text-faint">{hint}</p>
-        </div>
-        {staff ? (
-          <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 font-label text-[9px] uppercase tracking-wider text-primary">
-            {t("staff.level", { level: staff.level })}
-          </span>
-        ) : null}
+        )}
+        <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg bg-black/55 text-white/90 backdrop-blur">
+          <AppIcon name={icon} className="text-[14px]" />
+        </span>
+        <span
+          className={
+            "absolute right-2 top-2 rounded-full border border-black/20 bg-black/65 px-2 py-1 font-label text-[10px] font-bold backdrop-blur " +
+            coachLevelColorClass(staff.level)
+          }
+        >
+          {coachLevelLabel(staff.level)}
+        </span>
       </div>
-
-      {staff ? (
-        <div className="mt-4 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] font-headline text-sm font-black text-primary">
-              {staff.name.slice(0, 2).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <div className="truncate font-headline text-sm font-bold text-frost">{staff.name}</div>
-              <div className="font-label text-[10px] uppercase tracking-wider text-faint">
-                {t("staff.salary")} {money(staff.salary)}/{t("staff.week")}
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setPicking((prev) => !prev)}
-              className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[10px] uppercase tracking-wider text-muted hover:border-primary/40 hover:text-primary disabled:opacity-40"
-            >
-              {t("staff.upgrade")}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onFire}
-              className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[10px] uppercase tracking-wider text-faint hover:border-red-400/40 hover:text-red-300 disabled:opacity-40"
-            >
-              {t("staff.fire")}
-            </button>
-          </div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="truncate font-headline text-base font-bold text-on-surface">{staff.name}</div>
+        <div className="mt-1 text-xs font-medium text-primary">{roleLabel}</div>
+        <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
+          <DetailRow label={t("staff.salary")} value={formatMoney(staff.salary) + " / " + t("staff.week")} />
+          <DetailRow
+            label={role === "scout" ? t("staff.callsPerWeek") : t("staff.level")}
+            value={role === "scout" ? String(staff.level) : coachLevelLabel(staff.level)}
+          />
+          <DetailRow label={t("staff.contractExpiry")} value={formatDate(staff.contractExpiry)} />
         </div>
-      ) : (
-        <p className="mt-4 font-headline text-[12px] text-muted">{t("staff.empty")}</p>
-      )}
-
-      {(!staff || picking) && (
-        <div className="mt-4 border-t border-white/5 pt-3">
-          <div className="font-label text-[9px] uppercase tracking-[0.14em] text-faint">
-            {staff ? t("staff.upgradeHint") : t("staff.hireHint")}
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {[1, 2, 3].map((level) => (
-              <button
-                key={level}
-                type="button"
-                disabled={busy || (staff !== null && staff.level === level)}
-                onClick={() => {
-                  setPicking(false);
-                  onHire(level);
-                }}
-                className="rounded-lg border border-white/10 px-2 py-2 text-center transition-colors hover:border-primary/40 disabled:opacity-30"
-              >
-                <div className="font-headline text-[12px] font-black text-frost">Lv{level}</div>
-                <div className="mt-0.5 font-label text-[9px] uppercase tracking-wider text-faint">
-                  {money(salaryFor(level))}/{t("staff.week")}
-                </div>
-                <div className="font-label text-[8px] uppercase tracking-wider text-faint/70">
-                  +{money(salaryFor(level) * 11)}
-                </div>
-              </button>
-            ))}
-          </div>
+        <div className="mt-auto flex items-center gap-2 pt-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onHire(role)}
+            className="flex-1 rounded-lg border border-outline-variant/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface-variant transition hover:border-primary/40 hover:text-primary disabled:opacity-50"
+          >
+            {t("staff.upgrade")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onFire(role, staff)}
+            className="rounded-lg border border-error/25 px-3 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-error transition hover:bg-error/10 disabled:opacity-50"
+          >
+            {t("staff.fire")}
+          </button>
         </div>
-      )}
-    </section>
+      </div>
+    </div>
   );
 }
 
 export default function AcademyStaffPage() {
   const t = useTranslations("youth.academy");
+  const { team } = useAuth();
   const [state, setState] = useState<AcademyStaffState | null>(null);
-  const [overview, setOverview] = useState<{ rating: number } | null>(null);
+  const [cost, setCost] = useState<StaffCostSummary | null>(null);
+  const [overview, setOverview] = useState<AcademyOverview | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [fireTarget, setFireTarget] = useState<"coach" | "scout" | null>(null);
-  const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [hiring, setHiring] = useState<AcademyRole | null>(null);
+  const [pickedLevel, setPickedLevel] = useState(1);
+  const [fireTarget, setFireTarget] = useState<{ role: AcademyRole; staff: AcademyStaff } | null>(null);
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const [staff, ov] = await Promise.all([api.academy.staff(), api.academy.overview()]);
-    setState(staff);
-    setOverview(ov.academy ? { rating: ov.academy.rating } : null);
-  }, []);
+    setLoading(true);
+    try {
+      const ov = await api.academy.overview();
+      setOverview(ov);
+      if (!ov.academy) return;
+      const [staffState, costSummary] = await Promise.all([
+        api.academy.staff(),
+        api.staff.getCostSummary(),
+      ]);
+      setState(staffState);
+      setCost(costSummary);
+    } catch {
+      setNotice({ kind: "error", text: t("staff.loadFailed") });
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
   useEffect(() => {
-    let cancelled = false;
-    load().catch((err: unknown) => {
-      if (!cancelled) {
-        setToast({ kind: "error", text: err instanceof Error ? err.message : "load failed" });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+    void load();
   }, [load]);
 
   useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 3200);
-    return () => clearTimeout(id);
-  }, [toast]);
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
-  const hire = async (role: "coach" | "scout", level: number) => {
+  const openHire = (role: AcademyRole) => {
+    const current = role === "coach" ? state?.coach : state?.scout;
+    setPickedLevel(current ? Math.min(current.level + 1, 3) : 1);
+    setHiring(role);
+  };
+
+  const runHire = async () => {
+    if (!hiring) return;
     setBusy(true);
     try {
-      const next = role === "coach" ? await api.academy.hireCoach(level) : await api.academy.hireScout(level);
+      const next =
+        hiring === "coach" ? await api.academy.hireCoach(pickedLevel) : await api.academy.hireScout(pickedLevel);
       setState(next);
-      setToast({ kind: "success", text: t("staff.hired") });
-    } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "hire failed" });
+      setHiring(null);
+      setNotice({ kind: "ok", text: t("staff.hired") });
+    } catch {
+      setNotice({ kind: "error", text: t("staff.hireFailed") });
     } finally {
       setBusy(false);
     }
   };
 
-  const confirmFire = async () => {
+  const runFire = async () => {
     if (!fireTarget) return;
-    const role = fireTarget;
-    setFireTarget(null);
     setBusy(true);
     try {
-      const next = role === "coach" ? await api.academy.fireCoach() : await api.academy.fireScout();
+      const next = fireTarget.role === "coach" ? await api.academy.fireCoach() : await api.academy.fireScout();
       setState(next);
-      setToast({ kind: "success", text: t("staff.fired") });
-    } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "fire failed" });
+      setFireTarget(null);
+      setNotice({ kind: "ok", text: t("staff.fired") });
+    } catch {
+      setNotice({ kind: "error", text: t("staff.fireFailed") });
     } finally {
       setBusy(false);
     }
   };
+
+  if (!team) {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-16 text-center text-sm text-on-surface-variant">
+        {t("ownTeamOnly")}
+      </div>
+    );
+  }
+
+  if (loading && !overview) {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-10">
+        <div className="h-3 w-32 animate-pulse rounded bg-surface-container" />
+        <div className="mt-3 h-10 w-48 animate-pulse rounded-lg bg-surface-container" />
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div className="h-64 animate-pulse rounded-2xl bg-surface-container-low" />
+          <div className="h-64 animate-pulse rounded-2xl bg-surface-container-low" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!overview?.academy) {
+    return <AcademyFoundPanel onFounded={load} />;
+  }
+
+  const maxLevel = hiring === "coach" ? (state?.coachMaxLevel ?? 3) : (state?.scoutMaxLevel ?? 3);
+  const salaryForLevel = cost?.salaryByLevel?.[pickedLevel] ?? SALARY_FALLBACK[pickedLevel] ?? 0;
+  const feeForLevel = cost?.signingFeesByLevel?.[pickedLevel] ?? salaryForLevel * 11;
+  const incumbent = hiring === "coach" ? state?.coach : hiring === "scout" ? state?.scout : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">
-      <PageHeader
-        kicker="ACADEMY STAFF"
-        title={t("staff.title")}
-        subtitle={t("staff.subtitle")}
-      />
+    <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 font-label text-[10px] font-black uppercase tracking-[0.24em] text-primary/70">
+            Academy operations
+          </p>
+          <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">{t("staff.title")}</h1>
+          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">{t("staff.subtitle")}</p>
+        </div>
+        <div className="text-right">
+          <div className="font-headline text-2xl font-black tabular-nums text-on-surface">
+            {formatMoney(state?.payroll ?? 0)}
+          </div>
+          <div className="font-label text-[10px] uppercase tracking-[0.12em] text-outline">{t("staff.payroll")}</div>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2">
-          <div className="font-label text-[9px] uppercase tracking-[0.14em] text-faint">{t("staff.payroll")}</div>
-          <div className="mt-0.5 font-headline text-sm font-black tabular-nums text-frost">
-            {money(state?.payroll ?? 0)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2">
-          <div className="font-label text-[9px] uppercase tracking-[0.14em] text-faint">{t("staff.calls")}</div>
-          <div className="mt-0.5 font-headline text-sm font-black tabular-nums text-frost">
-            {state?.callsTotal ?? 0}
-          </div>
-        </div>
-        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2">
-          <div className="font-label text-[9px] uppercase tracking-[0.14em] text-faint">{t("staff.senior")}</div>
-          <div className="mt-0.5 font-headline text-sm font-black tabular-nums text-frost">
-            {state?.seniorStaffCount ?? 0}/{state?.maxSeniorStaff ?? 5}
-          </div>
-        </div>
-        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2">
-          <div className="font-label text-[9px] uppercase tracking-[0.14em] text-faint">{t("rating")}</div>
-          <div className="mt-0.5">
-            <RatingStars rating={overview?.rating ?? 0} />
-          </div>
-        </div>
+      <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2">
+        <StaffCard role="coach" staff={state?.coach ?? null} busy={busy} onHire={openHire} onFire={(role, staff) => setFireTarget({ role, staff })} />
+        <StaffCard role="scout" staff={state?.scout ?? null} busy={busy} onHire={openHire} onFire={(role, staff) => setFireTarget({ role, staff })} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <StaffCard
-          role="coach"
-          staff={state?.coach ?? null}
-          title={t("staff.coach")}
-          hint={t("staff.coachHint")}
-          busy={busy}
-          onHire={(level) => hire("coach", level)}
-          onFire={() => setFireTarget("coach")}
-        />
-        <StaffCard
-          role="scout"
-          staff={state?.scout ?? null}
-          title={t("staff.scout")}
-          hint={t("staff.scoutHint")}
-          busy={busy}
-          onHire={(level) => hire("scout", level)}
-          onFire={() => setFireTarget("scout")}
-        />
-      </div>
+      <p className="mt-6 text-center text-xs text-on-surface-variant">
+        {t("staff.capHint")}
+        {state ? " · " + t("staff.senior") + " " + state.seniorStaffCount + "/" + state.maxSeniorStaff : null}
+      </p>
 
-      <p className="font-headline text-[11px] leading-relaxed text-faint">{t("staff.capHint")}</p>
+      {hiring ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setHiring(null)}>
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-headline text-xl font-bold text-on-surface">{t("staff.hireTitle")}</h2>
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  {hiring === "coach" ? t("staff.coachHint") : t("staff.scoutHint")}
+                </p>
+              </div>
+              <button type="button" onClick={() => setHiring(null)} className="rounded-lg p-1 text-on-surface-variant hover:text-on-surface">
+                <AppIcon name="close" />
+              </button>
+            </div>
 
-      {fireTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-surface-container p-5">
-            <h3 className="font-headline text-sm font-black text-frost">{t("staff.fireTitle")}</h3>
-            <p className="mt-2 font-headline text-[12px] leading-relaxed text-muted">
-              {t("staff.fireBody")}
+            <div className="mt-5">
+              <div className="mb-2 font-label text-[10px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">
+                {t("staff.level")}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {Array.from({ length: maxLevel }, (_, index) => index + 1).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setPickedLevel(level)}
+                    className={
+                      "flex flex-col items-center gap-1 rounded-xl border px-3 py-3 transition " +
+                      (pickedLevel === level
+                        ? "border-primary/60 bg-primary/10 text-primary"
+                        : "border-outline-variant/20 text-on-surface-variant hover:border-primary/30")
+                    }
+                  >
+                    <span className="flex items-center gap-1 font-headline text-lg font-black">
+                      {level}
+                      <AppIcon name="star" className="text-[12px]" />
+                    </span>
+                    <span className="font-label text-[10px] uppercase tracking-wider">
+                      {formatMoney(cost?.salaryByLevel?.[level] ?? SALARY_FALLBACK[level] ?? 0)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2 rounded-xl bg-surface-container-low p-4 text-xs">
+              <DetailRow label={t("staff.signingFee")} value={formatMoney(feeForLevel)} />
+              <DetailRow label={t("staff.weeklySalary")} value={formatMoney(salaryForLevel)} />
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-on-surface-variant">
+              {incumbent ? t("staff.upgradeHint") : t("staff.hireHint")}
             </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setFireTarget(null)}
-                className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[10px] uppercase tracking-wider text-faint"
-              >
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setHiring(null)} className="rounded-lg px-4 py-2 text-xs font-semibold text-on-surface-variant hover:text-on-surface">
                 {t("cancel")}
               </button>
               <button
                 type="button"
-                onClick={confirmFire}
-                className="rounded-lg bg-red-500/90 px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-white"
+                disabled={busy}
+                onClick={runHire}
+                className="rounded-lg bg-primary px-4 py-2 font-label text-[11px] font-bold uppercase tracking-wider text-on-primary disabled:opacity-40"
               >
-                {t("confirm")}
+                {busy ? t("found.working") : t("staff.hire")}
               </button>
             </div>
           </div>
         </div>
       ) : null}
 
-      {toast ? <Toast kind={toast.kind} text={toast.text} /> : null}
+      {fireTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setFireTarget(null)}>
+          <div
+            className="w-full max-w-md rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="font-headline text-xl font-bold text-on-surface">{t("staff.fireTitle")}</h2>
+            <p className="mt-2 text-sm text-on-surface-variant">
+              {t("staff.fireName", { name: fireTarget.staff.name })}
+            </p>
+            <div className="mt-4 flex items-center justify-between rounded-xl bg-surface-container-low p-4 text-xs">
+              <span className="text-on-surface-variant">{t("staff.terminationFee")}</span>
+              <span className="font-semibold text-error">{t("staff.noFee")}</span>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setFireTarget(null)} className="rounded-lg px-4 py-2 text-xs font-semibold text-on-surface-variant hover:text-on-surface">
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={runFire}
+                className="rounded-lg bg-error px-4 py-2 font-label text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-40"
+              >
+                {t("staff.fire")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div
+          className={
+            "fixed bottom-6 right-6 z-50 rounded-xl border px-4 py-3 text-sm shadow-xl " +
+            (notice.kind === "ok" ? "border-primary/30 bg-surface-container-high text-on-surface" : "border-error/40 bg-surface-container-high text-error")
+          }
+        >
+          {notice.text}
+        </div>
+      ) : null}
     </div>
   );
 }

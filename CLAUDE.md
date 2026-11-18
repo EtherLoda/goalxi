@@ -66,6 +66,13 @@ pnpm test:unit          # Jest unit tests
 pnpm test:unit:cov      # Jest with coverage
 ```
 
+**Never run `pnpm build` in `web/` while `pnpm dev` is running.** Both write to
+`web/.next`, and the production build leaves the live dev server with an empty
+route table: every URL — including `/en` — starts answering 404 from
+`_not-found`, with no error in the terminal. Recovery: stop the dev server and
+delete `web/.next`, or without restarting, `touch src/app/[locale]/page.tsx` and
+wait for the recompile (the mtime bump makes dev rescan its route tree).
+
 ## Key Architecture Patterns
 
 ### Database Entities
@@ -132,8 +139,9 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > `youth_promise` / `academy_hall_of_fame` entities, the `YOUTH_ENABLED` flag,
 > the match-scope guard spec, the pure-function layers (`youth-academy.ts`,
 > `youth-fog.ts`, `youth-meta.ts`), the `youth-settlement` worker (5th job of
-> `weekly-settlement`), the `/academy` API + 6 UI pages mirroring the senior side
-> (dashboard / squad / squad dossier / matches / staff / scouting), fog channels (training
+> `weekly-settlement`), the `/academy` API + 5 UI pages mirroring the senior side
+> (squad / squad dossier / matches / staff / scouting; the dashboard was removed on
+> 2026-11-18 and `/academy` now redirects to `/academy/squad`), fog channels (training
 > hits / full matches / observation points), the single youth-coach slot, the
 > academy-debut tag, the season rating rollover, promises, the sell-on clause,
 > scout calls, the weekly report mail and the hall of fame are in the tree.
@@ -303,10 +311,12 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `api/src/api/academy/` — `/academy/*` controller: overview + `found` + `rename`,
   roster, slots, fixtures, `scouting` (call / sign / discard), `staff` (coach +
   scout hire / fire), observe, promises, hall of fame, promote, release.
-- `web/src/app/[locale]/academy/` — six routes mirroring the senior side:
-  `page.tsx` (dashboard), `squad/`, `squad/[id]/` (dossier), `matches/`,
-  `staff/`, `scouting/`. Legacy `/academy/players/[id]`, `/academy/fixtures`
-  and `/academy/signings` are server-component redirects.
+- `web/src/app/[locale]/academy/` — five routes mirroring the senior side:
+  `squad/`, `squad/[id]/` (dossier), `matches/`, `staff/`, `scouting/`; the
+  dashboard is gone (2026-11-18) and `page.tsx` is a server-component redirect
+  to `squad/`. Legacy `/academy/players/[id]`, `/academy/fixtures` and
+  `/academy/signings` are redirects too. `AcademyFound.tsx` holds the founding
+  card every academy page renders before `POST /academy/found`.
   `web/src/components/academy/AcademyUi.tsx` holds the shared cards,
   `AcademyFog.tsx` the four-state fog skill bar (`FogSkillBar` / `FogLegend` /
   `AcademySkillGrid`) and `AcademyPlayerList.tsx` the squad rows. The layout

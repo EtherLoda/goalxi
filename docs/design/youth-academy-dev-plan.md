@@ -424,14 +424,14 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 | 路由 | 状态 | 说明 |
 |---|---|---|
-| `/academy` | 重写 | 仪表盘：未建院 CTA、4 统计位、待办、训练名额、赛季累计、快捷入口、职员摘要、名人堂前三 |
+| `/academy` | 已移除（2026-11-18） | 仪表盘删除，改为 server-component redirect → `/academy/squad`。未建院 CTA 抽成 `AcademyFoundPanel`（每个青训页都渲染）；改名移到阵容页标题；名人堂前三移到阵容页右栏空态；赛季累计/待办/快捷入口不再展示 |
 | `/academy/squad` | 新建 | 镜像 `teams/squad` 的两栏布局，`AcademyPlayerList` + 迷雾技能卡 |
 | `/academy/squad/[id]` | 新建 | 球员档案，由 `/academy/players/[id]` 迁移 |
 | `/academy/matches` | 新建 | 由 `/academy/fixtures` 更名，补比赛历史比分 |
 | `/academy/staff` | 新建 | 青训教练 + 球探两个岗位，1-3 级，含解雇确认 |
 | `/academy/scouting` | 新建 | 由 `/academy/signings` 更名，球探 call + 本周候选 |
 
-旧路由保留 server-component 重定向：`/academy/players/[id]` → `/academy/squad/[id]`、`/academy/fixtures` → `/academy/matches`、`/academy/signings` → `/academy/scouting`。侧栏「青训」组由单入口改为五入口（`nav.dashboard/squad/matches/staff/scouting`）。
+旧路由保留 server-component 重定向：`/academy/players/[id]` → `/academy/squad/[id]`、`/academy/fixtures` → `/academy/matches`、`/academy/signings` → `/academy/scouting`。侧栏「青训」组由单入口改为四入口（`nav.squad/matches/staff/scouting`）；`nav.dashboard` 随仪表盘一起删除（2026-11-18）。
 
 ### 15.2 迷雾在 UI 上的呈现（`web/src/components/academy/AcademyFog.tsx`）
 

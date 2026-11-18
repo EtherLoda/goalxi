@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { api, type AcademyOffer, type AcademyScoutingState } from "@/lib/api";
+import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { PageHeader, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 
@@ -88,7 +89,15 @@ export default function AcademyScoutingPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
+  const [founded, setFounded] = useState(true);
+
   const load = useCallback(async () => {
+    const ov = await api.academy.overview();
+    if (!ov.academy) {
+      setFounded(false);
+      return;
+    }
+    setFounded(true);
     setState(await api.academy.scouting());
   }, []);
 
@@ -151,6 +160,10 @@ export default function AcademyScoutingPage() {
 
   const callsLeft = state?.callsLeft ?? 0;
   const canCall = !!state?.scout && callsLeft > 0 && !state.recruitedThisWeek;
+
+  if (!founded) {
+    return <AcademyFoundPanel onFounded={load} />;
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">

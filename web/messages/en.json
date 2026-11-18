@@ -275,7 +275,8 @@
           "placeholder": "Academy name",
           "save": "Save",
           "cancel": "Cancel",
-          "done": "Academy name updated"
+          "done": "Academy name updated",
+          "failed": "Rename failed"
         },
         "found": {
           "title": "Open the academy",
@@ -431,7 +432,20 @@
           "scoutHint": "The scout decides how many candidates you can call per week: 1 at level 1, 2 at level 2, 3 at level 3.",
           "capHint": "The youth coach and the scout do not count against the five senior staff slots.",
           "hireHint": "Signing fee = wage x 11 weeks. Changing level costs the full fee of the new level; the old fee is not refunded.",
-          "upgradeHint": "Takes effect as soon as you pick a level."
+          "upgradeHint": "Takes effect as soon as you pick a level.",
+          "emptySlot": "Empty slot",
+          "emptyHint": "Click to hire staff",
+          "hireTitle": "Hire academy staff",
+          "signingFee": "Signing fee",
+          "weeklySalary": "Weekly salary",
+          "contractExpiry": "Contract expiry",
+          "callsPerWeek": "Calls / week",
+          "terminationFee": "Termination fee",
+          "noFee": "0 (no buy-out for academy staff)",
+          "fireName": "Release {name}? The post becomes vacant.",
+          "hireFailed": "Could not hire that staff member",
+          "fireFailed": "Could not release that staff member",
+          "loadFailed": "Could not load the academy staff"
         },
         "scouting": {
           "title": "Scouting",

@@ -110,11 +110,11 @@ export default function Sidebar() {
     },
     {
       titleKey: "academy",
-      // Five pages, mirroring the senior side: dashboard, squad, matches,
-      // staff and the scout board (2026-11-18 IA rework). The old /scouts
-      // inbox and the automatic intake page are gone.
+      // Four pages, mirroring the senior side: squad, matches, staff and the
+      // scout board (2026-11-18 IA rework). The dashboard was removed; the old
+      // /scouts inbox and the automatic intake page are gone. `/academy`
+      // redirects to `/academy/squad`.
       items: [
-        { labelKey: "dashboard", href: "/" + locale + "/academy?team=" + currentTeamId, icon: "school" },
         { labelKey: "squad", href: "/" + locale + "/academy/squad?team=" + currentTeamId, icon: "groups" },
         { labelKey: "matches", href: "/" + locale + "/academy/matches?team=" + currentTeamId, icon: "calendar_month" },
         { labelKey: "staff", href: "/" + locale + "/academy/staff?team=" + currentTeamId, icon: "person" },

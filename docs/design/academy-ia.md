@@ -12,6 +12,7 @@
 > - **招生改为球探发掘**（2026-11-18，用户 m03070）：删除「每周自动生成候选 + 3 次抽卡」，改为雇佣球探（Lv1-3）后每周 `call` 1/2/3 次、每周最多招募 1 人、招募后当周封盘、周重置；`/academy/signings` 已由 `/academy/scouting` 取代，职员页扩为「青训教练 + 球探」（迁移 `1789650000000-AddAcademyScouting`）。规格见 `academy-ui-rework-plan.md` §5.5 / §5.6。
 > - **UI 重组计划已另起文件**：`docs/design/academy-ui-rework-plan.md`（2026-11-18）——成年队结构镜像 + 迷雾可视化规格。本文 §3 / §4 / §7 的页面与组件部分以其为准。
 > - **设施维度已移除**（2026-11-18，迁移 `1789640000000-RemoveAcademyFacility`）。下文 §3 的设施卡、§5 的 `POST /academy/facility` 缺口、§6 的设施升级数值与 §7 的 P2 设施条目全部作废。
+> - **仪表盘删除**（2026-11-18，用户 m03676）：`/academy` 改为 redirect 到 `/academy/squad`，侧栏青训组去掉「仪表盘」；未建院 CTA 抽成共享组件 `web/src/components/academy/AcademyFound.tsx`，阵容/比赛/职员/球探四页都渲染它；改名移到阵容页标题，名人堂前三移到阵容页右栏空态。**职员页重做为成年队 `web/src/app/[locale]/staff/page.tsx` 的样式**：两张 `aspect-[4/5]` 头像卡（等级徽章、周薪、合同到期、更换/解雇）、虚线空位卡、聘用弹窗（1-3 级，签约费=周薪×11）与解雇弹窗（青训职员零违约金，`staffs.service.ts:333`）。
 范围：青训前端信息架构、old scout 页退场、`is_youth` 标记的长期风险与替代方案。
 
 ---
