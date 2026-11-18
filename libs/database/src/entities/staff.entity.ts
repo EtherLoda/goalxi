@@ -25,6 +25,14 @@ export enum StaffRole {
      * `api/src/api/staffs/staffs.service.ts` — the three are one unit.
      */
     YOUTH_COACH = 'youth_coach',
+    /**
+     * RFC 0002 follow-up (2026-11-18) — the academy scout. Levels 1-3 only;
+     * the level sets how many `call`s the academy gets per week (1/2/3).
+     * Referenced by `team_academy.scout_staff_id`. The Postgres enum value
+     * ships in migration 1789650000000 together with this member, the
+     * portrait catalog and the hire-side level check — the four are one unit.
+     */
+    YOUTH_SCOUT = 'youth_scout',
 }
 
 export enum StaffLevel {

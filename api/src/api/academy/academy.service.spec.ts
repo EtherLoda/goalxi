@@ -69,6 +69,8 @@ function buildHarness() {
     emptyRepo() as any,
     emptyRepo() as any,
     emptyRepo() as any,
+    staffRepo as any,
+    { hire: jest.fn(), fire: jest.fn() } as any,
   );
   return { service, academyRepo, savedYouth, getStored: () => stored };
 }

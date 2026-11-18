@@ -416,6 +416,70 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ---
 
+## 15. 2026-11-18 增量（青训 IA 重组 + 球探发掘，P0 已落地）
+
+用户 m03010 要求「青训页面按成年队的结构重组，尽量借鉴成年队的 UI 设计」，并单独设计迷雾在球员卡上的呈现；m03070 把「招生」改成「球探发掘」。计划见 `docs/design/academy-ui-rework-plan.md`，本节记录落地结果。
+
+### 15.1 路由与导航（五页）
+
+| 路由 | 状态 | 说明 |
+|---|---|---|
+| `/academy` | 重写 | 仪表盘：未建院 CTA、4 统计位、待办、训练名额、赛季累计、快捷入口、职员摘要、名人堂前三 |
+| `/academy/squad` | 新建 | 镜像 `teams/squad` 的两栏布局，`AcademyPlayerList` + 迷雾技能卡 |
+| `/academy/squad/[id]` | 新建 | 球员档案，由 `/academy/players/[id]` 迁移 |
+| `/academy/matches` | 新建 | 由 `/academy/fixtures` 更名，补比赛历史比分 |
+| `/academy/staff` | 新建 | 青训教练 + 球探两个岗位，1-3 级，含解雇确认 |
+| `/academy/scouting` | 新建 | 由 `/academy/signings` 更名，球探 call + 本周候选 |
+
+旧路由保留 server-component 重定向：`/academy/players/[id]` → `/academy/squad/[id]`、`/academy/fixtures` → `/academy/matches`、`/academy/signings` → `/academy/scouting`。侧栏「青训」组由单入口改为五入口（`nav.dashboard/squad/matches/staff/scouting`）。
+
+### 15.2 迷雾在 UI 上的呈现（`web/src/components/academy/AcademyFog.tsx`）
+
+同一根 20 级轨道按 `awareness` 分四态，带宽即不确定性，**不泄漏精确值**：
+
+| `awareness` | 视觉 | 文案 |
+|---|---|---|
+| 0 | 虚线框 + 45° 斜纹、无填充 | `?` |
+| 1 | 40% 宽带（`value ± 4`） | `5–13` |
+| 2 | 20% 带（`value ± 2`）+ 中心刻线 | `7–11` |
+| 3 | 与 `SkillBar` 一致的实心条 | 精确值 |
+
+随之而来的防泄漏改动：`AcademyPlayerDto` / `offerDto` 不再下发精确 `overall`（PWI 由真实技能算出，可直接反推隐藏项），改为 `overallRange {min, max}`（用各项技能区间上下界各算一次 PWI），`overall` 只在 `awareness === 3` 时有意义；阵容页的综合排序按区间中点排。
+
+### 15.3 球探发掘（替代自动招生）
+
+- 新 `StaffRole.YOUTH_SCOUT`（迁移 `1789650000000-AddAcademyScouting`），`team_academy.scout_staff_id` 单槽；教练与球探都封顶 3 级，且**不占**一线队 5 个职员名额。
+- call 次数 = 球探等级（1/2/3）；`scout_call_week` + `scout_calls_used` 按周惰性重置；`recruit_week` 等于本周时本周封盘（签下一人后不能再 call）。
+- 候选是 `academy_id IS NULL` 的 `youth_player` 行，只活当周：周结算 `purgeCandidates` 直接 `delete({ academyId: IsNull() })`。
+- 删除 `generateIntake` 调用链与 `YOUTH_INTAKE_SIZE` / `YOUTH_INTAKE_MAX` / `YOUTH_DRAW_CAP`；繁荣年（`intakeBoom`）改为「每次 call 保底 `potentialAbility >= 75`」。
+- 新接口：`GET /academy/scouting`、`POST /academy/scouting/call`、`POST /academy/scouting/candidates/:id/sign`、`DELETE /academy/scouting/candidates/:id`、`GET /academy/staff`、`POST|DELETE /academy/coach`、`POST|DELETE /academy/scout`；下线全部 `/academy/offers/*`。
+
+### 15.4 组件策略
+
+青训另写薄组件而不改成年队组件，避免成年队回归：`AcademyFog.tsx`（`FogSkillBar` / `FogLegend` / `AcademySkillGrid`）、`AcademyPlayerList.tsx`（`AwarenessPips` / `AcademyPlayerRow` / `AcademyListSkeleton`）、`AcademyUi.tsx`（`StatTile` / `RatingStars` / `ReadinessMeter` / `ConfirmDialog` / `Toast` / `PageHeader`）。布局骨架（`max-w-[1120px]`、`lg:grid-cols-[360px_minmax(0,1fr)]`、68px header strip、40px 头像行、选中态 `border-primary bg-primary/10`）照抄 `teams/squad`。排序独立实现（综合 / 年龄 / 探查度 / 名额），不复用含体能、状态、工资维度的 `squad-sort`。
+
+### 15.5 验证
+
+| 检查 | 结果 |
+|---|---|
+| `api` `tsc --noEmit` | 0 错误 |
+| `api` academy + guard jest | 通过 |
+| `libs/database` jest（youth-academy / youth-meta） | 通过 |
+| `orchestrator` `tsc --noEmit` | 仅既有无关 spec 错误 |
+| `orchestrator` youth / scheduler jest | 通过 |
+| `web` `tsc --noEmit` | 0 错误 |
+| `web` eslint（青训页面与组件） | 0 error |
+| `web` `next build` | 通过 |
+| 迁移 `1789650000000` | 已应用于开发库 |
+
+### 15.6 仍未做
+
+- 迷雾揭示的动画细节（收窄过渡、`prefers-reduced-motion` 降级）只做了静态四态。
+- 阵容页暂无「批量设名额」快捷操作；每个名额仍需逐一点选。
+- 球探候选目前不显示国籍/惯用脚等身份信息（`youth_player` 有 `nationality`，未下发）。
+
+---
+
 ## 14. 2026-11-18 增量（M3 收尾）
 
 ### 14.1 青训拆表（`1789630000000-SplitYouthPlayers`）

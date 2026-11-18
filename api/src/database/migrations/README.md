@@ -263,6 +263,40 @@ so a revert restores exactly the value the removed code wrote.
 Reversible: `down()` re-adds `facility_level` (`int NOT NULL DEFAULT 1`) with
 the `CHK_team_academy_facility_level` range check (1..5).
 
+### 23. **AddAcademyScouting** (1789650000000)
+
+Replaces the automatic weekly intake with scout calls (2026-11-18 IA
+rework). The academy used to refresh its candidate pool on a timer
+(`intake_week` / `draw_week` / `draws_this_week`), which meant the manager
+never had to make a decision; now a hired scout brings candidates in and the
+first signing closes the week.
+
+What `up()` does:
+
+1. `ALTER TYPE "public"."staff_role_enum" ADD VALUE IF NOT EXISTS
+   'youth_scout'` — the new staff role. It is added with `IF NOT EXISTS`
+   because Postgres cannot drop an enum value on the versions we support, so
+   a re-run must not fail.
+2. Adds `team_academy.scout_staff_id` (uuid, NULL, FK
+   `FK_team_academy_scout_staff` → `staff.id` ON DELETE SET NULL), the single
+   scout slot beside the existing `coach_staff_id`.
+3. Adds `scout_call_week` / `scout_calls_used` (int NOT NULL DEFAULT 0) — the
+   per-week call budget, reset lazily by comparing `scout_call_week` with the
+   current week key, the same pattern as `obs_week`.
+4. Adds `recruit_week` (int NOT NULL DEFAULT 0) — the week a candidate was
+   signed. While it equals the current week the call budget is closed.
+5. Drops `intake_week` / `draw_week` / `draws_this_week`; the automatic
+   intake code path (`generateIntake`, `YOUTH_INTAKE_SIZE`, `YOUTH_INTAKE_MAX`,
+   `YOUTH_DRAW_CAP`) was deleted with it.
+
+`down()` re-adds the three intake columns and drops the four scouting ones,
+but deliberately leaves the `youth_scout` enum value in place.
+
+Follow-up in the data model: unsettled candidates are `youth_player` rows with
+`academy_id IS NULL`; the weekly `youth-settlement` tick deletes them so a
+candidate only lives for the week it was called in.
+
+
 ## Running Migrations
 
 ### Apply Pending Migrations

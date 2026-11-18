@@ -126,15 +126,17 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >
 > **Build status (2026-11-18)**: **M0 + M1 + M2 + M3 landed**, plus the
 > `1789630000000-SplitYouthPlayers` refactor that moved youths out of
-> `player` — migrations `1789500000000`…`1789630000000`, the `team_academy` /
+> `player` (2026-11-18) and the scouting rework (`1789650000000`) — migrations
+> `1789500000000`…`1789650000000`, the `team_academy` /
 > `youth_player` / `youth_training_log` / `youth_offer` / `youth_fixture_request` /
 > `youth_promise` / `academy_hall_of_fame` entities, the `YOUTH_ENABLED` flag,
 > the match-scope guard spec, the pure-function layers (`youth-academy.ts`,
 > `youth-fog.ts`, `youth-meta.ts`), the `youth-settlement` worker (5th job of
-> `weekly-settlement`), the `/academy` API + 4 UI pages, fog channels (training
+> `weekly-settlement`), the `/academy` API + 6 UI pages mirroring the senior side
+> (dashboard / squad / squad dossier / matches / staff / scouting), fog channels (training
 > hits / full matches / observation points), the single youth-coach slot, the
 > academy-debut tag, the season rating rollover, promises, the sell-on clause,
-> bumper intakes, the weekly report mail and the hall of fame are in the tree.
+> scout calls, the weekly report mail and the hall of fame are in the tree.
 > Academy rows are **not** created on first visit any more: `POST
 > /academy/found` opens the academy and seeds eleven 15-16 year-old starters of
 > ordinary ability, so `GET /academy` returns `academy: null` until the manager
@@ -188,9 +190,21 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   Training speed is the coach's job alone:
 >   `quality = academy x personality x coach`. Do not reintroduce a
 >   knowledge/web layer silently.
-> - **The scout inbox is gone** (2026-11-18): the whole `/scouts/*` API, the
->   `ScoutsModule`, the weekly scout cron and the senior-scout seed in onboarding
->   were deleted. Youths arrive only through `/academy/signings`.
+> - **The senior scout inbox is gone** (2026-11-18): the whole `/scouts/*` API,
+>   the `ScoutsModule`, the weekly scout cron and the senior-scout seed in
+>   onboarding were deleted. There is no senior draw any more.
+> - **Youth arrive through scout calls, not a timer** (2026-11-18): the academy
+>   hires a `StaffRole.YOUTH_SCOUT` (`team_academy.scout_staff_id`, Lv1-3) and
+>   `POST /academy/scouting/call` brings one candidate per level per week
+>   (`scout_call_week` / `scout_calls_used`, lazily reset like `obs_week`).
+>   Signing one candidate sets `recruit_week`, which closes the budget for the
+>   rest of the week. Candidates are `youth_player` rows with
+>   `academy_id = null`; the weekly `youth-settlement` tick deletes them
+>   (`purgeCandidates`), so a candidate never survives its week. The automatic
+>   intake (`generateIntake`, `YOUTH_INTAKE_SIZE`, `YOUTH_DRAW_CAP`) is gone;
+>   a bumper year now means every call guarantees `potentialAbility >= 75`.
+>   Both academy roles cap at `ACADEMY_STAFF_MAX_LEVEL = StaffLevel.LEVEL_3`
+>   (`staffs.service.ts`) and do **not** count against `MAX_STAFF_PER_TEAM`.
 >
 > Historical note: the pre-RFC-0002 pipeline (youth leagues, the weekly
 > progression worker, the promotion gate) is documented further down. Do not
@@ -286,8 +300,17 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `orchestrator/src/services/academy-season.service.ts` — season rollover cron (`@CronLocked`, Monday 10:00 UTC): resolves promises, recomputes the rating from `season_promotions` / `season_starter_apps` / `season_youth_wins` / `season_breaches`, resets the counters, rolls the bumper-intake flag. Idempotent through `last_rolled_season`.
 - `api/src/api/academy/academy-report.service.ts` — Saturday weekly report mail (`academy-report:{teamId}:{season}-{week}` dedupe key); skips clubs with nothing to report and BOT clubs (no user).
 - `orchestrator/src/processors/transfer.processor.ts` — settles the sell-on clause before the player changes hands (seller pays, clause club receives, two ledger rows) and backfills the hall-of-fame appearance/goal counters.
-- `api/src/api/academy/` — `/academy/*` controller (overview, roster, slots, fixtures, offers, observe, coach, promises, hall of fame, promote, release).
-- `web/src/app/[locale]/academy/` — the four academy pages (`page.tsx`, `signings/`, `players/[id]/`, `fixtures/`); `web/src/components/academy/AcademyUi.tsx` for the shared cards.
+- `api/src/api/academy/` — `/academy/*` controller: overview + `found` + `rename`,
+  roster, slots, fixtures, `scouting` (call / sign / discard), `staff` (coach +
+  scout hire / fire), observe, promises, hall of fame, promote, release.
+- `web/src/app/[locale]/academy/` — six routes mirroring the senior side:
+  `page.tsx` (dashboard), `squad/`, `squad/[id]/` (dossier), `matches/`,
+  `staff/`, `scouting/`. Legacy `/academy/players/[id]`, `/academy/fixtures`
+  and `/academy/signings` are server-component redirects.
+  `web/src/components/academy/AcademyUi.tsx` holds the shared cards,
+  `AcademyFog.tsx` the four-state fog skill bar (`FogSkillBar` / `FogLegend` /
+  `AcademySkillGrid`) and `AcademyPlayerList.tsx` the squad rows. The layout
+  skeleton is copied from `teams/squad` on purpose rather than shared.
 
 **Historical pitfalls from the frozen era** — the maths and columns still
 exist, but each item is resolved or moot under RFC 0002. Do not re-fix them.

@@ -6,10 +6,10 @@ import {
   AcademyHallOfFameEntity,
   GAME_SETTINGS,
   MatchEntity,
-  PlayerEntity,
   TeamAcademyEntity,
   TeamEntity,
   UserEntity,
+  YouthPlayerEntity,
   YouthPromiseEntity,
   YouthPromiseStatus,
   YouthTrainingLogEntity,
@@ -44,8 +44,8 @@ export class AcademyReportService {
     private readonly academyRepo: Repository<TeamAcademyEntity>,
     @InjectRepository(TeamEntity)
     private readonly teamRepo: Repository<TeamEntity>,
-    @InjectRepository(PlayerEntity)
-    private readonly playerRepo: Repository<PlayerEntity>,
+    @InjectRepository(YouthPlayerEntity)
+    private readonly youthRepo: Repository<YouthPlayerEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
     @InjectRepository(YouthTrainingLogEntity)
@@ -149,7 +149,7 @@ export class AcademyReportService {
   ): Promise<{ name: string; skill: string; tp: number }[]> {
     const slotted = logs.filter((row) => row.skillKey !== null && row.tpGranted > 0);
     if (slotted.length === 0) return [];
-    const players = await this.playerRepo.find({
+    const players = await this.youthRepo.find({
       where: { id: In(slotted.map((row) => row.playerId)) },
     });
     const nameById = new Map(players.map((p) => [p.id, p.name]));

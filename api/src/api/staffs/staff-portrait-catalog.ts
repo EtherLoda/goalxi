@@ -406,6 +406,42 @@ export const STAFF_PORTRAITS: StaffPortrait[] = [
     nationality: 'DE',
     name: 'Jonas Keller',
   },
+  // 2026-11-18: the academy scout (Lv1-3) replaces the auto-intake.
+  {
+    key: 'youth_scout-m1',
+    role: StaffRole.YOUTH_SCOUT,
+    gender: 'male',
+    nationality: 'GB',
+    name: 'Callum Reid',
+  },
+  {
+    key: 'youth_scout-f1',
+    role: StaffRole.YOUTH_SCOUT,
+    gender: 'female',
+    nationality: 'FR',
+    name: 'Camille Girard',
+  },
+  {
+    key: 'youth_scout-m2',
+    role: StaffRole.YOUTH_SCOUT,
+    gender: 'male',
+    nationality: 'AR',
+    name: 'Tomas Ibarra',
+  },
+  {
+    key: 'youth_scout-f2',
+    role: StaffRole.YOUTH_SCOUT,
+    gender: 'female',
+    nationality: 'NG',
+    name: 'Adaeze Obi',
+  },
+  {
+    key: 'youth_scout-m3',
+    role: StaffRole.YOUTH_SCOUT,
+    gender: 'male',
+    nationality: 'NL',
+    name: 'Bram de Vries',
+  },
 ];
 
 const byRole = new Map<StaffRole, StaffPortrait[]>();

@@ -93,15 +93,6 @@ export const YOUTH_PROMOTION_CONTRACT_WEEKS = 32;
  */
 export const YOUTH_SLOT_COUNT = 3;
 
-/**
- * RFC 0002 M1 recruitment. Intake is generated lazily the first time a
- * manager opens the signings page in a game week: three candidates for
- * a one-star academy, five at five stars. Extra scouting draws reuse the
- * same 3-per-week budget as senior scouting.
- */
-export const YOUTH_INTAKE_SIZE = 3;
-export const YOUTH_INTAKE_MAX = 5;
-export const YOUTH_DRAW_CAP = 3;
 
 /** Weekly wage of an academy player (D12): zero, so scouting carries no
  *  recurring cost and no roster-width penalty. */

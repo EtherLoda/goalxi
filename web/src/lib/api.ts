@@ -17,7 +17,10 @@ export interface AcademyPlayer {
   age: number;
   position: string | null;
   isGoalkeeper: boolean;
+  /** Midpoint of `overallRange`. */
   overall: number;
+  /** Fog-honest band: the PWI the manager could be looking at. */
+  overallRange: { min: number; max: number };
   /** Null until the ceiling has been scouted (M2 fog); see potentialKnown. */
   potentialTier: string | null;
   potentialKnown: boolean;
@@ -64,9 +67,9 @@ export interface AcademyOverview {
     name: string;
     rating: number;
     capacity: number;
-    coach: AcademyCoach | null;
-    /** Youth coaches on the books and not yet assigned (D13: one at most). */
-    availableCoaches: AcademyCoach[];
+    coach: AcademyStaff | null;
+    /** The one scout on the academy payroll, if any. */
+    scout: AcademyStaff | null;
     /** Shared observation budget, refilled every week (M2 §6.1). */
     observationPoints: number;
     /** Hundredths of a star (100..500); the fraction `rating` rounds away. */
@@ -124,16 +127,34 @@ export interface AcademyOffer {
   age: number;
   position: string | null;
   isGoalkeeper: boolean;
+  overall: number;
+  overallRange: { min: number; max: number };
   potentialTier: string | null;
   awareness: number;
   skills: AcademySkill[];
   expiresAt: string;
 }
 
-export interface AcademyCoach {
+export interface AcademyStaff {
   id: string;
+  role: string;
   name: string;
   level: number;
+  salary: number;
+  isActive: boolean;
+  contractExpiry: string;
+  portraitKey: string | null;
+}
+
+export interface AcademyStaffState {
+  coach: AcademyStaff | null;
+  scout: AcademyStaff | null;
+  payroll: number;
+  callsTotal: number;
+  coachMaxLevel: number;
+  scoutMaxLevel: number;
+  seniorStaffCount: number;
+  maxSeniorStaff: number;
 }
 
 export interface AcademyObservationResult extends AcademyPlayerDetail {
@@ -167,11 +188,19 @@ export interface AcademyHallOfFameEntry {
   goals: number;
 }
 
-export interface AcademyOffersState {
+/** Weekly scouting board: the scout's call budget, live candidates, and
+ *  whether the signing window is already shut for this week. */
+export interface AcademyScoutingState {
   season: number;
   week: number;
-  drawsLeft: number;
-  offers: AcademyOffer[];
+  scout: AcademyStaff | null;
+  coach: AcademyStaff | null;
+  callsTotal: number;
+  callsUsed: number;
+  callsLeft: number;
+  recruitedThisWeek: boolean;
+  boom: boolean;
+  candidates: AcademyOffer[];
 }
 
 interface LoginResponse {
@@ -2803,17 +2832,23 @@ export const api = {
         method: "POST",
       });
     },
-    offers: async (): Promise<AcademyOffersState> => {
-      return request<AcademyOffersState>("/academy/offers");
+    /** This week's scouting board. */
+    scouting: async (): Promise<AcademyScoutingState> => {
+      return request<AcademyScoutingState>("/academy/scouting");
     },
-    drawOffer: async (): Promise<AcademyOffersState> => {
-      return request<AcademyOffersState>("/academy/offers/refresh", { method: "POST" });
+    /** Spend one call (1/2/3 per week at scout Lv1/2/3). */
+    callScout: async (): Promise<AcademyScoutingState> => {
+      return request<AcademyScoutingState>("/academy/scouting/call", { method: "POST" });
     },
-    signOffer: async (id: string): Promise<AcademyOffersState> => {
-      return request<AcademyOffersState>("/academy/offers/" + id + "/sign", { method: "POST" });
+    signCandidate: async (id: string): Promise<AcademyScoutingState> => {
+      return request<AcademyScoutingState>("/academy/scouting/candidates/" + id + "/sign", {
+        method: "POST",
+      });
     },
-    declineOffer: async (id: string): Promise<AcademyOffersState> => {
-      return request<AcademyOffersState>("/academy/offers/" + id + "/decline", { method: "POST" });
+    discardCandidate: async (id: string): Promise<AcademyScoutingState> => {
+      return request<AcademyScoutingState>("/academy/scouting/candidates/" + id, {
+        method: "DELETE",
+      });
     },
     /** Spend observation points: "physical" (1) reveals one body skill,
      *  "review" (2) reveals the potential ceiling. */
@@ -2826,14 +2861,27 @@ export const api = {
         body: JSON.stringify({ kind }),
       });
     },
-    assignCoach: async (staffId: string): Promise<{ coach: AcademyCoach | null }> => {
-      return request<{ coach: AcademyCoach | null }>("/academy/coach", {
+    /** Academy payroll (coach + scout) and the senior staff counter. */
+    staff: async (): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/staff");
+    },
+    hireCoach: async (level: number): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/coach/hire", {
         method: "POST",
-        body: JSON.stringify({ staffId }),
+        body: JSON.stringify({ level }),
       });
     },
-    detachCoach: async (): Promise<{ coach: AcademyCoach | null }> => {
-      return request<{ coach: AcademyCoach | null }>("/academy/coach", { method: "DELETE" });
+    fireCoach: async (): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/coach", { method: "DELETE" });
+    },
+    hireScout: async (level: number): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/scout/hire", {
+        method: "POST",
+        body: JSON.stringify({ level }),
+      });
+    },
+    fireScout: async (): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/scout", { method: "DELETE" });
     },
     promises: async (): Promise<AcademyPromise[]> => {
       return request<AcademyPromise[]>("/academy/promises");

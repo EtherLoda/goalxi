@@ -110,11 +110,15 @@ export default function Sidebar() {
     },
     {
       titleKey: "academy",
-      // The old scout inbox (/scouts) was removed with the academy rebuild:
-      // youth arrive through /academy/signings, and the senior draw it also
-      // served now has no entry point.
+      // Five pages, mirroring the senior side: dashboard, squad, matches,
+      // staff and the scout board (2026-11-18 IA rework). The old /scouts
+      // inbox and the automatic intake page are gone.
       items: [
-        { labelKey: "academy", href: "/" + locale + "/academy?team=" + currentTeamId, icon: "school" },
+        { labelKey: "dashboard", href: "/" + locale + "/academy?team=" + currentTeamId, icon: "school" },
+        { labelKey: "squad", href: "/" + locale + "/academy/squad?team=" + currentTeamId, icon: "groups" },
+        { labelKey: "matches", href: "/" + locale + "/academy/matches?team=" + currentTeamId, icon: "calendar_month" },
+        { labelKey: "staff", href: "/" + locale + "/academy/staff?team=" + currentTeamId, icon: "person" },
+        { labelKey: "scouting", href: "/" + locale + "/academy/scouting?team=" + currentTeamId, icon: "visibility" },
       ],
     },
   ] as const;

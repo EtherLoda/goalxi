@@ -2,7 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Inject } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { Job } from 'bullmq';
 import {
   MatchEntity,
@@ -247,6 +247,7 @@ export class YouthSettlementProcessor extends WorkerHost {
     }
 
     const purged = await this.purgeGraduates(manager, academies);
+    await this.purgeCandidates(manager);
 
     if (winners.size > 0) await academyRepo.save([...winners]);
 
@@ -534,5 +535,16 @@ export class YouthSettlementProcessor extends WorkerHost {
       }
     }
     return purgedIds.length;
+  }
+
+  /**
+   * Scouting candidates live outside any academy (`academy_id IS NULL`) and
+   * are only good for the week they were called in, so the weekly tick clears
+   * whatever the manager never signed.
+   */
+  private async purgeCandidates(manager: EntityManager) {
+    await manager
+      .getRepository(YouthPlayerEntity)
+      .delete({ academyId: IsNull() });
   }
 }

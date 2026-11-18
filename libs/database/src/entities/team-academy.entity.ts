@@ -75,17 +75,32 @@ export class TeamAcademyEntity extends AbstractEntity {
     @Column({ name: 'slot_player_ids', type: 'jsonb', default: () => "'[]'::jsonb" })
     slotPlayerIds!: number[];
 
-    /** Game-week key (season * 100 + week) of the last generated intake. */
-    @Column({ name: 'intake_week', type: 'int', default: 0 })
-    intakeWeek!: number;
+    /**
+     * The single academy scout (2026-11-18). FK to `staff`; the row's role
+     * must be `YOUTH_SCOUT` and its level (1-3) is the weekly call budget.
+     * Nullable: an academy with no scout cannot call at all.
+     */
+    @Column({ name: 'scout_staff_id', type: 'uuid', nullable: true })
+    scoutStaffId!: string | null;
 
-    /** Week key the extra-draw budget below belongs to. */
-    @Column({ name: 'draw_week', type: 'int', default: 0 })
-    drawWeek!: number;
+    @ManyToOne(() => StaffEntity, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'scout_staff_id' })
+    scout?: StaffEntity | null;
 
-    /** Extra scouting draws used this week (cap 3, see AcademyService). */
-    @Column({ name: 'draws_this_week', type: 'int', default: 0 })
-    drawsThisWeek!: number;
+    /** Week key the scout call counter below belongs to (lazy reset). */
+    @Column({ name: 'scout_call_week', type: 'int', default: 0 })
+    scoutCallWeek!: number;
+
+    /** Scout calls used this week; the cap is the scout's level (1-3). */
+    @Column({ name: 'scout_calls_used', type: 'int', default: 0 })
+    scoutCallsUsed!: number;
+
+    /**
+     * Week key of the last signing. One recruit per week: when this equals
+     * the current week key, calls and signings are both blocked.
+     */
+    @Column({ name: 'recruit_week', type: 'int', default: 0 })
+    recruitWeek!: number;
 
     /**
      * Rating progress in hundredths of a star (100..500). `rating` is the

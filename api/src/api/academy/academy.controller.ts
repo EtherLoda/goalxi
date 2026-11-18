@@ -48,32 +48,34 @@ export class AcademyController {
     return this.academyService.rename(userId, body?.name ?? '');
   }
 
-  /** This week's intake candidates + remaining extra draws. */
-  @Get('offers')
-  offers(@CurrentUser('id') userId: Uuid) {
-    return this.academyService.offers(userId);
+  /** This week's scouting state: calls left, live candidates, scout. */
+  @Get('scouting')
+  scouting(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.scouting(userId);
   }
 
-  /** Spend one extra draw (3 per week). */
-  @Post('offers/refresh')
-  drawOffer(@CurrentUser('id') userId: Uuid) {
-    return this.academyService.drawOffer(userId);
+  /** Spend one scouting call (1/2/3 per week at Lv1/2/3). */
+  @Post('scouting/call')
+  callScout(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.callScout(userId);
   }
 
-  @Post('offers/:id/sign')
-  signOffer(
+  /** Sign a candidate — closes scouting until next week. */
+  @Post('scouting/candidates/:id/sign')
+  signCandidate(
     @CurrentUser('id') userId: Uuid,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.academyService.signOffer(userId, id);
+    return this.academyService.signCandidate(userId, id);
   }
 
-  @Post('offers/:id/decline')
-  declineOffer(
+  /** Discard a candidate (the spent call does not come back). */
+  @Delete('scouting/candidates/:id')
+  discardCandidate(
     @CurrentUser('id') userId: Uuid,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.academyService.declineOffer(userId, id);
+    return this.academyService.discardCandidate(userId, id);
   }
 
   /** Promises made to academy players (open + history). */
@@ -201,19 +203,40 @@ export class AcademyController {
     return this.academyService.observe(userId, id, body.kind);
   }
 
-  /** Attach a youth coach (one per academy). */
-  @Post('coach')
-  assignCoach(
-    @CurrentUser('id') userId: Uuid,
-    @Body() body: { staffId?: string },
-  ) {
-    if (!body?.staffId) throw new BadRequestException('staffId is required');
-    return this.academyService.assignCoach(userId, body.staffId);
+  /** Academy payroll: one youth coach, one scout, both Lv1-3. */
+  @Get('staff')
+  staff(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.academyStaff(userId);
   }
 
+  /** Hire or upgrade the youth coach (level 1-3). */
+  @Post('coach/hire')
+  hireCoach(
+    @CurrentUser('id') userId: Uuid,
+    @Body() body: { level?: number },
+  ) {
+    return this.academyService.hireCoach(userId, Number(body?.level));
+  }
+
+  /** Fire the youth coach — no buy-out on an academy contract. */
   @Delete('coach')
-  detachCoach(@CurrentUser('id') userId: Uuid) {
-    return this.academyService.detachCoach(userId);
+  fireCoach(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.fireCoach(userId);
+  }
+
+  /** Hire or upgrade the scout (level 1-3 = calls per week). */
+  @Post('scout/hire')
+  hireScout(
+    @CurrentUser('id') userId: Uuid,
+    @Body() body: { level?: number },
+  ) {
+    return this.academyService.hireScout(userId, Number(body?.level));
+  }
+
+  /** Fire the scout; his open candidates are discarded. */
+  @Delete('scout')
+  fireScout(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.fireScout(userId);
   }
 
   /** D12: free release — the player becomes a free agent. */

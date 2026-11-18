@@ -2,6 +2,7 @@ import {
   AcademyHallOfFameEntity,
   MatchEntity,
   PlayerEntity,
+  StaffEntity,
   TeamAcademyEntity,
   TeamEntity,
   UserEntity,
@@ -15,6 +16,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { MailModule } from '../mail/mail.module';
+import { StaffsModule } from '../staffs/staffs.module';
 import { AcademyController } from './academy.controller';
 import { AcademyReportService } from './academy-report.service';
 import { AcademyService } from './academy.service';
@@ -33,9 +35,11 @@ import { AcademyService } from './academy.service';
       AcademyHallOfFameEntity,
       MatchEntity,
       UserEntity,
+      StaffEntity,
     ]),
     AuthModule,
     MailModule,
+    StaffsModule,
   ],
   controllers: [AcademyController],
   providers: [AcademyService, AcademyReportService],

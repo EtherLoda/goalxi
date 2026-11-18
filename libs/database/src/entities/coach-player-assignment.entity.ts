@@ -60,6 +60,8 @@ export function getTrainingCategoryForRole(role: StaffRole): string | null {
         // `getTrainingCategoryForRole` honest instead of inventing a
         // per-player category the weekly tick would never read.
         [StaffRole.YOUTH_COACH]: null,
+        // The scout finds players; it is never assigned to one.
+        [StaffRole.YOUTH_SCOUT]: null,
     };
     return map[role] ?? null;
 }

@@ -31,6 +31,23 @@ import { pickStaffPortrait } from './staff-portrait-catalog';
 /** Hard cap on active staff per club. */
 export const MAX_STAFF_PER_TEAM = 5;
 
+/**
+ * The two academy roles. They are hired from the academy pages, not the
+ * senior backroom screen, and they do not consume a senior staff seat:
+ * every academy has its own budget of one coach + one scout.
+ */
+export const ACADEMY_STAFF_ROLES: StaffRole[] = [
+  StaffRole.YOUTH_COACH,
+  StaffRole.YOUTH_SCOUT,
+];
+
+/** The highest level an academy coach or scout can reach. */
+export const ACADEMY_STAFF_MAX_LEVEL = StaffLevel.LEVEL_3;
+
+export function isAcademyRole(role: StaffRole): boolean {
+  return ACADEMY_STAFF_ROLES.includes(role);
+}
+
 export const STAFF_SALARY: Record<StaffLevel, number> = {
   [StaffLevel.LEVEL_1]: 500,
   [StaffLevel.LEVEL_2]: 2000,
@@ -148,9 +165,19 @@ export class StaffsService implements OnModuleInit {
     level: StaffLevel,
     userId: string,
     trainedSkill?: string,
+    options: { replaceRole?: boolean } = {},
   ): Promise<StaffEntity> {
     if (!Object.values(StaffRole).includes(role)) {
       throw new BadRequestException(`Unknown staff role: ${role}`);
+    }
+
+    // Academy staff are a short ladder: Lv1-3 only, because their whole
+    // effect is "calls per week" / "training multiplier", not a fifth
+    // tier of salary.
+    if (isAcademyRole(role) && level > ACADEMY_STAFF_MAX_LEVEL) {
+      throw new BadRequestException(
+        `Academy staff top out at level ${ACADEMY_STAFF_MAX_LEVEL}`,
+      );
     }
 
     // Validate trainedSkill if provided
@@ -168,14 +195,18 @@ export class StaffsService implements OnModuleInit {
       where: { teamId, isActive: true },
     });
 
-    if (activeStaff.length >= MAX_STAFF_PER_TEAM) {
+    const seniorStaff = activeStaff.filter((s) => !isAcademyRole(s.role));
+    if (!isAcademyRole(role) && seniorStaff.length >= MAX_STAFF_PER_TEAM) {
       throw new BadRequestException(
         `球队最多只能聘用${MAX_STAFF_PER_TEAM}名职员`,
       );
     }
 
-    // Check if role already filled
-    if (activeStaff.some((s) => s.role === role)) {
+    // Check if role already filled. `replaceRole` is the academy upgrade
+    // path: the incumbent is retired after the funding check passes, so a
+    // failed upgrade never leaves the club without a coach/scout.
+    const existingSameRole = activeStaff.find((s) => s.role === role);
+    if (existingSameRole && !options.replaceRole) {
       throw new BadRequestException(`Team already has an active ${role}`);
     }
 
@@ -226,6 +257,14 @@ export class StaffsService implements OnModuleInit {
     const contractExpiry = new Date(
       Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
     );
+
+    // Retire the incumbent only once the fee is affordable, so a rejected
+    // upgrade leaves the academy exactly as it was.
+    if (existingSameRole) {
+      await this.assignmentRepo.delete({ coachId: existingSameRole.id });
+      existingSameRole.isActive = false;
+      await this.staffRepo.save(existingSameRole);
+    }
 
     const portrait = pickStaffPortrait(role);
 
@@ -288,8 +327,12 @@ export class StaffsService implements OnModuleInit {
       await this.assignmentRepo.remove(assignment);
     }
 
-    // Calculate termination fee
-    const terminationFee = calculateTerminationFee(staff);
+    // Academy staff carry no buy-out: the signing fee is the whole price,
+    // and the academy pages let a manager swap coach/scout between weeks.
+    // Senior staff keep the remaining-contract compensation.
+    const terminationFee = isAcademyRole(staff.role)
+      ? 0
+      : calculateTerminationFee(staff);
     if (terminationFee <= 0) {
       // Contract expired, no fee needed
       staff.isActive = false;
