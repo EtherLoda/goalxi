@@ -26,6 +26,7 @@ function StatTile({ label, value }: { label: string; value: React.ReactNode }) {
 export default function AcademyDossierPage() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const params = useParams<{ id: string }>();
   const playerId = Number(params?.id);
@@ -198,7 +199,7 @@ export default function AcademyDossierPage() {
             <span className="rounded border border-white/10 px-1.5 py-0.5 text-muted">
               {detail.position ?? "—"}
             </span>
-            <span>{detail.age}</span>
+            <span>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</span>
             <span className="text-white/10">·</span>
             <AwarenessPips awareness={detail.awareness} total={detail.isGoalkeeper ? 9 : 10} />
             <span>{t("player.awareness")}</span>
@@ -242,7 +243,11 @@ export default function AcademyDossierPage() {
             </h2>
             <FogLegend />
           </div>
-          <AcademySkillGrid skills={detail.skills} nameOf={(key) => tSkills(key)} />
+          <AcademySkillGrid
+            skills={detail.skills}
+            isGoalkeeper={detail.isGoalkeeper}
+            nameOf={(key) => tSkills(key)}
+          />
         </section>
 
         <div className="space-y-4">

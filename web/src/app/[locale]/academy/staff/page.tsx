@@ -192,7 +192,10 @@ function ScoutPitchDialog({
     const lines: string[] = [
       t("scouting.pitchIntro", { name: offer.name, age: offer.age, days: offer.ageDays }),
     ];
-    const known = offer.skills.filter((skill) => skill.known && skill.current !== null);
+    const known = offer.skills.filter((skill) => skill.current !== null);
+    const ceilings = offer.skills.filter(
+      (skill) => skill.current === null && skill.potential !== null,
+    );
     if (known.length === 0) lines.push(t("scouting.pitchUnknown"));
     for (const skill of known) {
       const current = skill.current ?? 0;
@@ -202,6 +205,16 @@ function ScoutPitchDialog({
           skill: tSkills(skill.key),
           current: getSkillTierLabel(current, locale),
           currentLevel: current,
+          potential: getSkillTierLabel(potential, locale),
+          potentialLevel: potential,
+        }),
+      );
+    }
+    for (const skill of ceilings) {
+      const potential = skill.potential as number;
+      lines.push(
+        t("scouting.pitchCeiling", {
+          skill: tSkills(skill.key),
           potential: getSkillTierLabel(potential, locale),
           potentialLevel: potential,
         }),

@@ -425,7 +425,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 | 路由 | 状态 | 说明 |
 |---|---|---|
 | `/academy` | 已移除（2026-11-18） | 仪表盘删除，改为 server-component redirect → `/academy/squad`。未建院 CTA 抽成 `AcademyFoundPanel`（每个青训页都渲染）；改名移到阵容页标题；名人堂前三移到阵容页右栏空态；赛季累计/待办/快捷入口不再展示 |
-| `/academy/squad` | 新建 | 镜像 `teams/squad` 的两栏布局，`AcademyPlayerList` + 迷雾技能卡 |
+| `/academy/squad` | 新建 | 镜像 `teams/squad` 的两栏布局；2026-11-18 按成年队 `SquadPlayerRow` / `PlayerIdentity` 重做（96px 头像、`MetaCell` 三格 = 年龄 / 综合 / 潜力、4 列分类技能网格），体能 / 状态 / 经验 / 周薪**不显示**（青训没有这些字段） |
 | `/academy/squad/[id]` | 新建 | 球员档案，由 `/academy/players/[id]` 迁移 |
 | `/academy/matches` | 新建 | 由 `/academy/fixtures` 更名，补比赛历史比分 |
 | `/academy/staff` | 新建 | 青训教练 + 球探两个岗位，1-3 级，含解雇确认；球探卡底部左侧是 📞 图标按钮（`AppIcon name="call"`，显示剩余次数在详情行），点一次 `POST /academy/scouting/call`，新候选立刻弹出打字机 `ScoutPitchDialog`（拒绝 / 同意）。候选列表已取消（用户 m04400） |
@@ -435,23 +435,27 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ### 15.2 迷雾在 UI 上的呈现（`web/src/components/academy/AcademyFog.tsx`）
 
-**2026-11-18 改版（用户 m04189）**：迷雾由「`awareness` 0-3 四态区间」收成**二分**——每项技能只有「未知 / 已知」，已知时同时给出**精确的当前值与潜力值**，不再有区间带。
+**2026-11-18 改版（用户 m04189 → m04567）**：迷雾先由「`awareness` 0-3 四态区间」收成二分，随后又把**当前能力**与**潜力上限**拆成两个独立揭示位——「只知潜力要显示虚色条」用单一 `known` 表达不了。
 
-| `known` | 视觉 | 文案 |
+| `current` / `potential` | 视觉 | 文案 |
 |---|---|---|
-| 0 未知 | 虚线框 + 45° 斜纹、无填充 | `?` |
-| 1 已知 | 同一条 20 级轨道两层：`bg-primary/25` 画到潜力上限、`bg-primary` 画到当前值 | `current → potential` |
+| 都未知 | 该行**整行不渲染**（不占位、不留空轨道） | — |
+| 只知当前 | 实心条：`bg-primary` 画到当前值 | `current / ?` |
+| 只知潜力 | 虚线边框 + `bg-primary/20` 填充画到潜力 | `? / potential` |
+| 都已知 | 同一条 20 级轨道两层：`bg-primary/25` 画到潜力上限、`bg-primary` 画到当前值 | `current → potential` |
+
+技能网格按成年队 `PlayerSkillGrid` 的 4 列分类（身体 / 技术 / 心理 / 定位球，`groupSkills(skillSpecsFor(isGoalkeeper))` + `CATEGORY_ACCENT`）渲染，空分类与空行都不渲染。
 
 连带改动：
 
-- `skillInterval()` 与 `SkillInterval` 已从 `libs/database/src/services/youth-academy.ts` 删除；`YouthSkillFog.known` 只取 0/1（旧的 1/2/3 由 `normalizeYouthFog` 归一为 1）。
-- `applyTrainingFog` 累计 3 次命中直接揭示（不再分步）；`revealSkill(fog, key)` 去掉 `steps` 参数，`pickFogTarget` 只在未知项里随机。
-- `AcademySkillDto = { key, known, current, potential }`，`known === false` 时 `current` / `potential` 都是 `null`（服务端不泄漏）。
-- `AcademyPlayerDto` / `offerDto` **删掉 `overallRange`**，`overall` 回到单值（已知即精确，不再需要防反推）；`offerDto` 另加 `ageDays`（`daysAlive - age × 77`）与 `specialty`。
-- 候选生成 `revealedSkillCount: 2`，一次叫球探直接给两项技能的当前 + 潜力；`potentialRevealed` 仍靠录像。
-- 技能等级在 DTO 里 `Math.floor`（`skillDto`），管理端只读整数：6.54 显示为 6、12.78 显示为 12。
+- `YouthSkillFog` 由 `{ known, hits }` 改为 `{ current, potential, hits }`（各自 0/1）：旧行里的 `known` 与 `revealedSkills` 在 `normalizeYouthFog` 里同时映射到两侧，因此**不需要数据迁移**。
+- `skillInterval()` / `SkillInterval` 已从 `libs/database/src/services/youth-academy.ts` 删除；`fogCurrentKnown` / `fogPotentialKnown` 分别判一侧，`fogKnown` 退化为「任一侧已知」（`awareness`、`pickFogTarget` 仍用它）。
+- 通道分工：`applyTrainingFog`（3 次命中）与 `applyFullMatchFog`（每 3 场满场，精神对）**只揭当前**——看他训练看不出上限；`observe` 的录像（2 点）走 `FogTargetKind: potential` + `revealPotential`，同时置 `potentialRevealed`；`revealSkill` 两侧都置（毕业）。
+- `AcademySkillDto = { key, current, potential }`，未揭示的一侧是 `null`（服务端不泄漏），等级 `Math.floor`（6.54 → 6）。
+- `AcademyPlayerDto` / `offerDto` **删掉 `overallRange`**，`overall` 回到单值；两者都下发 `ageDays`（`daysAlive - age × 77`），`offerDto` 另有 `specialty`。
+- 候选生成 `revealedSkillCount: 4`：`candidateFog()` 把前 2 项 `revealCurrent`、后 2 项 `revealPotential`，一次叫球探给「2 个当前 + 2 个潜力」；`potentialRevealed` 仍靠录像。
 - 特技改为半盲：`youth_player.specialty_revealed`（迁移 `1789660000000-AddSpecialtyReveal`）在 `buildCandidateOnce` 里 `Math.random() < 0.5`，签约与建院阵容强制为 true；`offerDto` 只在为 true 时下发 `specialty`。
-- 叫球探对话框头部只留姓名与头像（位置 / 年龄 / OVR 那行已删，用户 m04484）。
+- 叫球探对话框头部只留姓名与头像（位置 / 年龄 / OVR 那行已删，用户 m04484）；叙述里只有当前值的技能走 `pitchSkill`，只有上限的走 `pitchCeiling`。
 
 **叫球探对话框**：`callScout()` 返回后若出现新候选（按 id 做差集），弹出 `ScoutPitchDialog`，打字机（24ms 每次 +2 字符，`prefers-reduced-motion` 直接全显）逐字显示球探口吻的叙述：`pitchIntro`（姓名 / 年龄 / 天数）→ 每项已知技能的 `pitchSkill`（等级名取 `getSkillTierLabel`，如「他的速度当前是「5 合格」，最高可以到「14 超一流」」）→ `pitchSpecialty`（`getSpecialtyLabel`，仅当候选带特技）→ `pitchOutro`；未揭示技能不出现，一项都没揭示时只说 `pitchUnknown`。底部「拒绝」= 放弃该候选，「同意」= 签约。
 
@@ -483,7 +487,7 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 ### 15.6 仍未做
 
-- 迷雾只做了「未知 / 已知」两态的静态渲染；揭示瞬间没有额外动画（条宽变化靠 300ms `transition`，`prefers-reduced-motion` 下关掉）。
+- 迷雾只做了三态（未知 / 只知当前 / 只知潜力 / 已全知）的静态渲染，未揭示的行整行不渲染；揭示瞬间没有额外动画（条宽变化靠 300ms `transition`，`prefers-reduced-motion` 下关掉）。
 - 阵容页暂无「批量设名额」快捷操作；每个名额仍需逐一点选。
 - 球探候选目前不显示国籍/惯用脚等身份信息（`youth_player` 有 `nationality`，未下发）。
 

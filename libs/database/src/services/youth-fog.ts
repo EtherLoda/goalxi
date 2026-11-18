@@ -2,17 +2,21 @@ import { OUTFIELD_KEYS, GK_KEYS } from '../constants/youth-keys.constants';
 
 /**
  * RFC 0002 section 6.1 - the fog is a per-skill reveal, not a global flag.
- * A youth starts blank; four channels reveal individual skills outright:
+ * A youth starts blank; the channels below reveal individual skills:
  *
- *   training   -> the skill that was trained (every N hits)
- *   matches    -> the mental pair (every N full matches)
- *   observation-> pay a point to look now (one skill: current + potential)
+ *   training   -> the current level of the skill that was trained (every N hits)
+ *   matches    -> the current level of the mental pair (every N full matches)
+ *   observation-> pay a point to look at one current level now
+ *   review     -> pay two points for one potential level
+ *   scouting   -> a call hands over two current levels and two potential levels
  *   promotion  -> everything (the payoff of graduating)
  *
- * 2026-11-18: a skill is no longer narrowed through +/-4 / +/-2 bands. Once
- * the manager knows a skill he sees two concrete numbers - the current level
- * and the potential level - so the state is binary: 0 unknown, 1 known.
- * Rows written under the old three-step model are normalised on read.
+ * Current and potential are tracked separately since 2026-11-18: a scout
+ * may have seen the boy play (current) without knowing what he could become,
+ * or the other way round. The UI shows a solid bar for a known current level
+ * and a hollow bar for a known potential level, so the two must not share a
+ * flag. Rows written before the split stored a single `known` and are
+ * normalised to `current + potential` on read.
  *
  * Storage: one jsonb column on `youth_player` (youth_fog). Senior players
  * never carry fog - their `revealLevel` is 0 and the column stays empty.
@@ -36,13 +40,15 @@ export const YOUTH_OBSERVATION_POINTS_PER_WEEK = 3;
 /** Cost of one hands-on check (fitness test). */
 export const YOUTH_OBSERVE_COST = 1;
 
-/** Cost of a video review - reveals the potential tier. */
+/** Cost of a video review - reveals one potential level and the tier. */
 export const YOUTH_REVIEW_COST = 2;
 
 export interface YouthSkillFog {
-  /** 0 unknown, 1 known (current and potential are both exact). */
-  known: number;
-  /** Training hits accumulated toward the next reveal. */
+  /** 1 = the current level is known. */
+  current: number;
+  /** 1 = the potential level is known. */
+  potential: number;
+  /** Training hits accumulated toward revealing the current level. */
   hits: number;
 }
 
@@ -60,8 +66,7 @@ function allKeys(): string[] {
   return [...OUTFIELD_KEYS, ...GK_KEYS];
 }
 
-/** Legacy rows stored 0..3 confidence steps; anything above 0 is now known. */
-function clampKnown(value: unknown): number {
+function flag(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
   return n >= 1 ? 1 : 0;
@@ -69,9 +74,10 @@ function clampKnown(value: unknown): number {
 
 /**
  * Accept whatever the jsonb column holds (including null / legacy rows that
- * only have `revealedSkills`) and return a well-formed state. A skill listed
- * in `revealedSkills` is treated as known, so the RFC 0001 rows keep their
- * meaning until the tick rewrites them.
+ * only have `revealedSkills` or a single `known`) and return a well-formed
+ * state. A legacy `known` revealed both numbers, so it maps onto both flags;
+ * a skill listed in `revealedSkills` is treated the same way, so the RFC 0001
+ * rows keep their meaning until the tick rewrites them.
  */
 export function normalizeYouthFog(
   raw: unknown,
@@ -81,47 +87,102 @@ export function normalizeYouthFog(
   const source = (raw ?? {}) as Partial<YouthFogState>;
   if (source.skills && typeof source.skills === 'object') {
     for (const [key, entry] of Object.entries(source.skills)) {
-      const record = (entry ?? {}) as Partial<YouthSkillFog>;
+      const record = (entry ?? {}) as Partial<YouthSkillFog> & { known?: unknown };
+      const legacy = flag(record.known);
       base.skills[key] = {
-        known: clampKnown(record.known),
+        current: flag(record.current) || legacy,
+        potential: flag(record.potential) || legacy,
         hits: Math.max(0, Math.round(Number(record.hits) || 0)),
       };
     }
   }
   for (const key of revealedSkills ?? []) {
     if (!key) continue;
-    base.skills[key] = { known: 1, hits: 0 };
+    base.skills[key] = { current: 1, potential: 1, hits: 0 };
   }
   base.fullMatches = Math.max(0, Math.round(Number(source.fullMatches) || 0));
   return base;
 }
 
-/** 0 = hidden, 1 = the manager knows both the current and the potential level. */
-export function fogKnown(fog: YouthFogState, key: string): number {
-  return clampKnown(fog.skills[key]?.known);
+/** 1 = the manager knows the current level of this skill. */
+export function fogCurrentKnown(fog: YouthFogState, key: string): number {
+  return flag(fog.skills[key]?.current);
 }
 
-/** Keys the manager can currently see exactly. */
+/** 1 = the manager knows the potential level of this skill. */
+export function fogPotentialKnown(fog: YouthFogState, key: string): number {
+  return flag(fog.skills[key]?.potential);
+}
+
+/** 0 = nothing is known about the skill, 1 = at least one of the two numbers is. */
+export function fogKnown(fog: YouthFogState, key: string): number {
+  return fogCurrentKnown(fog, key) || fogPotentialKnown(fog, key) ? 1 : 0;
+}
+
+/** Keys the manager knows at least one number for. */
 export function revealedSkillKeys(fog: YouthFogState, keys?: readonly string[]): string[] {
   return (keys ?? allKeys()).filter((key) => fogKnown(fog, key) >= 1);
 }
 
-/** How many of the player's skills are known. */
+/** How many of the player's skills are known at all. */
 export function fogAwareness(fog: YouthFogState, keys?: readonly string[]): number {
   return (keys ?? allKeys()).filter((key) => fogKnown(fog, key) >= 1).length;
 }
 
+function setFlags(
+  fog: YouthFogState,
+  key: string,
+  patch: { current?: 1; potential?: 1 },
+): { state: YouthFogState; revealed: boolean } {
+  const entry = fog.skills[key] ?? { current: 0, potential: 0, hits: 0 };
+  const next: YouthSkillFog = {
+    current: patch.current ?? entry.current,
+    potential: patch.potential ?? entry.potential,
+    hits: entry.hits,
+  };
+  const revealed = next.current !== entry.current || next.potential !== entry.potential;
+  if (!revealed) return { state: fog, revealed: false };
+  return { state: { ...fog, skills: { ...fog.skills, [key]: next } }, revealed: true };
+}
+
+/** Reveal the current level of one skill (the boy was watched doing it). */
+export function revealCurrent(
+  fog: YouthFogState,
+  key: string,
+): { state: YouthFogState; revealed: boolean } {
+  if (fogCurrentKnown(fog, key) >= 1) return { state: fog, revealed: false };
+  return setFlags(fog, key, { current: 1 });
+}
+
+/** Reveal the potential level of one skill (the video review). */
+export function revealPotential(
+  fog: YouthFogState,
+  key: string,
+): { state: YouthFogState; revealed: boolean } {
+  if (fogPotentialKnown(fog, key) >= 1) return { state: fog, revealed: false };
+  return setFlags(fog, key, { potential: 1 });
+}
+
+/** Reveal both numbers at once, used when a player graduates. */
+export function revealSkill(
+  fog: YouthFogState,
+  key: string,
+): { state: YouthFogState; revealed: boolean } {
+  return setFlags(fog, key, { current: 1, potential: 1 });
+}
+
 function bump(fog: YouthFogState, key: string): { state: YouthFogState; changed: boolean } {
-  const current = fog.skills[key] ?? { known: 0, hits: 0 };
-  if (current.known >= 1) return { state: fog, changed: false };
-  const hits = current.hits + 1;
+  const entry = fog.skills[key] ?? { current: 0, potential: 0, hits: 0 };
+  if (entry.current >= 1) return { state: fog, changed: false };
+  const hits = entry.hits + 1;
   const revealed = hits >= YOUTH_TRAINING_HITS_PER_REVEAL;
   const next: YouthFogState = {
     ...fog,
     skills: {
       ...fog.skills,
       [key]: {
-        known: revealed ? 1 : 0,
+        current: revealed ? 1 : 0,
+        potential: entry.potential,
         hits: revealed ? 0 : hits,
       },
     },
@@ -131,8 +192,8 @@ function bump(fog: YouthFogState, key: string): { state: YouthFogState; changed:
 
 /**
  * Training channel: every YOUTH_TRAINING_HITS_PER_REVEAL hits on the same
- * skill reveal it. Deterministic - the player watches it happen, which is
- * the point (P2: information as output).
+ * skill reveal its current level. Deterministic - the player watches it
+ * happen, which is the point (P2: information as output).
  */
 export function applyTrainingFog(
   fog: YouthFogState,
@@ -145,54 +206,39 @@ export function applyTrainingFog(
 
 /**
  * Match channel: a full 90 minutes counts as one appearance. Every
- * YOUTH_MATCHES_PER_MENTAL_REVEAL appearances reveal both mental skills.
+ * YOUTH_MATCHES_PER_MENTAL_REVEAL appearances reveal the current level of
+ * both mental skills.
  */
 export function applyFullMatchFog(
   fog: YouthFogState,
   mentalKeys: readonly string[] = YOUTH_MENTAL_KEYS,
 ): { state: YouthFogState; revealed: string[] } {
   const fullMatches = fog.fullMatches + 1;
-  const state: YouthFogState = { ...fog, fullMatches };
+  let next: YouthFogState = { ...fog, fullMatches };
   if (fullMatches % YOUTH_MATCHES_PER_MENTAL_REVEAL !== 0) {
-    return { state, revealed: [] };
+    return { state: next, revealed: [] };
   }
   const revealed: string[] = [];
-  let next = state;
   for (const key of mentalKeys) {
-    const current = next.skills[key] ?? { known: 0, hits: 0 };
-    if (current.known >= 1) continue;
-    next = {
-      ...next,
-      skills: { ...next.skills, [key]: { known: 1, hits: 0 } },
-    };
+    if (fogCurrentKnown(next, key) >= 1) continue;
+    next = revealCurrent(next, key).state;
     revealed.push(key);
   }
   return { state: next, revealed };
 }
 
-/** Reveal one skill outright, used by an observation action. */
-export function revealSkill(
-  fog: YouthFogState,
-  key: string,
-): { state: YouthFogState; revealed: boolean } {
-  const current = fog.skills[key] ?? { known: 0, hits: 0 };
-  if (current.known >= 1) return { state: fog, revealed: false };
-  return {
-    state: { ...fog, skills: { ...fog.skills, [key]: { known: 1, hits: 0 } } },
-    revealed: true,
-  };
-}
-
 /**
- * Pick an unrevealed skill among `keys` (uniform random) so a fitness test
- * always buys new information instead of re-reading the same number.
+ * Pick a skill among `keys` whose current (default) or potential level is
+ * still hidden, so an observation always buys new information.
  */
 export function pickFogTarget(
   fog: YouthFogState,
   keys: readonly string[],
   random: () => number = Math.random,
+  kind: 'current' | 'potential' = 'current',
 ): string | null {
-  const candidates = keys.filter((key) => fogKnown(fog, key) < 1);
+  const isKnown = kind === 'potential' ? fogPotentialKnown : fogCurrentKnown;
+  const candidates = keys.filter((key) => isKnown(fog, key) < 1);
   if (candidates.length === 0) return null;
   return candidates[Math.floor(random() * candidates.length) % candidates.length];
 }

@@ -45,10 +45,12 @@ import {
   getSkillLevel,
   resolveGameStart,
   fogAwareness,
-  fogKnown,
+  fogCurrentKnown,
+  fogPotentialKnown,
   normalizeYouthFog,
   pickFogTarget,
-  revealSkill,
+  revealCurrent,
+  revealPotential,
   youthReadiness,
 } from '@goalxi/database';
 import type { PlayerSkills } from '@goalxi/database';
@@ -90,11 +92,9 @@ const GK_KEYS = [
 
 export interface AcademySkillDto {
   key: string;
-  /** false = still fogged; true = both numbers below are exact. */
-  known: boolean;
-  /** Current skill level; null while the skill is fogged. */
+  /** Current skill level; null while this number is still fogged. */
   current: number | null;
-  /** Potential skill level; null while the skill is fogged. */
+  /** Potential skill level; null while this number is still fogged. */
   potential: number | null;
 }
 
@@ -102,6 +102,8 @@ export interface AcademyPlayerDto {
   id: number;
   name: string;
   age: number;
+  /** Days past the last birthday (0..76), so the roster can show 15y 23d. */
+  ageDays: number;
   position: string | null;
   isGoalkeeper: boolean;
   /** PWI of the row's real skills - a single number, like the senior side. */
@@ -903,7 +905,7 @@ export class AcademyService {
       currentRatio: [0.35, 0.65],
       abilityPool: SCOUT_ABILITY_POOL,
       abilityChance: SCOUT_ABILITY_CHANCE,
-      revealedSkillCount: 2,
+      revealedSkillCount: 4,
       outfieldPositions: forcedPosition && forcedPosition !== 'GK'
         ? [forcedPosition]
         : (SCOUT_OUTFIELD_POSITIONS as unknown as string[]),
@@ -935,14 +937,23 @@ export class AcademyService {
       coreSpecialtyTier: raw.coreSpecialtyTier ?? null,
       potentialAbility,
       createdDay,
-      // A scout call hands over two skills outright - each one carries both
-      // the current and the potential level. The rest is revealed by training,
-      // full matches and observation points.
-      youthFog: normalizeYouthFog({}, raw.revealedSkills.slice(0, 2)),
+      // A scout call hands over four numbers: the current level of two skills
+      // and the ceiling of two others, so the pitch always has something to say
+      // about right now and something to say about the future. Everything else
+      // is revealed by training, full matches and observation points.
+      youthFog: this.candidateFog(raw.revealedSkills),
       potentialRevealed: false,
       // Half the scouts miss the specialty; signing always surfaces it.
       specialtyRevealed: Math.random() < 0.5,
     });
+  }
+
+  /** First two scout targets are pinned now, the next two are pinned as ceilings. */
+  private candidateFog(revealed: readonly string[]): ReturnType<typeof normalizeYouthFog> {
+    let fog = normalizeYouthFog({});
+    for (const key of revealed.slice(0, 2)) fog = revealCurrent(fog, key).state;
+    for (const key of revealed.slice(2, 4)) fog = revealPotential(fog, key).state;
+    return fog;
   }
 
   private async scoutingSnapshot(team: TeamEntity, academy: TeamAcademyEntity) {
@@ -1031,16 +1042,22 @@ export class AcademyService {
     }
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     if (kind === 'physical') {
+      // A fitness test reads what he can do today, never his ceiling.
       const target =
         pickFogTarget(this.fogOf(player), YOUTH_PHYSICAL_KEYS) ??
         pickFogTarget(this.fogOf(player), keys);
       if (!target) throw new BadRequestException('Every skill is already known');
-      const next = revealSkill(this.fogOf(player), target);
-      player.youthFog = next.state;
+      player.youthFog = revealCurrent(this.fogOf(player), target).state;
     } else {
       if (player.potentialRevealed) {
         throw new BadRequestException('Potential is already known');
       }
+      // A video review reads one ceiling and the tier badge with it.
+      const fog = this.fogOf(player);
+      const target =
+        pickFogTarget(fog, keys, Math.random, 'potential') ??
+        pickFogTarget(fog, [...OUTFIELD_KEYS, ...GK_KEYS], Math.random, 'potential');
+      if (target) player.youthFog = revealPotential(fog, target).state;
       player.potentialRevealed = true;
     }
     academy.obsPoints -= cost;
@@ -1260,23 +1277,25 @@ export class AcademyService {
   }
 
   /**
-   * One skill as the manager sees it. A fogged skill exposes neither number;
-   * a known skill exposes both the current and the potential level outright
-   * (2026-11-18: no more +/-4 / +/-2 bands).
+   * One skill as the manager sees it. Current and potential are revealed
+   * separately (2026-11-18): training shows the current level, a video review
+   * shows the ceiling, and a number that is still fogged is null - the UI then
+   * drops the row when both are null and draws a hollow bar when only the
+   * ceiling is known.
    */
   private skillDto(
     player: YouthPlayerEntity,
     fog: ReturnType<typeof normalizeYouthFog>,
     key: string,
   ): AcademySkillDto {
-    const known = fogKnown(fog, key) >= 1;
     // Skills are stored with fractional precision but the manager reads whole
     // levels, so both numbers are floored here (6.54 shows as 6).
     return {
       key,
-      known,
-      current: known ? Math.floor(getSkillLevel(player.currentSkills, key)) : null,
-      potential: known
+      current: fogCurrentKnown(fog, key)
+        ? Math.floor(getSkillLevel(player.currentSkills, key))
+        : null,
+      potential: fogPotentialKnown(fog, key)
         ? Math.floor(getSkillLevel(player.potentialSkills, key))
         : null,
     };
@@ -1314,6 +1333,7 @@ export class AcademyService {
       id: player.id,
       name: player.name,
       age: player.age,
+      ageDays: player.daysAlive - player.age * GAME_SETTINGS.DAYS_PER_YEAR,
       position: player.position ?? null,
       isGoalkeeper: player.isGoalkeeper,
       specialty: player.coreSpecialty

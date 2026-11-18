@@ -23,17 +23,34 @@ import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import {
   AcademyListSkeleton,
   AcademyPlayerRow,
+  AwarenessPips,
 } from "@/components/academy/AcademyPlayerList";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { KickerLabel } from "@/components/ui/KickerLabel";
+import { MetaCell } from "@/components/player/profile/player-profile-primitives";
 
 type SortKey = "overall" | "age" | "awareness" | "slot";
 
 function HeaderStat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="text-center">
-      <div className="font-headline text-title font-black tabular-nums text-frost">{value}</div>
-      <div className="font-label text-kicker uppercase tracking-[0.12em] text-outline">{label}</div>
+      <div className="font-headline text-title font-black leading-none tabular-nums text-on-surface">
+        {value}
+      </div>
+      <div className="mt-1 font-label text-kicker uppercase tracking-[0.12em] text-outline">
+        {label}
+      </div>
     </div>
   );
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part.charAt(0))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 function SquadPage() {
@@ -49,6 +66,7 @@ function SquadPage() {
 function SquadPageInner() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const search = useSearchParams();
   const { team } = useAuth();
@@ -120,7 +138,7 @@ function SquadPageInner() {
   const sorted = useMemo(() => {
     const list = [...players];
     if (sortKey === "age") {
-      list.sort((a, b) => a.age - b.age || b.overall - a.overall);
+      list.sort((a, b) => a.age - b.age || a.ageDays - b.ageDays || b.overall - a.overall);
     } else if (sortKey === "awareness") {
       list.sort((a, b) => b.awareness - a.awareness || b.overall - a.overall);
     } else if (sortKey === "slot") {
@@ -136,6 +154,14 @@ function SquadPageInner() {
   }, [players, slots, sortKey]);
 
   const selected = players.find((p) => p.id === selectedId) ?? null;
+
+  /** Averages are display-only; they never feed the readiness maths. */
+  const avgOverall = players.length
+    ? Math.round(players.reduce((sum, p) => sum + p.overall, 0) / players.length)
+    : 0;
+  const avgAwareness = players.length
+    ? (players.reduce((sum, p) => sum + p.awareness, 0) / players.length).toFixed(1)
+    : "0.0";
 
   const saveName = async () => {
     const next = nameDraft.trim();
@@ -220,76 +246,87 @@ function SquadPageInner() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/5 bg-surface-container/40 px-5 py-3">
-        <div>
-          <div className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-primary/80">
-            YOUTH SQUAD
+      <header className="glass-panel flex flex-wrap items-center justify-between gap-x-gutter gap-y-tight rounded-2xl px-panel py-2.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            <AppIcon name="groups" className="text-[18px]" />
           </div>
-          {renaming ? (
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                value={nameDraft}
-                maxLength={80}
-                autoFocus
-                onChange={(event) => setNameDraft(event.target.value)}
-                className="w-52 rounded border border-white/15 bg-surface px-2 py-1 font-headline text-sm text-frost focus:border-primary/50 focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={saveName}
-                className="rounded bg-primary px-2.5 py-1 font-label text-[9px] font-bold uppercase tracking-wider text-on-primary disabled:opacity-40"
-              >
-                {t("rename.save")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRenaming(false)}
-                className="font-label text-[9px] uppercase tracking-wider text-faint hover:text-frost"
-              >
-                {t("rename.cancel")}
-              </button>
-            </div>
-          ) : (
-            <div className="mt-1 flex items-center gap-2">
-              <div className="font-headline text-lg font-black text-frost">
-                {academy?.name ?? t("title")}
+          <div className="min-w-0">
+            {renaming ? (
+              <div className="flex items-center gap-2">
+                <input
+                  value={nameDraft}
+                  maxLength={80}
+                  autoFocus
+                  onChange={(event) => setNameDraft(event.target.value)}
+                  className="w-52 rounded border border-outline-variant/30 bg-surface px-2 py-1 font-headline text-body text-on-surface focus:border-primary/50 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={saveName}
+                  className="rounded bg-primary px-2.5 py-1 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-primary disabled:opacity-40"
+                >
+                  {t("rename.save")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenaming(false)}
+                  className="font-label text-kicker uppercase tracking-[0.12em] text-outline hover:text-on-surface"
+                >
+                  {t("rename.cancel")}
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label={t("rename.title")}
-                onClick={() => {
-                  setNameDraft(academy?.name ?? "");
-                  setRenaming(true);
-                }}
-                className="rounded p-1 text-faint transition-colors hover:text-frost"
-              >
-                <AppIcon name="edit" className="text-[14px]" />
-              </button>
-            </div>
-          )}
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="truncate font-headline text-title font-bold text-on-surface">
+                  {academy?.name ?? t("title")}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("rename.title")}
+                  onClick={() => {
+                    setNameDraft(academy?.name ?? "");
+                    setRenaming(true);
+                  }}
+                  className="rounded p-1 text-outline transition-colors hover:text-on-surface"
+                >
+                  <AppIcon name="edit" className="text-[14px]" />
+                </button>
+              </div>
+            )}
+            <KickerLabel>{t("title")}</KickerLabel>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-          <HeaderStat label={t("rating")} value={<RatingStars rating={academy?.rating ?? 0} />} />
           <HeaderStat label={t("capacity")} value={(counts?.total ?? 0) + "/" + (academy?.capacity ?? 0)} />
-          <HeaderStat label={t("readiness.ready")} value={counts?.ready ?? 0} />
-          <HeaderStat label={t("observation")} value={academy?.observationPoints ?? 0} />
+          <span className="h-7 w-px bg-outline-variant/40" />
+          <HeaderStat label={t("colOvr")} value={avgOverall} />
+          <span className="h-7 w-px bg-outline-variant/40" />
+          <HeaderStat label={t("avgAwareness")} value={avgAwareness} />
+          <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat label={t("slots")} value={slots.length + "/3"} />
+          <span className="h-7 w-px bg-outline-variant/40" />
+          <HeaderStat label={t("rating")} value={<RatingStars rating={academy?.rating ?? 0} />} />
         </div>
-      </div>
+      </header>
 
       <div className="grid grid-cols-1 items-start gap-section lg:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="overflow-hidden rounded-2xl border border-white/5 bg-surface-container/40">
-          <header className="flex items-center justify-between border-b border-white/5 px-4 py-3">
-            <span className="font-label text-[10px] font-black uppercase tracking-[0.18em] text-muted">
-              {t("roster")}
-            </span>
-            <label className="flex items-center gap-1.5 font-label text-[9px] uppercase tracking-wider text-faint">
+        <GlassPanel
+          size="sm"
+          className="flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100dvh-140px)]"
+        >
+          <div className="mb-tight flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <KickerLabel>{t("roster")}</KickerLabel>
+              <span className="font-label text-kicker tabular-nums text-outline">{players.length}</span>
+            </div>
+            <label className="flex items-center gap-1.5 font-label text-kicker uppercase tracking-[0.12em] text-outline">
               <span>{t("sort")}</span>
               <select
                 value={sortKey}
                 onChange={(event) => setSortKey(event.target.value as SortKey)}
-                className="rounded border border-white/10 bg-surface px-1.5 py-1 font-label text-[10px] uppercase tracking-wider text-frost focus:border-primary/40 focus:outline-none"
+                className="rounded border border-outline-variant/30 bg-surface px-1.5 py-1 font-label text-kicker uppercase tracking-[0.12em] text-on-surface focus:border-primary/40 focus:outline-none"
               >
                 <option value="overall">{t("sortOverall")}</option>
                 <option value="age">{t("sortAge")}</option>
@@ -297,17 +334,17 @@ function SquadPageInner() {
                 <option value="slot">{t("sortSlot")}</option>
               </select>
             </label>
-          </header>
-          {loading ? (
-            <AcademyListSkeleton />
-          ) : sorted.length === 0 ? (
-            <div className="px-4 py-14 text-center">
-              <AppIcon name="school" className="text-3xl text-faint" />
-              <p className="mt-3 font-headline text-sm text-muted">{t("emptyRoster")}</p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-white/5">
-              {sorted.map((player) => {
+          </div>
+          <div className="custom-scrollbar min-h-0 flex-1 space-y-tight overflow-y-auto pr-1">
+            {loading ? (
+              <AcademyListSkeleton />
+            ) : sorted.length === 0 ? (
+              <div className="py-14 text-center">
+                <AppIcon name="school" className="text-3xl text-outline" />
+                <p className="mt-3 font-headline text-sm text-muted">{t("emptyRoster")}</p>
+              </div>
+            ) : (
+              sorted.map((player) => {
                 const slotIndex = slots.indexOf(player.id);
                 return (
                   <AcademyPlayerRow
@@ -320,40 +357,40 @@ function SquadPageInner() {
                     onToggleSlot={() => toggleSlot(player.id)}
                   />
                 );
-              })}
-            </ul>
-          )}
-        </section>
+              })
+            )}
+          </div>
+        </GlassPanel>
 
-        <section className="rounded-2xl border border-white/5 bg-surface-container/40">
+        <GlassPanel className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto">
           {!selected ? (
             <>
-              <div className="px-6 py-16 text-center">
-                <AppIcon name="person" className="text-3xl text-faint" />
+              <div className="py-16 text-center">
+                <AppIcon name="person" className="text-3xl text-outline" />
                 <p className="mt-3 font-headline text-sm text-muted">{t("pickHint")}</p>
-                <p className="mt-1 font-headline text-xs text-faint">{t("fogHint")}</p>
+                <p className="mt-1 font-headline text-xs text-outline">{t("fogHint")}</p>
               </div>
               {hall.length ? (
-                <div className="border-t border-white/5 px-5 py-4">
-                  <div className="flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.18em] text-muted">
+                <div className="border-t border-outline-variant/15 pt-panel">
+                  <div className="flex items-center gap-2">
                     <AppIcon name="emoji_events" className="text-[14px] text-primary/80" />
-                    {t("hall.title")}
+                    <KickerLabel>{t("hall.title")}</KickerLabel>
                   </div>
-                  <ul className="mt-3 space-y-2">
+                  <ul className="mt-tight space-y-tight">
                     {hall.slice(0, 3).map((entry) => (
                       <li
                         key={entry.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2"
+                        className="flex items-center justify-between gap-3 rounded-xl bg-surface-container/60 px-tight py-2"
                       >
                         <div className="min-w-0">
-                          <div className="truncate font-headline text-[12px] font-bold text-frost">
+                          <div className="truncate font-headline text-body font-bold text-on-surface">
                             {entry.name}
                           </div>
-                          <div className="font-label text-[9px] uppercase tracking-wider text-faint">
+                          <div className="font-label text-kicker uppercase tracking-[0.12em] text-outline">
                             {entry.position ?? "—"} · {t("hall.season", { season: entry.promotedSeason })}
                           </div>
                         </div>
-                        <div className="shrink-0 font-label text-[10px] tabular-nums text-muted">
+                        <div className="shrink-0 font-label text-kicker tabular-nums text-on-surface-variant">
                           {t("hall.appsGoals", { apps: entry.appearances, goals: entry.goals })}
                         </div>
                       </li>
@@ -363,49 +400,58 @@ function SquadPageInner() {
               ) : null}
             </>
           ) : (
-            <div className="space-y-6 p-5">
-              <header className="flex flex-wrap items-start gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 font-headline text-base font-black text-primary">
-                  {selected.name
-                    .split(" ")
-                    .map((part) => part.charAt(0))
-                    .slice(0, 2)
-                    .join("")}
+            <div className="flex flex-col gap-section">
+              <div className="flex flex-col gap-gutter sm:flex-row">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 font-headline text-2xl font-black text-primary">
+                  {initialsOf(selected.name)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-headline text-xl font-black text-frost">
-                    {selected.name}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="truncate font-headline text-2xl font-black leading-none tracking-tight text-on-surface">
+                      {selected.name}
+                    </h2>
+                    <span className="rounded-full border border-outline-variant/25 px-2 py-0.5 font-label text-kicker tabular-nums text-outline">
+                      {"#" + String(selected.id).padStart(8, "0")}
+                    </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 font-label text-[10px] uppercase tracking-wider text-faint">
-                    <span className="rounded border border-white/10 px-1.5 py-0.5 text-muted">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-outline-variant/25 bg-white/[0.04] px-2 py-0.5 font-label text-kicker uppercase tracking-[0.12em] text-on-surface-variant">
                       {selected.position ?? "—"}
                     </span>
-                    <span>{selected.age}</span>
-                    <span className="text-white/10">·</span>
-                    <span>{t("awareness", { n: selected.awareness })}</span>
-                    <span className="text-white/10">·</span>
-                    <span>{selected.potentialTier ?? t("potentialUnknown")}</span>
+                    <AwarenessPips
+                      awareness={selected.awareness}
+                      total={selected.isGoalkeeper ? 9 : 10}
+                    />
+                  </div>
+                  <div className="mt-panel grid grid-cols-3 gap-x-gutter">
+                    <MetaCell label={t("age")}>
+                      {tCommon("ageFormat", { y: selected.age, d: selected.ageDays })}
+                    </MetaCell>
+                    <MetaCell label={t("colOvr")}>{selected.overall}</MetaCell>
+                    <MetaCell label={t("player.potential")}>
+                      {selected.potentialTier ?? t("potentialUnknown")}
+                    </MetaCell>
                   </div>
                 </div>
-                <Link
-                  href={"/" + locale + "/academy/squad/" + selected.id}
-                  className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-muted transition-colors hover:border-primary/40 hover:text-primary"
-                >
-                  {t("actions.detail")}
-                </Link>
-              </header>
+              </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-outline-variant/15 py-3">
                 <ReadinessMeter
                   score={selected.readiness.score}
                   band={selected.readiness.band}
                 />
                 <div className="flex items-center gap-2">
+                  <Link
+                    href={"/" + locale + "/academy/squad/" + selected.id}
+                    className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary"
+                  >
+                    {t("actions.detail")}
+                  </Link>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => setPending("promote")}
-                    className="rounded-lg bg-primary px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary transition-opacity disabled:opacity-40"
+                    className="rounded-lg bg-primary px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-primary transition-opacity disabled:opacity-40"
                   >
                     {t("actions.promote")}
                   </button>
@@ -413,7 +459,7 @@ function SquadPageInner() {
                     type="button"
                     disabled={busy}
                     onClick={() => setPending("release")}
-                    className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-faint transition-colors hover:border-red-400/40 hover:text-red-300"
+                    className="rounded-lg border border-outline-variant/25 px-3 py-1.5 font-label text-kicker font-bold uppercase tracking-[0.12em] text-outline transition-colors hover:border-error/40 hover:text-error"
                   >
                     {t("actions.release")}
                   </button>
@@ -421,20 +467,21 @@ function SquadPageInner() {
               </div>
 
               <div>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h3 className="font-headline text-sm font-black uppercase tracking-wider text-frost">
+                <div className="mb-tight flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-headline text-body font-bold text-on-surface">
                     {t("skills")}
                   </h3>
                   <FogLegend />
                 </div>
                 <AcademySkillGrid
                   skills={selected.skills}
+                  isGoalkeeper={selected.isGoalkeeper}
                   nameOf={(key) => tSkills(key)}
                 />
               </div>
 
               {selected.lastTraining ? (
-                <div className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3 font-label text-[10px] uppercase tracking-wider text-faint">
+                <div className="rounded-xl bg-surface-container/60 px-tight py-2 font-label text-kicker uppercase tracking-[0.12em] text-outline">
                   {t("lastTraining")}:{" "}
                   <span className="text-primary/80">
                     {selected.lastTraining.skillKey
@@ -445,7 +492,7 @@ function SquadPageInner() {
               ) : null}
             </div>
           )}
-        </section>
+        </GlassPanel>
       </div>
 
       <ConfirmDialog

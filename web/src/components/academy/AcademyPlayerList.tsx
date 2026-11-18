@@ -2,23 +2,40 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import { useLocale } from "next-intl";
-import type { AcademyPlayer } from "@/lib/api";
+import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { ReadinessMeter } from "@/components/academy/AcademyUi";
+import type { AcademyPlayer } from "@/lib/api";
 
-/** How many of the player's skills the staff have seen outright (fog lifted). */
-export function AwarenessPips({ awareness, total = 10 }: { awareness: number; total?: number }) {
+/** How many of the player's skills the scout has pinned at all. */
+export function AwarenessPips({
+  awareness,
+  total = 10,
+}: {
+  awareness: number;
+  total?: number;
+}) {
   return (
-    <span
-      className="font-label text-[10px] font-bold tabular-nums text-muted"
-      title={awareness + "/" + total}
-    >
+    <span className="rounded-full border border-outline-variant/25 px-1.5 py-0.5 font-label text-kicker font-bold tabular-nums text-on-surface-variant/80">
       {awareness}/{total}
     </span>
   );
 }
 
+function initialsOf(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part.charAt(0))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+/**
+ * One academy row, shaped like the senior `SquadPlayerRow`: 40px avatar, name
+ * over a meta line, the number on the right. Two youth-only differences: the
+ * training-slot toggle sits on the left edge, and there is no wage line
+ * because a youth costs nothing.
+ */
 export function AcademyPlayerRow({
   player,
   slotIndex,
@@ -34,86 +51,87 @@ export function AcademyPlayerRow({
   onSelect: () => void;
   onToggleSlot: () => void;
 }) {
+  const t = useTranslations("youth.academy");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
-  const initials = player.name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const total = player.isGoalkeeper ? 9 : 10;
   return (
-    <li
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
       className={clsx(
-        "flex items-center gap-3 border-l-2 px-3 py-2.5 transition-colors",
+        "group flex w-full cursor-pointer items-center gap-tight rounded-xl border px-tight py-2 transition-colors",
         selected
-          ? "border-primary bg-primary/10"
+          ? "border-primary/30 bg-primary/10"
           : "border-transparent hover:bg-white/[0.03]",
       )}
     >
       <button
         type="button"
+        aria-pressed={slotIndex >= 0}
+        aria-label={t("slots")}
         disabled={slotLocked}
-        onClick={onToggleSlot}
-        aria-label="training slot"
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggleSlot();
+        }}
         className={clsx(
-          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-label text-[9px] font-black transition-colors",
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-label text-[9px] font-bold tabular-nums transition-colors",
           slotIndex >= 0
-            ? "border-primary bg-primary text-on-primary"
-            : slotLocked
-              ? "border-white/5 text-white/20"
-              : "border-white/10 text-faint hover:border-primary/50 hover:text-primary",
+            ? "border-primary/50 bg-primary/20 text-primary"
+            : "border-outline-variant/30 text-outline hover:border-primary/40 hover:text-primary",
+          slotLocked && "opacity-30",
         )}
       >
         {slotIndex >= 0 ? slotIndex + 1 : "+"}
       </button>
-
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] font-headline text-[11px] font-black text-primary">
-        {initials}
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-high font-headline text-[13px] font-black text-on-surface-variant">
+        {initialsOf(player.name)}
       </div>
-
-      <button type="button" onClick={onSelect} className="min-w-0 flex-1 text-left">
-        <div className="truncate font-headline text-sm font-bold text-frost">{player.name}</div>
-        <div className="mt-0.5 flex items-center gap-2 font-label text-[10px] uppercase tracking-wider text-faint">
+      <div className="min-w-0 flex-1">
+        <Link
+          href={"/" + locale + "/academy/squad/" + player.id}
+          onClick={(event) => event.stopPropagation()}
+          className="block truncate font-headline text-title font-semibold text-on-surface transition-colors hover:text-primary"
+        >
+          {player.name}
+        </Link>
+        <div className="mt-0.5 flex items-center gap-tight font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
           <span>{player.position ?? "—"}</span>
-          <span className="text-white/10">·</span>
-          <span>{player.age}</span>
-          <span className="text-white/10">·</span>
-          <AwarenessPips awareness={player.awareness} total={player.isGoalkeeper ? 9 : 10} />
+          <span className="text-outline-variant/60">·</span>
+          <span>{tCommon("ageFormat", { y: player.age, d: player.ageDays })}</span>
+          <span className="text-outline-variant/60">·</span>
+          <AwarenessPips awareness={player.awareness} total={total} />
         </div>
-      </button>
-
-      <div className="hidden sm:block">
-        <ReadinessMeter score={player.readiness.score} band={player.readiness.band} />
       </div>
-
-      <div className="w-10 text-right font-headline text-sm font-black tabular-nums text-frost">
-        {player.overall}
+      <div className="shrink-0 text-right">
+        <div className="font-headline text-lg font-black leading-none tabular-nums text-on-surface">
+          {player.overall}
+        </div>
+        <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.08em] text-outline">
+          {slotIndex >= 0 ? t("slot") + " " + (slotIndex + 1) : "—"}
+        </div>
       </div>
-
-      <Link
-        href={"/" + locale + "/academy/squad/" + player.id}
-        aria-label="open dossier"
-        className="text-faint transition-colors hover:text-primary"
-      >
-        <AppIcon name="chevron_right" className="text-base" />
-      </Link>
-    </li>
+      <AppIcon name="chevron_right" className="shrink-0 text-[16px] text-outline" />
+    </div>
   );
 }
 
 export function AcademyListSkeleton() {
   return (
-    <div className="space-y-2 p-3">
+    <div className="space-y-tight p-3">
       {Array.from({ length: 9 }).map((_, index) => (
-        <div key={index} className="flex items-center gap-3">
-          <div className="h-6 w-6 rounded-full bg-white/5" />
-          <div className="h-10 w-10 rounded-xl bg-white/5" />
-          <div className="flex-1 space-y-1.5">
-            <div className="h-3 w-1/2 rounded bg-white/5" />
-            <div className="h-2 w-1/3 rounded bg-white/[0.03]" />
-          </div>
-          <div className="h-3 w-10 rounded bg-white/5" />
-        </div>
+        <div
+          key={index}
+          className="h-14 animate-pulse rounded-xl bg-surface-container-low"
+        />
       ))}
     </div>
   );

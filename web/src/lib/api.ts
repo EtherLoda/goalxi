@@ -5,9 +5,9 @@ const API_BASE_URL =
 
 export interface AcademySkill {
   key: string;
-  /** false = fogged; true = current and potential are both exact. */
-  known: boolean;
+  /** Current level; null while this half is still fogged. */
   current: number | null;
+  /** Ceiling; null while this half is still fogged. */
   potential: number | null;
 }
 
@@ -15,6 +15,8 @@ export interface AcademyPlayer {
   id: number;
   name: string;
   age: number;
+  /** Days past the last birthday (0..76), so the list can print 15y 23d. */
+  ageDays: number;
   position: string | null;
   isGoalkeeper: boolean;
   /** PWI of the player's real skills - one number, like the senior side. */
