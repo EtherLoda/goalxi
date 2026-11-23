@@ -68,16 +68,28 @@ const BLUE = '#60a5fa';
 const GRAY = '#94a3b8';
 const PURPLE = '#a78bfa';
 
-// ── Save: glove (goalkeeper) ────────────────────────────────────────────
+// ── Save: goalkeeper glove (palm view, 4 fingers + thumb) ─────────────
+// Redrawn 2026-11-23 from a real keeper glove: cream latex palm, yellow
+// finger gussets and a yellow wrist strap. Fingers are drawn first and the
+// palm is laid over their roots, so only the palm's sides and bottom carry
+// an outline and the fingers read as one hand.
+const GLOVE = '#eef2e4';
 export const SaveIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
   <svg {...base(size)} className={className}>
-    <path
-      d="M6 11 L6 5 Q6 3 8 3 Q10 3 10 5 L10 9 M10 9 L10 4 Q10 2 12 2 Q14 2 14 4 L14 9 M14 9 L14 5 Q14 3 16 3 Q18 3 18 5 L18 11 M5 11 L19 11 L18 18 Q18 20 16 20 L8 20 Q6 20 6 18 Z"
-      fill={YELLOW}
-      stroke={SLATE}
-      strokeWidth="1.4"
-      strokeLinejoin="round"
-    />
+    {/* thumb, angled out from the palm */}
+    <path d="M3.2 12.4 Q2.2 11.2 3.2 10.3 Q4.2 9.6 5.2 10.6 L7.6 13.6 L6.4 16.6 Z" fill={GLOVE} stroke={SLATE} strokeWidth="1.1" strokeLinejoin="round" />
+    {/* index, middle, ring, little */}
+    <rect x="6" y="3.6" width="3.3" height="10" rx="1.65" fill={GLOVE} stroke={SLATE} strokeWidth="1.1" />
+    <rect x="9.4" y="2" width="3.3" height="11.6" rx="1.65" fill={GLOVE} stroke={SLATE} strokeWidth="1.1" />
+    <rect x="12.8" y="2.7" width="3.3" height="10.9" rx="1.65" fill={GLOVE} stroke={SLATE} strokeWidth="1.1" />
+    <rect x="16.2" y="5" width="3" height="8.6" rx="1.5" fill={GLOVE} stroke={SLATE} strokeWidth="1.1" />
+    {/* thin yellow gusset down each finger */}
+    <path d="M7.65 5.6 L7.65 11.8 M11.05 4 L11.05 11.8 M14.45 4.7 L14.45 11.8 M17.7 6.8 L17.7 11.8" stroke={YELLOW} strokeWidth="0.5" strokeLinecap="round" />
+    {/* palm + yellow wrist strap as one shape: the fills meet with no
+        dark seam between cream and yellow; only the outer edge is outlined */}
+    <path d="M5.8 11.6 L19.4 11.6 L19.1 18.6 L6.1 18.6 L5.4 13.4 Z" fill={GLOVE} />
+    <path d="M6.1 18.6 L19.1 18.6 L19 21.2 Q19 22.2 18 22.2 L7.2 22.2 Q6.2 22.2 6.2 21.2 Z" fill={YELLOW} />
+    <path d="M6.1 14.6 L6.2 21.2 Q6.2 22.2 7.2 22.2 L18 22.2 Q19 22.2 19 21.2 L19.3 13" stroke={SLATE} strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
@@ -524,10 +536,16 @@ export function eventIcon(
 
     return shotIcon('goal', shotMarkerFor(t, data));
   }
-  if (t === 'MISS_LEFT') return shotIcon('miss', shotMarkerFor(t, data));
-  if (t === 'MISS_RIGHT') return shotIcon('miss', shotMarkerFor(t, data));
-  if (t === 'MISS' || t === 'MISS_CENTER' || t === 'SHOT_OFF_TARGET') {
-    return shotIcon('miss', shotMarkerFor(t, data));
+  // Saved and off-target shots share one glyph: plain white ball + scene
+  // marker, no red slash. Only penalty misses keep the slash (below).
+  if (
+    t === 'MISS' ||
+    t === 'MISS_LEFT' ||
+    t === 'MISS_RIGHT' ||
+    t === 'MISS_CENTER' ||
+    t === 'SHOT_OFF_TARGET'
+  ) {
+    return shotIcon('ball', shotMarkerFor(t, data));
   }
   if (t === 'SUBSTITUTION') return SubstitutionIcon;
   if (t === 'YELLOW_CARD') return YellowCardIcon;
@@ -559,7 +577,7 @@ export function eventIcon(
     return shotIcon(t === 'PENALTY_GOAL' ? 'goal' : 'miss', 'penalty');
   }
   if (SHOT_VARIANTS.has(t)) {
-    return shotIcon(t === 'SAVE' ? 'miss' : 'ball', shotMarkerFor(t, data));
+    return shotIcon('ball', shotMarkerFor(t, data));
   }
   if (t === 'OWN_GOAL') return OwnGoalIcon;
   if (t === 'TACTICAL_CHANGE') return TacticalChangeIcon;

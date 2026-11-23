@@ -1,8 +1,7 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, Not, IsNull } from 'typeorm';
 import {
-  AcademyHallOfFameEntity,
   DEFAULT_TIER_DISTRIBUTION,
   GAME_SETTINGS,
   MatchEntity,
@@ -28,13 +27,10 @@ import {
   YOUTH_PHYSICAL_KEYS,
   YOUTH_SELL_ON_PCT,
   YOUTH_PROMOTION_DEFAULT_WAGE,
-  YouthPromiseEntity,
-  YouthPromiseStatus,
-  YouthPromiseType,
-  PROMISE_DEFAULT_APPS,
-  PROMISE_MIN_APPS,
-  promisePercent,
-  ratingFromPoints,
+  ratingProgress,
+  applyRatingDelta,
+  promotionRatingPoints,
+  academyCapacity,
   sellOnExpirySeason,
   calculatePlayerPWI,
   currentGameDay,
@@ -44,6 +40,7 @@ import {
   generateScoutCandidate,
   getSkillLevel,
   resolveGameStart,
+  resolveInitDate,
   fogAwareness,
   fogCurrentKnown,
   fogPotentialKnown,
@@ -62,6 +59,10 @@ import {
   StaffsService,
 } from '../staffs/staffs.service';
 import { calculatePotentialAbility } from '../../utils/player-generator';
+import {
+  NotificationRedisService,
+  NotificationType,
+} from '../notification/notification-redis.service';
 
 /**
  * Weekly attention budget (blueprint 6.1 / D23): 1 point base, +1 per
@@ -135,8 +136,8 @@ export interface AcademyPlayerDto {
 }
 
 @Injectable()
-export class AcademyService {
-  private readonly gameStart: Date;
+export class AcademyService implements OnModuleInit {
+  private gameStart: Date;
 
   constructor(
     @InjectRepository(TeamAcademyEntity)
@@ -155,15 +156,21 @@ export class AcademyService {
     private readonly matchRepo: Repository<MatchEntity>,
     @InjectRepository(YouthOfferEntity)
     private readonly offerRepo: Repository<YouthOfferEntity>,
-    @InjectRepository(YouthPromiseEntity)
-    private readonly promiseRepo: Repository<YouthPromiseEntity>,
-    @InjectRepository(AcademyHallOfFameEntity)
-    private readonly hallRepo: Repository<AcademyHallOfFameEntity>,
     @InjectRepository(StaffEntity)
     private readonly staffRepo: Repository<StaffEntity>,
     private readonly staffs: StaffsService,
+    private readonly notifications: NotificationRedisService,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  /**
+   * Same game clock as the global header (`GameStateService`): the
+   * `system_config` row first, the env var only as fallback. Reading the env
+   * alone put the academy on "S1 · W1" while the header showed the real week.
+   */
+  async onModuleInit(): Promise<void> {
+    this.gameStart = await resolveInitDate(this.academyRepo.manager, process.env.GAME_START_DATE);
   }
 
   /**
@@ -241,15 +248,16 @@ export class AcademyService {
   }
 
   private async createAcademy(team: TeamEntity, name: string): Promise<TeamAcademyEntity> {
-    const rating =
-      team.eloRating >= 1600 ? 4 : team.eloRating >= 1450 ? 3 : team.eloRating >= 1300 ? 2 : 1;
-    const capacity = rating >= 5 ? 20 : rating >= 4 ? 18 : 16;
+    // 2026-11-23: every academy starts at ★1 / 0 points, regardless of the
+    // senior club's strength.
+    const rating = 1;
+    const capacity = academyCapacity(rating);
     const { season, week } = this.seasonWeek();
     const created = this.academyRepo.create({
       teamId: team.id,
       name: name.slice(0, ACADEMY_NAME_MAX),
       rating,
-      ratingPoints: rating * 100,
+      ratingPoints: 0,
       capacity,
       coachStaffId: null,
       foundedWeek: season * 100 + week,
@@ -310,7 +318,11 @@ export class AcademyService {
     const readiness = players.map((p) =>
       this.readinessOf(p, bench, this.overallOf(p)),
     );
-    const ready = readiness.filter((r) => r.band === 'ready').length;
+    // "Ready" counts only boys who may actually be promoted (17y 0d+): the
+    // overview to-do reads this as "N players can be promoted now".
+    const ready = readiness.filter(
+      (r, i) => r.band === 'ready' && players[i].age >= YOUTH_PROMOTION_MIN_AGE,
+    ).length;
     const caution = readiness.filter((r) => r.band === 'caution').length;
     const request = await this.requestRepo.findOneBy({
       season,
@@ -334,13 +346,15 @@ export class AcademyService {
         name: academy.name ?? team.name + ' Academy',
         rating: academy.rating,
         ratingPoints: academy.ratingPoints,
+        // Progress bar: this star's floor and the next star's threshold.
+        ratingFloor: ratingProgress(academy.ratingPoints).floor,
+        ratingNext: ratingProgress(academy.ratingPoints).next,
         capacity: academy.capacity,
         intakeBoom: academy.seasonIntakeBonus > 0,
         season: {
           promotions: academy.seasonPromotions,
           starterApps: academy.seasonStarterApps,
           wins: academy.seasonYouthWins,
-          breaches: academy.seasonBreaches,
         },
         coach,
         scout: academy.scoutStaffId
@@ -501,15 +515,6 @@ export class AcademyService {
       ],
     });
     if (requests.length) await this.requestRepo.remove(requests);
-    const { week } = this.seasonWeek();
-    const promises = await this.promiseRepo.find({
-      where: { teamId: team.id, status: YouthPromiseStatus.OPEN },
-    });
-    for (const promise of promises) {
-      promise.status = YouthPromiseStatus.CANCELLED;
-      promise.resolvedWeek = week;
-    }
-    if (promises.length) await this.promiseRepo.save(promises);
     await this.academyRepo.delete({ id: academy.id });
     return { closed: true };
   }
@@ -518,7 +523,7 @@ export class AcademyService {
    * Public academy card (2026-11-23): what any signed-in manager may see of
    * another club's academy. Identity, rating, season counters, recent
    * scores and the roster's *names* — never skills, ceilings, fog,
-   * readiness, slots, promises or staff. A youth's ability is the one thing
+   * readiness, slots or staff. A youth's ability is the one thing
    * the fog exists to hide, so it must not leak through a side door.
    */
   async publicView(academyId: string) {
@@ -535,7 +540,7 @@ export class AcademyService {
   }
 
   private async publicPayload(academy: TeamAcademyEntity) {
-    const team = await this.teamRepo.findOneBy({ id: academy.teamId });
+    const team = await this.teamRepo.findOneBy({ id: academy.teamId as Uuid });
     const players = await this.youthRepo.find({
       where: { academyId: academy.id },
       select: ['id', 'name', 'position', 'isGoalkeeper', 'createdDay'],
@@ -765,177 +770,56 @@ export class AcademyService {
     senior.sellOnPct = YOUTH_SELL_ON_PCT;
     senior.sellOnExpiresSeason = sellOnExpirySeason(season);
     await this.playerRepo.save(senior);
-    await this.resolvePromotionPromise(team, youth, season, week);
-    await this.recordHallOfFame(team, senior, season);
+    await this.announcePromotion(team, academy, senior, season, week);
     await this.youthRepo.delete({ id: youth.id });
     await this.dropFromSlots(team.id, [youth.id]);
     academy.seasonPromotions += 1;
+    // Rating: paid once, at promotion — potential band + current ability.
+    const bonus = promotionRatingPoints(
+      derivePotentialTier(youth.potentialAbility),
+      calculatePotentialAbility(
+        youth.currentSkills as unknown as Parameters<typeof calculatePotentialAbility>[0],
+        youth.isGoalkeeper,
+      ),
+    );
+    const next = applyRatingDelta(academy.ratingPoints, bonus);
+    academy.ratingPoints = next.ratingPoints;
+    academy.rating = next.rating;
+    academy.capacity = academyCapacity(next.rating);
     await this.academyRepo.save(academy);
     return { id: senior.id, isYouth: false };
   }
 
-  /** Induct a graduate into the club's hall of fame (idempotent). */
-  private async recordHallOfFame(
+  /**
+   * The only trace a promotion leaves now (2026-11-23; hall of fame, debut
+   * day and promises were removed): one inbox notice to the manager. Sent
+   * after the rows are written; a failed send is logged, never rethrown.
+   */
+  private async announcePromotion(
     team: TeamEntity,
+    academy: TeamAcademyEntity,
     player: PlayerEntity,
-    season: number,
-  ) {
-    const existing = await this.hallRepo.findOneBy({
-      teamId: team.id,
-      playerId: player.id,
-    });
-    if (existing) return;
-    await this.hallRepo.save(
-      this.hallRepo.create({
-        teamId: team.id,
-        playerId: player.id,
-        playerName: player.name,
-        position: player.position ?? null,
-        promotedSeason: season,
-        debutDay: player.academyDebutDay ?? null,
-        appearances: player.careerStats?.club?.matches ?? 0,
-        goals: player.careerStats?.club?.goals ?? 0,
-      }),
-    );
-  }
-
-  /** Fulfil an open promotion promise, if the club made one. */
-  private async resolvePromotionPromise(
-    team: TeamEntity,
-    player: YouthPlayerEntity,
     season: number,
     week: number,
   ) {
-    const promise = await this.promiseRepo.findOneBy({
-      teamId: team.id,
-      playerId: player.id,
-      status: YouthPromiseStatus.OPEN,
-      type: YouthPromiseType.PROMOTION,
-    });
-    if (!promise) return;
-    promise.status = YouthPromiseStatus.FULFILLED;
-    promise.progress = 1;
-    promise.resolvedWeek = week;
-    promise.season = season;
-    await this.promiseRepo.save(promise);
-  }
-
-  /** Promises made to academy players, newest first. */
-  async promises(userId: Uuid) {
-    const team = await this.ownedTeam(userId);
-    const rows = await this.promiseRepo.find({
-      where: { teamId: team.id },
-      order: { createdAt: 'DESC' },
-      take: 60,
-    });
-    const players = rows.length
-      ? await this.youthRepo.find({
-          where: { id: In([...new Set(rows.map((r) => r.playerId))]) },
-        })
-      : [];
-    const byId = new Map(players.map((player) => [player.id, player]));
-    return rows.map((row) => this.promiseDto(row, byId.get(row.playerId)));
-  }
-
-  /**
-   * Make one promise to one youth. Only one may be open at a time, which
-   * is enforced by a partial unique index as well as this check.
-   */
-  async createPromise(
-    userId: Uuid,
-    playerId: number,
-    type: string,
-    target?: number,
-  ) {
-    const team = await this.ownedTeam(userId);
-    await this.requireAcademy(team);
-    const player = await this.requireYouth(team, playerId);
-    if (type !== YouthPromiseType.APPEARANCES && type !== YouthPromiseType.PROMOTION) {
-      throw new BadRequestException("type must be 'appearances' or 'promotion'");
+    if (!team.userId) return;
+    try {
+      await this.notifications.create({
+        userId: team.userId,
+        type: NotificationType.YOUTH_PROMOTED,
+        messageKey: 'notification.youthPromoted',
+        data: {
+          teamId: team.id,
+          academyName: academy.name ?? team.name + ' Academy',
+          playerId: player.id,
+          playerName: player.name,
+          season,
+          week,
+        },
+      });
+    } catch {
+      // Inbox is decoration; the promotion itself already succeeded.
     }
-    const open = await this.promiseRepo.findOneBy({
-      playerId: player.id,
-      status: YouthPromiseStatus.OPEN,
-    });
-    if (open) throw new BadRequestException('A promise is already open for this player');
-    const { season, week } = this.seasonWeek();
-    const requested =
-      type === YouthPromiseType.PROMOTION
-        ? 1
-        : Math.round(Number(target ?? PROMISE_DEFAULT_APPS));
-    const resolvedTarget = Math.max(
-      type === YouthPromiseType.PROMOTION ? 1 : PROMISE_MIN_APPS,
-      Math.min(40, Number.isFinite(requested) ? requested : PROMISE_DEFAULT_APPS),
-    );
-    const saved = await this.promiseRepo.save(
-      this.promiseRepo.create({
-        teamId: team.id,
-        playerId: player.id,
-        season,
-        type: type as YouthPromiseType,
-        target: resolvedTarget,
-        progress: 0,
-        status: YouthPromiseStatus.OPEN,
-        madeWeek: week,
-        playerName: player.name,
-      }),
-    );
-    return this.promiseDto(saved, player);
-  }
-
-  /** Withdraw an open promise. No rating penalty — nothing was broken yet. */
-  async cancelPromise(userId: Uuid, id: string) {
-    const team = await this.ownedTeam(userId);
-    const promise = await this.promiseRepo.findOneBy({ id, teamId: team.id });
-    if (!promise) throw new NotFoundException('Promise not found');
-    if (promise.status !== YouthPromiseStatus.OPEN) {
-      throw new BadRequestException('Promise is already resolved');
-    }
-    const { week } = this.seasonWeek();
-    promise.status = YouthPromiseStatus.CANCELLED;
-    promise.resolvedWeek = week;
-    await this.promiseRepo.save(promise);
-    return { id: promise.id, status: promise.status };
-  }
-
-  /** Graduates inducted by this club, newest crop first. */
-  async hallOfFame(userId: Uuid) {
-    const team = await this.ownedTeam(userId);
-    const rows = await this.hallRepo.find({
-      where: { teamId: team.id },
-      order: { promotedSeason: 'DESC', createdAt: 'DESC' },
-      take: 50,
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      playerId: row.playerId,
-      name: row.playerName,
-      position: row.position,
-      promotedSeason: row.promotedSeason,
-      debutDay: row.debutDay,
-      appearances: row.appearances,
-      goals: row.goals,
-    }));
-  }
-
-  private promiseDto(row: YouthPromiseEntity, player?: YouthPlayerEntity | null) {
-    const view = {
-      type: row.type === YouthPromiseType.PROMOTION ? ('promotion' as const) : ('appearances' as const),
-      target: row.target,
-      progress: row.progress,
-      status: row.status as 'open' | 'fulfilled' | 'broken' | 'cancelled',
-    };
-    return {
-      id: row.id,
-      playerId: row.playerId,
-      playerName: player?.name ?? row.playerName,
-      playerPosition: player?.position ?? null,
-      season: row.season,
-      madeWeek: row.madeWeek,
-      resolvedWeek: row.resolvedWeek ?? null,
-      percent: promisePercent(view),
-      ...view,
-    };
   }
 
   /**

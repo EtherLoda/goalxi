@@ -63,14 +63,13 @@ function buildHarness() {
     playerRepo as any,
     youthRepo as any,
     teamRepo as any,
-    emptyRepo() as any,
-    emptyRepo() as any,
-    emptyRepo() as any,
-    emptyRepo() as any,
-    emptyRepo() as any,
-    emptyRepo() as any,
+    emptyRepo() as any, // logRepo
+    emptyRepo() as any, // requestRepo
+    emptyRepo() as any, // matchRepo
+    emptyRepo() as any, // offerRepo
     staffRepo as any,
     { hire: jest.fn(), fire: jest.fn() } as any,
+    { create: jest.fn() } as any, // notifications
   );
   return {
     service,

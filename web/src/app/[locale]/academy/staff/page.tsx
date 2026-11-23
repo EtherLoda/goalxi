@@ -205,19 +205,43 @@ function ScoutPitchDialog({
   const tSkills = useTranslations("squad.skills");
   const locale = useLocale() === "zh" ? "zh" : "en";
   const pitch = useMemo(() => {
+    // Several phrasings per line. The pick is seeded by the offer id and the
+    // line's position, so one pitch reads the same on every re-render but
+    // two candidates rarely sound alike.
+    let seed = 0;
+    for (const ch of offer.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    let slot = 0;
+    const say = (key: string, values: Record<string, string | number>) => {
+      const count = Number(t("scouting." + key + "Count")) || 1;
+      const index = (seed + slot * 7919) % count;
+      slot += 1;
+      return t("scouting." + key + "_" + index, values);
+    };
     const lines: string[] = [
-      t("scouting.pitchIntro", { name: offer.name, age: offer.age, days: offer.ageDays }),
+      say("pitchIntro", { name: offer.name, age: offer.age, days: offer.ageDays }),
     ];
     const known = offer.skills.filter((skill) => skill.current !== null);
     const ceilings = offer.skills.filter(
       (skill) => skill.current === null && skill.potential !== null,
     );
-    if (known.length === 0) lines.push(t("scouting.pitchUnknown"));
+    if (known.length === 0) lines.push(say("pitchUnknown", {}));
     for (const skill of known) {
       const current = skill.current ?? 0;
-      const potential = Math.max(current, skill.potential ?? current);
+      // Ceiling still fogged: say only what the scout saw. Falling back to
+      // the current level here made him claim "it tops out at 4".
+      if (skill.potential === null) {
+        lines.push(
+          say("pitchCurrentOnly", {
+            skill: tSkills(skill.key),
+            current: getSkillTierLabel(current, locale),
+            currentLevel: current,
+          }),
+        );
+        continue;
+      }
+      const potential = Math.max(current, skill.potential);
       lines.push(
-        t("scouting.pitchSkill", {
+        say("pitchSkill", {
           skill: tSkills(skill.key),
           current: getSkillTierLabel(current, locale),
           currentLevel: current,
@@ -229,7 +253,7 @@ function ScoutPitchDialog({
     for (const skill of ceilings) {
       const potential = skill.potential as number;
       lines.push(
-        t("scouting.pitchCeiling", {
+        say("pitchCeiling", {
           skill: tSkills(skill.key),
           potential: getSkillTierLabel(potential, locale),
           potentialLevel: potential,
@@ -238,13 +262,13 @@ function ScoutPitchDialog({
     }
     if (offer.specialty) {
       lines.push(
-        t("scouting.pitchSpecialty", {
+        say("pitchSpecialty", {
           specialty: getSpecialtyLabel(offer.specialty.code, locale),
           tier: offer.specialty.tier ?? "",
         }),
       );
     }
-    lines.push(t("scouting.pitchOutro"));
+    lines.push(say("pitchOutro", {}));
     return lines.join("\n");
   }, [offer, t, tSkills, locale]);
 

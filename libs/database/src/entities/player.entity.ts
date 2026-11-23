@@ -139,15 +139,11 @@ export class PlayerEntity extends AbstractEntity {
 
     /**
      * [RFC 0002 D7] True once this player was promoted out of an academy.
-     * Never cleared, so the debut news and the club's hall of fame can read
-     * it years later.
+     * Never cleared; senior appearances by an academy product feed his
+     * academy's rating.
      */
     @Column({ name: 'academy_product', type: 'boolean', default: false })
     academyProduct!: boolean;
-
-    /** Game day of the first senior appearance; null until he plays. */
-    @Column({ name: 'academy_debut_day', type: 'int', nullable: true })
-    academyDebutDay?: number | null;
 
     /**
      * [RFC 0002 M3] Sell-on clause: the club that sold this academy product

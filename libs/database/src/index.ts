@@ -35,8 +35,6 @@ export * from "./entities/youth-player.entity";
 export * from "./entities/youth-training-log.entity";
 export * from "./entities/youth-offer.entity";
 export * from "./entities/youth-fixture-request.entity";
-export * from "./entities/youth-promise.entity";
-export * from "./entities/academy-hall-of-fame.entity";
 export * from "./entities/scout-candidate.entity";
 export * from "./entities/staff.entity";
 export * from "./entities/coach-player-assignment.entity";

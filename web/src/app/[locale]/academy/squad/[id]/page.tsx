@@ -3,12 +3,11 @@
 import { AppIcon } from "@/components/icons/AppIcon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   api,
   type AcademyPlayerDetail,
-  type AcademyPromise,
 } from "@/lib/api";
 import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
@@ -25,7 +24,6 @@ export default function AcademyDossierPage() {
   const playerId = Number(params?.id);
 
   const [detail, setDetail] = useState<AcademyPlayerDetail | null>(null);
-  const [promises, setPromises] = useState<AcademyPromise[]>([]);
   const [observationPoints, setObservationPoints] = useState(1);
   const [observationMax, setObservationMax] = useState(1);
   const [academyName, setAcademyName] = useState<string | null>(null);
@@ -36,16 +34,14 @@ export default function AcademyDossierPage() {
 
   const load = useCallback(async () => {
     if (!Number.isFinite(playerId)) return;
-    const [player, ov, promiseList] = await Promise.all([
+    const [player, ov] = await Promise.all([
       api.academy.player(playerId),
       api.academy.overview(),
-      api.academy.promises(),
     ]);
     setDetail(player);
     setObservationPoints(ov.academy?.observationPoints ?? 1);
     setObservationMax(ov.academy?.observationMax ?? 1);
     setAcademyName(ov.academy?.name ?? null);
-    setPromises(promiseList.filter((row) => row.playerId === playerId));
   }, [playerId]);
 
   useEffect(() => {
@@ -70,10 +66,6 @@ export default function AcademyDossierPage() {
     return () => clearTimeout(id);
   }, [toast]);
 
-  const openPromise = useMemo(
-    () => promises.find((row) => row.status === "open") ?? null,
-    [promises],
-  );
 
   const runAction = async () => {
     if (!pending || !detail) return;
@@ -115,37 +107,7 @@ export default function AcademyDossierPage() {
     }
   };
 
-  const makePromise = async (type: "appearances" | "promotion") => {
-    if (!detail) return;
-    setBusy(true);
-    try {
-      const created = await api.academy.createPromise(detail.id, type, 10);
-      setPromises((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
-      setToast({ kind: "success", text: t("promise.created") });
-    } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.promise") });
-    } finally {
-      setBusy(false);
-    }
-  };
 
-  const cancelPromise = async () => {
-    if (!openPromise) return;
-    setBusy(true);
-    try {
-      await api.academy.cancelPromise(openPromise.id);
-      setPromises((prev) =>
-        prev.map((row) =>
-          row.id === openPromise.id ? { ...row, status: "cancelled" as const } : row,
-        ),
-      );
-      setToast({ kind: "success", text: t("promise.cancelledToast") });
-    } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.promise") });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -235,11 +197,8 @@ export default function AcademyDossierPage() {
                   ) : null}
                 </div>
 
-                <div className="mt-tight grid grid-cols-3 gap-x-gutter gap-y-tight">
+                <div className="mt-tight grid grid-cols-2 gap-x-gutter gap-y-tight">
                   <MetaCell label={t("age")}>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</MetaCell>
-                  <MetaCell label={t("awarenessLabel")}>
-                    {detail.awareness + "/" + (detail.isGoalkeeper ? 9 : 10)}
-                  </MetaCell>
                   <MetaCell label={t("player.potential")}>
                     <span className="text-primary">
                       {detail.potentialTier ? t(`potentialTiers.${detail.potentialTier}`) : t("player.unknown")}
@@ -396,57 +355,6 @@ export default function AcademyDossierPage() {
                 <span className="ml-1 text-outline">{t("player.observeCost", { cost: 2 })}</span>
               </button>
             </div>
-          </div>
-
-          <div className="glass-panel rounded-2xl p-panel">
-            <span className="font-headline text-title font-bold text-on-surface">{t("promise.title")}</span>
-            <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("promise.hint")}</p>
-            {openPromise ? (
-              <div className="mt-panel space-y-2">
-                <div className="flex items-baseline justify-between text-label">
-                  <span className="font-semibold text-on-surface">
-                    {openPromise.type === "promotion" ? t("promise.typePromotion") : t("promise.typeAppearances")}
-                  </span>
-                  {openPromise.type !== "promotion" ? (
-                    <span className="font-label text-kicker tabular-nums text-on-surface-variant">
-                      {t("promise.progress", { progress: openPromise.progress, target: openPromise.target })}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
-                  <div className="h-full rounded-full bg-primary" style={{ width: openPromise.percent + "%" }} />
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={cancelPromise}
-                  className="font-label text-kicker uppercase tracking-[0.08em] text-outline underline-offset-2 hover:text-error hover:underline"
-                >
-                  {t("promise.cancel")}
-                </button>
-              </div>
-            ) : (
-              <div className="mt-panel flex flex-col gap-tight">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => makePromise("appearances")}
-                  className="group flex items-center justify-between rounded-lg border border-outline-variant/40 px-3 py-2 text-left text-label text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
-                >
-                  {t("promise.makeApps", { target: 10 })}
-                  <span aria-hidden className="text-outline group-hover:text-primary">›</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => makePromise("promotion")}
-                  className="group flex items-center justify-between rounded-lg border border-outline-variant/40 px-3 py-2 text-left text-label text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
-                >
-                  {t("promise.makePromotion")}
-                  <span aria-hidden className="text-outline group-hover:text-primary">›</span>
-                </button>
-              </div>
-            )}
           </div>
 
           <Link

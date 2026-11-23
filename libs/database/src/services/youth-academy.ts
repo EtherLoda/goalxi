@@ -142,8 +142,9 @@ export function rollTrainingSkill(
  * manager simply bought both. The team_academy.facility_level column went
  * with it (migration 1789640000000).
  */
+/** Training speed by star (2026-11-23): ★1 100%, +4% per star, ★5 116%. */
 export const ACADEMY_RATING_MULTIPLIER: Readonly<Record<number, number>> = Object.freeze({
-  1: 0.90, 2: 0.96, 3: 1.00, 4: 1.06, 5: 1.12,
+  1: 1.00, 2: 1.04, 3: 1.08, 4: 1.12, 5: 1.16,
 });
 
 export type YouthPersonality = 'professional' | 'balanced' | 'casual' | 'volatile';

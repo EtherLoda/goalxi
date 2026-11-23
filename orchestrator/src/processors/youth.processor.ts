@@ -1,5 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, OnModuleInit } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
@@ -13,9 +13,6 @@ import {
   TeamEntity,
   YouthFixtureRequestEntity,
   YouthMatchKind,
-  YouthPromiseEntity,
-  YouthPromiseStatus,
-  YouthPromiseType,
   YouthPlayerEntity,
   YouthTrainingLogEntity,
   calculatePlayerPWI,
@@ -23,6 +20,7 @@ import {
   computeYouthTp,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   rollTrainingSkill,
   applyYouthTp,
   shouldPurgeYouth,
@@ -36,6 +34,9 @@ import {
   normalizeYouthFog,
   revealedSkillKeys,
   rollYouthInjury,
+  weeklyRatingDelta,
+  applyRatingDelta,
+  academyCapacity,
 } from '@goalxi/database';
 
 /** A synthetic academy for BOT clubs, who never train youth (D2). */
@@ -108,8 +109,8 @@ function sideStrength(squad: YouthPlayerEntity[], starters: number[]): number {
 
 @Injectable()
 @Processor('youth-settlement')
-export class YouthSettlementProcessor extends WorkerHost {
-  private readonly gameStart: Date;
+export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit {
+  private gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -119,6 +120,15 @@ export class YouthSettlementProcessor extends WorkerHost {
   ) {
     super();
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  /**
+   * Same game clock as the global header (`GameStateService`): the
+   * `system_config` row first, the env var only as fallback. Reading the env
+   * alone put the academy on "S1 · W1" while the header showed the real week.
+   */
+  async onModuleInit(): Promise<void> {
+    this.gameStart = await resolveInitDate(this.dataSource.manager, process.env.GAME_START_DATE);
   }
 
   async process(job: Job<{ season?: number; week?: number }>): Promise<any> {
@@ -245,6 +255,7 @@ export class YouthSettlementProcessor extends WorkerHost {
 
     let trained = 0;
     const winners = new Set<TeamAcademyEntity>();
+    const wonThisWeek = new Set<string>();
     for (const fixture of fixtures) {
       const simulated = simulateYouthMatch({
         homeStrength: fixture.home.strength,
@@ -280,6 +291,7 @@ export class YouthSettlementProcessor extends WorkerHost {
         if (winningAcademy) {
           winningAcademy.seasonYouthWins += 1;
           winners.add(winningAcademy);
+          wonThisWeek.add(winningAcademy.id);
         }
       }
 
@@ -296,11 +308,26 @@ export class YouthSettlementProcessor extends WorkerHost {
       }
     }
 
+    // Weekly rating (2026-11-23): every academy, whether or not it played.
+    // -3 decay, +5 per youth win (losses cost nothing),
+    // +1 per graduate senior appearance since the last tick, at most 5.
+    for (const academy of academies) {
+      const delta = weeklyRatingDelta({
+        wins: wonThisWeek.has(academy.id) ? 1 : 0,
+        seniorApps: academy.weekSeniorApps ?? 0,
+      });
+      const next = applyRatingDelta(academy.ratingPoints, delta);
+      academy.ratingPoints = next.ratingPoints;
+      academy.rating = next.rating;
+      academy.capacity = academyCapacity(next.rating);
+      academy.weekSeniorApps = 0;
+    }
+    await academyRepo.save(academies);
+
     const retirees = await this.purgeGraduates(manager, academies);
     const purged = retirees.length;
     await this.purgeCandidates(manager);
 
-    if (winners.size > 0) await academyRepo.save([...winners]);
 
     return {
       academies: academies.length,
@@ -549,27 +576,6 @@ export class YouthSettlementProcessor extends WorkerHost {
     }
     if (injured.length > 0) await manager.getRepository(YouthPlayerEntity).save(injured);
 
-    // M3 promises: a start counts toward "N starts this season".
-    if (side.starters.length > 0) {
-      const promiseRepo = manager.getRepository(YouthPromiseEntity);
-      const promises = await promiseRepo.find({
-        where: {
-          teamId: academy.teamId,
-          season,
-          status: YouthPromiseStatus.OPEN,
-          type: YouthPromiseType.APPEARANCES,
-          playerId: In(side.starters),
-        },
-      });
-      for (const promise of promises) {
-        promise.progress = Math.min(promise.target, promise.progress + 1);
-        if (promise.progress >= promise.target) {
-          promise.status = YouthPromiseStatus.FULFILLED;
-          promise.resolvedWeek = week;
-        }
-      }
-      if (promises.length > 0) await promiseRepo.save(promises);
-    }
 
     return trained;
   }
@@ -606,7 +612,7 @@ export class YouthSettlementProcessor extends WorkerHost {
       where: { id: In([...new Set(academies.map((academy) => academy.teamId))]) },
       select: ['id', 'name', 'userId'],
     });
-    const teamById = new Map(teams.map((team) => [team.id, team]));
+    const teamById = new Map<string, TeamEntity>(teams.map((team) => [team.id as string, team]));
     const academyById = new Map(academies.map((academy) => [academy.id, academy]));
 
     for (const academy of academies) {

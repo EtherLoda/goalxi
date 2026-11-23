@@ -1,23 +1,19 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import {
-  AcademyHallOfFameEntity,
   GAME_SETTINGS,
   MatchEntity,
   TeamAcademyEntity,
   TeamEntity,
   UserEntity,
   YouthPlayerEntity,
-  YouthPromiseEntity,
-  YouthPromiseStatus,
   YouthTrainingLogEntity,
   buildAcademyWeeklyReport,
   currentSeasonWeek,
-  promisePercent,
   resolveGameStart,
-  type PromiseView,
+  resolveInitDate,
   type Uuid,
 } from '@goalxi/database';
 import { MailSystemService } from '../mail/mail-system.service';
@@ -26,7 +22,7 @@ import { MailSystemService } from '../mail/mail-system.service';
  * RFC 0002 M3 - weekly academy report.
  *
  * A manager who never opens /academy should still learn that a candidate
- * signed, a promise broke, or the rating moved. The report is delivered as
+ * signed or the rating moved. The report is delivered as
  * an in-game mail (kind SYSTEM) every Saturday, after the Thursday youth
  * tick has written the week's training log rows.
  *
@@ -35,9 +31,9 @@ import { MailSystemService } from '../mail/mail-system.service';
  * create one thread for the whole world.
  */
 @Injectable()
-export class AcademyReportService {
+export class AcademyReportService implements OnModuleInit {
   private readonly logger = new Logger(AcademyReportService.name);
-  private readonly gameStart: Date;
+  private gameStart: Date;
 
   constructor(
     @InjectRepository(TeamAcademyEntity)
@@ -52,13 +48,18 @@ export class AcademyReportService {
     private readonly logRepo: Repository<YouthTrainingLogEntity>,
     @InjectRepository(MatchEntity)
     private readonly matchRepo: Repository<MatchEntity>,
-    @InjectRepository(YouthPromiseEntity)
-    private readonly promiseRepo: Repository<YouthPromiseEntity>,
-    @InjectRepository(AcademyHallOfFameEntity)
-    private readonly hallRepo: Repository<AcademyHallOfFameEntity>,
     private readonly mail: MailSystemService,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  /**
+   * Same game clock as the global header (`GameStateService`): the
+   * `system_config` row first, the env var only as fallback. Reading the env
+   * alone put the academy on "S1 · W1" while the header showed the real week.
+   */
+  async onModuleInit(): Promise<void> {
+    this.gameStart = await resolveInitDate(this.academyRepo.manager, process.env.GAME_START_DATE);
   }
 
   @Cron('0 9 * * 6', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
@@ -82,7 +83,7 @@ export class AcademyReportService {
       const userId = team.userId as Uuid | null;
       if (!academy || !userId || !userById.has(userId)) continue;
 
-      const [logs, matches, promises, promotions] = await Promise.all([
+      const [logs, matches] = await Promise.all([
         this.logRepo.find({ where: { teamId: team.id, season, week } }),
         this.matchRepo.find({
           where: [
@@ -90,10 +91,6 @@ export class AcademyReportService {
             { awayTeamId: team.id, isYouth: true, season, week },
           ],
         }),
-        this.promiseRepo.find({
-          where: { teamId: team.id, status: YouthPromiseStatus.OPEN },
-        }),
-        this.hallRepo.count({ where: { teamId: team.id, promotedSeason: season } }),
       ]);
 
       const training = await this.trainingRows(logs);
@@ -103,7 +100,7 @@ export class AcademyReportService {
       );
       const match = await this.matchRow(matches[0], team.id);
 
-      if (training.length === 0 && !match && promises.length === 0) continue;
+      if (training.length === 0 && !match) continue;
 
       const report = buildAcademyWeeklyReport({
         teamName: team.name,
@@ -113,13 +110,6 @@ export class AcademyReportService {
         match,
         training,
         reveals,
-        promotions,
-        promises: promises.map<PromiseView>((p) => ({
-          type: p.type,
-          target: p.target,
-          progress: p.progress,
-          status: p.status,
-        })),
         intakeBoom: academy.seasonIntakeBonus > 0,
         rating: academy.rating,
       });

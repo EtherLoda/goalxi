@@ -163,16 +163,18 @@ export default function TransfersPage() {
       setError(null);
       try {
         const auctionsData = await api.transfers.getAuctions({ signal });
+        if (signal?.aborted) return [];
         setTransfers(auctionsData);
         return auctionsData;
       } catch (err) {
-        // AbortError fires when the effect cleans up; not a real
-        // failure, don't toast it.
-        if (err instanceof DOMException && err.name === "AbortError") return [];
+        // A cancelled request (effect cleanup / StrictMode remount / leaving
+        // the page) is not a failure: don't show it, and don't touch state
+        // that the newer request now owns.
+        if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return [];
         setError(err instanceof Error ? err.message : t("transfers.error.failedToLoad"));
         return [];
       } finally {
-        setIsLoading(false);
+        if (!signal?.aborted) setIsLoading(false);
       }
     },
     [t],

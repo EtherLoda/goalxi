@@ -115,14 +115,21 @@ export class TeamAcademyEntity extends AbstractEntity {
     recruitWeek!: number;
 
     /**
-     * Rating progress in hundredths of a star (100..500). `rating` is the
-     * rounded display tier; fractional season progress is carried here so a
-     * single promotion (0.2 stars) is not lost to rounding.
+     * Rating points (2026-11-23 rework), 0..600. Stars by threshold:
+     * ★1 0, ★2 50, ★3 150, ★4 300, ★5 500. Moved every weekly tick (decay,
+     * wins, graduate senior apps) and on each promotion; never negative.
      */
-    @Column({ name: 'rating_points', type: 'int', default: 300 })
+    @Column({ name: 'rating_points', type: 'int', default: 0 })
     ratingPoints!: number;
 
-    /** Season counters read by the rating formula, reset at season start. */
+    /**
+     * Graduate senior appearances since the last weekly tick. The tick
+     * credits min(5, this) points and resets it to 0.
+     */
+    @Column({ name: 'week_senior_apps', type: 'int', default: 0 })
+    weekSeniorApps!: number;
+
+    /** Season counters for display (overview "this season"), reset at season start. */
     @Column({ name: 'season_promotions', type: 'int', default: 0 })
     seasonPromotions!: number;
 
@@ -131,9 +138,6 @@ export class TeamAcademyEntity extends AbstractEntity {
 
     @Column({ name: 'season_youth_wins', type: 'int', default: 0 })
     seasonYouthWins!: number;
-
-    @Column({ name: 'season_breaches', type: 'int', default: 0 })
-    seasonBreaches!: number;
 
     /** Season whose rollover already consumed the counters above. */
     @Column({ name: 'last_rolled_season', type: 'int', default: 0 })

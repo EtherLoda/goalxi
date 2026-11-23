@@ -8,7 +8,6 @@ import {
   YouthFixtureRequestEntity,
   YouthMatchKind,
   YouthPlayerEntity,
-  YouthPromiseEntity,
   YouthTrainingLogEntity,
 } from '@goalxi/database';
 import { YouthSettlementProcessor } from './youth.processor';
@@ -129,7 +128,6 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
         : [],
     ),
   );
-  repos.set(YouthPromiseEntity, new FakeRepo([]));
   repos.set('staff', new FakeRepo([{ id: 'coach-1', level: 3 }]));
 
   const manager = {

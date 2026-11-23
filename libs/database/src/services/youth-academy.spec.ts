@@ -114,14 +114,16 @@ describe('computeYouthQuality', () => {
     expect(quality.academy).toBe(ACADEMY_RATING_MULTIPLIER[3]);
     expect(quality.personality).toBe(PERSONALITY_MULTIPLIER.balanced);
     expect(quality.coach).toBeCloseTo(1.12, 6);
-    expect(quality.quality).toBeCloseTo(1.12, 4);
+    // ★3 = 1.08 (2026-11-23 table) x balanced 1.00 x coach Lv3 1.12.
+    expect(quality.quality).toBeCloseTo(1.08 * 1.12, 4);
   });
 
   it('clamps a missing coach to 1.00 and an unknown personality to balanced', () => {
     const quality = computeYouthQuality({ academyRating: 1 });
     expect(quality.coach).toBe(1);
     expect(quality.personality).toBe(1);
-    expect(quality.quality).toBeCloseTo(0.9, 4);
+    // ★1 is now the 100% baseline.
+    expect(quality.quality).toBeCloseTo(1.0, 4);
   });
 });
 
@@ -134,9 +136,11 @@ describe('computeYouthTp', () => {
     });
     const result = computeYouthTp({ age: 16, quality, exposure: 1 });
     expect(result.ageFactor).toBe(YOUTH_AGE_FACTOR[16]);
-    expect(result.raw).toBeCloseTo(29.57, 2);
-    expect(result.tp).toBeCloseTo(29.57, 2);
-    expect(result.capped).toBe(false);
+    // 30 x 0.88 x (★3 1.08 x coach 1.12) — the ★3 multiplier moved from
+    // 1.00 to 1.08 in the 2026-11-23 rating rework.
+    const raw = 30 * YOUTH_AGE_FACTOR[16] * 1.08 * 1.12;
+    expect(result.raw).toBeCloseTo(raw, 2);
+    expect(result.tp).toBeCloseTo(Math.min(raw, computeYouthTpCeiling(16)), 2);
   });
 
   it('never exceeds 95% of a same-age senior with full coaching, however rich the academy', () => {

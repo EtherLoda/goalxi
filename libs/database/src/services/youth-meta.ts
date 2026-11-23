@@ -2,27 +2,86 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
 
 /**
- * RFC 0002 M3 — academy meta maths. Pure functions only: rating progress,
- * intake bumper years, promises and the weekly report text. No I/O, so the
+ * RFC 0002 M3 — academy meta maths. Pure functions only: the weekly rating,
+ * intake bumper years and the weekly report text. No I/O, so the
  * order stays testable without a database.
  */
 
+/* ------------------------------------------------------------------ */
+/* Academy rating (2026-11-23 rework: weekly, threshold based)          */
+/* ------------------------------------------------------------------ */
+
 export const YOUTH_RATING_MIN = 1;
 export const YOUTH_RATING_MAX = 5;
-export const YOUTH_RATING_POINTS_PER_STAR = 100;
-export const YOUTH_RATING_SEASON_CAP = 1;
 
-/** 0.2 stars per promotion, 0.01 per start, 0.05 per win, -0.1 per breach. */
-export const RATING_POINTS_PER_PROMOTION = 20;
-export const RATING_POINTS_PER_START = 1;
+/** Points needed for each star: ★1 0, ★2 50, ★3 150, ★4 300, ★5 500. */
+export const YOUTH_RATING_THRESHOLDS: Readonly<Record<number, number>> = Object.freeze({
+  1: 0,
+  2: 50,
+  3: 150,
+  4: 300,
+  5: 500,
+});
+
+/**
+ * Hard ceiling on stored points. Above the ★5 line so a five-star academy
+ * has a cushion against the weekly decay instead of dropping a star the
+ * first quiet week.
+ */
+export const YOUTH_RATING_POINTS_MAX = 600;
+
+/** Every academy loses this many points each weekly tick. */
+export const RATING_DECAY_PER_WEEK = 3;
+/** A youth-match win. Losses cost nothing (decision 2026-11-23). */
 export const RATING_POINTS_PER_WIN = 5;
-export const RATING_POINTS_PER_BREACH = -10;
+/** One senior appearance by an academy graduate... */
+export const RATING_POINTS_PER_SENIOR_APP = 1;
+/** ...capped per week so a graduate-heavy first team cannot lock ★5. */
+export const RATING_SENIOR_APPS_WEEKLY_CAP = 5;
 
-export interface AcademySeasonCounters {
-  promotions: number;
-  starterApps: number;
+/** Promotion bonus by the graduate's potential band (revealed on promotion). */
+export const RATING_POINTS_PER_PROMOTION_TIER: Readonly<Record<string, number>> = Object.freeze({
+  LOW: 5,
+  REGULAR: 15,
+  HIGH_PRO: 30,
+  ELITE: 50,
+  LEGEND: 80,
+});
+/** Extra 0-10 points for the ability he already has when promoted. */
+export const RATING_PROMOTION_ABILITY_MAX = 10;
+
+export function clampRatingPoints(points: number): number {
+  return Math.round(clamp(points, 0, YOUTH_RATING_POINTS_MAX));
+}
+
+/** Highest star whose threshold the points have reached. */
+export function ratingFromPoints(points: number): number {
+  const value = clampRatingPoints(points);
+  for (let star = YOUTH_RATING_MAX; star > YOUTH_RATING_MIN; star -= 1) {
+    if (value >= YOUTH_RATING_THRESHOLDS[star]) return star;
+  }
+  return YOUTH_RATING_MIN;
+}
+
+/** Progress bar inputs for the UI: this star's floor and the next star's line. */
+export function ratingProgress(points: number): { floor: number; next: number | null } {
+  const star = ratingFromPoints(points);
+  return {
+    floor: YOUTH_RATING_THRESHOLDS[star],
+    next: star >= YOUTH_RATING_MAX ? null : YOUTH_RATING_THRESHOLDS[star + 1],
+  };
+}
+
+/** Roster capacity per star (unchanged rule: ★4 18, ★5 20, else 16). */
+export function academyCapacity(rating: number): number {
+  return rating >= 5 ? 20 : rating >= 4 ? 18 : 16;
+}
+
+export interface WeeklyRatingInput {
+  /** Youth-match wins this tick (0 or 1: one match a week). */
   wins: number;
-  breaches: number;
+  /** Senior appearances by graduates since the last tick (capped here). */
+  seniorApps: number;
 }
 
 export interface AcademyRatingResult {
@@ -31,35 +90,35 @@ export interface AcademyRatingResult {
   deltaPoints: number;
 }
 
-export function ratingPointsFromRating(rating: number): number {
-  return clamp(Math.round(rating), YOUTH_RATING_MIN, YOUTH_RATING_MAX) * YOUTH_RATING_POINTS_PER_STAR;
+/** Weekly tick: -3 decay, +5 per win, +1 per graduate senior appearance (max 5). */
+export function weeklyRatingDelta(input: WeeklyRatingInput): number {
+  const apps = Math.min(
+    RATING_SENIOR_APPS_WEEKLY_CAP,
+    Math.max(0, Math.floor(input.seniorApps)),
+  );
+  return (
+    -RATING_DECAY_PER_WEEK +
+    Math.max(0, input.wins) * RATING_POINTS_PER_WIN +
+    apps * RATING_POINTS_PER_SENIOR_APP
+  );
 }
 
-export function ratingFromPoints(points: number): number {
-  return clamp(Math.round(points / YOUTH_RATING_POINTS_PER_STAR), YOUTH_RATING_MIN, YOUTH_RATING_MAX);
+export function applyRatingDelta(ratingPoints: number, delta: number): AcademyRatingResult {
+  const next = clampRatingPoints(ratingPoints + delta);
+  return { ratingPoints: next, rating: ratingFromPoints(next), deltaPoints: next - ratingPoints };
 }
 
 /**
- * Season-end rating update. The raw formula can move more than a star in a
- * dream season; the design caps the visible move at one star per season, so
- * the points delta is clamped to +/-100 before it is added.
+ * Promotion bonus, paid once at promotion: the potential band (5-80) plus up
+ * to 10 for current ability. `currentAbility` is on the same 0-100 scale as
+ * `potentialAbility`.
  */
-export function evaluateAcademyRating(
-  ratingPoints: number,
-  counters: AcademySeasonCounters,
-): AcademyRatingResult {
-  const raw =
-    counters.promotions * RATING_POINTS_PER_PROMOTION +
-    counters.starterApps * RATING_POINTS_PER_START +
-    counters.wins * RATING_POINTS_PER_WIN +
-    counters.breaches * RATING_POINTS_PER_BREACH;
-  const deltaPoints = clamp(raw, -YOUTH_RATING_SEASON_CAP * 100, YOUTH_RATING_SEASON_CAP * 100);
-  const next = clamp(
-    ratingPoints + deltaPoints,
-    YOUTH_RATING_MIN * YOUTH_RATING_POINTS_PER_STAR,
-    YOUTH_RATING_MAX * YOUTH_RATING_POINTS_PER_STAR,
+export function promotionRatingPoints(potentialTier: string, currentAbility: number): number {
+  const tier = RATING_POINTS_PER_PROMOTION_TIER[potentialTier] ?? RATING_POINTS_PER_PROMOTION_TIER.LOW;
+  const ability = Math.round(
+    clamp(currentAbility, 0, 100) / 100 * RATING_PROMOTION_ABILITY_MAX,
   );
-  return { ratingPoints: next, rating: ratingFromPoints(next), deltaPoints };
+  return tier + ability;
 }
 
 export const YOUTH_INTAKE_BOOM_CHANCE = 0.05;
@@ -85,22 +144,6 @@ export function sellOnCut(amount: number, pct = YOUTH_SELL_ON_PCT): number {
   return Math.max(0, Math.round((amount * pct) / 100));
 }
 
-export const PROMISE_DEFAULT_APPS = 10;
-export const PROMISE_MIN_APPS = 5;
-
-export interface PromiseView {
-  type: 'appearances' | 'promotion';
-  target: number;
-  progress: number;
-  status: 'open' | 'fulfilled' | 'broken' | 'cancelled';
-}
-
-export function promisePercent(promise: PromiseView): number {
-  if (promise.type === 'promotion') return promise.status === 'fulfilled' ? 100 : 0;
-  if (promise.target <= 0) return 0;
-  return Math.min(100, Math.round((promise.progress / promise.target) * 100));
-}
-
 export interface WeeklyReportMatch {
   opponent: string;
   homeGoals: number;
@@ -121,8 +164,6 @@ export interface AcademyWeeklyReportInput {
   match: WeeklyReportMatch | null;
   training: WeeklyReportTraining[];
   reveals: number;
-  promotions: number;
-  promises: PromiseView[];
   intakeBoom: boolean;
   rating: number;
 }
@@ -157,19 +198,6 @@ export function buildAcademyWeeklyReport(input: AcademyWeeklyReportInput): {
       );
     }
     lines.push('新揭示：' + input.reveals + ' 项');
-    lines.push('本周晋升：' + input.promotions + ' 人');
-    if (input.promises.length > 0) {
-      lines.push(
-        '承诺：' +
-          input.promises
-            .map((p) =>
-              p.type === 'appearances'
-                ? '出场 ' + p.progress + '/' + p.target
-                : '晋升 ' + (p.status === 'fulfilled' ? '已兑现' : '进行中'),
-            )
-            .join('、'),
-      );
-    }
     lines.push(input.intakeBoom ? '本周招生：招生大年，值得认真看。' : '本周招生：例行招生。');
     return { subject: '青训周报 · S' + input.season + ' W' + input.week, body: lines.join('\n') };
   }
@@ -191,19 +219,6 @@ export function buildAcademyWeeklyReport(input: AcademyWeeklyReportInput): {
     );
   }
   lines.push('New reveals: ' + input.reveals);
-  lines.push('Promotions: ' + input.promotions);
-  if (input.promises.length > 0) {
-    lines.push(
-      'Promises: ' +
-        input.promises
-          .map((p) =>
-            p.type === 'appearances'
-              ? 'appearances ' + p.progress + '/' + p.target
-              : 'promotion ' + (p.status === 'fulfilled' ? 'fulfilled' : 'in progress'),
-          )
-          .join(', '),
-    );
-  }
   lines.push(input.intakeBoom ? 'Intake: bumper year — worth a close look.' : 'Intake: a normal year.');
   return { subject: 'Academy report · S' + input.season + ' W' + input.week, body: lines.join('\n') };
 }

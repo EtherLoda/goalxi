@@ -605,3 +605,45 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 - 特技迷雾：`playerDto` 只在 `specialtyRevealed` 时返回 `specialty`（候选 `offerDto` 原本就是这样）。建院与签约都会揭示，所以现有名单不受影响。
 - 测试：`youth-academy.spec.ts` 新增 `rollYouthInjury` 3 条。
 
+### 16.5 移除承诺、名人堂、首秀日（2026-11-23）
+
+用户决定：三项都取消，**晋升只留一条收件箱消息**。
+
+| 移除 | 落点 |
+|---|---|
+| 承诺 | `youth_promise` 表与实体、`GET/POST/DELETE /academy/promises*`、周结算的出场进度、赛季结算的违约判定、`team_academy.season_breaches`、评级公式里的违约项（`RATING_POINTS_PER_BREACH`）、`promisePercent` 与周报的承诺行、球员档案的承诺卡 |
+| 名人堂 | `academy_hall_of_fame` 表与实体、`GET /academy/hall-of-fame`、晋升时写入、转会时回写、阵容页右栏前三名、周报“本周晋升”（原来靠数名人堂行） |
+| 首秀日 | `player.academy_debut_day`、`markAcademyDebuts`（首秀写日期 + 球迷情绪 +3） |
+
+迁移：`1789690000000-DropAcademyPromisesHallDebut`（down 只重建空表/空列）。
+
+**保留**：`player.academy_product`（青训出品的一线队出场继续计入学院评级的首发计数）、`season_promotions`（晋升计数仍进评级）、15% 二次转会分成。
+
+**新增**：晋升时给经理发 `YOUTH_PROMOTED` 通知（“{青训队}的 {球员} 获得提拔，正式加入一线队。”），带 `playerId`，点击进入一线队球员页。发送失败不影响晋升。
+
+**评级公式变化**：违约项去掉后只剩晋升 +20、青训出品一线队出场 +1、青训胜场 +5，每赛季最多 ±1 星；没有了负向来源，评级只会持平或上升。
+
+### 16.6 学院评级重做（2026-11-23）
+
+**刻度**：0..600 分（不能为负），星级按门槛：★1 0 · ★2 50 · ★3 150 · ★4 300 · ★5 500。600 是上限，给 ★5 留 100 分衰减缓冲。新学院一律 ★1 / 0 分（不再按一线队 ELO 起步）。
+
+**训练系数**：★1 1.00 · ★2 1.04 · ★3 1.08 · ★4 1.12 · ★5 1.16。
+
+**每周结算**（`youth-settlement` 周四 tick，所有学院，不论本周是否比赛）：
+
+| 项 | 分 |
+|---|---|
+| 衰减 | −3 |
+| 青训赢球 | +5（输球、平局 0） |
+| 青训出品球员一线队出场 | +1/次，每周最多 +5（`team_academy.week_senior_apps` 由一线队比赛结算累加，周结算读取后清零） |
+
+**提拔**（一次性，提拔当时）：潜力档 LOW 5 · REGULAR 15 · HIGH_PRO 30 · ELITE 50 · LEGEND 80，加当前能力 0-10（PA 同刻度 /100 × 10）。
+
+**取消**：赛季末结算与“每赛季最多 ±1 星”。赛季滚动只清显示用计数（提拔 / 首发 / 胜场）和摇招生大年。
+
+**容量**：随星级即时更新（★4 18、★5 20，其余 16）。降星后若名单超员，不踢人，只是签不进新人。
+
+**迁移** `1789700000000-ReworkAcademyRating`：加 `week_senior_apps`，`rating_points` 默认改 0，**所有现有学院重置为 ★1 / 0 分 / 容量 16**。
+
+纯函数在 `youth-meta.ts`：`ratingFromPoints` / `ratingProgress` / `weeklyRatingDelta` / `applyRatingDelta` / `promotionRatingPoints` / `academyCapacity`。
+

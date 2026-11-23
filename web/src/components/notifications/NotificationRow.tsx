@@ -129,6 +129,12 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-tertiary/20",
     text: "text-tertiary",
   },
+  YOUTH_PROMOTED: {
+    icon: "north",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
   YOUTH_RETIRED: {
     icon: "school",
     bg: "bg-surface-container-high",
@@ -159,6 +165,7 @@ const TYPE_TO_KEY: Record<string, string> = {
   AUCTION_LOST: "auctionLost",
   STADIUM_CONSTRUCTION_COMPLETED: "stadiumConstructionCompleted",
   YOUTH_RETIRED: "youthRetired",
+  YOUTH_PROMOTED: "youthPromoted",
 };
 
 function formatAmount(amount: number): string {

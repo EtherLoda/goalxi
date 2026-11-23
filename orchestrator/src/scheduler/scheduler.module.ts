@@ -30,7 +30,6 @@ import {
   CupRoundEntity,
   CupBracketSlotEntity,
   TeamAcademyEntity,
-  YouthPromiseEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { LeagueAwardService } from './league-award.service';
@@ -147,7 +146,6 @@ import { NotificationModule } from '../notification/notification.module';
       CupRoundEntity,
       CupBracketSlotEntity,
       TeamAcademyEntity,
-      YouthPromiseEntity,
     ]),
     NotificationModule,
   ],

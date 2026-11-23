@@ -1,24 +1,16 @@
 import {
-  AcademySeasonCounters,
-  RATING_POINTS_PER_BREACH,
+  applyRatingDelta,
   buildAcademyWeeklyReport,
-  evaluateAcademyRating,
   intakeBoomSize,
-  promisePercent,
+  promotionRatingPoints,
   ratingFromPoints,
-  ratingPointsFromRating,
+  ratingProgress,
   rollIntakeBoom,
   sellOnCut,
   sellOnExpirySeason,
+  weeklyRatingDelta,
 } from './youth-meta';
 
-const counters = (over: Partial<AcademySeasonCounters> = {}): AcademySeasonCounters => ({
-  promotions: 0,
-  starterApps: 0,
-  wins: 0,
-  breaches: 0,
-  ...over,
-});
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -31,47 +23,43 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-describe('academy rating', () => {
-  it('maps a star rating to points and back', () => {
-    expect(ratingPointsFromRating(3)).toBe(300);
-    expect(ratingPointsFromRating(0)).toBe(100);
-    expect(ratingPointsFromRating(9)).toBe(500);
-    expect(ratingFromPoints(240)).toBe(2);
-    expect(ratingFromPoints(250)).toBe(3);
+describe('academy rating (2026-11-23 rework)', () => {
+  it('maps points to stars by threshold', () => {
+    expect(ratingFromPoints(0)).toBe(1);
+    expect(ratingFromPoints(49)).toBe(1);
+    expect(ratingFromPoints(50)).toBe(2);
+    expect(ratingFromPoints(149)).toBe(2);
+    expect(ratingFromPoints(150)).toBe(3);
+    expect(ratingFromPoints(300)).toBe(4);
     expect(ratingFromPoints(500)).toBe(5);
+    expect(ratingFromPoints(9999)).toBe(5);
   });
 
-  it('adds promotions, starts and wins', () => {
-    // 3*20 + 10*1 + 4*5
-    const result = evaluateAcademyRating(300, counters({ promotions: 3, starterApps: 10, wins: 4 }));
-    expect(result.deltaPoints).toBe(90);
-    expect(result.ratingPoints).toBe(390);
-    expect(result.rating).toBe(4);
+  it('reports the progress window', () => {
+    expect(ratingProgress(70)).toEqual({ floor: 50, next: 150 });
+    expect(ratingProgress(550)).toEqual({ floor: 500, next: null });
   });
 
-  it('caps the visible move at one star per season', () => {
-    const up = evaluateAcademyRating(300, counters({ promotions: 20 }));
-    expect(up.deltaPoints).toBe(100);
-    expect(up.ratingPoints).toBe(400);
-    const down = evaluateAcademyRating(300, counters({ breaches: 10 }));
-    expect(down.deltaPoints).toBe(-100);
-    expect(down.ratingPoints).toBe(200);
+  it('decays 3 a week, adds 5 per win, no loss penalty', () => {
+    expect(weeklyRatingDelta({ wins: 0, seniorApps: 0 })).toBe(-3);
+    expect(weeklyRatingDelta({ wins: 1, seniorApps: 0 })).toBe(2);
   });
 
-  it('never leaves the 100..500 band', () => {
-    expect(evaluateAcademyRating(120, counters({ breaches: 10 })).ratingPoints).toBe(100);
-    expect(evaluateAcademyRating(480, counters({ promotions: 20 })).ratingPoints).toBe(500);
+  it('caps graduate senior appearances at 5 a week', () => {
+    expect(weeklyRatingDelta({ wins: 0, seniorApps: 3 })).toBe(0);
+    expect(weeklyRatingDelta({ wins: 0, seniorApps: 12 })).toBe(2);
   });
 
-  it('penalises a broken promise only through the breach counter', () => {
-    expect(RATING_POINTS_PER_BREACH).toBe(-10);
-    expect(evaluateAcademyRating(300, counters({ breaches: 2 })).deltaPoints).toBe(-20);
+  it('never goes below 0 or above the ceiling', () => {
+    expect(applyRatingDelta(2, -3)).toEqual({ ratingPoints: 0, rating: 1, deltaPoints: -2 });
+    expect(applyRatingDelta(598, 50).ratingPoints).toBe(600);
   });
 
-  it('is monotonic in the counters', () => {
-    const low = evaluateAcademyRating(300, counters({ wins: 1 })).ratingPoints;
-    const high = evaluateAcademyRating(300, counters({ wins: 6 })).ratingPoints;
-    expect(high).toBeGreaterThan(low);
+  it('pays more for a higher potential band and more ability', () => {
+    expect(promotionRatingPoints('LOW', 0)).toBe(5);
+    expect(promotionRatingPoints('REGULAR', 50)).toBe(20);
+    expect(promotionRatingPoints('ELITE', 100)).toBe(60);
+    expect(promotionRatingPoints('LEGEND', 0)).toBeGreaterThan(promotionRatingPoints('ELITE', 100));
   });
 });
 
@@ -110,26 +98,12 @@ describe('sell-on clause', () => {
   });
 });
 
-describe('promise progress', () => {
-  it('reads appearances as a percentage', () => {
-    expect(promisePercent({ type: 'appearances', target: 10, progress: 5, status: 'open' })).toBe(50);
-    expect(promisePercent({ type: 'appearances', target: 4, progress: 9, status: 'open' })).toBe(100);
-    expect(promisePercent({ type: 'appearances', target: 0, progress: 9, status: 'open' })).toBe(0);
-  });
-
-  it('treats a promotion promise as binary', () => {
-    expect(promisePercent({ type: 'promotion', target: 1, progress: 0, status: 'open' })).toBe(0);
-    expect(promisePercent({ type: 'promotion', target: 1, progress: 1, status: 'fulfilled' })).toBe(100);
-  });
-});
-
 describe('weekly report', () => {
   const base = {
     teamName: 'Riverside FC',
     season: 2,
     week: 4,
     reveals: 2,
-    promotions: 1,
     rating: 3,
     intakeBoom: false,
   };
@@ -140,7 +114,6 @@ describe('weekly report', () => {
       language: 'zh-CN',
       match: { opponent: 'Hill United', homeGoals: 2, awayGoals: 1 },
       training: [{ name: 'Wei Chen', skill: 'passing', tp: 12.5 }],
-      promises: [{ type: 'appearances', target: 10, progress: 4, status: 'open' }],
     });
     expect(subject).toContain('青训周报');
     expect(subject).toContain('S2 W4');
@@ -148,7 +121,6 @@ describe('weekly report', () => {
     expect(body).toContain('Hill United 2-1');
     expect(body).toContain('Wei Chen（passing +12.5 TP）');
     expect(body).toContain('新揭示：2 项');
-    expect(body).toContain('出场 4/10');
     expect(body).toContain('例行招生');
   });
 
@@ -158,7 +130,6 @@ describe('weekly report', () => {
       language: 'en',
       match: null,
       training: [],
-      promises: [],
       intakeBoom: true,
     });
     expect(subject).toContain('Academy report');

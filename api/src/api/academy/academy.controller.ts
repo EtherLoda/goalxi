@@ -99,39 +99,6 @@ export class AcademyController {
     return this.academyService.discardCandidate(userId, id);
   }
 
-  /** Promises made to academy players (open + history). */
-  @Get('promises')
-  promises(@CurrentUser('id') userId: Uuid) {
-    return this.academyService.promises(userId);
-  }
-
-  /** Make a promise: N starts this season, or promotion by season end. */
-  @Post('players/:id/promise')
-  createPromise(
-    @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseIntPipe) id: number,
-    @Body() body: { type?: string; target?: number },
-  ) {
-    if (body?.type !== 'appearances' && body?.type !== 'promotion') {
-      throw new BadRequestException("type must be 'appearances' or 'promotion'");
-    }
-    return this.academyService.createPromise(userId, id, body.type, body.target);
-  }
-
-  @Delete('promises/:id')
-  cancelPromise(
-    @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.academyService.cancelPromise(userId, id);
-  }
-
-  /** Graduates inducted into the club's hall of fame. */
-  @Get('hall-of-fame')
-  hallOfFame(@CurrentUser('id') userId: Uuid) {
-    return this.academyService.hallOfFame(userId);
-  }
-
   /** Roster with fogged skills + readiness band + slot marker. */
   @Get('players')
   players(@CurrentUser('id') userId: Uuid) {

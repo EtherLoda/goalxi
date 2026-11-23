@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnApplicationShutdown,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 
@@ -84,7 +89,7 @@ return { count, math.ceil(windowTtl / 1000), 0, 0 }
  */
 @Injectable()
 export class RedisThrottlerStorage
-  implements ThrottlerStorage, OnApplicationShutdown
+  implements ThrottlerStorage, OnModuleInit, OnApplicationShutdown
 {
   private readonly logger = new Logger(RedisThrottlerStorage.name);
   private readonly memoryFallback = new ThrottlerStorageService();
@@ -112,6 +117,23 @@ export class RedisThrottlerStorage
       // client error at debug level to avoid doubling every line.
       this.logger.debug?.(`Redis throttler client error: ${err.message}`);
     });
+  }
+
+  /**
+   * Warm the connection at boot for request-serving processes, so the first
+   * throttled requests don't race a still-connecting client and spuriously
+   * fall back ("redis not ready (status=connecting)"). Never blocks startup
+   * for more than 2s and never fails it: the fallback still covers outages.
+   * Background workers keep the lazy behaviour.
+   */
+  async onModuleInit(): Promise<void> {
+    if (process.env.MODULES_SET === 'background') return;
+    if (this.client.status !== 'wait') return;
+    const connect = this.client.connect().catch(() => undefined);
+    await Promise.race([
+      connect,
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
   }
 
   async increment(

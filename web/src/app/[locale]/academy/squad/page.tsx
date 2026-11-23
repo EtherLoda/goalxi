@@ -7,7 +7,6 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   api,
-  type AcademyHallOfFameEntry,
   type AcademyOverview,
   type AcademyPlayer,
 } from "@/lib/api";
@@ -68,7 +67,6 @@ function SquadPageInner() {
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState<SortKey>("awareness");
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const [hall, setHall] = useState<AcademyHallOfFameEntry[]>([]);
 
   const load = useCallback(async () => {
     const ov = await api.academy.overview();
@@ -79,10 +77,6 @@ function SquadPageInner() {
     }
     const roster = await api.academy.players();
     setPlayers(roster);
-    void api.academy
-      .hallOfFame()
-      .then((entries) => setHall(entries))
-      .catch(() => setHall([]));
     setSlots(ov.academy.slots.slice(0, 3));
     setSelectedId((prev) =>
       prev !== null && roster.some((p) => p.id === prev) ? prev : null,
@@ -229,34 +223,6 @@ function SquadPageInner() {
                 <p className="mt-3 font-headline text-sm text-on-surface-variant">{t("pickHint")}</p>
                 <p className="mt-1 font-headline text-xs text-outline">{t("fogHint")}</p>
               </div>
-              {hall.length ? (
-                <div className="border-t border-outline-variant/15 pt-panel">
-                  <div className="flex items-center gap-2">
-                    <AppIcon name="emoji_events" className="text-[14px] text-primary/80" />
-                    <KickerLabel>{t("hall.title")}</KickerLabel>
-                  </div>
-                  <ul className="mt-tight space-y-tight">
-                    {hall.slice(0, 3).map((entry) => (
-                      <li
-                        key={entry.id}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-surface-container/60 px-tight py-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-headline text-body font-bold text-on-surface">
-                            {entry.name}
-                          </div>
-                          <div className="font-label text-kicker uppercase tracking-[0.12em] text-outline">
-                            {entry.position ?? "—"} · {t("hall.season", { season: entry.promotedSeason })}
-                          </div>
-                        </div>
-                        <div className="shrink-0 font-label text-kicker tabular-nums text-on-surface-variant">
-                          {t("hall.appsGoals", { apps: entry.appearances, goals: entry.goals })}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
             </>
           ) : (
             <div className="flex flex-col gap-section">
@@ -273,12 +239,9 @@ function SquadPageInner() {
                       {"#" + String(selected.id).padStart(8, "0")}
                     </span>
                   </div>
-                  <div className="mt-panel grid grid-cols-3 gap-x-gutter">
+                  <div className="mt-panel grid grid-cols-2 gap-x-gutter">
                     <MetaCell label={t("age")}>
                       {tCommon("ageFormat", { y: selected.age, d: selected.ageDays })}
-                    </MetaCell>
-                    <MetaCell label={t("awarenessLabel")}>
-                      {selected.awareness + "/" + (selected.isGoalkeeper ? 9 : 10)}
                     </MetaCell>
                     <MetaCell label={t("player.potential")}>
                       {selected.potentialTier

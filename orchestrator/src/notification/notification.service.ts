@@ -27,6 +27,8 @@ export enum NotificationType {
 
   // Youth academy: an unpromoted youth turned 19 and left (D19 revised).
   YOUTH_RETIRED = 'YOUTH_RETIRED',
+  // Youth academy: a youth was promoted to the first team (api side).
+  YOUTH_PROMOTED = 'YOUTH_PROMOTED',
 }
 
 export interface NotificationData {

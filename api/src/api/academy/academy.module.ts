@@ -1,5 +1,4 @@
 import {
-  AcademyHallOfFameEntity,
   MatchEntity,
   PlayerEntity,
   StaffEntity,
@@ -9,13 +8,13 @@ import {
   YouthPlayerEntity,
   YouthFixtureRequestEntity,
   YouthOfferEntity,
-  YouthPromiseEntity,
   YouthTrainingLogEntity,
 } from '@goalxi/database';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { MailModule } from '../mail/mail.module';
+import { NotificationModule } from '../notification/notification.module';
 import { StaffsModule } from '../staffs/staffs.module';
 import { AcademyController } from './academy.controller';
 import { AcademyReportService } from './academy-report.service';
@@ -31,14 +30,13 @@ import { AcademyService } from './academy.service';
       YouthTrainingLogEntity,
       YouthFixtureRequestEntity,
       YouthOfferEntity,
-      YouthPromiseEntity,
-      AcademyHallOfFameEntity,
       MatchEntity,
       UserEntity,
       StaffEntity,
     ]),
     AuthModule,
     MailModule,
+    NotificationModule,
     StaffsModule,
   ],
   controllers: [AcademyController],

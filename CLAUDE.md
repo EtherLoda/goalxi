@@ -144,8 +144,10 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > 2026-11-18 and `/academy` redirects to `/academy/squad`, and scouting lives on
 > the scout card of `/academy/staff`), fog channels (training
 > hits / full matches / observation points), the single youth-coach slot, the
-> academy-debut tag, the season rating rollover, promises, the sell-on clause,
-> scout calls, the weekly report mail and the hall of fame are in the tree.
+> season rating rollover, the sell-on clause, scout calls and the weekly report
+> mail are in the tree. **Promises, the hall of fame and the debut-day stamp
+> were removed on 2026-11-23** (migration `1789690000000`); a promotion now only
+> sends a `YOUTH_PROMOTED` inbox notice.
 > Academy rows are **not** created on first visit any more: `POST
 > /academy/found` opens the academy and seeds eleven 15-16 year-old starters of
 > ordinary ability, so `GET /academy` returns `academy: null` until the manager
@@ -220,7 +222,7 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   anyone under 17.
 > - **No promotion gate** (D6) and **direct promotion to the senior squad**
 >   (D7): `is_youth=false` + `reveal_level=0` in one step, plus a
->   first-team debut tag.
+>   `YOUTH_PROMOTED` inbox notice (the debut tag was removed 2026-11-23).
 > - **No trial camp** (D20) and **no mentor/stall mechanics** (D10).
 > - **Facilities are gone** (2026-11-18): `team_academy.facility_level`,
 >   `FACILITY_LEVEL_MULTIPLIER` and the facility stat card were deleted by
@@ -343,14 +345,14 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `libs/database/src/services/youth-fog.ts` — the fog model, **split since 2026-11-18**: every skill carries `current` and `potential` flags (each 0/1) plus `hits`. `normalizeYouthFog` maps a legacy `known` or a `revealedSkills` entry onto **both** sides; `applyTrainingFog` (3 hits) and `applyFullMatchFog` (every 3 full matches, mental pair) reveal the current side only; the video review in `observe` reveals a ceiling (`revealPotential`); `revealSkill` sets both (graduation). `fogCurrentKnown` / `fogPotentialKnown` test one side, `fogKnown` means either. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
 - `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → retires unpromoted 19-year-olds (inbox notice after commit).
 - Queue wiring (boot-critical): `youth-settlement` is registered **twice** — `SchedulerModule` (producer side, because `WeeklySettlementService` injects the queue) and `YouthModule` (consumer side, because the `@Processor` lives there). `BullModule.registerQueue` providers do not cross module boundaries, so dropping either half fails at boot with `Nest can't resolve dependencies ... BullQueue_youth-settlement`. `orchestrator/src/scheduler/scheduler-module-wiring.spec.ts` cross-checks every `@InjectQueue` against `registerQueue` so the pair cannot drift.
-- `api/src/api/match/match-completion.service.ts` (`markAcademyDebuts`) — stamps `academy_debut_day`, bumps fan sentiment by 3 and logs a line the first time a promoted youth plays senior minutes. Idempotent via `academy_debut_day IS NULL`.
+- `api/src/api/match/match-completion.service.ts` (`countAcademyStarts`) — every senior appearance by an `academy_product` player bumps his academy's `season_starter_apps`. (The debut-day stamp and its fan bump were removed 2026-11-23.)
 - `libs/database/src/services/youth-meta.ts` — M3 pure model: `evaluateAcademyRating` (±1 star per season, points clamped 100-500), `rollIntakeBoom` / `intakeBoomSize`, `sellOnCut` / `sellOnExpirySeason`, `promisePercent`, `buildAcademyWeeklyReport`.
-- `orchestrator/src/services/academy-season.service.ts` — season rollover cron (`@CronLocked`, Monday 10:00 UTC): resolves promises, recomputes the rating from `season_promotions` / `season_starter_apps` / `season_youth_wins` / `season_breaches`, resets the counters, rolls the bumper-intake flag. Idempotent through `last_rolled_season`.
+- `orchestrator/src/services/academy-season.service.ts` — season rollover cron (`@CronLocked`, Monday 10:00 UTC): recomputes the rating from `season_promotions` / `season_starter_apps` / `season_youth_wins` (promises and breaches removed 2026-11-23), resets the counters, rolls the bumper-intake flag. Idempotent through `last_rolled_season`.
 - `api/src/api/academy/academy-report.service.ts` — Saturday weekly report mail (`academy-report:{teamId}:{season}-{week}` dedupe key); skips clubs with nothing to report and BOT clubs (no user).
 - `orchestrator/src/processors/transfer.processor.ts` — settles the sell-on clause before the player changes hands (seller pays, clause club receives, two ledger rows) and backfills the hall-of-fame appearance/goal counters.
 - `api/src/api/academy/` — `/academy/*` controller: overview + `found` + `rename`,
   roster, slots, fixtures, `scouting` (call / sign / discard), `staff` (coach +
-  scout hire / fire), observe, promises, hall of fame, promote, release.
+  scout hire / fire), observe, promote (sends `YOUTH_PROMOTED`), release.
 - `web/src/app/[locale]/academy/` — four routes mirroring the senior side:
   `squad/`, `squad/[id]/` (dossier), `matches/`, plus `staff/`; the dashboard is
   gone (2026-11-18) and `page.tsx` is a server-component redirect to `squad/`.

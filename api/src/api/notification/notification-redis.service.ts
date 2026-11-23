@@ -60,6 +60,7 @@ export enum NotificationType {
 
   // Youth academy (orchestrator youth-settlement)
   YOUTH_RETIRED = 'YOUTH_RETIRED',
+  YOUTH_PROMOTED = 'YOUTH_PROMOTED',
 }
 
 export interface CreateNotificationParams {

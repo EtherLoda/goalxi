@@ -117,16 +117,18 @@ export interface AcademyOverview {
     observationPoints: number;
     /** This week's cap: 1 + analyst level (D23). */
     observationMax: number;
-    /** Hundredths of a star (100..500); the fraction `rating` rounds away. */
+    /** Rating points 0..600; ★1 0, ★2 50, ★3 150, ★4 300, ★5 500. */
     ratingPoints: number;
+    /** This star's threshold and the next star's (null at ★5). */
+    ratingFloor: number;
+    ratingNext: number | null;
     /** Bumper intake year: +2-3 elite candidates in this season's intake. */
     intakeBoom: boolean;
-    /** Season counters folded into the rating at the next rollover (M3). */
+    /** This season's counters, for display (the rating moves weekly). */
     season: {
       promotions: number;
       starterApps: number;
       wins: number;
-      breaches: number;
     };
     slots: number[];
     foundedWeek: number;
@@ -212,33 +214,6 @@ export interface AcademyStaffState {
 export interface AcademyObservationResult extends AcademyPlayerDetail {
   observationPoints: number;
   observationMax: number;
-}
-
-export interface AcademyPromise {
-  id: string;
-  playerId: number;
-  playerName: string;
-  playerPosition: string | null;
-  season: number;
-  madeWeek: number;
-  resolvedWeek: number | null;
-  type: "appearances" | "promotion";
-  target: number;
-  progress: number;
-  status: "open" | "fulfilled" | "broken" | "cancelled";
-  /** 0-100 progress toward the target, computed server-side. */
-  percent: number;
-}
-
-export interface AcademyHallOfFameEntry {
-  id: string;
-  playerId: number | null;
-  name: string;
-  position: string | null;
-  promotedSeason: number;
-  debutDay: number | null;
-  appearances: number;
-  goals: number;
 }
 
 /** Weekly scouting board: the scout's call budget, live candidates, and
@@ -1453,7 +1428,9 @@ async function request<T>(
 
   const method = (options.method ?? "GET").toUpperCase();
   // A caller-supplied signal means "I control cancellation" — never replay.
-  const canRetry = RETRYABLE_METHODS.has(method) && !options.signal;
+  // Safe to replay idempotent requests; a caller-aborted request is
+  // rethrown before the retry check below.
+  const canRetry = RETRYABLE_METHODS.has(method);
 
   for (let attempt = 0; ; attempt++) {
     let response: Response;
@@ -1462,17 +1439,26 @@ async function request<T>(
       response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
         headers,
-        signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        // Always enforce the client timeout, even when the caller passes its
+        // own signal for cancellation.
+        signal: options.signal
+          ? AbortSignal.any([options.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+          : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
+      // Caller cancelled (e.g. effect cleanup / navigation): propagate the
+      // AbortError untouched so callers can ignore it. Never report it as a
+      // timeout.
+      if (options.signal?.aborted) {
+        throw error;
+      }
       // No response at all: DNS failure, connection reset, or our timeout.
       if (canRetry && attempt === 0) {
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
         continue;
       }
       const timedOut =
-        error instanceof DOMException &&
-        (error.name === "TimeoutError" || error.name === "AbortError");
+        error instanceof DOMException && error.name === "TimeoutError";
       throw new ApiError(
         timedOut
           ? "The request timed out. Check your connection and try again."
@@ -2962,31 +2948,16 @@ export const api = {
     fireAnalyst: async (): Promise<AcademyStaffState> => {
       return request<AcademyStaffState>("/academy/analyst", { method: "DELETE" });
     },
-    promises: async (): Promise<AcademyPromise[]> => {
-      return request<AcademyPromise[]>("/academy/promises");
-    },
-    createPromise: async (
-      playerId: number,
-      type: "appearances" | "promotion",
-      target?: number,
-    ): Promise<AcademyPromise> => {
-      return request<AcademyPromise>("/academy/players/" + playerId + "/promise", {
-        method: "POST",
-        body: JSON.stringify({ type, target }),
-      });
-    },
-    cancelPromise: async (id: string): Promise<AcademyPromise> => {
-      return request<AcademyPromise>("/academy/promises/" + id, { method: "DELETE" });
-    },
+
+
+
     rename: async (name: string): Promise<{ name: string }> => {
       return request<{ name: string }>("/academy/name", {
         method: "PATCH",
         body: JSON.stringify({ name }),
       });
     },
-    hallOfFame: async (): Promise<AcademyHallOfFameEntry[]> => {
-      return request<AcademyHallOfFameEntry[]>("/academy/hall-of-fame");
-    },
+
   },
 
   search: {

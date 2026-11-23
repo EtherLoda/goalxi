@@ -172,7 +172,7 @@ describe('MatchCompletionService data-flow review', () => {
         {
           provide: getRepositoryToken(PlayerEntity),
           useValue: {
-            // `markAcademyDebuts` re-reads candidates after every senior
+            // `countAcademyStarts` reads graduates after every senior
             // match; the default must be a real array, not undefined.
             find: jest.fn().mockResolvedValue([]),
             findOne: jest.fn(),
@@ -1337,49 +1337,6 @@ describe('MatchCompletionService data-flow review', () => {
       expect(incs[0].value).toBe(90);
     });
 
-    it('stamps the academy debut tag and nudges fan sentiment once (M2 §6.7)', async () => {
-      const match = {
-        id: 'm6',
-        isYouth: false,
-        hasExtraTime: false,
-        secondHalfInjuryTime: undefined,
-      } as unknown as MatchEntity;
-      const tactic = {
-        teamId: 'team-home',
-        lineupV2: { GK: 1 },
-        substitutionsV2: [],
-      } as unknown as MatchTacticsEntity;
-      setupBasicMatch({}, [], [tactic]);
-
-      const fanChain = {
-        update: jest.fn().mockReturnThis(),
-        set: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        execute: jest.fn().mockResolvedValue({ affected: 1 }),
-      };
-      (fanRepository.createQueryBuilder as jest.Mock).mockReturnValue(fanChain);
-      playerRepository.find.mockResolvedValue([
-        {
-          id: 7,
-          name: 'Youth Graduate',
-          teamId: 'team-home',
-          academyProduct: true,
-          academyDebutDay: null,
-        } as any,
-      ]);
-      playerRepository.save.mockResolvedValue(undefined as any);
-
-      await (service as any).addMatchMinutes(match);
-
-      expect(playerRepository.find).toHaveBeenCalledWith({
-        where: expect.objectContaining({ academyProduct: true, isYouth: false }),
-      });
-      const saved = playerRepository.save.mock.calls[0][0] as any;
-      expect(typeof saved.academyDebutDay).toBe('number');
-      expect(fanChain.set).toHaveBeenCalledWith({ fanEmotion: expect.any(Function) });
-      expect(fanChain.where).toHaveBeenCalledWith('team_id = :teamId', { teamId: 'team-home' });
-      expect(fanChain.execute).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('notifyMatchResult', () => {

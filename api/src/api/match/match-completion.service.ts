@@ -15,7 +15,6 @@ import {
   TeamEntity,
   TICKET_PRICE_MULTIPLIER,
   TransactionType,
-  currentGameDay,
   tryParsePlayerId,
   Uuid,
 } from '@goalxi/database';
@@ -571,13 +570,12 @@ export class MatchCompletionService {
       );
     }
 
-    // RFC 0002 section 6.7 - the academy debut moment. A promoted youth who
-    // plays his first senior minute gets the permanent academy-product tag
-    // stamped with the game day, plus a small fan-emotion bump. Only senior
-    // fixtures count: youth matches also write minutes, and a debut in the
-    // academy side is not a first-team debut.
+    // Academy rating input: every senior appearance by an academy graduate
+    // counts toward his academy's season score. Only senior fixtures count —
+    // youth matches also write minutes. (The debut-day stamp and its fan
+    // bump were removed 2026-11-23.)
     if (!match.isYouth) {
-      await this.markAcademyDebuts(playerMinutes);
+      await this.countAcademyStarts(playerMinutes);
     }
 
     this.logger.debug(
@@ -586,62 +584,17 @@ export class MatchCompletionService {
   }
 
   /**
-   * Stamp `academyDebutDay` on promoted youths playing their first senior
-   * minutes. Idempotent: the filter is `academyDebutDay IS NULL`, so a
-   * retried completion cannot re-fire the news or the fan bump.
+   * M3 rating input: every senior appearance by an academy graduate counts
+   * toward the academy's season score. Deliberately separate from the debut
+   * stamp — a 300-appearance graduate keeps feeding the club's rating.
    */
-  private async markAcademyDebuts(
+  private async countAcademyStarts(
     playerMinutes: Map<number, { teamId: string; minutes: number }>,
   ): Promise<void> {
     const ids = [...playerMinutes.entries()]
       .filter(([, data]) => data.minutes > 0)
       .map(([id]) => id);
     if (ids.length === 0) return;
-
-    await this.countAcademyStarts(ids, playerMinutes);
-
-    const debutants = await this.playerRepository.find({
-      where: {
-        id: In(ids),
-        academyProduct: true,
-        academyDebutDay: IsNull(),
-        isYouth: false,
-      },
-    });
-    if (debutants.length === 0) return;
-
-    const day = currentGameDay();
-    for (const player of debutants) {
-      player.academyDebutDay = day;
-      await this.playerRepository.save(player);
-      if (player.teamId) {
-        await this.fanRepository
-          .createQueryBuilder()
-          .update(FanEntity)
-          .set({ fanEmotion: () => 'LEAST(100, fan_emotion + 3)' })
-          .where('team_id = :teamId', { teamId: player.teamId })
-          .execute();
-      }
-      this.logger.info(
-        '[MatchCompletion] Academy debut: player ' +
-          player.id +
-          ' (' +
-          player.name +
-          ') day ' +
-          day,
-      );
-    }
-  }
-
-  /**
-   * M3 rating input: every senior appearance by an academy graduate counts
-   * toward the academy's season score. Deliberately separate from the debut
-   * stamp — a 300-appearance graduate keeps feeding the club's rating.
-   */
-  private async countAcademyStarts(
-    ids: number[],
-    playerMinutes: Map<number, { teamId: string; minutes: number }>,
-  ): Promise<void> {
     const players = await this.playerRepository.find({
       where: { id: In(ids), academyProduct: true, isYouth: false },
     });
@@ -658,7 +611,11 @@ export class MatchCompletionService {
         .getRepository(TeamAcademyEntity)
         .createQueryBuilder()
         .update(TeamAcademyEntity)
-        .set({ seasonStarterApps: () => 'season_starter_apps + ' + count })
+        .set({
+          seasonStarterApps: () => 'season_starter_apps + ' + count,
+          // Credited (capped at 5) by the weekly youth tick, then reset.
+          weekSeniorApps: () => 'week_senior_apps + ' + count,
+        })
         .where('team_id = :teamId', { teamId })
         .execute();
     }

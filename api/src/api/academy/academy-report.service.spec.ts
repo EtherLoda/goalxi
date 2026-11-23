@@ -5,8 +5,6 @@ function build(options: {
   users?: any[];
   logs?: any[];
   matches?: any[];
-  promises?: any[];
-  promotions?: number;
 } = {}) {
   const academy = {
     id: 'academy-1',
@@ -32,8 +30,6 @@ function build(options: {
       ),
     },
     matchRepo: { find: jest.fn().mockResolvedValue(options.matches ?? []) },
-    promiseRepo: { find: jest.fn().mockResolvedValue(options.promises ?? []) },
-    hallRepo: { count: jest.fn().mockResolvedValue(options.promotions ?? 0) },
   };
   const mail = { sendAutomated: jest.fn().mockResolvedValue({ threadIds: ['t1'] }) };
   const service = new AcademyReportService(
@@ -43,8 +39,6 @@ function build(options: {
     repos.userRepo as any,
     repos.logRepo as any,
     repos.matchRepo as any,
-    repos.promiseRepo as any,
-    repos.hallRepo as any,
     mail as any,
   );
   return { service, repos, mail };
@@ -52,10 +46,7 @@ function build(options: {
 
 describe('AcademyReportService', () => {
   it('mails a localized report keyed by team and week', async () => {
-    const { service, mail } = build({
-      promises: [{ type: 'appearances', target: 10, progress: 4, status: 'open' }],
-      promotions: 1,
-    });
+    const { service, mail } = build();
     // Pin the clock to a known season/week: season 3, week 5.
     jest.spyOn(service as any, 'matchRow').mockResolvedValue(null);
     const sent = await service.sendWeeklyReports();
@@ -69,7 +60,7 @@ describe('AcademyReportService', () => {
   });
 
   it('skips a club with nothing to report', async () => {
-    const { service, mail } = build({ logs: [], matches: [], promises: [] });
+    const { service, mail } = build({ logs: [], matches: [] });
     const sent = await service.sendWeeklyReports();
     expect(sent).toBe(0);
     expect(mail.sendAutomated).not.toHaveBeenCalled();

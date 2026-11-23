@@ -5,7 +5,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, DataSource } from 'typeorm';
 import { Job } from 'bullmq';
 import {
-  AcademyHallOfFameEntity,
   AuctionEntity,
   AuctionStatus,
   FinanceEntity,
@@ -401,18 +400,6 @@ export class TransferProcessor extends WorkerHost {
         player.onTransfer = false;
         await playerRepo.save(player);
 
-        // 4b. Refresh the producing club's hall-of-fame record while the
-        // player row still carries his totals.
-        if (player.academyProduct) {
-          await manager.getRepository(AcademyHallOfFameEntity).update(
-            { playerId: player.id },
-            {
-              appearances: player.careerStats?.club?.matches ?? 0,
-              goals: player.careerStats?.club?.goals ?? 0,
-              debutDay: player.academyDebutDay ?? null,
-            },
-          );
-        }
 
         // 5. Update auction status
         // No `endsAt` here. The column used to be stamped in

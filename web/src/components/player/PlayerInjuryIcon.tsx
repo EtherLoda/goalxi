@@ -1,6 +1,6 @@
 "use client";
 
-import { AppIcon } from "@/components/icons/AppIcon";
+import { InjuryIcon, MinorInjuryIcon } from "@/components/match/commentary-icons";
 import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
 import type { Player } from "@/lib/api";
 import { useTranslations } from "next-intl";
@@ -49,8 +49,7 @@ export function PlayerInjuryIcon({
   return (
     <span
       className={[
-        "relative inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center",
-        isMinor ? "text-signal-gold" : "text-error",
+        "relative inline-flex h-5 w-5 shrink-0 items-center justify-center",
         className ?? "",
       ]
         .filter(Boolean)
@@ -59,10 +58,9 @@ export function PlayerInjuryIcon({
       aria-label={label}
       role="img"
     >
-      <AppIcon
-        name={isMinor ? "healing" : "local_hospital"}
-        className="text-[17px]"
-      />
+      {/* Same glyphs as the match report (commentary-icons): a plaster for a
+          knock, the red cross tile for a real injury. */}
+      {isMinor ? <MinorInjuryIcon size={18} /> : <InjuryIcon size={18} />}
       {!isMinor && (
         <span
           aria-hidden="true"

@@ -18,7 +18,6 @@ import { KickerLabel } from "@/components/ui/KickerLabel";
  *  window. */
 const AGE_OUT_AGE = 18;
 const AGE_OUT_WARN_DAYS = 63;
-const MAX_RATING = 5;
 
 type Tone = "primary" | "amber" | "muted";
 
@@ -179,9 +178,10 @@ function OverviewInner() {
     );
 
   const points = academy.ratingPoints;
-  const atMax = academy.rating >= MAX_RATING;
-  const inStar = atMax ? 100 : Math.max(0, Math.min(100, points - academy.rating * 100));
-  const toNext = atMax ? 0 : Math.max(0, (academy.rating + 1) * 100 - points);
+  const atMax = academy.ratingNext === null;
+  const span = atMax ? 1 : (academy.ratingNext as number) - academy.ratingFloor;
+  const inStar = atMax ? 100 : Math.max(0, Math.min(100, ((points - academy.ratingFloor) / span) * 100));
+  const toNext = atMax ? 0 : Math.max(0, (academy.ratingNext as number) - points);
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-4 md:p-6">
@@ -193,7 +193,6 @@ function OverviewInner() {
             <AcademyIdChip id={academy.id} />
           </span>
         }
-        kicker={t("overview.week", { season: overview!.season, week: overview!.week })}
       >
         <HeaderStat label={t("capacity")} value={(counts?.total ?? 0) + "/" + academy.capacity} />
         <HeaderDivider />
@@ -250,6 +249,7 @@ function OverviewInner() {
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-label text-kicker uppercase tracking-[0.12em] text-outline">
                   {t("overview.ratingProgress")}
+                  <span className="ml-1.5 tabular-nums text-on-surface-variant">{points}</span>
                 </span>
                 <span className="font-label text-kicker tabular-nums text-on-surface-variant">
                   {atMax ? t("overview.ratingMax") : t("overview.ratingNext", { points: toNext, next: academy.rating + 1 })}
@@ -306,11 +306,10 @@ function OverviewInner() {
                 <KickerLabel>{t("overview.seasonTitle")}</KickerLabel>
               </div>
             </div>
-            <div className="grid grid-cols-4 gap-tight">
+            <div className="grid grid-cols-3 gap-tight">
               <SeasonCell label={t("season.promotions")} value={academy.season.promotions} />
               <SeasonCell label={t("season.starterApps")} value={academy.season.starterApps} />
               <SeasonCell label={t("season.wins")} value={academy.season.wins} />
-              <SeasonCell label={t("season.breaches")} value={academy.season.breaches} warn={academy.season.breaches > 0} />
             </div>
             <p className="mt-tight font-label text-kicker uppercase tracking-[0.12em] text-outline">{t("season.hint")}</p>
           </GlassPanel>
