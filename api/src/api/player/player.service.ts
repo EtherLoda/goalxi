@@ -3,6 +3,7 @@ import { paginate } from '@/utils/offset-pagination';
 import {
   calculatePlayerPWI,
   calculatePotentialAbility,
+  derivePotentialLevel,
   estimateRecoveryDays,
   formatPWI,
   GAME_SETTINGS,
@@ -369,6 +370,11 @@ export class PlayerService {
       currentSkills: player.currentSkills,
       potentialSkills: player.potentialSkills,
       potentialAbility: player.potentialAbility,
+      // 0-20, same scale and labels as skills. Hidden while a youth
+      // player's ceiling is still fogged.
+      potentialLevel: player.potentialRevealed
+        ? derivePotentialLevel(player.potentialSkills)
+        : null,
       experience: player.experience,
       form: player.form,
       stamina: player.stamina,

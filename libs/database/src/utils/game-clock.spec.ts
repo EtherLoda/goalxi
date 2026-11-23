@@ -8,6 +8,8 @@ import {
   MS_PER_GAME_WEEK,
   resolveGameStart,
   startOfUtcDay,
+  isBeforeGameStart,
+  gameClockStatus,
 } from './game-clock';
 import { GAME_SETTINGS } from '../constants/game.constants';
 
@@ -218,3 +220,30 @@ describe('game-clock', () => {
     });
   });
 });
+
+describe('pre-open clock (2026-11-23)', () => {
+  // 2026-12-07 is a Monday.
+  const opening = new Date('2026-12-07T00:00:00Z');
+
+  it('clamps to season 1 week 1 before the opening', () => {
+    expect(currentSeasonWeek(new Date('2026-11-23T10:00:00Z'), opening)).toEqual({ season: 1, week: 1 });
+  });
+
+  it('is week 1 on the opening Monday and week 2 a week later', () => {
+    expect(currentSeasonWeek(new Date('2026-12-07T00:00:00Z'), opening)).toEqual({ season: 1, week: 1 });
+    expect(currentSeasonWeek(new Date('2026-12-14T00:00:00Z'), opening)).toEqual({ season: 1, week: 2 });
+  });
+
+  it('flags pre-open until the opening instant', () => {
+    expect(isBeforeGameStart(new Date('2026-12-06T23:59:59Z'), opening)).toBe(true);
+    expect(isBeforeGameStart(new Date('2026-12-07T00:00:00Z'), opening)).toBe(false);
+  });
+
+  it('reports a countdown status for the client', () => {
+    const status = gameClockStatus(new Date('2026-11-30T00:00:00Z'), opening);
+    expect(status.started).toBe(false);
+    expect(status.startsAt).toBe('2026-12-07T00:00:00.000Z');
+    expect(status.week).toBe(1);
+  });
+});
+

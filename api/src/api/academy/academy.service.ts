@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, Not, IsNull } from 'typeorm';
 import {
   DEFAULT_TIER_DISTRIBUTION,
+  derivePotentialLevel,
+  SENIOR_POTENTIAL_BANDS,
   GAME_SETTINGS,
   MatchEntity,
   PlayerEntity,
@@ -35,7 +37,6 @@ import {
   calculatePlayerPWI,
   currentGameDay,
   currentSeasonWeek,
-  derivePotentialTier,
   endOfCurrentWeek,
   generateScoutCandidate,
   getSkillLevel,
@@ -90,7 +91,12 @@ const STARTER_SQUAD_LAYOUT = [
 const STARTER_SQUAD_GAUSSIAN_MEAN = 8;
 const STARTER_SQUAD_GAUSSIAN_STDDEV = 1.8;
 /** A bumper year guarantees at least this ceiling on every call. */
-const INTAKE_BOOM_MIN_POTENTIAL = 75;
+/**
+ * Bumper-year floor on the 0-20 potential level. Was PA 75 on the old
+ * formula (the top of HIGH_PRO); level 15 keeps it at roughly the top
+ * sixth of intake under plan C.
+ */
+const INTAKE_BOOM_MIN_POTENTIAL_LEVEL = 15;
 
 const OUTFIELD_KEYS = [
   'pace', 'strength', 'finishing', 'passing', 'dribbling',
@@ -121,8 +127,8 @@ export interface AcademyPlayerDto {
   specialty: { code: string; tier: string | null } | null;
   /** Current injury, or null when fit (2026-11-23). */
   injury: { state: 'minor' | 'severe'; type: string; weeks: number } | null;
-  /** null while the potential tier is still under fog. */
-  potentialTier: string | null;
+  /** 0-20 potential level (skill scale); null while still under fog. */
+  potentialLevel: number | null;
   potentialKnown: boolean;
   slotIndex: number | null;
   awareness: number;
@@ -776,7 +782,9 @@ export class AcademyService implements OnModuleInit {
     academy.seasonPromotions += 1;
     // Rating: paid once, at promotion — potential band + current ability.
     const bonus = promotionRatingPoints(
-      derivePotentialTier(youth.potentialAbility),
+      derivePotentialLevel(
+        youth.potentialSkills as unknown as Parameters<typeof derivePotentialLevel>[0],
+      ),
       calculatePotentialAbility(
         youth.currentSkills as unknown as Parameters<typeof calculatePotentialAbility>[0],
         youth.isGoalkeeper,
@@ -868,7 +876,7 @@ export class AcademyService implements OnModuleInit {
     await this.academyRepo.save(academy);
     // A bumper year is a guarantee on every call, not extra bodies: the
     // flag says "this crop has a real ceiling", which is what the manager sees.
-    const floor = academy.seasonIntakeBonus > 0 ? INTAKE_BOOM_MIN_POTENTIAL : undefined;
+    const floor = academy.seasonIntakeBonus > 0 ? INTAKE_BOOM_MIN_POTENTIAL_LEVEL : undefined;
     const takenNames = await this.academyNames(team, academy);
     await this.addCandidate(team, this.buildCandidate(team, floor, takenNames));
     return this.scoutingSnapshot(team, academy);
@@ -977,7 +985,8 @@ export class AcademyService implements OnModuleInit {
 
   /**
    * 15-16 year-old candidate, materialised but not yet attached.
-   * `minPotential` re-rolls until the ceiling is high enough (bumper years).
+   * `minPotential` (0-20 level) re-rolls until the ceiling is high enough
+   * (bumper years).
    */
   private buildCandidate(
     team: TeamEntity,
@@ -988,7 +997,10 @@ export class AcademyService implements OnModuleInit {
       // Roll against a copy: a rejected candidate must not reserve its name.
       const scratch = takenNames ? new Set(takenNames) : undefined;
       const candidate = this.buildCandidateOnce(team, { takenNames: scratch });
-      if (!minPotential || candidate.potentialAbility >= minPotential) {
+      if (
+        !minPotential ||
+        derivePotentialLevel(candidate.potentialSkills as never) >= minPotential
+      ) {
         takenNames?.add(candidate.name);
         return candidate;
       }
@@ -1041,6 +1053,12 @@ export class AcademyService implements OnModuleInit {
     const raw = generateScoutCandidate({
       tierDistribution: DEFAULT_TIER_DISTRIBUTION,
       algorithm: 'gaussian',
+      // Plan C (potential-level-plan.md): intake follows the same potential
+      // distribution as senior players and senior scouting. A caller that
+      // passes its own `gaussianMean` (the founding XI, kept deliberately
+      // weaker) still gets the old single-mean path.
+      potentialBands:
+        options.gaussianMean === undefined ? SENIOR_POTENTIAL_BANDS : undefined,
       gaussianMean: options.gaussianMean ?? 12,
       gaussianStdDev: options.gaussianStdDev ?? 2.5,
       impactCoefficients: SCOUT_IMPACT_COEFFICIENTS,
@@ -1176,9 +1194,9 @@ export class AcademyService implements OnModuleInit {
         player.specialtyRevealed && player.coreSpecialty
           ? { code: player.coreSpecialty, tier: player.coreSpecialtyTier ?? null }
           : null,
-      potentialTier: !player.potentialRevealed
+      potentialLevel: !player.potentialRevealed
         ? null
-        : derivePotentialTier(player.potentialAbility),
+        : derivePotentialLevel(player.potentialSkills as never),
       awareness: fogAwareness(fog, keys),
       skills: keys.map((key) => this.skillDto(player, fog, key)),
       expiresAt: row.expiresAt,
@@ -1555,9 +1573,9 @@ export class AcademyService implements OnModuleInit {
               weeks: player.injuryWeeks,
             }
           : null,
-      potentialTier: !player.potentialRevealed
+      potentialLevel: !player.potentialRevealed
         ? null
-        : derivePotentialTier(player.potentialAbility),
+        : derivePotentialLevel(player.potentialSkills as never),
       potentialKnown: player.potentialRevealed,
       slotIndex: slotIndex >= 0 ? slotIndex : null,
       awareness: fogAwareness(fog, keys),

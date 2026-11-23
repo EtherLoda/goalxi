@@ -2,10 +2,10 @@
 
 import {
   currentGameDay,
-  derivePotentialTier,
+  derivePotentialLevel,
   GAME_SETTINGS,
-  PotentialTier,
   rollSpecialty,
+  SENIOR_POTENTIAL_BANDS,
   calculatePotentialAbility as sharedCalculatePotentialAbility,
   PlayerSkills as SharedPlayerSkills,
   SpecialtyTier,
@@ -60,11 +60,8 @@ export interface GeneratedPlayerData {
   currentSkills: PlayerSkills;
   potentialSkills: PlayerSkills;
   potentialAbility: number;
-  /**
-   * Product band (five steps) — what the API and UI show. NOT the
-   * nine-step `PlayerTier` used internally to steer generation.
-   */
-  potentialTier: PotentialTier;
+  /** 0-20 potential level (top-4 potential skills, skill scale). */
+  potentialLevel: number;
   /**
    * v2 core specialty — null for the 50% of players who have no
    * specialty. Replaces the legacy v1 `abilities` field. See
@@ -199,52 +196,42 @@ export enum PlayerTier {
 }
 
 /**
- * Tier 对应的技能均值 (用于生成球员时)
+ * Generation tables, derived from `SENIOR_POTENTIAL_BANDS` in
+ * `@goalxi/database` (plan C) so the senior scout and this generator draw
+ * from one distribution. Band names match `PlayerTier` keys.
  */
-const TIER_MEANS: Record<PlayerTier, number> = {
-  [PlayerTier.LEGEND]: 18,
-  [PlayerTier.WORLD_CLASS]: 16,
-  [PlayerTier.SUPERSTAR]: 15,
-  [PlayerTier.STAR]: 14,
-  [PlayerTier.REGULAR]: 12,
-  [PlayerTier.ROTATION]: 11,
-  [PlayerTier.BACKUP]: 10,
-  [PlayerTier.PROSPECT]: 8,
-  [PlayerTier.FRINGE]: 6,
-  [PlayerTier.AMATEUR]: 4,
-};
+const BAND_BY_TIER = new Map<PlayerTier, (typeof SENIOR_POTENTIAL_BANDS)[number]>(
+  SENIOR_POTENTIAL_BANDS.map((b) => [
+    PlayerTier[b.name as keyof typeof PlayerTier],
+    b,
+  ]),
+);
 
-/**
- * Tier 对应的技能中低影响系数
- */
-const TIER_IMPACT: Record<PlayerTier, { medium: number; low: number }> = {
-  [PlayerTier.LEGEND]: { medium: 0.85, low: 0.5 },
-  [PlayerTier.WORLD_CLASS]: { medium: 0.88, low: 0.55 },
-  [PlayerTier.SUPERSTAR]: { medium: 0.9, low: 0.6 },
-  [PlayerTier.STAR]: { medium: 0.92, low: 0.7 },
-  [PlayerTier.REGULAR]: { medium: 0.95, low: 0.8 },
-  [PlayerTier.ROTATION]: { medium: 0.97, low: 0.85 },
-  [PlayerTier.BACKUP]: { medium: 0.98, low: 0.9 },
-  [PlayerTier.PROSPECT]: { medium: 0.99, low: 0.95 },
-  [PlayerTier.FRINGE]: { medium: 0.99, low: 0.98 },
-  [PlayerTier.AMATEUR]: { medium: 1.0, low: 1.0 },
-};
+/** Tier 对应的技能均值 (用于生成球员时) */
+const TIER_MEANS = Object.fromEntries(
+  [...BAND_BY_TIER].map(([t, b]) => [t, b.mean]),
+) as Record<PlayerTier, number>;
+
+/** Tier 对应的技能中低影响系数 */
+const TIER_IMPACT = Object.fromEntries(
+  [...BAND_BY_TIER].map(([t, b]) => [t, { medium: b.medium, low: b.low }]),
+) as Record<PlayerTier, { medium: number; low: number }>;
+
+/** Draw weights (sum 100) for each generation band. */
+export const TIER_DRAW_WEIGHTS: ReadonlyArray<readonly [PlayerTier, number]> =
+  [...BAND_BY_TIER].map(([t, b]) => [t, b.weight] as const);
 
 /**
  * 随机选择 Tier (用于生成球员时)
  */
-function randomTier(): PlayerTier {
-  const rand = Math.random() * 100;
-  if (rand < 1) return PlayerTier.LEGEND;
-  if (rand < 6) return PlayerTier.WORLD_CLASS;
-  if (rand < 14) return PlayerTier.SUPERSTAR;
-  if (rand < 24) return PlayerTier.STAR;
-  if (rand < 44) return PlayerTier.REGULAR;
-  if (rand < 64) return PlayerTier.ROTATION;
-  if (rand < 79) return PlayerTier.BACKUP;
-  if (rand < 92) return PlayerTier.PROSPECT;
-  if (rand < 98) return PlayerTier.FRINGE;
-  return PlayerTier.AMATEUR;
+function randomTier(random: () => number = Math.random): PlayerTier {
+  const total = TIER_DRAW_WEIGHTS.reduce((sum, [, w]) => sum + w, 0);
+  let roll = random() * total;
+  for (const [tier, weight] of TIER_DRAW_WEIGHTS) {
+    roll -= weight;
+    if (roll < 0) return tier;
+  }
+  return TIER_DRAW_WEIGHTS[TIER_DRAW_WEIGHTS.length - 1][0];
 }
 
 /** 外场位置列表 */
@@ -282,18 +269,21 @@ export function calculatePotentialAbility(
 }
 
 /**
- * 根据 PA 确定 Tier
+ * 根据 PA 确定 Tier — the inverse of `randomTier()` for callers that want to
+ * report the generation band. Thresholds are the midpoints between
+ * neighbouring `TIER_MEANS` on the new PA scale (top-4 average / 20 × 100).
  */
 export function determineTier(pa: number): PlayerTier {
-  if (pa >= 93) return PlayerTier.LEGEND;
-  if (pa >= 85) return PlayerTier.WORLD_CLASS;
-  if (pa >= 77) return PlayerTier.SUPERSTAR;
-  if (pa >= 69) return PlayerTier.STAR;
-  if (pa >= 61) return PlayerTier.REGULAR;
-  if (pa >= 53) return PlayerTier.ROTATION;
-  if (pa >= 45) return PlayerTier.BACKUP;
-  if (pa >= 37) return PlayerTier.PROSPECT;
-  if (pa >= 29) return PlayerTier.FRINGE;
+  const level = (pa / 100) * 20;
+  if (level >= 17.8) return PlayerTier.LEGEND;
+  if (level >= 16.3) return PlayerTier.WORLD_CLASS;
+  if (level >= 15.3) return PlayerTier.SUPERSTAR;
+  if (level >= 13.8) return PlayerTier.STAR;
+  if (level >= 12.3) return PlayerTier.REGULAR;
+  if (level >= 11.3) return PlayerTier.ROTATION;
+  if (level >= 9.8) return PlayerTier.BACKUP;
+  if (level >= 7.8) return PlayerTier.PROSPECT;
+  if (level >= 5.8) return PlayerTier.FRINGE;
   return PlayerTier.AMATEUR;
 }
 
@@ -399,22 +389,6 @@ export function generatePlayerData(options?: {
     isGoalkeeper,
   );
 
-  // The OUTPUT label is the product scale, not the nine-step internal
-  // tier. `targetTier` above is a generation knob — it picked `tierMean`
-  // and the impact coefficients — but it must not escape into the API.
-  //
-  // This used to be `determineTier(potentialAbility)` (nine steps), and
-  // `scouts.service` copied that label straight into the candidate JSONB
-  // and onto the promoted `player` row. Meanwhile `mapYouthToDto`
-  // returned the five-step scale for the same players, and
-  // `web/src/app/[locale]/youth/squad/page.tsx` sorts on exactly those
-  // five names. A `SUPERSTAR` / `ROTATION` / `PROSPECT` label therefore
-  // resolved to `tierOrder[label] ?? 0` — sorted to the bottom of the
-  // squad list — and rendered a badge outside the design system.
-  //
-  // `determineTier` is kept below as the inverse of `randomTier()` for
-  // callers that want to report the generation band.
-  const potentialTier = derivePotentialTier(potentialAbility);
 
   // 当前技能：基于 PA 的 50-80% 范围内
   const currentRatio = 0.5 + Math.random() * 0.3; // 50%-80% of potential
@@ -489,7 +463,7 @@ export function generatePlayerData(options?: {
     currentSkills,
     potentialSkills,
     potentialAbility,
-    potentialTier,
+    potentialLevel: derivePotentialLevel(potentialSkills),
     coreSpecialty,
     coreSpecialtyTier,
     abilities,

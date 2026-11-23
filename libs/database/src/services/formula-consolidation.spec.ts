@@ -64,7 +64,6 @@ const ALLOWED_EXCEPTIONS: Record<string, string[]> = {
     // api's own utils module; the body is a one-line delegation.
     "api/src/utils/player-generator.ts",
   ],
-  derivePotentialTier: [],
   determineTier: [
     // Reports the internal generation band; still used by
     // `player-generator` callers that want the nine-step label.

@@ -9,6 +9,7 @@ import {
   currentSeasonWeek,
   resolveGameStart,
   rollIntakeBoom,
+  isBeforeGameStart,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
@@ -40,6 +41,9 @@ export class AcademySeasonService {
   @Cron('0 10 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('academy.season.rollover', { ttlMs: 30 * 60_000 })
   async rolloverSeason() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
     if (week !== 1) return;
 

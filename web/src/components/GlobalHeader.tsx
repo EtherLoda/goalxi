@@ -11,6 +11,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { WeatherPill } from "@/components/weather/WeatherPill";
 import HeaderClock from "@/components/HeaderClock";
 import type { Team } from "@/lib/api";
+import { formatDatetime, useTimezone } from "@/lib/format-datetime";
 
 interface GameState {
   season: number;
@@ -19,6 +20,10 @@ interface GameState {
   seasonLengthWeeks: number;
   /** League-only weeks — kept for callers that exclude the playoff week. */
   regularSeasonWeeks: number;
+  /** False before the opening Monday (pre-open countdown). */
+  started?: boolean;
+  /** Opening instant, ISO (Monday 00:00 UTC). */
+  startsAt?: string;
 }
 
 interface GlobalHeaderProps {
@@ -191,7 +196,9 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
       <div className="flex items-center gap-4">
         <HeaderClock label={t("beijingTime")} locale={locale} />
 
-        {gameState && (
+        {gameState && gameState.started === false && gameState.startsAt ? (
+          <OpeningCountdown startsAt={gameState.startsAt} locale={locale} />
+        ) : gameState && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-white/5">
             <span className="font-label text-[10px] font-black uppercase tracking-widest text-primary">
               S{gameState.season}
@@ -254,3 +261,52 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
     </header>
   );
 }
+
+/**
+ * Pre-open badge (2026-11-23): "Season 1 opens <local date/time> · 3d 04h".
+ * The date is printed in the user's own timezone; the countdown ticks each
+ * minute and reloads the page once the opening passes so every view picks
+ * up the live season.
+ */
+function OpeningCountdown({ startsAt, locale }: { startsAt: string; locale: string }) {
+  const t = useTranslations("header");
+  const timeZone = useTimezone();
+  const [now, setNow] = useState(() => Date.now());
+  const target = new Date(startsAt).getTime();
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= target) window.location.reload();
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [target]);
+
+  const left = Math.max(0, target - now);
+  const days = Math.floor(left / 86_400_000);
+  const hours = Math.floor((left % 86_400_000) / 3_600_000);
+  const minutes = Math.floor((left % 3_600_000) / 60_000);
+  const when = formatDatetime(startsAt, { locale, timeZone });
+  const countdown =
+    days > 0
+      ? t("opensInDays", { days, hours })
+      : t("opensInHours", { hours, minutes });
+
+  return (
+    <div
+      className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30"
+      title={t("opensAt", { when })}
+    >
+      <span className="font-label text-[10px] font-black uppercase tracking-widest text-primary">
+        {t("preOpen")}
+      </span>
+      <span className="w-px h-3 bg-primary/20" />
+      <span className="font-label text-[10px] font-bold tracking-wide text-on-surface tabular-nums">
+        {t("opensAt", { when })}
+      </span>
+      <span className="font-label text-[10px] font-black tabular-nums text-primary">{countdown}</span>
+    </div>
+  );
+}
+

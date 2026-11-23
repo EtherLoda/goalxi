@@ -173,11 +173,43 @@ export function currentSeasonWeek(
   now: Date = new Date(),
   gameStart: Date = startOfUtcDay(new Date()),
 ): { season: number; week: number } {
-  const weeksElapsed = Math.floor(
-    (now.getTime() - gameStart.getTime()) / MS_PER_GAME_WEEK,
+  // Before the opening Monday (2026-11-23): clamp to season 1 week 1 instead
+  // of returning week 0 / negative weeks. Pre-open features (academy
+  // founding, scouting, transfers) then key their weekly budgets to S1 W1 and
+  // carry straight on into the first real week. Weekly settlement crons must
+  // NOT run before the opening — they check `isBeforeGameStart` first.
+  const weeksElapsed = Math.max(
+    0,
+    Math.floor((now.getTime() - gameStart.getTime()) / MS_PER_GAME_WEEK),
   );
   return {
     season: Math.floor(weeksElapsed / GAME_SETTINGS.SEASON_LENGTH_WEEKS) + 1,
     week: (weeksElapsed % GAME_SETTINGS.SEASON_LENGTH_WEEKS) + 1,
   };
 }
+
+/**
+ * True until the opening Monday 00:00 UTC (`gameStart`). Weekly settlement
+ * crons (finance, training, decline, youth tick, season transitions,
+ * awards, reports) return early while this holds; match and cup crons are
+ * inert anyway because no fixture is due before the opening, and the
+ * auction cron keeps running so pre-open transfers can settle.
+ */
+export function isBeforeGameStart(now: Date, gameStart: Date): boolean {
+  return now.getTime() < gameStart.getTime();
+}
+
+/** Clock state for the client: either running, or a countdown to the opening. */
+export function gameClockStatus(
+  now: Date,
+  gameStart: Date,
+): { started: boolean; startsAt: string; season: number; week: number } {
+  const { season, week } = currentSeasonWeek(now, gameStart);
+  return {
+    started: !isBeforeGameStart(now, gameStart),
+    startsAt: gameStart.toISOString(),
+    season,
+    week,
+  };
+}
+

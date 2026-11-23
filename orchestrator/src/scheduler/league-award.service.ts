@@ -20,6 +20,7 @@ import {
   PRIZE_MONEY,
   currentSeasonWeek,
   resolveGameStart,
+  isBeforeGameStart,
 } from '@goalxi/database';
 
 /**
@@ -87,6 +88,9 @@ export class LeagueAwardService {
   @Cron('0 0 * * 0', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周日 00:00
   @CronLocked('settlement.league-award.season-end', { ttlMs: 30 * 60_000 })
   async checkAndProcessSeasonAwards() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const currentSeasonWeek = await this.getCurrentSeasonAndWeek();
 
     // 只在常规赛最后一周之后处理

@@ -55,11 +55,24 @@ describe('academy rating (2026-11-23 rework)', () => {
     expect(applyRatingDelta(598, 50).ratingPoints).toBe(600);
   });
 
-  it('pays more for a higher potential band and more ability', () => {
-    expect(promotionRatingPoints('LOW', 0)).toBe(5);
-    expect(promotionRatingPoints('REGULAR', 50)).toBe(20);
-    expect(promotionRatingPoints('ELITE', 100)).toBe(60);
-    expect(promotionRatingPoints('LEGEND', 0)).toBeGreaterThan(promotionRatingPoints('ELITE', 100));
+  it('pays by potential level, two levels per step', () => {
+    expect(promotionRatingPoints(11, 0)).toBe(5);
+    expect(promotionRatingPoints(12, 0)).toBe(5);
+    expect(promotionRatingPoints(13, 0)).toBe(15);
+    expect(promotionRatingPoints(15, 0)).toBe(25);
+    expect(promotionRatingPoints(17, 0)).toBe(35);
+    expect(promotionRatingPoints(19, 0)).toBe(50);
+    expect(promotionRatingPoints(20, 0)).toBe(50);
+  });
+
+  it('adds up to 10 for current ability', () => {
+    expect(promotionRatingPoints(13, 50)).toBe(20);
+    expect(promotionRatingPoints(19, 100)).toBe(60);
+  });
+
+  it('pays nothing at level 10 or below, ability included (anti-farming)', () => {
+    expect(promotionRatingPoints(10, 100)).toBe(0);
+    expect(promotionRatingPoints(0, 100)).toBe(0);
   });
 });
 

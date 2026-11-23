@@ -11,6 +11,7 @@ import {
   currentSeasonWeek,
   resolveGameStart,
   GAME_SETTINGS,
+  isBeforeGameStart,
 } from '@goalxi/database';
 
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
@@ -124,6 +125,9 @@ export class FinanceSchedulerService implements OnApplicationBootstrap {
   @Cron('0 0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Monday at 00:00 UTC
   @CronLocked('settlement.finance.weekly', { ttlMs: 15 * 60_000 })
   async processWeeklyFinanceSettlement() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     this.logger.info(
       '[FinanceScheduler] Starting weekly finance settlement...',
     );

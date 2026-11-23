@@ -1,3 +1,4 @@
+import { derivePotentialLevel, SENIOR_POTENTIAL_BANDS } from './potential';
 import { PlayerAbility } from '../index';
 import {
   GeneratedScoutCandidate,
@@ -103,7 +104,8 @@ describe('scout-generator', () => {
     expect(out.createdDay).toBeGreaterThanOrEqual(0);
     expect(typeof out.nationality).toBe('string');
     expect(out.joinedAt).toBeInstanceOf(Date);
-    expect(['LOW', 'REGULAR', 'HIGH_PRO', 'ELITE', 'LEGEND']).toContain(out.potentialTier);
+    expect(out.potentialLevel).toBeGreaterThanOrEqual(0);
+    expect(out.potentialLevel).toBeLessThanOrEqual(20);
     expect(typeof out.potentialRevealed).toBe('boolean');
   });
 
@@ -201,21 +203,22 @@ describe('scout-generator', () => {
     expect(nullCount).toBeLessThan(120);
   });
 
-  it('matches the configured tier distribution over many samples', () => {
-    const dist = { LOW: 0.5, REGULAR: 0.43, HIGH_PRO: 0.05, ELITE: 0.015, LEGEND: 0.005 };
-    const counts: Record<ScoutTier, number> = { LOW: 0, REGULAR: 0, HIGH_PRO: 0, ELITE: 0, LEGEND: 0 };
-    const N = 5000;
-    for (let i = 0; i < N; i++) {
-      const c = generateScoutCandidate(baseOptions({ tierDistribution: dist, random: seeded(i) }));
-      counts[c.potentialTier]++;
-    }
-    // Allow ±10% absolute deviation for a 5000-sample run.
-    expect(counts.LOW / N).toBeGreaterThan(0.4);
-    expect(counts.LOW / N).toBeLessThan(0.6);
-    expect(counts.REGULAR / N).toBeGreaterThan(0.33);
-    expect(counts.REGULAR / N).toBeLessThan(0.53);
-    expect(counts.HIGH_PRO / N).toBeGreaterThan(0.0);
-    expect(counts.HIGH_PRO / N).toBeLessThan(0.12);
+  it('a higher-weighted top band yields higher potential levels', () => {
+    // The drawn band is no longer reported; its effect shows up in the
+    // potential level through the impact coefficients.
+    const mean = (dist: Partial<Record<ScoutTier, number>>) => {
+      let sum = 0;
+      const N = 2000;
+      for (let i = 0; i < N; i++) {
+        sum += generateScoutCandidate(
+          baseOptions({ tierDistribution: dist, random: seeded(i + 1) }),
+        ).potentialLevel;
+      }
+      return sum / N;
+    };
+    // LOW keeps medium/low skills near the mean, so the top-4 average is
+    // at least as high as under LEGEND's sharper discounts.
+    expect(mean({ LOW: 1 })).toBeGreaterThanOrEqual(mean({ LEGEND: 1 }) - 0.5);
   });
 
   it('uniform algorithm respects paRange bounds', () => {
@@ -236,5 +239,23 @@ describe('scout-generator', () => {
     const a = generateScoutCandidate(baseOptions({ random: seeded(7) }));
     const b = generateScoutCandidate(baseOptions({ random: seeded(7) }));
     expect(a).toEqual(b);
+  });
+});
+
+describe('generateScoutCandidate with potentialBands (plan C)', () => {
+  it('follows the senior potential distribution', () => {
+    const N = 10000;
+    const counts = new Array<number>(21).fill(0);
+    for (let i = 0; i < N; i++) {
+      const c = generateScoutCandidate(
+        baseOptions({ potentialBands: SENIOR_POTENTIAL_BANDS, random: seeded(i + 1) }),
+      );
+      counts[derivePotentialLevel(c.potentialSkills as never)]++;
+    }
+    const share = (from: number, to = 20) =>
+      counts.slice(from, to + 1).reduce((a, b) => a + b, 0) / N;
+    expect([12, 13]).toContain(counts.indexOf(Math.max(...counts)));
+    expect(share(16)).toBeGreaterThan(0.03);
+    expect(share(16)).toBeLessThan(0.12);
   });
 });

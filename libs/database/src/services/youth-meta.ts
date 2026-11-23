@@ -39,16 +39,30 @@ export const RATING_POINTS_PER_SENIOR_APP = 1;
 /** ...capped per week so a graduate-heavy first team cannot lock ★5. */
 export const RATING_SENIOR_APPS_WEEKLY_CAP = 5;
 
-/** Promotion bonus by the graduate's potential band (revealed on promotion). */
-export const RATING_POINTS_PER_PROMOTION_TIER: Readonly<Record<string, number>> = Object.freeze({
-  LOW: 5,
-  REGULAR: 15,
-  HIGH_PRO: 30,
-  ELITE: 50,
-  LEGEND: 80,
-});
+/**
+ * Promotion bonus by the graduate's 0-20 potential level (P9,
+ * docs/design/potential-level-plan.md §6.2). `[minLevel, points]`,
+ * descending; level 10 and below earns nothing so a manager cannot farm
+ * rating by promoting low-potential players in bulk.
+ */
+export const PROMOTION_POINTS_BY_LEVEL: ReadonlyArray<readonly [number, number]> =
+  Object.freeze([
+    [19, 50],
+    [17, 35],
+    [15, 25],
+    [13, 15],
+    [11, 5],
+  ]);
 /** Extra 0-10 points for the ability he already has when promoted. */
 export const RATING_PROMOTION_ABILITY_MAX = 10;
+
+/** Potential share of the promotion bonus; 0 at level 10 and below. */
+export function promotionPotentialPoints(potentialLevel: number): number {
+  for (const [minLevel, points] of PROMOTION_POINTS_BY_LEVEL) {
+    if (potentialLevel >= minLevel) return points;
+  }
+  return 0;
+}
 
 export function clampRatingPoints(points: number): number {
   return Math.round(clamp(points, 0, YOUTH_RATING_POINTS_MAX));
@@ -109,16 +123,21 @@ export function applyRatingDelta(ratingPoints: number, delta: number): AcademyRa
 }
 
 /**
- * Promotion bonus, paid once at promotion: the potential band (5-80) plus up
- * to 10 for current ability. `currentAbility` is on the same 0-100 scale as
- * `potentialAbility`.
+ * Promotion bonus, paid once at promotion: the potential-level points plus
+ * up to 10 for current ability. `currentAbility` is on the PA scale (top-4
+ * current skills / 20 × 100).
+ *
+ * A graduate whose potential earns nothing (level ≤ 10) earns nothing at
+ * all — otherwise the ability bonus alone would still reward bulk
+ * promotion of weak players.
  */
-export function promotionRatingPoints(potentialTier: string, currentAbility: number): number {
-  const tier = RATING_POINTS_PER_PROMOTION_TIER[potentialTier] ?? RATING_POINTS_PER_PROMOTION_TIER.LOW;
+export function promotionRatingPoints(potentialLevel: number, currentAbility: number): number {
+  const potential = promotionPotentialPoints(potentialLevel);
+  if (potential === 0) return 0;
   const ability = Math.round(
     clamp(currentAbility, 0, 100) / 100 * RATING_PROMOTION_ABILITY_MAX,
   );
-  return tier + ability;
+  return potential + ability;
 }
 
 export const YOUTH_INTAKE_BOOM_CHANCE = 0.05;

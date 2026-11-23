@@ -1,11 +1,11 @@
 import {
   calculatePotentialAbility,
-  derivePotentialTier,
-  PotentialTier,
-  POTENTIAL_TIER_THRESHOLDS,
   DEFAULT_TIER_DISTRIBUTION,
   PA_MIN,
   PA_MAX,
+  derivePotentialLevel,
+  potentialLevelFromPA,
+  topSkillEntries,
 } from "./potential";
 import type { PlayerSkills } from "../entities/player.entity";
 
@@ -30,28 +30,9 @@ describe("calculatePotentialAbility", () => {
     expect(calculatePotentialAbility(perfectOutfield, false)).toBe(PA_MAX);
   });
 
-  // THE REGRESSION. Both non-generator copies of this formula hard-coded
-  // `maxRaw = 140`, which is the OUTFIELD ceiling. A keeper's is 120
-  // (three technical skills, not four), so dividing by 140 capped every
-  // goalkeeper at 120/140 = 85.7 — no keeper could ever be rated above
-  // 86 potential, however good. `PlayerService` and
-  // `team-onboarding-generator` both used that copy, so every keeper
-  // created through either path was silently under-rated.
-  it("does NOT cap a perfect goalkeeper at 86", () => {
-    const pa = calculatePotentialAbility(perfectGoalkeeper, true);
-    expect(pa).toBe(PA_MAX);
-    expect(pa).toBeGreaterThan(86);
-  });
-
-  it("scales a goalkeeper against the goalkeeper ceiling, not the outfield one", () => {
-    // Half-decent keeper should land near the midpoint, not ~43.
-    const half: PlayerSkills = {
-      ...perfectGoalkeeper,
-      technical: { reflexes: 10, handling: 10, aerial: 10 },
-    } as unknown as PlayerSkills;
-
-    const pa = calculatePotentialAbility(half, true);
-    expect(pa).toBeGreaterThan(45);
+  // Regression guard kept from the old formula: keepers must reach 100.
+  it("does NOT cap a perfect goalkeeper", () => {
+    expect(calculatePotentialAbility(perfectGoalkeeper, true)).toBe(PA_MAX);
   });
 
   it("returns the floor for missing skills rather than throwing", () => {
@@ -60,9 +41,6 @@ describe("calculatePotentialAbility", () => {
   });
 
   it("clamps to the floor, not zero", () => {
-    // The generator copy clamped to [5, 100]; the two mirrors clamped to
-    // [0, 100]. A player with all-zero skills is a data artefact, not a
-    // rating of 0.
     const zeroed: PlayerSkills = {
       physical: { pace: 0, strength: 0 },
       technical: { finishing: 0, passing: 0, dribbling: 0, defending: 0 },
@@ -72,17 +50,28 @@ describe("calculatePotentialAbility", () => {
     expect(calculatePotentialAbility(zeroed, false)).toBe(PA_MIN);
   });
 
-  it("discounts mental and set pieces relative to physical/technical", () => {
-    const physicalOnly: PlayerSkills = {
-      physical: { pace: 20, strength: 20 },
-      technical: { finishing: 0, passing: 0, dribbling: 0, defending: 0 },
-      mental: { positioning: 0, composure: 0 },
-      setPieces: { freeKicks: 0, penalties: 0 },
+  // The point of the new formula: weak skills no longer drag potential
+  // down. A striker with a low defending ceiling is not a low-potential
+  // player.
+  it("only counts the four strongest skills", () => {
+    const striker: PlayerSkills = {
+      physical: { pace: 16, strength: 9 },
+      technical: { finishing: 18, passing: 8, dribbling: 14, defending: 3 },
+      mental: { positioning: 16, composure: 7 },
+      setPieces: { freeKicks: 2, penalties: 2 },
     };
-    // 40 raw out of a 140 ceiling.
-    expect(calculatePotentialAbility(physicalOnly, false)).toBe(
-      Math.round((40 / 140) * 100),
-    );
+    // top 4 = 18, 16, 16, 14 → avg 16 → 80
+    expect(calculatePotentialAbility(striker, false)).toBe(80);
+  });
+
+  it("ignores set pieces even when they are the highest values", () => {
+    const setPieceSpecialist: PlayerSkills = {
+      physical: { pace: 10, strength: 10 },
+      technical: { finishing: 10, passing: 10, dribbling: 10, defending: 10 },
+      mental: { positioning: 10, composure: 10 },
+      setPieces: { freeKicks: 20, penalties: 20 },
+    };
+    expect(calculatePotentialAbility(setPieceSpecialist, false)).toBe(50);
   });
 
   it("ignores non-numeric values inside a skill group", () => {
@@ -97,56 +86,48 @@ describe("calculatePotentialAbility", () => {
   });
 });
 
-describe("derivePotentialTier", () => {
-  it("maps each threshold to the band above it", () => {
-    expect(derivePotentialTier(100)).toBe(PotentialTier.LEGEND);
-    expect(derivePotentialTier(91)).toBe(PotentialTier.LEGEND);
-    expect(derivePotentialTier(90)).toBe(PotentialTier.ELITE);
-    expect(derivePotentialTier(81)).toBe(PotentialTier.ELITE);
-    expect(derivePotentialTier(80)).toBe(PotentialTier.HIGH_PRO);
-    expect(derivePotentialTier(71)).toBe(PotentialTier.HIGH_PRO);
-    expect(derivePotentialTier(70)).toBe(PotentialTier.REGULAR);
-    expect(derivePotentialTier(56)).toBe(PotentialTier.REGULAR);
-    expect(derivePotentialTier(55)).toBe(PotentialTier.LOW);
-  });
-
-  it("floors anything below the lowest threshold", () => {
-    expect(derivePotentialTier(0)).toBe(PotentialTier.LOW);
-    expect(derivePotentialTier(-10)).toBe(PotentialTier.LOW);
-  });
-
-  /**
-   * The five band names are a wire contract: `scouts.controller` returns
-   * them to the UI and `web/src/app/[locale]/youth/squad/page.tsx`
-   * hard-codes a `tierOrder` map keyed by exactly these strings. A rename
-   * would silently sort every player to the bottom of the squad list
-   * (`tierOrder[label] ?? 0`).
-   */
-  it("emits exactly the five labels the frontend sorts on", () => {
-    const emitted = new Set<string>();
-    for (let pa = 0; pa <= 100; pa++) emitted.add(derivePotentialTier(pa));
-
-    expect([...emitted].sort()).toEqual([
-      "ELITE",
-      "HIGH_PRO",
-      "LEGEND",
-      "LOW",
-      "REGULAR",
+describe("topSkillEntries", () => {
+  it("is stable on ties (sorted by key)", () => {
+    const flat: PlayerSkills = {
+      physical: { pace: 10, strength: 10 },
+      technical: { finishing: 10, passing: 10, dribbling: 10, defending: 10 },
+      mental: { positioning: 10, composure: 10 },
+      setPieces: { freeKicks: 10, penalties: 10 },
+    };
+    expect(topSkillEntries(flat).map(([k]) => k)).toEqual([
+      "composure",
+      "defending",
+      "dribbling",
+      "finishing",
     ]);
   });
+});
 
-  it("has thresholds in descending order with no gaps or overlaps", () => {
-    const values = POTENTIAL_TIER_THRESHOLDS.map(([t]) => t);
-    expect(values).toEqual([...values].sort((a, b) => b - a));
-    expect(new Set(values).size).toBe(values.length);
+describe("derivePotentialLevel", () => {
+  const withTop = (a: number, b: number, c: number, d: number): PlayerSkills => ({
+    physical: { pace: a, strength: 1 },
+    technical: { finishing: b, passing: c, dribbling: d, defending: 1 },
+    mental: { positioning: 1, composure: 1 },
+    setPieces: { freeKicks: 20, penalties: 20 },
   });
 
-  it("never emits the internal nine-step generation labels", () => {
-    // Those come from `PlayerTier` in `api/src/utils/player-generator.ts`
-    // and used to leak into this same API field.
-    for (let pa = 0; pa <= 100; pa++) {
-      const tier = derivePotentialTier(pa);
-      expect(Object.values(PotentialTier)).toContain(tier);
+  it("floors the top-4 average onto the 0-20 skill scale", () => {
+    // 11 + 12 + 12 + 11.8 = 46.8 / 4 = 11.7 → 11
+    expect(derivePotentialLevel(withTop(11, 12, 12, 11.8))).toBe(11);
+    expect(derivePotentialLevel(withTop(12, 12, 12, 12))).toBe(12);
+  });
+
+  it("spans 0..20", () => {
+    expect(derivePotentialLevel(perfectOutfield)).toBe(20);
+    expect(derivePotentialLevel(perfectGoalkeeper)).toBe(20);
+    expect(derivePotentialLevel(null)).toBe(0);
+  });
+
+  it("agrees with potentialLevelFromPA on whole-number averages", () => {
+    for (let lvl = 1; lvl <= 20; lvl++) {
+      const skills = withTop(lvl, lvl, lvl, lvl);
+      const pa = calculatePotentialAbility(skills, false);
+      expect(potentialLevelFromPA(pa)).toBe(derivePotentialLevel(skills));
     }
   });
 });
@@ -161,9 +142,13 @@ describe("DEFAULT_TIER_DISTRIBUTION", () => {
   });
 
   it("covers every band exactly once", () => {
-    expect(Object.keys(DEFAULT_TIER_DISTRIBUTION).sort()).toEqual(
-      Object.values(PotentialTier).sort(),
-    );
+    expect(Object.keys(DEFAULT_TIER_DISTRIBUTION).sort()).toEqual([
+      "ELITE",
+      "HIGH_PRO",
+      "LEGEND",
+      "LOW",
+      "REGULAR",
+    ]);
   });
 
   // This literal was copy-pasted into three call sites, which then drifted

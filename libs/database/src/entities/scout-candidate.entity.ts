@@ -19,7 +19,8 @@ export interface ScoutCandidatePlayerData {
     /** Legacy v1 single-ability list. Mirrors `coreSpecialty` for the
      * migration window; new callers should read `coreSpecialty`. */
     abilities?: PlayerAbility[];
-    potentialTier?: string;
+    /** 0-20 potential level; absent while the ceiling is unrevealed. */
+    potentialLevel?: number;
     potentialRevealed: boolean;
     revealedSkills: string[];
     joinedAt: Date;

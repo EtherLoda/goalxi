@@ -404,13 +404,6 @@
       "lastTraining": "Last training",
       "potentialUnknown": "Potential unknown",
       "awarenessLabel": "Knowledge",
-      "potentialTiers": {
-        "LOW": "Low",
-        "REGULAR": "Regular",
-        "HIGH_PRO": "High potential",
-        "ELITE": "Elite",
-        "LEGEND": "Legend"
-      },
       "age": "Age",
       "avgAwareness": "Avg. known",
       "notFounded": "The academy has not been opened yet.",
@@ -3188,7 +3181,11 @@
     "exitView": "Exit and return to my club",
     "mail": "Mail",
     "mailUnread": "{count} unread mail",
-    "settings": "Settings"
+    "settings": "Settings",
+    "preOpen": "S1 pre-season",
+    "opensAt": "Kicks off {when}",
+    "opensInDays": "{days}d {hours}h",
+    "opensInHours": "{hours}h {minutes}m"
   },
   "weather": {
     "title": "Stadium weather",

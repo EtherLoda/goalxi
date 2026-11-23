@@ -98,6 +98,10 @@ export class PlayerPublicResDto {
   @Expose()
   potentialAbility: number;
 
+  /** 0-20 potential level on the skill scale; null while fogged. */
+  @Expose()
+  potentialLevel: number | null;
+
   @NumberField()
   @Expose()
   @Transform(({ value }) => Math.floor(value))

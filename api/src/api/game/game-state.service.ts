@@ -1,5 +1,5 @@
 import {
-  currentSeasonWeek,
+  gameClockStatus,
   GAME_SETTINGS,
   resolveInitDate,
 } from '@goalxi/database';
@@ -52,6 +52,10 @@ export class GameStateService implements OnModuleInit {
     week: number;
     seasonLengthWeeks: number;
     regularSeasonWeeks: number;
+    /** False before the opening Monday; the client shows a countdown. */
+    started: boolean;
+    /** Opening instant (Monday 00:00 UTC), ISO. */
+    startsAt: string;
   } {
     // `onModuleInit` populates `gameStart` before any
     // HTTP request is served (Nest awaits all
@@ -66,7 +70,7 @@ export class GameStateService implements OnModuleInit {
       );
     }
 
-    const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
+    const { season, week, started, startsAt } = gameClockStatus(new Date(), this.gameStart);
 
     // The season SHAPE travels with the season NUMBER. Two callers render
     // "MW{week}/{total}" and both previously hardcoded 16 in the frontend,
@@ -85,6 +89,8 @@ export class GameStateService implements OnModuleInit {
       week,
       seasonLengthWeeks: GAME_SETTINGS.SEASON_LENGTH_WEEKS,
       regularSeasonWeeks: GAME_SETTINGS.REGULAR_SEASON_WEEKS,
+      started,
+      startsAt,
     };
   }
 }

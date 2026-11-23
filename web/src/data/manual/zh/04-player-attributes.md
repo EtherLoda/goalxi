@@ -5,7 +5,7 @@ title: 球员:其他属性
 status: full
 lastUpdated: 2026-09-02
 relatedChapters: [2, 3, 5, 18]
-relatedEntries: [current-vs-potential-skills, potential-tier-meaning, experience-meaning, specialties-meaning, condition-form-injury]
+relatedEntries: [current-vs-potential-skills, potential-level-meaning, experience-meaning, specialties-meaning, condition-form-injury]
 ---
 
 # 球员:其他属性
@@ -14,7 +14,7 @@ relatedEntries: [current-vs-potential-skills, potential-tier-meaning, experience
 
 - **PWI** — 综合分(供比价、球探、阵容总览)
 - **currentSkills vs potentialSkills** — 雷达图双线
-- **potentialTier** — 潜力档(LOW / REGULAR / HIGH_PRO / ELITE / LEGEND)
+- **potentialLevel** — 潜力档(0–20,和技能同一刻度)
 - **form** — 短期状态,影响比赛中**每一次关键动作**的表现
 - **experience** — 长期积累,影响比赛中**每一次关键动作**的表现
 - **stamina** — 球员的体力天赋
@@ -68,20 +68,14 @@ relatedEntries: [current-vs-potential-skills, potential-tier-meaning, experience
 
 ---
 
-## potentialTier — 潜力档
+## potentialLevel — 潜力档
 
-潜力标签(从低到高):**LOW / REGULAR / HIGH_PRO / ELITE / LEGEND**。跟**当前能力**无关,代表**球员的天花板**。
+潜力用**和技能同一套 0–20 档**表示,名称也和技能等级一样(见附录 A3)。例如「潜力:顶尖 (12)」。
 
-- **LOW**(灰)— 潜力低,练到顶也基本是替补
-- **REGULAR**(绿)— 标准,大多数 outfield 主力水平
-- **HIGH_PRO**(金)— 高潜,练满是顶级
-- **ELITE**(金偏红)— 顶级潜力,极其稀有
-- **LEGEND**(紫)— 现象级,几乎不出
-
-**注意:potentialTier 跟雷达图上技能 / 经验显示的 tier 标签是两套不同的东西**:
-- **potentialTier** = 潜力档,标在球员卡的"潜力"位置
-- **tier 标签** = 技能 / 经验的等级档,标在雷达图每项技能旁 / 经验 badge 上
-- **名字像,不是同一套**——别混
+- **怎么算**:取球员**最高的 4 项技能**(不含定位球)的潜力上限,求平均后取整。「潜力 12」= 他最强的 4 项技能能练到平均 12 级。
+- **跟当前能力无关**,代表**球员的天花板**;弱项不会拉低潜力(前锋防守潜力低不代表他是低潜力球员)。
+- **分布**:新球员大多在 **11–14 档**,峰值 12–13;**16 档以上约 7%**,18 档以上不到 1%。
+- **青训**:潜力被迷雾遮住时显示「未知」,观察 / 提拔后揭晓。提拔时潜力 **10 档及以下不加学院评级**。
 
 ---
 
@@ -344,7 +338,7 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 | **PWI** | 综合 | (不直接参与比赛,是预估值) | 转会比价、球探报告、阵容总览 | 球员卡、转会市场、雷达图旁 |
 | **currentSkills** | 当前 | 关键事件的**基础评分**(被 form / experience / 当前体能 加成) | 雷达图实线 | 雷达图实线 |
 | **potentialSkills** | 潜力上限 | (不直接参与,决定 currentSkills 涨到顶的位置) | 雷达图虚线 | 雷达图虚线 |
-| **potentialTier** | 潜力档 | (不直接参与) | 长期价值判断 | 球员卡"潜力"位置 |
+| **potentialLevel** | 潜力档(0–20) | (不直接参与) | 长期价值判断 | 球员卡"潜力"位置 |
 | **form** | 短期状态 | **状态加成**,作用在所有关键事件 | PWI 显示微调 | 球员卡"状态箭头" |
 | **experience** | 长期积累 | **经验加成**(增长放缓),作用在所有关键事件;点球**只看 form + exp 不看当前体能** | PWI 因子;tier badge | 球员卡"EXP" + tier 标签 |
 | **stamina** | 球员天赋 | 决定每场**起始体力池 + 抗疲劳能力** | 球员卡"stamina"标签 | 球员卡 stamina |
@@ -362,10 +356,10 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 | **技能**(第 2 章) | 头牌技能 + 潜力 + form = PWI;currentSkills vs potentialSkills 双线 |
 | **位置**(第 3 章) | PWI 高 ≠ 适合任意位置,位置权重不同 |
 | **tier 标签**(附录 3) | experience 用 tier 标签显示,L20 封顶 |
-| **potentialTier**(本章) | 跟 tier 标签**不是同一套**,别混 |
+| **potentialLevel**(本章) | 和技能 tier 标签**同一套刻度** |
 | **比赛事件**(第 6 章) | form / experience / 当前体能 三个加成作用在几乎所有比赛事件上 |
 | **特殊事件**(第 6 章) | 伤病记录事件 + HAT_TRICK 等 14 种事件类型 |
-| **转会**(第 18 章) | 买人看 PWI + 伤病史 + form + potentialTier + stamina(抗疲劳) + age(28+ 衰退 trade-off) |
+| **转会**(第 18 章) | 买人看 PWI + 伤病史 + form + potentialLevel + stamina(抗疲劳) + age(28+ 衰退 trade-off) |
 
 ---
 
@@ -376,7 +370,6 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 ❌ **不看 potentialSkills 差距**:**潜力高不等于还能涨**,看 currentSkills 跟 potentialSkills 的 gap
 ❌ **追 perfect 球员**:**LEGEND + 满技能 + 健康 + 年轻 + 便宜 = 不存在**
 ❌ **忽视 form 波动**:**form < 1.5 时买便宜**(伤后恢复期,可能反弹)
-❌ **把 potentialTier 跟 tier 标签混**:**潜力档 ≠ 等级档,两套**
 ❌ **以为 age 没影响 / 35+ 才掉技能**:**28+ 就开始衰退**;35 岁只是 peak physical 触底的拐点
 ❌ **GK 看 pace / strength / 定位球**:**没用**,pace / strength / 定位球对 GK 表现没影响
 ❌ **轻伤当没事上**:**能力下降**,关键比赛别赌

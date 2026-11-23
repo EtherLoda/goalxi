@@ -2,17 +2,19 @@ import { currentGameDay } from "../utils/game-clock";
 import { GAME_SETTINGS } from "../constants/game.constants";
 import { PlayerAbility, ScoutCandidatePlayerData } from "../index";
 import { rollSpecialty } from "./specialty-generator";
-import { PotentialTier } from "./potential";
+import {
+  derivePotentialLevel,
+  pickPotentialBand,
+  POTENTIAL_BAND_STDDEV,
+  PotentialGenerationBand,
+  ScoutGenerationBand,
+} from "./potential";
 
 /**
- * Probability of a candidate falling into each potential tier. Sum should be 1.0.
- *
- * Alias of {@link PotentialTier} rather than a second literal union: the
- * generator draws a band and the product displays the same band, so the
- * two must not be able to drift. This used to be an independent
- * `'LOW' | 'REGULAR' | 'HIGH_PRO' | 'ELITE' | 'LEGEND'` union.
+ * Internal generation band for the legacy single-mean path (picks the
+ * medium/low impact coefficients). Not a player-facing label.
  */
-export type ScoutTier = PotentialTier;
+export type ScoutTier = ScoutGenerationBand;
 
 /**
  * Two algorithms are supported:
@@ -33,6 +35,14 @@ export interface ScoutGeneratorOptions {
   tierDistribution: Partial<Record<ScoutTier, number>>;
   /** Skill-generation algorithm. */
   algorithm: ScoutGenerationAlgorithm;
+  /**
+   * Gaussian only. When set, a band is drawn from these (mean + impact
+   * coefficients) instead of using `gaussianMean` / `tierDistribution` /
+   * `impactCoefficients`. Senior scouting passes `SENIOR_POTENTIAL_BANDS`
+   * so candidates follow the same potential distribution as new senior
+   * players (plan C).
+   */
+  potentialBands?: ReadonlyArray<PotentialGenerationBand>;
   /** Algorithm = 'gaussian' */
   gaussianMean?: number;
   gaussianStdDev?: number;
@@ -72,9 +82,10 @@ export interface ScoutGeneratorOptions {
 /** A complete scout candidate payload ready to be persisted in `scout_candidate.playerData`. */
 export interface GeneratedScoutCandidate extends Omit<
   ScoutCandidatePlayerData,
-  "revealedSkills" | "joinedAt" | "potentialRevealed" | "potentialTier"
+  "revealedSkills" | "joinedAt" | "potentialRevealed" | "potentialLevel"
 > {
-  potentialTier: ScoutTier;
+  /** 0-20 potential level of the generated candidate. */
+  potentialLevel: number;
   position: string;
   revealedSkills: string[];
   potentialRevealed: boolean;
@@ -148,18 +159,26 @@ export function generateScoutCandidate(
         "penalties",
       ];
 
-  const targetTier = pickTier(options.tierDistribution, rand);
-  const coeffs = options.impactCoefficients?.[targetTier] ?? {
-    medium: 0.9,
-    low: 0.8,
-  };
+  const band =
+    options.algorithm === "gaussian" && options.potentialBands?.length
+      ? pickPotentialBand(options.potentialBands, rand)
+      : null;
+  const targetTier = band ? null : pickTier(options.tierDistribution, rand);
+  const coeffs = band
+    ? { medium: band.medium, low: band.low }
+    : (options.impactCoefficients?.[targetTier as ScoutTier] ?? {
+        medium: 0.9,
+        low: 0.8,
+      });
 
   const potential: Record<string, number> = {};
   const current: Record<string, number> = {};
 
   if (options.algorithm === "gaussian") {
-    const mean = options.gaussianMean ?? 15;
-    const stdDev = options.gaussianStdDev ?? 2;
+    const mean = band ? band.mean : (options.gaussianMean ?? 15);
+    const stdDev = band
+      ? POTENTIAL_BAND_STDDEV
+      : (options.gaussianStdDev ?? 2);
     for (const k of keys) {
       let m: number;
       if (impact.low.includes(k)) m = mean * coeffs.low;
@@ -254,7 +273,9 @@ export function generateScoutCandidate(
     coreSpecialty,
     coreSpecialtyTier,
     abilities,
-    potentialTier: targetTier,
+    potentialLevel: derivePotentialLevel(
+      potentialSkills as unknown as Parameters<typeof derivePotentialLevel>[0],
+    ),
     potentialRevealed,
     revealedSkills,
     joinedAt: now(),
@@ -294,7 +315,7 @@ function pickTier(
 ): ScoutTier {
   const entries = Object.entries(distribution) as [ScoutTier, number][];
   const total = entries.reduce((s, [, w]) => s + w, 0);
-  if (total <= 0) return PotentialTier.LOW;
+  if (total <= 0) return "LOW";
   const r = rand() * total;
   let acc = 0;
   for (const [tier, weight] of entries) {

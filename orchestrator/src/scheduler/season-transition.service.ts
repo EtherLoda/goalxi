@@ -10,6 +10,7 @@ import {
   GAME_SETTINGS,
   currentSeasonWeek,
   resolveGameStart,
+  isBeforeGameStart,
 } from '@goalxi/database';
 import { IsNull, In } from 'typeorm';
 import { PromotionRelegationService } from './promotion-relegation.service';
@@ -112,6 +113,9 @@ export class SeasonTransitionService {
   @Cron('0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周一 00:00
   @CronLocked('settlement.season.playoffs', { ttlMs: 60 * 60_000 })
   async checkAndGeneratePlayoffs() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const currentSeasonWeek_ = currentSeasonWeek(new Date(), this.gameStart);
 
     this.logger.info(
@@ -201,6 +205,9 @@ export class SeasonTransitionService {
   @Cron('0 0 * * 0', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周日 00:00
   @CronLocked('settlement.season.playoff-swap', { ttlMs: 60 * 60_000 })
   async processPlayoffResultsAndSwap() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const currentSeasonWeek_ = currentSeasonWeek(new Date(), this.gameStart);
 
     // The playoff week is the last week of the season-year, and the
@@ -244,6 +251,9 @@ export class SeasonTransitionService {
   @Cron('0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周一 00:00
   @CronLocked('settlement.season.start', { ttlMs: 60 * 60_000 })
   async checkAndProcessSeasonStart() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const currentSeasonWeek_ = currentSeasonWeek(new Date(), this.gameStart);
 
     // Trigger only in Week 1 of the new season. (Week 0 is

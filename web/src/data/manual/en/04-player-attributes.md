@@ -5,7 +5,7 @@ title: Player Other Attributes
 status: full
 lastUpdated: 2026-09-02
 relatedChapters: [2, 3, 5, 18]
-relatedEntries: [current-vs-potential-skills, potential-tier-meaning, experience-meaning, specialties-meaning, condition-form-injury]
+relatedEntries: [current-vs-potential-skills, potential-level-meaning, experience-meaning, specialties-meaning, condition-form-injury]
 ---
 
 # Player Other Attributes
@@ -14,7 +14,7 @@ Skills (chapter 2) and positions (chapter 3) are the player's "hard metrics", bu
 
 - **PWI** — the aggregate score (for comparison, scout reports, squad overview)
 - **currentSkills vs potentialSkills** — the two lines on the radar chart
-- **potentialTier** — a potential bracket (LOW / REGULAR / HIGH_PRO / ELITE / LEGEND)
+- **potentialLevel** — potential level (0–20, same scale as skills)
 - **form** — short-term state, affects **every key in-match event**
 - **experience** — long-term accrual, affects **every key in-match event**
 - **stamina** — the player's stamina talent
@@ -68,20 +68,14 @@ See [chapter 2](02-player-skills.md) "how skills grow" for details.
 
 ---
 
-## potentialTier — the potential bracket
+## potentialLevel — potential level
 
-A potential label (low → high): **LOW / REGULAR / HIGH_PRO / ELITE / LEGEND**. It is **independent of current ability** and represents the player's **ceiling**.
+Potential uses **the same 0–20 scale and labels as skills** (see appendix A3), e.g. "Potential: Apex (12)".
 
-- **LOW** (grey) — low potential; maxed out they're still mostly a sub
-- **REGULAR** (green) — standard; typical outfield starter level
-- **HIGH_PRO** (gold) — high potential; maxed out they're top-tier
-- **ELITE** (red-gold) — elite potential, extremely rare
-- **LEGEND** (purple) — generational, almost never seen
-
-**Note: `potentialTier` is a different system from the tier label shown on the radar / experience badge**:
-- **potentialTier** = the potential bracket, shown on the player card's "potential" slot
-- **tier label** = the skill / experience grade, shown next to each skill on the radar and on the experience badge
-- **They sound similar but are different systems** — don't mix them up
+- **How it's computed**: the average potential ceiling of the player's **four strongest skills** (set pieces excluded), floored. "Potential 12" = his four best skills can average 12.
+- **Independent of current ability**; it's the player's **ceiling**. Weak skills don't drag it down (a striker with low defending potential is not a low-potential player).
+- **Distribution**: most new players land at **11–14**, peaking at 12–13; **about 7% reach 16+**, under 1% reach 18+.
+- **Academy**: shown as "unknown" while fogged, revealed by scouting / promotion. Promoting a youth with potential **10 or lower earns no academy rating**.
 
 ---
 
@@ -344,7 +338,7 @@ A player has a **current injury** state, **3 buckets**:
 | **PWI** | aggregate | (not directly used in matches — pre-match estimate) | transfer comparison, scout reports, squad overview | player card, transfer market, next to radar |
 | **currentSkills** | current | **base score** for key events (then modified by form / experience / current energy bonuses) | radar solid line | radar solid line |
 | **potentialSkills** | ceiling | (not directly used — sets where currentSkills tops out) | radar dashed line | radar dashed line |
-| **potentialTier** | potential bracket | (not directly used) | long-term value judgement | player card "potential" slot |
+| **potentialLevel** | potential level (0–20) | (not directly used) | long-term value judgement | player card "potential" slot |
 | **form** | short-term state | **status bonus** on all key events | mild PWI display nudge | player card "state arrow" |
 | **experience** | long-term accrual | **experience bonus** (diminishing returns) on all key events; penalties use form + exp **only**, not current energy | PWI factor; tier badge | player card "EXP" + tier label |
 | **stamina** | player talent | sets the per-match **starting energy pool + fatigue resistance** | player card "stamina" label | player card stamina |
@@ -362,10 +356,10 @@ A player has a **current injury** state, **3 buckets**:
 | **Skills** (chapter 2) | headline skills + potential + form = PWI; the currentSkills vs potentialSkills gap |
 | **Positions** (chapter 3) | high PWI ≠ good at every position, position weights differ |
 | **Tier labels** (appendix 3) | experience uses the tier label for display, capped at L20 |
-| **potentialTier** (this chapter) | **not the same system** as the tier label, don't mix them up |
+| **potentialLevel** (this chapter) | **same scale** as the skill tier labels |
 | **Match events** (chapter 6) | form / experience / current energy bonuses apply to almost every match event |
 | **Special events** (chapter 6) | injury record event + 14 other event types like `HAT_TRICK` |
-| **Transfers** (chapter 18) | when buying, look at PWI + injury history + form + potentialTier + stamina (fatigue resistance) + age (28+ decay trade-off) |
+| **Transfers** (chapter 18) | when buying, look at PWI + injury history + form + potentialLevel + stamina (fatigue resistance) + age (28+ decay trade-off) |
 
 ---
 
@@ -376,7 +370,6 @@ A player has a **current injury** state, **3 buckets**:
 ❌ **"Ignoring the potentialSkills gap"**: **high potential doesn't mean they can still grow** — read the gap between currentSkills and potentialSkills
 ❌ **"Chasing the perfect player"**: **LEGEND + maxed skills + healthy + young + cheap = doesn't exist**
 ❌ **"Ignoring form swings"**: **form < 1.5 = buy cheap** (post-injury recovery, may bounce back)
-❌ **"Mixing up potentialTier and the tier label"**: **potential bracket ≠ skill/experience grade, two separate systems**
 ❌ **"Assuming age has no effect / 35+ is when decay starts"**: **decay starts at 28+**; 35 is just where peak physical skills hit the floor
 ❌ **"Judging a GK by pace / strength / set pieces"**: **irrelevant**, pace / strength / set pieces don't affect GK performance
 ❌ **"Playing through a minor injury like nothing"**: **ability is reduced**, don't gamble in key matches

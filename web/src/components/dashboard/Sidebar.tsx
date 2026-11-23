@@ -9,10 +9,21 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { api, type Team } from "@/lib/api";
 import { useGameStore } from "@/stores/gameStore";
-import { AppIcon } from "@/components/icons/AppIcon";
+import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { ACADEMY_CHANGED_EVENT } from "@/components/academy/AcademyUi";
 
 type Locale = "en" | "zh";
+
+interface NavItem {
+  labelKey: string;
+  href: string;
+  icon: MaterialIconName;
+}
+
+interface NavGroup {
+  titleKey: string;
+  items: readonly NavItem[];
+}
 
 export default function Sidebar() {
   const t = useTranslations("dashboard.nav");
@@ -101,18 +112,18 @@ export default function Sidebar() {
   // Three groups (2026-11-23): the club as a whole, the first team, and the
   // youth team. "Operations" used to mix club-wide pages (finance, search)
   // with first-team ones (training, staff, medical).
-  const overviewItems = [
+  const overviewItems: NavItem[] = [
     { labelKey: "dashboard", href: `/${locale}/dashboard?team=${currentTeamId}`, icon: "home" as const },
     { labelKey: "clubProfile", href: `/${locale}/teams/${currentTeamId}`, icon: "shield" as const },
     ...(managerHref
-      ? [{ labelKey: "managerProfile", href: managerHref, icon: "person" as const }]
+      ? ([{ labelKey: "managerProfile", href: managerHref, icon: "person" }] satisfies NavItem[])
       : []),
     { labelKey: "stadium", href: stadiumHref, icon: "stadium" as const },
     { labelKey: "finance", href: `/${locale}/club/finance?team=${currentTeamId}`, icon: "account_balance_wallet" as const },
     { labelKey: "search", href: `/${locale}/search`, icon: "search" as const },
   ];
 
-  const navGroups = [
+  const navGroups: readonly NavGroup[] = [
     {
       titleKey: "overview",
       items: overviewItems,
@@ -146,15 +157,15 @@ export default function Sidebar() {
         { labelKey: "overview", href: "/" + locale + "/academy/overview?team=" + currentTeamId, icon: "home" },
       ...(hasAcademy === false
         ? []
-        : [
+        : ([
         { labelKey: "squad", href: "/" + locale + "/academy/squad?team=" + currentTeamId, icon: "groups" },
         { labelKey: "matches", href: "/" + locale + "/academy/matches?team=" + currentTeamId, icon: "calendar_month" },
         { labelKey: "training", href: "/" + locale + "/academy/training?team=" + currentTeamId, icon: "fitness_center" },
         { labelKey: "staff", href: "/" + locale + "/academy/staff?team=" + currentTeamId, icon: "person" },
-          ]),
+          ] satisfies NavItem[])),
       ],
     },
-  ] as const;
+  ];
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-surface-container-low border-r border-white/5 flex flex-col z-40">

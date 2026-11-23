@@ -56,7 +56,7 @@ export async function resolveInitDate(
  * Rule (per the design): the season enters its first
  * week at the **next upcoming Monday at 00:00:00 UTC**.
  * So:
- *   - Mon 2026-09-07 → Mon 2026-09-14 (+7 days)
+ *   - Mon 2026-09-07 → Mon 2026-09-07 (same day — the opening Monday)
  *   - Tue 2026-09-08 → Mon 2026-09-14 (+6 days)
  *   - Wed 2026-09-09 → Mon 2026-09-14 (+5 days)
  *   - Sun 2026-09-13 → Mon 2026-09-14 (+1 day)
@@ -87,6 +87,11 @@ export function computeSeasonWeekOneMonday(initDate: Date): Date {
   //   Mon (1) → 7 (push a full week, never "today")
   //   Sun (0) → 1
   //   otherwise → (8 - dayOfWeek) % 7
-  const daysToNextMonday = dayOfWeek === 1 ? 7 : (8 - dayOfWeek) % 7;
+  // 2026-11-23: a Monday init date IS the opening Monday (week 1). The old
+  // "+7 for a Monday" rule put the fixtures' week 1 one week after the game
+  // clock's week 1 (the clock anchors to init_date itself), so the header
+  // and the fixture list disagreed by a week. `pnpm init:run` now requires a
+  // Monday; the non-Monday branch only serves legacy rows.
+  const daysToNextMonday = dayOfWeek === 1 ? 0 : (8 - dayOfWeek) % 7;
   return new Date(day.getTime() + daysToNextMonday * 24 * 60 * 60 * 1000);
 }

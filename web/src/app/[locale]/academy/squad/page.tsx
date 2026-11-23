@@ -5,6 +5,7 @@ import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import {
   api,
   type AcademyOverview,
@@ -244,9 +245,10 @@ function SquadPageInner() {
                       {tCommon("ageFormat", { y: selected.age, d: selected.ageDays })}
                     </MetaCell>
                     <MetaCell label={t("player.potential")}>
-                      {selected.potentialTier
-                        ? t(`potentialTiers.${selected.potentialTier}`)
-                        : t("potentialUnknown")}
+                      <PotentialLevelLabel
+                        level={selected.potentialLevel}
+                        fallback={t("potentialUnknown")}
+                      />
                     </MetaCell>
                   </div>
                 </div>

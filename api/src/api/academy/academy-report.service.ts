@@ -15,6 +15,7 @@ import {
   resolveGameStart,
   resolveInitDate,
   type Uuid,
+  isBeforeGameStart,
 } from '@goalxi/database';
 import { MailSystemService } from '../mail/mail-system.service';
 
@@ -64,6 +65,9 @@ export class AcademyReportService implements OnModuleInit {
 
   @Cron('0 9 * * 6', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   async sendWeeklyReports(): Promise<number> {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return 0;
+
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
     const academies = await this.academyRepo.find();
     if (academies.length === 0) return 0;

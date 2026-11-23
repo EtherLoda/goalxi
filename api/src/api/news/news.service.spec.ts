@@ -85,8 +85,16 @@ describe('NewsService.getLeagueNews', () => {
 
   it('keeps every season when no season is given', async () => {
     const { service } = buildService([
-      transfer({ id: 'newer', season: 2, settledAt: new Date('2026-10-30T10:00:00Z') }),
-      transfer({ id: 'older', season: 1, settledAt: new Date('2026-09-30T10:00:00Z') }),
+      transfer({
+        id: 'newer',
+        season: 2,
+        settledAt: new Date('2026-10-30T10:00:00Z'),
+      }),
+      transfer({
+        id: 'older',
+        season: 1,
+        settledAt: new Date('2026-09-30T10:00:00Z'),
+      }),
     ]);
 
     const { items } = await service.getLeagueNews('league-1');
@@ -164,9 +172,10 @@ describe('NewsService — new managers', () => {
   });
 
   it('stays quiet about teams nobody manages', async () => {
-    const { service } = buildService([], [
-      { id: 't-1', name: 'Alpha', userId: null, managerSince: null },
-    ]);
+    const { service } = buildService(
+      [],
+      [{ id: 't-1', name: 'Alpha', userId: null, managerSince: null }],
+    );
 
     const { items } = await service.getLeagueNews('league-1', 1);
 
@@ -191,7 +200,9 @@ describe('NewsService — promotions and relegations', () => {
   it('says where a promoted club came from', async () => {
     const { service } = buildService([], undefined, [archived()]);
 
-    const { items } = await service.getLeagueNews('league-1', 1);
+    // The archive row is the season the club played elsewhere (season 1); it
+    // shows up in the arrival season's feed (season 2).
+    const { items } = await service.getLeagueNews('league-1', 2);
 
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
@@ -203,26 +214,32 @@ describe('NewsService — promotions and relegations', () => {
     expect(items[0].team?.id).toBe('t-1');
   });
 
-  it('tells a relegation apart from a promotion', async () => {
-    const { service } = buildService(
-      [],
-      undefined,
-      [archived({ promoted: false, relegated: true })],
-    );
+  it('keeps the arrival out of the season the club played elsewhere', async () => {
+    const { service } = buildService([], undefined, [archived()]);
 
     const { items } = await service.getLeagueNews('league-1', 1);
+
+    expect(items).toHaveLength(0);
+  });
+
+  it('tells a relegation apart from a promotion', async () => {
+    const { service } = buildService([], undefined, [
+      archived({ promoted: false, relegated: true }),
+    ]);
+
+    const { items } = await service.getLeagueNews('league-1', 2);
 
     expect(items[0].type).toBe('RELEGATION');
   });
 
   it('ignores a row that belongs to this same league — the club never arrived', async () => {
-    const { service } = buildService(
-      [],
-      undefined,
-      [archived({ leagueId: 'league-1' })],
-    );
+    const { service } = buildService([], undefined, [
+      archived({ leagueId: 'league-1' }),
+    ]);
 
-    const { items } = await service.getLeagueNews('league-1', 1);
+    // Feed season 2 so only the league check — not the season check — can
+    // drop the row: the club "arrived" from this very league.
+    const { items } = await service.getLeagueNews('league-1', 2);
 
     expect(items).toHaveLength(0);
   });
@@ -233,7 +250,9 @@ describe('NewsService — promotions and relegations', () => {
       archived({ id: 'old', season: 1 }),
     ]);
 
-    const { items } = await service.getLeagueNews('league-1', 1);
+    // No season filter: the unfiltered feed spans seasons, so the club must
+    // still appear once — the newest archive row wins.
+    const { items } = await service.getLeagueNews('league-1');
 
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe('promoted-new');

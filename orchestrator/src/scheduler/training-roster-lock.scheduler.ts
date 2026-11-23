@@ -13,6 +13,7 @@ import {
   calculateFitnessCoachBonus,
   currentSeasonWeek,
   resolveGameStart,
+  isBeforeGameStart,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
@@ -47,6 +48,9 @@ export class TrainingRosterLockSchedulerService {
   @Cron('0 0 22 * * 3', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('settlement.training.roster-lock', { ttlMs: 10 * 60_000 })
   async lockRosters(): Promise<void> {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
     const lockedAt = new Date();
 

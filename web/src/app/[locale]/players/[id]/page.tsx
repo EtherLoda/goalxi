@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type Player, type PlayerMatchLogEntry, type TransferAuction } from "@/lib/api";
 import { useTranslations } from "next-intl";
+import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import { useAuth } from "@/contexts/AuthContext";
 import { PlayerSeasonStatsCard } from "@/components/player/PlayerSeasonStatsCard";
 import { PlayerIdentity } from "@/components/player/profile/PlayerIdentity";
@@ -278,9 +279,9 @@ export default function PlayerDetailPage({ params }: PageProps) {
                 locale={resolvedParams?.locale ?? "zh"}
                 chips={
                   <>
-                    {player.potentialTier ? (
-                      <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface-variant">
-                        {player.potentialTier.replace("_", " ")}
+                    {player.potentialLevel != null ? (
+                      <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold tracking-[0.08em] text-on-surface-variant">
+                        {t("potential")} <PotentialLevelLabel level={player.potentialLevel} />
                       </span>
                     ) : null}
                     {player.isGoalkeeper ? (

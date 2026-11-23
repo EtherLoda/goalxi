@@ -9,6 +9,7 @@ import {
   GAME_SETTINGS,
   currentSeasonWeek,
   resolveGameStart,
+  isBeforeGameStart,
 } from '@goalxi/database';
 
 /**
@@ -78,6 +79,9 @@ export class SeniorDeclineSchedulerService {
   @Cron('0 0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Monday at 00:00 UTC
   @CronLocked('settlement.senior-decline.weekly', { ttlMs: 15 * 60_000 })
   async triggerWeeklyDecline() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const { season, week } = this.getCurrentSeasonWeek();
 
     this.logger.info(

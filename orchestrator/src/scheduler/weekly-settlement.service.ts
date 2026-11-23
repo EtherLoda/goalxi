@@ -7,6 +7,7 @@ import {
   GAME_SETTINGS,
   currentSeasonWeek,
   resolveGameStart,
+  isBeforeGameStart,
 } from '@goalxi/database';
 
 type SettlementKind =
@@ -80,6 +81,9 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
   @Cron('0 0 0 * * 4', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Thursday at 00:00 UTC
   @CronLocked('settlement.weekly.enqueue', { ttlMs: 15 * 60_000 })
   async processWeeklySettlement() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
 
     this.logger.info(
@@ -168,6 +172,9 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
   @Cron('0 15 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('settlement.construction.daily', { ttlMs: 10 * 60_000 })
   async constructionDailyCatchUp() {
+    // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
+    if (isBeforeGameStart(new Date(), this.gameStart)) return;
+
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
     const day = new Date().toISOString().slice(0, 10);
 

@@ -91,9 +91,9 @@ So an L20 veteran can actually be at very different XP totals (just-reached L20 
 | **PWI / overall** (Ch 4) | headline skills + potential + form combined, **not** the tier label |
 | **Experience / level** (Ch 4) | cumulative XP → label, caps at L20 |
 | **Position** (Ch 3) | headline skills + position = player's value to the team, **not** the tier label |
-| **potentialTier** (Ch 4) | a separate potential bracket (LOW / REGULAR / HIGH_PRO / ELITE / LEGEND), **a different system from this label set** — don't mix them up |
+| **potentialLevel** (Ch 4) | potential uses **this same 0–20 label set**: the average ceiling of the four strongest skills, e.g. "Apex (12)" |
 
-> `potentialTier` is a separate "potential ceiling" label. `tier label` is the "skill / experience grade" label. They sound similar but **are different systems**.
+> Potential and skill / experience grades **share one scale**: "Potential Apex" and "Passing Apex" are both level 12.
 
 ---
 
@@ -103,7 +103,6 @@ So an L20 veteran can actually be at very different XP totals (just-reached L20 
 ❌ **Mixing dimensions**: skill L12 + experience L20 is not a composite score, read them separately
 ❌ **"L20 = maxed"**: L20 is the display cap, the internal level keeps growing past it
 ❌ **"L0 = 0"**: L0 is the "no data" label, not a real "0 value" (a normal player starts at L1 Terrible)
-❌ **Confusing with potentialTier**: potential bracket ≠ skill/experience grade, two different systems
 ❌ **Only looking at the highest skill label**: each skill is independent; check all 10/9, not just the headline
 
 ---
@@ -112,4 +111,4 @@ So an L20 veteran can actually be at very different XP totals (just-reached L20 
 
 - [Ch 2: Player Skills](02-player-skills.md) — what the skills are, how they grow
 - [Ch 3: Player Positions](03-positions.md) — 14 positions + headline skills
-- [Ch 4: Player Other Attributes](04-player-attributes.md) — PWI / form / EXP / injury / specialty / potentialTier
+- [Ch 4: Player Other Attributes](04-player-attributes.md) — PWI / form / EXP / injury / specialty / potentialLevel

@@ -16,11 +16,11 @@ describe('init-date-resolver', () => {
       );
     });
 
-    it('still pushes a full week when init is itself a Monday', () => {
-      // Mon 2026-09-07 → next Mon is Mon 2026-09-14 (7 days out)
+    it('treats a Monday init date as the opening Monday itself', () => {
+      // Mon 2026-09-07 is the opening: week 1 starts that day.
       const init = new Date('2026-09-07T00:00:00Z');
       expect(computeSeasonWeekOneMonday(init).toISOString()).toBe(
-        '2026-09-14T00:00:00.000Z',
+        '2026-09-07T00:00:00.000Z',
       );
     });
 

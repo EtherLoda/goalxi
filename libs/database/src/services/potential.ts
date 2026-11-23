@@ -25,71 +25,29 @@ import type { PlayerSkills } from "../entities/player.entity";
  * `PlayerService` (used when a manager edits a player) and
  * `team-onboarding-generator` (used for every generated team).
  *
- * ## Two scales, deliberately
+ * ## One player-facing scale
  *
- * `PlayerTier` in `api/src/utils/player-generator.ts` is a NINE-step
- * label used only to pick a target PA while generating a player (see
- * `TIER_MEANS`). It is an internal generation knob.
+ * Potential is shown as a 0-20 level on the same scale and labels as
+ * skills (`derivePotentialLevel`, docs/design/potential-level-plan.md).
+ * The five-band `PotentialTier` (LOW / REGULAR / HIGH_PRO / ELITE /
+ * LEGEND) was removed on 2026-11-23.
  *
- * `PotentialTier` below is the FIVE-step product scale. It is the one
- * that reaches the API and the UI, and it is what
- * `web/src/app/[locale]/youth/squad/page.tsx` sorts on. CLAUDE.md lists
- * exactly these five names under the labels that may appear in
- * player-facing copy.
- *
- * Do not let the two leak into each other — see the note on
- * `derivePotentialTier`.
+ * `PlayerTier` in `api/src/utils/player-generator.ts` and
+ * {@link ScoutGenerationBand} below are internal generation knobs only;
+ * neither ever reaches the API.
  */
 
 /**
- * Product-facing potential band. These five strings are what the
- * frontend renders and sorts by, so they are load-bearing API values,
- * not cosmetic text.
+ * Internal band names for the legacy single-mean scout path (the founding
+ * youth squad). They pick medium/low impact coefficients and nothing
+ * else; they are never shown to players.
  */
-export enum PotentialTier {
-  LEGEND = "LEGEND",
-  ELITE = "ELITE",
-  HIGH_PRO = "HIGH_PRO",
-  REGULAR = "REGULAR",
-  LOW = "LOW",
-}
-
-/**
- * Lower bound of each band, descending. The last entry is the floor, so
- * every PA maps to exactly one tier.
- *
- * These thresholds predate this file (they lived in a private function
- * inside `scouts.controller.ts`) and are unchanged by the move.
- */
-export const POTENTIAL_TIER_THRESHOLDS: ReadonlyArray<
-  readonly [number, PotentialTier]
-> = [
-  [91, PotentialTier.LEGEND],
-  [81, PotentialTier.ELITE],
-  [71, PotentialTier.HIGH_PRO],
-  [56, PotentialTier.REGULAR],
-] as const;
-
-/** Returned for any PA below the lowest threshold. */
-export const POTENTIAL_TIER_FLOOR: PotentialTier = PotentialTier.LOW;
-
-/**
- * Map a potential ability to its product band.
- *
- * `scouts.controller.ts` used this for youth players while
- * `scouts.service.ts` stored the internal nine-step `PlayerTier` in the
- * same API field. The frontend sorts by the five-step scale, so a
- * candidate labelled `SUPERSTAR` / `ROTATION` / `PROSPECT` resolved to
- * `tierOrder[label] ?? 0` and sank to the bottom of the squad list while
- * displaying a badge outside the design system. Both paths now come
- * through here.
- */
-export function derivePotentialTier(pa: number): PotentialTier {
-  for (const [threshold, tier] of POTENTIAL_TIER_THRESHOLDS) {
-    if (pa >= threshold) return tier;
-  }
-  return POTENTIAL_TIER_FLOOR;
-}
+export type ScoutGenerationBand =
+  | "LEGEND"
+  | "ELITE"
+  | "HIGH_PRO"
+  | "REGULAR"
+  | "LOW";
 
 /**
  * How often each band is drawn when generating a prospect.
@@ -102,7 +60,7 @@ export function derivePotentialTier(pa: number): PotentialTier {
  * rather than by reference.
  */
 export const DEFAULT_TIER_DISTRIBUTION: Readonly<
-  Record<PotentialTier, number>
+  Record<ScoutGenerationBand, number>
 > = Object.freeze({
   LEGEND: 0.005,
   ELITE: 0.015,
@@ -111,83 +69,148 @@ export const DEFAULT_TIER_DISTRIBUTION: Readonly<
   LOW: 0.5,
 });
 
-/**
- * Weights applied to each skill group. Physical and technical count
- * full; mental is discounted; set pieces are near-irrelevant.
- */
-const PA_GROUP_WEIGHTS = {
-  physical: 1,
-  technical: 1,
-  mental: 0.4,
-  setPieces: 0.1,
-} as const;
-
-/**
- * Best achievable raw score, which depends on how many technical skills
- * the player type has.
- *
- * Outfield has 4 technical skills, keeper has 3 (`GKTechnical` omits
- * `positioning`, which a keeper reads from `mental`), so a keeper's
- * ceiling is lower and the divisor has to match or keepers are
- * permanently capped.
- */
-const PA_MAX_RAW = {
-  outfield:
-    2 * 20 +
-    4 * 20 +
-    2 * 20 * PA_GROUP_WEIGHTS.mental +
-    2 * 20 * PA_GROUP_WEIGHTS.setPieces,
-  goalkeeper:
-    2 * 20 +
-    3 * 20 +
-    2 * 20 * PA_GROUP_WEIGHTS.mental +
-    2 * 20 * PA_GROUP_WEIGHTS.setPieces,
-} as const;
-
 /** PA is reported on this scale; anything below the floor is clamped. */
 export const PA_MIN = 5;
 export const PA_MAX = 100;
 
-function sumGroup(group: unknown): number {
-  if (!group || typeof group !== "object") return 0;
-  return Object.values(group as Record<string, unknown>).reduce<number>(
-    (sum, value) => (typeof value === "number" ? sum + value : sum),
-    0,
-  );
+/** How many of a player's strongest skills define his potential. */
+export const POTENTIAL_TOP_SKILL_COUNT = 4;
+
+/** Highest value on the 0-20 skill scale; potential levels share it. */
+export const POTENTIAL_LEVEL_MAX = 20;
+
+/** Skill groups that count toward potential. Set pieces are excluded. */
+const POTENTIAL_SKILL_GROUPS = ["physical", "technical", "mental"] as const;
+
+/**
+ * A player's strongest non-set-piece skills, highest first.
+ *
+ * Ties are broken by skill key so the same player always yields the same
+ * list (transfer compare matches on these skills, so the order must be
+ * stable across calls).
+ */
+export function topSkillEntries(
+  skills: PlayerSkills | null | undefined,
+  count: number = POTENTIAL_TOP_SKILL_COUNT,
+): Array<[string, number]> {
+  if (!skills) return [];
+  const entries: Array<[string, number]> = [];
+  for (const group of POTENTIAL_SKILL_GROUPS) {
+    const block = (skills as unknown as Record<string, unknown>)[group];
+    if (!block || typeof block !== "object") continue;
+    for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
+      if (typeof value === "number" && Number.isFinite(value)) {
+        entries.push([key, value]);
+      }
+    }
+  }
+  entries.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return entries.slice(0, count);
+}
+
+/** Mean of the strongest {@link POTENTIAL_TOP_SKILL_COUNT} skills, 0-20. */
+export function topSkillAverage(
+  skills: PlayerSkills | null | undefined,
+): number {
+  const top = topSkillEntries(skills);
+  if (top.length === 0) return 0;
+  return top.reduce((sum, [, v]) => sum + v, 0) / top.length;
 }
 
 /**
  * Potential ability (0-100) from a player's potential skills.
  *
- * `rawPA = Σphysical + Σtechnical + 0.4·Σmental + 0.1·ΣsetPieces`,
- * normalised by the ceiling for the player's type.
+ * `PA = mean(top 4 non-set-piece potential skills) / 20 × 100`.
+ *
+ * The previous formula summed every skill (weak ones and set pieces
+ * included), so a striker's low defending ceiling dragged his potential
+ * down and PA 100 was unreachable. Potential now means "how good can his
+ * strengths get", on the same scale as the skills themselves.
  *
  * @param skills the player's potential skill block. `null`/undefined
  *   yields {@link PA_MIN} rather than throwing, because this runs on
  *   partially-populated JSONB during generation and on imported rows.
- * @param isGoalkeeper must be supplied by the caller. It cannot be
- *   inferred from `skills` alone: a keeper and an outfielder can both
- *   have a `technical` object, and the only distinguishing key
- *   (`reflexes` vs `finishing`) is a runtime detail this function
- *   should not guess at. Getting it wrong caps keepers at 86.
+ * @param _isGoalkeeper kept for call-site compatibility. Keepers and
+ *   outfielders now share one formula: both take their four strongest
+ *   skills, so there is no separate ceiling to pick.
  */
 export function calculatePotentialAbility(
   skills: PlayerSkills | null | undefined,
-  isGoalkeeper: boolean,
+  _isGoalkeeper: boolean,
 ): number {
   if (!skills) return PA_MIN;
-
-  const rawPA =
-    sumGroup(skills.physical) * PA_GROUP_WEIGHTS.physical +
-    sumGroup(skills.technical) * PA_GROUP_WEIGHTS.technical +
-    sumGroup(skills.mental) * PA_GROUP_WEIGHTS.mental +
-    sumGroup(skills.setPieces) * PA_GROUP_WEIGHTS.setPieces;
-
-  const maxRaw = isGoalkeeper ? PA_MAX_RAW.goalkeeper : PA_MAX_RAW.outfield;
-  if (maxRaw <= 0) return PA_MIN;
-
-  const pa = Math.round((rawPA / maxRaw) * PA_MAX);
+  const pa = Math.round((topSkillAverage(skills) / POTENTIAL_LEVEL_MAX) * PA_MAX);
   return Math.min(PA_MAX, Math.max(PA_MIN, pa));
+}
+
+/**
+ * Player-facing potential level, 0-20 — the same scale and labels as
+ * skills (`SKILL_TIERS` in `skill-tier.ts`). "Potential 12" means his four
+ * strongest skills can average 12.
+ */
+export function derivePotentialLevel(
+  skills: PlayerSkills | null | undefined,
+): number {
+  const level = Math.floor(topSkillAverage(skills));
+  return Math.min(POTENTIAL_LEVEL_MAX, Math.max(0, level));
+}
+
+/** Same level, from a PA already computed with the new formula. */
+export function potentialLevelFromPA(pa: number): number {
+  const level = Math.floor((pa / PA_MAX) * POTENTIAL_LEVEL_MAX + 1e-9);
+  return Math.min(POTENTIAL_LEVEL_MAX, Math.max(0, level));
+}
+
+/**
+ * One generation band: how often it is drawn, the mean of a player's
+ * `high`-impact potential skills, and the discount applied to his
+ * `medium` / `low` skills.
+ */
+export interface PotentialGenerationBand {
+  readonly name: string;
+  readonly weight: number;
+  readonly mean: number;
+  readonly medium: number;
+  readonly low: number;
+}
+
+/** Std-dev of each potential skill around its band mean. */
+export const POTENTIAL_BAND_STDDEV = 2;
+
+/**
+ * Plan C (docs/design/potential-level-plan.md §3) — the single source of
+ * truth for how potential is distributed among new senior players AND
+ * senior scout candidates (scout level only changes how many draws a club
+ * gets, never what is drawn). Weights sum to 100.
+ *
+ * Resulting potential level: peak at 12-13, ~7% at 16+, <1% at 18+.
+ */
+export const SENIOR_POTENTIAL_BANDS: ReadonlyArray<PotentialGenerationBand> =
+  Object.freeze([
+    { name: "LEGEND", weight: 0.5, mean: 18.8, medium: 0.85, low: 0.5 },
+    { name: "WORLD_CLASS", weight: 2.5, mean: 16.8, medium: 0.88, low: 0.55 },
+    { name: "SUPERSTAR", weight: 6, mean: 15.8, medium: 0.9, low: 0.6 },
+    { name: "STAR", weight: 11, mean: 14.8, medium: 0.92, low: 0.7 },
+    { name: "REGULAR", weight: 22, mean: 12.8, medium: 0.95, low: 0.8 },
+    { name: "ROTATION", weight: 22, mean: 11.8, medium: 0.97, low: 0.85 },
+    { name: "BACKUP", weight: 15, mean: 10.8, medium: 0.98, low: 0.9 },
+    { name: "PROSPECT", weight: 13, mean: 8.8, medium: 0.99, low: 0.95 },
+    { name: "FRINGE", weight: 6, mean: 6.8, medium: 0.99, low: 0.98 },
+    { name: "AMATEUR", weight: 2, mean: 4.8, medium: 1.0, low: 1.0 },
+  ]);
+
+/** Draw one band by weight. */
+export function pickPotentialBand(
+  bands: ReadonlyArray<PotentialGenerationBand> = SENIOR_POTENTIAL_BANDS,
+  random: () => number = Math.random,
+): PotentialGenerationBand {
+  const total = bands.reduce((sum, b) => sum + b.weight, 0);
+  let roll = random() * total;
+  for (const band of bands) {
+    roll -= band.weight;
+    if (roll < 0) return band;
+  }
+  return bands[bands.length - 1];
 }
 
 /**

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import {
   api,
   type AcademyPlayerDetail,
@@ -201,7 +202,7 @@ export default function AcademyDossierPage() {
                   <MetaCell label={t("age")}>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</MetaCell>
                   <MetaCell label={t("player.potential")}>
                     <span className="text-primary">
-                      {detail.potentialTier ? t(`potentialTiers.${detail.potentialTier}`) : t("player.unknown")}
+                      <PotentialLevelLabel level={detail.potentialLevel} fallback={t("player.unknown")} />
                     </span>
                   </MetaCell>
                 </div>

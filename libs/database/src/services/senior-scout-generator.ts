@@ -25,7 +25,11 @@ import {
   generateScoutCandidate,
   GeneratedScoutCandidate,
 } from "./scout-generator";
-import { DEFAULT_TIER_DISTRIBUTION } from "./potential";
+import {
+  DEFAULT_TIER_DISTRIBUTION,
+  derivePotentialLevel,
+  SENIOR_POTENTIAL_BANDS,
+} from "./potential";
 import { getRandomNameByNationality } from "../constants/name-database";
 
 /**
@@ -73,6 +77,9 @@ export function generateSeniorScoutCandidate(
   const raw = generateScoutCandidate({
     tierDistribution: DEFAULT_TIER_DISTRIBUTION,
     algorithm: "gaussian",
+    // Plan C: same potential distribution as new senior players. Scout
+    // level only changes how many draws a club gets.
+    potentialBands: SENIOR_POTENTIAL_BANDS,
     gaussianMean: SCOUT_SENIOR_GAUSSIAN_MEAN,
     gaussianStdDev: SCOUT_SENIOR_GAUSSIAN_STDDEV,
     impactCoefficients: SCOUT_IMPACT_COEFFICIENTS,
@@ -114,6 +121,11 @@ export function generateSeniorScoutCandidate(
       potential,
       raw.isGoalkeeper,
     ) as GeneratedScoutCandidate["potentialSkills"],
+    // The senior caps above can move potential skills, so the level the
+    // shared generator reported is re-derived from the capped values.
+    potentialLevel: derivePotentialLevel(
+      rebuildSkills(potential, raw.isGoalkeeper) as never,
+    ),
   };
 }
 
@@ -159,11 +171,9 @@ export async function seedSeniorScoutCandidate(
     teamId,
     playerData: {
       ...playerData,
-      // The shared generator produces a potentialTier for
-      // every candidate; only reveal it externally when
-      // `potentialRevealed === true`.
-      potentialTier: playerData.potentialRevealed
-        ? playerData.potentialTier
+      // Only reveal the potential level when `potentialRevealed`.
+      potentialLevel: playerData.potentialRevealed
+        ? derivePotentialLevel(playerData.potentialSkills)
         : undefined,
     } as unknown as ScoutCandidatePlayerData,
     expiresAt,

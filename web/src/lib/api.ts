@@ -23,8 +23,8 @@ export interface AcademyPlayer {
   specialty: { code: string; tier: string | null } | null;
   /** Current injury, or null when fit. */
   injury: { state: "minor" | "severe"; type: "muscle" | "ligament" | "joint" | "head" | "other"; weeks: number } | null;
-  /** Null until the ceiling has been scouted (M2 fog); see potentialKnown. */
-  potentialTier: string | null;
+  /** 0-20 potential level; null until the ceiling has been scouted (M2 fog). */
+  potentialLevel: number | null;
   potentialKnown: boolean;
   slotIndex: number | null;
   awareness: number;
@@ -179,7 +179,8 @@ export interface AcademyOffer {
   position: string | null;
   isGoalkeeper: boolean;
   specialty: { code: string; tier: string | null } | null;
-  potentialTier: string | null;
+  /** 0-20 potential level; null while fogged. */
+  potentialLevel: number | null;
   awareness: number;
   skills: AcademySkill[];
   expiresAt: string;
@@ -844,7 +845,8 @@ interface Player {
   currentSkills: PlayerSkills;
   potentialSkills: PlayerSkills;
   potentialAbility: number;
-  potentialTier: string;
+  /** 0-20 potential level on the skill scale; null while fogged. */
+  potentialLevel: number | null;
   /** [RFC 0001] Optional; legacy field from when youth had a separate
    *  `isPromoted` boolean. After unification this is always false; the
    *  player is "youth" iff `isYouth === true`. */
@@ -2475,12 +2477,18 @@ export const api = {
       week: number;
       seasonLengthWeeks: number;
       regularSeasonWeeks: number;
+      /** False before the opening Monday. */
+      started: boolean;
+      /** Opening instant (Monday 00:00 UTC), ISO. */
+      startsAt: string;
     }> => {
       return request<{
         season: number;
         week: number;
         seasonLengthWeeks: number;
         regularSeasonWeeks: number;
+        started: boolean;
+        startsAt: string;
       }>("/game/current");
     },
 
@@ -3234,7 +3242,7 @@ export interface YouthPlayer {
   createdDay: number;
   nationality?: string;
   isGoalkeeper: boolean;
-  potentialTier?: string;
+  potentialLevel?: number;
   potentialRevealed: boolean;
   abilities?: string[];
   revealLevel: number;

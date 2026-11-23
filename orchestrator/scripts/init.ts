@@ -9,9 +9,9 @@
  * Flags:
  *   --init-date   (required, unless --wipe-only)
  *                 ISO date `YYYY-MM-DD`. Stored in
- *                 `system_config.init_date` and used to
- *                 anchor the senior schedule (first match
- *                 = following Monday 00:00 UTC).
+ *                 `system_config.init_date`. Must be a
+ *                 Monday: it is the opening (season 1 week 1,
+ *                 00:00 UTC). May be in the future (pre-open).
  *   --force       Drop every row from every game table
  *                 and rebuild from scratch. Default is
  *                 idempotent (no-op when data exists).
@@ -193,6 +193,25 @@ async function main(): Promise<number> {
         'Use --wipe-only if you only want to drop data.',
     );
     return 1;
+  }
+  // 2026-11-23: --init-date is the OPENING Monday (season 1, week 1, 00:00
+  // UTC = 08:00 Beijing). It may be in the future: until then the game is
+  // "pre-open" — sign-up, squads, tactics, academy founding and transfers
+  // work; weekly settlement waits.
+  if (initDate && initDate.getUTCDay() !== 1) {
+    console.error(
+      `[init] --init-date=${args.initDate} is not a Monday. ` +
+        'The opening must be a Monday (00:00 UTC). Pick the previous or next Monday.',
+    );
+    return 1;
+  }
+  if (initDate) {
+    const opens = initDate.getTime() > Date.now();
+    console.log(
+      `[init] season 1 opens ${initDate.toISOString()} ` +
+        `(${new Date(initDate.getTime() + 8 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')} Beijing)` +
+        (opens ? ' — pre-open until then' : ' — already open'),
+    );
   }
 
   // Use the env-fallback resolver when the date is missing

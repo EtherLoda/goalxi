@@ -244,7 +244,7 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   `academy_id = null`; the weekly `youth-settlement` tick deletes them
 >   (`purgeCandidates`), so a candidate never survives its week. The automatic
 >   intake (`generateIntake`, `YOUTH_INTAKE_SIZE`, `YOUTH_DRAW_CAP`) is gone;
->   a bumper year now means every call guarantees `potentialAbility >= 75`.
+>   a bumper year now means every call guarantees potential level ≥ 15 (`INTAKE_BOOM_MIN_POTENTIAL_LEVEL`).
 >   Both academy roles cap at `ACADEMY_STAFF_MAX_LEVEL = StaffLevel.LEVEL_3`
 >   (`staffs.service.ts`) and do **not** count against `MAX_STAFF_PER_TEAM`.
 >
@@ -459,7 +459,7 @@ When building any **player-facing** content (the in-app help assistant, FAQ entr
 - Specific overall-number ranges for tiers (`5-6 档 overall`)
 
 **Keep in player-facing copy**:
-- Tier label names (LOW / REGULAR / HIGH_PRO / ELITE / LEGEND) — these are product UI badges, not engine internals
+- Skill / potential tier label names (the 0–20 `SKILL_TIERS` labels, e.g. 顶尖 / Apex) — potential uses the same scale since 2026-11-23; the old LOW / REGULAR / HIGH_PRO / ELITE / LEGEND badges are gone
 - Relative qualitative comparisons ("WBL 比 LB 进攻属性高很多")
 - Priority labels (极重要 / 重要 / 次要 / 辅助)
 - Position names + role descriptions
@@ -501,3 +501,23 @@ The KB schema carries a top-level `noSilentOmission: true` flag so the loader / 
 - ESLint + Prettier for formatting
 - Jest for testing
 - Conventional commits (commitlint configured)
+
+### Game opening / pre-open (2026-11-23)
+
+- `pnpm init:run --init-date=YYYY-MM-DD` takes the **opening Monday** (season 1
+  week 1, 00:00 UTC = 08:00 Beijing) and rejects any other weekday. It may be
+  in the future. `computeSeasonWeekOneMonday` now returns a Monday init date
+  unchanged (it used to push +7, which put fixture week 1 one week after the
+  clock's week 1).
+- Before the opening, `currentSeasonWeek` clamps to S1 W1 (never week 0 or
+  negative) and `isBeforeGameStart(now, gameStart)` is true. Every weekly
+  settlement cron returns early while it holds (weekly settlement, construction
+  catch-up, roster lock, finance, senior decline, season transitions, league
+  awards, academy rollover, academy report). Match / cup crons need no guard —
+  nothing is due before the opening. The auction cron is deliberately NOT
+  guarded so pre-open transfers settle.
+- Pre-open features: sign-up and claiming, squads and league groups, tactics,
+  academy founding (and scouting/observation, keyed to S1 W1), transfers.
+- `GET /game/current` adds `started` + `startsAt`; the header shows a countdown
+  in the user's timezone and reloads the page at the opening.
+

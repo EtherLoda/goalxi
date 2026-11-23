@@ -443,14 +443,30 @@ export const STAFF_PORTRAITS: StaffPortrait[] = [
     name: 'Bram de Vries',
   },
   // 2026-11-23: the academy analyst (Lv1-3) sets the observation budget.
-  // No dedicated portrait art yet: these keys reuse the scout set until the
-  // analyst portraits are uploaded under the same `youth_analyst-*` names.
+  // No dedicated analyst art yet, so all five variants borrow scout files:
+  // the hire pool still shows a different face per analyst, and the catalog
+  // spec allows exactly this documented cross-role reuse. Swap the keys for
+  // `youth_analyst-*` once the art is uploaded.
   {
     key: 'youth_scout-f1',
     role: StaffRole.YOUTH_ANALYST,
     gender: 'female',
     nationality: 'SE',
     name: 'Linnea Berg',
+  },
+  {
+    key: 'youth_scout-f2',
+    role: StaffRole.YOUTH_ANALYST,
+    gender: 'female',
+    nationality: 'NG',
+    name: 'Adaeze Obi',
+  },
+  {
+    key: 'youth_scout-m1',
+    role: StaffRole.YOUTH_ANALYST,
+    gender: 'male',
+    nationality: 'GB',
+    name: 'Callum Reid',
   },
   {
     key: 'youth_scout-m2',
