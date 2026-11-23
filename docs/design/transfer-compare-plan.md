@@ -204,10 +204,10 @@ d = |ageDays − ageDays₀| / 77
 
 | 层 | 技能档宽 | 年龄 | 潜力容差 | 时间窗口 |
 |---|---|---|---|---|
-| L0 | 标准（3 档；17–18 岁 5 档） | ±1 岁 | ±1 / ±1 / ±2 | 28 天 |
-| L1 | 同上 | ±1 岁 | ±1 / ±1 / ±2 | 56 天 |
-| L2 | +2 档（5 档；17–18 岁 7 档） | ±1.5 岁 | ±2 / ±2 / ±3 | 56 天 |
-| L3 | 只匹配最高 **3** 项技能 | ±2 岁 | ±3 / ±3 / ±4 | 1 赛季 |
+| L0 | 标准（3 档；17–18 岁 5 档） | ±1 岁 | ±1 / ±1 / ±2 | 42 天 |
+| L1 | 同上 | ±1 岁 | ±1 / ±1 / ±2 | 1 赛季（77 天） |
+| L2 | +2 档（5 档；17–18 岁 7 档） | ±1.5 岁 | ±2 / ±2 / ±3 | 1 赛季 |
+| L3 | 只匹配最高 **3** 项技能 | ±2 岁 | ±3 / ±3 / ±4 | 2 赛季 |
 
 - 先放宽时间，再放宽技能，因为同类球员的价格比「近期」更重要。
 - 返回实际命中的层级 `level`，UI 据此显示「条件已放宽」。
@@ -217,7 +217,7 @@ d = |ageDays − ageDays₀| / 77
 
 在最终样本上计算，权重 `w = timeDecay × approxFactor × flagFactor`：
 
-- `timeDecay = 0.5 ^ (ageOfSaleDays / H)`，半衰期 `H = 14` 游戏日。
+- `timeDecay = 0.5 ^ (ageOfSaleDays / H)`，半衰期 `H = 21` 游戏日。
 - `approxFactor = approximate ? 0.5 : 1`；`flagFactor` 见 5.2。
 - 输出：加权中位数、加权 P25 / P75、算术平均、最小 / 最大、样本数。
 - **不做能力修正**：技能已经按档匹配，样本本身足够接近，直接用原始成交价，玩家看到的列表和统计口径一致、好理解。
@@ -377,11 +377,44 @@ GET /transfer/market-index → { "positionGroup": { "GK": 1.04, … }, "overall"
 
 ---
 
+## 10.1 实现状态
+
+- **P0（2026-11-23，代码完成，待本地跑测试 / 迁移）**
+  - 实体 `libs/database/src/entities/transfer-market-sale.entity.ts`，标记位 `MARKET_SALE_FLAGS`（含预留的 `BUYOUT`、开发数据用的 `SEED`）。
+  - 迁移 `api/src/database/migrations/1789710000000-CreateTransferMarketSale.ts`：外键到 `transfer_transaction`（级联删除），`transfer_transaction_id` 唯一，`potential_level` 0–20 约束，4 个索引。
+  - 纯函数 `buildMarketSale()`（`libs/database/src/services/transfer-market-sale.ts`），结算、回填、seed 共用。
+  - `transfer.processor.ts` 第 8b 步：仅 `AUCTION_COMPLETE` 写快照，与结算同一事务。
+  - 单测：`transfer-market-sale.spec.ts`；`transfer.processor.spec.ts` 新增 3 条（写入一行、一口价不写、回滚不写）。
+  - 未做（留到 P1）：历史回填脚本、seed 脚本。
+
+- **P1（2026-11-23，代码完成，待本地跑测试）**
+  - 匹配逻辑纯函数 `libs/database/src/services/transfer-compare.ts`：`buildCompareTarget`、`saleMatches`、`compareDistance`、`runCompare`、`compareStats`（加权分位数 + 时间衰减 + 标记降权）；单测 `transfer-compare.spec.ts`。
+  - 接口 `GET /transfer/compare?auctionId=|playerId=`：`api/src/api/transfer/transfer-compare.service.ts`；只取在售拍卖或本队球员；一次查出最宽窗口（1 赛季、±2 岁）的候选，再在内存里逐层放宽；生产环境排除 seed 行。
+  - 前端 `TransferComparePanel`（拍卖详情侧栏，技能网格下方）、`api.transfers.compare`、`transfers.compare` 中英文文案。
+  - seed 脚本 `pnpm --filter goalxi-api market:seed [-- --count N --clear]`：按潜力、能力、年龄定价，±25% 对数正态噪声、整季约 +8% 趋势；每行一条占位 `transfer_transaction` 满足外键。
+  - 已接入：拍卖详情侧栏；挂牌弹窗（球员页 `ListPlayerModal`，起拍价 > P75 × 1.5 时提示可能流拍）；球员详情页侧栏（在售拍卖对所有人显示，否则只对本队球员显示）。
+  - 未做：Redis 缓存（§7.3，先靠单次查询）、历史回填脚本、转会列表的行情小标（P2）。
+
+- **P2（2026-11-23，代码完成，待本地跑测试）**
+  - 风控 §5.1：结算写快照时查近 28 天同一对俱乐部的成交（双向），已有 ≥ 2 笔则 `excluded = true`（保留行）；比较时剔除无竞价且偏离候选中位数 5 倍以上的成交（`dropPriceOutliers`）。同 IP / 关联账号规则未做（没有账号关联数据）。
+  - 降权 §5.2：已在 P1 的 `saleWeight` 里（无竞价 / 起拍价成交 ×0.7，伤病 ×0.5）。
+  - 市场指数 §6（简化版）：不做回归，按「位置组 × 年龄段 × 潜力档 × 能力档」分桶，最近 7 天成交价 ÷ 之前 28 天同桶中位数，取中位数；样本 < 10 不显示。`GET /transfer/market-index`，进程内缓存 10 分钟。
+  - 列表行情小标：`GET /transfer/market-tags` 一次返回所有在售拍卖的 低于 / 接近 / 高于行情；转会列表卡片价格下方显示，列表顶部显示「本周转会价格较前四周 +x%」。
+
+- **缓存（2026-11-23）**：走全局 `CACHE_MANAGER`（Redis，`modules-set.ts` 注册），key 前缀 `tc:v1:`，读写失败只记 debug 日志、照常计算。
+  - `compare`：鉴权之后按目标签名（球员 id + 年龄 + 最高 4 项显示档 + 潜力档 + 特长 + 游戏日 的哈希）缓存整个响应，60 秒。
+  - `market-tags`：只缓存每个目标的统计值（中位数 / P25 / P75 / 置信度），60 秒；行情标签每次用实时 `currentPrice` 现算，出价后立刻生效。只有缓存未命中时才查成交池。
+  - `market-index`：按游戏日缓存 10 分钟（原来的进程内缓存去掉，多实例共享）。
+  - 不做主动失效：新成交最多 60 秒 / 10 分钟后反映出来。
+
 ## 11. 待定问题
 
 已决：显示名字和买卖双方（D9）；潜力可见（D10）；技能按显示整数分档（D11）；年龄 4 段（D12）；潜力用 0–20 档、按档数容差（D13）。
 
-1. **技能显示的取整方式**：4.3 假设界面对技能向下取整。`PlayerStatsCard.tsx` 用的是 `Math.floor(current)`，与假设一致；实现前再核对技能网格等其他显示位置，两边复用同一个函数。
-2. **青训球员**：青训有迷雾（`revealLevel`），若会进转会市场，先排除出比较。
-3. **时间窗口和半衰期**：28 天 / 14 天是按「一年 77 天」估的，上线后按成交量调。
-4. **一口价恢复后**：是否单独展示「一口价成交」，还是和拍卖混在一起降权。
+已决（2026-11-23）：
+- **技能取整**：统一向下取整。`SkillBar` 本来就是 `Math.floor`；转会列表卡片 `TransferPlayerCard` 原来输出原始小数，已改为向下取整。
+- **青训球员**：青训球员在 `youth_player` 表，提拔后才进 `player`，拍卖只针对 `player`，所以不会进入比较。若以后两表合并，需在挂牌和比较里补 `isYouth` 检查。
+- **时间窗口和半衰期**：放宽为 L0 42 天 / L1、L2 1 赛季 / L3 2 赛季，半衰期 21 天（`COMPARE_MAX_WINDOW_DAYS` = 154）。
+
+待定：
+1. **一口价恢复后**：是否单独展示「一口价成交」，还是和拍卖混在一起降权。恢复一口价时再定。

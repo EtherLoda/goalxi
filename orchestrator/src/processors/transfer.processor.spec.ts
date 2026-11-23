@@ -15,6 +15,7 @@ import {
   FinanceEntity,
   TransactionEntity,
   TransferTransactionEntity,
+  TransferMarketSaleEntity,
   TransferTransactionStatus,
   Uuid,
 } from '@goalxi/database';
@@ -59,6 +60,8 @@ describe('TransferProcessor', () => {
 
   let repos: Record<string, any>;
   let managerCreate: jest.Mock;
+  let managerSave: jest.Mock;
+  let priorTrades: Array<{ sellerTeamId: string; buyerTeamId: string; gameDay: number }>;
   let financeQuery: { where: jest.Mock; setLock: jest.Mock; getOne: jest.Mock };
   let rows: Record<string, any>;
   let txCalls: number;
@@ -101,8 +104,8 @@ describe('TransferProcessor', () => {
     rows = {
       buyerTeam: { id: BUYER, userId: 'buyer-user', lockedCash: 0 },
       sellerTeam: { id: SELLER, userId: 'seller-user' },
-      'team:buyer-team': { id: BUYER, userId: 'buyer-user', lockedCash: 0 },
-      'team:seller-team': { id: SELLER, userId: 'seller-user' },
+      'team:buyer-team': { id: BUYER, name: 'Buyer FC', userId: 'buyer-user', lockedCash: 0 },
+      'team:seller-team': { id: SELLER, name: 'Seller FC', userId: 'seller-user' },
       'finance:buyer-team': finance(BUYER, 5_000_000),
       'finance:seller-team': finance(SELLER, 1_000_000),
       player: {
@@ -110,11 +113,32 @@ describe('TransferProcessor', () => {
         name: 'Test Player',
         teamId: SELLER,
         onTransfer: true,
+        createdDay: 0,
+        isGoalkeeper: false,
+        position: 'CM',
+        currentSkills: {
+          physical: { pace: 10, strength: 10 },
+          technical: { finishing: 10, passing: 12, dribbling: 11, defending: 8 },
+          mental: { positioning: 9, composure: 9 },
+          setPieces: { freeKicks: 5, penalties: 5 },
+        },
+        potentialSkills: {
+          physical: { pace: 14, strength: 12 },
+          technical: { finishing: 12, passing: 15, dribbling: 14, defending: 10 },
+          mental: { positioning: 12, composure: 12 },
+          setPieces: { freeKicks: 8, penalties: 8 },
+        },
       },
       auction: {
         id: AUCTION_ID,
         bidLockAmount: FEE,
         currentBidderId: BUYER,
+        startPrice: 500_000,
+        bidHistory: [
+          { teamId: BUYER, amount: 600_000, timestamp: 't1' },
+          { teamId: 'other', amount: 800_000, timestamp: 't2' },
+          { teamId: BUYER, amount: FEE, timestamp: 't3' },
+        ],
       },
     };
   };
@@ -163,6 +187,7 @@ describe('TransferProcessor', () => {
     casUpdate.mockImplementation(applyCas);
     mockLogger.child.mockReturnValue(mockLogger);
     resetRows();
+    priorTrades = [];
 
     repos = {
       AuctionEntity: {
@@ -184,6 +209,18 @@ describe('TransferProcessor', () => {
       TransactionEntity: { save: jest.fn(async (r: any) => r) },
       PlayerEventEntity: { save: jest.fn(async (r: any) => r) },
       PlayerTransactionEntity: { save: jest.fn(async (r: any) => r) },
+      // Reciprocal-trade lookup before the market snapshot (§5.1).
+      TransferMarketSaleEntity: {
+        createQueryBuilder: jest.fn(() => {
+          const qb: any = {
+            select: jest.fn(() => qb),
+            where: jest.fn(() => qb),
+            andWhere: jest.fn(() => qb),
+            getMany: jest.fn(async () => priorTrades),
+          };
+          return qb;
+        }),
+      },
       // `scheduleSeasonWeek` asks the fixture list which week we are in;
       // without this entry `manager.getRepository(MatchEntity)` is
       // undefined and the settlement throws before writing a ledger row.
@@ -205,11 +242,12 @@ describe('TransferProcessor', () => {
     };
 
     managerCreate = jest.fn((_e: any, row: any) => row);
+    managerSave = jest.fn(async (r: any) => r);
     const manager = {
       getRepository: jest.fn((entity: any) => repos[entity?.name]),
       createQueryBuilder: jest.fn(() => financeQuery),
       create: managerCreate,
-      save: jest.fn(async (r: any) => r),
+      save: managerSave,
     };
 
     txCalls = 0;
@@ -575,6 +613,56 @@ describe('TransferProcessor', () => {
       // Resolves, not rejects: the money already moved.
       await expect(processor.process(job())).resolves.toBeUndefined();
       expect(rows['finance:buyer-team'].balance).toBe(5_000_000 - FEE);
+    });
+  });
+  describe('transfer-compare snapshot', () => {
+    const savedSales = () =>
+      managerSave.mock.calls
+        .map((c) => c[0])
+        .filter((r) => r instanceof TransferMarketSaleEntity);
+
+    it('writes one market sale for a completed auction', async () => {
+      await processor.process(job());
+      const sales = savedSales();
+      expect(sales).toHaveLength(1);
+      expect(sales[0]).toMatchObject({
+        transferTransactionId: TX_ID,
+        auctionId: AUCTION_ID,
+        playerId: PLAYER_ID,
+        price: FEE,
+        startPrice: 500_000,
+        bidCount: 3,
+        distinctBidders: 2,
+        sellerTeamName: 'Seller FC',
+        buyerTeamName: 'Buyer FC',
+        positionGroup: 'OUT',
+      });
+      expect(sales[0].topSkills).toHaveLength(4);
+      expect(sales[0].excluded).toBe(false);
+    });
+
+    it('keeps but excludes a sale between clubs that keep trading with each other', async () => {
+      const { currentGameDay } = jest.requireActual('@goalxi/database');
+      const today = currentGameDay();
+      priorTrades = [
+        { sellerTeamId: BUYER, buyerTeamId: SELLER, gameDay: today - 3 },
+        { sellerTeamId: SELLER, buyerTeamId: BUYER, gameDay: today - 10 },
+      ];
+      await processor.process(job());
+      const sales = savedSales();
+      expect(sales).toHaveLength(1);
+      expect(sales[0].excluded).toBe(true);
+    });
+
+    it('does not record buyouts (D3)', async () => {
+      await processor.process(job({ type: 'BUYOUT' }));
+      expect(savedSales()).toHaveLength(0);
+    });
+
+    it('writes nothing when settlement rolls back', async () => {
+      settlementError = new Error('boom');
+      await expect(processor.process(job())).rejects.toThrow();
+      expect(savedSales()).toHaveLength(0);
     });
   });
 });

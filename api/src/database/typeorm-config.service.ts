@@ -31,6 +31,7 @@ import {
   YouthTrainingLogEntity,
   YouthFixtureRequestEntity,
   YouthPlayerEntity,
+  TransferMarketSaleEntity,
 } from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -71,6 +72,8 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
       retryDelay: 3000,
       entities: [
         __dirname + '/../**/*.entity{.ts,.js}',
+        // libs/database entity, not covered by the glob above.
+        TransferMarketSaleEntity,
         UserEntity,
         SessionEntity,
         TeamEntity,

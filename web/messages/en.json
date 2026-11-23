@@ -1182,6 +1182,45 @@
       "showing": "{count} deals · page {page} of {total}",
       "prev": "Prev",
       "next": "Next"
+    },
+    "compare": {
+      "title": "Market reference",
+      "error": "Couldn't load market reference",
+      "conditions": "Matched on",
+      "ageCondition": "age {age} ±1",
+      "potential": "Potential",
+      "relaxed": "criteria relaxed",
+      "median": "Median price of similar players",
+      "range": "Range",
+      "samples": "{n} sales · last {days} days",
+      "lowConfidence": "Few sales — treat as a rough guide",
+      "none": "No similar players sold recently",
+      "ageShort": "{y}y {d}d",
+      "daysAgo": "{n}d ago",
+      "showAll": "Show all {n}",
+      "showLess": "Show less",
+      "ageGroup": {
+        "youth": "Matched mainly on potential",
+        "developing": "Leaning on potential",
+        "prime": "Leaning on ability",
+        "veteran": "Matched mainly on ability"
+      },
+      "position": {
+        "below": "Current price is below market",
+        "near": "Current price is near market",
+        "above": "Current price is above market"
+      },
+      "flag": {
+        "noCompetition": "no competition"
+      },
+      "startTooHigh": "Start price is well above recent similar sales — the auction may get no bids",
+      "tag": {
+        "below": "Below market",
+        "near": "Near market",
+        "above": "Above market"
+      },
+      "tagHint": "Current price compared with recent sales of similar players",
+      "indexLine": "Transfer prices this week vs the previous four: {pct}"
     }
   },
   "shortlist": {

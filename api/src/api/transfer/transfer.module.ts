@@ -4,6 +4,7 @@ import {
   PlayerEventEntity,
   PlayerTransactionEntity,
   TeamEntity,
+  TransferMarketSaleEntity,
   TransferTransactionEntity,
 } from '@goalxi/database';
 import { Module } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { AuthModule } from '../auth/auth.module';
 import { FinanceModule } from '../finance/finance.module';
 import { NotificationModule } from '../notification/notification.module';
 import { AuctionService } from './auction.service';
+import { TransferCompareService } from './transfer-compare.service';
 import { TransferController } from './transfer.controller';
 
 @Module({
@@ -24,6 +26,7 @@ import { TransferController } from './transfer.controller';
       PlayerEntity,
       TeamEntity,
       TransferTransactionEntity,
+      TransferMarketSaleEntity,
     ]),
     AuthModule,
     FinanceModule,
@@ -31,7 +34,7 @@ import { TransferController } from './transfer.controller';
     NotificationModule,
   ],
   controllers: [TransferController],
-  providers: [AuctionService],
+  providers: [AuctionService, TransferCompareService],
   exports: [AuctionService],
 })
 export class TransferModule {}

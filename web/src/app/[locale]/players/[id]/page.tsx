@@ -14,6 +14,7 @@ import { PlayerStatTiles } from "@/components/player/profile/PlayerStatTiles";
 import { PlayerSkillGrid } from "@/components/player/profile/PlayerSkillGrid";
 import { PlayerProfileNav } from "@/components/player/profile/PlayerProfileNav";
 import { PlayerMatchList } from "@/components/player/profile/PlayerMatchLog";
+import TransferComparePanel from "@/components/transfers/TransferComparePanel";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -30,6 +31,12 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
   const [startPrice, setStartPrice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [marketP75, setMarketP75] = useState<number | null>(null);
+  const formatCurrency = (value: number) => `£${value.toLocaleString()}`;
+  const startValue = parseInt(startPrice, 10);
+  // transfer-compare-plan.md §8: a start price far above recent sales
+  // usually means nobody bids.
+  const tooHigh = marketP75 !== null && Number.isFinite(startValue) && startValue > marketP75 * 1.5;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +73,7 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-sm bg-gradient-to-b from-ink-750 to-ink-800 rounded-2xl border border-edge/50 shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-gradient-to-b from-ink-750 to-ink-800 rounded-2xl border border-edge/50 shadow-2xl overflow-hidden">
         <div className="relative px-6 pt-6 pb-4">
           <div className="absolute inset-0 bg-linear-to-r from-accent/5 to-transparent pointer-events-none" />
           <div className="flex items-center justify-between">
@@ -139,6 +146,19 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
                 className="w-full bg-ink-850 border border-edge/40 rounded-lg pl-7 pr-3 py-2.5 text-frost font-headline text-sm placeholder:text-faint focus:outline-none focus:border-accent/60 transition-colors"
               />
             </div>
+          </div>
+
+          {tooHigh ? (
+            <p className="text-xs text-amber-300">{t("transfers.compare.startTooHigh")}</p>
+          ) : null}
+
+          <div className="rounded-xl border border-edge/20 bg-ink-700/60 p-3">
+            <TransferComparePanel
+              query={{ playerId: player.id }}
+              formatCurrency={formatCurrency}
+              onStats={(s) => setMarketP75(s?.p75 ?? null)}
+              previewCount={3}
+            />
           </div>
 
           {error && <p className="text-red-400 text-xs">{error}</p>}
@@ -506,11 +526,22 @@ export default function PlayerDetailPage({ params }: PageProps) {
             </div>
             </div>
 
-            <aside className="flex min-w-0 flex-col">
+            <aside className="flex min-w-0 flex-col gap-panel">
               <PlayerProfileNav
                 playerId={player.id}
                 locale={resolvedParams?.locale ?? "zh"}
               />
+              {/* Market reference: in-flight auctions for everyone, own
+                  players otherwise (the API refuses other clubs' players). */}
+              {auction || isMyPlayer ? (
+                <div className="glass-panel rounded-2xl p-panel">
+                  <TransferComparePanel
+                    query={auction ? { auctionId: auction.id } : { playerId: player.id }}
+                    currentPrice={auction?.currentPrice}
+                    formatCurrency={formatCurrency}
+                  />
+                </div>
+              ) : null}
             </aside>
           </div>
         ) : (

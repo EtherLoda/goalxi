@@ -7,6 +7,11 @@ import { Job } from 'bullmq';
 import {
   AuctionEntity,
   AuctionStatus,
+  buildMarketSale,
+  currentGameDay,
+  FRAUD_WINDOW_DAYS,
+  isReciprocalTrade,
+  TransferMarketSaleEntity,
   FinanceEntity,
   MatchEntity,
   MAX_SENIOR_SQUAD_SIZE,
@@ -451,6 +456,53 @@ export class TransferProcessor extends WorkerHost {
           auctionId: auctionId as Uuid,
         });
         await manager.save(playerTx);
+
+        // 8b. Transfer-compare snapshot (transfer-compare-plan.md §3.2).
+        // Same transaction, so a rolled-back settlement never leaves a
+        // comparable sale behind. Buyouts are not recorded for now (D3).
+        // Skills are read off the row loaded in step 4; settlement only
+        // changed its team and sell-on fields.
+        if (type === 'AUCTION_COMPLETE') {
+          const soldAuction = await auctionRepo.findOne({
+            where: { id: auctionId as Uuid },
+          });
+          const sellerTeam = await teamRepo.findOne({
+            where: { id: sellerTeamId as Uuid },
+          });
+          const saleGameDay = currentGameDay();
+          // §5.1: clubs swapping players back and forth are moving money,
+          // not setting a price. The row is kept (audit) but excluded.
+          const priorTrades = await manager
+            .getRepository(TransferMarketSaleEntity)
+            .createQueryBuilder('s')
+            .select(['s.sellerTeamId', 's.buyerTeamId', 's.gameDay'])
+            .where('s.gameDay >= :from', { from: saleGameDay - FRAUD_WINDOW_DAYS })
+            .andWhere(
+              '((s.sellerTeamId = :a AND s.buyerTeamId = :b) OR (s.sellerTeamId = :b AND s.buyerTeamId = :a))',
+              { a: sellerTeamId, b: buyerTeamId },
+            )
+            .getMany();
+          const marketSale = buildMarketSale({
+              transferTransactionId: transactionId,
+              auction: {
+                id: auctionId,
+                startPrice: soldAuction?.startPrice ?? amount,
+                bidHistory: soldAuction?.bidHistory ?? [],
+              },
+              player,
+              seller: { id: sellerTeamId, name: sellerTeam?.name },
+              buyer: { id: buyerTeamId, name: buyer.name },
+              price: amount,
+              season,
+              gameDay: saleGameDay,
+              settledAt: new Date(),
+            });
+          marketSale.excluded = isReciprocalTrade(
+            { sellerTeamId, buyerTeamId, gameDay: saleGameDay },
+            priorTrades,
+          );
+          await manager.save(marketSale);
+        }
 
         // 9. Release the buyer's locked cash on successful
         // settlement. `lockedCash` represents "cash committed

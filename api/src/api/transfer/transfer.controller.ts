@@ -17,6 +17,12 @@ import { plainToInstance } from 'class-transformer';
 import { Repository } from 'typeorm';
 import { toAuctionResDto, toMyBidResDto } from './auction.mapper';
 import { AuctionService } from './auction.service';
+import { TransferCompareService } from './transfer-compare.service';
+import {
+  MarketTagDto,
+  TransferCompareResDto,
+} from './dto/transfer-compare.res.dto';
+import type { MarketIndex } from '@goalxi/database';
 import { AuctionResDto } from './dto/auction.res.dto';
 import { BuyoutResDto } from './dto/buyout.res.dto';
 import { CreateAuctionReqDto } from './dto/create-auction.req.dto';
@@ -35,9 +41,41 @@ import { TransactionResDto } from './dto/transaction.res.dto';
 export class TransferController {
   constructor(
     private readonly auctionService: AuctionService,
+    private readonly compareService: TransferCompareService,
     @InjectRepository(TeamEntity)
     private readonly teamRepo: Repository<TeamEntity>,
   ) {}
+
+  @Get('compare')
+  @ApiOperation({
+    summary:
+      'Recent comparable sales for an in-flight auction or one of your own players',
+  })
+  async compare(
+    @CurrentUser('id') userId: Uuid,
+    @Query('auctionId') auctionId?: string,
+    @Query('playerId') playerId?: string,
+  ): Promise<TransferCompareResDto> {
+    const parsed = playerId !== undefined ? Number.parseInt(playerId, 10) : undefined;
+    return this.compareService.compare(userId, {
+      auctionId,
+      playerId: parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
+    });
+  }
+
+  @Get('market-index')
+  @ApiOperation({ summary: 'Recent transfer prices vs the previous four weeks' })
+  async marketIndex(): Promise<MarketIndex> {
+    return this.compareService.marketIndex();
+  }
+
+  @Get('market-tags')
+  @ApiOperation({
+    summary: 'Below / near / above market tag for every in-flight auction',
+  })
+  async marketTags(): Promise<MarketTagDto[]> {
+    return this.compareService.marketTags();
+  }
 
   // Auction endpoints
   @Get('auction')

@@ -27,6 +27,7 @@
     "db:create": "env-cmd ts-node ./node_modules/typeorm-extension/bin/cli.cjs db:create",
     "db:drop": "env-cmd ts-node ./node_modules/typeorm-extension/bin/cli.cjs db:drop",
     "seed:run": "env-cmd ts-node -r tsconfig-paths/register scripts/seed-main.ts",
+    "market:seed": "env-cmd ts-node -r tsconfig-paths/register scripts/seed-market-sales.ts",
     "potential:recompute": "env-cmd ts-node -r tsconfig-paths/register scripts/recompute-potential.ts",
     "clear:all": "env-cmd ts-node -r tsconfig-paths/register scripts/clear-all.ts",
     "db:reset": "env-cmd ts-node -r tsconfig-paths/register scripts/reset-db.ts",

@@ -25,6 +25,7 @@ import {
   TeamEntity,
   TrainingRosterLockEntity,
   TransactionEntity,
+  TransferMarketSaleEntity,
   UserEntity,
   WeatherEntity,
   YouthLeagueEntity,
@@ -89,6 +90,7 @@ export const AppDataSource = new DataSource({
     YouthOfferEntity,
     YouthFixtureRequestEntity,
     YouthPlayerEntity,
+    TransferMarketSaleEntity,
   ],
   // Exclude `*.spec.ts` / `*.spec.js` so Jest tripwire specs that live next
   // to migrations (see 1722000000000-UnifyYouthIntoPlayer.spec.ts) are not

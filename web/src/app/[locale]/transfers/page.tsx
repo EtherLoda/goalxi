@@ -5,7 +5,13 @@ import { useTranslations, useLocale } from "next-intl";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, type Player, type TransferAuction } from "@/lib/api";
+import {
+  api,
+  type Player,
+  type TransferAuction,
+  type TransferMarketIndex,
+  type TransferMarketTag,
+} from "@/lib/api";
 import TransferListSkeleton from "@/components/transfers/TransferListSkeleton";
 import PlayerDetailSkeleton from "@/components/transfers/PlayerDetailSkeleton";
 import { PlayerIdentity } from "@/components/player/profile/PlayerIdentity";
@@ -13,6 +19,7 @@ import { PlayerSkillGrid } from "@/components/player/profile/PlayerSkillGrid";
 import AttributeRangeSlider from "@/components/transfers/AttributeRangeSlider";
 import TransferPlayerCard from "@/components/transfers/TransferPlayerCard";
 import TransferNav from "@/components/transfers/TransferNav";
+import TransferComparePanel from "@/components/transfers/TransferComparePanel";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 
 type TransferPlayer = Player;
@@ -24,6 +31,28 @@ export default function TransfersPage() {
   const { team } = useAuth();
   const [transfers, setTransfers] = useState<TransferAuction[]>([]);
   const [selectedTransfer, setSelectedTransfer] = useState<TransferAuction | null>(null);
+  const [marketTags, setMarketTags] = useState<Record<string, TransferMarketTag["tag"]>>({});
+  const [marketIndex, setMarketIndex] = useState<TransferMarketIndex | null>(null);
+
+  // Market badges + index (transfer-compare P2). Best-effort: a failure
+  // here must not affect the auction list itself.
+  useEffect(() => {
+    const controller = new AbortController();
+    api.transfers
+      .marketTags({ signal: controller.signal })
+      .then((tags) => {
+        if (controller.signal.aborted) return;
+        setMarketTags(Object.fromEntries(tags.map((x) => [x.auctionId, x.tag])));
+      })
+      .catch(() => undefined);
+    api.transfers
+      .marketIndex({ signal: controller.signal })
+      .then((idx) => {
+        if (!controller.signal.aborted) setMarketIndex(idx);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [bidAmount, setBidAmount] = useState("");
@@ -622,6 +651,16 @@ export default function TransfersPage() {
               </div>
             )}
 
+            {marketIndex?.overall ? (
+              <p className="mb-tight text-kicker text-on-surface-variant">
+                {t("transfers.compare.indexLine", {
+                  pct:
+                    (marketIndex.overall.index >= 1 ? "+" : "") +
+                    Math.round((marketIndex.overall.index - 1) * 100) +
+                    "%",
+                })}
+              </p>
+            ) : null}
             {!isLoading && !error && filteredTransfers.length > 0 && (
               <div className="flex flex-col gap-tight">
                 {filteredTransfers.map((transfer) => {
@@ -635,6 +674,7 @@ export default function TransfersPage() {
                       onClick={() => setSelectedTransfer(transfer)}
                       formatCurrency={formatCurrency}
                       formatTimeRemaining={formatTimeRemaining}
+                      marketTag={marketTags[transfer.id]}
                     />
                   );
                 })}
@@ -726,6 +766,14 @@ export default function TransfersPage() {
                     </div>
 
                     <PlayerSkillGrid player={selectedTransfer.player} columns={2} />
+
+                    <div className="border-t border-outline-variant/30 pt-panel">
+                      <TransferComparePanel
+                        query={{ auctionId: selectedTransfer.id }}
+                        currentPrice={selectedTransfer.currentPrice}
+                        formatCurrency={formatCurrency}
+                      />
+                    </div>
 
                     {/* Bid history */}
                     {selectedTransfer.bidHistory && selectedTransfer.bidHistory.length > 0 ? (

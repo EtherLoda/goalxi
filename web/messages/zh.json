@@ -1182,6 +1182,45 @@
       "showing": "共 {count} 笔 · 第 {page}/{total} 页",
       "prev": "上一页",
       "next": "下一页"
+    },
+    "compare": {
+      "title": "市场参考",
+      "error": "市场参考加载失败",
+      "conditions": "检索条件",
+      "ageCondition": "{age} 岁 ±1",
+      "potential": "潜力",
+      "relaxed": "已放宽匹配条件",
+      "median": "类似球员成交中位数",
+      "range": "区间",
+      "samples": "{n} 笔 · 近 {days} 天",
+      "lowConfidence": "样本少，仅供参考",
+      "none": "近期没有类似球员成交",
+      "ageShort": "{y}岁{d}天",
+      "daysAgo": "{n} 天前",
+      "showAll": "展开全部 {n} 笔",
+      "showLess": "收起",
+      "ageGroup": {
+        "youth": "主要按潜力匹配",
+        "developing": "偏重潜力",
+        "prime": "偏重能力",
+        "veteran": "主要按能力匹配"
+      },
+      "position": {
+        "below": "当前价低于行情",
+        "near": "当前价接近行情",
+        "above": "当前价高于行情"
+      },
+      "flag": {
+        "noCompetition": "无竞价"
+      },
+      "startTooHigh": "起拍价远高于近期类似球员的成交价，可能流拍",
+      "tag": {
+        "below": "低于行情",
+        "near": "接近行情",
+        "above": "高于行情"
+      },
+      "tagHint": "当前价与近期类似球员成交价的比较",
+      "indexLine": "本周转会价格较前四周 {pct}"
     }
   },
   "shortlist": {

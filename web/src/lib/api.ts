@@ -2364,6 +2364,29 @@ export const api = {
   },
 
   transfers: {
+    marketTags: async (options?: { signal?: AbortSignal }): Promise<TransferMarketTag[]> =>
+      request<TransferMarketTag[]>(
+        "/transfer/market-tags",
+        options ? { signal: options.signal } : undefined,
+      ),
+    marketIndex: async (options?: { signal?: AbortSignal }): Promise<TransferMarketIndex> =>
+      request<TransferMarketIndex>(
+        "/transfer/market-index",
+        options ? { signal: options.signal } : undefined,
+      ),
+    compare: async (
+      query: { auctionId: string } | { playerId: number },
+      options?: { signal?: AbortSignal },
+    ): Promise<TransferCompare> => {
+      const qs =
+        "auctionId" in query
+          ? `auctionId=${encodeURIComponent(query.auctionId)}`
+          : `playerId=${query.playerId}`;
+      return request<TransferCompare>(
+        `/transfer/compare?${qs}`,
+        options ? { signal: options.signal } : undefined,
+      );
+    },
     getAuctions: async (options?: {
       signal?: AbortSignal;
     }): Promise<TransferAuction[]> => {
@@ -3230,6 +3253,73 @@ interface AnnouncementListResponse {
   items: Announcement[];
   total: number;
   unreadCount: number;
+}
+
+// ---------- Transfer compare (docs/design/transfer-compare-plan.md §7.1) ----------
+
+export type TransferCompareAgeGroup = "youth" | "developing" | "prime" | "veteran";
+export type TransferCompareConfidence = "high" | "medium" | "low" | "none";
+
+export interface TransferCompareSale {
+  id: string;
+  playerId: number;
+  playerName: string;
+  seller: { id: string; name: string };
+  buyer: { id: string; name: string };
+  price: number;
+  gameDaysAgo: number;
+  season: number;
+  ageYears: number;
+  ageDays: number;
+  position: string | null;
+  potentialLevel: number;
+  coreSpecialty: string | null;
+  coreSpecialtyTier: string | null;
+  similarity: number;
+  flags: string[];
+}
+
+export interface TransferCompare {
+  target: {
+    playerId: number;
+    ageYears: number;
+    ageDays: number;
+    ageGroup: TransferCompareAgeGroup;
+    positionGroup: "GK" | "OUT";
+    potentialLevel: number;
+    topSkills: Array<{ key: string; level: number; range: [number, number] }>;
+  };
+  level: number;
+  confidence: TransferCompareConfidence;
+  window: { gameDays: number };
+  stats: {
+    median: number;
+    p25: number;
+    p75: number;
+    mean: number;
+    min: number;
+    max: number;
+    sampleSize: number;
+  } | null;
+  sales: TransferCompareSale[];
+}
+
+export interface TransferMarketTag {
+  auctionId: string;
+  tag: "below" | "near" | "above" | "unknown";
+  median: number | null;
+  confidence: TransferCompareConfidence;
+}
+
+export interface TransferMarketIndexPoint {
+  index: number;
+  recentSamples: number;
+}
+
+export interface TransferMarketIndex {
+  asOfGameDay: number;
+  overall: TransferMarketIndexPoint | null;
+  byGroup: Partial<Record<"GK" | "OUT", TransferMarketIndexPoint>>;
 }
 
 // ---------- Youth / Scout domain types ----------

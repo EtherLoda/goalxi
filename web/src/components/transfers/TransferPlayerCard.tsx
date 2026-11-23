@@ -21,6 +21,8 @@ interface TransferPlayerCardProps {
   formatCurrency: (value: number) => string;
   formatTimeRemaining: (expiresAt: string) => string;
   bidStatus?: "leading" | "outbid" | "won" | "lost";
+  /** Current price vs comparable sales (transfer-compare P2). */
+  marketTag?: "below" | "near" | "above" | "unknown";
 }
 
 const SKILL_MAX = 20;
@@ -46,7 +48,9 @@ function renderSkillBar(
       <div className="flex justify-between text-kicker font-bold uppercase tracking-wider text-on-surface-variant">
         <span>{label}</span>
         <span className={colorClass}>
-          {current}/{potential}
+          {/* Floored like SkillBar: skills are shown as whole levels, and
+              transfer compare matches on the shown level (D11). */}
+          {Math.floor(current)}/{Math.floor(potential)}
         </span>
       </div>
       <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
@@ -66,6 +70,7 @@ export default function TransferPlayerCard({
   formatCurrency,
   formatTimeRemaining,
   bidStatus,
+  marketTag,
 }: TransferPlayerCardProps) {
   const t = useTranslations();
   const locale = useLocale();
@@ -195,6 +200,20 @@ export default function TransferPlayerCard({
           >
             {formatCurrency(transfer.currentPrice)}
           </span>
+          {marketTag && marketTag !== "unknown" ? (
+            <span
+              className={`rounded-md px-tight py-0.5 font-label text-kicker font-bold ${
+                marketTag === "below"
+                  ? "bg-primary/15 text-primary"
+                  : marketTag === "above"
+                    ? "bg-error/15 text-error"
+                    : "bg-surface-container-high text-on-surface-variant"
+              }`}
+              title={t("transfers.compare.tagHint")}
+            >
+              {t(`transfers.compare.tag.${marketTag}`)}
+            </span>
+          ) : null}
           <span className="font-label text-kicker text-on-surface-variant">
             {t("squad.wage")} {t("common.currencySymbol")}
             {(player.currentWage || 0).toLocaleString()}

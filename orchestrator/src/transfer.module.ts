@@ -10,6 +10,7 @@ import {
   TeamEntity,
   TransactionEntity,
   TransferTransactionEntity,
+  TransferMarketSaleEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { TransferProcessor } from './processors/transfer.processor';
@@ -30,6 +31,7 @@ import { NotificationModule } from './notification/notification.module';
       TeamEntity,
       TransactionEntity,
       TransferTransactionEntity,
+      TransferMarketSaleEntity,
     ]),
     NotificationModule,
   ],
