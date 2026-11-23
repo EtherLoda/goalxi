@@ -129,6 +129,12 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-tertiary/20",
     text: "text-tertiary",
   },
+  YOUTH_RETIRED: {
+    icon: "school",
+    bg: "bg-surface-container-high",
+    border: "border-white/10",
+    text: "text-on-surface-variant",
+  },
 };
 
 const FALLBACK_ICON: IconStyle = {
@@ -152,6 +158,7 @@ const TYPE_TO_KEY: Record<string, string> = {
   AUCTION_WON: "auctionWon",
   AUCTION_LOST: "auctionLost",
   STADIUM_CONSTRUCTION_COMPLETED: "stadiumConstructionCompleted",
+  YOUTH_RETIRED: "youthRetired",
 };
 
 function formatAmount(amount: number): string {
@@ -269,6 +276,7 @@ export function NotificationRow({
               ? Number(data.newCapacity).toLocaleString()
               : "",
           level: data.level ?? "",
+          academy: data.academyName ?? "",
           capacityCap:
             data.capacityCap != null
               ? Number(data.capacityCap).toLocaleString()

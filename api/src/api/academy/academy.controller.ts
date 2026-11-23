@@ -33,10 +33,31 @@ export class AcademyController {
     return this.academyService.overview(userId);
   }
 
+  /** Public card of any academy, by academy id. Names only, no ability. */
+  @Get('public/:academyId')
+  publicView(@Param('academyId', ParseUUIDPipe) academyId: string) {
+    return this.academyService.publicView(academyId);
+  }
+
+  /** Public card addressed by the parent club; `academy: null` if none. */
+  @Get('public/team/:teamId')
+  publicViewByTeam(@Param('teamId', ParseUUIDPipe) teamId: string) {
+    return this.academyService.publicViewByTeam(teamId);
+  }
+
   /** Found the academy: creates the row and seeds an ordinary eleven. */
   @Post('found')
-  found(@CurrentUser('id') userId: Uuid) {
-    return this.academyService.found(userId);
+  found(
+    @CurrentUser('id') userId: Uuid,
+    @Body() body: { name?: string },
+  ) {
+    return this.academyService.found(userId, body?.name);
+  }
+
+  /** Close the academy: staff let go, roster removed. Irreversible. */
+  @Delete()
+  close(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.close(userId);
   }
 
   /** Rename the academy (blank name falls back to the club name). */
@@ -124,6 +145,12 @@ export class AcademyController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.academyService.playerDetail(userId, id);
+  }
+
+  /** Training board: current slots, coach and recent slot history. */
+  @Get('training')
+  training(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.training(userId);
   }
 
   /** Replace the three training slots (order does not matter). */
@@ -237,6 +264,21 @@ export class AcademyController {
   @Delete('scout')
   fireScout(@CurrentUser('id') userId: Uuid) {
     return this.academyService.fireScout(userId);
+  }
+
+  /** Hire or upgrade the analyst (level 1-3 → 2/3/4 observation points). */
+  @Post('analyst/hire')
+  hireAnalyst(
+    @CurrentUser('id') userId: Uuid,
+    @Body() body: { level?: number },
+  ) {
+    return this.academyService.hireAnalyst(userId, Number(body?.level));
+  }
+
+  /** Fire the analyst; next week's budget falls back to the base 1 point. */
+  @Delete('analyst')
+  fireAnalyst(@CurrentUser('id') userId: Uuid) {
+    return this.academyService.fireAnalyst(userId);
   }
 
   /** D12: free release — the player becomes a free agent. */

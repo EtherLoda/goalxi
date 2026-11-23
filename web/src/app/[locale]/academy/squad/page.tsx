@@ -1,9 +1,10 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
+import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   api,
   type AcademyHallOfFameEntry,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
-import { RatingStars, Toast } from "@/components/academy/AcademyUi";
+import { Toast, AcademyLoading, AcademyIdChip } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -23,13 +24,9 @@ type SortKey = "age" | "awareness" | "slot";
 
 function HeaderStat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="text-center">
-      <div className="font-headline text-title font-black leading-none tabular-nums text-on-surface">
-        {value}
-      </div>
-      <div className="mt-1 font-label text-kicker uppercase tracking-[0.12em] text-outline">
-        {label}
-      </div>
+    <div className="flex flex-col items-end gap-0.5">
+      <span className="font-headline text-title font-black leading-none tabular-nums text-on-surface">{value}</span>
+      <span className="font-label text-kicker uppercase tracking-[0.12em] text-outline">{label}</span>
     </div>
   );
 }
@@ -46,7 +43,7 @@ function initialsOf(name: string): string {
 function SquadPage() {
   return (
     <Suspense
-      fallback={<div className="px-8 py-6 font-headline text-sm text-muted">Loading…</div>}
+      fallback={<AcademyLoading />}
     >
       <SquadPageInner />
     </Suspense>
@@ -57,6 +54,7 @@ function SquadPageInner() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const search = useSearchParams();
   const { team } = useAuth();
 
@@ -68,11 +66,8 @@ function SquadPageInner() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [slots, setSlots] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("awareness");
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const [renaming, setRenaming] = useState(false);
-  const [nameDraft, setNameDraft] = useState("");
   const [hall, setHall] = useState<AcademyHallOfFameEntry[]>([]);
 
   const load = useCallback(async () => {
@@ -105,7 +100,7 @@ function SquadPageInner() {
         if (!cancelled) {
           setToast({
             kind: "error",
-            text: err instanceof Error ? err.message : "squad load failed",
+            text: err instanceof Error ? err.message : t("errors.load"),
           });
         }
       })
@@ -141,38 +136,12 @@ function SquadPageInner() {
 
   const selected = players.find((p) => p.id === selectedId) ?? null;
 
-  /** Display-only: how much of the roster the club has actually scouted. */
-  const avgAwareness = players.length
-    ? (players.reduce((sum, p) => sum + p.awareness, 0) / players.length).toFixed(1)
-    : "0.0";
 
-  const saveName = async () => {
-    const next = nameDraft.trim();
-    if (!next) {
-      setRenaming(false);
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await api.academy.rename(next);
-      setOverview((prev) =>
-        prev && prev.academy
-          ? { ...prev, academy: { ...prev.academy, name: result.name } }
-          : prev,
-      );
-      setRenaming(false);
-      setToast({ kind: "success", text: t("rename.done") });
-    } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : t("rename.failed") });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (!isOwnTeam) {
     return (
       <div className="mx-auto max-w-6xl px-6 py-6 sm:px-8">
-        <p className="font-headline text-sm text-muted">{t("ownTeamOnly")}</p>
+        <p className="font-headline text-sm text-on-surface-variant">{t("ownTeamOnly")}</p>
       </div>
     );
   }
@@ -187,66 +156,25 @@ function SquadPageInner() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-gutter p-4 md:p-6">
+      {/* Same strip as the senior /teams/squad header: compact, one row. */}
       <header className="glass-panel flex flex-wrap items-center justify-between gap-x-gutter gap-y-tight rounded-2xl px-panel py-2.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <AppIcon name="groups" className="text-[18px]" />
-          </div>
-          <div className="min-w-0">
-            {renaming ? (
-              <div className="flex items-center gap-2">
-                <input
-                  value={nameDraft}
-                  maxLength={80}
-                  autoFocus
-                  onChange={(event) => setNameDraft(event.target.value)}
-                  className="w-52 rounded border border-outline-variant/30 bg-surface px-2 py-1 font-headline text-body text-on-surface focus:border-primary/50 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={saveName}
-                  className="rounded bg-primary px-2.5 py-1 font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-primary disabled:opacity-40"
-                >
-                  {t("rename.save")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRenaming(false)}
-                  className="font-label text-kicker uppercase tracking-[0.12em] text-outline hover:text-on-surface"
-                >
-                  {t("rename.cancel")}
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="truncate font-headline text-title font-bold text-on-surface">
-                  {academy?.name ?? t("title")}
-                </span>
-                <button
-                  type="button"
-                  aria-label={t("rename.title")}
-                  onClick={() => {
-                    setNameDraft(academy?.name ?? "");
-                    setRenaming(true);
-                  }}
-                  className="rounded p-1 text-outline transition-colors hover:text-on-surface"
-                >
-                  <AppIcon name="edit" className="text-[14px]" />
-                </button>
-              </div>
-            )}
+        <div className="flex min-w-0 items-center gap-tight">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            <AppIcon name="groups" className="text-body" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate font-headline text-title font-bold text-on-surface">
+                {academy?.name ?? t("title")}
+              </h1>
+              {academy?.id ? <AcademyIdChip id={academy.id} /> : null}
+            </div>
             <KickerLabel>{t("title")}</KickerLabel>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+
+        <div className="flex items-center gap-gutter">
           <HeaderStat label={t("capacity")} value={(counts?.total ?? 0) + "/" + (academy?.capacity ?? 0)} />
-          <span className="h-7 w-px bg-outline-variant/40" />
-          <HeaderStat label={t("avgAwareness")} value={avgAwareness} />
-          <span className="h-7 w-px bg-outline-variant/40" />
-          <HeaderStat label={t("slots")} value={slots.length + "/3"} />
-          <span className="h-7 w-px bg-outline-variant/40" />
-          <HeaderStat label={t("rating")} value={<RatingStars rating={academy?.rating ?? 0} />} />
         </div>
       </header>
 
@@ -269,7 +197,6 @@ function SquadPageInner() {
               >
                 <option value="age">{t("sortAge")}</option>
                 <option value="awareness">{t("sortAwareness")}</option>
-                <option value="slot">{t("sortSlot")}</option>
               </select>
             </label>
           </div>
@@ -279,7 +206,7 @@ function SquadPageInner() {
             ) : sorted.length === 0 ? (
               <div className="py-14 text-center">
                 <AppIcon name="school" className="text-3xl text-outline" />
-                <p className="mt-3 font-headline text-sm text-muted">{t("emptyRoster")}</p>
+                <p className="mt-3 font-headline text-sm text-on-surface-variant">{t("emptyRoster")}</p>
               </div>
             ) : (
               sorted.map((player) => (
@@ -299,7 +226,7 @@ function SquadPageInner() {
             <>
               <div className="py-16 text-center">
                 <AppIcon name="person" className="text-3xl text-outline" />
-                <p className="mt-3 font-headline text-sm text-muted">{t("pickHint")}</p>
+                <p className="mt-3 font-headline text-sm text-on-surface-variant">{t("pickHint")}</p>
                 <p className="mt-1 font-headline text-xs text-outline">{t("fogHint")}</p>
               </div>
               {hall.length ? (
@@ -375,6 +302,22 @@ function SquadPageInner() {
                   isGoalkeeper={selected.isGoalkeeper}
                   nameOf={(key) => tSkills(key)}
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {selected.slotIndex !== null ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-label text-[10px] font-black uppercase tracking-[0.14em] text-primary">
+                    <AppIcon name="fitness_center" className="text-[12px]" />
+                    {t("training.inSlot", { n: selected.slotIndex + 1 })}
+                  </span>
+                ) : null}
+                <Link
+                  href={"/" + locale + "/academy/squad/" + selected.id}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 font-label text-[10px] font-black uppercase tracking-[0.14em] text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary"
+                >
+                  {t("actions.detail")}
+                  <AppIcon name="chevron_right" className="text-[12px]" />
+                </Link>
               </div>
 
               {selected.lastTraining ? (

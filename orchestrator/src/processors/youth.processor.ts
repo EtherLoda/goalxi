@@ -4,6 +4,7 @@ import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { Job } from 'bullmq';
+import { NotificationService, NotificationType } from '../notification/notification.service';
 import {
   MatchEntity,
   MatchStatus,
@@ -34,6 +35,7 @@ import {
   applyTrainingFog,
   normalizeYouthFog,
   revealedSkillKeys,
+  rollYouthInjury,
 } from '@goalxi/database';
 
 /** A synthetic academy for BOT clubs, who never train youth (D2). */
@@ -46,6 +48,14 @@ interface Side {
   starters: number[];
   squad: YouthPlayerEntity[];
   strength: number;
+}
+
+/** A youth who aged out this tick; carried out of the transaction for the inbox. */
+interface Retiree {
+  teamId: string;
+  userId: string | null;
+  academyName: string;
+  playerName: string;
 }
 
 interface PlannedFixture {
@@ -71,12 +81,15 @@ function skillStrength(player: YouthPlayerEntity): number {
  * retried tick produces the same lineup.
  */
 function pickLineup(squad: YouthPlayerEntity[], slotIds: number[]): number[] {
-  const byId = new Map(squad.map((player) => [player.id, player]));
+  // Injured boys sit out (2026-11-23): a slot holder who is injured plays 0
+  // minutes and therefore earns 0 TP this week, exactly like an empty slot.
+  const fit = squad.filter((player) => (player.injuryWeeks ?? 0) <= 0);
+  const byId = new Map(fit.map((player) => [player.id, player]));
   const starters: number[] = [];
   for (const id of slotIds) {
     if (byId.has(id) && !starters.includes(id)) starters.push(id);
   }
-  const rest = squad
+  const rest = fit
     .filter((player) => !starters.includes(player.id))
     .sort((a, b) => skillStrength(b) - skillStrength(a) || a.id - b.id);
   for (const player of rest) {
@@ -102,6 +115,7 @@ export class YouthSettlementProcessor extends WorkerHost {
     @Inject(LOGGER_SERVICE)
     private readonly logger: PinoLoggerService,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly notifications: NotificationService,
   ) {
     super();
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
@@ -121,6 +135,29 @@ export class YouthSettlementProcessor extends WorkerHost {
       this.settleWeek(manager, season, week),
     );
 
+    // Inbox writes go to Redis, so they run only after the transaction has
+    // committed: a rolled-back tick must not announce a retirement that
+    // never happened. A failed send is logged, never rethrown.
+    for (const retiree of result.retirees ?? []) {
+      if (!retiree.userId) continue;
+      try {
+        await this.notifications.create(
+          retiree.userId,
+          NotificationType.YOUTH_RETIRED,
+          'notification.youthRetired',
+          {
+            teamId: retiree.teamId,
+            academyName: retiree.academyName,
+            playerName: retiree.playerName,
+            season,
+            week,
+          },
+        );
+      } catch (err) {
+        this.logger.error('[YouthSettlement] retirement notice failed: ' + String(err));
+      }
+    }
+
     this.logger.info('[YouthSettlement] ' + JSON.stringify(result));
     return result;
   }
@@ -129,7 +166,7 @@ export class YouthSettlementProcessor extends WorkerHost {
     manager: EntityManager,
     season: number,
     week: number,
-  ): Promise<Record<string, number>> {
+  ): Promise<{ [key: string]: number | Retiree[] | undefined; retirees?: Retiree[] }> {
     const academyRepo = manager.getRepository(TeamAcademyEntity);
     const academies = await academyRepo.find();
     if (academies.length === 0) {
@@ -169,6 +206,19 @@ export class YouthSettlementProcessor extends WorkerHost {
       order: { id: 'ASC' },
       take: 30,
     });
+
+    // Injuries heal first: a boy with 1 week left was out *last* week and is
+    // available again for this week's match.
+    const healing = players.filter((player) => (player.injuryWeeks ?? 0) > 0);
+    for (const player of healing) {
+      player.injuryWeeks -= 1;
+      if (player.injuryWeeks <= 0) {
+        player.injuryWeeks = 0;
+        player.injuryState = null;
+        player.injuryType = null;
+      }
+    }
+    if (healing.length > 0) await manager.getRepository(YouthPlayerEntity).save(healing);
 
     const sides = new Map<string, Side>();
     for (const academy of academies) {
@@ -246,7 +296,8 @@ export class YouthSettlementProcessor extends WorkerHost {
       }
     }
 
-    const purged = await this.purgeGraduates(manager, academies);
+    const retirees = await this.purgeGraduates(manager, academies);
+    const purged = retirees.length;
     await this.purgeCandidates(manager);
 
     if (winners.size > 0) await academyRepo.save([...winners]);
@@ -256,6 +307,7 @@ export class YouthSettlementProcessor extends WorkerHost {
       fixtures: fixtures.length,
       trained,
       purged,
+      retirees,
     };
   }
 
@@ -481,6 +533,22 @@ export class YouthSettlementProcessor extends WorkerHost {
 
     if (rows.length > 0) await logRepo.save(rows);
 
+    // Match injuries (blueprint 4.6): each starter rolls once. Rolled after
+    // training so this week's TP is unaffected; the boy misses the coming
+    // week(s) instead.
+    const injured: YouthPlayerEntity[] = [];
+    for (const id of side.starters) {
+      const player = squadById.get(id);
+      if (!player) continue;
+      const roll = rollYouthInjury();
+      if (!roll) continue;
+      player.injuryWeeks = roll.weeks;
+      player.injuryState = roll.state;
+      player.injuryType = roll.type;
+      injured.push(player);
+    }
+    if (injured.length > 0) await manager.getRepository(YouthPlayerEntity).save(injured);
+
     // M3 promises: a start counts toward "N starts this season".
     if (side.starters.length > 0) {
       const promiseRepo = manager.getRepository(YouthPromiseEntity);
@@ -503,7 +571,6 @@ export class YouthSettlementProcessor extends WorkerHost {
       if (promises.length > 0) await promiseRepo.save(promises);
     }
 
-    void squadById;
     return trained;
   }
 
@@ -512,20 +579,36 @@ export class YouthSettlementProcessor extends WorkerHost {
    * live in `youth_player` now, so ageing out deletes the row instead of
    * detaching a senior row.
    */
+  /**
+   * D19 (revised 2026-11-23): a youth still in the academy on his 19th
+   * birthday has not been offered a first-team contract and gives up the
+   * game. His row is deleted, he leaves the training slots, and the club is
+   * told through its inbox (sent by `process` after the commit). The
+   * retirement copy names the academy and the boy, so both are captured
+   * here while the rows still exist.
+   */
   private async purgeGraduates(
     manager: EntityManager,
     academies: TeamAcademyEntity[],
-  ): Promise<number> {
+  ): Promise<Retiree[]> {
     const academyIds = academies.map((academy) => academy.id);
+    if (academyIds.length === 0) return [];
     const players = await manager.getRepository(YouthPlayerEntity).find({
       where: { academyId: In(academyIds) },
     });
-    const purgedIds = players
-      .filter((player) => shouldPurgeYouth(player.age))
-      .map((player) => player.id);
-    if (purgedIds.length > 0) {
-      await manager.getRepository(YouthPlayerEntity).delete({ id: In(purgedIds) });
-    }
+    const leaving = players.filter((player) => shouldPurgeYouth(player.age));
+    if (leaving.length === 0) return [];
+
+    const purgedIds = leaving.map((player) => player.id);
+    await manager.getRepository(YouthPlayerEntity).delete({ id: In(purgedIds) });
+
+    const teams = await manager.getRepository(TeamEntity).find({
+      where: { id: In([...new Set(academies.map((academy) => academy.teamId))]) },
+      select: ['id', 'name', 'userId'],
+    });
+    const teamById = new Map(teams.map((team) => [team.id, team]));
+    const academyById = new Map(academies.map((academy) => [academy.id, academy]));
+
     for (const academy of academies) {
       const ids = academy.slotPlayerIds ?? [];
       const remaining = ids.filter((id) => !purgedIds.includes(id));
@@ -534,7 +617,17 @@ export class YouthSettlementProcessor extends WorkerHost {
         await manager.getRepository(TeamAcademyEntity).save(academy);
       }
     }
-    return purgedIds.length;
+
+    return leaving.map((player) => {
+      const academy = academyById.get(player.academyId as string);
+      const team = academy ? teamById.get(academy.teamId) : undefined;
+      return {
+        teamId: academy?.teamId ?? '',
+        userId: team?.userId ?? null,
+        academyName: academy?.name || (team?.name ?? '') + ' Academy',
+        playerName: player.name,
+      };
+    });
   }
 
   /**

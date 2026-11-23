@@ -79,6 +79,22 @@ export class YouthPlayerEntity extends AbstractEntity {
   @Column({ name: 'specialty_revealed', type: 'boolean', default: false })
   specialtyRevealed!: boolean;
 
+  /**
+   * Youth injury (blueprint 4.6, 2026-11-23). Weeks left out; 0 = fit.
+   * An injured youth is left out of the weekly XI, so he plays 0 minutes
+   * and earns 0 TP while out. Decremented once per weekly tick.
+   */
+  @Column({ name: 'injury_weeks', type: 'int', default: 0 })
+  injuryWeeks!: number;
+
+  /** 'minor' | 'severe' while injured, null when fit. */
+  @Column({ name: 'injury_state', type: 'varchar', length: 16, nullable: true })
+  injuryState!: 'minor' | 'severe' | null;
+
+  /** Same vocabulary as the senior injury types (muscle, ligament, ...). */
+  @Column({ name: 'injury_type', type: 'varchar', length: 16, nullable: true })
+  injuryType!: string | null;
+
   @Column({ name: 'created_day', type: 'int', default: 0 })
   createdDay!: number;
 

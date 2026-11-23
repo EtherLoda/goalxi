@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { api, type Team } from "@/lib/api";
 import { useGameStore } from "@/stores/gameStore";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { ACADEMY_CHANGED_EVENT } from "@/components/academy/AcademyUi";
 
 type Locale = "en" | "zh";
 
@@ -47,6 +48,30 @@ export default function Sidebar() {
     };
   }, [viewTeamId, viewingOther]);
 
+  // Whether my club has founded an academy. Unknown (null) until fetched;
+  // only `false` collapses the group, so a slow call never hides pages that
+  // exist. Re-checked when the overview founds or closes one.
+  const [hasAcademy, setHasAcademy] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!team?.id) return;
+    let cancelled = false;
+    const check = () =>
+      api.academy
+        .overview()
+        .then((ov) => {
+          if (!cancelled) setHasAcademy(Boolean(ov.academy));
+        })
+        .catch(() => {
+          if (!cancelled) setHasAcademy(null);
+        });
+    void check();
+    window.addEventListener(ACADEMY_CHANGED_EVENT, check);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(ACADEMY_CHANGED_EVENT, check);
+    };
+  }, [team?.id]);
+
   const viewedTeam = viewingOther ? fetchedViewTeam : null;
   const displayTeam = myTeam ? team : viewedTeam;
 
@@ -73,23 +98,18 @@ export default function Sidebar() {
         ? `/${locale}/dashboard`
         : null;
 
+  // Three groups (2026-11-23): the club as a whole, the first team, and the
+  // youth team. "Operations" used to mix club-wide pages (finance, search)
+  // with first-team ones (training, staff, medical).
   const overviewItems = [
     { labelKey: "dashboard", href: `/${locale}/dashboard?team=${currentTeamId}`, icon: "home" as const },
     { labelKey: "clubProfile", href: `/${locale}/teams/${currentTeamId}`, icon: "shield" as const },
     ...(managerHref
       ? [{ labelKey: "managerProfile", href: managerHref, icon: "person" as const }]
       : []),
-    { labelKey: "squad", href: `/${locale}/teams/squad?team=${currentTeamId}`, icon: "groups" as const },
     { labelKey: "stadium", href: stadiumHref, icon: "stadium" as const },
-    { labelKey: "matches", href: `/${locale}/matches?team=${currentTeamId}`, icon: "calendar_month" as const },
-    {
-      labelKey: "league",
-      href: displayTeam?.leagueId
-        ? `/${locale}/league/${displayTeam.leagueId}?team=${currentTeamId}`
-        : "#",
-      icon: "emoji_events" as const,
-    },
-    { labelKey: "cup", href: `/${locale}/cup`, icon: "workspace_premium" as const },
+    { labelKey: "finance", href: `/${locale}/club/finance?team=${currentTeamId}`, icon: "account_balance_wallet" as const },
+    { labelKey: "search", href: `/${locale}/search`, icon: "search" as const },
   ];
 
   const navGroups = [
@@ -98,27 +118,40 @@ export default function Sidebar() {
       items: overviewItems,
     },
     {
-      titleKey: "operations",
+      titleKey: "firstTeam",
       items: [
-        { labelKey: "search", href: `/${locale}/search`, icon: "search" },
-        { labelKey: "transfers", href: `/${locale}/transfers?team=${currentTeamId}`, icon: "swap_horiz" },
+        { labelKey: "squad", href: `/${locale}/teams/squad?team=${currentTeamId}`, icon: "groups" },
+        { labelKey: "matches", href: `/${locale}/matches?team=${currentTeamId}`, icon: "calendar_month" },
+        {
+          labelKey: "league",
+          href: displayTeam?.leagueId
+            ? `/${locale}/league/${displayTeam.leagueId}?team=${currentTeamId}`
+            : "#",
+          icon: "emoji_events",
+        },
+        { labelKey: "cup", href: `/${locale}/cup`, icon: "workspace_premium" },
         { labelKey: "training", href: `/${locale}/training?team=${currentTeamId}`, icon: "fitness_center" },
         { labelKey: "staff", href: `/${locale}/staff?team=${currentTeamId}`, icon: "groups" },
         { labelKey: "medical", href: `/${locale}/club/medical?team=${currentTeamId}`, icon: "medical_services" },
-        { labelKey: "finance", href: `/${locale}/club/finance?team=${currentTeamId}`, icon: "account_balance_wallet" },
+        { labelKey: "transfers", href: `/${locale}/transfers?team=${currentTeamId}`, icon: "swap_horiz" },
       ],
     },
     {
-      titleKey: "academy",
-      // Three pages, mirroring the senior side: squad, matches and staff
-      // (2026-11-18 IA rework). The dashboard was removed, the scouting board
-      // was folded into the staff page, and the old /scouts inbox and the
-      // automatic intake page are gone. `/academy` redirects to
-      // `/academy/squad`.
+      titleKey: "youthTeam",
+      // Five pages (2026-11-23): overview, squad, matches, training, staff.
+      // `/academy` redirects to the overview. Before the academy is founded
+      // only the overview is listed — it carries the founding card, and the
+      // other four would each just render that same card.
       items: [
+        { labelKey: "overview", href: "/" + locale + "/academy/overview?team=" + currentTeamId, icon: "home" },
+      ...(hasAcademy === false
+        ? []
+        : [
         { labelKey: "squad", href: "/" + locale + "/academy/squad?team=" + currentTeamId, icon: "groups" },
         { labelKey: "matches", href: "/" + locale + "/academy/matches?team=" + currentTeamId, icon: "calendar_month" },
+        { labelKey: "training", href: "/" + locale + "/academy/training?team=" + currentTeamId, icon: "fitness_center" },
         { labelKey: "staff", href: "/" + locale + "/academy/staff?team=" + currentTeamId, icon: "person" },
+          ]),
       ],
     },
   ] as const;

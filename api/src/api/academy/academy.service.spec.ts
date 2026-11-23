@@ -72,7 +72,16 @@ function buildHarness() {
     staffRepo as any,
     { hire: jest.fn(), fire: jest.fn() } as any,
   );
-  return { service, academyRepo, savedYouth, getStored: () => stored };
+  return {
+    service,
+    academyRepo,
+    staffRepo,
+    savedYouth,
+    getStored: () => stored,
+    setStored: (row: any) => {
+      stored = row;
+    },
+  };
 }
 
 describe('AcademyService founding (2026-11-17)', () => {
@@ -86,7 +95,7 @@ describe('AcademyService founding (2026-11-17)', () => {
 
   it('seeds an ordinary eleven into youth_player on founding', async () => {
     const { service, savedYouth, getStored } = buildHarness();
-    const overview = await service.found('user-1' as any);
+    const overview = await service.found('user-1' as any, 'Test Youth');
 
     expect(getStored()).not.toBeNull();
     expect(savedYouth).toHaveLength(11);
@@ -104,7 +113,7 @@ describe('AcademyService founding (2026-11-17)', () => {
 
   it('keeps the founding squad ordinary rather than a golden generation', async () => {
     const { service, savedYouth } = buildHarness();
-    await service.found('user-1' as any);
+    await service.found('user-1' as any, 'Test Youth');
     const abilities = savedYouth.map((p) => p.potentialAbility as number);
     const average = abilities.reduce((sum, pa) => sum + pa, 0) / abilities.length;
     expect(Math.max(...abilities)).toBeLessThan(75);
@@ -113,9 +122,75 @@ describe('AcademyService founding (2026-11-17)', () => {
 
   it('is idempotent: a second founding adds no players', async () => {
     const { service, savedYouth } = buildHarness();
-    await service.found('user-1' as any);
+    await service.found('user-1' as any, 'Test Youth');
     const afterFirst = savedYouth.length;
-    await service.found('user-1' as any);
+    await service.found('user-1' as any, 'Test Youth');
     expect(savedYouth).toHaveLength(afterFirst);
+  });
+});
+
+describe('AcademyService founding name (2026-11-23)', () => {
+  it('requires a name', async () => {
+    const { service } = buildHarness();
+    await expect(service.found('user-1' as any, '   ')).rejects.toThrow();
+  });
+
+  it('rejects a name over 32 characters', async () => {
+    const { service } = buildHarness();
+    await expect(service.found('user-1' as any, 'x'.repeat(33))).rejects.toThrow();
+  });
+});
+
+describe('AcademyService observation budget (D23 analyst)', () => {
+  const max = (service: AcademyService, academy: any) =>
+    (service as any).observationMax(academy) as Promise<number>;
+
+  it('is 1 point a week without an analyst', async () => {
+    const { service } = buildHarness();
+    expect(await max(service, { analystStaffId: null })).toBe(1);
+  });
+
+  it.each([
+    [1, 2],
+    [2, 3],
+    [3, 4],
+  ])('is 1 + level with a level-%i analyst (%i points)', async (level, points) => {
+    const { service, staffRepo } = buildHarness();
+    staffRepo.findOne.mockResolvedValue({
+      id: 'a1',
+      role: 'youth_analyst',
+      level,
+      isActive: true,
+    } as any);
+    expect(await max(service, { analystStaffId: 'a1' })).toBe(points);
+  });
+
+  it('ignores an inactive analyst', async () => {
+    const { service, staffRepo } = buildHarness();
+    staffRepo.findOne.mockResolvedValue({
+      id: 'a1',
+      role: 'youth_analyst',
+      level: 3,
+      isActive: false,
+    } as any);
+    expect(await max(service, { analystStaffId: 'a1' })).toBe(1);
+  });
+
+  it('freezes the cap for the week: a mid-week hire does not top up', async () => {
+    const { service, staffRepo } = buildHarness();
+    const academy: any = { analystStaffId: null, obsWeek: 0, obsPoints: 0, obsMax: 0 };
+    await (service as any).refillObservationBudget(academy);
+    expect(academy.obsPoints).toBe(1);
+    academy.obsPoints = 0;
+    academy.analystStaffId = 'a1';
+    staffRepo.findOne.mockResolvedValue({
+      id: 'a1',
+      role: 'youth_analyst',
+      level: 3,
+      isActive: true,
+    } as any);
+    await (service as any).refillObservationBudget(academy);
+    expect(academy.obsPoints).toBe(0);
+    expect(academy.obsMax).toBe(1);
   });
 });

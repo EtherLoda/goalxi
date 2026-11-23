@@ -19,8 +19,10 @@ export interface AcademyPlayer {
   ageDays: number;
   position: string | null;
   isGoalkeeper: boolean;
-  /** Innate specialty, or null when he has none. */
+  /** Innate specialty; null when he has none or it is still fogged. */
   specialty: { code: string; tier: string | null } | null;
+  /** Current injury, or null when fit. */
+  injury: { state: "minor" | "severe"; type: "muscle" | "ligament" | "joint" | "head" | "other"; weeks: number } | null;
   /** Null until the ceiling has been scouted (M2 fog); see potentialKnown. */
   potentialTier: string | null;
   potentialKnown: boolean;
@@ -50,6 +52,46 @@ export interface AcademyPlayerDetail extends AcademyPlayer {
   history: AcademyTrainingRow[];
 }
 
+/** One slotted row of a settled training week (`GET /academy/training`). */
+export interface AcademyTrainingSlotRow {
+  playerId: number;
+  /** Null once the player has left the academy (promoted / released). */
+  playerName: string | null;
+  position: string | null;
+  slotIndex: number;
+  skillKey: string | null;
+  exposureMinutes: number;
+  tp: number;
+  capped: boolean;
+  skillFrom: number | null;
+  skillTo: number | null;
+  reason: string | null;
+}
+
+export interface AcademyTrainingState {
+  season: number;
+  week: number;
+  slotCount: number;
+  slots: number[];
+  coach: AcademyStaff | null;
+  history: { season: number; week: number; rows: AcademyTrainingSlotRow[] }[];
+}
+
+/** `GET /academy/public/:id` — another club's academy, names only. */
+export interface AcademyPublicView {
+  academy: {
+    id: string;
+    name: string;
+    rating: number;
+    capacity: number;
+    foundedWeek: number;
+    season: { promotions: number; wins: number };
+  } | null;
+  team?: { id: string; name: string; logoUrl: string | null } | null;
+  roster?: { id: number; name: string; age: number; ageDays: number; position: string | null }[];
+  recent?: AcademyFixtureResult[];
+}
+
 export interface AcademyFixtureRequest {
   id: string;
   season: number;
@@ -69,8 +111,12 @@ export interface AcademyOverview {
     coach: AcademyStaff | null;
     /** The one scout on the academy payroll, if any. */
     scout: AcademyStaff | null;
-    /** Shared observation budget, refilled every week (M2 §6.1). */
+    /** The one analyst (D23); null means the base 1 observation point. */
+    analyst: AcademyStaff | null;
+    /** Shared observation budget left this week (M2 §6.1). */
     observationPoints: number;
+    /** This week's cap: 1 + analyst level (D23). */
+    observationMax: number;
     /** Hundredths of a star (100..500); the fraction `rating` rounds away. */
     ratingPoints: number;
     /** Bumper intake year: +2-3 elite candidates in this season's intake. */
@@ -99,6 +145,8 @@ export interface AcademyOverview {
     request: AcademyFixtureRequest | null;
     incoming: AcademyFixtureRequest[];
   };
+  /** True in the season's last week — the only week rename/close are allowed. */
+  lastWeek: boolean;
 }
 
 export interface AcademyFixtureResult {
@@ -149,6 +197,10 @@ export interface AcademyStaff {
 export interface AcademyStaffState {
   coach: AcademyStaff | null;
   scout: AcademyStaff | null;
+  analyst: AcademyStaff | null;
+  /** Observation points next week with the current analyst. */
+  observationNextWeek: number;
+  analystMaxLevel: number;
   payroll: number;
   callsTotal: number;
   coachMaxLevel: number;
@@ -159,6 +211,7 @@ export interface AcademyStaffState {
 
 export interface AcademyObservationResult extends AcademyPlayerDetail {
   observationPoints: number;
+  observationMax: number;
 }
 
 export interface AcademyPromise {
@@ -2780,14 +2833,31 @@ export const api = {
       return request<AcademyOverview>("/academy");
     },
     /** Found the academy (one-off): creates it and seeds an ordinary eleven. */
-    found: async (): Promise<AcademyOverview> => {
-      return request<AcademyOverview>("/academy/found", { method: "POST" });
+    found: async (name: string): Promise<AcademyOverview> => {
+      return request<AcademyOverview>("/academy/found", {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      });
+    },
+    publicView: async (academyId: string): Promise<AcademyPublicView> => {
+      return request<AcademyPublicView>("/academy/public/" + academyId);
+    },
+    publicViewByTeam: async (teamId: string): Promise<AcademyPublicView> => {
+      return request<AcademyPublicView>("/academy/public/team/" + teamId);
+    },
+    /** Close the academy. Irreversible: staff let go, roster removed. */
+    close: async (): Promise<{ closed: boolean }> => {
+      return request<{ closed: boolean }>("/academy", { method: "DELETE" });
     },
     players: async (): Promise<AcademyPlayer[]> => {
       return request<AcademyPlayer[]>("/academy/players");
     },
     player: async (id: number): Promise<AcademyPlayerDetail> => {
       return request<AcademyPlayerDetail>("/academy/players/" + id);
+    },
+    /** Training board: slots, coach and the last weeks' slot history. */
+    training: async (): Promise<AcademyTrainingState> => {
+      return request<AcademyTrainingState>("/academy/training");
     },
     setSlots: async (playerIds: number[]): Promise<{ slots: number[] }> => {
       return request<{ slots: number[] }>("/academy/slots", {
@@ -2882,6 +2952,15 @@ export const api = {
     },
     fireScout: async (): Promise<AcademyStaffState> => {
       return request<AcademyStaffState>("/academy/scout", { method: "DELETE" });
+    },
+    hireAnalyst: async (level: number): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/analyst/hire", {
+        method: "POST",
+        body: JSON.stringify({ level }),
+      });
+    },
+    fireAnalyst: async (): Promise<AcademyStaffState> => {
+      return request<AcademyStaffState>("/academy/analyst", { method: "DELETE" });
     },
     promises: async (): Promise<AcademyPromise[]> => {
       return request<AcademyPromise[]>("/academy/promises");

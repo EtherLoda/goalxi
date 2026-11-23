@@ -12,16 +12,9 @@ import {
 } from "@/lib/api";
 import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
-import { AwarenessPips } from "@/components/academy/AcademyPlayerList";
+import { MetaCell, StatTile } from "@/components/player/profile/player-profile-primitives";
+import { Tooltip } from "@/components/ui/Tooltip";
 
-function StatTile({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2">
-      <div className="font-label text-[9px] uppercase tracking-[0.14em] text-faint">{label}</div>
-      <div className="mt-0.5 font-headline text-sm font-black tabular-nums text-frost">{value}</div>
-    </div>
-  );
-}
 
 export default function AcademyDossierPage() {
   const t = useTranslations("youth.academy");
@@ -33,7 +26,9 @@ export default function AcademyDossierPage() {
 
   const [detail, setDetail] = useState<AcademyPlayerDetail | null>(null);
   const [promises, setPromises] = useState<AcademyPromise[]>([]);
-  const [observationPoints, setObservationPoints] = useState(3);
+  const [observationPoints, setObservationPoints] = useState(1);
+  const [observationMax, setObservationMax] = useState(1);
+  const [academyName, setAcademyName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<"promote" | "release" | null>(null);
@@ -47,7 +42,9 @@ export default function AcademyDossierPage() {
       api.academy.promises(),
     ]);
     setDetail(player);
-    setObservationPoints(ov.academy?.observationPoints ?? 3);
+    setObservationPoints(ov.academy?.observationPoints ?? 1);
+    setObservationMax(ov.academy?.observationMax ?? 1);
+    setAcademyName(ov.academy?.name ?? null);
     setPromises(promiseList.filter((row) => row.playerId === playerId));
   }, [playerId]);
 
@@ -56,7 +53,7 @@ export default function AcademyDossierPage() {
     load()
       .catch((err: unknown) => {
         if (!cancelled) {
-          setToast({ kind: "error", text: err instanceof Error ? err.message : "load failed" });
+          setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.load") });
         }
       })
       .finally(() => {
@@ -93,7 +90,7 @@ export default function AcademyDossierPage() {
       }
       window.location.href = "/" + locale + "/academy/squad";
     } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "action failed" });
+      setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.action") });
     } finally {
       setBusy(false);
     }
@@ -106,12 +103,13 @@ export default function AcademyDossierPage() {
       const result = await api.academy.observe(detail.id, kind);
       setDetail(result);
       setObservationPoints(result.observationPoints);
+      setObservationMax(result.observationMax ?? observationMax);
       setToast({
         kind: "success",
         text: kind === "physical" ? t("player.observedPhysical") : t("player.observedReview"),
       });
     } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "observe failed" });
+      setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.observe") });
     } finally {
       setBusy(false);
     }
@@ -125,7 +123,7 @@ export default function AcademyDossierPage() {
       setPromises((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
       setToast({ kind: "success", text: t("promise.created") });
     } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "promise failed" });
+      setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.promise") });
     } finally {
       setBusy(false);
     }
@@ -143,7 +141,7 @@ export default function AcademyDossierPage() {
       );
       setToast({ kind: "success", text: t("promise.cancelledToast") });
     } catch (err) {
-      setToast({ kind: "error", text: err instanceof Error ? err.message : "promise failed" });
+      setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.promise") });
     } finally {
       setBusy(false);
     }
@@ -151,9 +149,9 @@ export default function AcademyDossierPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1120px] px-6 py-6 sm:px-8">
-        <div className="h-4 w-24 animate-pulse rounded bg-white/5" />
-        <div className="mt-6 h-28 animate-pulse rounded-2xl bg-white/5" />
+      <div className="mx-auto w-full max-w-[1000px] p-6 pt-10">
+        <div className="h-48 animate-pulse rounded-2xl bg-white/5" />
+        <div className="mt-4 h-64 animate-pulse rounded-2xl bg-white/5" />
       </div>
     );
   }
@@ -161,7 +159,7 @@ export default function AcademyDossierPage() {
   if (!detail) {
     return (
       <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8">
-        <p className="font-headline text-sm text-muted">{t("emptyRoster")}</p>
+        <p className="font-headline text-sm text-on-surface-variant">{t("emptyRoster")}</p>
         <Link
           href={"/" + locale + "/academy/squad"}
           className="mt-4 inline-block font-label text-[10px] uppercase tracking-wider text-primary"
@@ -179,129 +177,241 @@ export default function AcademyDossierPage() {
     .join("")
     .toUpperCase();
 
+  const lastTp = detail.history[0];
+  /** Mirrors the API rule: promotion opens at 17y 0d. */
+  const canPromote = detail.age >= 17;
+
   return (
-    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5 p-4 md:p-6">
-      <Link
-        href={"/" + locale + "/academy/squad"}
-        className="flex w-fit items-center gap-1 font-label text-[10px] uppercase tracking-wider text-faint transition-colors hover:text-primary"
-      >
-        <AppIcon name="arrow_back" className="text-sm" />
-        {t("player.back")}
-      </Link>
+    <div className="flex-grow p-6 pt-10">
+      <div className="mx-auto grid w-full max-w-[1000px] items-start gap-panel pb-8 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-panel">
+          {/* Identity + tiles + skills — one card, as on the senior profile */}
+          <div className="glass-panel flex flex-col overflow-hidden rounded-2xl">
+            <div className="flex flex-col gap-gutter p-panel sm:flex-row sm:items-start">
+              <div
+                className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-white/[0.08] font-headline text-3xl font-black text-on-surface"
+                style={{ background: "linear-gradient(135deg, #00e47926, #00e4790a)" }}
+                aria-hidden="true"
+              >
+                {initials}
+              </div>
 
-      <header className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/5 bg-surface-container/40 p-5">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 font-headline text-xl font-black text-primary">
-          {initials}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-headline text-2xl font-black text-frost">{detail.name}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 font-label text-[10px] uppercase tracking-wider text-faint">
-            <span className="rounded border border-white/10 px-1.5 py-0.5 text-muted">
-              {detail.position ?? "—"}
-            </span>
-            <span>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</span>
-            <span className="text-white/10">·</span>
-            <AwarenessPips awareness={detail.awareness} total={detail.isGoalkeeper ? 9 : 10} />
-            <span>{t("player.awareness")}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-tight">
+                <div className="flex flex-wrap items-center gap-tight">
+                  <h1 className="font-headline text-2xl font-black leading-none tracking-tight text-on-surface">
+                    {detail.name}
+                  </h1>
+                  <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-label text-kicker font-bold tabular-nums tracking-[0.04em] text-outline">
+                    #{detail.id}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-tight">
+                  <Link
+                    href={"/" + locale + "/academy/squad"}
+                    className="inline-flex items-center gap-micro rounded-full border border-white/[0.08] bg-white/[0.04] px-tight py-micro font-label text-kicker transition-colors hover:border-primary/30"
+                  >
+                    <span className="uppercase tracking-[0.08em] text-outline">{t("title")}</span>
+                    <span className="font-bold text-on-surface">{academyName ?? "—"}</span>
+                  </Link>
+                  {detail.position ? (
+                    <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface-variant">
+                      {detail.position}
+                    </span>
+                  ) : null}
+                  {detail.isGoalkeeper ? (
+                    <span className="rounded-md border border-secondary/30 bg-secondary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-secondary">
+                      GK
+                    </span>
+                  ) : null}
+                  <span className="rounded-md border border-tertiary/30 bg-tertiary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-tertiary">
+                    {t("player.youthChip")}
+                  </span>
+                  {detail.slotIndex !== null ? (
+                    <span className="inline-flex items-center gap-micro rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-primary">
+                      <AppIcon name="fitness_center" className="text-kicker" />
+                      {t("training.inSlot", { n: detail.slotIndex + 1 })}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="mt-tight grid grid-cols-3 gap-x-gutter gap-y-tight">
+                  <MetaCell label={t("age")}>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</MetaCell>
+                  <MetaCell label={t("awarenessLabel")}>
+                    {detail.awareness + "/" + (detail.isGoalkeeper ? 9 : 10)}
+                  </MetaCell>
+                  <MetaCell label={t("player.potential")}>
+                    <span className="text-primary">
+                      {detail.potentialTier ? t(`potentialTiers.${detail.potentialTier}`) : t("player.unknown")}
+                    </span>
+                  </MetaCell>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-tight">
+                <Tooltip
+                  label={canPromote ? t("actions.promote") : t("player.promoteTooYoung")}
+                  side="bottom"
+                  align="end"
+                >
+                  <button
+                    type="button"
+                    disabled={busy || !canPromote}
+                    onClick={() => setPending("promote")}
+                    aria-label={t("actions.promote")}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary transition-colors duration-quick hover:bg-primary/20 disabled:opacity-40"
+                  >
+                    <AppIcon name="north" className="text-kicker" />
+                  </button>
+                </Tooltip>
+                <Tooltip label={t("actions.release")} side="bottom" align="end">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPending("release")}
+                    aria-label={t("actions.release")}
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/40 px-2.5 text-on-surface-variant transition-colors duration-quick hover:border-error/40 hover:text-error disabled:opacity-40"
+                  >
+                    <AppIcon name="close" className="text-kicker" />
+                  </button>
+                </Tooltip>
+              </div>
+            </div>
+
+            {/* Three-up strip, same tile as PlayerStatTiles */}
+            <div className="px-panel pb-panel">
+              <div className="flex gap-tight">
+                <StatTile
+                  label={t("player.observeTitle")}
+                  value={observationPoints}
+                  suffix={"/" + observationMax}
+                  tone="text-primary"
+                />
+                <StatTile
+                  label={t("lastTraining")}
+                  value={lastTp && lastTp.tp > 0 ? "+" + lastTp.tp.toFixed(1) : "—"}
+                  tone={lastTp && lastTp.tp > 0 ? "text-accent" : "text-on-surface-variant"}
+                />
+                <StatTile
+                  label={t("player.weeksTrained")}
+                  value={detail.history.filter((row) => row.tp > 0).length}
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-outline-variant/30 p-panel">
+              <div className="mb-panel flex flex-wrap items-center justify-between gap-2">
+                <span className="font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant">
+                  {t("skills")}
+                </span>
+                <FogLegend />
+              </div>
+              <AcademySkillGrid
+                skills={detail.skills}
+                isGoalkeeper={detail.isGoalkeeper}
+                nameOf={(key) => tSkills(key)}
+                columns={2}
+              />
+            </div>
+          </div>
+
+          {/* Training log — the youth counterpart of "recent matches" */}
+          <div className="glass-panel overflow-hidden rounded-2xl">
+            <div className="flex items-center justify-between px-panel py-tight">
+              <span className="font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant">
+                {t("player.history")}
+              </span>
+              <Link
+                href={"/" + locale + "/academy/training"}
+                className="font-label text-kicker font-bold uppercase tracking-[0.08em] text-primary transition-colors duration-quick hover:text-primary/80"
+              >
+                {t("player.toTraining")}
+              </Link>
+            </div>
+            <div className="px-tight pb-tight">
+              {detail.history.length === 0 ? (
+                <p className="px-tight py-panel text-center text-label text-on-surface-variant">{t("player.noHistory")}</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {detail.history.map((row) => (
+                    <li
+                      key={row.season + "-" + row.week}
+                      className="flex items-center gap-tight rounded-xl px-tight py-2 transition-colors hover:bg-white/[0.03]"
+                    >
+                      <span className="w-20 shrink-0 font-label text-kicker uppercase tracking-[0.08em] text-outline">
+                        {t("overview.week", { season: row.season, week: row.week })}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-label font-semibold text-on-surface">
+                        {row.skillKey ? tSkills(row.skillKey) : t("never")}
+                      </span>
+                      <span className="shrink-0 font-label text-kicker tabular-nums text-on-surface-variant">
+                        {row.exposureMinutes}&apos;
+                      </span>
+                      <span
+                        className={
+                          "w-14 shrink-0 text-right font-headline text-sm font-black tabular-nums " +
+                          (row.tp > 0 ? "text-accent" : "text-outline")
+                        }
+                      >
+                        {row.tp > 0 ? "+" + row.tp.toFixed(1) : "0"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setPending("promote")}
-            className="rounded-lg bg-primary px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-on-primary disabled:opacity-40"
-          >
-            {t("actions.promote")}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setPending("release")}
-            className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-faint transition-colors hover:border-red-400/40 hover:text-red-300"
-          >
-            {t("actions.release")}
-          </button>
-        </div>
-      </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <StatTile
-          label={t("awarenessLabel")}
-          value={detail.awareness + "/" + (detail.isGoalkeeper ? 9 : 10)}
-        />
-        <StatTile
-          label={t("player.potential")}
-          value={
-            detail.potentialTier
-              ? t(`potentialTiers.${detail.potentialTier}`)
-              : t("player.unknown")
-          }
-        />
-        <StatTile label={t("slot")} value={detail.slotIndex === null ? "—" : detail.slotIndex + 1} />
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="rounded-2xl border border-white/5 bg-surface-container/40 p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="font-headline text-sm font-black uppercase tracking-wider text-frost">
-              {t("skills")}
-            </h2>
-            <FogLegend />
-          </div>
-          <AcademySkillGrid
-            skills={detail.skills}
-            isGoalkeeper={detail.isGoalkeeper}
-            nameOf={(key) => tSkills(key)}
-          />
-        </section>
-
-        <div className="space-y-4">
-          <section className="rounded-2xl border border-white/5 bg-surface-container/40 p-4">
-            <h3 className="font-headline text-xs font-black uppercase tracking-wider text-frost">
-              {t("player.observeTitle")}
-            </h3>
-            <p className="mt-1 font-label text-[10px] uppercase tracking-wider text-faint">
-              {t("player.observePoints", { points: observationPoints })}
-            </p>
-            <p className="mt-2 font-headline text-[11px] leading-relaxed text-muted">
-              {t("player.observeHint")}
-            </p>
-            <div className="mt-3 flex gap-2">
+        {/* Right column — same card rhythm as PlayerProfileNav */}
+        <aside className="flex min-w-0 flex-col gap-panel">
+          <div className="glass-panel rounded-2xl p-panel">
+            <span className="font-headline text-title font-bold text-on-surface">{t("player.observeTitle")}</span>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              {Array.from({ length: observationMax }, (_, i) => i).map((i) => (
+                <span key={i} className={"h-2 w-2 rounded-full " + (i < observationPoints ? "bg-primary" : "bg-white/10")} />
+              ))}
+              <span className="ml-1 font-label text-kicker tabular-nums text-outline">
+                {t("player.observePoints", { points: observationPoints, max: observationMax })}
+              </span>
+            </div>
+            <p className="mt-2 text-label leading-relaxed text-on-surface-variant">{t("player.observeHint")}</p>
+            <div className="mt-panel flex gap-tight">
               <button
                 type="button"
                 disabled={busy || observationPoints < 1}
                 onClick={() => observe("physical")}
-                className="flex-1 rounded-lg border border-white/10 px-2 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-frost transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-30"
+                className="flex-1 rounded-lg border border-outline-variant/40 px-2 py-2 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface transition-colors duration-quick hover:border-primary/40 hover:text-primary disabled:opacity-30"
               >
                 {t("player.observePhysical")}
-                <span className="ml-1 text-faint">{t("player.observeCost", { cost: 1 })}</span>
+                <span className="ml-1 text-outline">{t("player.observeCost", { cost: 1 })}</span>
               </button>
               <button
                 type="button"
                 disabled={busy || observationPoints < 2 || detail.potentialKnown}
                 onClick={() => observe("review")}
-                className="flex-1 rounded-lg border border-white/10 px-2 py-2 font-label text-[10px] font-bold uppercase tracking-wider text-frost transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-30"
+                className="flex-1 rounded-lg border border-outline-variant/40 px-2 py-2 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface transition-colors duration-quick hover:border-primary/40 hover:text-primary disabled:opacity-30"
               >
                 {t("player.observeReview")}
-                <span className="ml-1 text-faint">{t("player.observeCost", { cost: 2 })}</span>
+                <span className="ml-1 text-outline">{t("player.observeCost", { cost: 2 })}</span>
               </button>
             </div>
-          </section>
+          </div>
 
-          <section className="rounded-2xl border border-white/5 bg-surface-container/40 p-4">
-            <h3 className="font-headline text-xs font-black uppercase tracking-wider text-frost">
-              {t("promise.title")}
-            </h3>
+          <div className="glass-panel rounded-2xl p-panel">
+            <span className="font-headline text-title font-bold text-on-surface">{t("promise.title")}</span>
+            <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("promise.hint")}</p>
             {openPromise ? (
-              <div className="mt-2 space-y-2">
-                <div className="font-headline text-[11px] text-muted">
-                  {openPromise.type === "promotion"
-                    ? t("promise.typePromotion")
-                    : t("promise.progress", {
-                        progress: openPromise.progress,
-                        target: openPromise.target,
-                      })}
+              <div className="mt-panel space-y-2">
+                <div className="flex items-baseline justify-between text-label">
+                  <span className="font-semibold text-on-surface">
+                    {openPromise.type === "promotion" ? t("promise.typePromotion") : t("promise.typeAppearances")}
+                  </span>
+                  {openPromise.type !== "promotion" ? (
+                    <span className="font-label text-kicker tabular-nums text-on-surface-variant">
+                      {t("promise.progress", { progress: openPromise.progress, target: openPromise.target })}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
                   <div className="h-full rounded-full bg-primary" style={{ width: openPromise.percent + "%" }} />
@@ -310,58 +420,48 @@ export default function AcademyDossierPage() {
                   type="button"
                   disabled={busy}
                   onClick={cancelPromise}
-                  className="font-label text-[10px] uppercase tracking-wider text-faint underline-offset-2 hover:text-red-300 hover:underline"
+                  className="font-label text-kicker uppercase tracking-[0.08em] text-outline underline-offset-2 hover:text-error hover:underline"
                 >
                   {t("promise.cancel")}
                 </button>
               </div>
             ) : (
-              <div className="mt-2 flex flex-col gap-2">
+              <div className="mt-panel flex flex-col gap-tight">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => makePromise("appearances")}
-                  className="rounded-lg border border-white/10 px-2 py-1.5 text-left font-label text-[10px] uppercase tracking-wider text-muted transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
+                  className="group flex items-center justify-between rounded-lg border border-outline-variant/40 px-3 py-2 text-left text-label text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
                 >
                   {t("promise.makeApps", { target: 10 })}
+                  <span aria-hidden className="text-outline group-hover:text-primary">›</span>
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => makePromise("promotion")}
-                  className="rounded-lg border border-white/10 px-2 py-1.5 text-left font-label text-[10px] uppercase tracking-wider text-muted transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
+                  className="group flex items-center justify-between rounded-lg border border-outline-variant/40 px-3 py-2 text-left text-label text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
                 >
                   {t("promise.makePromotion")}
+                  <span aria-hidden className="text-outline group-hover:text-primary">›</span>
                 </button>
               </div>
             )}
-          </section>
+          </div>
 
-          <section className="rounded-2xl border border-white/5 bg-surface-container/40 p-4">
-            <h3 className="font-headline text-xs font-black uppercase tracking-wider text-frost">
-              {t("player.history")}
-            </h3>
-            {detail.history.length === 0 ? (
-              <p className="mt-2 font-headline text-[11px] text-faint">{t("player.noHistory")}</p>
-            ) : (
-              <ul className="mt-2 space-y-2">
-                {detail.history.map((row) => (
-                  <li
-                    key={row.season + "-" + row.week}
-                    className="flex items-center justify-between gap-2 font-label text-[10px] uppercase tracking-wider text-faint"
-                  >
-                    <span className="text-muted">
-                      S{row.season} W{row.week} · {row.skillKey ? tSkills(row.skillKey) : t("never")}
-                    </span>
-                    <span className="tabular-nums text-frost">
-                      +{row.tp.toFixed(1)} {t("player.tp")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+          <Link
+            href={"/" + locale + "/academy/squad"}
+            className="glass-panel group flex items-center justify-between rounded-2xl p-panel transition-colors duration-quick hover:border-primary/40"
+          >
+            <span className="flex min-w-0 flex-col gap-micro">
+              <span className="font-headline text-title font-bold text-on-surface">{t("player.back")}</span>
+              <span className="text-label text-on-surface-variant">{academyName ?? t("title")}</span>
+            </span>
+            <span aria-hidden className="shrink-0 font-headline text-2xl leading-none text-outline transition-colors duration-quick group-hover:text-primary">
+              ›
+            </span>
+          </Link>
+        </aside>
       </div>
 
       <ConfirmDialog

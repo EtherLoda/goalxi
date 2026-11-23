@@ -20,6 +20,9 @@ interface MatchResult {
 
 interface LeftColumnProps {
   news: LeagueNewsItem[];
+  /** Season-wide item count, for the "view all" link. */
+  newsTotal?: number;
+  leagueId: string;
   /** Matchweek of the last completed matchday, or null pre-kickoff. */
   lastMatchweek: number | null;
   /** Matchweek of the next scheduled matchday, or null when finished. */
@@ -33,6 +36,8 @@ interface LeftColumnProps {
 
 export default function LeftColumn({
   news,
+  newsTotal,
+  leagueId,
   lastMatchweek,
   nextMatchweek,
   lastRoundResults,
@@ -50,7 +55,7 @@ export default function LeftColumn({
         userTeamId={userTeamId}
         locale={locale}
       />
-      <RecentEvents news={news} />
+      <RecentEvents news={news} total={newsTotal} leagueId={leagueId} />
     </div>
   );
 }

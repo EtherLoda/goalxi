@@ -159,7 +159,7 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 > keeping him in `player` forced every query to carry columns that must never
 > display. Intake candidates are `youth_player` rows with `academy_id = null`
 > until signed. Promotion copies the row into `player` (same id) and deletes
-> the youth row; ageing out at 17 deletes it. The legacy `player.is_youth` /
+> the youth row; ageing out at 19 deletes it. The legacy `player.is_youth` /
 > `reveal_level` / `revealed_skills` columns still exist (senior code reads
 > them) but **no code creates youth rows there**; a query that filters
 > `is_youth = true` on `player` will always be empty.
@@ -206,7 +206,18 @@ Community forum lives at `api/src/api/forum/` and `web/src/app/forum/`. Entities
 >   `buildCandidateOnce`, forced true on signing and on the founding squad).
 >   The scout reports through `ScoutPitchDialog` (typewriter, reject/accept)
 >   on `/academy/staff`.
-> - **Roster 16-20, intake only at 15-16, purge at 17** (D18/D19).
+> - **Three academy staff, one of each, outside the senior cap** (D13/D23):
+>   youth coach (training multiplier), youth scout (calls/week = level) and
+>   youth analyst (`YOUTH_ANALYST`, 2026-11-23): weekly observation points =
+>   1 + analyst level, frozen per week in `team_academy.obs_max` so a mid-week
+>   hire/fire neither tops up nor claws back. Enum value + `analyst_staff_id` +
+>   `obs_max` ship in migration `1789670000000`.
+> - **Roster 16-20, intake only at 15-16, promotion from 17y 0d, purge at 19**
+>   (D18/D19, revised 2026-11-23). An unpromoted youth who turns 19 is deleted
+>   by the weekly `youth-settlement` tick and the club gets a `YOUTH_RETIRED`
+>   inbox notice ("… has left the academy and retired from football"), sent
+>   after the transaction commits. `POST /academy/players/:id/promote` rejects
+>   anyone under 17.
 > - **No promotion gate** (D6) and **direct promotion to the senior squad**
 >   (D7): `is_youth=false` + `reveal_level=0` in one step, plus a
 >   first-team debut tag.
@@ -330,7 +341,7 @@ settlement tick reads that coach's level into `computeYouthQuality`
 - `libs/database/src/entities/team-academy.entity.ts` — academy level (★1-5), renamable `name`, the single `youthCoachStaffId`, and the 3 slot ids; one row per player-owned team (D2). Facilities were removed in 2026-11-18 — do not add a second training multiplier.
 - `libs/database/src/services/youth-academy.ts` — pure model: `youthAgeFactor`, `trainingWeightsForPosition`, `rollTrainingSkill`, `computeYouthTp` / `computeYouthTpCeiling` (the 0.95× cap), `simulateYouthMatch`, `youthReadiness`. No I/O.
 - `libs/database/src/services/youth-fog.ts` — the fog model, **split since 2026-11-18**: every skill carries `current` and `potential` flags (each 0/1) plus `hits`. `normalizeYouthFog` maps a legacy `known` or a `revealedSkills` entry onto **both** sides; `applyTrainingFog` (3 hits) and `applyFullMatchFog` (every 3 full matches, mental pair) reveal the current side only; the video review in `observe` reveals a ceiling (`revealPotential`); `revealSkill` sets both (graduation). `fogCurrentKnown` / `fogPotentialKnown` test one side, `fogKnown` means either. `youth_fog` is the source of truth; `revealedSkills` / `revealLevel` are derived from it.
-- `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → purges 17-year-olds.
+- `orchestrator/src/processors/youth.processor.ts` — `youth-settlement` Thursday tick: settles fixtures → reads each player's minutes → `exposure` → converts TP into skill points → writes `youth_training_log` → advances fog → retires unpromoted 19-year-olds (inbox notice after commit).
 - Queue wiring (boot-critical): `youth-settlement` is registered **twice** — `SchedulerModule` (producer side, because `WeeklySettlementService` injects the queue) and `YouthModule` (consumer side, because the `@Processor` lives there). `BullModule.registerQueue` providers do not cross module boundaries, so dropping either half fails at boot with `Nest can't resolve dependencies ... BullQueue_youth-settlement`. `orchestrator/src/scheduler/scheduler-module-wiring.spec.ts` cross-checks every `@InjectQueue` against `registerQueue` so the pair cannot drift.
 - `api/src/api/match/match-completion.service.ts` (`markAcademyDebuts`) — stamps `academy_debut_day`, bumps fan sentiment by 3 and logs a line the first time a promoted youth plays senior minutes. Idempotent via `academy_debut_day IS NULL`.
 - `libs/database/src/services/youth-meta.ts` — M3 pure model: `evaluateAcademyRating` (±1 star per season, points clamped 100-500), `rollIntakeBoom` / `intakeBoomSize`, `sellOnCut` / `sellOnExpirySeason`, `promisePercent`, `buildAcademyWeeklyReport`.
@@ -374,7 +385,7 @@ exist, but each item is resolved or moot under RFC 0002. Do not re-fix them.
   against the same-age senior TP. The legacy function stays in
   `libs/database/src/services/youth-progression.ts` for reference only.
 - **Youth retirement does not exist; ageing out does.** Under D19 a player is
-  purged from the academy at 17, bounding tenure to 1-2 seasons, so the
+  purged from the academy at 19 (revised 2026-11-23, was 17), bounding tenure to 3-4 seasons, so the
   unbounded-growth class cannot occur.
 
 ### Onboarding pipeline (manager register → claim a BOT team)

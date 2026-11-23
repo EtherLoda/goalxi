@@ -19,7 +19,7 @@ interface LeagueMoreInfoProps {
 export default function LeagueMoreInfo({ locale, leagueId }: LeagueMoreInfoProps) {
   const t = useTranslations();
 
-  const rows: { key: 'fixtures' | 'statistics' | 'history'; icon: MaterialIconName; href: string }[] = [
+  const rows: { key: 'fixtures' | 'statistics' | 'history' | 'news'; icon: MaterialIconName; href: string }[] = [
     {
       key: 'fixtures',
       icon: 'event',
@@ -34,6 +34,11 @@ export default function LeagueMoreInfo({ locale, leagueId }: LeagueMoreInfoProps
       key: 'history',
       icon: 'history',
       href: `/${locale}/league/${leagueId}/history`,
+    },
+    {
+      key: 'news',
+      icon: 'inbox',
+      href: `/${locale}/league/${leagueId}/news`,
     },
   ];
 

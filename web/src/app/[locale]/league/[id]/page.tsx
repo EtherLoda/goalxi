@@ -158,6 +158,7 @@ function LeaguePageContent() {
   const [nextMatchweek, setNextMatchweek] = useState<number | null>(null);
   const [nextRoundMatches, setNextRoundMatches] = useState<MatchResult[]>([]);
   const [leagueNews, setLeagueNews] = useState<LeagueNewsItem[]>([]);
+  const [newsTotal, setNewsTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [visits, setVisits] = useState<VisitList | null>(null);
 
@@ -224,9 +225,11 @@ function LeaguePageContent() {
         // this year's table is worse than no feed.
         const season = fixtureSeason(leagueMatches);
         const newsData = await api.news
+          // A preview only; the full feed lives on /league/[id]/news.
           .getLeagueNews(leagueId, { season: season ?? undefined, limit: 10 })
-          .catch(() => ({ items: [] }));
+          .catch(() => ({ items: [] as LeagueNewsItem[], total: 0 }));
         setLeagueNews(newsData?.items ?? []);
+        setNewsTotal(newsData?.total ?? newsData?.items?.length ?? 0);
 
       } catch (error) {
         console.error("[LeaguePage] Failed to fetch league data:", error);
@@ -291,6 +294,8 @@ function LeaguePageContent() {
         <div className="lg:col-span-4">
           <LeftColumn
             news={leagueNews}
+            newsTotal={newsTotal}
+            leagueId={leagueId}
             lastMatchweek={lastMatchweek}
             nextMatchweek={nextMatchweek}
             lastRoundResults={lastRoundResults}

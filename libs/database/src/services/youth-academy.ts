@@ -24,7 +24,11 @@ export const YOUTH_INTAKE_MIN_AGE = 15;
 export const YOUTH_INTAKE_MAX_AGE = 16;
 
 /** A youth is purged the week he turns 17 (D19). */
-export const YOUTH_PURGE_AGE = 17;
+/**
+ * D19, revised 2026-11-23: promotion opens at 17y 0d, and a youth who is
+ * still unpromoted on his 19th birthday leaves at the next weekly tick.
+ */
+export const YOUTH_PURGE_AGE = 19;
 
 /** Absolute cap on a single skill level, shared with the senior domain. */
 export const YOUTH_SKILL_MAX = 20;
@@ -291,7 +295,7 @@ export function youthAgeFromCreatedDay(createdDay: number, currentDay: number): 
   return Math.floor((currentDay - createdDay) / GAME_SETTINGS.DAYS_PER_YEAR);
 }
 
-/** D19: the week a youth turns 17 he leaves the academy. */
+/** D19 (revised): the week a youth turns 19 unpromoted he leaves the academy. */
 export function shouldPurgeYouth(age: number): boolean {
   return Number.isFinite(age) && age >= YOUTH_PURGE_AGE;
 }
@@ -434,3 +438,34 @@ export function pairPoolTeams(entries: readonly PoolEntry[]): PoolPairing {
   if (sorted.length % 2 === 1) leftovers.push(sorted[sorted.length - 1]);
   return { pairs, leftovers };
 }
+
+/* ------------------------------------------------------------------ */
+/* Injuries (4.6, no-fatigue version, 2026-11-23)                       */
+/* ------------------------------------------------------------------ */
+
+/** Chance a starter picks up an injury in the weekly youth match. */
+export const YOUTH_INJURY_RATE = 0.012;
+/** Share of injuries that are severe. */
+export const YOUTH_SEVERE_SHARE = 0.15;
+export const YOUTH_INJURY_TYPES = ['muscle', 'ligament', 'joint', 'head', 'other'] as const;
+
+export interface YouthInjuryRoll {
+  state: 'minor' | 'severe';
+  type: (typeof YOUTH_INJURY_TYPES)[number];
+  /** Weeks out: minor 1, severe 2-4. */
+  weeks: number;
+}
+
+/**
+ * Roll one starter's match injury. Returns null when he stays fit.
+ * Minor = out 1 week; severe = out 2-4 weeks. The blueprint's permanent
+ * potential -1 for severe injuries is NOT applied yet (see dev plan 16.4).
+ */
+export function rollYouthInjury(random: () => number = Math.random): YouthInjuryRoll | null {
+  if (random() >= YOUTH_INJURY_RATE) return null;
+  const severe = random() < YOUTH_SEVERE_SHARE;
+  const type = YOUTH_INJURY_TYPES[Math.min(YOUTH_INJURY_TYPES.length - 1, Math.floor(random() * YOUTH_INJURY_TYPES.length))];
+  const weeks = severe ? 2 + Math.floor(random() * 3) : 1;
+  return { state: severe ? 'severe' : 'minor', type, weeks };
+}
+

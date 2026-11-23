@@ -72,11 +72,11 @@ export function FogSkillRow({
   const bothFogged = skill.current === null && skill.potential === null;
   return (
     <div className="space-y-1">
-      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-muted">
+      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
         <span>{name}</span>
-        <span className={bothFogged ? "text-muted/60" : CATEGORY_COLORS[category]}>
+        <span className={bothFogged ? "text-on-surface-variant/60" : CATEGORY_COLORS[category]}>
           {skill.current === null ? "?" : Math.floor(skill.current)}
-          <span className="text-muted/60">
+          <span className="text-on-surface-variant/60">
             {"/" + (skill.potential === null ? "?" : Math.floor(skill.potential))}
           </span>
         </span>
@@ -94,18 +94,30 @@ export function AcademySkillGrid({
   skills,
   isGoalkeeper,
   nameOf,
+  columns = 4,
 }: {
   skills: AcademySkill[];
   isGoalkeeper: boolean;
   nameOf: (key: string) => string;
+  /** 4 = squad pane; 2 = profile card (same split as the senior PlayerSkillGrid). */
+  columns?: 2 | 4;
 }) {
   const t = useTranslations("squad.skills");
   const byKey = new Map(skills.map((skill) => [skill.key, skill]));
   const groups = groupSkills(skillSpecsFor(isGoalkeeper));
   return (
-    <div className="grid min-w-0 max-w-[980px] gap-x-gutter gap-y-panel sm:grid-cols-2 lg:grid-cols-4">
+    <div
+      className={
+        columns === 4
+          ? "grid min-w-0 max-w-[980px] gap-x-gutter gap-y-panel sm:grid-cols-2 lg:grid-cols-4"
+          : "grid min-w-0 justify-items-center gap-x-gutter gap-y-panel sm:grid-cols-2"
+      }
+    >
       {groups.map((group) => (
-        <div key={group.category} className="min-w-0 space-y-2">
+        <div
+          key={group.category}
+          className={columns === 4 ? "min-w-0 space-y-2" : "w-full min-w-0 max-w-[240px] space-y-2"}
+        >
           <div className="flex items-center gap-1.5">
             <span className={clsx("h-3 w-1 rounded-full", CATEGORY_ACCENT[group.category])} />
             <span className="font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant">

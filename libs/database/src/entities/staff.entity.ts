@@ -33,6 +33,13 @@ export enum StaffRole {
      * portrait catalog and the hire-side level check — the four are one unit.
      */
     YOUTH_SCOUT = 'youth_scout',
+    /**
+     * D23 (2026-11-23) — the academy analyst. Levels 1-3; each level adds one
+     * observation point a week on top of the base 1 (so 2/3/4). Referenced by
+     * `team_academy.analyst_staff_id`. The Postgres enum value ships in
+     * migration 1789670000000 together with this member and the portraits.
+     */
+    YOUTH_ANALYST = 'youth_analyst',
 }
 
 export enum StaffLevel {

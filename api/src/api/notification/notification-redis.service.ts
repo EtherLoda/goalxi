@@ -57,6 +57,9 @@ export enum NotificationType {
 
   // Stadium
   STADIUM_CONSTRUCTION_COMPLETED = 'STADIUM_CONSTRUCTION_COMPLETED',
+
+  // Youth academy (orchestrator youth-settlement)
+  YOUTH_RETIRED = 'YOUTH_RETIRED',
 }
 
 export interface CreateNotificationParams {

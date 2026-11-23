@@ -62,6 +62,8 @@ export function getTrainingCategoryForRole(role: StaffRole): string | null {
         [StaffRole.YOUTH_COACH]: null,
         // The scout finds players; it is never assigned to one.
         [StaffRole.YOUTH_SCOUT]: null,
+        // The analyst sets the academy's observation budget; never assigned.
+        [StaffRole.YOUTH_ANALYST]: null,
     };
     return map[role] ?? null;
 }

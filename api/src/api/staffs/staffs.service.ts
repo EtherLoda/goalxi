@@ -32,16 +32,17 @@ import { pickStaffPortrait } from './staff-portrait-catalog';
 export const MAX_STAFF_PER_TEAM = 5;
 
 /**
- * The two academy roles. They are hired from the academy pages, not the
+ * The three academy roles. They are hired from the academy pages, not the
  * senior backroom screen, and they do not consume a senior staff seat:
- * every academy has its own budget of one coach + one scout.
+ * every academy has its own budget of one coach + one scout + one analyst.
  */
 export const ACADEMY_STAFF_ROLES: StaffRole[] = [
   StaffRole.YOUTH_COACH,
   StaffRole.YOUTH_SCOUT,
+  StaffRole.YOUTH_ANALYST,
 ];
 
-/** The highest level an academy coach or scout can reach. */
+/** The highest level an academy coach, scout or analyst can reach. */
 export const ACADEMY_STAFF_MAX_LEVEL = StaffLevel.LEVEL_3;
 
 export function isAcademyRole(role: StaffRole): boolean {
@@ -129,11 +130,18 @@ export class StaffsService implements OnModuleInit {
   }
 
   /** Get all staff for a team */
+  /**
+   * The club's *first-team* backroom: active staff minus the academy roles.
+   * Youth coach / scout / analyst live on the academy pages and sit outside
+   * the MAX_STAFF_PER_TEAM cap, so they must not appear in (or count toward)
+   * the senior list, the senior cost summary or the senior training board.
+   */
   async findByTeam(teamId: string): Promise<StaffEntity[]> {
-    return this.staffRepo.find({
+    const staff = await this.staffRepo.find({
       where: { teamId, isActive: true },
       order: { role: 'ASC' },
     });
+    return staff.filter((row) => !isAcademyRole(row.role));
   }
 
   /**

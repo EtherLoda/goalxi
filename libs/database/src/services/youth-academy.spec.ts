@@ -19,6 +19,7 @@ import {
   trainingPositionGroup,
   trainingWeightsForPosition,
   youthReadiness,
+  rollYouthInjury,
 } from './youth-academy';
 
 /** Deterministic RNG so a failed distribution test is reproducible. */
@@ -197,8 +198,10 @@ describe('purge', () => {
   it('purges at 17 and keeps 16 year olds', () => {
     expect(shouldPurgeYouth(15)).toBe(false);
     expect(shouldPurgeYouth(16)).toBe(false);
-    expect(shouldPurgeYouth(17)).toBe(true);
-    expect(shouldPurgeYouth(18)).toBe(true);
+    expect(shouldPurgeYouth(17)).toBe(false);
+    expect(shouldPurgeYouth(18)).toBe(false);
+    expect(shouldPurgeYouth(19)).toBe(true);
+    expect(shouldPurgeYouth(20)).toBe(true);
     expect(shouldPurgeYouth(Number.NaN)).toBe(false);
   });
 });
@@ -274,3 +277,25 @@ describe('pairPoolTeams', () => {
     expect(new Set(paired).size).toBe(4);
   });
 });
+
+describe('rollYouthInjury (2026-11-23)', () => {
+  const seq = (...values: number[]) => {
+    let i = 0;
+    return () => values[i++ % values.length];
+  };
+
+  it('stays fit above the injury rate', () => {
+    expect(rollYouthInjury(seq(0.5))).toBeNull();
+  });
+
+  it('minor injury keeps a boy out one week', () => {
+    const roll = rollYouthInjury(seq(0.001, 0.9, 0.0));
+    expect(roll).toEqual({ state: 'minor', type: 'muscle', weeks: 1 });
+  });
+
+  it('severe injury keeps a boy out 2-4 weeks', () => {
+    expect(rollYouthInjury(seq(0.001, 0.01, 0.5, 0.0))?.weeks).toBe(2);
+    expect(rollYouthInjury(seq(0.001, 0.01, 0.5, 0.99))?.weeks).toBe(4);
+  });
+});
+

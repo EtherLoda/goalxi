@@ -20,11 +20,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 
-type AcademyRole = "coach" | "scout";
+type AcademyRole = "coach" | "scout" | "analyst";
 
-const ROLE_ICONS: Record<AcademyRole, "school" | "visibility"> = {
+const ROLE_ICONS: Record<AcademyRole, "school" | "visibility" | "analytics"> = {
   coach: "school",
   scout: "visibility",
+  analyst: "analytics",
 };
 
 // Fallback salary ladder, used before /staffs/cost-summary has loaded.
@@ -54,6 +55,7 @@ function StaffCard({
   callsLeft = 0,
   callsTotal = 0,
   recruitedThisWeek = false,
+  observationNextWeek = 1,
   onCall,
   onHire,
   onFire,
@@ -64,14 +66,16 @@ function StaffCard({
   callsLeft?: number;
   callsTotal?: number;
   recruitedThisWeek?: boolean;
+  /** Analyst card: next week's observation budget. */
+  observationNextWeek?: number;
   onCall?: () => void;
   onHire: (role: AcademyRole) => void;
   onFire: (role: AcademyRole, staff: AcademyStaff) => void;
 }) {
   const t = useTranslations("youth.academy");
   const icon = ROLE_ICONS[role];
-  const roleLabel = role === "coach" ? t("staff.coach") : t("staff.scout");
-  const roleHint = role === "coach" ? t("staff.coachHint") : t("staff.scoutHint");
+  const roleLabel = t("staff." + role);
+  const roleHint = t("staff." + role + "Hint");
 
   if (!staff) {
     return (
@@ -134,8 +138,20 @@ function StaffCard({
         <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
           <DetailRow label={t("staff.salary")} value={formatMoney(staff.salary) + " / " + t("staff.week")} />
           <DetailRow
-            label={role === "scout" ? t("scouting.callsLeft") : t("staff.levelLabel")}
-            value={role === "scout" ? callsLeft + "/" + callsTotal : coachLevelLabel(staff.level)}
+            label={
+              role === "scout"
+                ? t("scouting.callsLeft")
+                : role === "analyst"
+                  ? t("staff.observationWeekly")
+                  : t("staff.levelLabel")
+            }
+            value={
+              role === "scout"
+                ? callsLeft + "/" + callsTotal
+                : role === "analyst"
+                  ? t("staff.observationValue", { points: observationNextWeek })
+                  : coachLevelLabel(staff.level)
+            }
           />
           <DetailRow label={t("staff.contractExpiry")} value={formatDate(staff.contractExpiry)} />
         </div>
@@ -305,6 +321,7 @@ export default function AcademyStaffPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [hiring, setHiring] = useState<AcademyRole | null>(null);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const [pickedLevel, setPickedLevel] = useState(1);
   const [fireTarget, setFireTarget] = useState<{ role: AcademyRole; staff: AcademyStaff } | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -347,8 +364,17 @@ export default function AcademyStaffPage() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (!rolesOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setRolesOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [rolesOpen]);
+
   const openHire = (role: AcademyRole) => {
-    const current = role === "coach" ? state?.coach : state?.scout;
+    const current = state?.[role] ?? null;
     setPickedLevel(current ? Math.min(current.level + 1, 3) : 1);
     setHiring(role);
   };
@@ -358,7 +384,11 @@ export default function AcademyStaffPage() {
     setBusy(true);
     try {
       const next =
-        hiring === "coach" ? await api.academy.hireCoach(pickedLevel) : await api.academy.hireScout(pickedLevel);
+        hiring === "coach"
+          ? await api.academy.hireCoach(pickedLevel)
+          : hiring === "scout"
+            ? await api.academy.hireScout(pickedLevel)
+            : await api.academy.hireAnalyst(pickedLevel);
       setState(next);
       setHiring(null);
       setNotice({ kind: "ok", text: t("staff.hired") });
@@ -373,7 +403,12 @@ export default function AcademyStaffPage() {
     if (!fireTarget) return;
     setBusy(true);
     try {
-      const next = fireTarget.role === "coach" ? await api.academy.fireCoach() : await api.academy.fireScout();
+      const next =
+        fireTarget.role === "coach"
+          ? await api.academy.fireCoach()
+          : fireTarget.role === "scout"
+            ? await api.academy.fireScout()
+            : await api.academy.fireAnalyst();
       setState(next);
       setFireTarget(null);
       setNotice({ kind: "ok", text: t("staff.fired") });
@@ -450,55 +485,124 @@ export default function AcademyStaffPage() {
     return <AcademyFoundPanel onFounded={load} />;
   }
 
-  const maxLevel = hiring === "coach" ? (state?.coachMaxLevel ?? 3) : (state?.scoutMaxLevel ?? 3);
+  const maxLevel =
+    hiring === "coach"
+      ? (state?.coachMaxLevel ?? 3)
+      : hiring === "scout"
+        ? (state?.scoutMaxLevel ?? 3)
+        : (state?.analystMaxLevel ?? 3);
   const salaryForLevel = cost?.salaryByLevel?.[pickedLevel] ?? SALARY_FALLBACK[pickedLevel] ?? 0;
   const feeForLevel = cost?.signingFeesByLevel?.[pickedLevel] ?? salaryForLevel * 11;
-  const incumbent = hiring === "coach" ? state?.coach : hiring === "scout" ? state?.scout : null;
+  const incumbent = hiring ? (state?.[hiring] ?? null) : null;
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
+      {/* Title strip, same as the senior /staff page */}
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 font-label text-[10px] font-black uppercase tracking-[0.24em] text-primary/70">
-            Academy operations
-          </p>
-          <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">{t("staff.title")}</h1>
-          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">{t("staff.subtitle")}</p>
-        </div>
-        <div className="text-right">
-          <div className="font-headline text-2xl font-black tabular-nums text-on-surface">
-            {formatMoney(state?.payroll ?? 0)}
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">
+              {t("staff.title")}
+            </h1>
+            <button
+              type="button"
+              onClick={() => setRolesOpen(true)}
+              aria-label={t("staff.rolesTitle")}
+              title={t("staff.rolesTitle")}
+              className="mt-1 flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-white/5 hover:text-primary"
+            >
+              <AppIcon name="info" className="text-xl" />
+            </button>
           </div>
-          <div className="font-label text-[10px] uppercase tracking-[0.12em] text-outline">{t("staff.payroll")}</div>
+          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">{t("staff.subtitle")}</p>
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2">
-        <StaffCard
-          role="coach"
-          staff={state?.coach ?? null}
-          busy={busy}
-          onHire={openHire}
-          onFire={(role, staff) => setFireTarget({ role, staff })}
-        />
-        <StaffCard
-          role="scout"
-          staff={state?.scout ?? null}
-          busy={busy}
-          callsLeft={board?.callsLeft ?? 0}
-          callsTotal={board?.callsTotal ?? state?.callsTotal ?? 0}
-          recruitedThisWeek={board?.recruitedThisWeek ?? false}
-          onCall={callScout}
-          onHire={openHire}
-          onFire={(role, staff) => setFireTarget({ role, staff })}
-        />
+      {/* Three cards, centred. Each card is one track of the senior page's
+          5-column grid (max-w-6xl content / 5 tracks, gap-4), so width and —
+          via aspect-[4/5] — height match a senior staff card exactly. */}
+      <div className="grid justify-center gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(3,calc((100%-4rem)/5))]">
+          <StaffCard
+            role="coach"
+            staff={state?.coach ?? null}
+            busy={busy}
+            onHire={openHire}
+            onFire={(role, staff) => setFireTarget({ role, staff })}
+          />
+          <StaffCard
+            role="scout"
+            staff={state?.scout ?? null}
+            busy={busy}
+            callsLeft={board?.callsLeft ?? 0}
+            callsTotal={board?.callsTotal ?? state?.callsTotal ?? 0}
+            recruitedThisWeek={board?.recruitedThisWeek ?? false}
+            onCall={callScout}
+            onHire={openHire}
+            onFire={(role, staff) => setFireTarget({ role, staff })}
+          />
+          <StaffCard
+            role="analyst"
+            staff={state?.analyst ?? null}
+            busy={busy}
+            observationNextWeek={state?.observationNextWeek ?? 1}
+            onHire={openHire}
+            onFire={(role, staff) => setFireTarget({ role, staff })}
+          />
       </div>
 
-      <p className="mt-6 text-center text-xs text-on-surface-variant">
-        {t("staff.capHint")}
-        {state ? " · " + t("staff.senior") + " " + state.seniorStaffCount + "/" + state.maxSeniorStaff : null}
-      </p>
-
+      {rolesOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          onClick={() => setRolesOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="academy-roles-title"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <h2 id="academy-roles-title" className="font-headline text-xl font-bold text-on-surface">
+                {t("staff.rolesTitle")}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRolesOpen(false)}
+                aria-label={t("cancel")}
+                className="rounded-lg p-1 text-on-surface-variant hover:text-on-surface"
+              >
+                <AppIcon name="close" />
+              </button>
+            </div>
+          <ul className="space-y-2.5">
+            <li className="rounded-xl border-l-2 border-l-primary bg-surface-container/60 px-3 py-2.5">
+              <div className="flex items-center gap-2 font-headline text-body font-bold text-on-surface">
+                <AppIcon name={ROLE_ICONS.coach} className="text-[16px] text-primary" />
+                {t("staff.coach")}
+              </div>
+              <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("staff.coachHint")}</p>
+            </li>
+            <li className="rounded-xl border-l-2 border-l-secondary bg-surface-container/60 px-3 py-2.5">
+              <div className="flex items-center gap-2 font-headline text-body font-bold text-on-surface">
+                <AppIcon name={ROLE_ICONS.scout} className="text-[16px] text-secondary" />
+                {t("staff.scout")}
+              </div>
+              <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("staff.scoutHint")}</p>
+            </li>
+            <li className="rounded-xl border-l-2 border-l-tertiary bg-surface-container/60 px-3 py-2.5">
+              <div className="flex items-center gap-2 font-headline text-body font-bold text-on-surface">
+                <AppIcon name={ROLE_ICONS.analyst} className="text-[16px] text-tertiary" />
+                {t("staff.analyst")}
+              </div>
+              <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("staff.analystHint")}</p>
+            </li>
+          </ul>
+          <p className="mt-4 border-t border-white/5 pt-3 text-[11px] leading-relaxed text-outline">{t("staff.capHint")}</p>
+            <p className="mt-4 border-t border-white/5 pt-3 text-[11px] leading-relaxed text-outline">{t("staff.capHint")}</p>
+          </div>
+        </div>
+      ) : null}
 
       {hiring ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setHiring(null)}>
@@ -510,7 +614,7 @@ export default function AcademyStaffPage() {
               <div>
                 <h2 className="font-headline text-xl font-bold text-on-surface">{t("staff.hireTitle")}</h2>
                 <p className="mt-1 text-xs text-on-surface-variant">
-                  {hiring === "coach" ? t("staff.coachHint") : t("staff.scoutHint")}
+                  {hiring ? t("staff." + hiring + "Hint") : null}
                 </p>
               </div>
               <button type="button" onClick={() => setHiring(null)} className="rounded-lg p-1 text-on-surface-variant hover:text-on-surface">

@@ -442,6 +442,30 @@ export const STAFF_PORTRAITS: StaffPortrait[] = [
     nationality: 'NL',
     name: 'Bram de Vries',
   },
+  // 2026-11-23: the academy analyst (Lv1-3) sets the observation budget.
+  // No dedicated portrait art yet: these keys reuse the scout set until the
+  // analyst portraits are uploaded under the same `youth_analyst-*` names.
+  {
+    key: 'youth_scout-f1',
+    role: StaffRole.YOUTH_ANALYST,
+    gender: 'female',
+    nationality: 'SE',
+    name: 'Linnea Berg',
+  },
+  {
+    key: 'youth_scout-m2',
+    role: StaffRole.YOUTH_ANALYST,
+    gender: 'male',
+    nationality: 'PT',
+    name: 'Rui Carvalho',
+  },
+  {
+    key: 'youth_scout-m3',
+    role: StaffRole.YOUTH_ANALYST,
+    gender: 'male',
+    nationality: 'KR',
+    name: 'Min-jun Seo',
+  },
 ];
 
 const byRole = new Map<StaffRole, StaffPortrait[]>();

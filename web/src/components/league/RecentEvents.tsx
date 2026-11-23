@@ -12,8 +12,17 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+/** Items shown before the reader asks for the rest. */
+export const RECENT_EVENTS_DEFAULT_MAX = 5;
+
 interface RecentEventsProps {
   news: LeagueNewsItem[];
+  /** Max items shown while collapsed. Defaults to RECENT_EVENTS_DEFAULT_MAX. */
+  maxItems?: number;
+  /** League id, for the "view all" link to the full news page. */
+  leagueId?: string;
+  /** Total items the server has, shown on the "view all" link. */
+  total?: number;
 }
 
 type ItemType = LeagueNewsItem["type"];
@@ -64,11 +73,18 @@ const STYLE: Record<
   },
 };
 
-export default function RecentEvents({ news }: RecentEventsProps) {
+export default function RecentEvents({
+  news,
+  maxItems = RECENT_EVENTS_DEFAULT_MAX,
+  leagueId,
+  total,
+}: RecentEventsProps) {
   const t = useTranslations("league.recentEvents");
   const locale = useLocale();
   const now = new Date();
   const hasNews = news.length > 0;
+  const canExpand = Boolean(leagueId) && news.length > maxItems;
+  const visible = news.slice(0, maxItems);
 
   return (
     <section className="space-y-4">
@@ -79,53 +95,35 @@ export default function RecentEvents({ news }: RecentEventsProps) {
           </span>
           {hasNews && (
             <span className="font-label text-[9px] font-black uppercase tracking-widest text-on-surface-variant/60">
-              · {news.length}
+              · {total ?? news.length}
             </span>
           )}
         </div>
+        {leagueId && (
+          <Link
+            href={`/${locale}/league/${leagueId}/news`}
+            className="inline-flex items-center gap-0.5 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/70 transition-colors hover:text-primary"
+          >
+            {t("more")}
+            <AppIcon name="chevron_right" className="text-[14px]" />
+          </Link>
+        )}
       </div>
 
       {hasNews ? (
         <div className="space-y-2.5">
-          {news.map((item) => {
-            const style = STYLE[item.type];
-            return (
-              <article
-                key={item.id}
-                className={`glass-panel rounded-2xl border-l-2 p-4 transition-colors hover:border-white/15 ${style.border}`}
-              >
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`flex h-6 w-6 items-center justify-center rounded-lg ${style.iconClass}`}
-                    >
-                      <AppIcon name={style.icon} className="text-[14px]" />
-                    </div>
-                    <span
-                      className={`font-headline text-[9px] font-black uppercase tracking-[0.25em] ${style.labelClass}`}
-                    >
-                      {t(style.labelKey)}
-                    </span>
-                    {item.transferKind && (
-                      <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-label text-[9px] text-on-surface-variant">
-                        {t(`transfer.kind.${item.transferKind}`)}
-                      </span>
-                    )}
-                  </div>
-                  <time
-                    dateTime={item.date}
-                    className="shrink-0 whitespace-nowrap font-label text-[9px] text-on-surface-variant/70"
-                  >
-                    {relativeTimeFrom(item.date, now, locale)}
-                  </time>
-                </div>
-
-                <p className="font-body text-xs leading-relaxed text-on-surface-variant">
-                  <NewsSentence item={item} locale={locale} t={t} />
-                </p>
-              </article>
-            );
-          })}
+          {visible.map((item) => (
+            <NewsCard key={item.id} item={item} now={now} />
+          ))}
+          {canExpand && (
+            <Link
+              href={`/${locale}/league/${leagueId}/news`}
+              className="flex w-full items-center justify-center gap-1 rounded-xl bg-white/[0.04] py-2 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant transition-colors hover:bg-white/[0.08] hover:text-on-surface"
+            >
+              {t("viewAll", { count: total ?? news.length })}
+              <AppIcon name="arrow_forward" className="text-[14px]" />
+            </Link>
+          )}
         </div>
       ) : (
         <div className="glass-panel rounded-2xl p-10 text-center">
@@ -144,6 +142,51 @@ export default function RecentEvents({ news }: RecentEventsProps) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * One news item. Shared by the league page's preview list and the full
+ * news page, so both read the same.
+ */
+export function NewsCard({ item, now }: { item: LeagueNewsItem; now: Date }) {
+  const t = useTranslations("league.recentEvents");
+  const locale = useLocale();
+  const style = STYLE[item.type];
+  return (
+    <article
+      className={`glass-panel rounded-2xl border-l-2 p-4 transition-colors hover:border-white/15 ${style.border}`}
+    >
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div
+            className={`flex h-6 w-6 items-center justify-center rounded-lg ${style.iconClass}`}
+          >
+            <AppIcon name={style.icon} className="text-[14px]" />
+          </div>
+          <span
+            className={`font-headline text-[9px] font-black uppercase tracking-[0.25em] ${style.labelClass}`}
+          >
+            {t(style.labelKey)}
+          </span>
+          {item.transferKind && (
+            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-label text-[9px] text-on-surface-variant">
+              {t(`transfer.kind.${item.transferKind}`)}
+            </span>
+          )}
+        </div>
+        <time
+          dateTime={item.date}
+          className="shrink-0 whitespace-nowrap font-label text-[9px] text-on-surface-variant/70"
+        >
+          {relativeTimeFrom(item.date, now, locale)}
+        </time>
+      </div>
+
+      <p className="font-body text-xs leading-relaxed text-on-surface-variant">
+        <NewsSentence item={item} locale={locale} t={t} />
+      </p>
+    </article>
   );
 }
 

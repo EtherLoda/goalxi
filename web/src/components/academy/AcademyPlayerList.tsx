@@ -1,9 +1,16 @@
 "use client";
 
 import clsx from "clsx";
+import type React from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
+import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
+
+type SpecialtyTier = NonNullable<React.ComponentProps<typeof SpecialtyIcon>["tier"]>;
+import { Tooltip } from "@/components/ui/Tooltip";
+import { getSpecialtyLabel } from "@/lib/specialties";
 import type { AcademyPlayer } from "@/lib/api";
 
 /** How many of the player skills the scout has pinned at all. */
@@ -45,12 +52,14 @@ export function AcademyPlayerRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const t = useTranslations();
   const tCommon = useTranslations("common");
   const locale = useLocale();
   return (
     <div
       role="button"
       tabIndex={0}
+      aria-pressed={selected}
       onClick={onSelect}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -62,25 +71,72 @@ export function AcademyPlayerRow({
         "group flex w-full cursor-pointer items-center gap-tight rounded-xl border px-tight py-2 transition-colors",
         selected
           ? "border-primary/30 bg-primary/10"
-          : "border-transparent hover:bg-white/[0.03]",
+          : "border-transparent hover:border-white/[0.06] hover:bg-white/[0.04]",
       )}
     >
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-high font-headline text-[13px] font-black text-on-surface-variant">
+      <div className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-headline text-label font-bold transition-colors", selected ? "bg-primary/20 text-primary" : "bg-surface-container-high text-on-surface-variant group-hover:text-on-surface")}>
         {initialsOf(player.name)}
       </div>
       <div className="min-w-0 flex-1">
-        <Link
-          href={"/" + locale + "/academy/squad/" + player.id}
-          onClick={(event) => event.stopPropagation()}
-          className="block truncate font-headline text-title font-semibold text-on-surface transition-colors hover:text-primary"
-        >
-          {player.name}
-        </Link>
+        {/* Inline, not `block`: a block link fills the row, so a click
+            anywhere opened the dossier instead of selecting the player.
+            Same as the senior SquadPlayerRow — only the name navigates. */}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Link
+            href={"/" + locale + "/academy/squad/" + player.id}
+            onClick={(event) => event.stopPropagation()}
+            className="truncate font-headline text-title font-semibold text-on-surface transition-colors hover:text-primary hover:underline"
+          >
+            {player.name}
+          </Link>
+          {/* Same marker set and order as the senior SquadPlayerRow:
+              injury, goalkeeper, specialty. */}
+          {player.injury ? (
+            <PlayerInjuryIcon
+              player={{
+                currentInjuryValue: player.injury.weeks,
+                injuryState: player.injury.state,
+                injuryType: player.injury.type,
+              }}
+              estimatedDays={player.injury.weeks * 7}
+            />
+          ) : null}
+          {player.isGoalkeeper ? (
+            <Tooltip label={t("squad.gkHint")} side="bottom">
+              <span
+                className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-primary/70"
+                aria-label={t("squad.gkHint")}
+              >
+                <AppIcon name="pan_tool" className="text-base" />
+              </span>
+            </Tooltip>
+          ) : null}
+          {player.specialty ? (
+            <span
+              className={clsx(
+                "flex h-4 w-4 shrink-0 items-center justify-center",
+                player.specialty.tier === "GOLD"
+                  ? "text-tertiary"
+                  : player.specialty.tier === "SILVER"
+                    ? "text-on-surface-variant"
+                    : "text-outline",
+              )}
+              title={getSpecialtyLabel(player.specialty.code, locale === "en" ? "en" : "zh")}
+            >
+              <SpecialtyIcon
+                code={player.specialty.code}
+                tier={(player.specialty.tier ?? undefined) as SpecialtyTier | undefined}
+                size="lg"
+                tooltipSide="bottom"
+              />
+            </span>
+          ) : null}
+        </span>
         <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
           {tCommon("ageFormat", { y: player.age, d: player.ageDays })}
         </div>
       </div>
-      <AppIcon name="chevron_right" className="shrink-0 text-[16px] text-outline" />
+      <AppIcon name="chevron_right" className={clsx("shrink-0 text-[16px] transition-colors", selected ? "text-primary" : "text-outline group-hover:text-on-surface-variant")} />
     </div>
   );
 }

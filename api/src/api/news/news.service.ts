@@ -94,7 +94,7 @@ export class NewsService {
     }
 
     items.push(...(await this.collectNewManagers(leagueId)));
-    items.push(...(await this.collectPromotions(leagueId, teamIds)));
+    items.push(...(await this.collectPromotions(leagueId, teamIds, season)));
 
     items.sort((a, b) => {
       const dateA = a.date instanceof Date ? a.date : new Date(a.date);
@@ -160,6 +160,7 @@ export class NewsService {
   private async collectPromotions(
     leagueId: string,
     teamIds: string[],
+    season?: number,
   ): Promise<LeagueNewsItemDto[]> {
     const rows = await this.seasonResultRepo.find({
       where: { teamId: In(teamIds) },
@@ -174,6 +175,9 @@ export class NewsService {
       if (seen.has(row.teamId)) continue;
       if (!row.promoted && !row.relegated) continue;
       if (row.leagueId === leagueId) continue;
+      // The archive row is the season the club played ELSEWHERE; it
+      // arrived here for the next one. Scope a season feed by arrival.
+      if (season && row.season + 1 !== season) continue;
 
       seen.add(row.teamId);
 

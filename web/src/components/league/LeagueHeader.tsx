@@ -42,19 +42,10 @@ export default function LeagueHeader({
   season,
   matchweek,
   totalMatchweeks,
-  matchdaysPlayed,
   locale,
   context,
 }: LeagueHeaderProps) {
   const t = useTranslations();
-
-  // Played/total, not current/total: a progress bar that counts the
-  // matchday you are ON shows 1/30 before a single ball is kicked.
-  const played = matchdaysPlayed ?? Math.max(0, matchweek - 1);
-  const progressPct = Math.min(
-    100,
-    Math.round((played / Math.max(1, totalMatchweeks)) * 100),
-  );
 
   return (
     <header className="relative overflow-hidden glass-panel rounded-2xl px-6 py-5">
@@ -76,33 +67,6 @@ export default function LeagueHeader({
 
         {/* Band 2 — the pyramid strip. */}
         <LeagueNav context={context} locale={locale} />
-
-        {/* Band 3 — the season meter. */}
-        <div className="mt-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/60 tabular-nums">
-              {t("league.hero.completed", {
-                completed: played,
-                total: totalMatchweeks,
-              })}
-            </span>
-            <span className="font-headline text-sm font-black tabular-nums text-primary leading-none">
-              {progressPct}%
-            </span>
-          </div>
-          <div
-            className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/5"
-            role="progressbar"
-            aria-valuenow={progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div
-              className="h-full rounded-full bg-primary shadow-[0_0_10px_rgba(0,228,121,0.5)] transition-[width] duration-500"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
       </div>
     </header>
   );

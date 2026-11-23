@@ -87,6 +87,18 @@ export class TeamAcademyEntity extends AbstractEntity {
     @JoinColumn({ name: 'scout_staff_id' })
     scout?: StaffEntity | null;
 
+    /**
+     * The single academy analyst (D23, 2026-11-23). FK to `staff`; role
+     * `YOUTH_ANALYST`, level 1-3. Weekly observation points = 1 + level.
+     * Nullable: no analyst means the base 1 point a week.
+     */
+    @Column({ name: 'analyst_staff_id', type: 'uuid', nullable: true })
+    analystStaffId!: string | null;
+
+    @ManyToOne(() => StaffEntity, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'analyst_staff_id' })
+    analyst?: StaffEntity | null;
+
     /** Week key the scout call counter below belongs to (lazy reset). */
     @Column({ name: 'scout_call_week', type: 'int', default: 0 })
     scoutCallWeek!: number;
@@ -132,10 +144,17 @@ export class TeamAcademyEntity extends AbstractEntity {
     obsWeek!: number;
 
     /**
-     * Attention points left this week (blueprint 6.1: 3 per academy).
-     * Spent on a fitness test (1) or a video review (2); refilled when the
-     * week key changes.
+     * Attention points left this week. Spent on a fitness test (1) or a
+     * video review (2); refilled to `obsMax` when the week key changes.
      */
     @Column({ name: 'obs_points', type: 'int', default: 3 })
     obsPoints!: number;
+
+    /**
+     * This week's observation cap, frozen at the week's first read:
+     * 1 + analyst level (D23). Stored so a mid-week hire or fire neither
+     * tops up nor claws back the current week.
+     */
+    @Column({ name: 'obs_max', type: 'int', default: 1 })
+    obsMax!: number;
 }

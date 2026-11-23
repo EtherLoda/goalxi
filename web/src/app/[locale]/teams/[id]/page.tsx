@@ -56,8 +56,10 @@ export default function TeamPublicPage({ params }: PageProps) {
     id: string;
     data?: TeamSummary;
     visits?: VisitList | null;
+    academy?: { id: string; name: string } | null;
     failed?: boolean;
   } | null>(null);
+  const tAcademy = useTranslations('youth.academy.public');
 
   useEffect(() => {
     if (!teamId) return;
@@ -68,9 +70,15 @@ export default function TeamPublicPage({ params }: PageProps) {
       api.teams.getSummary(teamId),
       // Visitors are decoration: a Redis outage must not blank the page.
       api.visits.list(`team`, teamId).catch(() => null),
+      // Decoration too: a club without an academy (or a failing call) just
+      // hides the row.
+      api.academy
+        .publicViewByTeam(teamId)
+        .then((res) => (res.academy ? { id: res.academy.id, name: res.academy.name } : null))
+        .catch(() => null),
     ])
-      .then(([data, visits]) => {
-        if (!cancelled) setResult({ id: teamId, data, visits });
+      .then(([data, visits, academy]) => {
+        if (!cancelled) setResult({ id: teamId, data, visits, academy });
       })
       .catch(() => {
         if (!cancelled) setResult({ id: teamId, failed: true });
@@ -221,6 +229,26 @@ export default function TeamPublicPage({ params }: PageProps) {
                 ) : (
                   <span className="font-normal text-on-surface-variant">
                     —
+                  </span>
+                )}
+              </dd>
+            </div>
+
+            <div>
+              <dt className="text-kicker text-on-surface-variant">
+                {tAcademy('clubLink')}
+              </dt>
+              <dd className="mt-0.5 text-label font-bold text-on-surface">
+                {settled.academy ? (
+                  <Link
+                    href={`/${locale}/academy/public/${settled.academy.id}`}
+                    className="text-primary hover:underline"
+                  >
+                    {settled.academy.name}
+                  </Link>
+                ) : (
+                  <span className="font-normal text-on-surface-variant">
+                    {tAcademy('noAcademy')}
                   </span>
                 )}
               </dd>

@@ -53,7 +53,8 @@
 | D15 | 曝光 = 分钟/90 | `exposure = min(1, minutes / 90)` |
 | D17 | 不注入、BOT 不换人 | 无代码，只有“不要写” |
 | D18 | 名单 ≥16 | `academy.capacity` 下限 16 |
-| D19 | 只收 15-16 岁，满 17 清理 | 清理任务在周四 tick |
+| D19 | 只收 15-16 岁；17 岁 0 天起可晋升；满 19 岁未晋升即离队（2026-11-23 修订，原为满 17 清理） | 清理任务在周四 tick，提交后发 `YOUTH_RETIRED` 通知 |
+| D23 | 青训分析师：观察点 = 1 + 分析师等级（2026-11-23） | 见 §16.2 |
 | D16/D20 | 无位置可塑性、无试训营 | 不建表、不做页面 |
 | N12 | **A：维持 3 个名额** | 接受“13 人待命”，毕业≈入学潜力 |
 
@@ -545,3 +546,62 @@ i18n：`web/messages/{zh,en}.json` 里现有的 `youth.*` 是冻结期遗留（�
 
 - 五页 IA 重组（`/academy`、`/academy/squad`、`/academy/matches`、`/academy/staff`、`/academy/signings`）尚未实施，见 `docs/design/academy-ia.md`。
 - 球员档案页仍在 `/academy/players/[id]`，待迁到 `/academy/squad/[id]`。
+
+---
+
+## 16. 2026-11-23 增量
+
+### 16.1 已落地（代码）
+
+| 项 | 落点 |
+|---|---|
+| 概览页 `/academy/overview`（学院状态 + 待办）、训练页 `/academy/training`（名额设置 + 训练记录） | 侧栏青训组：概览 / 阵容 / 比赛 / 训练 / 职员；`/academy` → 概览；未建院时侧栏只显示概览 |
+| `GET /academy/training` | 当前名额、教练、最近 8 个已结算周的名额行 |
+| 开启青训必须命名（≤32 字），改名移到概览 | `POST /academy/found { name }`；`PATCH /academy/name` 仅赛季最后一周 |
+| 关闭青训 `DELETE /academy` | 仅赛季最后一周；解雇教练/球探、撤回比赛请求、取消承诺、删除学院（学员级联删除）；名人堂与训练日志保留 |
+| 对外青训页 `/academy/public/[id]` | `GET /academy/public/:academyId`、`/public/team/:teamId`；只给姓名/年龄/位置与战绩，不给能力与迷雾 |
+| 晋升年龄 | `promote` 要求 ≥17 岁（`YOUTH_PROMOTION_MIN_AGE`） |
+| 离队年龄 | `YOUTH_PURGE_AGE = 19`；`youth-settlement` 返回 `retirees`，提交后发 `YOUTH_RETIRED` 通知（D19 修订） |
+| 生成修复 | 出生日保留生成器的 0-76 天随机（原来四舍五入成整岁，所有人显示 “x 岁 0 天”）；同批/同学院去重名；`youth_offer.age_weeks = floor(daysAlive / 7)` |
+
+### 16.2 青训分析师（D23）— ✅ 已实现（2026-11-23，未经本地 tsc / 迁移实跑验证）
+
+设计见蓝图 §6.9。实现清单（全部落地，偏差见表后）：
+
+| # | 任务 | 文件 | 备注 |
+|---|---|---|---|
+| A1 | 枚举 `StaffRole.YOUTH_ANALYST = 'youth_analyst'` | `libs/database/src/entities/staff.entity.ts` | 并入 `ACADEMY_STAFF_ROLES`，不占一线队名额 |
+| A2+A3 | 迁移 `1789670000000-AddYouthAnalyst.ts`：`ADD VALUE 'youth_analyst'` + `team_academy.analyst_staff_id`（FK `ON DELETE SET NULL`）+ `obs_max int DEFAULT 1` | `api/src/database/migrations/` | 按 `1789650000000-AddAcademyScouting` 的先例合成一条：`ADD VALUE` 放第一句、本迁移不写该值，PG 12+ 可行；down 删两列、保留枚举值 |
+| A4 | 实体字段 `analystStaffId` | `team-academy.entity.ts` | — |
+| A5 | 观察点公式 | `academy.service.ts` `observationPoints()` | `OBSERVATION_POINTS_PER_WEEK = 3` 改为 `OBSERVATION_BASE = 1` + 分析师等级（仅 `isActive` 的分析师计入）；刷新时把当周上限写入 `obs_points` |
+| A6 | 聘用 / 解雇 | `academy.service.ts` `hireAnalyst` / `fireAnalyst`（复用 `hireAcademyStaff` / `fireAcademyStaff`，字段联合类型加 `analystStaffId`）；`academy.controller.ts` `POST /academy/analyst/hire`、`DELETE /academy/analyst` | 等级 1-3，价目与球探相同 |
+| A7 | `staffPayload` / `overview` 加 `analyst`；`payroll` 计入 | `academy.service.ts`、`web/src/lib/api.ts` | 概览“学院状态”加一行分析师 |
+| A8 | 关闭学院时一并解雇 | `academy.service.ts` `close()` | 循环字段加 `analystStaffId` |
+| A9 | 职员页第 3 张卡 | `web/src/app/[locale]/academy/staff/page.tsx` | 卡片显示“每周观察点 N”；岗位说明栏加一条 |
+| A10 | 文案 | `web/messages/{zh,en}.json` | `staff.analyst` / `staff.analystHint`；`observationHint` 改为“每周 1 点基础，分析师每级 +1”；`player.observePoints` 的 `/3` 改为动态上限 |
+| A11 | 前端上限不再写死 3 | 概览观察点圆点、球员档案三格与圆点、`StatTile` 后缀 | 用 `overview.academy.observationMax` |
+| A12 | 测试 | `academy.service.spec.ts` | 无分析师 = 1；Lv1/2/3 = 2/3/4；周中聘用不追补；解雇后下周回到 1 |
+
+**接口变化**：`GET /academy` 的 `academy` 增加 `analyst: AcademyStaff | null` 与 `observationMax: number`；`GET /academy/staff` 增加 `analyst`、`observationNextWeek`、`analystMaxLevel`，`payroll` 计入分析师；`POST /academy/analyst/hire`、`DELETE /academy/analyst`；`observe` 返回 `observationMax`。
+
+**与清单的偏差**：
+- 新增 `team_academy.obs_max`：把“本周上限”随周冻结，周中聘用/解雇不追补也不扣回（原清单只写了公式）。
+- 分析师头像暂借球探的 3 张图（`staff-portrait-catalog.ts`），专属头像上传后改 key 即可。
+- 概览：学院状态加“青训分析师”一行；待办加“聘用分析师可增加观察点”（无分析师时）。
+- `academy.service.spec.ts`：`found()` 用例补上名称；新增名称校验与观察点 6 条用例（无分析师 1、Lv1-3 → 2/3/4、停用分析师不计、周中聘用不追补）。
+
+**数据迁移**：现有学院没有分析师，上线后每周观察点从 3 降到 1。需要在更新公告里说明，或给现有学院免费发一名 Lv1 分析师（待定，见 N14）。
+
+### 16.3 新增待定项
+
+| # | 问题 | 选项 | 建议 |
+|---|---|---|---|
+| N14 | 现有学院上线后观察点从 3 掉到 1 | 免费送 Lv1 分析师 / 只发公告 | 发公告；开发期数据可重建 |
+| N15 | 3-4 个赛季的在院时长下容量是否够 | 维持 16-20 / 上调 | 维持，跑 1-2 个赛季看数据 |
+
+### 16.4 青训伤病 + 特技迷雾（2026-11-23）
+
+- 伤病：见蓝图 §4.6 “已实现”。`AcademyPlayerDto.injury = { state, type, weeks } | null`；前端复用 `PlayerInjuryIcon`。重伤潜力 -1 未做。
+- 特技迷雾：`playerDto` 只在 `specialtyRevealed` 时返回 `specialty`（候选 `offerDto` 原本就是这样）。建院与签约都会揭示，所以现有名单不受影响。
+- 测试：`youth-academy.spec.ts` 新增 `rollYouthInjury` 3 条。
+

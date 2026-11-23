@@ -24,6 +24,9 @@ export enum NotificationType {
 
   // Stadium notifications
   STADIUM_CONSTRUCTION_COMPLETED = 'STADIUM_CONSTRUCTION_COMPLETED',
+
+  // Youth academy: an unpromoted youth turned 19 and left (D19 revised).
+  YOUTH_RETIRED = 'YOUTH_RETIRED',
 }
 
 export interface NotificationData {
