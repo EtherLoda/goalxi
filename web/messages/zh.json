@@ -3056,7 +3056,9 @@
       "events": "球员事件",
       "eventsHint": "职业生涯的每一次记录",
       "matches": "比赛记录",
-      "matchesHint": "按赛季查看出场与比分"
+      "matchesHint": "按赛季查看出场与比分",
+      "transfers": "转会历史",
+      "transfersHint": "每一次转会的时间、俱乐部和身价"
     },
     "result": {
       "win": "胜",
@@ -3074,7 +3076,18 @@
     },
     "back": "返回球员档案",
     "seasonAll": "全部赛季",
-    "playerId": "球员 ID"
+    "playerId": "球员 ID",
+    "transfers": {
+      "date": "时间",
+      "clubs": "转出 → 转入",
+      "price": "转会费",
+      "pwi": "当时 PWI",
+      "season": "第 {n} 赛季",
+      "empty": "暂无转会记录",
+      "error": "转会历史加载失败",
+      "unknownClub": "已解散的俱乐部",
+      "age": "当时年龄"
+    }
   },
   "managers": {
     "profile": {

@@ -3056,7 +3056,9 @@
       "events": "Player events",
       "eventsHint": "Every recorded moment of the career",
       "matches": "Match log",
-      "matchesHint": "Appearances and scores by season"
+      "matchesHint": "Appearances and scores by season",
+      "transfers": "Transfer history",
+      "transfersHint": "Every move: date, clubs and fee"
     },
     "result": {
       "win": "W",
@@ -3074,7 +3076,18 @@
     },
     "back": "Back to profile",
     "seasonAll": "All seasons",
-    "playerId": "Player ID"
+    "playerId": "Player ID",
+    "transfers": {
+      "date": "Date",
+      "clubs": "From → To",
+      "price": "Fee",
+      "pwi": "PWI then",
+      "season": "Season {n}",
+      "empty": "No transfers yet",
+      "error": "Couldn't load transfer history",
+      "unknownClub": "Dissolved club",
+      "age": "Age then"
+    }
   },
   "managers": {
     "profile": {

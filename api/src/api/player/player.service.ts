@@ -3,6 +3,8 @@ import { paginate } from '@/utils/offset-pagination';
 import {
   calculatePlayerPWI,
   calculatePotentialAbility,
+  currentGameDay,
+  PlayerTransactionEntity,
   derivePotentialLevel,
   estimateRecoveryDays,
   formatPWI,
@@ -30,12 +32,50 @@ import {
 } from '../../constants/name-database';
 import { CreatePlayerReqDto } from './dto/create-player.req.dto';
 import { ListPlayerReqDto } from './dto/list-player.req.dto';
+import { PlayerTransferResDto } from './dto/player-transfer.res.dto';
 import { PlayerPublicResDto, PlayerResDto } from './dto/player.res.dto';
 import { UpdatePlayerReqDto } from './dto/update-player.req.dto';
 
 @Injectable()
 export class PlayerService {
   constructor() {}
+
+  /**
+   * The player's transfer history, newest first. Public, like the profile:
+   * price, both clubs and the PWI at the time are what the market saw.
+   */
+  async findTransfers(playerId: number): Promise<PlayerTransferResDto[]> {
+    const rows = await PlayerTransactionEntity.find({
+      where: { playerId },
+      relations: ['fromTeam', 'toTeam'],
+      order: { transactionDate: 'DESC' },
+      take: 100,
+    });
+    // Older rows have no stored age; the birth day and the sale date give
+    // the same answer, since age is a pure function of the game clock.
+    const player = await PlayerEntity.findOne({
+      where: { id: playerId },
+      select: ['id', 'createdDay'],
+    });
+    const DPY = GAME_SETTINGS.DAYS_PER_YEAR;
+    return rows.map((r) => {
+      const days =
+        r.ageDays ??
+        (player ? Math.max(0, currentGameDay(r.transactionDate) - player.createdDay) : null);
+      return {
+      id: r.id,
+      date: r.transactionDate.toISOString(),
+      season: r.season,
+      price: r.price,
+      pwi: r.pwi ?? null,
+      pwiDisplay: r.pwi != null ? formatPWI(r.pwi) : null,
+      ageYears: days === null ? null : Math.floor(days / DPY),
+      ageDays: days === null ? null : days % DPY,
+      fromTeam: { id: r.fromTeamId, name: r.fromTeam?.name ?? null },
+      toTeam: { id: r.toTeamId, name: r.toTeam?.name ?? null },
+    };
+    });
+  }
 
   async findMany(
     reqDto: ListPlayerReqDto,

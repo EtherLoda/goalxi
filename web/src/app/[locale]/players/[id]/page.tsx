@@ -32,7 +32,7 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [marketP75, setMarketP75] = useState<number | null>(null);
-  const formatCurrency = (value: number) => `£${value.toLocaleString()}`;
+  const formatCurrency = (value: number) => `${t("common.currencySymbol")}${value.toLocaleString()}`;
   const startValue = parseInt(startPrice, 10);
   // transfer-compare-plan.md §8: a start price far above recent sales
   // usually means nobody bids.
@@ -135,7 +135,7 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm font-headline">
-                £
+                {t("common.currencySymbol")}
               </span>
               <input
                 type="number"
@@ -263,7 +263,7 @@ export default function PlayerDetailPage({ params }: PageProps) {
     }
   }, [auction, team]);
 
-  const formatCurrency = (value: number) => `£${value.toLocaleString()}`;
+  const formatCurrency = (value: number) => `${tc("currencySymbol")}${value.toLocaleString()}`;
 
   const formatBidAmountInput = (value: string) => {
     const num = parseInt(value.replace(/,/g, ""), 10);

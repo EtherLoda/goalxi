@@ -505,6 +505,8 @@ describe('TransferProcessor', () => {
           fromTeamId: SELLER,
           toTeamId: BUYER,
           price: FEE,
+          pwi: expect.any(Number),
+          ageDays: expect.any(Number),
         }),
       ]);
     });

@@ -39,6 +39,21 @@ export class PlayerTransactionEntity extends AbstractEntity {
     @Column({ type: 'integer' })
     price!: number;
 
+    /**
+     * The player's PWI at the moment of sale. Null for rows written before
+     * 2026-11-24 (the value was not recorded then and cannot be rebuilt).
+     */
+    @Column({ type: 'integer', nullable: true })
+    pwi?: number | null;
+
+    /**
+     * Exact age at the moment of sale, in game days (years = ÷ 77). Null for
+     * rows written before 2026-11-24; the API derives those from the
+     * player's `createdDay` and the transaction date instead.
+     */
+    @Column({ name: 'age_days', type: 'integer', nullable: true })
+    ageDays?: number | null;
+
     @Column({ type: 'integer' })
     season!: number;
 

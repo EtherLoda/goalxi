@@ -65,6 +65,12 @@ export function compareLevelRules(group: CompareAgeGroup): CompareLevelRule[] {
 export const COMPARE_MAX_WINDOW_DAYS = 2 * COMPARE_DAYS_PER_YEAR;
 export const COMPARE_MAX_AGE_DAYS = 2 * COMPARE_DAYS_PER_YEAR;
 
+/**
+ * Snapshots older than this are deleted daily (3 seasons = the widest
+ * compare window of 2 seasons + 1 season kept for P3 calibration).
+ */
+export const MARKET_SALE_RETENTION_DAYS = 3 * COMPARE_DAYS_PER_YEAR;
+
 export interface CompareTargetInput {
   playerId: number;
   createdDay: number;

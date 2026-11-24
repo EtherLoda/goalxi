@@ -6,6 +6,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -15,6 +16,7 @@ import { CreatePlayerReqDto } from './dto/create-player.req.dto';
 import { ListPlayerReqDto } from './dto/list-player.req.dto';
 import { PlayerPublicResDto, PlayerResDto } from './dto/player.res.dto';
 import { UpdatePlayerReqDto } from './dto/update-player.req.dto';
+import { PlayerTransferResDto } from './dto/player-transfer.res.dto';
 import { PlayerService } from './player.service';
 
 import { Public } from '@/decorators/public.decorator';
@@ -44,6 +46,15 @@ export class PlayerController {
     @Query() query: ListPlayerReqDto,
   ): Promise<OffsetPaginatedDto<PlayerResDto | PlayerPublicResDto>> {
     return this.playerService.findMany(query);
+  }
+
+  @Public()
+  @ApiAuth({ summary: "A player's transfer history, newest first" })
+  @Get(':id/transfers')
+  async findTransfers(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<PlayerTransferResDto[]> {
+    return this.playerService.findTransfers(id);
   }
 
   @Public()

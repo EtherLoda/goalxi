@@ -8,6 +8,7 @@ import {
   AuctionEntity,
   AuctionStatus,
   buildMarketSale,
+  calculatePlayerPWI,
   currentGameDay,
   FRAUD_WINDOW_DAYS,
   isReciprocalTrade,
@@ -350,6 +351,9 @@ export class TransferProcessor extends WorkerHost {
         if (!player) {
           throw new Error(`Player ${playerId} not found`);
         }
+        // PWI at the moment of sale, for the player's transfer history.
+        const pwiAtSale = calculatePlayerPWI(player).pwi;
+        const ageDaysAtSale = Math.max(0, currentGameDay() - player.createdDay);
 
         const clauseTeamId = player.sellOnTeamId;
         const clausePct = player.sellOnPct ?? 0;
@@ -451,6 +455,8 @@ export class TransferProcessor extends WorkerHost {
           fromTeamId: sellerTeamId as Uuid,
           toTeamId: buyerTeamId as Uuid,
           price: amount,
+          pwi: pwiAtSale,
+          ageDays: ageDaysAtSale,
           season,
           transactionDate: new Date(),
           auctionId: auctionId as Uuid,

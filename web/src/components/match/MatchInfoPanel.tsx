@@ -136,6 +136,7 @@ function FactRow({
 
 export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
   const t = useTranslations('matchInfo');
+  const tCommon = useTranslations('common');
   const locale = useLocale();
 
   if (!match) return null;
@@ -309,7 +310,7 @@ export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
         <div className="mt-3 border-t border-white/[0.07] pt-2.5">
           <FactRow label={t('revenue')}>
             <span className="font-medium tabular-nums">
-              {'£' + (match.ticketRevenue as number).toLocaleString()}
+              {tCommon('currencySymbol') + (match.ticketRevenue as number).toLocaleString()}
             </span>
           </FactRow>
         </div>

@@ -127,6 +127,15 @@ if (type === 'AUCTION_COMPLETE') {
 
 ---
 
+### 3.4 保留期限
+
+- 快照保留 **3 赛季（231 游戏日，`MARKET_SALE_RETENTION_DAYS`）**：比较最宽窗口 2 赛季 + 1 赛季给 P3 校准。
+- orchestrator 每天 04:30 清理一次（`MarketSaleRetentionSchedulerService`，`@CronLocked('maintenance.market-sale.retention')`，多实例只跑一个）；每条语句最多删 5000 行，单次最多 200 批。
+- `excluded` 行同样按期限删除；seed 行（`FLAG_SEED`）不受影响，用 `market:seed -- --clear` 清理。
+- 只删快照；`transfer_transaction` / `player_transaction` 永久保留。
+
+---
+
 ## 4. 相似度与匹配
 
 ### 4.1 输入（目标球员）
