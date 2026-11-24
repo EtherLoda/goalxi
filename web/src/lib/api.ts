@@ -955,6 +955,8 @@ export interface PlayerMatchLogEntry {
   result: "win" | "draw" | "loss" | "pending";
   /** Recorded events the player has in this match. */
   eventCount: number;
+  /** Mean engine power rating (0-20+) for the match; null if unknown. */
+  rating?: number | null;
 }
 
 export interface PlayerMatchLog {

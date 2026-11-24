@@ -3182,7 +3182,8 @@
         "ST": "前锋"
       },
       "gkFixed": "门将"
-    }
+    },
+    "matchRating": "评级"
   },
   "managers": {
     "profile": {

@@ -1440,6 +1440,28 @@ export class SimulationProcessor extends WorkerHost {
         ),
       );
 
+      // Per-match average rating (2026-11-24). `avgStars` is the engine's
+      // mean of the snapshot power rating (`sr`, 0-20+) over the minutes
+      // the player was on the pitch. Stored once here so the match log
+      // never recomputes it. Idempotent on retry via the composite PK.
+      const ratingRows = playerStats.filter(
+        (p) => p.minutesPlayed > 0 && Number.isFinite(p.avgStars),
+      );
+      if (ratingRows.length > 0) {
+        const values: string[] = [];
+        const params: unknown[] = [match.id];
+        for (const row of ratingRows) {
+          params.push(row.playerId, Math.round(row.avgStars * 100) / 100);
+          values.push(`($1, $${params.length - 1}, $${params.length})`);
+        }
+        await manager.query(
+          `INSERT INTO "player_match_rating" ("match_id", "player_id", "rating")
+           VALUES ${values.join(', ')}
+           ON CONFLICT ("match_id", "player_id") DO UPDATE SET "rating" = EXCLUDED."rating"`,
+          params,
+        );
+      }
+
       // Update Player Competition Stats
       await this.updatePlayerCompetitionStats(
         manager,

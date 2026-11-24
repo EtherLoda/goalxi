@@ -523,7 +523,26 @@ export class StatsService {
         ? matches
         : matches.filter((match) => match.season === options.season);
 
-    const items = visible.slice(0, options.limit).map((match) => {
+    const page = visible.slice(0, options.limit);
+
+    // Match rating (2026-11-24): written once by the simulator at settlement
+    // into `player_match_rating` (engine avgStars, 0-20+). Read only.
+    const ratingByMatch = new Map<string, number>();
+    if (page.length > 0) {
+      const rows: { matchId: string; rating: number | string }[] =
+        await this.eventRepository.query(
+          `SELECT match_id AS "matchId", rating
+             FROM player_match_rating
+            WHERE player_id = $1 AND match_id = ANY($2::uuid[])`,
+          [playerId, page.map((m) => m.id)],
+        );
+      for (const row of rows) {
+        const value = Number(row.rating);
+        if (Number.isFinite(value)) ratingByMatch.set(row.matchId, value);
+      }
+    }
+
+    const items = page.map((match) => {
       const isHome = match.homeTeamId === player.teamId;
       const opponent = isHome ? match.awayTeam : match.homeTeam;
       const teamScore = isHome ? match.homeScore : match.awayScore;
@@ -556,6 +575,7 @@ export class StatsService {
         opponentScore: opponentScore ?? null,
         result,
         eventCount: countByMatch.get(match.id) ?? 0,
+        rating: ratingByMatch.get(match.id) ?? null,
       };
     });
 

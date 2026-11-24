@@ -3182,7 +3182,8 @@
         "ST": "Striker"
       },
       "gkFixed": "Goalkeeper"
-    }
+    },
+    "matchRating": "Rating"
   },
   "managers": {
     "profile": {

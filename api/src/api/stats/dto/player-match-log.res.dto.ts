@@ -27,6 +27,11 @@ export interface PlayerMatchLogEntryDto {
   result: 'win' | 'draw' | 'loss' | 'pending';
   /** How many recorded events the player has in this match. */
   eventCount: number;
+  /**
+   * Match rating stored at settlement (`player_match_rating`): the engine's
+   * average power rating (0-20+) while he was on the pitch. Null if none.
+   */
+  rating: number | null;
 }
 
 export interface PlayerMatchLogResDto {

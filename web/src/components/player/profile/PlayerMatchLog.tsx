@@ -4,6 +4,32 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { PlayerMatchLogEntry } from '@/lib/api';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { ratingGrade } from '@/lib/rating-grade';
+
+/** Same letter ladder and colours as the rating badge on the match pitch. */
+function MatchRatingBadge({ rating, label }: { rating: number | null | undefined; label: string }) {
+  if (rating == null) {
+    return (
+      <span className="inline-flex h-6 w-10 shrink-0 items-center justify-center font-label text-kicker text-outline" aria-label={label}>
+        —
+      </span>
+    );
+  }
+  const { letter, tone } = ratingGrade(rating);
+  return (
+    <span
+      className={`inline-flex h-6 w-10 shrink-0 items-center justify-center rounded-md font-headline text-label font-black leading-none tracking-tight ${tone}`}
+      style={{
+        backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)',
+        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent)',
+      }}
+      title={`${label} ${letter}`}
+      aria-label={`${label} ${letter}`}
+    >
+      {letter}
+    </span>
+  );
+}
 
 const RESULT_TONE: Record<PlayerMatchLogEntry['result'], string> = {
   win: 'text-primary',
@@ -81,6 +107,8 @@ export function PlayerMatchRow({ entry }: { entry: PlayerMatchLogEntry }) {
         <span className="shrink-0 font-headline text-label font-bold tabular-nums text-on-surface">
           {played ? `${entry.homeScore} - ${entry.awayScore}` : '—'}
         </span>
+
+        <MatchRatingBadge rating={entry.rating} label={t("matchRating")} />
       </Link>
     </li>
   );
