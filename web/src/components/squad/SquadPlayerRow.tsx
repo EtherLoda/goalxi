@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
-import { SaveIcon } from '@/components/match/commentary-icons';
+import { GoalkeeperIcon } from '@/components/squad/GoalkeeperIcon';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
@@ -89,7 +89,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
                 className="flex h-5 w-5 shrink-0 items-center justify-center"
                 aria-label={t('squad.gkHint')}
               >
-                <SaveIcon size={18} />
+                <GoalkeeperIcon size={18} />
               </span>
             </Tooltip>
           ) : null}

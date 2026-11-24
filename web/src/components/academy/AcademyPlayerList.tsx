@@ -5,7 +5,7 @@ import type React from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { SaveIcon } from "@/components/match/commentary-icons";
+import { GoalkeeperIcon } from "@/components/squad/GoalkeeperIcon";
 import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 
@@ -108,7 +108,7 @@ export function AcademyPlayerRow({
                 className="flex h-5 w-5 shrink-0 items-center justify-center"
                 aria-label={t("squad.gkHint")}
               >
-                <SaveIcon size={18} />
+                <GoalkeeperIcon size={18} />
               </span>
             </Tooltip>
           ) : null}

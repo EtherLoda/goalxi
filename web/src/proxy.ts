@@ -16,6 +16,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Short aliases: /zh/login, /login, /en/register … → the real pages
+  // under /auth. Without this they fell through to a 404.
+  const alias = pathname.match(/^(?:\/(en|zh))?\/(login|register)\/?$/);
+  if (alias) {
+    const locale = alias[1] ?? 'en';
+    return NextResponse.redirect(new URL(`/${locale}/auth/${alias[2]}`, request.url));
+  }
+
   // If pathname already has a locale prefix, pass through
   if (pathname.startsWith('/en') || pathname.startsWith('/zh')) {
     return NextResponse.next();

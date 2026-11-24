@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppIcon } from "@/components/icons/AppIcon";
@@ -10,6 +10,7 @@ import StadiumBackdrop from "@/components/auth/StadiumBackdrop";
 
 export default function LoginPage() {
   const t = useTranslations();
+  const locale = useLocale();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -229,7 +230,7 @@ export default function LoginPage() {
           <p className="text-center font-body text-sm text-on-surface-variant">
             {t("auth.login.noAccount")}{" "}
             <Link
-              href="/auth/register"
+              href={`/${locale}/auth/register`}
               className="text-primary font-bold hover:underline"
             >
               {t("nav.signUp")}
