@@ -2430,6 +2430,21 @@ export const api = {
         method: "POST",
       });
     },
+    /** One-call shortlist (2026-11-24). */
+    getShortlist: async (): Promise<TransferShortlist> =>
+      request<TransferShortlist>("/transfer/shortlist"),
+    /** Interest list (意向), server-side. */
+    watch: {
+      list: async (): Promise<TransferWatchItem[]> =>
+        request<TransferWatchItem[]>("/transfer/watch"),
+      add: async (auctionId: string): Promise<TransferWatchItem> =>
+        request<TransferWatchItem>(`/transfer/watch/${auctionId}`, { method: "POST" }),
+      remove: async (auctionId: string): Promise<void> => {
+        await request<void>(`/transfer/watch/${auctionId}`, { method: "DELETE" });
+      },
+      clearEnded: async (): Promise<{ removed: number }> =>
+        request<{ removed: number }>("/transfer/watch/ended", { method: "DELETE" }),
+    },
     getMyBids: async (): Promise<MyBid[]> => {
       return request<MyBid[]>("/transfer/auction/my-bids");
     },
@@ -3066,6 +3081,55 @@ interface TransferAuction {
   createdAt: string;
 }
 
+export type ShortlistOutcome =
+  | "leading" | "outbid" | "watching" | "selling"
+  | "bought" | "lost" | "sold" | "unsold" | "ended";
+
+export interface ShortlistRow {
+  auctionId: string;
+  playerId: number;
+  name: string;
+  age: number;
+  ageDays: number;
+  position: string | null;
+  isGoalkeeper: boolean;
+  pwi: number;
+  price: number;
+  startPrice: number;
+  bidCount: number;
+  myBid: number | null;
+  leaderTeamId: string | null;
+  leaderTeamName: string | null;
+  sellerTeamId: string;
+  sellerTeamName: string | null;
+  expiresAt: string;
+  endedAt: string | null;
+  outcome: ShortlistOutcome;
+  watched: boolean;
+}
+
+export interface TransferShortlist {
+  bidding: ShortlistRow[];
+  watching: ShortlistRow[];
+  selling: ShortlistRow[];
+  settled: ShortlistRow[];
+  sold: ShortlistRow[];
+  watchEnded: ShortlistRow[];
+}
+
+export interface TransferWatchItem {
+  auctionId: string;
+  playerId: number;
+  name: string;
+  age: number;
+  ageDays: number | null;
+  position: string | null;
+  isGoalkeeper: boolean;
+  teamName: string | null;
+  expiresAt: string;
+  addedAt: string;
+}
+
 interface MyBid extends TransferAuction {
   isLeading: boolean;
   isOutbid: boolean;
@@ -3104,6 +3168,10 @@ interface TransferTransaction {
   transactionDate: string;
   settledAt?: string;
   season: number;
+  /** PWI / exact age at the moment of sale. */
+  pwiAtSale?: number | null;
+  ageYearsAtSale?: number | null;
+  ageDaysAtSale?: number | null;
 }
 
 interface BidRecord {

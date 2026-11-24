@@ -795,6 +795,14 @@ export class AuctionService implements OnModuleInit {
         expiresAt: newExpiresAt,
       });
 
+      // 2026-11-24 (shortlist): persist the bid in Postgres too. Redis
+      // holds the live history but is wiped after settlement, so without
+      // this the shortlist could not find "auctions I bid on and lost".
+      await manager.query(
+        `UPDATE "auction" SET "bid_history" = COALESCE("bid_history", '[]'::jsonb) || jsonb_build_array(jsonb_build_object('teamId', $2::text, 'amount', $3::int, 'timestamp', $4::text)) WHERE "id" = $1`,
+        [auction.id, bidderTeam.id, dto.amount, now.toISOString()],
+      );
+
       this.logger.log(
         `[Auction] placeBid success auctionId=${auctionId} bidderTeamId=${bidderTeam.id} playerId=${auction.playerId} newPrice=${dto.amount} lockedAmount=${dto.amount} extended=${
           newExpiresAt !== auction.expiresAt

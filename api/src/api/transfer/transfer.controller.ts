@@ -1,10 +1,17 @@
 import { Uuid } from '@/common/types/common.type';
 import { CurrentUser } from '@/decorators/current-user.decorator';
 import { AuthGuard } from '@/guards/auth.guard';
-import { TeamEntity } from '@goalxi/database';
+import {
+  currentGameDay,
+  GAME_SETTINGS,
+  PlayerTransactionEntity,
+  TeamEntity,
+  TransferTransactionEntity,
+} from '@goalxi/database';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -14,10 +21,12 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { toAuctionResDto, toMyBidResDto } from './auction.mapper';
 import { AuctionService } from './auction.service';
 import { TransferCompareService } from './transfer-compare.service';
+import { TransferWatchService, type TransferWatchDto } from './transfer-watch.service';
+import { TransferShortlistService, type ShortlistResDto } from './transfer-shortlist.service';
 import {
   MarketTagDto,
   TransferCompareResDto,
@@ -42,9 +51,46 @@ export class TransferController {
   constructor(
     private readonly auctionService: AuctionService,
     private readonly compareService: TransferCompareService,
+    private readonly watchService: TransferWatchService,
+    private readonly shortlistService: TransferShortlistService,
     @InjectRepository(TeamEntity)
     private readonly teamRepo: Repository<TeamEntity>,
+    @InjectRepository(PlayerTransactionEntity)
+    private readonly playerTxRepo: Repository<PlayerTransactionEntity>,
   ) {}
+
+  /**
+   * Attach the player's PWI and exact age at the moment of each sale, read
+   * from `player_transaction` (written by settlement). Older rows have no
+   * stored age; derive it from the player's `createdDay` and the sale date.
+   */
+  private async withSaleSnapshot(
+    rows: TransferTransactionEntity[],
+  ): Promise<TransactionResDto[]> {
+    const ids = rows.map((r) => r.auctionId).filter((x): x is NonNullable<typeof x> => !!x);
+    const snaps = ids.length
+      ? await this.playerTxRepo.find({
+          where: { auctionId: In(ids) },
+          select: ['auctionId', 'pwi', 'ageDays'],
+        })
+      : [];
+    const byAuction = new Map(snaps.map((s) => [s.auctionId as string, s]));
+    const DPY = GAME_SETTINGS.DAYS_PER_YEAR;
+    return rows.map((r) => {
+      const dto = plainToInstance(TransactionResDto, r);
+      const snap = byAuction.get(r.auctionId as string);
+      const when = r.settledAt ?? r.createdAt;
+      const days =
+        snap?.ageDays ??
+        (r.player && when
+          ? Math.max(0, currentGameDay(new Date(when)) - r.player.createdDay)
+          : null);
+      dto.pwiAtSale = snap?.pwi ?? null;
+      dto.ageYearsAtSale = days === null ? null : Math.floor(days / DPY);
+      dto.ageDaysAtSale = days === null ? null : days % DPY;
+      return dto;
+    });
+  }
 
   @Get('compare')
   @ApiOperation({
@@ -75,6 +121,46 @@ export class TransferController {
   })
   async marketTags(): Promise<MarketTagDto[]> {
     return this.compareService.marketTags();
+  }
+
+  @Get('shortlist')
+  @ApiOperation({
+    summary:
+      'Everything on my shortlist in one call: bidding, watching, selling, and the last 48h of results',
+  })
+  async shortlist(@CurrentUser('id') userId: Uuid): Promise<ShortlistResDto> {
+    return this.shortlistService.getShortlist(userId);
+  }
+
+  // Interest list (意向)
+  @Get('watch')
+  @ApiOperation({ summary: 'My transfer interest list' })
+  async listWatch(@CurrentUser('id') userId: Uuid): Promise<TransferWatchDto[]> {
+    return this.watchService.list(userId);
+  }
+
+  @Post('watch/:auctionId')
+  @ApiOperation({ summary: 'Add an auction to my interest list' })
+  async addWatch(
+    @CurrentUser('id') userId: Uuid,
+    @Param('auctionId') auctionId: string,
+  ): Promise<TransferWatchDto> {
+    return this.watchService.add(userId, auctionId);
+  }
+
+  @Delete('watch/ended')
+  @ApiOperation({ summary: 'Remove ended auctions from my interest list' })
+  async clearEndedWatch(@CurrentUser('id') userId: Uuid): Promise<{ removed: number }> {
+    return { removed: await this.watchService.clearEnded(userId) };
+  }
+
+  @Delete('watch/:auctionId')
+  @ApiOperation({ summary: 'Remove an auction from my interest list' })
+  async removeWatch(
+    @CurrentUser('id') userId: Uuid,
+    @Param('auctionId') auctionId: string,
+  ): Promise<void> {
+    await this.watchService.remove(userId, auctionId);
   }
 
   // Auction endpoints
@@ -127,7 +213,7 @@ export class TransferController {
       limit ? parseInt(limit, 10) : undefined,
     );
     return {
-      items: result.items.map((t) => plainToInstance(TransactionResDto, t)),
+      items: await this.withSaleSnapshot(result.items),
       meta: result.meta,
     };
   }
@@ -154,7 +240,7 @@ export class TransferController {
       limit ? parseInt(limit, 10) : undefined,
     );
     return {
-      items: result.items.map((t) => plainToInstance(TransactionResDto, t)),
+      items: await this.withSaleSnapshot(result.items),
       meta: result.meta,
     };
   }

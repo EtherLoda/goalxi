@@ -24,6 +24,7 @@ export * from "./entities/transaction.entity";
 export * from "./entities/auction.entity";
 export * from "./entities/transfer-transaction.entity";
 export * from "./entities/transfer-market-sale.entity";
+export * from "./entities/transfer-watch.entity";
 export * from "./entities/player-event.entity";
 export * from "./entities/player-competition-stats.entity";
 export * from "./entities/player-transaction.entity";

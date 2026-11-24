@@ -1,61 +1,49 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, type MyBid, type TransferAuction, type TransferTransaction } from "@/lib/api";
+import { api, type ShortlistRow, type TransferShortlist } from "@/lib/api";
 import TransferNav from "@/components/transfers/TransferNav";
+import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
+import { useTransferWatchlist } from "@/lib/transfer-watchlist";
+import { TeamViewLink } from "@/components/transfers/TeamViewLink";
 
-type TabType = "buying" | "selling";
+/**
+ * Shortlist, one page (2026-11-24). Six groups from `GET /transfer/shortlist`:
+ *   竞价中 · 意向·竞价中 · 出售中 · 竞价成交 (48h) · 已出售 (48h) · 意向·已结束 (48h)
+ * Each row: player · PWI · price (+ my bid when outbid) · leader / buyer · time.
+ */
+const EMPTY: TransferShortlist = {
+  bidding: [], watching: [], selling: [], settled: [], sold: [], watchEnded: [],
+};
+
+type GroupKey = keyof TransferShortlist;
+const GROUPS: Array<{ key: GroupKey; live: boolean; icon: MaterialIconName }> = [
+  { key: "bidding", live: true, icon: "gavel" },
+  { key: "watching", live: true, icon: "local_fire_department" },
+  { key: "selling", live: true, icon: "storefront" },
+  { key: "settled", live: false, icon: "handshake" },
+  { key: "sold", live: false, icon: "sell" },
+  { key: "watchEnded", live: false, icon: "history" },
+];
 
 export default function ShortlistPage() {
   const t = useTranslations();
   const { team } = useAuth();
   const params = useParams();
-  const localeParam = params.locale as string;
-  const [activeTab, setActiveTab] = useState<TabType>("buying");
-  type EnrichedBid = MyBid & { highestBid: number; isHighestBidder: boolean; competitorBid?: number; competitorTeam?: string };
-  const [bids, setBids] = useState<EnrichedBid[]>([]);
-  const [listings, setListings] = useState<TransferAuction[]>([]);
-  const [purchases, setPurchases] = useState<TransferTransaction[]>([]);
-  const [sales, setSales] = useState<TransferTransaction[]>([]);
+  const locale = params.locale as string;
+  const [data, setData] = useState<TransferShortlist>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
+  const [, setTick] = useState(0);
+  const watchlist = useTransferWatchlist(team?.id);
 
   const fetchData = useCallback(async () => {
     if (!team) return;
-    setIsLoading(true);
     try {
-      const [bidsData, listingsData, purchasesData, salesData] = await Promise.all([
-        api.transfers.getMyBids(),
-        api.transfers.getMyListings(),
-        api.transfers.getMyPurchases(),
-        api.transfers.getMySales(),
-      ]);
-
-      type EnrichedBid = MyBid & { highestBid: number; isHighestBidder: boolean; competitorBid?: number; competitorTeam?: string };
-      const enrichedBids: EnrichedBid[] = bidsData.map((bid) => {
-        const lastBid = bid.bidHistory.length > 0
-          ? bid.bidHistory[bid.bidHistory.length - 1]
-          : null;
-        return {
-          ...bid,
-          highestBid: bid.currentPrice,
-          isHighestBidder: bid.isLeading,
-          competitorBid: !bid.isLeading && lastBid && lastBid.teamId !== team.id
-            ? lastBid.amount
-            : undefined,
-          competitorTeam: !bid.isLeading && lastBid && lastBid.teamId !== team.id
-            ? lastBid.teamName
-            : undefined,
-        };
-      });
-
-      setBids(enrichedBids);
-      setListings(listingsData);
-      setPurchases(purchasesData.items);
-      setSales(salesData.items);
+      setData(await api.transfers.getShortlist());
     } catch (err) {
       console.error(t("shortlist.failedToLoad"), err);
     } finally {
@@ -65,28 +53,66 @@ export default function ShortlistPage() {
 
   useEffect(() => {
     fetchData();
+    // Prices move while the page is open; refresh every 30s.
+    const id = window.setInterval(() => {
+      setTick((n) => n + 1);
+      fetchData();
+    }, 30_000);
+    return () => window.clearInterval(id);
   }, [fetchData]);
 
-  const formatCurrency = (value: number) => `${t("common.currencySymbol")}${value.toLocaleString()}`;
+  const money = (v: number) => `${t("common.currencySymbol")}${v.toLocaleString()}`;
 
-  const formatTimeRemaining = (expiresAt: string) => {
-    const now = new Date();
-    const expires = new Date(expiresAt);
-    const diff = expires.getTime() - now.getTime();
-    if (diff <= 0) return t("shortlist.expired");
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    if (hours >= 48) {
-      const days = Math.floor(hours / 24);
-      return `${days}d ${hours % 24}h`;
+  const timeCell = (row: ShortlistRow, live: boolean) => {
+    if (live) {
+      const diff = new Date(row.expiresAt).getTime() - Date.now();
+      if (diff <= 0) return <Pill tone="muted">{t("shortlist.settling")}</Pill>;
+      const h = Math.floor(diff / 3_600_000);
+      const m = Math.floor((diff % 3_600_000) / 60_000);
+      const text = h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${m}m`;
+      return <Pill tone={diff < 3_600_000 ? "danger" : "muted"}>{text}</Pill>;
     }
-    if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-    return `${hours}H ${minutes}M`;
+    const ago = Math.max(0, Date.now() - new Date(row.endedAt ?? row.expiresAt).getTime());
+    const hours = Math.floor(ago / 3_600_000);
+    return (
+      <span className="font-label text-kicker tabular-nums text-outline">
+        {hours < 1 ? t("shortlist.justEnded") : t("shortlist.hoursAgo", { h: hours })}
+      </span>
+    );
   };
 
-  const getActiveBids = () => bids.filter((b) => b.status === "ACTIVE");
+  const outcomeChip = (o: ShortlistRow["outcome"]) => {
+    const tone: Record<ShortlistRow["outcome"], string> = {
+      leading: "bg-primary/15 text-primary",
+      outbid: "bg-danger/15 text-danger",
+      watching: "bg-orange-400/15 text-orange-400",
+      selling: "bg-surface-container-high text-on-surface-variant",
+      bought: "bg-primary/15 text-primary",
+      lost: "bg-danger/10 text-danger",
+      sold: "bg-primary/15 text-primary",
+      unsold: "bg-surface-container-high text-outline",
+      ended: "bg-surface-container-high text-outline",
+    };
+    return (
+      <span className={`whitespace-nowrap rounded-full px-tight py-0.5 font-label text-kicker font-bold ${tone[o]}`}>
+        {t(`shortlist.outcome.${o}`)}
+      </span>
+    );
+  };
+
+  const leaderCell = (row: ShortlistRow) => {
+    if (row.outcome === "unsold") return <span className="text-outline">—</span>;
+    if (!row.leaderTeamId) return <span className="text-outline">{t("shortlist.noBidsYet")}</span>;
+    if (row.leaderTeamId === team?.id) return <span className="font-bold text-primary">{t("shortlist.me")}</span>;
+    return <TeamViewLink teamId={row.leaderTeamId} name={row.leaderTeamName} className="text-on-surface" />;
+  };
+
+  const total = GROUPS.reduce((n, g) => n + data[g.key].length, 0);
 
   return (
+    // Same 1480px frame as the market and history pages so the shared
+    // TransferNav sits at the exact same spot on all three; the list itself
+    // stays 960px wide inside it.
     <div className="mx-auto w-full max-w-[1480px] p-4 md:p-6">
       <header className="mb-gutter flex flex-wrap items-end justify-between gap-tight">
         <div className="min-w-0">
@@ -94,258 +120,144 @@ export default function ShortlistPage() {
             {t("transfers.title")}
           </p>
           <h1 className="mt-1 font-headline text-2xl font-black tracking-tight text-on-surface">
-            {team?.name || t("shortlist.yourClub")}
+            {t("transfers.nav.shortlist")}
           </h1>
-          <p className="mt-1 font-label text-label text-on-surface-variant">
-            {t("shortlist.subtitle")}
-          </p>
+          <p className="mt-1 font-label text-label text-on-surface-variant">{t("shortlist.retentionHint")}</p>
         </div>
         <TransferNav />
       </header>
 
-      {/* Tabs */}
-      <div className="mb-panel flex w-fit items-center gap-1 rounded-xl bg-surface-container p-1">
-        <button
-          onClick={() => setActiveTab("buying")}
-          aria-pressed={activeTab === "buying"}
-          className={`inline-flex h-9 items-center rounded-lg px-tight font-label text-label font-bold transition-colors duration-quick ${
-            activeTab === "buying"
-              ? "bg-primary text-on-primary"
-              : "text-on-surface-variant hover:text-on-surface"
-          }`}
-        >
-          {t("shortlist.tabs.buying")}
-        </button>
-        <button
-          onClick={() => setActiveTab("selling")}
-          aria-pressed={activeTab === "selling"}
-          className={`inline-flex h-9 items-center rounded-lg px-tight font-label text-label font-bold transition-colors duration-quick ${
-            activeTab === "selling"
-              ? "bg-primary text-on-primary"
-              : "text-on-surface-variant hover:text-on-surface"
-          }`}
-        >
-          {t("shortlist.tabs.selling")}
-        </button>
-      </div>
-
-      {/* Content */}
-      <div className="w-full">
-        {activeTab === "buying" ? (
-          <div className="space-y-8">
-            {/* Active Bids */}
-            <section>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-label text-kicker uppercase tracking-widest text-on-surface-variant">
-                  {t("shortlist.activeBids", { count: getActiveBids().length })}
-                </h2>
+      <div className="max-w-[960px]">
+      {isLoading ? (
+        <div className="space-y-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-12 animate-pulse rounded-xl bg-surface-container" />
+          ))}
+        </div>
+      ) : total === 0 ? (
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-outline-variant/40 px-panel py-section text-center font-label text-label text-on-surface-variant">
+          <AppIcon name="local_fire_department" className="mb-2 text-xl text-outline" />
+          <div>{t("shortlist.allEmpty")}</div>
+          <Link href={`/${locale}/transfers`} className="mt-2 font-bold text-primary hover:underline">
+            {t("shortlist.goMarket")}
+          </Link>
+        </div>
+      ) : (
+        GROUPS.filter((g) => data[g.key].length > 0).map((g) => (
+          <section key={g.key} className="mb-section">
+            <div className="mb-tight flex items-center gap-micro">
+              <AppIcon name={g.icon} className="text-sm text-on-surface-variant" />
+              <h2 className="font-label text-kicker font-bold uppercase tracking-widest text-on-surface-variant">
+                {t(`shortlist.group.${g.key}`)}
+              </h2>
+              <span className="font-label text-kicker tabular-nums text-outline">{data[g.key].length}</span>
+              {!g.live ? <span className="ml-auto font-label text-[10px] text-outline">{t("shortlist.keep48h")}</span> : null}
+            </div>
+            <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-surface-container-low">
+              <div className="grid grid-cols-[minmax(0,1fr)_64px_128px_minmax(0,160px)_88px_96px] gap-x-6 border-b border-white/[0.05] px-panel py-1.5 font-label text-[10px] uppercase tracking-wider text-outline">
+                <span>{t("shortlist.col.player")}</span>
+                <span className="text-center">PWI</span>
+                <span className="text-right">{g.live ? t("shortlist.col.price") : t("shortlist.col.finalPrice")}</span>
+                <span>{g.live ? t("shortlist.col.leader") : t("shortlist.col.buyer")}</span>
+                <span className="text-center">{t("shortlist.col.status")}</span>
+                <span className="text-right">{g.live ? t("shortlist.col.timeLeft") : t("shortlist.col.ended")}</span>
               </div>
-              {isLoading ? (
-                <div className="space-y-3">
-                  {[1, 2].map((i) => (
-                    <div key={i} className="h-20 bg-surface-container rounded-xl animate-pulse" />
-                  ))}
-                </div>
-              ) : getActiveBids().length === 0 ? (
-                <div className="rounded-xl border border-dashed border-outline-variant/40 px-panel py-section text-center font-label text-label text-on-surface-variant">
-                  {t("shortlist.noBids")}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {getActiveBids().map((bid) => (
-                    <div
-                      key={bid.id}
-                      className="flex items-center justify-between p-4 bg-surface-container-high/40 rounded-xl border border-outline-variant/40 hover:border-primary/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-surface-container-high rounded-xl flex items-center justify-center text-lg font-bold text-primary">
-                          {bid.player.name.charAt(0)}
-                        </div>
-                        <div>
-                          <Link
-                            href={`/${localeParam}/players/${bid.player.id}`}
-                            className="text-sm font-bold text-on-surface hover:text-primary transition-colors"
-                          >
-                            {bid.player.name}
-                          </Link>
-                          <p className="text-kicker text-on-surface-variant">
-                            {bid.player.age}y • {bid.player.position} • {bid.team?.name}
-                          </p>
-                        </div>
+              <div className="divide-y divide-white/[0.05]">
+                {data[g.key].map((row) => (
+                  <div
+                    key={row.auctionId}
+                    className={`grid grid-cols-[minmax(0,1fr)_64px_128px_minmax(0,160px)_88px_96px] items-center gap-x-6 px-panel py-2 transition-colors hover:bg-white/[0.03] ${
+                      g.live ? "" : "opacity-75"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-tight">
+                      <div
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] font-headline text-xs font-black text-on-surface"
+                        style={{ background: "linear-gradient(135deg, #00e47926, #00e4790a)" }}
+                        aria-hidden="true"
+                      >
+                        {row.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                       </div>
-                      <div className="flex items-center gap-6">
-                        <div className="text-right">
-                          <p className="text-xs text-on-surface-variant mb-1">{t("shortlist.currentBid")}</p>
-                          <p className="text-lg font-bold text-on-surface">
-                            {formatCurrency(bid.currentPrice)}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span
-                            className={`inline-block px-3 py-1 rounded-full text-kicker font-bold uppercase ${
-                              bid.isHighestBidder
-                                ? "bg-jade/10 text-on-surface border border-jade/20"
-                                : "bg-danger/10 text-danger border border-danger/20"
-                            }`}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-micro">
+                          <Link
+                            href={`/${locale}/players/${row.playerId}`}
+                            className="truncate font-headline text-label font-bold text-on-surface hover:text-primary"
                           >
-                            {bid.isHighestBidder ? t("shortlist.highest") : t("shortlist.outbid")}
+                            {row.name}
+                          </Link>
+                          {row.watched && row.outcome !== "watching" && row.outcome !== "ended" ? (
+                            <AppIcon name="local_fire_department" className="fill-current text-xs text-orange-400" />
+                          ) : null}
+                        </div>
+                        <div className="flex min-w-0 items-center gap-micro truncate font-label text-kicker text-on-surface-variant">
+                          <span className="shrink-0">
+                            {[t("common.ageFormat", { y: row.age, d: row.ageDays }), row.position].filter(Boolean).join(" · ")}
                           </span>
+                          {g.key === "selling" || g.key === "sold" || !row.sellerTeamName ? null : (
+                            <>
+                              <span className="shrink-0">·</span>
+                              <TeamViewLink teamId={row.sellerTeamId} name={row.sellerTeamName} />
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Purchases */}
-            <section>
-              <h2 className="font-label text-kicker uppercase tracking-widest text-on-surface-variant mb-4">
-                {t("shortlist.purchases", { count: purchases.length })}
-              </h2>
-              {purchases.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-outline-variant/40 px-panel py-section text-center font-label text-label text-on-surface-variant">{t("shortlist.noPurchases")}</div>
-              ) : (
-                <div className="space-y-3">
-                  {purchases.map((tx) => (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between p-4 bg-surface-container-high/40 rounded-xl border border-outline-variant/40 opacity-70"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-surface-container-high rounded-xl flex items-center justify-center text-lg font-bold text-primary grayscale">
-                          {tx.player.name.charAt(0)}
-                        </div>
-                        <div>
-                          <Link
-                            href={`/${localeParam}/players/${tx.player.id}`}
-                            className="text-sm font-bold text-on-surface hover:text-primary transition-colors"
-                          >
-                            {tx.player.name}
-                          </Link>
-                          <p className="text-kicker text-on-surface-variant">
-                            {tx.player.age}y • {tx.player.position} • {t("shortlist.from", { team: tx.fromTeam?.name || "" })}
-                          </p>
-                        </div>
+                    <span className="text-center font-headline text-label font-bold tabular-nums text-on-surface">
+                      {row.pwi.toLocaleString()}
+                    </span>
+                    <div className="text-right">
+                      <div className="font-headline text-label font-bold tabular-nums text-on-surface">
+                        {row.outcome === "unsold" ? money(row.startPrice) : money(row.price)}
                       </div>
-                      <div className="text-right">
-                        <p className="text-lg font-bold text-primary">
-                          {formatCurrency(tx.amount)}
-                        </p>
-                        <p className="text-kicker text-on-surface-variant">{t("shortlist.season", { season: tx.season })}</p>
-                      </div>
+                      {row.outcome === "outbid" && row.myBid !== null ? (
+                        <div className="font-label text-[10px] tabular-nums text-danger">
+                          {t("shortlist.myBid", { amount: money(row.myBid) })}
+                        </div>
+                      ) : g.key === "selling" ? (
+                        <div className="font-label text-[10px] tabular-nums text-outline">
+                          {t("shortlist.bidsCount", { count: row.bidCount })}
+                        </div>
+                      ) : null}
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        ) : (
-          <div className="space-y-8">
-            {/* Active Listings */}
-            <section>
-              <h2 className="font-label text-kicker uppercase tracking-widest text-on-surface-variant mb-4">
-                {t("shortlist.activeListings", { count: listings.length })}
-              </h2>
-              {isLoading ? (
-                <div className="space-y-3">
-                  {[1, 2].map((i) => (
-                    <div key={i} className="h-20 bg-surface-container rounded-xl animate-pulse" />
-                  ))}
-                </div>
-              ) : listings.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-outline-variant/40 px-panel py-section text-center font-label text-label text-on-surface-variant">
-                  {t("shortlist.noListings")}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {listings.map((listing) => (
-                    <div
-                      key={listing.id}
-                      className="flex items-center justify-between p-4 bg-surface-container-high/40 rounded-xl border border-outline-variant/40 hover:border-primary/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-surface-container-high rounded-xl flex items-center justify-center text-lg font-bold text-primary">
-                          {listing.player.name.charAt(0)}
-                        </div>
-                        <div>
-                          <Link
-                            href={`/${localeParam}/players/${listing.player.id}`}
-                            className="text-sm font-bold text-on-surface hover:text-primary transition-colors"
-                          >
-                            {listing.player.name}
-                          </Link>
-                          <p className="text-kicker text-on-surface-variant">
-                            {listing.player.age}y • {listing.player.position}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-6">
-                        <div className="text-right">
-                          <p className="text-xs text-on-surface-variant mb-1">{t("shortlist.currentBid")}</p>
-                          <p className="text-lg font-bold text-primary">
-                            {formatCurrency(listing.currentPrice)}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-kicker text-on-surface-variant">
-                            {t("shortlist.bidsCount", { count: listing.bidHistory.length })}
-                          </p>
-                          <p className="text-kicker text-on-surface-variant">
-                            {t("shortlist.ends", { time: formatTimeRemaining(listing.expiresAt) })}
-                          </p>
-                        </div>
-                      </div>
+                    <div className="min-w-0 truncate font-label text-label">{leaderCell(row)}</div>
+                    <div className="flex justify-center">{outcomeChip(row.outcome)}</div>
+                    <div className="flex items-center justify-end gap-micro">
+                      {timeCell(row, g.live)}
+                      {g.key === "watching" || g.key === "watchEnded" ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await watchlist.remove(row.auctionId);
+                            fetchData();
+                          }}
+                          title={t("transfers.watch.remove")}
+                          className="flex h-6 w-6 items-center justify-center rounded-md text-orange-400 hover:bg-white/[0.06]"
+                        >
+                          <AppIcon name="local_fire_department" className="fill-current text-xs" />
+                        </button>
+                      ) : null}
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Sales */}
-            <section>
-              <h2 className="font-label text-kicker uppercase tracking-widest text-on-surface-variant mb-4">
-                {t("shortlist.sales", { count: sales.length })}
-              </h2>
-              {sales.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-outline-variant/40 px-panel py-section text-center font-label text-label text-on-surface-variant">{t("shortlist.noSales")}</div>
-              ) : (
-                <div className="space-y-3">
-                  {sales.map((tx) => (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between p-4 bg-surface-container-high/40 rounded-xl border border-outline-variant/40 opacity-70"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-surface-container-high rounded-xl flex items-center justify-center text-lg font-bold text-primary grayscale">
-                          {tx.player.name.charAt(0)}
-                        </div>
-                        <div>
-                          <Link
-                            href={`/${localeParam}/players/${tx.player.id}`}
-                            className="text-sm font-bold text-on-surface hover:text-primary transition-colors"
-                          >
-                            {tx.player.name}
-                          </Link>
-                          <p className="text-kicker text-on-surface-variant">
-                            {tx.player.age}y • {tx.player.position} • {t("shortlist.to", { team: tx.toTeam?.name || "" })}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-lg font-bold text-on-surface">
-                          {formatCurrency(tx.amount)}
-                        </p>
-                        <p className="text-kicker text-on-surface-variant">{t("shortlist.season", { season: tx.season })}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        ))
+      )}
       </div>
     </div>
+  );
+}
+
+function Pill({ tone, children }: { tone: "muted" | "danger"; children: ReactNode }) {
+  return (
+    <span
+      className={`rounded-md px-tight py-0.5 font-label text-kicker font-bold uppercase tabular-nums ${
+        tone === "danger" ? "bg-danger/15 text-danger" : "bg-surface-container-high text-on-surface-variant"
+      }`}
+    >
+      {children}
+    </span>
   );
 }

@@ -1096,7 +1096,11 @@
       "specialtyFilter": "Specialty Filter",
       "alreadyAdded": "Added",
       "minimum": "Minimum",
-      "maximum": "Maximum"
+      "maximum": "Maximum",
+      "basis": {
+        "current": "Current",
+        "potential": "Potential"
+      }
     },
     "empty": {
       "noResults": "No players found",
@@ -1221,6 +1225,10 @@
       },
       "tagHint": "Current price compared with recent sales of similar players",
       "indexLine": "Transfer prices this week vs the previous four: {pct}"
+    },
+    "watch": {
+      "add": "Add to interest",
+      "remove": "Remove from interest"
     }
   },
   "shortlist": {
@@ -1229,7 +1237,8 @@
     "yourClub": "Your Club",
     "tabs": {
       "buying": "Buying",
-      "selling": "Selling"
+      "selling": "Selling",
+      "interest": "Interest"
     },
     "activeBids": "Active Bids ({count})",
     "noBids": "No active bids",
@@ -1281,6 +1290,48 @@
       "next": "Next",
       "page": "Page {page} of {total}",
       "failedToLoad": "Failed to fetch history"
+    },
+    "interest": "Interested ({count})",
+    "noInterest": "No players yet — tap 🔥 on the market to add one",
+    "goMarket": "Go to market",
+    "clearEnded": "Clear ended ({count})",
+    "retentionHint": "Bids, interest and listings at a glance; ended rows stay 48 hours",
+    "keep48h": "Kept 48h",
+    "allEmpty": "Your shortlist is empty. Tap 🔥 on the market to follow a player, or place a bid.",
+    "settling": "Settling",
+    "justEnded": "Just ended",
+    "hoursAgo": "{h}h ago",
+    "noBidsYet": "No bids",
+    "me": "You",
+    "myBid": "You bid {amount}",
+    "group": {
+      "bidding": "Bidding",
+      "watching": "Interest · live",
+      "selling": "Selling",
+      "settled": "Bids settled",
+      "sold": "Sold",
+      "watchEnded": "Interest · ended"
+    },
+    "col": {
+      "player": "Player",
+      "price": "Price",
+      "finalPrice": "Final",
+      "leader": "Leading",
+      "buyer": "Buyer",
+      "status": "Status",
+      "timeLeft": "Left",
+      "ended": "Ended"
+    },
+    "outcome": {
+      "leading": "Leading",
+      "outbid": "Outbid",
+      "watching": "Watching",
+      "selling": "Listed",
+      "bought": "Bought",
+      "lost": "Lost",
+      "sold": "Sold",
+      "unsold": "Unsold",
+      "ended": "Ended"
     }
   },
   "league": {

@@ -13,6 +13,7 @@ import { ExperienceTierLabel } from "@/components/ExperienceTierLabel";
 import { clubHref } from "@/lib/team-view";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/stores/gameStore";
+import { AppIcon } from "@/components/icons/AppIcon";
 
 interface TransferPlayerCardProps {
   transfer: TransferAuction;
@@ -23,6 +24,9 @@ interface TransferPlayerCardProps {
   bidStatus?: "leading" | "outbid" | "won" | "lost";
   /** Current price vs comparable sales (transfer-compare P2). */
   marketTag?: "below" | "near" | "above" | "unknown";
+  /** Interest list (意向). */
+  isWatched?: boolean;
+  onToggleWatch?: () => void;
 }
 
 const SKILL_MAX = 20;
@@ -43,8 +47,10 @@ function renderSkillBar(
   colorClass: string,
 ) {
   const percentage = (current / SKILL_MAX) * 100;
+  const potentialPct = (Math.max(current, potential) / SKILL_MAX) * 100;
+  const barClass = barClassFor(colorClass);
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex justify-between text-kicker font-bold uppercase tracking-wider text-on-surface-variant">
         <span>{label}</span>
         <span className={colorClass}>
@@ -53,9 +59,15 @@ function renderSkillBar(
           {Math.floor(current)}/{Math.floor(potential)}
         </span>
       </div>
-      <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+      {/* Potential = faint track behind the current level, same recipe as
+          SkillBar on the player profile. */}
+      <div className="relative h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
         <div
-          className={`h-full ${barClassFor(colorClass)} rounded-full`}
+          className={`absolute inset-y-0 left-0 ${barClass} opacity-25 rounded-full`}
+          style={{ width: `${potentialPct}%` }}
+        />
+        <div
+          className={`absolute inset-y-0 left-0 ${barClass} rounded-full`}
           style={{ width: `${percentage}%` }}
         />
       </div>
@@ -71,6 +83,8 @@ export default function TransferPlayerCard({
   formatTimeRemaining,
   bidStatus,
   marketTag,
+  isWatched,
+  onToggleWatch,
 }: TransferPlayerCardProps) {
   const t = useTranslations();
   const locale = useLocale();
@@ -109,14 +123,14 @@ export default function TransferPlayerCard({
       {/* Header */}
       <div className="flex items-start gap-panel">
         <div
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] font-headline text-xl font-black text-on-surface"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] font-headline text-xl font-black text-on-surface"
           style={{ background: "linear-gradient(135deg, #00e47926, #00e4790a)" }}
           aria-hidden="true"
         >
           {initials}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-tight">
+        <div className="flex min-w-0 flex-1 flex-col gap-micro">
           <div className="flex min-w-0 flex-wrap items-center gap-tight">
             <Link
               href={`/${locale}/players/${player.id}`}
@@ -188,9 +202,36 @@ export default function TransferPlayerCard({
             sit under the price with no label, which made it look like a
             second price. */}
         <div className="flex shrink-0 flex-col items-end gap-micro text-right">
-          <span className="font-label text-kicker uppercase tracking-widest text-outline">
-            {t("transfers.detail.currentPrice")}
+          <div className="flex items-center gap-micro">
+          {onToggleWatch ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleWatch();
+              }}
+              aria-pressed={isWatched}
+              title={isWatched ? t("transfers.watch.remove") : t("transfers.watch.add")}
+              className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors duration-quick ${
+                isWatched
+                  ? "bg-orange-400/15 text-orange-400"
+                  : "text-outline hover:bg-white/[0.06] hover:text-orange-400"
+              }`}
+            >
+              <AppIcon name="local_fire_department" className={`text-sm ${isWatched ? "fill-current" : ""}`} />
+            </button>
+          ) : null}
+          <span
+            className={`rounded-md px-tight py-0.5 font-label text-kicker font-bold uppercase tracking-wider tabular-nums ${
+              isExpired
+                ? "bg-danger/15 text-danger"
+                : "bg-surface-container-high text-on-surface-variant"
+            }`}
+            title={t("transfers.detail.currentPrice")}
+          >
+            {timeLeft}
           </span>
+          </div>
           <span
             className={`font-headline text-2xl font-bold leading-none tabular-nums ${
               bidStatus === "leading" || bidStatus === "won"
@@ -214,26 +255,13 @@ export default function TransferPlayerCard({
               {t(`transfers.compare.tag.${marketTag}`)}
             </span>
           ) : null}
-          <span className="font-label text-kicker text-on-surface-variant">
-            {t("squad.wage")} {t("common.currencySymbol")}
-            {(player.currentWage || 0).toLocaleString()}
-          </span>
-          <span
-            className={`mt-micro rounded-md px-tight py-0.5 font-label text-kicker font-bold uppercase tracking-wider ${
-              isExpired
-                ? "bg-danger/15 text-danger"
-                : "bg-surface-container-high text-on-surface-variant"
-            }`}
-          >
-            {timeLeft}
-          </span>
         </div>
       </div>
 
       {/* Stat strip — same tile recipe as the profile's three-up condition
           strip, so a candidate reads like the player he becomes. Four tiles
           here because this card has no separate meta row for age. */}
-      <div className="mt-gutter grid grid-cols-2 gap-tight sm:grid-cols-4">
+      <div className="mt-tight grid grid-cols-2 gap-tight sm:grid-cols-4">
         <StatTile
           label={t("squad.wage")}
           value={`${t("common.currencySymbol")}${(player.currentWage ?? 0).toLocaleString()}`}
@@ -255,7 +283,7 @@ export default function TransferPlayerCard({
           value={
             <ExperienceTierLabel
               value={player.experience}
-              className="text-xl font-black leading-none"
+              className="font-black leading-none"
               showTitle={false}
             />
           }
@@ -265,16 +293,16 @@ export default function TransferPlayerCard({
       </div>
 
       {/* Skills - Profile Style */}
-      <div className="mt-section grid grid-cols-4 gap-6">
+      <div className="mt-tight grid grid-cols-4 gap-x-6">
         {/* Technical */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-1.5">
             <div className="w-1.5 h-4 bg-accent rounded-full" />
             <h3 className="text-xs font-black tracking-widest uppercase text-on-surface-variant">
               {t("transfers.detail.technical")}
             </h3>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {isGK ? (
               <>
                 {renderSkillBar(
@@ -329,13 +357,13 @@ export default function TransferPlayerCard({
 
         {/* Physical */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-1.5">
             <div className="w-1.5 h-4 bg-signal-blue rounded-full" />
             <h3 className="text-xs font-black tracking-widest uppercase text-on-surface-variant">
               {t("transfers.detail.physical")}
             </h3>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {renderSkillBar(
               t("squad.skills.pace"),
               skills?.physical?.pace || 0,
@@ -353,13 +381,13 @@ export default function TransferPlayerCard({
 
         {/* Mental */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-1.5">
             <div className="w-1.5 h-4 bg-signal-lilac rounded-full" />
             <h3 className="text-xs font-black tracking-widest uppercase text-on-surface-variant">
               {t("transfers.detail.mental")}
             </h3>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {renderSkillBar(
               t("squad.skills.composure"),
               skills?.mental?.composure || 0,
@@ -377,13 +405,13 @@ export default function TransferPlayerCard({
 
         {/* Set Pieces */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-1.5">
             <div className="w-1.5 h-4 bg-signal-gold rounded-full" />
             <h3 className="text-xs font-black tracking-widest uppercase text-on-surface-variant">
               {t("squad.skills.setPieces")}
             </h3>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {renderSkillBar(
               t("squad.skills.freeKicks"),
               skills?.setPieces?.freeKicks || 0,

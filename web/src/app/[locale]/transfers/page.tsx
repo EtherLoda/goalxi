@@ -18,6 +18,7 @@ import { PlayerIdentity } from "@/components/player/profile/PlayerIdentity";
 import { PlayerSkillGrid } from "@/components/player/profile/PlayerSkillGrid";
 import AttributeRangeSlider from "@/components/transfers/AttributeRangeSlider";
 import TransferPlayerCard from "@/components/transfers/TransferPlayerCard";
+import { useTransferWatchlist } from "@/lib/transfer-watchlist";
 import TransferNav from "@/components/transfers/TransferNav";
 import TransferComparePanel from "@/components/transfers/TransferComparePanel";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
@@ -61,13 +62,14 @@ export default function TransfersPage() {
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Filter states
-  const [attributeFilters, setAttributeFilters] = useState<Array<{ id: string; attribute: string; range: { min: number; max: number } }>>([]);
+  const [attributeFilters, setAttributeFilters] = useState<Array<{ id: string; attribute: string; basis: "current" | "potential"; range: { min: number; max: number } }>>([]);
   const [showAddFilterDropdown, setShowAddFilterDropdown] = useState(false);
   const [ageEnabled, setAgeEnabled] = useState(false);
   const [ageRange, setAgeRange] = useState({ min: 20, max: 25 });
   const [specialtyEnabled, setSpecialtyEnabled] = useState(false);
   const [showSpecialtyDropdown, setShowSpecialtyDropdown] = useState(false);
   const [selectedSpecialty, setSelectedSpecialty] = useState("");
+  const watchlist = useTransferWatchlist(team?.id);
   const [playerTypeFilter, setPlayerTypeFilter] = useState<"outfield" | "gk">("outfield");
 
   // useMemo on t() — t is stable in next-intl, but using useMemo
@@ -143,6 +145,7 @@ export default function TransfersPage() {
     const newFilter = {
       id: Date.now().toString(),
       attribute,
+      basis: "current" as const,
       range: { min: 8, max: 12 },
     };
     setAttributeFilters([...attributeFilters, newFilter]);
@@ -157,6 +160,10 @@ export default function TransfersPage() {
     setAttributeFilters(attributeFilters.map(f => f.id === id ? { ...f, range: { min, max } } : f));
   };
 
+  const setAttributeFilterBasis = (id: string, basis: "current" | "potential") => {
+    setAttributeFilters(attributeFilters.map(f => f.id === id ? { ...f, basis } : f));
+  };
+
   const resetAllFilters = () => {
     setAttributeFilters([]);
     setAgeEnabled(false);
@@ -164,10 +171,14 @@ export default function TransfersPage() {
     setSelectedSpecialty("");
   };
 
-  const getAttributeValue = (player: TransferPlayer, attr: string): number => {
+  const getAttributeValue = (
+    player: TransferPlayer,
+    attr: string,
+    basis: "current" | "potential" = "current",
+  ): number => {
     if (attr === "age") return player.age;
     if (attr === "overall") return player.overall;
-    const skill = player.currentSkills;
+    const skill = (basis === "potential" ? player.potentialSkills : player.currentSkills) ?? player.currentSkills;
     return (
       skill.physical?.[attr] ??
       skill.technical?.[attr] ??
@@ -218,7 +229,7 @@ export default function TransfersPage() {
   const filteredTransfers = useMemo(() => transfers.filter((t) => {
     // Attribute filters
     for (const filter of attributeFilters) {
-      const attrValue = getAttributeValue(t.player, filter.attribute);
+      const attrValue = getAttributeValue(t.player, filter.attribute, filter.basis);
       if (attrValue < filter.range.min || attrValue > filter.range.max) {
         return false;
       }
@@ -458,6 +469,22 @@ export default function TransfersPage() {
                             <AppIcon name="close" className="text-sm" />
                           </button>
                         </div>
+                        <div className="mb-3 flex rounded-lg bg-surface-container p-0.5">
+                          {(["current", "potential"] as const).map((b) => (
+                            <button
+                              key={b}
+                              type="button"
+                              onClick={() => setAttributeFilterBasis(filter.id, b)}
+                              className={`flex-1 rounded-md py-1 font-label text-kicker font-bold transition-colors duration-quick ${
+                                filter.basis === b
+                                  ? "bg-primary/20 text-primary"
+                                  : "text-on-surface-variant hover:text-on-surface"
+                              }`}
+                            >
+                              {t(`transfers.filter.basis.${b}`)}
+                            </button>
+                          ))}
+                        </div>
                         <AttributeRangeSlider
                           label={attrInfo.label}
                           minLabel={t("transfers.filter.minimum")}
@@ -675,6 +702,8 @@ export default function TransfersPage() {
                       formatCurrency={formatCurrency}
                       formatTimeRemaining={formatTimeRemaining}
                       marketTag={marketTags[transfer.id]}
+                      isWatched={watchlist.isWatched(transfer.id)}
+                      onToggleWatch={transfer.team?.id === team?.id ? undefined : () => watchlist.toggle(transfer)}
                     />
                   );
                 })}
@@ -737,22 +766,16 @@ export default function TransfersPage() {
                         {formatTimeRemaining(selectedTransfer.expiresAt)}
                       </span>
                     </div>
+                    {selectedTransfer.currentBidder ? (
                     <div className="mt-tight flex flex-wrap items-center gap-x-gutter gap-y-micro border-t border-outline-variant/25 pt-tight">
-                      <span className="font-label text-kicker text-on-surface-variant">
-                        {t("squad.wage")}{" "}
-                        <span className="font-bold tabular-nums text-on-surface">
-                          {formatCurrency(selectedTransfer.player.currentWage ?? 0)}
-                        </span>
-                      </span>
-                      {selectedTransfer.currentBidder ? (
                         <span className="min-w-0 truncate font-label text-kicker text-on-surface-variant">
                           {t("transfers.detail.leading")}{" "}
                           <span className="font-bold text-on-surface">
                             {selectedTransfer.currentBidder.name}
                           </span>
                         </span>
-                      ) : null}
                     </div>
+                    ) : null}
                   </div>
 
                   {/* Skills — the same grid the profile page renders, so a

@@ -60,4 +60,15 @@ export class TransactionResDto {
   @NumberField()
   @Expose()
   season: number;
+
+  /** PWI at the moment of sale (null for rows before 2026-11-24). */
+  @Expose()
+  pwiAtSale?: number | null;
+
+  /** Exact age at the moment of sale. */
+  @Expose()
+  ageYearsAtSale?: number | null;
+
+  @Expose()
+  ageDaysAtSale?: number | null;
 }

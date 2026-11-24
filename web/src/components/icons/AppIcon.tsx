@@ -56,6 +56,7 @@ import {
   EyeOff,
   FileText,
   Flag,
+  Flame,
   Folder,
   Footprints,
   Frown,
@@ -317,6 +318,7 @@ const ICON_MAP = {
   sports_soccer: BallIcon,
   stadium: StadiumIcon,
   star: Star,
+  local_fire_department: Flame,
   storefront: Store,
   strategy: Target,
   // Three staggered bars — the line-up / set-piece board. Used by the

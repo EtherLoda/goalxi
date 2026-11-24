@@ -1096,7 +1096,11 @@
       "specialtyFilter": "特技筛选",
       "alreadyAdded": "已添加",
       "minimum": "最小值",
-      "maximum": "最大值"
+      "maximum": "最大值",
+      "basis": {
+        "current": "能力",
+        "potential": "潜力"
+      }
     },
     "empty": {
       "noResults": "未找到球员",
@@ -1221,6 +1225,10 @@
       },
       "tagHint": "当前价与近期类似球员成交价的比较",
       "indexLine": "本周转会价格较前四周 {pct}"
+    },
+    "watch": {
+      "add": "加入意向",
+      "remove": "取消意向"
     }
   },
   "shortlist": {
@@ -1229,7 +1237,8 @@
     "yourClub": "你的俱乐部",
     "tabs": {
       "buying": "求购中",
-      "selling": "挂牌中"
+      "selling": "挂牌中",
+      "interest": "意向"
     },
     "activeBids": "进行中的出价（{count}）",
     "noBids": "暂无进行中的出价",
@@ -1281,6 +1290,48 @@
       "next": "下一页",
       "page": "第 {page} / {total} 页",
       "failedToLoad": "加载历史记录失败"
+    },
+    "interest": "意向球员（{count}）",
+    "noInterest": "还没有意向球员，在转会市场点击 🔥 即可加入",
+    "goMarket": "去转会市场",
+    "clearEnded": "清除已结束（{count}）",
+    "retentionHint": "竞价、意向与挂牌一览；已结束的记录保留 48 小时",
+    "keep48h": "保留 48 小时",
+    "allEmpty": "候选名单是空的。在转会市场点 🔥 关注球员，或直接出价。",
+    "settling": "结算中",
+    "justEnded": "刚刚结束",
+    "hoursAgo": "{h} 小时前",
+    "noBidsYet": "无人出价",
+    "me": "我",
+    "myBid": "我出 {amount}",
+    "group": {
+      "bidding": "竞价中",
+      "watching": "意向 · 竞价中",
+      "selling": "出售中",
+      "settled": "竞价成交",
+      "sold": "已出售",
+      "watchEnded": "意向 · 已结束"
+    },
+    "col": {
+      "player": "球员",
+      "price": "当前价格",
+      "finalPrice": "成交价",
+      "leader": "领先球队",
+      "buyer": "成交球队",
+      "status": "状态",
+      "timeLeft": "剩余",
+      "ended": "结束"
+    },
+    "outcome": {
+      "leading": "领先",
+      "outbid": "被超越",
+      "watching": "关注中",
+      "selling": "挂牌中",
+      "bought": "已买入",
+      "lost": "被买走",
+      "sold": "已售出",
+      "unsold": "流拍",
+      "ended": "已结束"
     }
   },
   "league": {

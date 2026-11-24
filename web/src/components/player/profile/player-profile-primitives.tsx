@@ -52,10 +52,12 @@ export function StatTile({
   tooltip?: React.ReactNode;
 }) {
   return (
-    <Tooltip label={tooltip} className="min-w-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-micro rounded-xl bg-surface-container/60 px-tight py-2">
+    <Tooltip label={tooltip} className="flex min-w-0 flex-1">
+      <div className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-micro rounded-xl bg-surface-container/60 px-tight py-2">
+        {/* Fixed line box so text values (一般/平稳) and numbers (£5,043)
+            sit on the same baseline across a row of tiles. */}
         <span
-          className={`font-headline text-xl font-black leading-none tabular-nums ${tone}`}
+          className={`flex h-6 items-center font-headline text-xl font-black leading-none tabular-nums ${tone}`}
         >
           {value}
           {suffix ? (

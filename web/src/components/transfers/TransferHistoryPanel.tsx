@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { api, type TransferTransaction } from "@/lib/api";
-import { Tooltip } from "@/components/ui/Tooltip";
+import { TeamViewLink } from "@/components/transfers/TeamViewLink";
 
 interface TransferHistoryPanelProps {
   team: { id: string; name: string } | null;
@@ -77,13 +77,18 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
   const directionOf = (tx: TransferTransaction & { direction?: Direction }): Direction =>
     tx.direction ?? (tx.toTeam?.id === team?.id ? "inbound" : "outbound");
 
-  const seasons = useMemo(
-    () =>
-      Array.from(new Set(transactions.map((tx) => tx.season).filter((s): s is number => !!s))).sort(
-        (a, b) => b - a,
-      ),
-    [transactions],
-  );
+  // Current season from the game clock, so the filter offers it even
+  // before this club has made a transfer in it.
+  const [currentSeason, setCurrentSeason] = useState<number | null>(null);
+  useEffect(() => {
+    api.game.getCurrent().then((g) => setCurrentSeason(g.season)).catch(() => null);
+  }, []);
+
+  const seasons = useMemo(() => {
+    const set = new Set(transactions.map((tx) => tx.season).filter((s): s is number => !!s));
+    if (currentSeason) for (let n = 1; n <= currentSeason; n++) set.add(n);
+    return Array.from(set).sort((a, b) => b - a);
+  }, [transactions, currentSeason]);
 
   const visible = useMemo(
     () =>
@@ -128,10 +133,6 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
     return date.toLocaleDateString(localeTag, { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  const recentArrivals = transactions
-    .filter((tx) => directionOf(tx) === "inbound")
-    .slice(0, 2);
-
   const chip = (active: boolean, tone: "primary" | "danger" = "primary") =>
     [
       "rounded-full px-gutter py-tight font-label text-kicker font-bold uppercase tracking-[0.08em] transition-colors duration-quick",
@@ -145,7 +146,7 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
   const playerName = (tx: TransferTransaction) => tx.player?.name || t("history.unknownPlayer");
 
   return (
-    <div className="flex flex-col gap-section">
+    <div className="flex max-w-[960px] flex-col gap-section">
       {/* Summary — describes exactly the rows the table below is drawn from. */}
       <div className="grid grid-cols-2 gap-tight md:grid-cols-4">
         <SummaryTile
@@ -165,52 +166,6 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
           tone="primary"
         />
       </div>
-
-      {/* Recent arrivals */}
-      {recentArrivals.length > 0 ? (
-        <section className="flex flex-col gap-tight">
-          <h2 className="font-label text-kicker uppercase tracking-[0.14em] text-outline">
-            {t("history.recentArrivals")}
-          </h2>
-          <div className="grid grid-cols-1 gap-tight md:grid-cols-2">
-            {recentArrivals.map((tx) => (
-              <div
-                key={tx.id}
-                className="flex items-center gap-panel rounded-xl border border-outline-variant/30 bg-surface-container/60 p-panel"
-              >
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] font-headline text-label font-black text-on-surface"
-                  style={{ background: "linear-gradient(135deg, #00e47926, #00e4790a)" }}
-                  aria-hidden="true"
-                >
-                  {initials(playerName(tx))}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-tight">
-                    <span className="rounded-md bg-primary/15 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-wider text-primary">
-                      {t("history.signed")}
-                    </span>
-                    <span className="truncate font-headline text-body font-bold text-on-surface">
-                      {playerName(tx)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate font-label text-kicker text-on-surface-variant">
-                    {t("history.from", { team: tx.fromTeam?.name || t("history.unknown") })}
-                    {" · "}
-                    {formatDate(tx.transactionDate)}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-headline text-body font-bold tabular-nums text-on-surface">
-                    {money(tx.amount)}
-                  </p>
-                  <p className="font-label text-kicker text-outline">{t("history.transferFee")}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
 
       {/* Ledger */}
       <section className="flex flex-col gap-tight">
@@ -251,7 +206,7 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
                 {t("history.outbound")}
               </button>
             </div>
-            {seasons.length > 1 ? (
+            {seasons.length > 0 ? (
               <div className="flex items-center gap-micro rounded-full border border-outline-variant/30 bg-surface-container/60 p-micro">
                 <button
                   type="button"
@@ -281,7 +236,7 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container/40">
+        <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-surface-container-low">
           {isLoading ? (
             <div className="flex flex-col gap-px">
               {[0, 1, 2, 3, 4].map((i) => (
@@ -293,90 +248,78 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
           ) : pageRows.length === 0 ? (
             <EmptyState icon="swap_horiz" text={t("history.empty")} />
           ) : (
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-container/60">
-                  {[
-                    t("history.tablePlayer"),
-                    t("history.tableType"),
-                    t("history.tableClub"),
-                    t("history.tableFee"),
-                    t("history.tableDate"),
-                  ].map((label) => (
-                    <th
-                      key={label}
-                      className="px-panel py-tight font-label text-kicker font-bold uppercase tracking-[0.14em] text-outline"
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
+            <div>
+              <div className="grid grid-cols-[minmax(0,1fr)_56px_40px_minmax(0,180px)_120px_96px] gap-x-6 border-b border-white/[0.05] px-panel py-1.5 font-label text-[10px] uppercase tracking-wider text-outline">
+                <span>{t("history.tablePlayer")}</span>
+                <span className="text-center">PWI</span>
+                <span className="text-center" aria-label={t("history.tableType")}></span>
+                <span>{t("history.tableClub")}</span>
+                <span className="text-right">{t("history.tableFee")}</span>
+                <span className="text-right">{t("history.tableDate")}</span>
+              </div>
+              <div className="divide-y divide-white/[0.05]">
                 {pageRows.map((tx) => {
                   const inbound = directionOf(tx) === "inbound";
                   return (
-                    <tr
+                    <div
                       key={tx.id}
-                      className="border-b border-outline-variant/20 transition-colors duration-quick last:border-0 hover:bg-surface-container/60"
+                      className="grid grid-cols-[minmax(0,1fr)_56px_40px_minmax(0,180px)_120px_96px] items-center gap-x-6 px-panel py-2 transition-colors hover:bg-white/[0.03]"
                     >
-                      <td className="px-panel py-tight">
-                        <div className="flex items-center gap-tight">
-                          <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/[0.08] font-headline text-kicker font-black text-on-surface"
-                            aria-hidden="true"
+                      <div className="flex min-w-0 items-center gap-tight">
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] font-headline text-xs font-black text-on-surface"
+                          style={{ background: "linear-gradient(135deg, #00e47926, #00e4790a)" }}
+                          aria-hidden="true"
+                        >
+                          {initials(playerName(tx))}
+                        </span>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/${locale}/players/${tx.player?.id ?? ""}`}
+                            className="block truncate font-headline text-label font-bold text-on-surface hover:text-primary"
                           >
-                            {initials(playerName(tx))}
-                          </span>
-                          <span className="min-w-0">
-                            <Link
-                              href={`/${locale}/players/${tx.player?.id ?? ""}`}
-                              className="block truncate font-body text-body font-bold text-on-surface transition-colors duration-quick hover:text-primary"
-                            >
-                              {playerName(tx)}
-                            </Link>
-                            <span className="block truncate font-label text-kicker text-on-surface-variant">
-                              {tx.player?.age ? `${tx.player.age} · ` : ""}
-                              {tx.season ? t("history.seasonOption", { n: tx.season }) : ""}
-                            </span>
+                            {playerName(tx)}
+                          </Link>
+                          <span className="block truncate font-label text-kicker text-on-surface-variant">
+                            {[
+                              tx.ageYearsAtSale != null
+                                ? tc("ageFormat", { y: tx.ageYearsAtSale, d: tx.ageDaysAtSale ?? 0 })
+                                : tx.player?.age
+                                  ? String(tx.player.age)
+                                  : null,
+                              tx.player?.position,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         </div>
-                      </td>
-                      <td className="px-panel py-tight">
-                        <span
-                          className={`inline-flex items-center rounded-full px-tight py-micro font-label text-kicker font-bold uppercase tracking-wider ${
-                            inbound
-                              ? "bg-primary/15 text-primary"
-                              : "bg-danger/15 text-danger"
-                          }`}
-                        >
-                          {inbound ? t("history.inbound") : t("history.outbound")}
-                        </span>
-                      </td>
-                      <td className="px-panel py-tight">
-                        <span className="block truncate font-body text-body text-on-surface-variant">
-                          {inbound
-                            ? tx.fromTeam?.name || t("history.unknown")
-                            : tx.toTeam?.name || t("history.unknown")}
-                        </span>
-                      </td>
-                      <td className="px-panel py-tight">
-                        <span className="font-headline text-body font-bold tabular-nums text-on-surface">
-                          {money(tx.amount)}
-                        </span>
-                      </td>
-                      <td className="px-panel py-tight">
-                        <Tooltip label={t("history.completed")}>
-                          <span className="font-label text-label text-on-surface-variant">
-                            {formatDate(tx.transactionDate)}
-                          </span>
-                        </Tooltip>
-                      </td>
-                    </tr>
+                      </div>
+                      <span className="text-center font-headline text-label font-bold tabular-nums text-on-surface">
+                        {tx.pwiAtSale != null ? tx.pwiAtSale.toLocaleString() : "—"}
+                      </span>
+                      <span
+                        className={`flex justify-center ${inbound ? "text-primary" : "text-danger"}`}
+                        title={inbound ? t("history.inbound") : t("history.outbound")}
+                        aria-label={inbound ? t("history.inbound") : t("history.outbound")}
+                      >
+                        <AppIcon name={inbound ? "arrow_back" : "arrow_forward"} className="text-base" />
+                      </span>
+                      <TeamViewLink
+                        teamId={inbound ? tx.fromTeam?.id : tx.toTeam?.id}
+                        name={(inbound ? tx.fromTeam?.name : tx.toTeam?.name) || t("history.unknown")}
+                        className="font-label text-label text-on-surface"
+                      />
+                      <span className={`text-right font-headline text-label font-bold tabular-nums ${inbound ? "text-on-surface" : "text-primary"}`}>
+                        {inbound ? "−" : "+"}{money(tx.amount)}
+                      </span>
+                      <span className="text-right font-label text-kicker tabular-nums text-on-surface-variant">
+                        {formatDate(tx.transactionDate)}
+                      </span>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            </div>
           )}
 
           {!isLoading && !failed && totalPages > 1 ? (
