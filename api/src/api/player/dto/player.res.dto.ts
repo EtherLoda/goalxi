@@ -59,6 +59,10 @@ export class PlayerPublicResDto {
   @Expose()
   position?: string | null;
 
+  /** 2026-11-24: manager-assigned shirt number (1-50), null if unassigned. */
+  @Expose()
+  shirtNumber?: number | null;
+
   @NumberField({ int: true })
   @Expose()
   overall: number;

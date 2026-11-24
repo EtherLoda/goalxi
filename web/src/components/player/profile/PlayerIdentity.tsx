@@ -77,6 +77,11 @@ export function PlayerIdentity({
           ) : (
             <h1 className={nameClass}>{player.name}</h1>
           )}
+          {player.shirtNumber != null ? (
+            <span className="font-headline text-2xl font-black leading-none tabular-nums text-on-surface-variant">
+              #{player.shirtNumber}
+            </span>
+          ) : null}
           <PlayerInjuryIcon player={player} />
           {/* The id is the only stable way for a player to say "this one" in a
               support request or to a friend; the name is not unique. */}

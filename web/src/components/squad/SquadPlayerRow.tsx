@@ -41,9 +41,6 @@ function initialsOf(name: string): string {
 export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlot }: SquadPlayerRowProps) {
   const t = useTranslations();
   const isGk = player.isGoalkeeper;
-  // Goalkeepers are flagged by an icon beside the name instead of a "GK" word in
-  // the meta line, where it competed with the age and condition figures for space.
-  const position = isGk ? '' : (player.position ?? '').toUpperCase();
 
   return (
     <div
@@ -82,6 +79,11 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
           >
             {player.name}
           </Link>
+          {player.shirtNumber != null ? (
+            <span className="shrink-0 font-headline text-label font-bold tabular-nums text-on-surface-variant">
+              #{player.shirtNumber}
+            </span>
+          ) : null}
           <PlayerInjuryIcon player={player} />
           {isGk ? (
             <Tooltip label={t('squad.gkHint')} side="bottom">
@@ -121,8 +123,6 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
         </span>
 
         <span className="mt-0.5 flex items-center gap-tight font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
-          {position ? <span className="text-outline">{position}</span> : null}
-          {position ? <span className="text-outline/50">·</span> : null}
           <span className="tabular-nums normal-case tracking-normal">
             {t('common.ageFormat', { y: player.age, d: player.ageDays })}
           </span>

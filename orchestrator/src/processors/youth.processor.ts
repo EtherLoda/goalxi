@@ -516,7 +516,13 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
         exposure: exposureMinutes / FULL_MATCH_MINUTES,
       });
 
-      const skillKey = rollTrainingSkill(player.position);
+      // position is now a free-text manager label (2026-11-24). Keepers
+      // always train on the GK table; an outfield label that happens to be a
+      // known slot code (ST, CB...) still steers the draw, anything else
+      // falls back to the CM table.
+      const skillKey = rollTrainingSkill(
+        player.isGoalkeeper ? 'GK' : player.position,
+      );
       const gain = applyYouthTp(player.currentSkills, player.potentialSkills, skillKey, tp.tp);
 
       const trainingFog = applyTrainingFog(fog, skillKey);

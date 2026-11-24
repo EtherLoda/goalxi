@@ -105,7 +105,7 @@ describe('AcademyService founding (2026-11-17)', () => {
     for (const player of savedYouth) {
       expect(player.academyId).toBe('academy-1');
       expect(player.potentialAbility).toBeGreaterThan(0);
-      expect(player.position).toBeTruthy();
+      expect(player.position).toBeNull();
       expect(player.potentialRevealed).toBe(false);
     }
   });

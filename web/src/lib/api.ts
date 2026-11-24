@@ -839,7 +839,9 @@ interface Player {
   overall: number;
   pwi: number;
   pwiDisplay: string;
-  position?: string;
+  position?: string | null;
+  /** Manager-assigned shirt number (1-99); null until assigned. */
+  shirtNumber?: number | null;
   teamName?: string;
   onTransfer: boolean;
   currentSkills: PlayerSkills;
@@ -2055,6 +2057,19 @@ export const api = {
     },
     getById: async (id: number): Promise<Player> => {
       return request<Player>(`/players/${id}`);
+    },
+    /**
+     * Owner-only: set or clear the free-text position label and/or shirt
+     * number. Only the keys you pass change; null clears.
+     */
+    updateLabels: async (
+      id: number,
+      labels: { position?: string | null; shirtNumber?: number | null },
+    ): Promise<{ id: number; position: string | null; shirtNumber: number | null }> => {
+      return request<{ id: number; position: string | null; shirtNumber: number | null }>(
+        `/players/${id}/labels`,
+        { method: "PATCH", body: JSON.stringify(labels) },
+      );
     },
     getByTeam: async (
       teamId: string,

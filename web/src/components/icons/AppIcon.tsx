@@ -147,6 +147,7 @@ import {
   Wrench,
   X,
   Zap,
+  Shirt,
 } from "lucide-react";
 import {
   BallIcon,
@@ -206,6 +207,7 @@ const ICON_MAP = {
   casino: Dices,
   chat_bubble: MessageCircle,
   check: Check,
+  checkroom: Shirt,
   check_circle: CircleCheck,
   chevron_right: ChevronRight,
   close: X,

@@ -407,6 +407,10 @@ export class TransferProcessor extends WorkerHost {
         player.sellOnExpiresSeason = null;
         player.teamId = buyerTeamId;
         player.onTransfer = false;
+        // Position label and shirt number belong to the selling club
+        // (2026-11-24); the buyer starts blank and assigns their own.
+        player.position = null;
+        player.shirtNumber = null;
         await playerRepo.save(player);
 
 

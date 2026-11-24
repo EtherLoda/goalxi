@@ -7,6 +7,7 @@ import { PlayerIdentity } from '@/components/player/profile/PlayerIdentity';
 import { PlayerSkillGrid } from '@/components/player/profile/PlayerSkillGrid';
 import { PlayerStatTiles } from '@/components/player/profile/PlayerStatTiles';
 import type { Player, PlayerEvent } from '@/lib/api';
+import { PositionChip } from '@/components/player/profile/PlayerLabelModals';
 
 interface SquadPlayerDetailProps {
   player: Player;
@@ -45,9 +46,12 @@ export function SquadPlayerDetail({
         clubName={clubName}
         chips={
           <>
-            <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface-variant">
-              {player.isGoalkeeper ? 'GK' : (player.position ?? '—').toUpperCase()}
-            </span>
+            {player.isGoalkeeper ? (
+              <span className="rounded-md border border-secondary/30 bg-secondary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-secondary">
+                GK
+              </span>
+            ) : null}
+            {!player.isGoalkeeper && player.position ? <PositionChip code={player.position} size="sm" /> : null}
             {player.onTransfer ? (
               <span className="inline-flex items-center gap-micro rounded-md border border-secondary/30 bg-secondary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-secondary">
                 <AppIcon name="sell" className="text-kicker" />

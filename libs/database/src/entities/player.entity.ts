@@ -198,14 +198,20 @@ export class PlayerEntity extends AbstractEntity {
     isGoalkeeper!: boolean;
 
     /**
-     * Formation position the player is recruited for. For senior players
-     * this is null (formation assignment is tactical state, not a
-     * recruiter-facing attribute). For youth players it's the slot
-     * chosen by the scout generator and stays with the player through
-     * promotion.
+     * 2026-11-24: pitch position the owning manager picks for a senior
+     * player (GK/CB/WB/CF... see PLAYER_POSITION_OPTIONS). A memo only; the
+     * engine ignores it. Null by default; cleared when the player changes club.
      */
     @Column({ name: 'position', type: 'varchar', length: 8, nullable: true })
     position?: string | null;
+
+    /**
+     * 2026-11-24: shirt number (1-50) assigned by the owning manager.
+     * Null until assigned; unique within a team (partial unique index
+     * UQ_player_team_shirt_number). Cleared when the player changes club.
+     */
+    @Column({ name: 'shirt_number', type: 'smallint', nullable: true })
+    shirtNumber?: number | null;
 
     @Column({ name: 'on_transfer', default: false })
     onTransfer!: boolean;

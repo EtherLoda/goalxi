@@ -568,7 +568,7 @@ export class AcademyService implements OnModuleInit {
         name: p.name,
         age: p.age,
         ageDays: p.daysAlive - p.age * GAME_SETTINGS.DAYS_PER_YEAR,
-        position: p.position ?? (p.isGoalkeeper ? 'GK' : null),
+        position: p.position ?? null,
       }))
       .sort((a, b) => rank(a.position) - rank(b.position) || a.name.localeCompare(b.name));
     return {
@@ -1114,7 +1114,9 @@ export class AcademyService implements OnModuleInit {
       isGoalkeeper: raw.isGoalkeeper,
       currentSkills: raw.currentSkills,
       potentialSkills: raw.potentialSkills,
-      position: raw.position ?? null,
+      // 2026-11-24: youth carry no position label. The generator's slot only
+      // shapes the skill spread; first-team managers label seniors themselves.
+      position: null,
       coreSpecialty: raw.coreSpecialty ?? null,
       coreSpecialtyTier: raw.coreSpecialtyTier ?? null,
       potentialAbility,

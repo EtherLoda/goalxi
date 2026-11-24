@@ -14,6 +14,8 @@ import { PlayerSkillGrid } from "@/components/player/profile/PlayerSkillGrid";
 import { PlayerProfileNav } from "@/components/player/profile/PlayerProfileNav";
 import { PlayerMatchList } from "@/components/player/profile/PlayerMatchLog";
 import TransferComparePanel from "@/components/transfers/TransferComparePanel";
+import { PlayerOwnerLabelsPanel } from "@/components/player/profile/PlayerOwnerLabelsPanel";
+import { PositionChip } from "@/components/player/profile/PlayerLabelModals";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -298,6 +300,10 @@ export default function PlayerDetailPage({ params }: PageProps) {
                 locale={resolvedParams?.locale ?? "zh"}
                 chips={
                   <>
+                    {/* Keepers already get the goalkeeper chip below. */}
+                    {!player.isGoalkeeper && player.position ? (
+                      <PositionChip code={player.position} size="sm" />
+                    ) : null}
                     {player.potentialLevel != null ? (
                       <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold tracking-[0.08em] text-on-surface-variant">
                         {t("potential")} <PotentialLevelLabel level={player.potentialLevel} />
@@ -525,6 +531,12 @@ export default function PlayerDetailPage({ params }: PageProps) {
                 playerId={player.id}
                 locale={resolvedParams?.locale ?? "zh"}
               />
+              {isMyPlayer ? (
+                <PlayerOwnerLabelsPanel
+                  player={player}
+                  onSaved={(labels) => setPlayer((prev) => (prev ? { ...prev, ...labels } : prev))}
+                />
+              ) : null}
               {/* Market reference: in-flight auctions for everyone, own
                   players otherwise (the API refuses other clubs' players). */}
               {auction || isMyPlayer ? (

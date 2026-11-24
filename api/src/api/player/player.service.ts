@@ -35,6 +35,7 @@ import { ListPlayerReqDto } from './dto/list-player.req.dto';
 import { PlayerTransferResDto } from './dto/player-transfer.res.dto';
 import { PlayerPublicResDto, PlayerResDto } from './dto/player.res.dto';
 import { UpdatePlayerReqDto } from './dto/update-player.req.dto';
+import { normalizePositionLabel, normalizeShirtNumber } from '../../utils/position-label';
 
 @Injectable()
 export class PlayerService {
@@ -188,6 +189,67 @@ export class PlayerService {
     await player.save();
 
     return this.mapToResDto(player);
+  }
+
+  /**
+   * 2026-11-24: the owning manager sets (or clears) the free-text position
+   * label and/or the shirt number of one of their senior players. Only the
+   * fields present in the body change; null clears a field.
+   */
+  async updateOwnerLabels(
+    userId: string,
+    id: number,
+    body: { position?: unknown; shirtNumber?: unknown },
+  ): Promise<{ id: number; position: string | null; shirtNumber: number | null }> {
+    const player = await PlayerEntity.findOne({
+      where: { id },
+      relations: { team: true },
+    });
+    if (!player) throw new NotFoundException('Player not found');
+    if (!player.team || player.team.userId !== userId) {
+      throw new ForbiddenException('Not a player of your club');
+    }
+    const patch: Partial<PlayerEntity> = {};
+    if (body && 'position' in body) {
+      const position = normalizePositionLabel(body.position);
+      // Keepers are GK by definition; only outfield players pick one.
+      if (player.isGoalkeeper && position !== null) {
+        throw new BadRequestException('Goalkeepers are always GK; no position to set');
+      }
+      patch.position = position;
+    }
+    if (body && 'shirtNumber' in body) {
+      const shirtNumber = normalizeShirtNumber(body.shirtNumber);
+      if (shirtNumber !== null) {
+        const taken = await PlayerEntity.findOne({
+          where: { teamId: player.teamId!, shirtNumber },
+          select: ['id', 'name'],
+        });
+        if (taken && taken.id !== id) {
+          throw new BadRequestException(
+            `Shirt number ${shirtNumber} is already worn by ${taken.name}`,
+          );
+        }
+      }
+      patch.shirtNumber = shirtNumber;
+    }
+    if (Object.keys(patch).length > 0) {
+      try {
+        await PlayerEntity.update({ id }, patch);
+      } catch (err) {
+        // Unique index race: someone took the number between check and write.
+        if ((err as { code?: string })?.code === '23505') {
+          throw new BadRequestException('That shirt number is already taken');
+        }
+        throw err;
+      }
+      Object.assign(player, patch);
+    }
+    return {
+      id,
+      position: player.position ?? null,
+      shirtNumber: player.shirtNumber ?? null,
+    };
   }
 
   async delete(id: number): Promise<void> {
@@ -395,6 +457,7 @@ export class PlayerService {
       ageDays: days,
       isGoalkeeper: player.isGoalkeeper,
       position: player.position ?? null,
+      shirtNumber: player.shirtNumber ?? null,
       overall: pwiResult.pwi,
       pwi: pwiResult.pwi,
       pwiDisplay: formatPWI(pwiResult.pwi),

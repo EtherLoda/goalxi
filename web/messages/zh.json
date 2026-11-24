@@ -1381,11 +1381,12 @@
     "viewing": "查看中",
     "news": {
       "title": "联赛动态",
-      "subtitle": "转会、新帅上任与升降级，按赛季浏览。",
+      "subtitle": "最近 14 天的联赛动态",
       "current": "本赛季",
       "all": "全部",
       "count": "共 {count} 条",
-      "empty": "S{season} 暂无动态。"
+      "empty": "S{season} 暂无动态。",
+      "emptyRecent": "最近 14 天没有新动态"
     },
     "recentEvents": {
       "more": "全部",
@@ -3140,6 +3141,47 @@
       "error": "转会历史加载失败",
       "unknownClub": "已解散的俱乐部",
       "age": "当时年龄"
+    },
+    "labels": {
+      "title": "球员设置",
+      "changeNumber": "球衣号码",
+      "setPosition": "球场位置",
+      "unassigned": "未设置",
+      "numberTitle": "更改球衣号码",
+      "pickNumber": "选择号码",
+      "noNumber": "不分配号码",
+      "free": "无",
+      "taken": "{name} 已使用该号码",
+      "positionTitle": "填写球场位置",
+      "pickPosition": "选择位置",
+      "noPosition": "不填写",
+      "positionHint": "仅作备注，不影响比赛阵型。",
+      "loading": "正在读取阵容…",
+      "cancel": "取消",
+      "save": "保存",
+      "saving": "保存中…",
+      "groups": {
+        "def": "后卫",
+        "mid": "中场",
+        "att": "前锋"
+      },
+      "positions": {
+        "GK": "门将",
+        "CB": "中后卫",
+        "LB": "左后卫",
+        "RB": "右后卫",
+        "WB": "翼卫",
+        "DM": "后腰",
+        "CM": "中前卫",
+        "AM": "前腰",
+        "LM": "左前卫",
+        "RM": "右前卫",
+        "LW": "左边锋",
+        "RW": "右边锋",
+        "CF": "中锋",
+        "ST": "前锋"
+      },
+      "gkFixed": "门将"
     }
   },
   "managers": {

@@ -177,11 +177,7 @@ export default function AcademyDossierPage() {
                     <span className="uppercase tracking-[0.08em] text-outline">{t("title")}</span>
                     <span className="font-bold text-on-surface">{academyName ?? "—"}</span>
                   </Link>
-                  {detail.position ? (
-                    <span className="rounded-md border border-outline-variant/40 bg-surface-container-high px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface-variant">
-                      {detail.position}
-                    </span>
-                  ) : null}
+
                   {detail.isGoalkeeper ? (
                     <span className="rounded-md border border-secondary/30 bg-secondary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-secondary">
                       GK

@@ -1381,11 +1381,12 @@
     "viewing": "VIEWING",
     "news": {
       "title": "League News",
-      "subtitle": "Transfers, new managers and promotions, season by season.",
+      "subtitle": "League news from the last 14 days",
       "current": "Current",
       "all": "All",
       "count": "{count} items",
-      "empty": "No news for season {season}."
+      "empty": "No news for season {season}.",
+      "emptyRecent": "No news in the last 14 days"
     },
     "recentEvents": {
       "more": "All",
@@ -3140,6 +3141,47 @@
       "error": "Couldn't load transfer history",
       "unknownClub": "Dissolved club",
       "age": "Age then"
+    },
+    "labels": {
+      "title": "Player settings",
+      "changeNumber": "Shirt No.",
+      "setPosition": "Position",
+      "unassigned": "Not set",
+      "numberTitle": "Change shirt number",
+      "pickNumber": "Pick a number",
+      "noNumber": "No number",
+      "free": "None",
+      "taken": "{name} already wears this number",
+      "positionTitle": "Set pitch position",
+      "pickPosition": "Pick a position",
+      "noPosition": "None",
+      "positionHint": "A note for you only; it does not change the lineup.",
+      "loading": "Loading squad…",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "groups": {
+        "def": "Defence",
+        "mid": "Midfield",
+        "att": "Attack"
+      },
+      "positions": {
+        "GK": "Goalkeeper",
+        "CB": "Centre-back",
+        "LB": "Left-back",
+        "RB": "Right-back",
+        "WB": "Wing-back",
+        "DM": "Defensive mid",
+        "CM": "Central mid",
+        "AM": "Attacking mid",
+        "LM": "Left mid",
+        "RM": "Right mid",
+        "LW": "Left winger",
+        "RW": "Right winger",
+        "CF": "Centre-forward",
+        "ST": "Striker"
+      },
+      "gkFixed": "Goalkeeper"
     }
   },
   "managers": {

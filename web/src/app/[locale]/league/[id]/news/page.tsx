@@ -1,16 +1,15 @@
 "use client";
 
 import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { clsx } from "clsx";
 import { api, type League, type LeagueNewsItem } from "@/lib/api";
-import { fixtureSeason, leagueFixtures } from "@/lib/league-fixtures";
 import { NewsCard } from "@/components/league/RecentEvents";
 
-/** Large enough to hold a whole season's feed in one request. */
-const SEASON_LIMIT = 500;
+/** League news expires after 14 days (server-side); one request holds it all. */
+const FEED_LIMIT = 500;
 
 type TypeFilter = "ALL" | LeagueNewsItem["type"];
 
@@ -30,100 +29,38 @@ function LeagueNewsContent() {
   const t = useTranslations();
   const router = useRouter();
   const params = useParams();
-  const searchParams = useSearchParams();
   const leagueId = params.id as string;
   const locale = (params.locale as string) || "en";
 
   const [league, setLeague] = useState<League | null>(null);
-  const [currentSeason, setCurrentSeason] = useState<number | null>(null);
-  const [seasons, setSeasons] = useState<number[]>([]);
-  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [items, setItems] = useState<LeagueNewsItem[] | null>(null);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const [isBooting, setIsBooting] = useState(true);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
 
-  // ---- League, current season (from fixtures) and archived seasons ----
+  // League + the last 14 days of news (2026-11-24: no season picker).
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const [leagueData, matchesData, past] = await Promise.all([
-          api.leagues.getById(leagueId).catch(() => null),
-          api.matches.getByLeague(leagueId, {}).catch(() => ({ data: [] })),
-          api.leagues.getPastSeasons(leagueId).catch(() => []),
-        ]);
-        if (cancelled) return;
-
-        const current = fixtureSeason(
-          leagueFixtures(matchesData.data || [], leagueId),
-        );
-        const all = Array.from(
-          new Set([
-            ...(current != null ? [current] : []),
-            ...past.map((s) => s.season),
-          ]),
-        ).sort((a, b) => b - a);
-
-        setLeague(leagueData);
-        setCurrentSeason(current ?? null);
-        setSeasons(all);
-
-        // ?season=… wins when it is a season we know, else the current one.
-        const fromUrl = Number(searchParams.get("season"));
-        setSelectedSeason(
-          Number.isFinite(fromUrl) && all.includes(fromUrl)
-            ? fromUrl
-            : (current ?? all[0] ?? null),
-        );
-      } finally {
-        if (!cancelled) setIsBooting(false);
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-    // searchParams is read once on mount only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueId]);
-
-  // ---- The selected season's feed ----
-  useEffect(() => {
-    if (selectedSeason == null) {
-      setItems(null);
-      return;
-    }
     let cancelled = false;
     setIsLoadingItems(true);
-    api.news
-      .getLeagueNews(leagueId, { season: selectedSeason, limit: SEASON_LIMIT })
-      .then((res) => {
-        if (!cancelled) setItems(res?.items ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setItems([]);
+    Promise.all([
+      api.leagues.getById(leagueId).catch(() => null),
+      api.news.getLeagueNews(leagueId, { limit: FEED_LIMIT }).catch(() => null),
+    ])
+      .then(([leagueData, res]) => {
+        if (cancelled) return;
+        setLeague(leagueData);
+        setItems(res?.items ?? []);
       })
       .finally(() => {
-        if (!cancelled) setIsLoadingItems(false);
+        if (!cancelled) {
+          setIsLoadingItems(false);
+          setIsBooting(false);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [leagueId, selectedSeason]);
-
-  const handleSeasonChange = useCallback(
-    (season: number) => {
-      setSelectedSeason(season);
-      setTypeFilter("ALL");
-      const next = new URLSearchParams(searchParams.toString());
-      if (season === currentSeason) next.delete("season");
-      else next.set("season", String(season));
-      const q = next.toString();
-      router.replace(`/${locale}/league/${leagueId}/news${q ? `?${q}` : ""}`);
-    },
-    [router, locale, leagueId, searchParams, currentSeason],
-  );
+  }, [leagueId]);
 
   // Per-type counts drive the chips; empty types are hidden, not greyed.
   const counts = useMemo(() => {
@@ -173,50 +110,6 @@ function LeagueNewsContent() {
           </p>
         </div>
       </div>
-
-      {/* Season picker */}
-      {seasons.length > 0 && (
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/70">
-            <AppIcon name="filter_list" className="text-base" />
-            {t("league.history.filterSeason")}
-          </span>
-          <div className="inline-flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 -mx-1 px-1">
-            {seasons.map((season) => {
-              const active = season === selectedSeason;
-              const isCurrent = season === currentSeason;
-              return (
-                <button
-                  key={season}
-                  type="button"
-                  onClick={() => handleSeasonChange(season)}
-                  aria-pressed={active}
-                  className={clsx(
-                    "shrink-0 inline-flex items-center justify-center gap-1.5 h-8 px-4 rounded-full",
-                    "font-headline text-[11px] font-black uppercase tracking-[0.18em]",
-                    "border transition-all",
-                    active
-                      ? "bg-primary text-on-primary border-primary shadow-[0_0_14px_rgba(0,228,121,0.4)]"
-                      : "glass-panel text-on-surface-variant border-white/10 hover:text-on-surface hover:border-white/20",
-                  )}
-                >
-                  S{season}
-                  {isCurrent && (
-                    <span
-                      className={clsx(
-                        "rounded px-1 py-px text-[8px] tracking-[0.12em]",
-                        active ? "bg-on-primary/15" : "bg-primary/15 text-primary",
-                      )}
-                    >
-                      {t("league.news.current")}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Feed */}
       <section className="glass-panel rounded-2xl p-4 md:p-5 space-y-4">
@@ -274,7 +167,7 @@ function LeagueNewsContent() {
                 {t("league.recentEvents.emptyTitle")}
               </p>
               <p className="font-body text-sm text-on-surface-variant">
-                {t("league.news.empty", { season: selectedSeason ?? "-" })}
+                {t("league.news.emptyRecent")}
               </p>
             </div>
           </div>

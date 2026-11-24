@@ -114,6 +114,15 @@ const GLOBAL_POLL_PAGE_SIZE = 200;
 // 默认保留最新 100 条通知
 const MAX_INBOX_SIZE = 100;
 
+/**
+ * Inbox expiry (2026-11-24): read rows go after 14 days, unread after 28.
+ * Pruned lazily on every inbox read / unread count, so no cron is needed.
+ */
+export const INBOX_READ_TTL_MS = 14 * 24 * 3600_000;
+export const INBOX_UNREAD_TTL_MS = 28 * 24 * 3600_000;
+/** A whole inbox with no new rows for this long is dropped by Redis. */
+const INBOX_KEY_TTL_SECONDS = 60 * 24 * 3600;
+
 /** Idempotency keys for `create({ dedupeKey })`; kept in step with the
  *  engine's own dedupe window so both writers behave the same. */
 const DEDUPE_KEY_PREFIX = 'notifications:dedupe:';
@@ -140,6 +149,38 @@ if count > max then
   end
 end
 return 1
+`;
+
+// Lua: 过期清理。score = createdAt。
+// 早于 unreadCutoff 的一律删；早于 readCutoff 且 meta 里有 readAt 的删。
+// 旧布局（member 是整段 JSON）按同样规则处理。
+// KEYS[1] = inbox ZSET, KEYS[2] = meta HASH
+// ARGV[1] = readCutoff (ms), ARGV[2] = unreadCutoff (ms)
+const SCRIPT_INBOX_PRUNE = `
+local removed = 0
+local members = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', '(' .. ARGV[1], 'WITHSCORES')
+local unreadCutoff = tonumber(ARGV[2])
+for i = 1, #members, 2 do
+  local m = members[i]
+  local score = tonumber(members[i + 1])
+  local drop = score < unreadCutoff
+  if not drop then
+    local raw = m
+    if string.sub(m, 1, 1) ~= '{' then raw = redis.call('HGET', KEYS[2], m) end
+    if raw then
+      local ok, obj = pcall(cjson.decode, raw)
+      if ok and type(obj) == 'table' and type(obj['readAt']) == 'number' then drop = true end
+    else
+      drop = true
+    end
+  end
+  if drop then
+    redis.call('ZREM', KEYS[1], m)
+    if string.sub(m, 1, 1) ~= '{' then redis.call('HDEL', KEYS[2], m) end
+    removed = removed + 1
+  end
+end
+return removed
 `;
 
 // Lua: 按 id 列表从 ZSET+HASH 原子删除，并返回实际删除的条数。
@@ -243,6 +284,13 @@ export class NotificationRedisService {
       JSON.stringify(notification),
       MAX_INBOX_SIZE.toString(),
     );
+    // Idle inboxes expire on their own; every new row pushes it out.
+    await this.redis
+      .pipeline()
+      .expire(this.getInboxKey(userId), INBOX_KEY_TTL_SECONDS)
+      .expire(this.getInboxMetaKey(userId), INBOX_KEY_TTL_SECONDS)
+      .exec()
+      .catch(() => undefined);
 
     return notification;
   }
@@ -291,6 +339,25 @@ export class NotificationRedisService {
   }
 
   /**
+   * Drop expired rows (read > 14d, unread > 28d). Best-effort: a failure
+   * leaves the rows in place and the inbox still loads.
+   */
+  async pruneExpired(userId: string, now = Date.now()): Promise<number> {
+    try {
+      return (await this.redis.eval(
+        SCRIPT_INBOX_PRUNE,
+        2,
+        this.getInboxKey(userId),
+        this.getInboxMetaKey(userId),
+        String(now - INBOX_READ_TTL_MS),
+        String(now - INBOX_UNREAD_TTL_MS),
+      )) as number;
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
    * 获取用户通知列表（分页）
    * @param userId 用户ID
    * @param page 页码（从1开始）
@@ -301,6 +368,7 @@ export class NotificationRedisService {
     page: number = 1,
     limit: number = 20,
   ): Promise<{ items: Notification[]; total: number; unreadCount: number }> {
+    await this.pruneExpired(userId);
     const inboxKey = this.getInboxKey(userId);
     const metaKey = this.getInboxMetaKey(userId);
 
@@ -438,6 +506,7 @@ export class NotificationRedisService {
    * 获取未读通知数（meta 里没有 readAt 的条数）
    */
   async getUnreadCount(userId: string): Promise<number> {
+    await this.pruneExpired(userId);
     const metaKey = this.getInboxMetaKey(userId);
     const allMeta = (await this.redis.hgetall(metaKey)) as Record<
       string,

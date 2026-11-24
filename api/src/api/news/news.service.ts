@@ -17,6 +17,9 @@ import {
   TransferKind,
 } from './dto/league-news.res.dto';
 
+/** League news expiry (2026-11-24): items older than 14 days are dropped. */
+export const LEAGUE_NEWS_TTL_MS = 14 * 24 * 3600_000;
+
 @Injectable()
 export class NewsService {
   constructor(
@@ -95,6 +98,16 @@ export class NewsService {
 
     items.push(...(await this.collectNewManagers(leagueId)));
     items.push(...(await this.collectPromotions(leagueId, teamIds, season)));
+
+    // Expiry applies to every item type, including new-manager arrivals
+    // (which have no season and used to stay on the feed forever).
+    const cutoff = Date.now() - LEAGUE_NEWS_TTL_MS;
+    const fresh = items.filter((it) => {
+      const d = it.date instanceof Date ? it.date : new Date(it.date);
+      return !Number.isNaN(d.getTime()) && d.getTime() >= cutoff;
+    });
+    items.length = 0;
+    items.push(...fresh);
 
     items.sort((a, b) => {
       const dateA = a.date instanceof Date ? a.date : new Date(a.date);

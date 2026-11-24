@@ -20,6 +20,8 @@ import { PlayerTransferResDto } from './dto/player-transfer.res.dto';
 import { PlayerService } from './player.service';
 
 import { Public } from '@/decorators/public.decorator';
+import { CurrentUser } from '@/decorators/current-user.decorator';
+import { Uuid } from '@/common/types/common.type';
 
 @ApiTags('Players')
 @Controller({
@@ -73,6 +75,16 @@ export class PlayerController {
     @Body() updatePlayerDto: UpdatePlayerReqDto,
   ): Promise<PlayerResDto> {
     return this.playerService.update(id, updatePlayerDto);
+  }
+
+  @ApiAuth({ summary: "Owner-only: set or clear a player's position label and shirt number" })
+  @Patch(':id/labels')
+  async updateOwnerLabels(
+    @CurrentUser('id') userId: Uuid,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { position?: string | null; shirtNumber?: number | null },
+  ): Promise<{ id: number; position: string | null; shirtNumber: number | null }> {
+    return this.playerService.updateOwnerLabels(userId, id, body ?? {});
   }
 
   @ApiAuth({ summary: 'Delete a player' })
