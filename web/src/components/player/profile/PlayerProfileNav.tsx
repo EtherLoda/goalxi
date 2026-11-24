@@ -23,6 +23,11 @@ export function PlayerProfileNav({ playerId, locale }: { playerId: number; local
       hint: t('nav.matchesHint'),
     },
     {
+      href: `/${locale}/players/${playerId}/stats`,
+      label: t('nav.stats'),
+      hint: t('nav.statsHint'),
+    },
+    {
       href: `/${locale}/players/${playerId}/transfers`,
       label: t('nav.transfers'),
       hint: t('nav.transfersHint'),

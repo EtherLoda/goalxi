@@ -3,7 +3,7 @@ import { Job } from 'bullmq';
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, EntityManager } from 'typeorm';
+import { Repository, DataSource, In, IsNull, EntityManager } from 'typeorm';
 import {
   MatchEntity,
   MatchEventEntity,
@@ -1021,7 +1021,26 @@ export class SimulationProcessor extends WorkerHost {
       playerById.set(p.id, p.name);
     }
 
+    let alreadyApplied = false;
     await this.dataSource.transaction(async (manager) => {
+      // [stats-idempotency] Row-lock the match and bail out if a previous
+      // run already committed. `simulation_completed_at` is stamped inside
+      // this same transaction, so a non-null value here means every `+=`
+      // aggregate below (careerStats, PlayerCompetitionStats, experience)
+      // has already been applied once. Re-running would double-count —
+      // which is exactly what the catch-up runs produced (4 matches → 7
+      // appearances). A crashed run rolls back and leaves it NULL, so a
+      // legitimate retry still goes through.
+      const locked: Array<{ simulation_completed_at: Date | null }> =
+        await manager.query(
+          `SELECT "simulation_completed_at" FROM "match" WHERE "id" = $1 FOR UPDATE`,
+          [match.id],
+        );
+      if (locked[0]?.simulation_completed_at) {
+        alreadyApplied = true;
+        return;
+      }
+
       // [RFC sim-worker-lock] Defense in depth: clear any stale events from
       // a previous (now-released) attempt before inserting fresh ones. The
       // atomic claim above already prevents two workers from running at the
@@ -1495,6 +1514,11 @@ export class SimulationProcessor extends WorkerHost {
         await applyInjuryBatch(manager, injuryItems);
       }
     });
+    if (alreadyApplied) {
+      this.jobLog.warn(
+        `Match ${match.id} stats already applied (simulation_completed_at set), skipping duplicate simulation`,
+      );
+    }
   }
 
   private async updatePlayerCompetitionStats(
@@ -1565,7 +1589,12 @@ export class SimulationProcessor extends WorkerHost {
       ? await manager.find(PlayerCompetitionStatsEntity, {
           where: {
             playerId: In(playingPlayerIds),
-            leagueId: leagueId as any,
+            // Cup matches have `leagueId = null`. TypeORM drops a plain
+            // `null` from `where`, so the old filter matched the player's
+            // LEAGUE row and cup appearances were folded into it (and the
+            // CUP row was never created). Use IsNull() + the discriminator.
+            leagueId: leagueId ? (leagueId as any) : IsNull(),
+            competitionType,
             season,
           },
         })

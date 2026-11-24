@@ -3057,6 +3057,8 @@
       "eventsHint": "Every recorded moment of the career",
       "matches": "Match log",
       "matchesHint": "Appearances and scores by season",
+      "stats": "Season stats",
+      "statsHint": "Appearances and output by season and competition",
       "transfers": "Transfer history",
       "transfersHint": "Every move: date, clubs and fee"
     },

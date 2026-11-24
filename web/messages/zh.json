@@ -3057,6 +3057,8 @@
       "eventsHint": "职业生涯的每一次记录",
       "matches": "比赛记录",
       "matchesHint": "按赛季查看出场与比分",
+      "stats": "赛季表现",
+      "statsHint": "各赛季、各赛事的出场与数据",
       "transfers": "转会历史",
       "transfersHint": "每一次转会的时间、俱乐部和身价"
     },

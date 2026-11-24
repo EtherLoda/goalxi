@@ -2,6 +2,7 @@ import {
   LeagueEntity,
   MatchEntity,
   MatchEventEntity,
+  MatchTacticsEntity,
   MatchTeamStatsEntity,
   PlayerCompetitionStatsEntity,
   PlayerEntity,
@@ -19,6 +20,7 @@ import { StatsService } from './stats.service';
     TypeOrmModule.forFeature([
       MatchEntity,
       MatchEventEntity,
+      MatchTacticsEntity,
       MatchTeamStatsEntity,
       TeamEntity,
       LeagueEntity,

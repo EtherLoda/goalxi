@@ -7,7 +7,6 @@ import { api, type Player, type PlayerMatchLogEntry, type TransferAuction } from
 import { useTranslations } from "next-intl";
 import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import { useAuth } from "@/contexts/AuthContext";
-import { PlayerSeasonStatsCard } from "@/components/player/PlayerSeasonStatsCard";
 import { PlayerIdentity } from "@/components/player/profile/PlayerIdentity";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { PlayerStatTiles } from "@/components/player/profile/PlayerStatTiles";
@@ -519,11 +518,6 @@ export default function PlayerDetailPage({ params }: PageProps) {
               </div>
             </div>
 
-            <div className="glass-panel overflow-hidden rounded-2xl p-panel">
-              <PlayerSeasonStatsCard
-                playerId={parseInt(resolvedParams?.id ?? "0", 10)}
-              />
-            </div>
             </div>
 
             <aside className="flex min-w-0 flex-col gap-panel">

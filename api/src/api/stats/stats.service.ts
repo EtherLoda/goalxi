@@ -3,6 +3,7 @@ import {
   MatchEntity,
   MatchEventEntity,
   MatchStatus,
+  MatchTacticsEntity,
   MatchTeamStatsEntity,
   PlayerCompetitionStatsEntity,
   PlayerEntity,
@@ -46,6 +47,8 @@ export class StatsService {
     private readonly competitionStatsRepo: Repository<PlayerCompetitionStatsEntity>,
     @InjectRepository(PlayerEntity)
     private readonly playerRepo: Repository<PlayerEntity>,
+    @InjectRepository(MatchTacticsEntity)
+    private readonly tacticsRepo: Repository<MatchTacticsEntity>,
   ) {}
 
   async getMatchStats(matchId: string): Promise<MatchStatsResDto> {
@@ -459,6 +462,33 @@ export class StatsService {
       throw new NotFoundException(`Player ${playerId} not found`);
     }
 
+    // Appearances come from the persisted lineups, not from `match_event`:
+    // a quiet 90 minutes leaves no event row, so the old event-only source
+    // dropped most of a defender's matches. A player appeared when he is on
+    // the pitch in `lineup_v2` (BENCH_* slots excluded) or came on via a
+    // substitution event. Only COMPLETED senior matches are listed.
+    const playerIdStr = String(playerId);
+    const starterRows = await this.tacticsRepo
+      .createQueryBuilder('t')
+      .select('t.match_id', 'matchId')
+      .innerJoin(MatchEntity, 'm', 'm.id = t.match_id')
+      .where('m.status = :status', { status: MatchStatus.COMPLETED })
+      .andWhere(
+        `EXISTS (SELECT 1 FROM jsonb_each_text(t.lineup_v2) kv
+                 WHERE kv.key NOT LIKE 'BENCH_%' AND kv.value = :pid)`,
+        { pid: playerIdStr },
+      )
+      .getRawMany<{ matchId: string }>();
+
+    const subRows = await this.eventRepository
+      .createQueryBuilder('e')
+      .select('DISTINCT e.match_id', 'matchId')
+      .innerJoin(MatchEntity, 'm', 'm.id = e.match_id')
+      .where('m.status = :status', { status: MatchStatus.COMPLETED })
+      .andWhere('e.player_id = :playerId', { playerId })
+      .andWhere("LOWER(e.type_name) = 'substitution'")
+      .getRawMany<{ matchId: string }>();
+
     const touched = await this.eventRepository
       .createQueryBuilder('e')
       .select('e.match_id', 'matchId')
@@ -467,16 +497,20 @@ export class StatsService {
       .groupBy('e.match_id')
       .getRawMany<{ matchId: string; eventCount: string }>();
 
-    if (touched.length === 0) {
-      return { items: [], seasons: [] };
-    }
-
     const countByMatch = new Map(
       touched.map((row) => [row.matchId, Number(row.eventCount)]),
     );
+    const appearedIds = new Set<string>([
+      ...starterRows.map((r) => r.matchId),
+      ...subRows.map((r) => r.matchId),
+    ]);
+
+    if (appearedIds.size === 0) {
+      return { items: [], seasons: [] };
+    }
 
     const matches = await this.matchRepository.find({
-      where: { id: In([...countByMatch.keys()]) },
+      where: { id: In([...appearedIds]), status: MatchStatus.COMPLETED },
       order: { scheduledAt: 'DESC' },
     });
 

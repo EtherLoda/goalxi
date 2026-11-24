@@ -3,6 +3,7 @@ import {
   MatchEntity,
   MatchEventEntity,
   MatchStatus,
+  MatchTacticsEntity,
   MatchTeamStatsEntity,
   PlayerCompetitionStatsEntity,
   PlayerEntity,
@@ -95,6 +96,10 @@ describe('StatsService', () => {
           useValue: {
             find: jest.fn(),
           },
+        },
+        {
+          provide: getRepositoryToken(MatchTacticsEntity),
+          useValue: { createQueryBuilder: jest.fn() },
         },
         {
           provide: getRepositoryToken(PlayerEntity),
