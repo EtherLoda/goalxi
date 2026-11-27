@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { AppIcon } from '@/components/icons/AppIcon';
+import { MatchRatingStars } from '@/components/player/MatchRatingStars';
 import type { Player } from '@/lib/api';
-import { ratingGrade } from '@/lib/rating-grade';
 import { positionShortLabel } from '../tactics/shared/position-legend';
 import type { PitchSlot } from '../tactics/types';
 
@@ -69,31 +69,6 @@ function conditionTone(fitness: number): string {
   return '#ef4444';
 }
 
-/**
- * The rating badge: a letter, not stars.
- *
- * A 0–20+ engine value squeezed into five stars threw away fifteen of its
- * sixteen steps, and every starter above ~5 came out as five full stars. The
- * letter ladder keeps the resolution and still sorts at a glance. The number
- * itself is never printed — the grade is the whole message.
- */
-function RatingBadge({ power }: { power: number }) {
-  const { letter, tone } = ratingGrade(power);
-  return (
-    <span
-      className={`mt-1.5 inline-flex min-w-[24px] items-center justify-center rounded-[5px] px-1.5 py-[1px] text-[13px] font-black leading-none tracking-tight ${tone}`}
-      style={{
-        backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)',
-        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent)',
-      }}
-      title={letter}
-      aria-label={letter}
-    >
-      {letter}
-    </span>
-  );
-}
-
 export function MatchPlayerMarker({
   player,
   slot,
@@ -114,17 +89,6 @@ export function MatchPlayerMarker({
     snapshotFitness !== undefined
       ? Math.max(0, Math.min(1, snapshotFitness))
       : Math.max(0, Math.min(1, player.stamina / 5));
-
-  const overall = (player as unknown as Record<string, unknown>).overall as number | undefined;
-  // The engine's `sr` is the 0–20+ power rating the letter ladder is written
-  // for; the match engine divides position fit by 5 to reach this scale.
-  // Older cards have no snapshot at all (pre-match), so fall back to overall,
-  // which sits around 20–40 in this world — `overall / 5` lands on the same
-  // scale as `sr`.
-  const power =
-    snapshotStarRating !== undefined
-      ? Math.max(0, snapshotStarRating)
-      : Math.max(0, (overall ?? 10) / 5);
 
   const tone = conditionTone(fitness);
   // 体能 is shown as the share of the tank still in the player, not the
@@ -241,7 +205,7 @@ export function MatchPlayerMarker({
         >
           {player.name}
         </span>
-        {mode === 'rating' && <RatingBadge power={power} />}
+        {mode === 'rating' && <MatchRatingStars rating={snapshotStarRating ?? null} variant="pitch" />}
       </div>
     </div>
   );
