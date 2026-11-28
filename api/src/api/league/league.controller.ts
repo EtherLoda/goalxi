@@ -3,20 +3,24 @@ import {
   BadRequestException,
   Body,
   Controller,
-  DefaultValuePipe,
   Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CreateLeagueReqDto } from './dto/create-league.req.dto';
 import { LeagueContextResDto } from './dto/league-context.res.dto';
+import {
+  LeagueFixturesResDto,
+  LeagueOverviewResDto,
+} from './dto/league-overview.res.dto';
 import { LeagueStandingResDto } from './dto/league-standing.res.dto';
 import {
   LeagueBoardMetric,
@@ -49,8 +53,51 @@ export class LeagueController {
   @Public()
   @Get(':id')
   @HttpCode(HttpStatus.OK)
-  async findOne(@Param('id') id: Uuid): Promise<LeagueResDto> {
+  async findOne(
+    @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LeagueResDto> {
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=300, stale-while-revalidate=600',
+    );
     return this.leagueService.findOne(id);
+  }
+
+  @Public()
+  @Get(':id/overview')
+  @HttpCode(HttpStatus.OK)
+  async getOverview(
+    @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
+    @Query('season') season?: string,
+  ): Promise<LeagueOverviewResDto> {
+    const parsedSeason = this.parseOptionalSeason(season);
+    const result = await this.leagueService.getOverview(id, parsedSeason);
+    this.setMatchFeedCacheHeader(
+      res,
+      this.leagueService.isHistoricalSeason(parsedSeason),
+      result.hasLiveMatch,
+    );
+    return result;
+  }
+
+  @Public()
+  @Get(':id/fixtures')
+  @HttpCode(HttpStatus.OK)
+  async getFixtures(
+    @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
+    @Query('season') season?: string,
+  ): Promise<LeagueFixturesResDto> {
+    const parsedSeason = this.parseOptionalSeason(season);
+    const result = await this.leagueService.getFixtures(id, parsedSeason);
+    this.setMatchFeedCacheHeader(
+      res,
+      this.leagueService.isHistoricalSeason(parsedSeason),
+      result.hasLiveMatch,
+    );
+    return result;
   }
 
   @Public()
@@ -58,9 +105,15 @@ export class LeagueController {
   @HttpCode(HttpStatus.OK)
   async getStandings(
     @Param('id') id: Uuid,
-    @Query('season', new DefaultValuePipe(1), ParseIntPipe) season: number,
+    @Res({ passthrough: true }) res: Response,
+    @Query('season') season?: string,
   ): Promise<LeagueStandingResDto[]> {
-    return this.leagueService.getStandings(id, season);
+    const parsedSeason = this.parseOptionalSeason(season);
+    this.setSeasonCacheHeader(
+      res,
+      this.leagueService.isHistoricalSeason(parsedSeason),
+    );
+    return this.leagueService.getStandings(id, parsedSeason);
   }
 
   @Public()
@@ -69,7 +122,14 @@ export class LeagueController {
   // The league's position in the pyramid plus its four neighbours.
   // Backs the header's "◀ 48 | 49 of 64 | 50 ▶" strip and the up/down
   // tier steps. Public: the league pages are readable logged out.
-  async getContext(@Param('id') id: Uuid): Promise<LeagueContextResDto> {
+  async getContext(
+    @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LeagueContextResDto> {
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=300, stale-while-revalidate=600',
+    );
     return this.leagueService.getContext(id);
   }
 
@@ -82,22 +142,15 @@ export class LeagueController {
   // the standings are.
   async getTeamStatus(
     @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueTeamStatusResDto> {
-    // Parsed by hand rather than with `ParseIntPipe({ optional: true })`:
-    // that option is not honoured by this Nest version, so an absent
-    // `?season=` was rejected with "numeric string is expected" — the
-    // endpoint 400'd on its own default. An absent or empty value means
-    // "whatever season is current", and anything else must be a real
-    // season number.
-    if (season === undefined || season === '') {
-      return this.leagueService.getTeamStatus(id);
-    }
-    const parsed = Number(season);
-    if (!Number.isInteger(parsed) || parsed < 1) {
-      throw new BadRequestException('season must be a positive integer');
-    }
-    return this.leagueService.getTeamStatus(id, parsed);
+    const parsedSeason = this.parseOptionalSeason(season);
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=30, stale-while-revalidate=60',
+    );
+    return this.leagueService.getTeamStatus(id, parsedSeason);
   }
 
   @Public()
@@ -112,16 +165,15 @@ export class LeagueController {
   // resolved server-side. Public like the standings it sits beside.
   async getLeagueStats(
     @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueStatsResDto> {
-    if (season === undefined || season === '') {
-      return this.leagueService.getLeagueStats(id);
-    }
-    const parsed = Number(season);
-    if (!Number.isInteger(parsed) || parsed < 1) {
-      throw new BadRequestException('season must be a positive integer');
-    }
-    return this.leagueService.getLeagueStats(id, parsed);
+    const parsedSeason = this.parseOptionalSeason(season);
+    this.setSeasonCacheHeader(
+      res,
+      this.leagueService.isHistoricalSeason(parsedSeason),
+    );
+    return this.leagueService.getLeagueStats(id, parsedSeason);
   }
 
   @Public()
@@ -134,6 +186,7 @@ export class LeagueController {
   async getLeagueBoard(
     @Param('id') id: Uuid,
     @Param('metric') metric: string,
+    @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
     @Query('limit') limit?: string,
   ): Promise<LeagueBoardResDto> {
@@ -150,13 +203,7 @@ export class LeagueController {
       );
     }
 
-    let parsedSeason: number | undefined;
-    if (season !== undefined && season !== '') {
-      parsedSeason = Number(season);
-      if (!Number.isInteger(parsedSeason) || parsedSeason < 1) {
-        throw new BadRequestException('season must be a positive integer');
-      }
-    }
+    const parsedSeason = this.parseOptionalSeason(season);
 
     let parsedLimit: number | undefined;
     if (limit !== undefined && limit !== '') {
@@ -166,6 +213,10 @@ export class LeagueController {
       }
     }
 
+    this.setSeasonCacheHeader(
+      res,
+      this.leagueService.isHistoricalSeason(parsedSeason),
+    );
     return this.leagueService.getLeagueBoard(
       id,
       metric as LeagueBoardMetric,
@@ -181,8 +232,58 @@ export class LeagueController {
   // least one standing row. Powers the season filter on the
   // league history page. Returns seasons sorted descending so
   // the FE's "select latest by default" UX is one line.
-  async getPastSeasons(@Param('id') id: Uuid): Promise<{ season: number }[]> {
+  async getPastSeasons(
+    @Param('id') id: Uuid,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ season: number }[]> {
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=30, stale-while-revalidate=60',
+    );
     return this.leagueService.getPastSeasons(id);
+  }
+
+  private parseOptionalSeason(season?: string): number | undefined {
+    // Parsed by hand rather than with `ParseIntPipe({ optional: true })`:
+    // that option is not honoured by this Nest version, so an absent
+    // `?season=` was rejected with "numeric string is expected".
+    if (season === undefined || season === '') {
+      return undefined;
+    }
+    const parsed = Number(season);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      throw new BadRequestException('season must be a positive integer');
+    }
+    return parsed;
+  }
+
+  private setSeasonCacheHeader(res: Response, isHistorical: boolean): void {
+    res.setHeader(
+      'Cache-Control',
+      isHistorical
+        ? 'public, max-age=86400, stale-while-revalidate=86400'
+        : 'public, max-age=30, stale-while-revalidate=60',
+    );
+  }
+
+  private setMatchFeedCacheHeader(
+    res: Response,
+    isHistorical: boolean,
+    hasLiveMatch: boolean,
+  ): void {
+    if (isHistorical) {
+      res.setHeader(
+        'Cache-Control',
+        'public, max-age=86400, stale-while-revalidate=86400',
+      );
+      return;
+    }
+    res.setHeader(
+      'Cache-Control',
+      hasLiveMatch
+        ? 'public, max-age=10, stale-while-revalidate=20'
+        : 'public, max-age=30, stale-while-revalidate=60',
+    );
   }
   @Post()
   @HttpCode(HttpStatus.CREATED)

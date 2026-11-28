@@ -15,21 +15,19 @@ import { useGameStore } from "@/stores/gameStore";
 import {
   api,
   type VisitList,
-  MATCH_STATUS,
   type Standing,
-  type Match,
+  type LeagueMatchSummary,
   type LeagueNewsItem,
   type LeagueContext,
-  type LeagueTeamStatusBoard,
+  type LeagueOverview,
 } from "@/lib/api";
-import type { LeagueZoneModel } from "@/lib/league-zones";
 import {
-  currentMatchweek,
-  fixtureSeason,
-  leagueFixtures,
-  matchdayGroups,
-  matchdayProgress,
-} from "@/lib/league-fixtures";
+  fetchCached,
+  getCachedEntry,
+  LEAGUE_CACHE_TTL,
+  setCachedEntry,
+} from "@/lib/client-cache";
+import type { LeagueZoneModel } from "@/lib/league-zones";
 
 interface MatchResult {
   id: string;
@@ -55,7 +53,7 @@ function toShortName(name: string): string {
   return words.map(w => w[0]).join('').slice(0, 3).toUpperCase();
 }
 
-function matchToResult(match: Match): MatchResult {
+function matchToResult(match: LeagueMatchSummary): MatchResult {
   return {
     id: match.id,
     homeTeam: match.homeTeam.name,
@@ -87,19 +85,6 @@ function LeaguePageContent() {
   const leagueId = params.id as string;
   const locale = (params.locale as string) || "en";
 
-  // Force re-render when page is restored from bfcache (back navigation)
-  const [bfcacheKey, setBfcacheKey] = useState(0);
-  useEffect(() => {
-    const handlePageshow = (event: Event) => {
-      const e = event as { persisted?: boolean };
-      if (e.persisted) {
-        setBfcacheKey((k) => k + 1);
-      }
-    };
-    window.addEventListener("pageshow", handlePageshow);
-    return () => window.removeEventListener("pageshow", handlePageshow);
-  }, []);
-
   // Sync URL params to Zustand on mount
   useEffect(() => {
     const urlTeamId = searchParams.get("team");
@@ -125,14 +110,6 @@ function LeaguePageContent() {
   const [leagueContext, setLeagueContext] = useState<LeagueContext | null>(
     null,
   );
-  /**
-   * Squad condition board. Fetched with the rest of the page rather than on
-   * first tab open: it is one small indexed query, and a tab that has to spin
-   * on click feels broken next to three that do not.
-   */
-  const [teamStatus, setTeamStatus] = useState<LeagueTeamStatusBoard | null>(
-    null,
-  );
   const [standings, setStandings] = useState<Standing[]>([]);
   // `week` is a MATCHWEEK (1..totalMatchweeks), not a matchday index.
   const [gameState, setGameState] = useState<{
@@ -146,100 +123,128 @@ function LeaguePageContent() {
     completed: number;
   } | null>(null);
   const [lastRoundResults, setLastRoundResults] = useState<MatchResult[]>([]);
-  /**
-   * Matchweek labels for the two result panels, read off the fixtures
-   * themselves. The old code passed a single `currentRound` — a global
-   * matchday index — and labelled the second panel `currentRound + 1`,
-   * which is a fiction: the next matchday is usually in the SAME week as
-   * the last one (three fixtures a week now), so "+1" pointed at a week
-   * that had nothing to do with it.
-   */
   const [lastMatchweek, setLastMatchweek] = useState<number | null>(null);
   const [nextMatchweek, setNextMatchweek] = useState<number | null>(null);
   const [nextRoundMatches, setNextRoundMatches] = useState<MatchResult[]>([]);
   const [leagueNews, setLeagueNews] = useState<LeagueNewsItem[]>([]);
   const [newsTotal, setNewsTotal] = useState(0);
+  const [isNewsLoading, setIsNewsLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [visits, setVisits] = useState<VisitList | null>(null);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [
-          leagueData,
-          standingsData,
-          matchesData,
-          contextData,
-          teamStatusData,
-          visitsData,
-        ] = await Promise.all([
-          api.leagues.getById(leagueId).catch(() => null),
-          api.leagues.getStandings(leagueId).catch(() => []),
-          api.matches
-            .getByLeague(leagueId, {})
-            .catch(() => ({ data: [] })),
-          api.leagues.getContext(leagueId).catch(() => null),
-          api.leagues.getTeamStatus(leagueId).catch(() => null),
-          // Decoration: a Redis outage must not blank the league page.
-          api.visits.list("league", leagueId).catch(() => null),
-        ]);
+    let cancelled = false;
 
-        setLeague(leagueData);
-        setStandings(standingsData);
-        setLeagueContext(contextData);
-        setTeamStatus(teamStatusData);
-        setVisits(visitsData);
-
-        // League fixtures only. The endpoint returns cup ties too, and a
-        // cup row carries `week: 0` plus its own round number (0..11), so
-        // mixing them in folds phantom cup rounds into the league ladder.
-        const leagueMatches = leagueFixtures(
-          matchesData.data || [],
-          leagueId,
-        );
-
-        // Derived from the rows — see `lib/league-fixtures`. The previous
-        // code computed a global matchday index as `m.round ?? m.week * 2`
-        // and used it for sorting, grouping AND the "current week" field,
-        // which is how this page came to render "Round 30 / 16" with a
-        // permanently full progress bar.
-        const { lastMatchday, nextMatchday } = matchdayGroups(leagueMatches, {
-          completed: MATCH_STATUS.COMPLETED,
-          upcoming: [MATCH_STATUS.SCHEDULED, MATCH_STATUS.TACTICS_LOCKED],
-        });
-
-        // Matchdays, not matchweeks: a matchweek holds three matchdays, so
-        // the week count (10) is the wrong denominator for "已赛 1 / N".
-        setGameState({
-          season: fixtureSeason(leagueMatches) ?? 0,
-          week: currentMatchweek(leagueMatches, MATCH_STATUS.COMPLETED),
-          ...matchdayProgress(leagueMatches, MATCH_STATUS.COMPLETED),
-        });
-
-        setLastRoundResults(lastMatchday.map((m: Match) => matchToResult(m)));
-        setNextRoundMatches(nextMatchday.map((m: Match) => matchToResult(m)));
-        setLastMatchweek(lastMatchday[0]?.week ?? null);
-        setNextMatchweek(nextMatchday[0]?.week ?? null);
-
-        // Scoped to this season: a feed that mixes last year's signings into
-        // this year's table is worse than no feed.
-        const season = fixtureSeason(leagueMatches);
-        const newsData = await api.news
-          // A preview only; the full feed lives on /league/[id]/news.
-          .getLeagueNews(leagueId, { season: season ?? undefined, limit: 10 })
-          .catch(() => ({ items: [] as LeagueNewsItem[], total: 0 }));
-        setLeagueNews(newsData?.items ?? []);
-        setNewsTotal(newsData?.total ?? newsData?.items?.length ?? 0);
-
-      } catch (error) {
-        console.error("[LeaguePage] Failed to fetch league data:", error);
-      } finally {
-        setIsLoading(false);
-      }
+    const applyOverview = (overview: LeagueOverview) => {
+      if (cancelled) return;
+      setLeague(overview.league);
+      setLeagueContext(overview.context);
+      setStandings(overview.standings);
+      setGameState(overview.progress);
+      setLastRoundResults(overview.lastMatchday.map(matchToResult));
+      setNextRoundMatches(overview.nextMatchday.map(matchToResult));
+      setLastMatchweek(overview.lastMatchweek);
+      setNextMatchweek(overview.nextMatchweek);
+      setCachedEntry(
+        `league:info:${leagueId}`,
+        overview.league,
+        LEAGUE_CACHE_TTL.league.staleTimeMs,
+        LEAGUE_CACHE_TTL.league.gcTimeMs,
+      );
     };
 
-    fetchData();
-  }, [leagueId, bfcacheKey]);
+    const overviewCacheHit = getCachedEntry<LeagueOverview>(
+      `league:overview:${leagueId}`,
+    );
+    if (overviewCacheHit) {
+      applyOverview(overviewCacheHit.data);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
+
+    const newsCacheKey = `league:news:${leagueId}:current:10`;
+    const newsCacheHit = getCachedEntry<{ items: LeagueNewsItem[]; total: number }>(
+      newsCacheKey,
+    );
+    if (newsCacheHit) {
+      setLeagueNews(newsCacheHit.data.items);
+      setNewsTotal(newsCacheHit.data.total);
+      setIsNewsLoading(false);
+    } else {
+      setIsNewsLoading(true);
+    }
+
+    const visitsCacheKey = `visits:league:${leagueId}`;
+    const visitsCacheHit = getCachedEntry<VisitList>(visitsCacheKey);
+    if (visitsCacheHit) {
+      setVisits(visitsCacheHit.data);
+    }
+
+    // 1. Core overview (single request replaces 5 blocking requests)
+    fetchCached(
+      `league:overview:${leagueId}`,
+      () => api.leagues.getOverview(leagueId),
+      {
+        ...LEAGUE_CACHE_TTL.overview,
+        onRevalidate: applyOverview,
+      },
+    )
+      .then(applyOverview)
+      .catch((error) => {
+        console.error("[LeaguePage] Failed to fetch league overview:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    // 2. News feed (parallel & non-blocking)
+    fetchCached(
+      newsCacheKey,
+      () =>
+        api.news.getLeagueNews(leagueId, {
+          season: "current",
+          limit: 10,
+        }),
+      {
+        ...LEAGUE_CACHE_TTL.news,
+        onRevalidate: (fresh) => {
+          if (cancelled) return;
+          setLeagueNews(fresh?.items ?? []);
+          setNewsTotal(fresh?.total ?? fresh?.items?.length ?? 0);
+        },
+      },
+    )
+      .then((newsData) => {
+        if (cancelled) return;
+        setLeagueNews(newsData?.items ?? []);
+        setNewsTotal(newsData?.total ?? newsData?.items?.length ?? 0);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setIsNewsLoading(false);
+      });
+
+    // 3. Visits (parallel & non-blocking decoration)
+    fetchCached(
+      visitsCacheKey,
+      () => api.visits.list("league", leagueId),
+      {
+        ...LEAGUE_CACHE_TTL.visits,
+        onRevalidate: (fresh) => {
+          if (!cancelled) setVisits(fresh);
+        },
+      },
+    )
+      .then((visitsData) => {
+        if (!cancelled) setVisits(visitsData);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueId]);
 
   /**
    * The standings' promotion / relegation cut-offs. `tierCount` comes from
@@ -295,6 +300,7 @@ function LeaguePageContent() {
           <LeftColumn
             news={leagueNews}
             newsTotal={newsTotal}
+            isNewsLoading={isNewsLoading}
             leagueId={leagueId}
             lastMatchweek={lastMatchweek}
             nextMatchweek={nextMatchweek}
@@ -309,8 +315,8 @@ function LeaguePageContent() {
             standings={standings}
             userTeamId={userTeam?.id}
             locale={locale}
+            leagueId={leagueId}
             zones={zoneModel}
-            teamStatus={teamStatus}
           />
         </div>
         <aside className="lg:col-span-2 space-y-6">

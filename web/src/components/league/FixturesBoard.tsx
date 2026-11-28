@@ -4,11 +4,26 @@ import { AppIcon } from '@/components/icons/AppIcon';
 import { clsx } from 'clsx';
 import { useTranslations } from 'next-intl';
 import { TacticsEntryButton } from '@/components/tactics/shared/TacticsEntryButton';
-import { MATCH_STATUS, type Match } from '@/lib/api';
+import { MATCH_STATUS, type MatchStatus } from '@/lib/api';
 import type { MatchdayGroup } from '@/lib/league-fixtures';
 
+export interface FixtureBoardMatch {
+  id: string;
+  leagueId: string | null;
+  season: number;
+  week: number;
+  round?: number | null;
+  type?: string;
+  scheduledAt: string;
+  status: MatchStatus;
+  homeScore: number | null;
+  awayScore: number | null;
+  homeTeam?: { id: string; name: string };
+  awayTeam?: { id: string; name: string };
+}
+
 interface FixturesBoardProps {
-  groups: MatchdayGroup<Match>[];
+  groups: MatchdayGroup<FixtureBoardMatch>[];
   userTeamId?: string;
   locale: string;
 }
@@ -48,7 +63,7 @@ export default function FixturesBoard({
   }
 
   // One bucket per week, keeping the order `groupMatchdays` produced.
-  const weeks: { week: number; matchdays: MatchdayGroup<Match>[] }[] = [];
+  const weeks: { week: number; matchdays: MatchdayGroup<FixtureBoardMatch>[] }[] = [];
   for (const group of groups) {
     const last = weeks[weeks.length - 1];
     if (last && last.week === group.week) {
@@ -87,7 +102,7 @@ export default function FixturesBoard({
 
 interface MatchdayCardProps {
   round: number;
-  matches: Match[];
+  matches: FixtureBoardMatch[];
   userTeamId?: string;
   locale: string;
   t: ReturnType<typeof useTranslations>;

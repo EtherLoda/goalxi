@@ -22,6 +22,7 @@ interface LeftColumnProps {
   news: LeagueNewsItem[];
   /** Season-wide item count, for the "view all" link. */
   newsTotal?: number;
+  isNewsLoading?: boolean;
   leagueId: string;
   /** Matchweek of the last completed matchday, or null pre-kickoff. */
   lastMatchweek: number | null;
@@ -37,6 +38,7 @@ interface LeftColumnProps {
 export default function LeftColumn({
   news,
   newsTotal,
+  isNewsLoading,
   leagueId,
   lastMatchweek,
   nextMatchweek,
@@ -55,7 +57,12 @@ export default function LeftColumn({
         userTeamId={userTeamId}
         locale={locale}
       />
-      <RecentEvents news={news} total={newsTotal} leagueId={leagueId} />
+      <RecentEvents
+        news={news}
+        total={newsTotal}
+        leagueId={leagueId}
+        isLoading={isNewsLoading}
+      />
     </div>
   );
 }

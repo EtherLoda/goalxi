@@ -1,5 +1,6 @@
 "use client";
 
+import { AppIcon } from "@/components/icons/AppIcon";
 import { useTranslations } from "next-intl";
 import { clsx } from "clsx";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ interface TeamStatusTableProps {
   board: LeagueTeamStatusBoard | null;
   userTeamId?: string;
   locale?: string;
+  isLoading?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export default function TeamStatusTable({
   board,
   userTeamId,
   locale = "en",
+  isLoading = false,
 }: TeamStatusTableProps) {
   const t = useTranslations("league.status");
   const router = useRouter();
@@ -59,7 +62,11 @@ export default function TeamStatusTable({
         </div>
       </div>
 
-      {rows.length === 0 ? (
+      {isLoading && rows.length === 0 ? (
+        <div className="flex items-center justify-center py-12">
+          <AppIcon name="progress_activity" className="text-2xl text-primary animate-spin" />
+        </div>
+      ) : rows.length === 0 ? (
         <p className="px-5 pb-5 font-body text-xs text-on-surface-variant">
           {t("empty")}
         </p>

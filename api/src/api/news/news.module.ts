@@ -1,4 +1,5 @@
 import { AuthModule } from '@/api/auth/auth.module';
+import { GameModule } from '@/api/game/game.module';
 import {
   SeasonResultEntity,
   TeamEntity,
@@ -17,6 +18,7 @@ import { NewsService } from './news.service';
       SeasonResultEntity,
     ]),
     AuthModule,
+    GameModule,
   ],
   controllers: [NewsController],
   providers: [NewsService],

@@ -828,6 +828,53 @@ export type LeagueBoardMetric =
  * goals/assists/saves, `cardEntries` for discipline. `total` is the size of
  * the list the caller is not seeing when `limit` is smaller.
  */
+export interface LeagueMatchTeamRef {
+  id: string;
+  name: string;
+}
+
+export interface LeagueMatchSummary {
+  id: string;
+  leagueId: string;
+  season: number;
+  week: number;
+  round: number | null;
+  status: MatchStatus;
+  type: string;
+  scheduledAt: string;
+  homeScore: number | null;
+  awayScore: number | null;
+  homeTeam: LeagueMatchTeamRef;
+  awayTeam: LeagueMatchTeamRef;
+}
+
+export interface LeagueSeasonProgress {
+  season: number;
+  week: number;
+  current: number;
+  total: number;
+  completed: number;
+}
+
+export interface LeagueOverview {
+  league: League;
+  context: LeagueContext;
+  standings: Standing[];
+  progress: LeagueSeasonProgress;
+  lastMatchweek: number | null;
+  nextMatchweek: number | null;
+  lastMatchday: LeagueMatchSummary[];
+  nextMatchday: LeagueMatchSummary[];
+  hasLiveMatch: boolean;
+}
+
+export interface LeagueFixtures {
+  league: League;
+  season: number;
+  hasLiveMatch: boolean;
+  matches: LeagueMatchSummary[];
+}
+
 export interface LeagueBoard {
   season: number;
   seasons: number[];
@@ -2199,6 +2246,26 @@ export const api = {
     getById: async (id: string): Promise<League> => {
       return request<League>(`/leagues/${id}`);
     },
+    getOverview: async (
+      leagueId: string,
+      params?: { season?: number },
+    ): Promise<LeagueOverview> => {
+      const qs =
+        params?.season != null
+          ? `?${new URLSearchParams({ season: String(params.season) })}`
+          : "";
+      return request<LeagueOverview>(`/leagues/${leagueId}/overview${qs}`);
+    },
+    getFixtures: async (
+      leagueId: string,
+      params?: { season?: number },
+    ): Promise<LeagueFixtures> => {
+      const qs =
+        params?.season != null
+          ? `?${new URLSearchParams({ season: String(params.season) })}`
+          : "";
+      return request<LeagueFixtures>(`/leagues/${leagueId}/fixtures${qs}`);
+    },
     /**
      * Where this league sits in the pyramid, plus the four neighbours the
      * header's navigation strip links to. Computed server-side because the
@@ -2885,10 +2952,12 @@ export const api = {
   news: {
     getLeagueNews: async (
       leagueId: string,
-      params?: { season?: number; limit?: number },
+      params?: { season?: number | "current"; limit?: number },
     ): Promise<LeagueNewsResponse> => {
       const searchParams = new URLSearchParams();
-      if (params?.season) searchParams.set("season", String(params.season));
+      if (params?.season !== undefined) {
+        searchParams.set("season", String(params.season));
+      }
       if (params?.limit) searchParams.set("limit", String(params.limit));
       const query = searchParams.toString()
         ? `?${searchParams.toString()}`

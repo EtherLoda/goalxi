@@ -6,6 +6,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { clsx } from "clsx";
 import { api, type League, type LeagueNewsItem } from "@/lib/api";
+import {
+  fetchCached,
+  getCachedEntry,
+  LEAGUE_CACHE_TTL,
+} from "@/lib/client-cache";
 import { NewsCard } from "@/components/league/RecentEvents";
 
 /** League news expires after 14 days (server-side); one request holds it all. */
@@ -41,10 +46,38 @@ function LeagueNewsContent() {
   // League + the last 14 days of news (2026-11-24: no season picker).
   useEffect(() => {
     let cancelled = false;
-    setIsLoadingItems(true);
+    const infoKey = `league:info:${leagueId}`;
+    const newsKey = `league:news:${leagueId}:all:${FEED_LIMIT}`;
+
+    const infoHit = getCachedEntry<League>(infoKey);
+    if (infoHit) setLeague(infoHit.data);
+
+    const newsHit = getCachedEntry<{ items: LeagueNewsItem[]; total: number }>(
+      newsKey,
+    );
+    if (newsHit) {
+      setItems(newsHit.data.items);
+      setIsLoadingItems(false);
+      setIsBooting(false);
+    } else {
+      setIsLoadingItems(true);
+    }
+
     Promise.all([
-      api.leagues.getById(leagueId).catch(() => null),
-      api.news.getLeagueNews(leagueId, { limit: FEED_LIMIT }).catch(() => null),
+      fetchCached(infoKey, () => api.leagues.getById(leagueId), {
+        ...LEAGUE_CACHE_TTL.league,
+        onRevalidate: (d) => !cancelled && setLeague(d),
+      }).catch(() => null),
+      fetchCached(
+        newsKey,
+        () => api.news.getLeagueNews(leagueId, { limit: FEED_LIMIT }),
+        {
+          ...LEAGUE_CACHE_TTL.news,
+          onRevalidate: (res) => {
+            if (!cancelled) setItems(res?.items ?? []);
+          },
+        },
+      ).catch(() => null),
     ])
       .then(([leagueData, res]) => {
         if (cancelled) return;

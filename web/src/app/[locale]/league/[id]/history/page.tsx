@@ -6,6 +6,11 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { clsx } from "clsx";
 import { api, type League, type Standing } from "@/lib/api";
+import {
+  fetchCached,
+  getCachedEntry,
+  LEAGUE_CACHE_TTL,
+} from "@/lib/client-cache";
 import StandingsTable from "@/components/league/StandingsTable";
 
 function LeagueHistoryPage() {
@@ -34,22 +39,44 @@ function LeagueHistoryContent() {
   // ---- Load league info + list of past seasons on mount ----
   useEffect(() => {
     let cancelled = false;
+    const infoKey = `league:info:${leagueId}`;
+    const seasonsKey = `league:seasons:${leagueId}`;
+
+    const applySeasons = (seasons: { season: number }[]) => {
+      if (cancelled) return;
+      setPastSeasons(seasons);
+      const fromUrl = Number(searchParams.get('season'));
+      const initial =
+        Number.isFinite(fromUrl) && seasons.some((s) => s.season === fromUrl)
+          ? fromUrl
+          : seasons[0]?.season ?? null;
+      setSelectedSeason((current) => current ?? initial);
+    };
+
+    const infoHit = getCachedEntry<League>(infoKey);
+    if (infoHit) setLeague(infoHit.data);
+
+    const seasonsHit = getCachedEntry<{ season: number }[]>(seasonsKey);
+    if (seasonsHit) {
+      applySeasons(seasonsHit.data);
+      setIsLoadingSeasons(false);
+    }
+
     const load = async () => {
       try {
         const [leagueData, seasons] = await Promise.all([
-          api.leagues.getById(leagueId).catch(() => null),
-          api.leagues.getPastSeasons(leagueId).catch(() => []),
+          fetchCached(infoKey, () => api.leagues.getById(leagueId), {
+            ...LEAGUE_CACHE_TTL.league,
+            onRevalidate: (d) => !cancelled && setLeague(d),
+          }).catch(() => null),
+          fetchCached(seasonsKey, () => api.leagues.getPastSeasons(leagueId), {
+            ...LEAGUE_CACHE_TTL.pastSeasons,
+            onRevalidate: applySeasons,
+          }).catch(() => []),
         ]);
         if (cancelled) return;
         setLeague(leagueData);
-        setPastSeasons(seasons);
-        // Default to ?season=… in URL, otherwise the most recent past season.
-        const fromUrl = Number(searchParams.get('season'));
-        const initial =
-          Number.isFinite(fromUrl) && seasons.some((s) => s.season === fromUrl)
-            ? fromUrl
-            : seasons[0]?.season ?? null;
-        setSelectedSeason(initial);
+        applySeasons(seasons);
       } finally {
         if (!cancelled) setIsLoadingSeasons(false);
       }
@@ -69,16 +96,39 @@ function LeagueHistoryContent() {
       return;
     }
     let cancelled = false;
-    setIsLoadingStandings(true);
-    api.leagues
-      .getStandings(leagueId, { season: selectedSeason })
+    const cacheKey = `league:standings:${leagueId}:s${selectedSeason}`;
+    const latestSeason = pastSeasons?.[0]?.season;
+    const isHistorical =
+      latestSeason != null && selectedSeason < latestSeason;
+    const ttl = isHistorical
+      ? LEAGUE_CACHE_TTL.statsHistory
+      : LEAGUE_CACHE_TTL.overview;
+
+    const hit = getCachedEntry<Standing[]>(cacheKey);
+    if (hit) {
+      setStandings(hit.data);
+      setIsLoadingStandings(false);
+    } else {
+      setIsLoadingStandings(true);
+    }
+
+    fetchCached(
+      cacheKey,
+      () => api.leagues.getStandings(leagueId, { season: selectedSeason }),
+      {
+        ...ttl,
+        onRevalidate: (rows) => {
+          if (!cancelled) setStandings(rows);
+        },
+      },
+    )
       .then((rows) => {
         if (cancelled) return;
         setStandings(rows);
       })
       .catch(() => {
         if (cancelled) return;
-        setStandings([]);
+        if (!hit) setStandings([]);
       })
       .finally(() => {
         if (!cancelled) setIsLoadingStandings(false);
@@ -86,6 +136,7 @@ function LeagueHistoryContent() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leagueId, selectedSeason]);
 
   const handleBack = useCallback(() => {

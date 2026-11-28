@@ -1,21 +1,24 @@
 "use client";
 
 import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { clsx } from "clsx";
 import StandingsTable from "./StandingsTable";
 import TeamStatusTable from "./TeamStatusTable";
-import { type Standing, type LeagueTeamStatusBoard } from "@/lib/api";
+import { api, type Standing, type LeagueTeamStatusBoard } from "@/lib/api";
+import { fetchCached, LEAGUE_CACHE_TTL } from "@/lib/client-cache";
 import type { LeagueZoneModel } from "@/lib/league-zones";
 
 interface RightColumnProps {
   standings: Standing[];
   userTeamId?: string;
   locale?: string;
+  /** League id for lazy-loading the squad condition tab on demand. */
+  leagueId?: string;
   /** Promotion / relegation cut-offs for this league, for the standings zones. */
   zones?: LeagueZoneModel | null;
-  /** Squad condition board. `null` while loading or when the call failed. */
+  /** Optional preloaded squad condition board. */
   teamStatus?: LeagueTeamStatusBoard | null;
 }
 
@@ -38,11 +41,53 @@ export default function RightColumn({
   standings,
   userTeamId,
   locale = "en",
+  leagueId,
   zones = null,
   teamStatus = null,
 }: RightColumnProps) {
   const t = useTranslations();
   const [activeTab, setActiveTab] = useState<TabKey>("standings");
+  const [lazyStatus, setLazyStatus] = useState<LeagueTeamStatusBoard | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
+
+  useEffect(() => {
+    setLazyStatus(null);
+    setIsLoadingStatus(false);
+  }, [leagueId]);
+
+  const loadTeamStatus = useCallback(() => {
+    if (!leagueId || teamStatus) return;
+    setIsLoadingStatus((prev) => (lazyStatus ? prev : true));
+    let cancelled = false;
+    fetchCached(
+      `league:team-status:${leagueId}`,
+      () => api.leagues.getTeamStatus(leagueId),
+      {
+        ...LEAGUE_CACHE_TTL.teamStatus,
+        onRevalidate: (fresh) => {
+          if (!cancelled) setLazyStatus(fresh);
+        },
+      },
+    )
+      .then((data) => {
+        if (!cancelled) setLazyStatus(data);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setIsLoadingStatus(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueId, teamStatus, lazyStatus]);
+
+  useEffect(() => {
+    if (activeTab === "status") {
+      return loadTeamStatus();
+    }
+  }, [activeTab, loadTeamStatus]);
+
+  const resolvedStatus = teamStatus ?? lazyStatus;
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: "standings", label: t("league.rightColumn.standings") },
@@ -60,6 +105,8 @@ export default function RightColumn({
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
+                onMouseEnter={tab.key === "status" ? loadTeamStatus : undefined}
+                onFocus={tab.key === "status" ? loadTeamStatus : undefined}
                 className={clsx(
                   "flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-full whitespace-nowrap",
                   "font-headline text-[11px] font-black uppercase tracking-[0.12em]",
@@ -92,9 +139,10 @@ export default function RightColumn({
 
         {activeTab === "status" && (
           <TeamStatusTable
-            board={teamStatus}
+            board={resolvedStatus}
             userTeamId={userTeamId}
             locale={locale}
+            isLoading={isLoadingStatus && !resolvedStatus}
           />
         )}
       </div>

@@ -24,6 +24,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { FanModule } from '../fan/fan.module';
 import { FinanceModule } from '../finance/finance.module';
+import { LeagueModule } from '../league/league.module';
 import { NotificationModule } from '../notification/notification.module';
 import {
   EventClassDefController,
@@ -42,6 +43,7 @@ import { PresetService } from './preset.service';
     AuthModule,
     FanModule,
     FinanceModule,
+    LeagueModule,
     NotificationModule,
     CacheModule.register(),
     BullModule.registerQueue({

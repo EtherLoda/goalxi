@@ -931,3 +931,195 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
     expect(listCall?.params).toEqual([LEAGUE, 3, 100]);
   });
 });
+
+describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', () => {
+  const LEAGUE = '00000000-0000-4000-8000-0000000000aa' as Uuid;
+  const HOME = '00000000-0000-4000-8000-0000000000b1';
+  const AWAY = '00000000-0000-4000-8000-0000000000b2';
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('builds overview with progress, last/next matchday, and live flag', async () => {
+    const calls: { sql: string; params: unknown[] }[] = [];
+    const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+      calls.push({ sql, params });
+      if (sql.includes('BOOL_AND')) {
+        return [
+          {
+            week: 1,
+            round: 1,
+            firstKickoff: '2026-11-20T12:00:00Z',
+            allCompleted: true,
+            lastCompletedKickoff: '2026-11-20T12:00:00Z',
+            nextUpcomingKickoff: null,
+            hasLive: false,
+          },
+          {
+            week: 2,
+            round: 2,
+            firstKickoff: '2026-11-28T12:00:00Z',
+            allCompleted: false,
+            lastCompletedKickoff: null,
+            nextUpcomingKickoff: '2026-11-28T12:00:00Z',
+            hasLive: true,
+          },
+        ];
+      }
+      if (sql.includes('FROM "match" m')) {
+        return [
+          {
+            id: 'm-1',
+            leagueId: LEAGUE,
+            season: 2,
+            week: 1,
+            round: 1,
+            status: 'completed',
+            type: 'league',
+            scheduledAt: '2026-11-20T12:00:00Z',
+            homeScore: 2,
+            awayScore: 1,
+            homeTeamId: HOME,
+            homeTeamName: 'Alpha',
+            awayTeamId: AWAY,
+            awayTeamName: 'Beta',
+          },
+          {
+            id: 'm-2',
+            leagueId: LEAGUE,
+            season: 2,
+            week: 2,
+            round: 2,
+            status: 'scheduled',
+            type: 'league',
+            scheduledAt: '2026-11-28T12:00:00Z',
+            homeScore: null,
+            awayScore: null,
+            homeTeamId: AWAY,
+            homeTeamName: 'Beta',
+            awayTeamId: HOME,
+            awayTeamName: 'Alpha',
+          },
+        ];
+      }
+      return [];
+    });
+
+    const service = new LeagueService(
+      { query } as never,
+      {
+        getCurrentSeasonWeek: () => ({
+          season: 2,
+          week: 2,
+          seasonLengthWeeks: 11,
+          regularSeasonWeeks: 10,
+        }),
+      } as never,
+    );
+
+    jest.spyOn(service, 'findOne').mockResolvedValue({
+      id: LEAGUE,
+      name: 'Top Division',
+      tier: 1,
+      tierDivision: 1,
+      maxTeams: 16,
+      promotionSlots: 0,
+      playoffSlots: 0,
+      relegationSlots: 4,
+      status: 'active',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    jest.spyOn(service, 'getContext').mockResolvedValue({
+      league: { id: LEAGUE, name: 'Top Division', tier: 1, tierDivision: 1 },
+      tierCount: 1,
+      divisionsInTier: 1,
+      prev: null,
+      next: null,
+      up: null,
+      down: null,
+    });
+    jest.spyOn(service, 'getStandings').mockResolvedValue([]);
+
+    const overview = await service.getOverview(LEAGUE);
+
+    expect(overview.progress).toEqual({
+      season: 2,
+      week: 1,
+      current: 2,
+      total: 2,
+      completed: 1,
+    });
+    expect(overview.hasLiveMatch).toBe(true);
+    expect(overview.lastMatchweek).toBe(1);
+    expect(overview.nextMatchweek).toBe(2);
+    expect(overview.lastMatchday).toHaveLength(1);
+    expect(overview.lastMatchday[0].homeScore).toBe(2);
+    expect(overview.nextMatchday).toHaveLength(1);
+    expect(overview.nextMatchday[0].homeScore).toBeNull();
+    // Every match query must carry league_id and is_youth = false guards.
+    for (const call of calls) {
+      expect(call.sql).toContain('m.league_id = $1');
+      expect(call.sql).toContain('m.is_youth = false');
+    }
+  });
+
+  it('returns lightweight fixtures scoped to league + season without leaking live scores', async () => {
+    const query = jest.fn(async () => [
+      {
+        id: 'm-live',
+        leagueId: LEAGUE,
+        season: 2,
+        week: 2,
+        round: 2,
+        status: 'in_progress',
+        type: 'league',
+        scheduledAt: '2026-11-28T12:00:00Z',
+        homeScore: null,
+        awayScore: null,
+        homeTeamId: HOME,
+        homeTeamName: 'Alpha',
+        awayTeamId: AWAY,
+        awayTeamName: 'Beta',
+      },
+    ]);
+
+    const service = new LeagueService(
+      { query } as never,
+      {
+        getCurrentSeasonWeek: () => ({
+          season: 2,
+          week: 2,
+          seasonLengthWeeks: 11,
+          regularSeasonWeeks: 10,
+        }),
+      } as never,
+    );
+
+    jest.spyOn(service, 'findOne').mockResolvedValue({
+      id: LEAGUE,
+      name: 'Top Division',
+      tier: 1,
+      tierDivision: 1,
+      maxTeams: 16,
+      promotionSlots: 0,
+      playoffSlots: 0,
+      relegationSlots: 4,
+      status: 'active',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const fixtures = await service.getFixtures(LEAGUE);
+
+    expect(fixtures.season).toBe(2);
+    expect(fixtures.hasLiveMatch).toBe(true);
+    expect(fixtures.matches).toHaveLength(1);
+    expect(fixtures.matches[0].homeScore).toBeNull();
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("CASE WHEN m.status = 'completed'"),
+      [LEAGUE, 2],
+    );
+  });
+});

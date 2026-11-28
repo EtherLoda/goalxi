@@ -38,7 +38,7 @@ export interface FixtureLike {
   season: number;
   week: number;
   /** 1..ROUNDS_PER_WEEK on a league row; a cup round number on a cup row. */
-  round?: number;
+  round?: number | null;
   type?: string;
   scheduledAt: string;
   status: string;

@@ -5,10 +5,16 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { api, type League, type Match } from '@/lib/api';
+import { api, type League, type LeagueFixtures, type LeagueMatchSummary } from '@/lib/api';
+import {
+  fetchCached,
+  getCachedEntry,
+  LEAGUE_CACHE_TTL,
+  setCachedEntry,
+} from '@/lib/client-cache';
 import { useAuth } from '@/contexts/AuthContext';
 import FixturesBoard from '@/components/league/FixturesBoard';
-import { groupMatchdays, leagueFixtures } from '@/lib/league-fixtures';
+import { groupMatchdays } from '@/lib/league-fixtures';
 
 /**
  * Every fixture of the league, one card per matchday.
@@ -25,22 +31,39 @@ export default function LeagueFixturesPage() {
   const { team } = useAuth();
 
   const [league, setLeague] = useState<League | null>(null);
-  const [matches, setMatches] = useState<Match[] | null>(null);
+  const [matches, setMatches] = useState<LeagueMatchSummary[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
-      const [leagueData, fixturesData] = await Promise.all([
-        api.leagues.getById(leagueId).catch(() => null),
-        api.matches.getByLeague(leagueId, {}).catch(() => null),
-      ]);
+    const cacheKey = `league:fixtures:${leagueId}`;
+
+    const applyData = (data: LeagueFixtures) => {
       if (cancelled) return;
-      setLeague(leagueData);
-      // Cup rounds share the league id in their own tree; the board only
-      // shows fixtures that belong to this competition.
-      setMatches(leagueFixtures(fixturesData?.data ?? [], leagueId));
+      setLeague(data.league);
+      setMatches(data.matches);
+      setCachedEntry(
+        `league:info:${leagueId}`,
+        data.league,
+        LEAGUE_CACHE_TTL.league.staleTimeMs,
+        LEAGUE_CACHE_TTL.league.gcTimeMs,
+      );
     };
-    load();
+
+    const leagueHit = getCachedEntry<League>(`league:info:${leagueId}`);
+    if (leagueHit) setLeague(leagueHit.data);
+
+    const hit = getCachedEntry<LeagueFixtures>(cacheKey);
+    if (hit) applyData(hit.data);
+
+    fetchCached(cacheKey, () => api.leagues.getFixtures(leagueId), {
+      ...LEAGUE_CACHE_TTL.fixtures,
+      onRevalidate: applyData,
+    })
+      .then(applyData)
+      .catch(() => {
+        if (!cancelled && !hit) setMatches([]);
+      });
+
     return () => {
       cancelled = true;
     };

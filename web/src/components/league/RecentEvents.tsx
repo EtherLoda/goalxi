@@ -23,6 +23,8 @@ interface RecentEventsProps {
   leagueId?: string;
   /** Total items the server has, shown on the "view all" link. */
   total?: number;
+  /** Non-blocking loading state while the feed is fetched in parallel. */
+  isLoading?: boolean;
 }
 
 type ItemType = LeagueNewsItem["type"];
@@ -78,6 +80,7 @@ export default function RecentEvents({
   maxItems = RECENT_EVENTS_DEFAULT_MAX,
   leagueId,
   total,
+  isLoading = false,
 }: RecentEventsProps) {
   const t = useTranslations("league.recentEvents");
   const locale = useLocale();
@@ -110,7 +113,14 @@ export default function RecentEvents({
         )}
       </div>
 
-      {hasNews ? (
+      {isLoading && !hasNews ? (
+        <div className="glass-panel rounded-2xl p-8 flex items-center justify-center">
+          <AppIcon
+            name="progress_activity"
+            className="text-2xl text-primary animate-spin"
+          />
+        </div>
+      ) : hasNews ? (
         <div className="space-y-2.5">
           {visible.map((item) => (
             <NewsCard key={item.id} item={item} now={now} />

@@ -6,6 +6,12 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { api, type League, type LeagueStats } from "@/lib/api";
+import {
+  fetchCached,
+  getCachedEntry,
+  invalidateCache,
+  LEAGUE_CACHE_TTL,
+} from "@/lib/client-cache";
 import { useAuth } from "@/contexts/AuthContext";
 import LeagueStatsBoard from "@/components/league/LeagueStatsBoard";
 
@@ -33,8 +39,16 @@ export default function LeagueStatsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    api.leagues
-      .getById(leagueId)
+    const infoKey = `league:info:${leagueId}`;
+    const hit = getCachedEntry<League>(infoKey);
+    if (hit) setLeague(hit.data);
+
+    fetchCached(infoKey, () => api.leagues.getById(leagueId), {
+      ...LEAGUE_CACHE_TTL.league,
+      onRevalidate: (data) => {
+        if (!cancelled) setLeague(data);
+      },
+    })
       .then((data) => {
         if (!cancelled) setLeague(data);
       })
@@ -46,17 +60,38 @@ export default function LeagueStatsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    api.leagues
-      .getStats(leagueId, season == null ? undefined : { season })
-      .then((data) => {
-        if (cancelled) return;
-        setStats(data);
-        setFailed(false);
-        setPending(false);
-        // The first payload carries the server's idea of the current season;
-        // that is what the selector should show as selected.
-        setSeason((current) => current ?? data.season);
-      })
+    const cacheKey = `league:stats:${leagueId}:s${season ?? "current"}`;
+    const isHistorical =
+      season != null &&
+      stats?.seasons?.[0] != null &&
+      season < stats.seasons[0];
+    const ttl = isHistorical
+      ? LEAGUE_CACHE_TTL.statsHistory
+      : LEAGUE_CACHE_TTL.statsCurrent;
+
+    const applyData = (data: LeagueStats) => {
+      if (cancelled) return;
+      setStats(data);
+      setFailed(false);
+      setPending(false);
+      // The first payload carries the server's idea of the current season;
+      // that is what the selector should show as selected.
+      setSeason((current) => current ?? data.season);
+    };
+
+    const hit = getCachedEntry<LeagueStats>(cacheKey);
+    if (hit) applyData(hit.data);
+
+    fetchCached(
+      cacheKey,
+      () =>
+        api.leagues.getStats(leagueId, season == null ? undefined : { season }),
+      {
+        ...ttl,
+        onRevalidate: applyData,
+      },
+    )
+      .then(applyData)
       .catch(() => {
         // A dead API used to leave the spin animation forever, which reads as
         // "still loading" rather than "nothing came back". Say what happened
@@ -68,6 +103,7 @@ export default function LeagueStatsPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leagueId, season, attempt]);
 
   return (
@@ -143,6 +179,7 @@ export default function LeagueStatsPage() {
               <button
                 type="button"
                 onClick={() => {
+                  invalidateCache(`league:stats:${leagueId}`);
                   setFailed(false);
                   setAttempt((value) => value + 1);
                 }}

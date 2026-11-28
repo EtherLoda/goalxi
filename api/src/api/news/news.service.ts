@@ -6,10 +6,12 @@ import {
   TransferTransactionStatus,
   TransferTransactionType,
 } from '@goalxi/database';
-import { Injectable } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Cache } from 'cache-manager';
 import { plainToInstance } from 'class-transformer';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   LeagueNewsItemDto,
   LeagueNewsItemType,
@@ -19,9 +21,13 @@ import {
 
 /** League news expiry (2026-11-24): items older than 14 days are dropped. */
 export const LEAGUE_NEWS_TTL_MS = 14 * 24 * 3600_000;
+const LEAGUE_NEWS_CACHE_TTL_MS = 90 * 1000;
 
 @Injectable()
 export class NewsService {
+  private readonly logger = new Logger(NewsService.name);
+  private readonly inFlight = new Map<string, Promise<LeagueNewsResDto>>();
+
   constructor(
     @InjectRepository(TransferTransactionEntity)
     private readonly transferTxRepo: Repository<TransferTransactionEntity>,
@@ -29,6 +35,9 @@ export class NewsService {
     private readonly teamRepo: Repository<TeamEntity>,
     @InjectRepository(SeasonResultEntity)
     private readonly seasonResultRepo: Repository<SeasonResultEntity>,
+    @Optional()
+    @Inject(CACHE_MANAGER)
+    private readonly cacheManager?: Cache,
   ) {}
 
   /**
@@ -40,6 +49,53 @@ export class NewsService {
    * how the deal was done — is on the payload.
    */
   async getLeagueNews(
+    leagueId: string,
+    season?: number,
+    limit = 20,
+  ): Promise<LeagueNewsResDto> {
+    const cacheKey = `league:v1:news:${leagueId}:s${season ?? 'all'}:l${limit}`;
+
+    if (this.cacheManager) {
+      try {
+        const cached = await this.cacheManager.get<LeagueNewsResDto>(cacheKey);
+        if (cached !== undefined && cached !== null) {
+          return cached;
+        }
+      } catch (error) {
+        this.logger.warn(
+          `[NewsService] cache get failed for ${cacheKey}: ${(error as Error).message}`,
+        );
+      }
+    }
+
+    const existing = this.inFlight.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+
+    const pending = (async () => {
+      const res = await this.computeLeagueNews(leagueId, season, limit);
+      if (this.cacheManager) {
+        try {
+          await this.cacheManager.set(cacheKey, res, LEAGUE_NEWS_CACHE_TTL_MS);
+        } catch (error) {
+          this.logger.warn(
+            `[NewsService] cache set failed for ${cacheKey}: ${(error as Error).message}`,
+          );
+        }
+      }
+      return res;
+    })();
+
+    this.inFlight.set(cacheKey, pending);
+    try {
+      return await pending;
+    } finally {
+      this.inFlight.delete(cacheKey);
+    }
+  }
+
+  private async computeLeagueNews(
     leagueId: string,
     season?: number,
     limit = 20,
@@ -56,17 +112,32 @@ export class NewsService {
       return { items: [], total: 0 };
     }
 
-    const transfers = await this.transferTxRepo.find({
-      where: [
-        {
-          fromTeamId: In(teamIds),
-          status: TransferTransactionStatus.COMPLETED,
-        },
-        { toTeamId: In(teamIds), status: TransferTransactionStatus.COMPLETED },
-      ],
-      relations: ['player', 'fromTeam', 'toTeam'],
-      order: { settledAt: 'DESC' },
-    });
+    const cutoffMs = Date.now() - LEAGUE_NEWS_TTL_MS;
+    const cutoffDate = new Date(cutoffMs);
+    const seasonFilter = season ? { season } : {};
+
+    const [transfers, newManagers, promotions] = await Promise.all([
+      this.transferTxRepo.find({
+        where: [
+          {
+            fromTeamId: In(teamIds),
+            status: TransferTransactionStatus.COMPLETED,
+            settledAt: MoreThanOrEqual(cutoffDate),
+            ...seasonFilter,
+          },
+          {
+            toTeamId: In(teamIds),
+            status: TransferTransactionStatus.COMPLETED,
+            settledAt: MoreThanOrEqual(cutoffDate),
+            ...seasonFilter,
+          },
+        ],
+        relations: ['player', 'fromTeam', 'toTeam'],
+        order: { settledAt: 'DESC' },
+      }),
+      this.collectNewManagers(leagueId, cutoffDate),
+      this.collectPromotions(leagueId, teamIds, cutoffDate, season),
+    ]);
 
     const seenTransferIds = new Set<string>();
     for (const tx of transfers) {
@@ -96,15 +167,14 @@ export class NewsService {
       items.push(newsItem);
     }
 
-    items.push(...(await this.collectNewManagers(leagueId)));
-    items.push(...(await this.collectPromotions(leagueId, teamIds, season)));
+    items.push(...newManagers);
+    items.push(...promotions);
 
     // Expiry applies to every item type, including new-manager arrivals
     // (which have no season and used to stay on the feed forever).
-    const cutoff = Date.now() - LEAGUE_NEWS_TTL_MS;
     const fresh = items.filter((it) => {
       const d = it.date instanceof Date ? it.date : new Date(it.date);
-      return !Number.isNaN(d.getTime()) && d.getTime() >= cutoff;
+      return !Number.isNaN(d.getTime()) && d.getTime() >= cutoffMs;
     });
     items.length = 0;
     items.push(...fresh);
@@ -137,9 +207,10 @@ export class NewsService {
    */
   private async collectNewManagers(
     leagueId: string,
+    cutoffDate: Date,
   ): Promise<LeagueNewsItemDto[]> {
     const teams = await this.teamRepo.find({
-      where: { leagueId, managerSince: Not(IsNull()) },
+      where: { leagueId, managerSince: MoreThanOrEqual(cutoffDate) },
       relations: ['user'],
     });
 
@@ -173,10 +244,15 @@ export class NewsService {
   private async collectPromotions(
     leagueId: string,
     teamIds: string[],
+    cutoffDate: Date,
     season?: number,
   ): Promise<LeagueNewsItemDto[]> {
     const rows = await this.seasonResultRepo.find({
-      where: { teamId: In(teamIds) },
+      where: {
+        teamId: In(teamIds),
+        createdAt: MoreThanOrEqual(cutoffDate),
+        ...(season ? { season: season - 1 } : {}),
+      },
       relations: ['team', 'league'],
       order: { season: 'DESC' },
     });

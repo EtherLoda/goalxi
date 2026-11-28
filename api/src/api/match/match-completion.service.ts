@@ -26,7 +26,7 @@ import {
   Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -38,6 +38,7 @@ import {
 } from 'typeorm';
 import { FanService } from '../fan/fan.service';
 import { FinanceService } from '../finance/finance.service';
+import { LeagueCacheService } from '../league/league-cache.service';
 import {
   NotificationRedisService,
   NotificationType,
@@ -79,6 +80,8 @@ export class MatchCompletionService {
     private financeService: FinanceService,
     private fanService: FanService,
     private notificationRedis: NotificationRedisService,
+    @Optional()
+    private readonly leagueCacheService?: LeagueCacheService,
   ) {}
 
   async completeMatch(matchId: string): Promise<void> {
@@ -176,6 +179,12 @@ export class MatchCompletionService {
 
     // 9. Invalidate Cache
     await this.matchCacheService.invalidateMatchCache(matchId);
+    if (match.leagueId && match.type === MatchType.LEAGUE) {
+      await this.leagueCacheService?.invalidateLeagueSeason(
+        match.leagueId,
+        match.season,
+      );
+    }
 
     this.logger.info(`Match ${matchId} completion processing finished.`);
   }

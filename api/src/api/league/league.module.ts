@@ -8,6 +8,7 @@ import {
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GameModule } from '../game/game.module';
+import { LeagueCacheService } from './league-cache.service';
 import { LeagueController } from './league.controller';
 import { LeagueService } from './league.service';
 
@@ -29,7 +30,7 @@ import { LeagueService } from './league.service';
   // `LeagueStructureService` was removed here: zero callers repo-wide,
   // and it was a second writer of `league_standing.position` with a
   // fourth copy of the standings sort key.
-  providers: [LeagueService],
-  exports: [LeagueService],
+  providers: [LeagueService, LeagueCacheService],
+  exports: [LeagueService, LeagueCacheService],
 })
 export class LeagueModule {}

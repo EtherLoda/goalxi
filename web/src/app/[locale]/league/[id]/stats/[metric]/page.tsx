@@ -13,6 +13,12 @@ import {
   type LeagueBoard,
   type LeagueBoardMetric,
 } from "@/lib/api";
+import {
+  fetchCached,
+  getCachedEntry,
+  invalidateCache,
+  LEAGUE_CACHE_TTL,
+} from "@/lib/client-cache";
 import { useAuth } from "@/contexts/AuthContext";
 
 const METRICS: LeagueBoardMetric[] = [
@@ -63,8 +69,16 @@ export default function LeagueBoardPage() {
 
   useEffect(() => {
     let cancelled = false;
-    api.leagues
-      .getById(leagueId)
+    const infoKey = `league:info:${leagueId}`;
+    const hit = getCachedEntry<League>(infoKey);
+    if (hit) setLeague(hit.data);
+
+    fetchCached(infoKey, () => api.leagues.getById(leagueId), {
+      ...LEAGUE_CACHE_TTL.league,
+      onRevalidate: (data) => {
+        if (!cancelled) setLeague(data);
+      },
+    })
       .then((data) => {
         if (!cancelled) setLeague(data);
       })
@@ -77,15 +91,40 @@ export default function LeagueBoardPage() {
   useEffect(() => {
     if (!metric) return;
     let cancelled = false;
-    api.leagues
-      .getStatsBoard(leagueId, metric, season == null ? undefined : { season })
-      .then((data) => {
-        if (cancelled) return;
-        setBoard(data);
-        setFailed(false);
-        setPending(false);
-        setSeason((current) => current ?? data.season);
-      })
+    const cacheKey = `league:board:${leagueId}:${metric}:s${season ?? "current"}`;
+    const isHistorical =
+      season != null &&
+      board?.seasons?.[0] != null &&
+      season < board.seasons[0];
+    const ttl = isHistorical
+      ? LEAGUE_CACHE_TTL.statsHistory
+      : LEAGUE_CACHE_TTL.statsCurrent;
+
+    const applyData = (data: LeagueBoard) => {
+      if (cancelled) return;
+      setBoard(data);
+      setFailed(false);
+      setPending(false);
+      setSeason((current) => current ?? data.season);
+    };
+
+    const hit = getCachedEntry<LeagueBoard>(cacheKey);
+    if (hit) applyData(hit.data);
+
+    fetchCached(
+      cacheKey,
+      () =>
+        api.leagues.getStatsBoard(
+          leagueId,
+          metric,
+          season == null ? undefined : { season },
+        ),
+      {
+        ...ttl,
+        onRevalidate: applyData,
+      },
+    )
+      .then(applyData)
       .catch(() => {
         if (cancelled) return;
         setFailed(true);
@@ -94,6 +133,7 @@ export default function LeagueBoardPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leagueId, metric, season, attempt]);
 
   if (!metric) return null;
@@ -176,6 +216,7 @@ export default function LeagueBoardPage() {
           <button
             type="button"
             onClick={() => {
+              invalidateCache(`league:board:${leagueId}:${metric}`);
               setPending(true);
               setFailed(false);
               setAttempt((value) => value + 1);

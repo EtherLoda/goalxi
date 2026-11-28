@@ -4,7 +4,8 @@ import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { clsx } from "clsx";
-import type { LeagueContext, LeagueNeighbour } from "@/lib/api";
+import { api, type LeagueContext, type LeagueNeighbour } from "@/lib/api";
+import { LEAGUE_CACHE_TTL, prefetchCached } from "@/lib/client-cache";
 
 interface LeagueHeaderProps {
   leagueName: string;
@@ -101,6 +102,14 @@ function LeagueNav({
   const t = useTranslations();
 
   const href = (target: LeagueNeighbour) => `/${locale}/league/${target.id}`;
+  const prefetchNeighbour = (target: LeagueNeighbour | null | undefined) => {
+    if (!target) return;
+    prefetchCached(
+      `league:overview:${target.id}`,
+      () => api.leagues.getOverview(target.id),
+      LEAGUE_CACHE_TTL.overview,
+    );
+  };
 
   if (!context) return null;
 
@@ -127,6 +136,7 @@ function LeagueNav({
         {canPage && (
           <PageArrow
             href={context.prev ? href(context.prev) : null}
+            onPrefetch={() => prefetchNeighbour(context.prev)}
             icon="arrow_back"
             hint={t("league.nav.prev")}
             ariaLabel={
@@ -147,6 +157,7 @@ function LeagueNav({
         {canPage && (
           <PageArrow
             href={context.next ? href(context.next) : null}
+            onPrefetch={() => prefetchNeighbour(context.next)}
             icon="arrow_forward"
             hint={t("league.nav.next")}
             ariaLabel={
@@ -166,6 +177,7 @@ function LeagueNav({
           {context.up && (
             <TierStep
               href={href(context.up)}
+              onPrefetch={() => prefetchNeighbour(context.up)}
               icon="expand_less"
               label={t("league.nav.tier", { tier: context.up.tier })}
               hint={t("league.nav.up")}
@@ -178,6 +190,7 @@ function LeagueNav({
           {context.down && (
             <TierStep
               href={href(context.down)}
+              onPrefetch={() => prefetchNeighbour(context.down)}
               icon="expand_more"
               label={t("league.nav.tier", { tier: context.down.tier })}
               hint={t("league.nav.down")}
@@ -202,11 +215,13 @@ function PageArrow({
   icon,
   hint,
   ariaLabel,
+  onPrefetch,
 }: {
   href: string | null;
   icon: MaterialIconName;
   hint: string;
   ariaLabel: string;
+  onPrefetch?: () => void;
 }) {
   if (!href) {
     return (
@@ -225,6 +240,8 @@ function PageArrow({
       href={href}
       title={hint}
       aria-label={ariaLabel}
+      onMouseEnter={onPrefetch}
+      onFocus={onPrefetch}
       className={clsx(
         STEP_BASE,
         "w-6 text-on-surface-variant hover:bg-white/10 hover:text-on-surface",
@@ -242,18 +259,22 @@ function TierStep({
   label,
   hint,
   ariaLabel,
+  onPrefetch,
 }: {
   href: string;
   icon: MaterialIconName;
   label: string;
   hint: string;
   ariaLabel: string;
+  onPrefetch?: () => void;
 }) {
   return (
     <Link
       href={href}
       title={hint}
       aria-label={ariaLabel}
+      onMouseEnter={onPrefetch}
+      onFocus={onPrefetch}
       className={clsx(
         STEP_BASE,
         "gap-1 bg-white/[0.04] px-2 text-on-surface-variant",

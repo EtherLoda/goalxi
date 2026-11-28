@@ -6,9 +6,11 @@ import {
   ArchivedSeasonResultEntity,
   LeagueEntity,
   LeagueStandingEntity,
+  MatchStatus,
+  MatchType,
   SeasonResultEntity,
 } from '@goalxi/database';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import assert from 'assert';
 import { plainToInstance } from 'class-transformer';
@@ -18,6 +20,12 @@ import {
   LeagueContextResDto,
   LeagueNeighbourDto,
 } from './dto/league-context.res.dto';
+import {
+  LeagueFixturesResDto,
+  LeagueMatchSummaryDto,
+  LeagueOverviewResDto,
+  LeagueSeasonProgressDto,
+} from './dto/league-overview.res.dto';
 import { LeagueStandingResDto } from './dto/league-standing.res.dto';
 import {
   LeagueAttendanceRecordDto,
@@ -36,6 +44,7 @@ import { LeagueTeamStatusResDto } from './dto/league-team-status.res.dto';
 import { LeagueResDto } from './dto/league.res.dto';
 import { ListLeagueReqDto } from './dto/list-league.req.dto';
 import { UpdateLeagueReqDto } from './dto/update-league.req.dto';
+import { LEAGUE_CACHE_TTL, LeagueCacheService } from './league-cache.service';
 
 /**
  * How many completed matches the FE's recent-form strip shows per team.
@@ -153,6 +162,51 @@ interface RecentFormRow {
   scheduledAtIso: string | null;
 }
 
+/** Cached pyramid row (plain JSON-serialisable snapshot of LeagueEntity). */
+interface PyramidLeagueNode {
+  id: string;
+  name: string;
+  tier: number;
+  tierDivision: number;
+  maxTeams: number;
+  promotionSlots: number;
+  playoffSlots: number;
+  relegationSlots: number;
+  status: string;
+  parentLeagueId: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+/** One aggregated `(week, round)` bucket from `match`. */
+interface MatchdayAggRow {
+  week: number | string;
+  round: number | string;
+  firstKickoff: Date | string;
+  allCompleted: boolean;
+  lastCompletedKickoff: Date | string | null;
+  nextUpcomingKickoff: Date | string | null;
+  hasLive: boolean;
+}
+
+/** Lightweight match row returned by `getOverview` and `getFixtures`. */
+interface LeagueMatchSummaryRow {
+  id: string;
+  leagueId: string;
+  season: number | string;
+  week: number | string;
+  round: number | string | null;
+  status: MatchStatus;
+  type: MatchType;
+  scheduledAt: Date | string;
+  homeScore: number | string | null;
+  awayScore: number | string | null;
+  homeTeamId: string;
+  homeTeamName: string | null;
+  awayTeamId: string;
+  awayTeamName: string | null;
+}
+
 @Injectable()
 export class LeagueService {
   /**
@@ -166,6 +220,7 @@ export class LeagueService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly gameState: GameStateService,
+    @Optional() private readonly leagueCache?: LeagueCacheService,
   ) {}
 
   async findMany(
@@ -187,15 +242,21 @@ export class LeagueService {
   }
 
   async findOne(id: Uuid): Promise<LeagueResDto> {
+    if (this.leagueCache) {
+      const pyramid = await this.loadPyramidLeagues();
+      const league = this.findInPyramid(pyramid, id);
+      if (!league) {
+        throw new NotFoundException(`League with ID or name "${id}" not found`);
+      }
+      return this.mapNodeToResDto(league);
+    }
+
     let league;
     if (this.isUuid(id)) {
       league = await LeagueEntity.findOne({ where: { id } });
     } else {
       // Try to find by slug/name (simple fallback for elite-league)
-      const name = id
-        .split('-')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
+      const name = this.slugToName(id);
       league = await LeagueEntity.findOne({ where: { name } });
     }
 
@@ -217,6 +278,57 @@ export class LeagueService {
    * `division - 1` lookup return nothing and strand the user mid-list.
    */
   async getContext(id: Uuid): Promise<LeagueContextResDto> {
+    if (this.leagueCache) {
+      const pyramid = await this.loadPyramidLeagues();
+      const league = this.findInPyramid(pyramid, id);
+      if (!league) {
+        throw new NotFoundException(`League "${id}" not found`);
+      }
+
+      const siblings = pyramid
+        .filter((row) => row.tier === league.tier)
+        .sort((a, b) => a.tierDivision - b.tierDivision);
+      const maxTier = pyramid.reduce(
+        (max, row) => Math.max(max, row.tier),
+        league.tier,
+      );
+
+      const index = siblings.findIndex((row) => row.id === league.id);
+      const prev = index > 0 ? siblings[index - 1] : null;
+      const next =
+        index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
+
+      const up =
+        league.tier > 1
+          ? (league.parentLeagueId
+              ? pyramid.find((row) => row.id === league.parentLeagueId)
+              : undefined) ??
+            pyramid
+              .filter((row) => row.tier === league.tier - 1)
+              .sort((a, b) => a.tierDivision - b.tierDivision)[0] ??
+            null
+          : null;
+
+      const down =
+        pyramid
+          .filter((row) => row.parentLeagueId === league.id)
+          .sort((a, b) => a.tierDivision - b.tierDivision)[0] ??
+        pyramid
+          .filter((row) => row.tier === league.tier + 1)
+          .sort((a, b) => a.tierDivision - b.tierDivision)[0] ??
+        null;
+
+      return plainToInstance(LeagueContextResDto, {
+        league: this.toNeighbour(league),
+        tierCount: maxTier,
+        divisionsInTier: siblings.length,
+        prev: prev ? this.toNeighbour(prev) : null,
+        next: next ? this.toNeighbour(next) : null,
+        up: up ? this.toNeighbour(up) : null,
+        down: down ? this.toNeighbour(down) : null,
+      });
+    }
+
     // `resolveLeagueId` returns a plain string (it may have come from a
     // slug), but every consumer below keys on a uuid column.
     const leagueId = (await this.resolveLeagueId(id)) as Uuid;
@@ -278,13 +390,84 @@ export class LeagueService {
     });
   }
 
-  private toNeighbour(league: LeagueEntity): LeagueNeighbourDto {
+  private toNeighbour(league: {
+    id: string;
+    name: string;
+    tier: number;
+    tierDivision: number;
+  }): LeagueNeighbourDto {
     return {
       id: league.id,
       name: league.name,
       tier: league.tier,
       tierDivision: league.tierDivision,
     };
+  }
+
+  private async loadPyramidLeagues(): Promise<PyramidLeagueNode[]> {
+    const loader = async (): Promise<PyramidLeagueNode[]> => {
+      const leagues = await LeagueEntity.find({
+        order: { tier: 'ASC', tierDivision: 'ASC' },
+      });
+      return leagues.map((l) => ({
+        id: l.id,
+        name: l.name,
+        tier: l.tier,
+        tierDivision: l.tierDivision,
+        maxTeams: l.maxTeams,
+        promotionSlots: l.promotionSlots,
+        playoffSlots: l.playoffSlots,
+        relegationSlots: l.relegationSlots,
+        status: l.status,
+        parentLeagueId: l.parentLeagueId ?? null,
+        createdAt: l.createdAt,
+        updatedAt: l.updatedAt,
+      }));
+    };
+
+    if (!this.leagueCache) {
+      return loader();
+    }
+
+    return this.leagueCache.getOrSet(
+      this.leagueCache.pyramidKey(),
+      LEAGUE_CACHE_TTL.PYRAMID_MS,
+      loader,
+    );
+  }
+
+  private findInPyramid(
+    pyramid: PyramidLeagueNode[],
+    id: string,
+  ): PyramidLeagueNode | undefined {
+    if (this.isUuid(id)) {
+      return pyramid.find((row) => row.id === id);
+    }
+    const name = this.slugToName(id);
+    return pyramid.find((row) => row.name === name);
+  }
+
+  private slugToName(slug: string): string {
+    return slug
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  }
+
+  private mapNodeToResDto(league: PyramidLeagueNode): LeagueResDto {
+    return plainToInstance(LeagueResDto, {
+      id: league.id,
+      name: league.name,
+      tier: league.tier,
+      tierDivision: league.tierDivision,
+      maxTeams: league.maxTeams,
+      promotionSlots: league.promotionSlots,
+      playoffSlots: league.playoffSlots,
+      relegationSlots: league.relegationSlots,
+      status: league.status,
+      createdAt: league.createdAt,
+      updatedAt: league.updatedAt,
+    });
   }
 
   /**
@@ -308,129 +491,141 @@ export class LeagueService {
     const leagueId = (await this.resolveLeagueId(id)) as Uuid;
     const seasonToUse = season ?? this.currentSeason();
 
-    // Same sort key as `getStandings`, including the tie-breaks, so the two
-    // tables can never disagree about who is above whom.
-    const ranked: { teamId: string; teamName: string }[] =
-      await this.dataSource.query(
-        `
-          SELECT s.team_id AS "teamId", t.name AS "teamName"
-          FROM league_standing s
-          JOIN team t ON t.id = s.team_id
-          WHERE s.league_id = $1 AND s.season = $2
-          ORDER BY s.points DESC,
-                   (s.goals_for - s.goals_against) DESC,
-                   s.goals_for DESC,
-                   s.wins DESC,
-                   s.goals_against ASC,
-                   s.team_id ASC
-        `,
-        [leagueId, seasonToUse],
-      );
+    const loader = async (): Promise<LeagueTeamStatusResDto> => {
+      // Same sort key as `getStandings`, including the tie-breaks, so the two
+      // tables can never disagree about who is above whom.
+      const ranked: { teamId: string; teamName: string }[] =
+        await this.dataSource.query(
+          `
+            SELECT s.team_id AS "teamId", t.name AS "teamName"
+            FROM league_standing s
+            JOIN team t ON t.id = s.team_id
+            WHERE s.league_id = $1 AND s.season = $2
+            ORDER BY s.points DESC,
+                     (s.goals_for - s.goals_against) DESC,
+                     s.goals_for DESC,
+                     s.wins DESC,
+                     s.goals_against ASC,
+                     s.team_id ASC
+          `,
+          [leagueId, seasonToUse],
+        );
 
-    if (ranked.length === 0) {
+      if (ranked.length === 0) {
+        return plainToInstance(
+          LeagueTeamStatusResDto,
+          {
+            items: [],
+            season: seasonToUse,
+            transferWindowDays: TRANSFER_WINDOW_DAYS,
+          },
+          { excludeExtraneousValues: true },
+        );
+      }
+
+      const teamIds = ranked.map((row) => row.teamId);
+
+      const [redCards, injured, listed, transfers] = await Promise.all([
+        this.dataSource.query(
+          `
+            SELECT e.team_id AS "teamId", COUNT(*)::int AS "count"
+            FROM match_event e
+            JOIN match m ON m.id = e.match_id
+            WHERE m.league_id = $1
+              AND m.season = $2
+              AND e.type_name = 'red_card'
+              -- A forced exit ("injured, nobody left to bring on") is
+              -- stored as a red_card so the pitch state is right, but it
+              -- is not a suspension: the player already misses time
+              -- through the injury itself.
+              AND COALESCE(e.data->>'reason', '') <> 'injury_no_sub'
+              AND e.team_id = ANY($3::uuid[])
+            GROUP BY e.team_id
+          `,
+          [leagueId, seasonToUse, teamIds],
+        ) as Promise<CountRow[]>,
+        this.dataSource.query(
+          `
+            SELECT p.team_id AS "teamId", COUNT(*)::int AS "count"
+            FROM player p
+            WHERE p.team_id = ANY($1::uuid[])
+              AND p.injury_state IS NOT NULL
+              AND p.deleted_at IS NULL
+            GROUP BY p.team_id
+          `,
+          [teamIds],
+        ) as Promise<CountRow[]>,
+        this.dataSource.query(
+          `
+            SELECT p.team_id AS "teamId", COUNT(*)::int AS "count"
+            FROM player p
+            WHERE p.team_id = ANY($1::uuid[])
+              AND p.on_transfer = true
+              AND p.deleted_at IS NULL
+            GROUP BY p.team_id
+          `,
+          [teamIds],
+        ) as Promise<CountRow[]>,
+        this.dataSource.query(
+          `
+            SELECT x.team_id AS "teamId",
+                   SUM(x.joined)::int AS "joined",
+                   SUM(x.departed)::int AS "left"
+            FROM (
+              SELECT to_team_id AS team_id, 1 AS joined, 0 AS departed
+              FROM transfer_transaction
+              WHERE status = 'COMPLETED'
+                AND settled_at >= now() - make_interval(days => $2::int)
+                AND to_team_id = ANY($1::uuid[])
+              UNION ALL
+              SELECT from_team_id AS team_id, 0 AS joined, 1 AS departed
+              FROM transfer_transaction
+              WHERE status = 'COMPLETED'
+                AND settled_at >= now() - make_interval(days => $2::int)
+                AND from_team_id = ANY($1::uuid[])
+            ) x
+            GROUP BY x.team_id
+          `,
+          [teamIds, TRANSFER_WINDOW_DAYS],
+        ) as Promise<TransferRow[]>,
+      ]);
+
+      const byTeam = <T extends { teamId: string }>(rows: T[]) =>
+        new Map(rows.map((row) => [row.teamId, row]));
+
+      const redCardMap = byTeam(redCards);
+      const injuredMap = byTeam(injured);
+      const listedMap = byTeam(listed);
+      const transferMap = byTeam(transfers);
+
       return plainToInstance(
         LeagueTeamStatusResDto,
         {
-          items: [],
+          items: ranked.map((row, index) => ({
+            teamId: row.teamId,
+            teamName: row.teamName,
+            position: index + 1,
+            redCards: redCardMap.get(row.teamId)?.count ?? 0,
+            injured: injuredMap.get(row.teamId)?.count ?? 0,
+            listed: listedMap.get(row.teamId)?.count ?? 0,
+            joined: transferMap.get(row.teamId)?.joined ?? 0,
+            left: transferMap.get(row.teamId)?.left ?? 0,
+          })),
           season: seasonToUse,
           transferWindowDays: TRANSFER_WINDOW_DAYS,
         },
         { excludeExtraneousValues: true },
       );
+    };
+
+    if (!this.leagueCache) {
+      return loader();
     }
 
-    const teamIds = ranked.map((row) => row.teamId);
-
-    const [redCards, injured, listed, transfers] = await Promise.all([
-      this.dataSource.query(
-        `
-          SELECT e.team_id AS "teamId", COUNT(*)::int AS "count"
-          FROM match_event e
-          JOIN match m ON m.id = e.match_id
-          WHERE m.league_id = $1
-            AND m.season = $2
-            AND e.type_name = 'red_card'
-            -- A forced exit ("injured, nobody left to bring on") is
-            -- stored as a red_card so the pitch state is right, but it
-            -- is not a suspension: the player already misses time
-            -- through the injury itself.
-            AND COALESCE(e.data->>'reason', '') <> 'injury_no_sub'
-            AND e.team_id = ANY($3::uuid[])
-          GROUP BY e.team_id
-        `,
-        [leagueId, seasonToUse, teamIds],
-      ) as Promise<CountRow[]>,
-      this.dataSource.query(
-        `
-          SELECT p.team_id AS "teamId", COUNT(*)::int AS "count"
-          FROM player p
-          WHERE p.team_id = ANY($1::uuid[])
-            AND p.injury_state IS NOT NULL
-            AND p.deleted_at IS NULL
-          GROUP BY p.team_id
-        `,
-        [teamIds],
-      ) as Promise<CountRow[]>,
-      this.dataSource.query(
-        `
-          SELECT p.team_id AS "teamId", COUNT(*)::int AS "count"
-          FROM player p
-          WHERE p.team_id = ANY($1::uuid[])
-            AND p.on_transfer = true
-            AND p.deleted_at IS NULL
-          GROUP BY p.team_id
-        `,
-        [teamIds],
-      ) as Promise<CountRow[]>,
-      this.dataSource.query(
-        `
-          SELECT x.team_id AS "teamId",
-                 SUM(x.joined)::int AS "joined",
-                 SUM(x.departed)::int AS "left"
-          FROM (
-            SELECT to_team_id AS team_id, 1 AS joined, 0 AS departed
-            FROM transfer_transaction
-            WHERE status = 'COMPLETED'
-              AND settled_at >= now() - make_interval(days => $2::int)
-              AND to_team_id = ANY($1::uuid[])
-            UNION ALL
-            SELECT from_team_id AS team_id, 0 AS joined, 1 AS departed
-            FROM transfer_transaction
-            WHERE status = 'COMPLETED'
-              AND settled_at >= now() - make_interval(days => $2::int)
-              AND from_team_id = ANY($1::uuid[])
-          ) x
-          GROUP BY x.team_id
-        `,
-        [teamIds, TRANSFER_WINDOW_DAYS],
-      ) as Promise<TransferRow[]>,
-    ]);
-
-    const byTeam = <T extends { teamId: string }>(rows: T[]) =>
-      new Map(rows.map((row) => [row.teamId, row]));
-
-    const redCardMap = byTeam(redCards);
-    const injuredMap = byTeam(injured);
-    const listedMap = byTeam(listed);
-    const transferMap = byTeam(transfers);
-
-    return plainToInstance(
-      LeagueTeamStatusResDto,
-      {
-        items: ranked.map((row, index) => ({
-          teamId: row.teamId,
-          teamName: row.teamName,
-          position: index + 1,
-          redCards: redCardMap.get(row.teamId)?.count ?? 0,
-          injured: injuredMap.get(row.teamId)?.count ?? 0,
-          listed: listedMap.get(row.teamId)?.count ?? 0,
-          joined: transferMap.get(row.teamId)?.joined ?? 0,
-          left: transferMap.get(row.teamId)?.left ?? 0,
-        })),
-        season: seasonToUse,
-        transferWindowDays: TRANSFER_WINDOW_DAYS,
-      },
-      { excludeExtraneousValues: true },
+    return this.leagueCache.getOrSet(
+      this.leagueCache.teamStatusKey(leagueId, seasonToUse),
+      LEAGUE_CACHE_TTL.TEAM_STATUS_MS,
+      loader,
     );
   }
 
@@ -449,6 +644,10 @@ export class LeagueService {
    * The one thing the tables are still good for is *which seasons exist to be
    * looked at* — that is `collectStatsSeasons()` below, a different question.
    */
+  isHistoricalSeason(season?: number): boolean {
+    return season !== undefined && season < this.currentSeason();
+  }
+
   private currentSeason(): number {
     return this.gameState.getCurrentSeasonWeek().season;
   }
@@ -473,6 +672,7 @@ export class LeagueService {
     });
 
     await league.save();
+    await this.leagueCache?.invalidatePyramid();
 
     return this.mapToResDto(league);
   }
@@ -496,6 +696,7 @@ export class LeagueService {
       league.parentLeagueId = reqDto.parentLeagueId as Uuid;
 
     await league.save();
+    await this.leagueCache?.invalidatePyramid();
 
     return this.mapToResDto(league);
   }
@@ -504,111 +705,435 @@ export class LeagueService {
     assert(id, 'id is required');
     const league = await LeagueEntity.findOneByOrFail({ id });
     await league.softRemove();
+    await this.leagueCache?.invalidatePyramid();
+  }
+
+  /**
+   * Aggregated overview payload for the main league page: league metadata,
+   * pyramid navigation context, sorted standings with recent form, season
+   * matchday progress, and only the last completed + next scheduled matchdays
+   * (<= 16 lightweight match rows instead of all 500).
+   */
+  async getOverview(
+    id: Uuid,
+    season?: number,
+  ): Promise<LeagueOverviewResDto> {
+    const leagueId = (await this.resolveLeagueId(id)) as Uuid;
+    const seasonToUse = season ?? this.currentSeason();
+
+    const loader = async (): Promise<LeagueOverviewResDto> => {
+      const [league, context, standings, summary] = await Promise.all([
+        this.findOne(leagueId),
+        this.getContext(leagueId),
+        this.getStandings(leagueId, seasonToUse),
+        this.loadMatchdaySummary(leagueId, seasonToUse),
+      ]);
+
+      return plainToInstance(
+        LeagueOverviewResDto,
+        {
+          league,
+          context,
+          standings,
+          progress: summary.progress,
+          lastMatchweek: summary.lastMatchweek,
+          nextMatchweek: summary.nextMatchweek,
+          lastMatchday: summary.lastMatchday,
+          nextMatchday: summary.nextMatchday,
+          hasLiveMatch: summary.hasLiveMatch,
+        },
+        { excludeExtraneousValues: true },
+      );
+    };
+
+    if (!this.leagueCache) {
+      return loader();
+    }
+
+    const current = this.currentSeason();
+    return this.leagueCache.getOrSet(
+      this.leagueCache.overviewKey(leagueId, seasonToUse),
+      (res) =>
+        seasonToUse < current
+          ? LEAGUE_CACHE_TTL.HISTORICAL_MS
+          : res.hasLiveMatch
+            ? LEAGUE_CACHE_TTL.LIVE_MS
+            : LEAGUE_CACHE_TTL.OVERVIEW_MS,
+      loader,
+    );
+  }
+
+  /**
+   * Lightweight season fixture list for `/league/[id]/fixtures`.
+   * Excludes cup matches, stadium/tactics joins, and masks live match scores.
+   */
+  async getFixtures(
+    id: Uuid,
+    season?: number,
+  ): Promise<LeagueFixturesResDto> {
+    const leagueId = (await this.resolveLeagueId(id)) as Uuid;
+    const seasonToUse = season ?? this.currentSeason();
+
+    const loader = async (): Promise<LeagueFixturesResDto> => {
+      const [league, rows] = await Promise.all([
+        this.findOne(leagueId),
+        this.dataSource.query(
+          `
+            SELECT
+              m.id::text AS "id",
+              m.league_id::text AS "leagueId",
+              m.season::int AS "season",
+              m.week::int AS "week",
+              m.round::int AS "round",
+              m.status AS "status",
+              m.type AS "type",
+              m.scheduled_at AS "scheduledAt",
+              CASE WHEN m.status = 'completed' THEN m.home_score::int ELSE NULL END AS "homeScore",
+              CASE WHEN m.status = 'completed' THEN m.away_score::int ELSE NULL END AS "awayScore",
+              m.home_team_id::text AS "homeTeamId",
+              ht.name AS "homeTeamName",
+              m.away_team_id::text AS "awayTeamId",
+              at.name AS "awayTeamName"
+            FROM "match" m
+            JOIN "team" ht ON ht.id = m.home_team_id
+            JOIN "team" at ON at.id = m.away_team_id
+            WHERE m.league_id = $1
+              AND m.season = $2
+              AND m.type = 'league'
+              AND m.is_youth = false
+            ORDER BY m.scheduled_at ASC, m.id ASC
+          `,
+          [leagueId, seasonToUse],
+        ) as Promise<LeagueMatchSummaryRow[]>,
+      ]);
+
+      const matches = rows.map((row) => this.mapMatchSummaryRow(row));
+      const hasLiveMatch = matches.some(
+        (m) => m.status === MatchStatus.IN_PROGRESS,
+      );
+
+      return plainToInstance(
+        LeagueFixturesResDto,
+        {
+          league,
+          season: seasonToUse,
+          hasLiveMatch,
+          matches,
+        },
+        { excludeExtraneousValues: true },
+      );
+    };
+
+    if (!this.leagueCache) {
+      return loader();
+    }
+
+    const current = this.currentSeason();
+    return this.leagueCache.getOrSet(
+      this.leagueCache.fixturesKey(leagueId, seasonToUse),
+      (res) =>
+        seasonToUse < current
+          ? LEAGUE_CACHE_TTL.HISTORICAL_MS
+          : res.hasLiveMatch
+            ? LEAGUE_CACHE_TTL.LIVE_MS
+            : LEAGUE_CACHE_TTL.OVERVIEW_MS,
+      loader,
+    );
+  }
+
+  private async loadMatchdaySummary(
+    leagueId: string,
+    season: number,
+  ): Promise<{
+    progress: LeagueSeasonProgressDto;
+    lastMatchweek: number | null;
+    nextMatchweek: number | null;
+    lastMatchday: LeagueMatchSummaryDto[];
+    nextMatchday: LeagueMatchSummaryDto[];
+    hasLiveMatch: boolean;
+  }> {
+    const aggRows = (await this.dataSource.query(
+      `
+        SELECT
+          m.week::int AS "week",
+          COALESCE(m.round, 1)::int AS "round",
+          MIN(m.scheduled_at) AS "firstKickoff",
+          BOOL_AND(m.status = 'completed') AS "allCompleted",
+          MAX(m.scheduled_at) FILTER (WHERE m.status = 'completed') AS "lastCompletedKickoff",
+          MIN(m.scheduled_at) FILTER (WHERE m.status IN ('scheduled', 'tactics_locked')) AS "nextUpcomingKickoff",
+          BOOL_OR(m.status = 'in_progress') AS "hasLive"
+        FROM "match" m
+        WHERE m.league_id = $1
+          AND m.season = $2
+          AND m.type = 'league'
+          AND m.is_youth = false
+        GROUP BY m.week, COALESCE(m.round, 1)
+        ORDER BY MIN(m.scheduled_at) ASC
+      `,
+      [leagueId, season],
+    )) as MatchdayAggRow[];
+
+    const total = aggRows.length;
+    const completed = aggRows.filter((row) => Boolean(row.allCompleted)).length;
+    const current = total === 0 ? 1 : Math.min(total, completed + 1);
+    const hasLiveMatch = aggRows.some((row) => Boolean(row.hasLive));
+
+    let currentWeek = 1;
+    let lastGroup: { week: number; round: number; ts: number } | null = null;
+    let nextGroup: { week: number; round: number; ts: number } | null = null;
+
+    for (const row of aggRows) {
+      const week = Number(row.week);
+      const round = Number(row.round);
+
+      if (row.lastCompletedKickoff != null) {
+        if (week > currentWeek) currentWeek = week;
+        const ts = new Date(row.lastCompletedKickoff).getTime();
+        if (!lastGroup || ts > lastGroup.ts) {
+          lastGroup = { week, round, ts };
+        }
+      }
+
+      if (row.nextUpcomingKickoff != null) {
+        const ts = new Date(row.nextUpcomingKickoff).getTime();
+        if (!nextGroup || ts < nextGroup.ts) {
+          nextGroup = { week, round, ts };
+        }
+      }
+    }
+
+    const progress: LeagueSeasonProgressDto = {
+      season,
+      week: currentWeek,
+      current,
+      total,
+      completed,
+    };
+
+    if (!lastGroup && !nextGroup) {
+      return {
+        progress,
+        lastMatchweek: null,
+        nextMatchweek: null,
+        lastMatchday: [],
+        nextMatchday: [],
+        hasLiveMatch,
+      };
+    }
+
+    const clauses: string[] = [];
+    const params: unknown[] = [leagueId, season];
+
+    if (lastGroup) {
+      const wIdx = params.push(lastGroup.week);
+      const rIdx = params.push(lastGroup.round);
+      clauses.push(
+        `(m.week = $${wIdx} AND COALESCE(m.round, 1) = $${rIdx} AND m.status = 'completed')`,
+      );
+    }
+    if (nextGroup) {
+      const wIdx = params.push(nextGroup.week);
+      const rIdx = params.push(nextGroup.round);
+      clauses.push(
+        `(m.week = $${wIdx} AND COALESCE(m.round, 1) = $${rIdx} AND m.status IN ('scheduled', 'tactics_locked'))`,
+      );
+    }
+
+    const matchRows = (await this.dataSource.query(
+      `
+        SELECT
+          m.id::text AS "id",
+          m.league_id::text AS "leagueId",
+          m.season::int AS "season",
+          m.week::int AS "week",
+          m.round::int AS "round",
+          m.status AS "status",
+          m.type AS "type",
+          m.scheduled_at AS "scheduledAt",
+          CASE WHEN m.status = 'completed' THEN m.home_score::int ELSE NULL END AS "homeScore",
+          CASE WHEN m.status = 'completed' THEN m.away_score::int ELSE NULL END AS "awayScore",
+          m.home_team_id::text AS "homeTeamId",
+          ht.name AS "homeTeamName",
+          m.away_team_id::text AS "awayTeamId",
+          at.name AS "awayTeamName"
+        FROM "match" m
+        JOIN "team" ht ON ht.id = m.home_team_id
+        JOIN "team" at ON at.id = m.away_team_id
+        WHERE m.league_id = $1
+          AND m.season = $2
+          AND m.type = 'league'
+          AND m.is_youth = false
+          AND (${clauses.join(' OR ')})
+        ORDER BY m.scheduled_at ASC, m.id ASC
+      `,
+      params,
+    )) as LeagueMatchSummaryRow[];
+
+    const lastMatchday: LeagueMatchSummaryDto[] = [];
+    const nextMatchday: LeagueMatchSummaryDto[] = [];
+
+    for (const row of matchRows) {
+      const dto = this.mapMatchSummaryRow(row);
+      const roundVal = dto.round ?? 1;
+      if (
+        lastGroup &&
+        dto.status === MatchStatus.COMPLETED &&
+        dto.week === lastGroup.week &&
+        roundVal === lastGroup.round
+      ) {
+        lastMatchday.push(dto);
+      } else if (
+        nextGroup &&
+        (dto.status === MatchStatus.SCHEDULED ||
+          dto.status === MatchStatus.TACTICS_LOCKED) &&
+        dto.week === nextGroup.week &&
+        roundVal === nextGroup.round
+      ) {
+        nextMatchday.push(dto);
+      }
+    }
+
+    // Reverse completed matchday kickoff order to match `matchdayGroups`
+    // ("most recent completed matchday first") when timestamps differ.
+    lastMatchday.sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+
+    return {
+      progress,
+      lastMatchweek: lastMatchday[0]?.week ?? null,
+      nextMatchweek: nextMatchday[0]?.week ?? null,
+      lastMatchday,
+      nextMatchday,
+      hasLiveMatch,
+    };
+  }
+
+  private mapMatchSummaryRow(row: LeagueMatchSummaryRow): LeagueMatchSummaryDto {
+    const scheduledAt =
+      row.scheduledAt instanceof Date
+        ? row.scheduledAt.toISOString()
+        : new Date(row.scheduledAt).toISOString();
+
+    return {
+      id: row.id,
+      leagueId: row.leagueId,
+      season: Number(row.season),
+      week: Number(row.week),
+      round: row.round !== null && row.round !== undefined ? Number(row.round) : null,
+      status: row.status,
+      type: row.type ?? MatchType.LEAGUE,
+      scheduledAt,
+      homeScore:
+        row.homeScore !== null && row.homeScore !== undefined
+          ? Number(row.homeScore)
+          : null,
+      awayScore:
+        row.awayScore !== null && row.awayScore !== undefined
+          ? Number(row.awayScore)
+          : null,
+      homeTeam: {
+        id: row.homeTeamId,
+        name: row.homeTeamName ?? 'TBD',
+      },
+      awayTeam: {
+        id: row.awayTeamId,
+        name: row.awayTeamName ?? 'TBD',
+      },
+    };
   }
 
   async getStandings(
     id: Uuid,
-    season: number,
+    season?: number,
   ): Promise<LeagueStandingResDto[]> {
     const leagueId = await this.resolveLeagueId(id);
+    const seasonToUse = season ?? this.currentSeason();
 
-    // Sort in the DB so the FE receives rows already in rank order, using
-    // the SAME key as `MatchCompletionService.recalculateLeaguePositions`
-    // and `league-structure.service.ts`. The three implementations used to
-    // drift apart — one sorted by the stored `goal_difference` column, the
-    // other two by the computed expression — and they all stopped at three
-    // keys, so a team tied on (points, GD, GF) got an arbitrary rank from
-    // Postgres heap order. `STANDINGS_SORT_SQL` documents the 4th/5th/6th
-    // tie-breaks.
-    //
-    // `goalDifference` IS maintained now (`updateLeagueStandings` writes
-    // it), but the computed expression stays the canonical key so the
-    // sort can't be wrong even if a row predates that fix.
-    //
-    // TypeORM 0.3's addOrderBy doesn't quote expressions containing
-    // arithmetic, so the generated SQL is the raw `s.goalsFor -
-    // s.goalsAgainst` PG expects.
-    const standings = await LeagueStandingEntity.createQueryBuilder('s')
-      .leftJoinAndSelect('s.team', 'team')
-      .where('s.leagueId = :leagueId', { leagueId })
-      .andWhere('s.season = :season', { season })
-      .orderBy('s.points', 'DESC')
-      .addOrderBy('s.goalsFor - s.goalsAgainst', 'DESC')
-      .addOrderBy('s.goalsFor', 'DESC')
-      .addOrderBy('s.wins', 'DESC')
-      .addOrderBy('s.goalsAgainst', 'ASC')
-      .addOrderBy('s.teamId', 'ASC')
-      .getMany();
+    const loader = async (): Promise<LeagueStandingResDto[]> => {
+      // Sort in the DB so the FE receives rows already in rank order, using
+      // the SAME key as `MatchCompletionService.recalculateLeaguePositions`
+      // and `league-structure.service.ts`.
+      const standings = await LeagueStandingEntity.createQueryBuilder('s')
+        .leftJoinAndSelect('s.team', 'team')
+        .where('s.leagueId = :leagueId', { leagueId })
+        .andWhere('s.season = :season', { season: seasonToUse })
+        .orderBy('s.points', 'DESC')
+        .addOrderBy('s.goalsFor - s.goalsAgainst', 'DESC')
+        .addOrderBy('s.goalsFor', 'DESC')
+        .addOrderBy('s.wins', 'DESC')
+        .addOrderBy('s.goalsAgainst', 'ASC')
+        .addOrderBy('s.teamId', 'ASC')
+        .getMany();
 
-    // Recent form: the last 5 completed matches per team.
-    //
-    // This used to load EVERY completed match in the season with both
-    // team relations joined (240 matches + 480 team rows), then filter
-    // that array in Node once per standing — O(teams x matches), i.e.
-    // 3,840 comparisons per request, on a `@Public()` endpoint. None of
-    // the `match` indexes covered the predicate, so it was also a seq
-    // scan plus a sort on every page view.
-    //
-    // One window-function query instead: expand each match into a row per
-    // participant, rank each team's rows by `completed_at DESC`, keep the
-    // top 5. At most 5 x 16 = 80 rows come back regardless of season
-    // length, and the new `(league_id, season, status, completed_at)`
-    // index (migration 1788000000020) serves it.
-    const recentMatchesByTeam = await this.loadRecentForm(leagueId, season);
+      const recentMatchesByTeam = await this.loadRecentForm(
+        leagueId,
+        seasonToUse,
+      );
 
-    // Build recentMatches with details for each team
-    const teamRecentMatches: Record<string, any[]> = {};
-    for (const standing of standings) {
-      const teamMatches = recentMatchesByTeam.get(standing.teamId) ?? [];
+      // Build recentMatches with details for each team
+      const teamRecentMatches: Record<string, any[]> = {};
+      for (const standing of standings) {
+        const teamMatches = recentMatchesByTeam.get(standing.teamId) ?? [];
 
-      const matches = [];
-      for (const m of teamMatches) {
-        const isHome = m.homeTeamId === standing.teamId;
-        const myScore = isHome ? m.homeScore : m.awayScore;
-        const oppScore = isHome ? m.awayScore : m.homeScore;
-        const opponentName = isHome
-          ? (m.awayTeamName ?? 'Unknown')
-          : (m.homeTeamName ?? 'Unknown');
+        const matches = [];
+        for (const m of teamMatches) {
+          const isHome = m.homeTeamId === standing.teamId;
+          const myScore = isHome ? m.homeScore : m.awayScore;
+          const oppScore = isHome ? m.awayScore : m.homeScore;
+          const opponentName = isHome
+            ? (m.awayTeamName ?? 'Unknown')
+            : (m.homeTeamName ?? 'Unknown');
 
-        let result: 'W' | 'D' | 'L';
-        if (myScore > oppScore) result = 'W';
-        else if (myScore < oppScore) result = 'L';
-        else result = 'D';
+          let result: 'W' | 'D' | 'L';
+          if (myScore > oppScore) result = 'W';
+          else if (myScore < oppScore) result = 'L';
+          else result = 'D';
 
-        matches.push({
-          matchId: m.matchId,
-          result,
-          homeScore: m.homeScore,
-          awayScore: m.awayScore,
-          opponentName,
-          isHome,
-          scheduledAt: m.completedAtIso || m.scheduledAtIso || '',
-        });
+          matches.push({
+            matchId: m.matchId,
+            result,
+            homeScore: m.homeScore,
+            awayScore: m.awayScore,
+            opponentName,
+            isHome,
+            scheduledAt: m.completedAtIso || m.scheduledAtIso || '',
+          });
+        }
+        teamRecentMatches[standing.teamId] = matches;
       }
-      teamRecentMatches[standing.teamId] = matches;
+
+      const result = standings.map((s) => {
+        const recentMatches = teamRecentMatches[s.teamId] || [];
+        return {
+          ...s,
+          goalDifference: s.goalsFor - s.goalsAgainst,
+          teamName: s.team?.name || 'Unknown',
+          recentMatches,
+        };
+      });
+
+      result.forEach((item, index) => {
+        item.position = index + 1;
+      });
+
+      return plainToInstance(LeagueStandingResDto, result, {
+        excludeExtraneousValues: true,
+      });
+    };
+
+    if (!this.leagueCache) {
+      return loader();
     }
 
-    // The SQL already returns standings in rank order, so the only
-    // work left is to compute GD for the DTO and renumber positions 1..N
-    // from the result index. No in-memory sort needed — the DB did it.
-    const result = standings.map((s) => {
-      const recentMatches = teamRecentMatches[s.teamId] || [];
-      return {
-        ...s,
-        goalDifference: s.goalsFor - s.goalsAgainst,
-        teamName: s.team?.name || 'Unknown',
-        recentMatches,
-      };
-    });
+    const ttl =
+      seasonToUse < this.currentSeason()
+        ? LEAGUE_CACHE_TTL.HISTORICAL_MS
+        : LEAGUE_CACHE_TTL.STANDINGS_MS;
 
-    // Re-number positions to match the (now DB-sorted) rank order.
-    result.forEach((item, index) => {
-      item.position = index + 1;
-    });
-
-    return plainToInstance(LeagueStandingResDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return this.leagueCache.getOrSet(
+      this.leagueCache.standingsKey(leagueId, seasonToUse),
+      ttl,
+      loader,
+    );
   }
 
   /**
@@ -776,44 +1301,61 @@ export class LeagueService {
     const leagueId = (await this.resolveLeagueId(id)) as Uuid;
     const seasonToUse = season ?? this.currentSeason();
 
-    const [
-      playedSeasons,
-      goals,
-      assists,
-      saves,
-      tackles,
-      teams,
-      records,
-      discipline,
-    ] = await Promise.all([
-      this.collectStatsSeasons(leagueId),
-      this.loadBoard(leagueId, seasonToUse, 'goals'),
-      this.loadBoard(leagueId, seasonToUse, 'assists'),
-      this.loadBoard(leagueId, seasonToUse, 'saves'),
-      this.loadBoard(leagueId, seasonToUse, 'tackles'),
-      this.loadTeamRows(leagueId, seasonToUse),
-      this.loadRecords(leagueId, seasonToUse),
-      this.loadDiscipline(leagueId, seasonToUse),
-    ]);
-
-    // The clock's season is always offered, even in pre-season when it has
-    // no matches yet: a selector that omitted the live season would leave the
-    // page parked on last year while the header reads the new one.
-    const seasons = playedSeasons.includes(seasonToUse)
-      ? playedSeasons
-      : [...playedSeasons, seasonToUse].sort((a, b) => b - a);
-
-    return plainToInstance(
-      LeagueStatsResDto,
-      {
-        season: seasonToUse,
-        seasons,
-        leaderboards: { goals, assists, saves, tackles },
+    const loader = async (): Promise<LeagueStatsResDto> => {
+      const [
+        playedSeasons,
+        goals,
+        assists,
+        saves,
+        tackles,
         teams,
         records,
         discipline,
-      },
-      { excludeExtraneousValues: true },
+      ] = await Promise.all([
+        this.collectStatsSeasons(leagueId),
+        this.loadBoard(leagueId, seasonToUse, 'goals'),
+        this.loadBoard(leagueId, seasonToUse, 'assists'),
+        this.loadBoard(leagueId, seasonToUse, 'saves'),
+        this.loadBoard(leagueId, seasonToUse, 'tackles'),
+        this.loadTeamRows(leagueId, seasonToUse),
+        this.loadRecords(leagueId, seasonToUse),
+        this.loadDiscipline(leagueId, seasonToUse),
+      ]);
+
+      // The clock's season is always offered, even in pre-season when it has
+      // no matches yet: a selector that omitted the live season would leave the
+      // page parked on last year while the header reads the new one.
+      const seasons = playedSeasons.includes(seasonToUse)
+        ? playedSeasons
+        : [...playedSeasons, seasonToUse].sort((a, b) => b - a);
+
+      return plainToInstance(
+        LeagueStatsResDto,
+        {
+          season: seasonToUse,
+          seasons,
+          leaderboards: { goals, assists, saves, tackles },
+          teams,
+          records,
+          discipline,
+        },
+        { excludeExtraneousValues: true },
+      );
+    };
+
+    if (!this.leagueCache) {
+      return loader();
+    }
+
+    const ttl =
+      seasonToUse < this.currentSeason()
+        ? LEAGUE_CACHE_TTL.HISTORICAL_MS
+        : LEAGUE_CACHE_TTL.STATS_MS;
+
+    return this.leagueCache.getOrSet(
+      this.leagueCache.statsKey(leagueId, seasonToUse),
+      ttl,
+      loader,
     );
   }
 
@@ -838,37 +1380,54 @@ export class LeagueService {
     const seasonToUse = season ?? this.currentSeason();
     const take = Math.min(Math.max(limit, 1), MAX_BOARD_SIZE);
 
-    const [playedSeasons, entries, cardEntries, totals] = await Promise.all([
-      this.collectStatsSeasons(leagueId),
-      metric === 'cards'
-        ? Promise.resolve([] as LeagueBoardEntryDto[])
-        : this.loadBoard(
-            leagueId,
-            seasonToUse,
-            metric as BoardStatMetric,
-            take,
-          ),
-      metric === 'cards'
-        ? this.loadCardBoard(leagueId, seasonToUse, take)
-        : Promise.resolve([] as LeagueCardEntryDto[]),
-      this.countBoardRows(leagueId, seasonToUse, metric),
-    ]);
+    const loader = async (): Promise<LeagueBoardResDto> => {
+      const [playedSeasons, entries, cardEntries, totals] = await Promise.all([
+        this.collectStatsSeasons(leagueId),
+        metric === 'cards'
+          ? Promise.resolve([] as LeagueBoardEntryDto[])
+          : this.loadBoard(
+              leagueId,
+              seasonToUse,
+              metric as BoardStatMetric,
+              take,
+            ),
+        metric === 'cards'
+          ? this.loadCardBoard(leagueId, seasonToUse, take)
+          : Promise.resolve([] as LeagueCardEntryDto[]),
+        this.countBoardRows(leagueId, seasonToUse, metric),
+      ]);
 
-    const seasons = playedSeasons.includes(seasonToUse)
-      ? playedSeasons
-      : [...playedSeasons, seasonToUse].sort((a, b) => b - a);
+      const seasons = playedSeasons.includes(seasonToUse)
+        ? playedSeasons
+        : [...playedSeasons, seasonToUse].sort((a, b) => b - a);
 
-    return plainToInstance(
-      LeagueBoardResDto,
-      {
-        season: seasonToUse,
-        seasons,
-        metric,
-        entries,
-        cardEntries,
-        total: totals,
-      },
-      { excludeExtraneousValues: true },
+      return plainToInstance(
+        LeagueBoardResDto,
+        {
+          season: seasonToUse,
+          seasons,
+          metric,
+          entries,
+          cardEntries,
+          total: totals,
+        },
+        { excludeExtraneousValues: true },
+      );
+    };
+
+    if (!this.leagueCache) {
+      return loader();
+    }
+
+    const ttl =
+      seasonToUse < this.currentSeason()
+        ? LEAGUE_CACHE_TTL.HISTORICAL_MS
+        : LEAGUE_CACHE_TTL.STATS_MS;
+
+    return this.leagueCache.getOrSet(
+      this.leagueCache.boardKey(leagueId, metric, seasonToUse, take),
+      ttl,
+      loader,
     );
   }
 
@@ -1267,24 +1826,36 @@ export class LeagueService {
   async getPastSeasons(id: Uuid): Promise<{ season: number }[]> {
     const leagueId = await this.resolveLeagueId(id);
 
-    const [current, archived] = await Promise.all([
-      SeasonResultEntity.find({
-        where: { leagueId },
-        select: ['season'],
-      }),
-      ArchivedSeasonResultEntity.find({
-        where: { leagueId },
-        select: ['season'],
-      }),
-    ]);
+    const loader = async (): Promise<{ season: number }[]> => {
+      const [current, archived] = await Promise.all([
+        SeasonResultEntity.find({
+          where: { leagueId },
+          select: ['season'],
+        }),
+        ArchivedSeasonResultEntity.find({
+          where: { leagueId },
+          select: ['season'],
+        }),
+      ]);
 
-    const set = new Set<number>();
-    for (const row of [...current, ...archived]) {
-      set.add(row.season);
+      const set = new Set<number>();
+      for (const row of [...current, ...archived]) {
+        set.add(row.season);
+      }
+      return Array.from(set)
+        .sort((a, b) => b - a)
+        .map((season) => ({ season }));
+    };
+
+    if (!this.leagueCache) {
+      return loader();
     }
-    return Array.from(set)
-      .sort((a, b) => b - a)
-      .map((season) => ({ season }));
+
+    return this.leagueCache.getOrSet(
+      this.leagueCache.pastSeasonsKey(leagueId),
+      LEAGUE_CACHE_TTL.PAST_SEASONS_MS,
+      loader,
+    );
   }
 
   /**
@@ -1296,10 +1867,15 @@ export class LeagueService {
     if (this.isUuid(id)) {
       return id;
     }
-    const name = id
-      .split('-')
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
+    if (this.leagueCache) {
+      const pyramid = await this.loadPyramidLeagues();
+      const found = this.findInPyramid(pyramid, id);
+      if (!found) {
+        throw new NotFoundException(`League "${id}" not found`);
+      }
+      return found.id;
+    }
+    const name = this.slugToName(id);
     const league = await LeagueEntity.findOne({ where: { name } });
     if (!league) {
       throw new NotFoundException(`League "${id}" not found`);

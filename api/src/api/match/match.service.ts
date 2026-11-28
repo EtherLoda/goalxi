@@ -227,13 +227,12 @@ export class MatchService {
         });
       }
 
+      const tacticsSet = new Set(
+        tactics.map((t) => `${t.matchId}:${t.teamId}`),
+      );
       dtos.forEach((dto) => {
-        dto.homeTacticsSet = tactics.some(
-          (t) => t.matchId === dto.id && t.teamId === dto.homeTeamId,
-        );
-        dto.awayTacticsSet = tactics.some(
-          (t) => t.matchId === dto.id && t.teamId === dto.awayTeamId,
-        );
+        dto.homeTacticsSet = tacticsSet.has(`${dto.id}:${dto.homeTeamId}`);
+        dto.awayTacticsSet = tacticsSet.has(`${dto.id}:${dto.awayTeamId}`);
       });
     }
 
