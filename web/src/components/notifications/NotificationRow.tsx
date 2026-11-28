@@ -147,6 +147,30 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-primary/20",
     text: "text-primary",
   },
+  STAFF_HIRED: {
+    icon: "person_add",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
+  STAFF_RENEWED: {
+    icon: "renewal",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
+  STAFF_FIRED: {
+    icon: "person_remove",
+    bg: "bg-white/10",
+    border: "border-white/20",
+    text: "text-on-surface-variant",
+  },
+  STAFF_CONTRACT_EXPIRED: {
+    icon: "person_remove",
+    bg: "bg-tertiary/10",
+    border: "border-tertiary/20",
+    text: "text-tertiary",
+  },
 };
 
 const FALLBACK_ICON: IconStyle = {
@@ -172,6 +196,10 @@ const TYPE_TO_KEY: Record<string, string> = {
   STADIUM_CONSTRUCTION_COMPLETED: "stadiumConstructionCompleted",
   YOUTH_RETIRED: "youthRetired",
   YOUTH_PROMOTED: "youthPromoted",
+  STAFF_HIRED: "staffHired",
+  STAFF_FIRED: "staffFiredNoFee",
+  STAFF_RENEWED: "staffRenewed",
+  STAFF_CONTRACT_EXPIRED: "staffContractExpired",
 };
 
 function formatAmount(amount: number): string {
@@ -190,6 +218,7 @@ export function NotificationRow({
 }) {
   const tn = useTranslations("notification");
   const tc = useTranslations("club.stadiumPage.recentMatches");
+  const tsr = useTranslations("staff.roles");
   const locale = useLocale();
 
   // Optimistic: the row dims as soon as the manager clicks through, and rolls
@@ -274,6 +303,16 @@ export function NotificationRow({
     : null;
 
   const legacyKey = isMatch ? (TYPE_TO_KEY[type] ?? null) : key;
+  const staffRoleLabel =
+    data.staffRole && tsr.has(data.staffRole)
+      ? tsr(data.staffRole)
+      : (data.staffRole ?? "");
+  const staffFee =
+    data.signingFee != null
+      ? `$${Number(data.signingFee).toLocaleString()}`
+      : data.terminationFee != null
+        ? `$${Number(data.terminationFee).toLocaleString()}`
+        : "";
   const translated =
     legacyKey && tn.has(legacyKey)
       ? tn(legacyKey, {
@@ -283,6 +322,9 @@ export function NotificationRow({
           awayScore: data.awayScore ?? 0,
           player: data.playerName ?? "",
           skill: data.skillType ?? "",
+          staff: data.staffName ?? "",
+          role: staffRoleLabel,
+          fee: staffFee,
           amount: data.amount != null ? formatAmount(data.amount) : "",
           newCapacity:
             data.newCapacity != null
@@ -331,27 +373,35 @@ export function NotificationRow({
           text: "text-error",
         }
       : (ICON_BY_TYPE[type] ?? FALLBACK_ICON);
-  const href = isMatch && data.matchId
-    ? `/${locale}/matches/${data.matchId}`
-    : data.playerId
-      ? `/${locale}/players/${data.playerId}`
-      : data.stadiumId
-        ? `/${locale}/stadium/${data.stadiumId}`
-        : // Rows written before the payload carried `stadiumId` still know
-          // their team, and the entry page resolves it to the ground.
-          data.teamId
-          ? `/${locale}/club/stadium?team=${data.teamId}`
-          : null;
+  const isStaff = type.startsWith("STAFF_");
+  const isAcademyStaff =
+    Boolean(data.isAcademy) ||
+    data.staffRole === "youth_coach" ||
+    data.staffRole === "youth_scout" ||
+    data.staffRole === "youth_analyst";
+  const href = isStaff
+    ? `/${locale}/${isAcademyStaff ? "academy/staff" : "staff"}`
+    : isMatch && data.matchId
+      ? `/${locale}/matches/${data.matchId}`
+      : data.playerId
+        ? `/${locale}/players/${data.playerId}`
+        : data.stadiumId
+          ? `/${locale}/stadium/${data.stadiumId}`
+          : // Rows written before the payload carried `stadiumId` still know
+            // their team, and the entry page resolves it to the ground.
+            data.teamId
+            ? `/${locale}/club/stadium?team=${data.teamId}`
+            : null;
 
   const content = (
     <div
       className={`p-4 flex items-start gap-3 transition-colors cursor-pointer group ${
-        read ? "hover:bg-white/[0.03]" : "bg-primary/[0.03] hover:bg-primary/[0.07]"
+        read ? "hover:bg-white/[0.04]" : "bg-primary/[0.04] hover:bg-primary/[0.08]"
       }`}
     >
       <div
         className={`w-9 h-9 rounded-lg ${iconStyle.bg} border ${iconStyle.border} flex items-center justify-center ${iconStyle.text} shrink-0 ${
-          read ? "opacity-60" : ""
+          read ? "opacity-85" : ""
         }`}
       >
         <AppIcon name={iconStyle.icon} className="text-sm" />
@@ -362,23 +412,23 @@ export function NotificationRow({
             <span className="mt-[7px] h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
           )}
           <h4
-            className={`text-xs font-normal leading-relaxed line-clamp-2 transition-colors ${
+            className={`text-xs leading-relaxed line-clamp-2 transition-colors ${
               read
-                ? "text-on-surface/55 group-hover:text-on-surface/80"
-                : "text-on-surface group-hover:text-primary"
+                ? "font-normal text-on-surface/85 group-hover:text-on-surface"
+                : "font-medium text-on-surface group-hover:text-primary"
             }`}
           >
             {title}
           </h4>
         </div>
         {meta.length > 0 && (
-          <p className="mt-1 font-label text-[11px] text-on-surface-variant/75 tracking-wide truncate">
+          <p className="mt-1 font-label text-[11px] text-on-surface-variant/85 tracking-wide truncate">
             {meta.join(" · ")}
           </p>
         )}
       </div>
       <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5">
-        <span className="text-[10px] text-on-surface-variant/60 whitespace-nowrap">
+        <span className="text-[10px] text-on-surface-variant/75 whitespace-nowrap">
           {relativeTime(notification.createdAt, tn)}
         </span>
         {href && (

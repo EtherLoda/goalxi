@@ -16,6 +16,9 @@ import {
   UpsertAnnouncementReqDto,
 } from './dto/announcement.dto';
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface AnnouncementView {
   id: string;
   slug: string | null;
@@ -106,9 +109,19 @@ export class AnnouncementService {
     userId: string | null,
     locale: AnnouncementLocale = 'zh',
   ): Promise<AnnouncementView> {
-    const row = await this.visibleQuery()
-      .andWhere('a.slug = :slug', { slug })
-      .getOne();
+    const qb = this.visibleQuery();
+    if (UUID_RE.test(slug)) {
+      qb.andWhere(
+        new Brackets((inner) => {
+          inner
+            .where('a.slug = :slug', { slug })
+            .orWhere('a.id = :id', { id: slug });
+        }),
+      );
+    } else {
+      qb.andWhere('a.slug = :slug', { slug });
+    }
+    const row = await qb.getOne();
 
     if (!row) {
       throw new NotFoundException('Announcement not found');

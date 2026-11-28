@@ -32,6 +32,12 @@ export enum NotificationType {
 
   // Fans: weekly supporter count update (orchestrator fan-settlement).
   FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',
+
+  // Staff: hire/fire (api) and contract renewal/expiry (orchestrator).
+  STAFF_HIRED = 'STAFF_HIRED',
+  STAFF_FIRED = 'STAFF_FIRED',
+  STAFF_RENEWED = 'STAFF_RENEWED',
+  STAFF_CONTRACT_EXPIRED = 'STAFF_CONTRACT_EXPIRED',
 }
 
 export interface NotificationData {

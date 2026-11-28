@@ -53,6 +53,11 @@ export type NotificationMessageKey =
   | 'notification.youthPromoted'
   | 'notification.fanCountIncreased'
   | 'notification.fanCountDecreased'
+  | 'notification.staffHired'
+  | 'notification.staffFired'
+  | 'notification.staffFiredNoFee'
+  | 'notification.staffRenewed'
+  | 'notification.staffContractExpired'
 
   // System / global — broad catch-all so the admin broadcast endpoint
   // can still accept custom keys without TS fighting the operator.
@@ -85,4 +90,9 @@ export const KNOWN_NOTIFICATION_MESSAGE_KEYS: readonly NotificationMessageKey[] 
     'notification.youthPromoted',
     'notification.fanCountIncreased',
     'notification.fanCountDecreased',
+    'notification.staffHired',
+    'notification.staffFired',
+    'notification.staffFiredNoFee',
+    'notification.staffRenewed',
+    'notification.staffContractExpired',
   ] as const;

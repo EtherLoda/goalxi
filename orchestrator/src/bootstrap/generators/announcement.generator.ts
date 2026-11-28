@@ -53,6 +53,7 @@ import {
 @Injectable()
 export class AnnouncementGenerator {
   private static readonly TITLE = 'GoalXI 赛季 1 正式开幕';
+  private static readonly SLUG = 'season-1-kickoff';
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -110,6 +111,9 @@ export class AnnouncementGenerator {
     });
     if (existing) {
       existing.content = nextContent;
+      if (!existing.slug) {
+        existing.slug = AnnouncementGenerator.SLUG;
+      }
       // `isActive` is left as-is — if someone
       // explicitly archived the current banner
       // (e.g. off-season), re-running init
@@ -123,6 +127,7 @@ export class AnnouncementGenerator {
     }
 
     const row = this.announcementRepo.create({
+      slug: AnnouncementGenerator.SLUG,
       title: AnnouncementGenerator.TITLE,
       content: nextContent,
       type: AnnouncementType.FEATURE,

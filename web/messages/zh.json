@@ -1835,7 +1835,10 @@
       "team_doctor": "队医",
       "tactical_assistant": "战术助理",
       "finance_director": "财务总监",
-      "psychology_expert": "心理专家"
+      "psychology_expert": "心理专家",
+      "youth_coach": "青训教练",
+      "youth_scout": "青训球探",
+      "youth_analyst": "青训分析师"
     },
     "roleEffects": {
       "fitness_coach": "提升全队体能恢复。",
@@ -1889,7 +1892,12 @@
     "youthRetired": "{academy}的 {player} 年满 19 岁仍未获得一线队合同，已离开青训，结束了自己的足球生涯。",
     "youthPromoted": "{academy}的 {player} 获得提拔，正式加入一线队。",
     "fanCountIncreased": "本周新增 {delta} 名球迷，目前共有 {totalFans} 名球迷。",
-    "fanCountDecreased": "本周流失 {delta} 名球迷，目前共有 {totalFans} 名球迷。"
+    "fanCountDecreased": "本周流失 {delta} 名球迷，目前共有 {totalFans} 名球迷。",
+    "staffHired": "已聘用 {role} {staff}（Lv.{level}），签约费 {fee}。",
+    "staffFired": "已解雇 {role} {staff}（Lv.{level}），支付违约金 {fee}。",
+    "staffFiredNoFee": "已解雇 {role} {staff}（Lv.{level}）。",
+    "staffRenewed": "{role} {staff}（Lv.{level}）的合同已自动续约一个赛季。",
+    "staffContractExpired": "{role} {staff}（Lv.{level}）合同到期未续约，已离开球队。"
   },
   "commentary": {
     "goal": {

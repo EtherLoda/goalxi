@@ -108,11 +108,31 @@ describe('AnnouncementGenerator — season-1 banner', () => {
 
     expect(announcementRepo.__rows).toHaveLength(1);
     const row = announcementRepo.__rows[0];
+    expect(row.slug).toBe('season-1-kickoff');
     expect(row.title).toBe(CURRENT_TITLE);
     expect(row.type).toBe(AnnouncementType.FEATURE);
     expect(row.isActive).toBe(true);
     expect(row.priority).toBe(100);
     expect(row.content).toContain('欢迎来到 GoalXI');
+  });
+
+  it('re-run with the same TITLE: backfills missing slug without overwriting a custom slug', async () => {
+    const { gen, announcementRepo } = build();
+    announcementRepo.__rows.push({
+      id: 'existing-null-slug',
+      slug: null,
+      title: CURRENT_TITLE,
+      content: 'OLD',
+      type: AnnouncementType.FEATURE,
+      isActive: true,
+      priority: 100,
+    });
+    await gen.generate(INIT_DATE);
+    expect(announcementRepo.__rows[0].slug).toBe('season-1-kickoff');
+
+    announcementRepo.__rows[0].slug = 'custom-slug';
+    await gen.generate(INIT_DATE);
+    expect(announcementRepo.__rows[0].slug).toBe('custom-slug');
   });
 
   it('re-run with the same TITLE: refreshes content in place (no duplicate row)', async () => {

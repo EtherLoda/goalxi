@@ -46,8 +46,9 @@ export function AnnouncementCard({
 }) {
   const t = useTranslations("announcements");
   const tone = TONE_STYLES[announcement.tone] ?? TONE_STYLES.primary;
-  const href = announcement.slug
-    ? `/${locale}/announcements/${announcement.slug}`
+  const detailKey = announcement.slug || announcement.id;
+  const href = detailKey
+    ? `/${locale}/announcements/${encodeURIComponent(detailKey)}`
     : null;
 
   const body = (

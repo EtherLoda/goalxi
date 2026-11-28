@@ -25,6 +25,11 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { FinanceService } from '../finance/finance.service';
+import { NotificationMessageKey } from '../notification/notification-message-key';
+import {
+  NotificationRedisService,
+  NotificationType,
+} from '../notification/notification-redis.service';
 import { generateStaffName } from './staff-name-pools';
 import { pickStaffPortrait } from './staff-portrait-catalog';
 
@@ -120,6 +125,7 @@ export class StaffsService implements OnModuleInit {
     private playerRepo: Repository<PlayerEntity>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly financeService: FinanceService,
+    private readonly notificationService: NotificationRedisService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -315,6 +321,21 @@ export class StaffsService implements OnModuleInit {
       throw error;
     }
 
+    await this.notifyStaffEvent(
+      userId || team.userId,
+      NotificationType.STAFF_HIRED,
+      'notification.staffHired',
+      {
+        staffId: staff.id,
+        staffName: staff.name,
+        staffRole: staff.role,
+        level: staff.level,
+        signingFee,
+        salary: staff.salary,
+        isAcademy: isAcademyRole(staff.role),
+      },
+    );
+
     return staff;
   }
 
@@ -345,6 +366,19 @@ export class StaffsService implements OnModuleInit {
       // Contract expired, no fee needed
       staff.isActive = false;
       await this.staffRepo.save(staff);
+      await this.notifyStaffEvent(
+        userId,
+        NotificationType.STAFF_FIRED,
+        'notification.staffFiredNoFee',
+        {
+          staffId: staff.id,
+          staffName: staff.name,
+          staffRole: staff.role,
+          level: staff.level,
+          terminationFee: 0,
+          isAcademy: isAcademyRole(staff.role),
+        },
+      );
       return;
     }
 
@@ -374,6 +408,20 @@ export class StaffsService implements OnModuleInit {
       this.logger.error('Failed to record termination fee transaction', error);
       // Don't throw - staff was already deactivated
     }
+
+    await this.notifyStaffEvent(
+      userId,
+      NotificationType.STAFF_FIRED,
+      'notification.staffFired',
+      {
+        staffId: staff.id,
+        staffName: staff.name,
+        staffRole: staff.role,
+        level: staff.level,
+        terminationFee,
+        isAcademy: isAcademyRole(staff.role),
+      },
+    );
   }
 
   /** Toggle auto-renewal */
@@ -539,6 +587,27 @@ export class StaffsService implements OnModuleInit {
   /** Get assignment count for a coach */
   async getAssignmentCount(coachId: string): Promise<number> {
     return this.assignmentRepo.count({ where: { coachId } });
+  }
+
+  private async notifyStaffEvent(
+    userId: string | null | undefined,
+    type: NotificationType,
+    messageKey: NotificationMessageKey,
+    data: Record<string, unknown>,
+  ): Promise<void> {
+    if (!userId) return;
+    try {
+      await this.notificationService.create({
+        userId,
+        type,
+        messageKey,
+        data,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to emit staff notification (${type}): ${(error as Error).message}`,
+      );
+    }
   }
 
   // Single source of truth for season/week. Delegates to the

@@ -1,29 +1,35 @@
 import { StaffEntity, StaffLevel, StaffRole } from '@goalxi/database';
+import { NotificationType } from '../notification/notification-redis.service';
 import { calculateTerminationFee, StaffsService } from './staffs.service';
 
 describe('StaffsService hiring limits', () => {
   const staffRepo = {
     find: jest.fn(),
     findOne: jest.fn(),
-    create: jest.fn((value: Partial<StaffEntity>) => value),
+    create: jest.fn((value: Partial<StaffEntity>) => ({ id: 'staff-1', ...value })),
     save: jest.fn(async (value: Partial<StaffEntity>) => value),
   };
   const teamRepo = { findOne: jest.fn() };
   const financeRepo = { findOne: jest.fn() };
+  const assignmentRepo = { find: jest.fn(), remove: jest.fn() };
   const financeService = { processTransaction: jest.fn() };
+  const notificationService = { create: jest.fn() };
 
   let service: StaffsService;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    assignmentRepo.find.mockResolvedValue([]);
+    notificationService.create.mockResolvedValue(undefined);
     service = new StaffsService(
       staffRepo as never,
       teamRepo as never,
       financeRepo as never,
-      {} as never,
+      assignmentRepo as never,
       {} as never,
       { manager: {} } as never,
       financeService as never,
+      notificationService as never,
     );
     (service as unknown as { gameStart: Date }).gameStart = new Date(
       '2026-01-05T00:00:00Z',
@@ -74,6 +80,107 @@ describe('StaffsService hiring limits', () => {
     });
     expect(staffRepo.save).toHaveBeenCalledTimes(1);
     expect(financeService.processTransaction).toHaveBeenCalledTimes(1);
+    expect(notificationService.create).toHaveBeenCalledWith({
+      userId: 'user-1',
+      type: NotificationType.STAFF_HIRED,
+      messageKey: 'notification.staffHired',
+      data: expect.objectContaining({
+        staffId: 'staff-1',
+        staffName: staff.name,
+        staffRole: StaffRole.FINANCE_DIRECTOR,
+        level: StaffLevel.LEVEL_2,
+        signingFee: 22_000,
+        isAcademy: false,
+      }),
+    });
+  });
+
+  it('emits STAFF_FIRED with fee when dismissing a senior staff member early', async () => {
+    const futureExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    staffRepo.findOne.mockResolvedValue({
+      id: 'staff-2',
+      teamId: 'team-1',
+      name: 'Coach Lee',
+      role: StaffRole.FITNESS_COACH,
+      level: StaffLevel.LEVEL_1,
+      salary: 500,
+      contractExpiry: futureExpiry,
+      isActive: true,
+    });
+    financeRepo.findOne.mockResolvedValue({ balance: 100_000 });
+
+    await service.fire('staff-2', 'user-1');
+
+    expect(notificationService.create).toHaveBeenCalledWith({
+      userId: 'user-1',
+      type: NotificationType.STAFF_FIRED,
+      messageKey: 'notification.staffFired',
+      data: expect.objectContaining({
+        staffId: 'staff-2',
+        staffName: 'Coach Lee',
+        staffRole: StaffRole.FITNESS_COACH,
+        level: StaffLevel.LEVEL_1,
+        terminationFee: 1000,
+        isAcademy: false,
+      }),
+    });
+  });
+
+  it('emits STAFF_FIRED without fee for academy staff dismissal', async () => {
+    staffRepo.findOne.mockResolvedValue({
+      id: 'staff-3',
+      teamId: 'team-1',
+      name: 'Scout Lin',
+      role: StaffRole.YOUTH_SCOUT,
+      level: StaffLevel.LEVEL_2,
+      salary: 2000,
+      contractExpiry: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      isActive: true,
+    });
+
+    await service.fire('staff-3', 'user-1');
+
+    expect(notificationService.create).toHaveBeenCalledWith({
+      userId: 'user-1',
+      type: NotificationType.STAFF_FIRED,
+      messageKey: 'notification.staffFiredNoFee',
+      data: expect.objectContaining({
+        staffId: 'staff-3',
+        staffName: 'Scout Lin',
+        staffRole: StaffRole.YOUTH_SCOUT,
+        level: StaffLevel.LEVEL_2,
+        terminationFee: 0,
+        isAcademy: true,
+      }),
+    });
+  });
+
+  it('does not fail hire or fire when notification emission fails', async () => {
+    staffRepo.find.mockResolvedValue([]);
+    teamRepo.findOne.mockResolvedValue({ id: 'team-1', userId: 'user-1' });
+    financeRepo.findOne.mockResolvedValue({ balance: 1_000_000 });
+    notificationService.create.mockRejectedValue(new Error('redis down'));
+
+    await expect(
+      service.hire(
+        'team-1',
+        StaffRole.FINANCE_DIRECTOR,
+        StaffLevel.LEVEL_1,
+        'user-1',
+      ),
+    ).resolves.toMatchObject({ role: StaffRole.FINANCE_DIRECTOR });
+
+    staffRepo.findOne.mockResolvedValue({
+      id: 'staff-4',
+      teamId: 'team-1',
+      name: 'Expired Coach',
+      role: StaffRole.FITNESS_COACH,
+      level: StaffLevel.LEVEL_1,
+      salary: 500,
+      contractExpiry: new Date('2025-01-01T00:00:00Z'),
+      isActive: true,
+    });
+    await expect(service.fire('staff-4', 'user-1')).resolves.toBeUndefined();
   });
 
   it('prices a dismissal by remaining weeks, and 0 after expiry', () => {
@@ -133,6 +240,7 @@ describe('StaffsService goalkeeper assignment', () => {
       playerRepo as never,
       { manager: {} } as never,
       {} as never,
+      { create: jest.fn() } as never,
     );
   });
 

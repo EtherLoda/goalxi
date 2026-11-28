@@ -1835,7 +1835,10 @@
       "team_doctor": "Team Doctor",
       "tactical_assistant": "Tactical Assistant",
       "finance_director": "Finance Director",
-      "psychology_expert": "Psychology Expert"
+      "psychology_expert": "Psychology Expert",
+      "youth_coach": "Youth Coach",
+      "youth_scout": "Youth Scout",
+      "youth_analyst": "Youth Analyst"
     },
     "roleEffects": {
       "fitness_coach": "Improves squad stamina recovery.",
@@ -1889,7 +1892,12 @@
     "youthRetired": "{player} of {academy} turned 19 without a first-team contract, has left the academy and retired from football.",
     "youthPromoted": "{player} of {academy} has been promoted to the first team.",
     "fanCountIncreased": "Your fanbase grew by +{delta} supporters this week (now {totalFans} total).",
-    "fanCountDecreased": "Your fanbase dropped by -{delta} supporters this week (now {totalFans} total)."
+    "fanCountDecreased": "Your fanbase dropped by -{delta} supporters this week (now {totalFans} total).",
+    "staffHired": "Hired {role} {staff} (Lv.{level}) for a signing fee of {fee}.",
+    "staffFired": "Dismissed {role} {staff} (Lv.{level}) with a termination fee of {fee}.",
+    "staffFiredNoFee": "Dismissed {role} {staff} (Lv.{level}).",
+    "staffRenewed": "{role} {staff} (Lv.{level}) has automatically renewed their contract for another season.",
+    "staffContractExpired": "{role} {staff} (Lv.{level}) has left the club after their contract expired."
   },
   "commentary": {
     "goal": {

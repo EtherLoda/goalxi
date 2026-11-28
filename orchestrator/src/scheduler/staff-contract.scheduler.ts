@@ -1,15 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
-import { DataSource, LessThanOrEqual } from 'typeorm';
+import { DataSource, In, LessThanOrEqual } from 'typeorm';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import {
   CoachPlayerAssignmentEntity,
   GAME_SETTINGS,
   StaffEntity,
+  StaffRole,
+  TeamEntity,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
+import {
+  NotificationService,
+  NotificationType,
+} from '../notification/notification.service';
+
+const ACADEMY_STAFF_ROLES = new Set<StaffRole>([
+  StaffRole.YOUTH_COACH,
+  StaffRole.YOUTH_SCOUT,
+  StaffRole.YOUTH_ANALYST,
+]);
 
 /**
  * Closes staff contracts every day at 00:05 UTC.
@@ -34,6 +46,7 @@ export class StaffContractSchedulerService {
     private readonly logger: PinoLoggerService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly notificationService: NotificationService,
   ) {}
 
   @Cron('0 5 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
@@ -44,7 +57,7 @@ export class StaffContractSchedulerService {
   }> {
     const now = new Date();
 
-    const result = await this.dataSource.transaction(async (manager) => {
+    const txResult = await this.dataSource.transaction(async (manager) => {
       const staffRepo = manager.getRepository(StaffEntity);
       const assignmentRepo = manager.getRepository(
         CoachPlayerAssignmentEntity,
@@ -60,6 +73,8 @@ export class StaffContractSchedulerService {
 
       let renewed = 0;
       let deactivated = 0;
+      const events: Array<{ kind: 'renewed' | 'expired'; staff: StaffEntity }> =
+        [];
 
       for (const staff of expired) {
         if (staff.autoRenew) {
@@ -68,16 +83,78 @@ export class StaffContractSchedulerService {
           );
           await staffRepo.save(staff);
           renewed++;
+          events.push({ kind: 'renewed', staff });
         } else {
           await assignmentRepo.delete({ coachId: staff.id });
           staff.isActive = false;
           await staffRepo.save(staff);
           deactivated++;
+          events.push({ kind: 'expired', staff });
         }
       }
 
-      return { renewed, deactivated };
+      return { renewed, deactivated, events };
     });
+
+    const result = {
+      renewed: txResult.renewed,
+      deactivated: txResult.deactivated,
+    };
+
+    if (txResult.events.length > 0) {
+      const teamIds = [
+        ...new Set(txResult.events.map((e) => e.staff.teamId)),
+      ];
+      const teams = await this.dataSource.getRepository(TeamEntity).find({
+        where: { id: In(teamIds as never[]) },
+        select: ['id', 'userId'],
+      });
+      const userIdByTeamId = new Map<string, string | null>(
+        teams.map((t) => [t.id, t.userId]),
+      );
+
+      for (const { kind, staff } of txResult.events) {
+        const userId = userIdByTeamId.get(staff.teamId);
+        if (!userId) continue;
+
+        const isAcademy = ACADEMY_STAFF_ROLES.has(staff.role);
+        try {
+          if (kind === 'renewed') {
+            await this.notificationService.create(
+              userId,
+              NotificationType.STAFF_RENEWED,
+              'notification.staffRenewed',
+              {
+                staffId: staff.id,
+                staffName: staff.name,
+                staffRole: staff.role,
+                level: staff.level,
+                salary: staff.salary,
+                isAcademy,
+              },
+            );
+          } else {
+            await this.notificationService.create(
+              userId,
+              NotificationType.STAFF_CONTRACT_EXPIRED,
+              'notification.staffContractExpired',
+              {
+                staffId: staff.id,
+                staffName: staff.name,
+                staffRole: staff.role,
+                level: staff.level,
+                isAcademy,
+              },
+            );
+          }
+        } catch (error) {
+          this.logger.error(
+            `[StaffContract] Failed to notify ${userId} for staff ${staff.id}: ${(error as Error).message}`,
+            (error as Error).stack,
+          );
+        }
+      }
+    }
 
     if (result.renewed > 0 || result.deactivated > 0) {
       this.logger.info(
