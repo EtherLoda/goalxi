@@ -8,6 +8,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, MATCH_STATUS, type Announcement, type Standing, type Match, type Notification, type Team, type Fan } from "@/lib/api";
 import { useGameStore } from "@/stores/gameStore";
+import { isViewingOwnTeam } from "@/lib/team-view";
 import {
   getFanEmotionTier,
   FAN_EMOTION_TIER_NAMES,
@@ -35,7 +36,7 @@ function DashboardPageContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const { user, team, isLoading: authLoading } = useAuth();
-  const { viewTeamId, setViewTeam, teamId } = useGameStore();
+  const { viewTeamId, setViewTeam, clearViewTeam, teamId } = useGameStore();
 
   // The URL owns "whose dashboard is this". This used to run once on mount
   // with a captured `viewTeamId`, so a navigation that only changed the query
@@ -43,13 +44,13 @@ function DashboardPageContent() {
   // the previous club and the page looked frozen.
   const urlTeamId = searchParams.get("team");
   useEffect(() => {
-    if (urlTeamId && urlTeamId !== viewTeamId) {
+    if (urlTeamId && urlTeamId !== useGameStore.getState().viewTeamId) {
       setViewTeam(urlTeamId);
     }
-  }, [urlTeamId, viewTeamId, setViewTeam]);
+  }, [urlTeamId, setViewTeam]);
 
-  const myTeam = viewTeamId === null || viewTeamId === teamId;
-  const displayTeamId = myTeam ? teamId : viewTeamId;
+  const ownTeamId = team?.id || teamId || null;
+  const myTeam = isViewingOwnTeam({ viewTeamId, ownTeamId, authLoading });
   const isViewingMyTeam = myTeam;
 
   const [viewedTeam, setViewedTeam] = useState<Team | null>(null);
@@ -96,7 +97,9 @@ function DashboardPageContent() {
   }, [viewTeamId, myTeam]);
 
   // Use viewedTeam when viewing another team, otherwise use team from auth
-  const currentTeam = myTeam ? team : viewedTeam;
+  const resolvedViewedTeam =
+    !myTeam && viewedTeam?.id === viewTeamId ? viewedTeam : null;
+  const currentTeam = myTeam ? team : resolvedViewedTeam;
 
   // Inbox state lives here so the panel header can show "N 条未读" and offer
   // one-click read; rows report back through `onRead`.
@@ -123,17 +126,21 @@ function DashboardPageContent() {
   // Fetch dashboard data - depends on viewedTeam to re-run when team data is loaded
   useEffect(() => {
     if (!currentTeam?.leagueId) return;
+    let cancelled = false;
 
     setIsLoading(true);
 
     Promise.all([
       api.leagues.getStandings(currentTeam.leagueId),
       api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.SCHEDULED }),
-      api.notifications.getNotifications(1, 50).catch(() => ({ items: [] })),
+      isViewingMyTeam
+        ? api.notifications.getNotifications(1, 50).catch(() => ({ items: [] }))
+        : Promise.resolve({ items: [] }),
       api.fans.getByTeam(currentTeam.id).catch(() => null),
       api.teams.getById(currentTeam.id).catch(() => null),
     ])
       .then(([standingsData, upcomingData, notificationsData, fan, teamDetail]) => {
+        if (cancelled) return;
         setStandings(standingsData);
         // Sort by `scheduledAt` to find the actual next match. The
         // old `round ?? week*2` sort put every cup match (which
@@ -160,9 +167,17 @@ function DashboardPageContent() {
         setFanData(fan);
         setFreshTeam(teamDetail);
       })
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, [currentTeam?.id, currentTeam?.leagueId, viewedTeam]);
+      .catch((err) => {
+        if (!cancelled) console.error(err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTeam?.id, currentTeam?.leagueId, isViewingMyTeam, resolvedViewedTeam]);
 
   const userStanding = standings.find((s) => s.teamId === currentTeam?.id);
   const resolvedTeam =
@@ -254,7 +269,7 @@ function DashboardPageContent() {
           </p>
           <Link
             href={`/${(params?.locale as string) ?? "en"}/dashboard`}
-            onClick={() => setViewTeam(teamId ?? null)}
+            onClick={() => clearViewTeam()}
             className="mt-2 h-9 rounded-lg bg-primary px-4 font-label text-label font-bold text-on-primary transition hover:bg-primary/90 flex items-center"
           >
             {t("dashboard.backToMyTeam")}
@@ -366,7 +381,9 @@ function DashboardPageContent() {
                     instead of leaving the card bottom empty. */}
                 {upcomingMatch ? (
                   <div className="flex items-center justify-between gap-4 border-t border-white/5 pt-4">
-                    {upcomingMatch.tacticsLocked ? (
+                    {!isViewingMyTeam ? (
+                      <span />
+                    ) : upcomingMatch.tacticsLocked ? (
                       <span className="inline-flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
                         <AppIcon name="lock" className="text-[13px] text-tertiary" />
                         {t("dashboard.tacticsLocked")}
@@ -495,7 +512,11 @@ function DashboardPageContent() {
                       : t("dashboard.noUpcomingMatches")}
                   </span>
                   <Link
-                    href={`/${locale}/league`}
+                    href={
+                      currentTeam?.leagueId
+                        ? `/${locale}/league/${currentTeam.leagueId}?team=${currentTeam.id}`
+                        : `/${locale}/league`
+                    }
                     className="font-label text-[10px] font-black text-primary uppercase tracking-widest hover:underline"
                   >
                     {t("dashboard.fullTable")} →

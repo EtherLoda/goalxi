@@ -21,7 +21,8 @@
     "perWeek": "/w",
     "close": "Close",
     "favorite": "Favorite",
-    "share": "Share"
+    "share": "Share",
+    "ownTeamOnly": "This page is only available for your own club."
   },
   "auth": {
     "login": {

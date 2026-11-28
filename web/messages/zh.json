@@ -48,7 +48,8 @@
     "tbd": "待定",
     "updated": "已更新",
     "match": "{count} 场比赛",
-    "ageFormat": "{y}岁{d}天"
+    "ageFormat": "{y}岁{d}天",
+    "ownTeamOnly": "该页面仅对自己的球队开放。"
   },
   "search": {
     "title": "搜索",

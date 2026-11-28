@@ -32,3 +32,15 @@ export function ownDashboardHref(locale: string): string {
 export function clubHref(locale: string, teamId: string): string {
   return `/${locale}/teams/${teamId}`;
 }
+
+export function isViewingOwnTeam(params: {
+  viewTeamId: string | null;
+  ownTeamId: string | null | undefined;
+  authLoading?: boolean;
+  urlTeamId?: string | null;
+}): boolean {
+  const effectiveTeamId = params.urlTeamId || params.viewTeamId;
+  if (!effectiveTeamId) return true;
+  if (!params.ownTeamId) return Boolean(params.authLoading);
+  return effectiveTeamId === params.ownTeamId;
+}

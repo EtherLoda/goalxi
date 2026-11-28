@@ -1,12 +1,12 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type FinanceSeasonSummary } from "@/lib/api";
-import { useCurrentTeamId } from "@/stores/gameStore";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 type MoneyField =
   | "ticketIncome"
@@ -36,12 +36,12 @@ const EXPENSE_ROWS: Array<{ field: MoneyField; key: string }> = [
   { field: "otherExpense", key: "otherExpense" },
 ];
 
-export default function FinanceHistoryPage() {
+function FinanceHistoryContent() {
   const t = useTranslations("finance");
   const tCommon = useTranslations();
   const locale = useLocale();
   const { user, isLoading: authLoading } = useAuth();
-  const currentTeamId = useCurrentTeamId();
+  const { isOwnTeam, ownTeamId } = useOwnTeamAccess();
 
   const [summaries, setSummaries] = useState<FinanceSeasonSummary[]>([]);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
@@ -49,7 +49,7 @@ export default function FinanceHistoryPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user || !currentTeamId) return;
+    if (!user || !ownTeamId || !isOwnTeam) return;
 
     let cancelled = false;
 
@@ -76,7 +76,7 @@ export default function FinanceHistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, currentTeamId]);
+  }, [user, ownTeamId, isOwnTeam]);
 
   const seasons = useMemo(
     () => summaries.map((summary) => summary.season),
@@ -127,7 +127,11 @@ export default function FinanceHistoryPage() {
     );
   }
 
-  if (!user || !currentTeamId) {
+  if (!isOwnTeam) {
+    return <OwnTeamOnlyNotice />;
+  }
+
+  if (!user || !ownTeamId) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="font-headline text-sm font-bold uppercase tracking-widest text-error">
@@ -314,5 +318,13 @@ export default function FinanceHistoryPage() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function FinanceHistoryPage() {
+  return (
+    <Suspense fallback={null}>
+      <FinanceHistoryContent />
+    </Suspense>
   );
 }

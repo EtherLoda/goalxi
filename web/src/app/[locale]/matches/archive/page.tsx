@@ -1,24 +1,27 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { api, MATCH_STATUS, type Match } from "@/lib/api";
+import { api, MATCH_STATUS, type Match, type Team } from "@/lib/api";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { FormChipStrip, type FormResult } from "@/components/match/FormChipStrip";
 import MatchTypeBadge from "@/components/match/MatchTypeBadge";
+import { useGameStore } from "@/stores/gameStore";
+import { isViewingOwnTeam } from "@/lib/team-view";
 
 interface MatchWithResult extends Match {
   result?: "W" | "D" | "L" | null;
   isUserHome?: boolean;
 }
 
-export default function ArchivedMatchesPage() {
-  const { team } = useAuth();
+function ArchivedMatchesContent() {
+  const { team: myTeam, isLoading: authLoading } = useAuth();
   const params = useParams();
+  const searchParams = useSearchParams();
   const locale = (params.locale as string) || "en";
   const t = useTranslations('matches.archivePage');
   const format = useFormatter();
@@ -26,6 +29,43 @@ export default function ArchivedMatchesPage() {
   const tVerdict = useTranslations('matches.verdict');
   const tFilter = useTranslations('matches.filter');
   const tCommon = useTranslations('common');
+  const { viewTeamId, setViewTeam, teamId: storeTeamId } = useGameStore();
+
+  useEffect(() => {
+    const urlTeamId = searchParams.get("team");
+    if (!urlTeamId) return;
+    if (urlTeamId !== useGameStore.getState().viewTeamId) {
+      setViewTeam(urlTeamId);
+    }
+  }, [searchParams, setViewTeam]);
+
+  const ownTeamId = myTeam?.id || storeTeamId || null;
+  const myTeamFlag = isViewingOwnTeam({
+    viewTeamId,
+    ownTeamId,
+    authLoading,
+  });
+
+  const [viewedTeam, setViewedTeam] = useState<Team | null>(null);
+  useEffect(() => {
+    if (myTeamFlag || !viewTeamId) return;
+    let cancelled = false;
+    api.teams
+      .getById(viewTeamId)
+      .then((next) => {
+        if (!cancelled) setViewedTeam(next);
+      })
+      .catch(() => {
+        if (!cancelled) setViewedTeam(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewTeamId, myTeamFlag]);
+
+  const resolvedViewedTeam =
+    !myTeamFlag && viewedTeam?.id === viewTeamId ? viewedTeam : null;
+  const currentTeam = myTeamFlag ? myTeam : resolvedViewedTeam;
 
   const [currentSeason, setCurrentSeason] = useState<number>(1);
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
@@ -62,15 +102,17 @@ export default function ArchivedMatchesPage() {
   }, []);
 
   useEffect(() => {
-    if (!team?.id || !selectedSeason) return;
+    if (!currentTeam?.id || !selectedSeason) return;
+    let cancelled = false;
 
     const fetchMatches = async () => {
       setIsLoading(true);
       try {
-        const completedData = await api.matches.getByTeam(team.id, {
+        const completedData = await api.matches.getByTeam(currentTeam.id, {
           status: MATCH_STATUS.COMPLETED,
           season: selectedSeason,
         });
+        if (cancelled) return;
 
         const processedMatches = (completedData?.data || [])
           .sort(
@@ -79,7 +121,7 @@ export default function ArchivedMatchesPage() {
               new Date(a.scheduledAt).getTime(),
           )
           .map((match: Match) => {
-            const isHome = match.homeTeamId === team.id;
+            const isHome = match.homeTeamId === currentTeam.id;
             const userScore = isHome ? match.homeScore : match.awayScore;
             const opponentScore = isHome ? match.awayScore : match.homeScore;
 
@@ -95,14 +137,17 @@ export default function ArchivedMatchesPage() {
 
         setMatches(processedMatches);
       } catch (error) {
-        console.error("Failed to fetch matches:", error);
+        if (!cancelled) console.error("Failed to fetch matches:", error);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     fetchMatches();
-  }, [team?.id, selectedSeason]);
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTeam?.id, selectedSeason]);
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -115,7 +160,7 @@ export default function ArchivedMatchesPage() {
   };
 
   const isHomeMatch = (match: MatchWithResult) =>
-    match.homeTeamId === team?.id;
+    match.homeTeamId === currentTeam?.id;
 
   const stats = {
     total: matches.length,
@@ -132,6 +177,10 @@ export default function ArchivedMatchesPage() {
 
   const points = stats.wins * 3 + stats.draws;
   const isCurrentSeason = selectedSeason === currentSeason;
+  const backHref =
+    !myTeamFlag && viewTeamId
+      ? `/${locale}/matches?team=${viewTeamId}`
+      : `/${locale}/matches`;
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto w-full">
@@ -139,7 +188,7 @@ export default function ArchivedMatchesPage() {
       <header className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <Link
-            href={`/${locale}/matches`}
+            href={backHref}
             className="group inline-flex items-center justify-center w-10 h-10 rounded-full glass-panel hover:border-white/20 transition-all"
             aria-label="Back to Matches"
           >
@@ -147,7 +196,7 @@ export default function ArchivedMatchesPage() {
           </Link>
           <div>
             <span className="font-label text-[10px] font-black uppercase tracking-[0.3em] text-primary">
-              {t('kicker')}
+              {!myTeamFlag && currentTeam?.name ? `${currentTeam.name} · ${t('kicker')}` : t('kicker')}
             </span>
             <h1 className="font-headline text-4xl md:text-5xl font-black tracking-tighter text-on-surface uppercase italic mt-1">
               {t('title')}
@@ -188,7 +237,7 @@ export default function ArchivedMatchesPage() {
         <div className="glass-panel rounded-2xl p-6 lg:col-span-2 flex flex-col justify-between relative overflow-hidden">
           <div
             className="absolute -top-12 -right-12 w-40 h-40 rounded-full opacity-20 blur-3xl pointer-events-none"
-            style={{ background: team?.jerseyColorPrimary || '#00E479' }}
+            style={{ background: currentTeam?.jerseyColorPrimary || '#00E479' }}
             aria-hidden
           />
           <div className="relative z-10">
@@ -416,5 +465,13 @@ function KpiCard({ label, value, accent }: KpiCardProps) {
         {value}
       </p>
     </div>
+  );
+}
+
+export default function ArchivedMatchesPage() {
+  return (
+    <Suspense fallback={null}>
+      <ArchivedMatchesContent />
+    </Suspense>
   );
 }

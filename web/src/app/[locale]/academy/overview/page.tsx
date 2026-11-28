@@ -4,10 +4,9 @@ import clsx from "clsx";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { api, type AcademyOverview, type AcademyPlayer } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { ACADEMY_NAME_MAX, AcademyHeader, AcademyIdChip, AcademyLoading, notifyAcademyChanged, HeaderDivider, HeaderStat, RatingStars, Toast } from "@/components/academy/AcademyUi";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -41,10 +40,7 @@ function OverviewPage() {
 function OverviewInner() {
   const t = useTranslations("youth.academy");
   const locale = useLocale();
-  const search = useSearchParams();
-  const { team } = useAuth();
-  const teamIdFromQuery = search.get("team");
-  const isOwnTeam = !teamIdFromQuery || teamIdFromQuery === team?.id;
+  const { isOwnTeam } = useOwnTeamAccess();
 
   const [overview, setOverview] = useState<AcademyOverview | null>(null);
   const [players, setPlayers] = useState<AcademyPlayer[]>([]);
@@ -162,11 +158,7 @@ function OverviewInner() {
   }, [overview, academy, counts, players, t, base]);
 
   if (!isOwnTeam) {
-    return (
-      <div className="mx-auto max-w-6xl px-6 py-6 sm:px-8">
-        <p className="font-headline text-sm text-on-surface-variant">{t("ownTeamOnly")}</p>
-      </div>
-    );
+    return <OwnTeamOnlyNotice message={t("ownTeamOnly")} />;
   }
   if (loading) return <OverviewSkeleton />;
   if (!academy)

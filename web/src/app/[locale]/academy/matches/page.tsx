@@ -1,15 +1,17 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import { useCallback, useEffect, useState } from "react";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { api, type AcademyFixturesState, type SearchTeamResult } from "@/lib/api";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import clsx from "clsx";
-import { SectionTitle, Toast } from "@/components/academy/AcademyUi";
+import { AcademyLoading, SectionTitle, Toast } from "@/components/academy/AcademyUi";
 
-export default function AcademyMatchesPage() {
+function AcademyMatchesContent() {
   const t = useTranslations("youth.academy");
+  const { isOwnTeam, authLoading } = useOwnTeamAccess();
   const [state, setState] = useState<AcademyFixturesState | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchTeamResult[]>([]);
@@ -30,6 +32,7 @@ export default function AcademyMatchesPage() {
   }, []);
 
   useEffect(() => {
+    if (!isOwnTeam) return;
     let cancelled = false;
     load().catch((err: unknown) => {
       if (!cancelled) {
@@ -39,7 +42,7 @@ export default function AcademyMatchesPage() {
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [isOwnTeam, load, t]);
 
   useEffect(() => {
     if (!toast) return;
@@ -76,6 +79,10 @@ export default function AcademyMatchesPage() {
   };
 
   const played = state?.request?.status === "accepted" || state?.recent.some((row) => row.season === state?.season && row.week === state?.week);
+
+  if (!authLoading && !isOwnTeam) {
+    return <OwnTeamOnlyNotice message={t("ownTeamOnly")} />;
+  }
 
   if (!founded) {
     return <AcademyFoundPanel onFounded={load} />;
@@ -320,5 +327,13 @@ export default function AcademyMatchesPage() {
 
       {toast ? <Toast kind={toast.kind} text={toast.text} /> : null}
     </div>
+  );
+}
+
+export default function AcademyMatchesPage() {
+  return (
+    <Suspense fallback={<AcademyLoading />}>
+      <AcademyMatchesContent />
+    </Suspense>
   );
 }

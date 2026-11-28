@@ -5,28 +5,27 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type Team } from "@/lib/api";
-import { useCurrentTeamId } from "@/stores/gameStore";
 
 import ClubInfoForm from "@/components/club/ClubInfoForm";
 
 export default function TeamSettingsPage() {
     const t = useTranslations("settings.team.page");
     const tCommon = useTranslations();
-    const { user, isLoading: authLoading } = useAuth();
-    const currentTeamId = useCurrentTeamId();
+    const { user, team: ownTeam, isLoading: authLoading } = useAuth();
+    const ownTeamId = ownTeam?.id ?? null;
 
     const [team, setTeam] = useState<Team | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!currentTeamId) return;
+        if (!ownTeamId) return;
         // No `setIsLoading(true)` here: it starts true and this effect runs once
         // per team id, so flipping it synchronously would only add a render
         // pass — and React 19 flags it as a cascading update.
         let cancelled = false;
         api.teams
-            .getById(currentTeamId)
+            .getById(ownTeamId)
             .then((next) => {
                 if (cancelled) return;
                 setTeam(next);
@@ -42,7 +41,7 @@ export default function TeamSettingsPage() {
         return () => {
             cancelled = true;
         };
-    }, [currentTeamId, tCommon]);
+    }, [ownTeamId, tCommon]);
 
     if (authLoading) {
         return (
@@ -53,7 +52,7 @@ export default function TeamSettingsPage() {
             </div>
         );
     }
-    if (!user || !currentTeamId) {
+    if (!user || !ownTeamId) {
         return (
             <div className="flex items-center justify-center min-h-[40vh]">
                 <div className="font-headline text-sm font-bold uppercase tracking-widest text-error">

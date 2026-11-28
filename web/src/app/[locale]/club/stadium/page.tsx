@@ -44,6 +44,7 @@ function EntrySpinner() {
 
 function StadiumEntryRedirect() {
   const t = useTranslations("club.stadium");
+  const tNav = useTranslations("dashboard.nav");
   const params = useParams();
   const router = useRouter();
   const { team, isLoading: authLoading } = useAuth();
@@ -108,7 +109,7 @@ function StadiumEntryRedirect() {
             href={`/${locale}/teams/${targetTeamId}`}
             className="inline-block font-body text-sm text-primary hover:underline"
           >
-            {team?.name ?? ""}
+            {targetTeamId === team?.id && team?.name ? team.name : tNav("clubProfile")}
           </Link>
         )}
       </div>

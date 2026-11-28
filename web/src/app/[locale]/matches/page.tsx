@@ -9,6 +9,7 @@ import { api, MATCH_STATUS, type Match, type Team } from "@/lib/api";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { useGameStore } from "@/stores/gameStore";
+import { isViewingOwnTeam } from "@/lib/team-view";
 import { MatchdayHero } from "@/components/match/MatchdayHero";
 import { FixtureTicket } from "@/components/match/FixtureTicket";
 import MatchTypeBadge from "@/components/match/MatchTypeBadge";
@@ -29,7 +30,7 @@ const RECENT_WINDOW_MS = 30 * DAY_MS;
 const UPCOMING_WINDOW_MS = 15 * DAY_MS;
 
 function MatchesPageContent() {
-  const { team: myTeam } = useAuth();
+  const { team: myTeam, isLoading: authLoading } = useAuth();
   const params = useParams();
   const searchParams = useSearchParams();
   const locale = (params.locale as string) || "en";
@@ -48,31 +49,45 @@ function MatchesPageContent() {
     }
   }, [searchParams]);
 
-  const myTeamFlag = viewTeamId === null || viewTeamId === teamId;
+  const ownTeamId = myTeam?.id || teamId || null;
+  const myTeamFlag = isViewingOwnTeam({
+    viewTeamId,
+    ownTeamId,
+    authLoading,
+  });
 
   const [viewedTeam, setViewedTeam] = useState<Team | null>(null);
-  const currentTeam = myTeamFlag ? myTeam : viewedTeam;
+  const resolvedViewedTeam =
+    !myTeamFlag && viewedTeam?.id === viewTeamId ? viewedTeam : null;
+  const currentTeam = myTeamFlag ? myTeam : resolvedViewedTeam;
 
   // Fetch viewed team info when teamId changes
   useEffect(() => {
-    if (myTeamFlag) {
-      setViewedTeam(null);
-      return;
-    }
-    if (viewTeamId) {
-      api.teams.getById(viewTeamId).then(setViewedTeam).catch(() => setViewedTeam(null));
-    }
+    if (myTeamFlag || !viewTeamId) return;
+    let cancelled = false;
+    api.teams
+      .getById(viewTeamId)
+      .then((next) => {
+        if (!cancelled) setViewedTeam(next);
+      })
+      .catch(() => {
+        if (!cancelled) setViewedTeam(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [viewTeamId, myTeamFlag]);
 
   const [allUpcomingMatches, setAllUpcomingMatches] = useState<MatchWithResult[]>([]);
   const [recentMatches, setRecentMatches] = useState<MatchWithResult[]>([]);
   const [upcomingMatches, setUpcomingMatches] = useState<MatchWithResult[]>([]);
   const [liveMatch, setLiveMatch] = useState<MatchWithResult | null>(null);
-  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [leagueName, setLeagueName] = useState<string>("");
   // Live `now` so the tactics entry button can re-render the lock countdown
   const [now, setNow] = useState<number>(Date.now());
+  const showAllUpcoming = Boolean(currentTeam?.id && expandedTeamId === currentTeam.id);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -80,7 +95,8 @@ function MatchesPageContent() {
   }, []);
 
   useEffect(() => {
-    if (!currentTeam?.id || !currentTeam?.leagueId) return;
+    if (!currentTeam?.id) return;
+    let cancelled = false;
 
     const fetchMatches = async () => {
       setIsLoading(true);
@@ -89,10 +105,13 @@ function MatchesPageContent() {
           api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.COMPLETED }),
           api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.SCHEDULED }),
           api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.IN_PROGRESS }),
-          api.leagues.getById(currentTeam.leagueId),
+          currentTeam.leagueId
+            ? api.leagues.getById(currentTeam.leagueId).catch(() => null)
+            : Promise.resolve(null),
         ]);
+        if (cancelled) return;
 
-        setLeagueName(leagueData.name);
+        setLeagueName(leagueData?.name ?? "");
 
         const now = Date.now();
         const recentCutoff = now - RECENT_WINDOW_MS;
@@ -144,13 +163,16 @@ function MatchesPageContent() {
         setRecentMatches(processedRecent);
         setLiveMatch(processedLive);
       } catch (error) {
-        console.error("Failed to fetch matches:", error);
+        if (!cancelled) console.error("Failed to fetch matches:", error);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     fetchMatches();
+    return () => {
+      cancelled = true;
+    };
   }, [currentTeam?.id, currentTeam?.leagueId]);
 
   const formatDate = (dateStr: string) => {
@@ -198,12 +220,16 @@ function MatchesPageContent() {
   }
 
   const showHero = liveMatch || completedToday || nextUpcoming;
+  const archiveHref =
+    !myTeamFlag && viewTeamId
+      ? `/${locale}/matches/archive?team=${viewTeamId}`
+      : `/${locale}/matches/archive`;
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto w-full">
       <div className="flex items-center justify-end">
         <Link
-          href={`/${locale}/matches/archive`}
+          href={archiveHref}
           className="group inline-flex items-center gap-2 h-10 px-4 rounded-full glass-panel hover:border-white/20 hover:shadow-[0_0_18px_rgba(0,228,121,0.15)] transition-all"
         >
           <AppIcon name="library_books" className="text-[18px] text-primary" />
@@ -244,7 +270,7 @@ function MatchesPageContent() {
             </h2>
             {recentRows.length > 0 && (
               <Link
-                href={`/${locale}/matches/archive`}
+                href={archiveHref}
                 className="flex items-center gap-1 text-[10px] font-label font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-colors"
               >
                 {t('sections.viewAllResults')}
@@ -330,7 +356,9 @@ function MatchesPageContent() {
             </h2>
             {allUpcomingRows.length > upcomingRows.length && (
               <button
-                onClick={() => setShowAllUpcoming(!showAllUpcoming)}
+                onClick={() =>
+                  setExpandedTeamId(showAllUpcoming ? null : (currentTeam?.id ?? null))
+                }
                 aria-expanded={showAllUpcoming}
                 className="flex items-center gap-1 text-[10px] font-label font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-colors"
               >
@@ -353,7 +381,7 @@ function MatchesPageContent() {
               <AppIcon name="event_busy" className="text-5xl text-on-surface-variant/30 mb-2 block" />
               <p className="text-on-surface-variant text-sm">{t('empty.noUpcoming')}</p>
               <Link
-                href={`/${locale}/matches/archive`}
+                href={archiveHref}
                 className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-white/10 bg-white/5 text-on-surface font-headline text-xs font-black hover:border-white/20 transition-colors"
               >
                 {t('empty.browseArchive')}

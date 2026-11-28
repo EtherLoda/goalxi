@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
+import { useGameStore } from "@/stores/gameStore";
 import {
   api,
   type RecentHomeMatch,
@@ -147,6 +148,13 @@ export default function StadiumPage() {
 
   const ownerTeamId = summary?.teamId ?? null;
   const isOwner = Boolean(myTeamId && ownerTeamId && myTeamId === ownerTeamId);
+  const setViewTeam = useGameStore((s) => s.setViewTeam);
+
+  useEffect(() => {
+    if (!ownerTeamId || !myTeamId) return;
+    const next = ownerTeamId === myTeamId ? null : ownerTeamId;
+    if (useGameStore.getState().viewTeamId !== next) setViewTeam(next);
+  }, [ownerTeamId, myTeamId, setViewTeam]);
 
   const refresh = async () => {
     if (!stadiumId) return;
@@ -509,7 +517,7 @@ export default function StadiumPage() {
                 </h3>
               </div>
               <Link
-                href={`/${locale}/matches`}
+                href={summary.teamId ? `/${locale}/matches?team=${summary.teamId}` : `/${locale}/matches`}
                 className="text-[10px] font-bold uppercase tracking-widest text-primary hover:underline"
               >
                 {t("recentMatches.viewAll")}

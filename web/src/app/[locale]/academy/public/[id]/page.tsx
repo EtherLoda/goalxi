@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { api, type AcademyPublicView } from "@/lib/api";
+import { useGameStore } from "@/stores/gameStore";
 import {
   AcademyHeader,
   AcademyIdChip,
@@ -39,6 +40,15 @@ export default function AcademyPublicPage() {
   const id = params?.id ?? "";
   const [data, setData] = useState<AcademyPublicView | null>(null);
   const [failed, setFailed] = useState(false);
+  const myTeamId = useGameStore((s) => s.teamId);
+  const setViewTeam = useGameStore((s) => s.setViewTeam);
+
+  useEffect(() => {
+    const ownerTeamId = data?.team?.id;
+    if (!ownerTeamId || !myTeamId) return;
+    const next = ownerTeamId === myTeamId ? null : ownerTeamId;
+    if (useGameStore.getState().viewTeamId !== next) setViewTeam(next);
+  }, [data?.team?.id, myTeamId, setViewTeam]);
 
   useEffect(() => {
     if (!id) return;

@@ -1,11 +1,12 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type Staff, type StaffCostSummary } from "@/lib/api";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 
@@ -43,9 +44,10 @@ function formatMoney(value: number): string {
   return `$${value.toLocaleString()}`;
 }
 
-export default function StaffPage() {
+function StaffPageContent() {
   const t = useTranslations("staff");
   const { team, isLoading: authLoading } = useAuth();
+  const { isOwnTeam } = useOwnTeamAccess();
 
   const [staff, setStaff] = useState<Staff[]>([]);
   const [cost, setCost] = useState<StaffCostSummary | null>(null);
@@ -83,12 +85,16 @@ export default function StaffPage() {
   }, [t]);
 
   useEffect(() => {
+    if (!authLoading && !isOwnTeam) {
+      setIsLoading(false);
+      return;
+    }
     if (!authLoading && team?.id) {
       void load();
     } else if (!authLoading) {
       setIsLoading(false);
     }
-  }, [authLoading, team?.id, load]);
+  }, [authLoading, isOwnTeam, team?.id, load]);
 
   useEffect(() => {
     if (!notification) return;
@@ -176,6 +182,10 @@ export default function StaffPage() {
       setBusyStaffId(null);
     }
   };
+
+  if (!authLoading && !isOwnTeam) {
+    return <OwnTeamOnlyNotice />;
+  }
 
   if (authLoading || (isLoading && !cost)) {
     return (
@@ -550,5 +560,13 @@ export default function StaffPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function StaffPage() {
+  return (
+    <Suspense fallback={null}>
+      <StaffPageContent />
+    </Suspense>
   );
 }

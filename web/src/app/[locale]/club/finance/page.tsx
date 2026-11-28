@@ -1,12 +1,12 @@
 "use client";
 
 import { AppIcon } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type FinanceTransaction } from "@/lib/api";
-import { useCurrentTeamId } from "@/stores/gameStore";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 const DEFAULT_SEASON_LENGTH_WEEKS = 11;
 
@@ -107,12 +107,12 @@ function bucketize(rows: FinanceTransaction[]): WeekBucket {
   return bucket;
 }
 
-export default function FinancePage() {
+function FinancePageContent() {
   const t = useTranslations("finance");
   const tCommon = useTranslations();
   const locale = useLocale();
   const { user, isLoading: authLoading } = useAuth();
-  const currentTeamId = useCurrentTeamId();
+  const { isOwnTeam, ownTeamId } = useOwnTeamAccess();
 
   const [clock, setClock] = useState<GameClock | null>(null);
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
@@ -129,7 +129,7 @@ export default function FinancePage() {
   const selectedSeason = clock?.season ?? 1;
 
   useEffect(() => {
-    if (!user || !currentTeamId) return;
+    if (!user || !ownTeamId || !isOwnTeam) return;
 
     let cancelled = false;
 
@@ -163,7 +163,7 @@ export default function FinancePage() {
     return () => {
       cancelled = true;
     };
-  }, [user, currentTeamId]);
+  }, [user, ownTeamId, isOwnTeam]);
 
   const formatMoney = useCallback(
     (value: number) => {
@@ -311,7 +311,11 @@ export default function FinancePage() {
     );
   }
 
-  if (!user || !currentTeamId) {
+  if (!isOwnTeam) {
+    return <OwnTeamOnlyNotice />;
+  }
+
+  if (!user || !ownTeamId) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="font-headline text-sm font-bold uppercase tracking-widest text-error">
@@ -735,5 +739,13 @@ export default function FinancePage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function FinancePage() {
+  return (
+    <Suspense fallback={null}>
+      <FinancePageContent />
+    </Suspense>
   );
 }

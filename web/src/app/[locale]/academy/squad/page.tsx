@@ -3,15 +3,14 @@
 import { AppIcon } from "@/components/icons/AppIcon";
 import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import {
   api,
   type AcademyOverview,
   type AcademyPlayer,
 } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { Toast, AcademyLoading, AcademyIdChip } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
@@ -55,11 +54,7 @@ function SquadPageInner() {
   const tSkills = useTranslations("squad.skills");
   const tCommon = useTranslations("common");
   const locale = useLocale();
-  const search = useSearchParams();
-  const { team } = useAuth();
-
-  const teamIdFromQuery = search.get("team");
-  const isOwnTeam = !teamIdFromQuery || teamIdFromQuery === team?.id;
+  const { isOwnTeam } = useOwnTeamAccess();
 
   const [overview, setOverview] = useState<AcademyOverview | null>(null);
   const [players, setPlayers] = useState<AcademyPlayer[]>([]);
@@ -134,11 +129,7 @@ function SquadPageInner() {
 
 
   if (!isOwnTeam) {
-    return (
-      <div className="mx-auto max-w-6xl px-6 py-6 sm:px-8">
-        <p className="font-headline text-sm text-on-surface-variant">{t("ownTeamOnly")}</p>
-      </div>
-    );
+    return <OwnTeamOnlyNotice message={t("ownTeamOnly")} />;
   }
 
   const academy = overview?.academy;

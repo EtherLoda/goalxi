@@ -12,6 +12,7 @@ import { WeatherPill } from "@/components/weather/WeatherPill";
 import HeaderClock from "@/components/HeaderClock";
 import type { Team } from "@/lib/api";
 import { formatDatetime, useTimezone } from "@/lib/format-datetime";
+import { clubHref, isViewingOwnTeam, ownDashboardHref } from "@/lib/team-view";
 
 interface GameState {
   season: number;
@@ -31,7 +32,7 @@ interface GlobalHeaderProps {
 }
 
 export default function GlobalHeader({ locale }: GlobalHeaderProps) {
-  const { team } = useAuth();
+  const { team, isLoading: authLoading } = useAuth();
   const t = useTranslations("header");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -71,7 +72,12 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
     };
   }, []);
 
-  const isViewingMyTeam = viewTeamId === null || viewTeamId === teamId;
+  const ownTeamId = team?.id ?? (teamId || null);
+  const isViewingMyTeam = isViewingOwnTeam({
+    viewTeamId,
+    ownTeamId,
+    authLoading,
+  });
 
   // The URL owns "whose dashboard is this" — react to query changes, not just
   // the first mount, or a ?team=A -> ?team=B navigation leaves the header
@@ -103,12 +109,14 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
     };
   }, [viewTeamId, isViewingMyTeam]);
 
-  const viewedTeam = isViewingMyTeam ? null : fetchedViewTeam;
+  const viewedTeam =
+    !isViewingMyTeam && fetchedViewTeam?.id === viewTeamId
+      ? fetchedViewTeam
+      : null;
 
   // The header chrome describes YOU, never the club you happen to be looking
   // at. `useAuth().team` is your own club; `viewedTeam` is the other one, and
   // it belongs in its own chip so the two can never be confused.
-  const ownTeamId = team?.id ?? teamId;
   const ownTeamName = team?.name ?? (teamName || null);
 
   useEffect(() => {
@@ -135,7 +143,7 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
 
   const goHome = () => {
     clearViewTeam();
-    router.push(`/${locale}/dashboard${ownTeamId ? `?team=${ownTeamId}` : ""}`);
+    router.push(ownDashboardHref(locale));
   };
 
   return (
@@ -147,6 +155,7 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
         {team?.leagueId && leagueName ? (
           <Link
             href={`/${locale}/league/${team.leagueId}`}
+            onClick={() => clearViewTeam()}
             className="font-headline font-black text-sm uppercase tracking-[0.2em] text-primary hover:text-primary/80 transition-colors"
           >
             {leagueName}
@@ -168,14 +177,17 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
 
         {/* The browsed club, kept clearly separate from your own name and
             always exitable — this is the way back that view mode was missing. */}
-        {!isViewingMyTeam && (
+        {!isViewingMyTeam && viewTeamId && (
           <span className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 pl-3 pr-1 py-1">
             <span className="font-label text-kicker font-black uppercase tracking-widest text-primary/80">
               {t("viewing")}
             </span>
-            <span className="font-headline text-label font-bold text-on-surface truncate max-w-[160px]">
+            <Link
+              href={clubHref(locale, viewTeamId)}
+              className="font-headline text-label font-bold text-on-surface truncate max-w-[160px] hover:text-primary transition-colors"
+            >
               {viewedTeam?.name ?? "…"}
-            </span>
+            </Link>
             <button
               type="button"
               onClick={goHome}

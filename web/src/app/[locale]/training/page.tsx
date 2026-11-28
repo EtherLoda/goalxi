@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { SquadPlayerList } from "@/components/squad/SquadPlayerList";
@@ -330,10 +331,11 @@ function ProjectionView({
   );
 }
 
-export default function TrainingPage() {
+function TrainingPageContent() {
   const t = useTranslations();
   const locale = useLocale();
   const { team } = useAuth();
+  const { isOwnTeam, authLoading } = useOwnTeamAccess();
 
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -386,7 +388,7 @@ export default function TrainingPage() {
   }, [notification]);
 
   useEffect(() => {
-    if (!team?.id) return;
+    if (!team?.id || !isOwnTeam) return;
     let cancelled = false;
 
     Promise.all([
@@ -426,15 +428,15 @@ export default function TrainingPage() {
     return () => {
       cancelled = true;
     };
-  }, [team?.id]);
+  }, [team?.id, isOwnTeam]);
 
   useEffect(() => {
-    if (!team?.id) return;
+    if (!team?.id || !isOwnTeam) return;
     api.training
       .getUpdateBySeasonWeek(selectedSeason, selectedWeek)
       .then((update) => setLatestUpdate(update))
       .catch(console.error);
-  }, [selectedSeason, selectedWeek, team?.id]);
+  }, [selectedSeason, selectedWeek, team?.id, isOwnTeam]);
 
   const specializedCoaches = useMemo(
     () =>
@@ -723,6 +725,10 @@ export default function TrainingPage() {
       setIsUpdatingSkill(false);
     }
   };
+
+  if (!authLoading && !isOwnTeam) {
+    return <OwnTeamOnlyNotice />;
+  }
 
   if (isLoading) {
     return (
@@ -1308,5 +1314,13 @@ export default function TrainingPage() {
       )}
 
     </div>
+  );
+}
+
+export default function TrainingPage() {
+  return (
+    <Suspense fallback={null}>
+      <TrainingPageContent />
+    </Suspense>
   );
 }

@@ -2,9 +2,10 @@
 
 import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, Suspense, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   api,
@@ -12,7 +13,6 @@ import {
   type TeamDoctor,
 } from "@/lib/api";
 import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
-import { useCurrentTeamId } from "@/stores/gameStore";
 import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
 
 const INJURY_TYPE_ICONS: Record<string, MaterialIconName> = {
@@ -38,12 +38,12 @@ type LatestTrainingUpdate = Awaited<
   ReturnType<typeof api.training.getLatestUpdate>
 >;
 
-export default function MedicalPage() {
+function MedicalPageContent() {
   const t = useTranslations("medical");
   const tCommon = useTranslations();
   const params = useParams();
   const { user, isLoading: authLoading } = useAuth();
-  const currentTeamId = useCurrentTeamId();
+  const { isOwnTeam, ownTeamId } = useOwnTeamAccess();
   const locale = (params.locale as "en" | "zh") || "en";
 
   const [injured, setInjured] = useState<PlayerInjuryStatus[]>([]);
@@ -62,18 +62,20 @@ export default function MedicalPage() {
   } | null>(null);
 
   useEffect(() => {
-    if (!currentTeamId) return;
+    if (!ownTeamId || !isOwnTeam) return;
+    let cancelled = false;
     setIsLoading(true);
     setError(null);
 
     Promise.all([
-      api.injuries.getTeamInjured(currentTeamId),
-      api.staff.getDoctor(currentTeamId).catch(() => null),
+      api.injuries.getTeamInjured(ownTeamId),
+      api.staff.getDoctor(ownTeamId).catch(() => null),
       api.staff.getAll().catch(() => []),
       api.training.getLatestUpdate().catch(() => null),
-      api.teams.getById(currentTeamId).catch(() => null),
+      api.teams.getById(ownTeamId).catch(() => null),
     ])
       .then(([injuredData, doctorData, staffData, updateData, teamData]) => {
+        if (cancelled) return;
         setInjured(injuredData);
         setDoctor(doctorData);
         setStaff(staffData);
@@ -81,10 +83,17 @@ export default function MedicalPage() {
         setTeam(teamData);
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : tCommon("common.error"));
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : tCommon("common.error"));
+        }
       })
-      .finally(() => setIsLoading(false));
-  }, [currentTeamId, tCommon]);
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownTeamId, isOwnTeam, tCommon]);
 
   useEffect(() => {
     setIntensityDraft(clampIntensity(team?.staminaTrainingIntensity ?? 0.1));
@@ -130,11 +139,11 @@ export default function MedicalPage() {
       .sort((a, b) => b.newValue - a.newValue) ?? [];
 
   async function handleSaveIntensity() {
-    if (!currentTeamId || !canSaveIntensity) return;
+    if (!ownTeamId || !canSaveIntensity) return;
     setIsSavingIntensity(true);
     setIntensityNotice(null);
     try {
-      const updated = await api.teams.update(currentTeamId, {
+      const updated = await api.teams.update(ownTeamId, {
         staminaTrainingIntensity: intensityDraft,
       });
       setTeam(updated);
@@ -163,7 +172,11 @@ export default function MedicalPage() {
     );
   }
 
-  if (!user || !currentTeamId) {
+  if (!isOwnTeam) {
+    return <OwnTeamOnlyNotice />;
+  }
+
+  if (!user || !ownTeamId) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="font-headline text-sm font-bold uppercase tracking-widest text-error">
@@ -295,7 +308,7 @@ export default function MedicalPage() {
                   {t("care.noDoctorHint")}
                 </p>
                 <Link
-                  href={`/${locale}/staff?team=${currentTeamId}`}
+                  href={`/${locale}/staff?team=${ownTeamId}`}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-primary transition-colors hover:bg-primary/20"
                 >
                   {t("care.manageStaff")}
@@ -403,7 +416,7 @@ export default function MedicalPage() {
                   {t("fitness.noCoachHint")}
                 </p>
                 <Link
-                  href={`/${locale}/staff?team=${currentTeamId}`}
+                  href={`/${locale}/staff?team=${ownTeamId}`}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-primary transition-colors hover:bg-primary/20"
                 >
                   {t("care.manageStaff")}
@@ -851,5 +864,13 @@ function SkeletonRows({ rows }: { rows: number }) {
         />
       ))}
     </div>
+  );
+}
+
+export default function MedicalPage() {
+  return (
+    <Suspense fallback={null}>
+      <MedicalPageContent />
+    </Suspense>
   );
 }

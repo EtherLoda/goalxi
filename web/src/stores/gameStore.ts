@@ -52,13 +52,18 @@ export const useGameStore = create<GameState>()(
       setWeek: (week) => set({ week }),
       setSeason: (season) => set({ season }),
       setTeam: (team) =>
-        set({
+        set((state) => ({
           teamId: team.teamId,
           teamName: team.teamName,
           leagueId: team.leagueId,
           leagueName: team.leagueName,
-        }),
-      setViewTeam: (teamId) => set({ viewTeamId: teamId }),
+          viewTeamId: state.viewTeamId === team.teamId ? null : state.viewTeamId,
+        })),
+      setViewTeam: (teamId) =>
+        set((state) => ({
+          viewTeamId:
+            teamId && state.teamId && teamId === state.teamId ? null : teamId,
+        })),
       clearViewTeam: () => set({ viewTeamId: null }),
       setTimezone: (timezone) => set({ timezone }),
       clear: () =>

@@ -66,7 +66,7 @@ export function SquadPlayerDetail({
         <PlayerStatTiles player={player} />
       </div>
 
-      <PlayerSkillGrid player={player} columns={4} />
+      {player.currentSkills ? <PlayerSkillGrid player={player} columns={4} /> : null}
       <PlayerEventTimeline events={events} />
     </div>
   );

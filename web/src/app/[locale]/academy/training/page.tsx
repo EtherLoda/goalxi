@@ -4,15 +4,14 @@ import clsx from "clsx";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import {
   api,
   type AcademyPlayer,
   type AcademyTrainingSlotRow,
   type AcademyTrainingState,
 } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
 import { AcademyLoading, Toast } from "@/components/academy/AcademyUi";
@@ -49,10 +48,7 @@ function TrainingInner() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
   const locale = useLocale();
-  const search = useSearchParams();
-  const { team } = useAuth();
-  const teamIdFromQuery = search.get("team");
-  const isOwnTeam = !teamIdFromQuery || teamIdFromQuery === team?.id;
+  const { isOwnTeam } = useOwnTeamAccess();
 
   const [hasAcademy, setHasAcademy] = useState<boolean | null>(null);
   const [state, setState] = useState<AcademyTrainingState | null>(null);
@@ -174,11 +170,7 @@ function TrainingInner() {
   };
 
   if (!isOwnTeam) {
-    return (
-      <div className="mx-auto max-w-6xl px-6 py-6 sm:px-8">
-        <p className="font-headline text-sm text-on-surface-variant">{t("ownTeamOnly")}</p>
-      </div>
-    );
+    return <OwnTeamOnlyNotice message={t("ownTeamOnly")} />;
   }
   if (!loading && hasAcademy === false) return <AcademyFoundPanel onFounded={load} />;
 

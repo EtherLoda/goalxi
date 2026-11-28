@@ -42,7 +42,6 @@ export default function TeamPublicPage({ params }: PageProps) {
   // landed here directly (bookmark, visit log, a friend's link) kept their
   // own club in the nav.
   const myTeamId = useGameStore((s) => s.teamId);
-  const viewTeamId = useGameStore((s) => s.viewTeamId);
   const setViewTeam = useGameStore((s) => s.setViewTeam);
 
   useEffect(() => {
@@ -50,8 +49,8 @@ export default function TeamPublicPage({ params }: PageProps) {
     // would flag every page as "someone else's".
     if (!teamId || !myTeamId) return;
     const next = teamId === myTeamId ? null : teamId;
-    if (viewTeamId !== next) setViewTeam(next);
-  }, [teamId, myTeamId, viewTeamId, setViewTeam]);
+    if (useGameStore.getState().viewTeamId !== next) setViewTeam(next);
+  }, [teamId, myTeamId, setViewTeam]);
 
   const [result, setResult] = useState<{
     id: string;

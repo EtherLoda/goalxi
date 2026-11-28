@@ -10,6 +10,7 @@ import { SquadPlayerDetail } from '@/components/squad/SquadPlayerDetail';
 import { DEFAULT_SQUAD_SORT, type SquadSort } from '@/components/squad/squad-sort';
 import { SquadPlayerList } from '@/components/squad/SquadPlayerList';
 import { useAuth } from '@/contexts/AuthContext';
+import { isViewingOwnTeam } from '@/lib/team-view';
 import { useGameStore } from '@/stores/gameStore';
 import { formToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
 import { api, type Player, type PlayerEvent, type Team } from '@/lib/api';
@@ -47,24 +48,27 @@ function SquadSkeleton() {
 
 function SquadPageContent() {
   const t = useTranslations();
-  const { team } = useAuth();
+  const { team, isLoading: authLoading } = useAuth();
   const params = useParams();
   const searchParams = useSearchParams();
   const locale = params.locale as string;
 
   const { viewTeamId, setViewTeam, teamId } = useGameStore();
 
+  const urlTeamId = searchParams.get('team');
   useEffect(() => {
-    const urlTeamId = searchParams.get('team');
-    if (urlTeamId && urlTeamId !== viewTeamId) {
+    if (urlTeamId && urlTeamId !== useGameStore.getState().viewTeamId) {
       setViewTeam(urlTeamId);
     }
-    // Runs once on mount: the URL is an entry point, not a controlled input.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [urlTeamId, setViewTeam]);
 
-  const isViewingMyTeam = viewTeamId === null || viewTeamId === teamId;
-  const currentTeamId = isViewingMyTeam ? teamId : viewTeamId;
+  const ownTeamId = team?.id || teamId || null;
+  const isViewingMyTeam = isViewingOwnTeam({
+    viewTeamId,
+    ownTeamId,
+    authLoading,
+  });
+  const currentTeamId = isViewingMyTeam ? ownTeamId : viewTeamId;
 
   const [players, setPlayers] = useState<Player[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -74,19 +78,24 @@ function SquadPageContent() {
   const [sort, setSort] = useState<SquadSort>(DEFAULT_SQUAD_SORT);
 
   useEffect(() => {
-    if (isViewingMyTeam) {
-      setViewedTeam(null);
-      return;
-    }
-    if (viewTeamId) {
-      api.teams
-        .getById(viewTeamId)
-        .then(setViewedTeam)
-        .catch(() => setViewedTeam(null));
-    }
+    if (isViewingMyTeam || !viewTeamId) return;
+    let cancelled = false;
+    api.teams
+      .getById(viewTeamId)
+      .then((next) => {
+        if (!cancelled) setViewedTeam(next);
+      })
+      .catch(() => {
+        if (!cancelled) setViewedTeam(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [viewTeamId, isViewingMyTeam]);
 
-  const displayTeam = isViewingMyTeam ? team : viewedTeam;
+  const resolvedViewedTeam =
+    !isViewingMyTeam && viewedTeam?.id === viewTeamId ? viewedTeam : null;
+  const displayTeam = isViewingMyTeam ? team : resolvedViewedTeam;
 
   useEffect(() => {
     if (!currentTeamId) return;
@@ -114,7 +123,12 @@ function SquadPageContent() {
     };
   }, [currentTeamId, isViewingMyTeam]);
 
-  const selectedPlayerId = selectedPlayer?.id ?? null;
+  const activeSelectedPlayer = useMemo(() => {
+    if (!selectedPlayer) return null;
+    return players.find((p) => p.id === selectedPlayer.id) ?? null;
+  }, [players, selectedPlayer]);
+
+  const selectedPlayerId = activeSelectedPlayer?.id ?? null;
 
   useEffect(() => {
     if (selectedPlayerId == null) {
@@ -214,7 +228,7 @@ function SquadPageContent() {
         <div className="grid grid-cols-1 items-start gap-section lg:grid-cols-[360px_minmax(0,1fr)]">
           <SquadPlayerList
             players={players}
-            selectedPlayerId={selectedPlayer?.id ?? null}
+            selectedPlayerId={selectedPlayerId}
             onSelect={setSelectedPlayer}
             locale={locale}
             sort={sort}
@@ -226,9 +240,9 @@ function SquadPageContent() {
           />
 
           <GlassPanel size="sm" className="overflow-hidden lg:sticky lg:top-4 lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto">
-            {selectedPlayer ? (
+            {activeSelectedPlayer ? (
               <SquadPlayerDetail
-                player={selectedPlayer}
+                player={activeSelectedPlayer}
                 locale={locale}
                 events={playerEvents}
                 jerseyColor={displayTeam?.jerseyColorPrimary}

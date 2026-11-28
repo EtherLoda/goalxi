@@ -1,7 +1,9 @@
 "use client";
 
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
+import { AcademyLoading } from "@/components/academy/AcademyUi";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   api,
@@ -16,7 +18,7 @@ import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { getSkillTierLabel } from "@/lib/skill-tier";
 import { getSpecialtyLabel } from "@/lib/specialties";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 
@@ -336,9 +338,10 @@ function ScoutPitchDialog({
   );
 }
 
-export default function AcademyStaffPage() {
+function AcademyStaffContent() {
   const t = useTranslations("youth.academy");
   const { team } = useAuth();
+  const { isOwnTeam, authLoading } = useOwnTeamAccess();
   const [state, setState] = useState<AcademyStaffState | null>(null);
   const [cost, setCost] = useState<StaffCostSummary | null>(null);
   const [overview, setOverview] = useState<AcademyOverview | null>(null);
@@ -379,8 +382,12 @@ export default function AcademyStaffPage() {
   }, [t]);
 
   useEffect(() => {
+    if (!isOwnTeam) {
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [isOwnTeam, load]);
 
   useEffect(() => {
     if (!notice) return;
@@ -484,12 +491,8 @@ export default function AcademyStaffPage() {
     }
   };
 
-  if (!team) {
-    return (
-      <div className="mx-auto max-w-6xl px-6 py-16 text-center text-sm text-on-surface-variant">
-        {t("ownTeamOnly")}
-      </div>
-    );
+  if (!authLoading && (!isOwnTeam || !team)) {
+    return <OwnTeamOnlyNotice message={t("ownTeamOnly")} />;
   }
 
   if (loading && !overview) {
@@ -749,5 +752,13 @@ export default function AcademyStaffPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function AcademyStaffPage() {
+  return (
+    <Suspense fallback={<AcademyLoading />}>
+      <AcademyStaffContent />
+    </Suspense>
   );
 }
