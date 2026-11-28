@@ -1,4 +1,4 @@
-import { TeamTacticCode } from '@goalxi/database';
+import { MatchAttitude, TeamTacticCode } from '@goalxi/database';
 import { DefensiveLine, PitchWidth } from '../types/tactical-dimensions';
 
 export class TacticsResDto {
@@ -32,4 +32,5 @@ export class TacticsResDto {
    * state the player picks, not a missing setting.
    */
   teamTactic!: TeamTacticCode | null;
+  matchAttitude!: MatchAttitude;
 }

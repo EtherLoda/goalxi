@@ -1,18 +1,29 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, LessThanOrEqual, IsNull, Not } from 'typeorm';
+import {
+  Repository,
+  LessThan,
+  LessThanOrEqual,
+  IsNull,
+  Not,
+  In,
+} from 'typeorm';
 import {
   calculateMatchAttendance,
+  calculateRosterPower,
+  calculateTeamPowerRating,
   FanEntity,
   LeagueEntity,
   MatchEntity,
   MatchStatus,
   MatchType,
   MatchTacticsEntity,
+  PlayerEntity,
+  TeamEntity,
   Uuid,
   MatchEventEntity,
   StadiumEntity,
@@ -113,6 +124,12 @@ export class MatchSchedulerService {
     private fanRepository: Repository<FanEntity>,
     @InjectRepository(LeagueEntity)
     private leagueRepository: Repository<LeagueEntity>,
+    @Optional()
+    @InjectRepository(TeamEntity)
+    private teamRepository?: Repository<TeamEntity>,
+    @Optional()
+    @InjectRepository(PlayerEntity)
+    private playerRepository?: Repository<PlayerEntity>,
   ) {}
 
   /**
@@ -215,6 +232,11 @@ export class MatchSchedulerService {
           const attendanceValue =
             await this.computeAttendanceForPreprocess(match);
 
+          // Pre-lock dynamic TeamPowerRating snapshots for competitive senior matches
+          // so post-match morale, fan emotion, and perfDelta share one deterministic baseline.
+          const powerSnapshots =
+            await this.computePowerSnapshotsForPreprocess(match);
+
           // Atomic status-guard update. Without this, two cron ticks
           // could both pass the SCHEDULED-tacticsLocked-false filter
           // before either one calls `save`, then both `save` and
@@ -233,6 +255,12 @@ export class MatchSchedulerService {
               awayForfeit,
               weather: weatherValue,
               attendance: attendanceValue,
+              ...(powerSnapshots
+                ? {
+                    homePowerSnapshot: powerSnapshots.homePower,
+                    awayPowerSnapshot: powerSnapshots.awayPower,
+                  }
+                : {}),
             },
           );
           if (!updateResult.affected) {
@@ -338,6 +366,65 @@ export class MatchSchedulerService {
       homeStadium.capacity,
       league?.tier ?? 4,
     );
+  }
+
+  /**
+   * Recompute fresh Best-11 `rosterPower` for both clubs right before tactics
+   * lock and return their combined `TeamPowerRating` snapshots for `match`.
+   * Returns `null` for friendlies, youth matches, or when optional repos are absent.
+   */
+  private async computePowerSnapshotsForPreprocess(
+    match: MatchEntity,
+  ): Promise<{ homePower: number; awayPower: number } | null> {
+    if (
+      match.isYouth ||
+      match.type === MatchType.FRIENDLY ||
+      !this.teamRepository ||
+      !this.playerRepository
+    ) {
+      return null;
+    }
+
+    const [teams, players] = await Promise.all([
+      this.teamRepository.find({
+        where: { id: In([match.homeTeamId, match.awayTeamId]) as any },
+      }),
+      this.playerRepository.find({
+        where: { teamId: In([match.homeTeamId, match.awayTeamId]) },
+      }),
+    ]);
+
+    const homeTeam = teams.find((t) => t.id === match.homeTeamId);
+    const awayTeam = teams.find((t) => t.id === match.awayTeamId);
+    if (!homeTeam || !awayTeam) return null;
+
+    const homePlayers = players.filter((p) => p.teamId === match.homeTeamId);
+    const awayPlayers = players.filter((p) => p.teamId === match.awayTeamId);
+
+    const homeRoster =
+      homePlayers.length > 0
+        ? calculateRosterPower(homePlayers)
+        : homeTeam.rosterPower;
+    const awayRoster =
+      awayPlayers.length > 0
+        ? calculateRosterPower(awayPlayers)
+        : awayTeam.rosterPower;
+
+    await Promise.all([
+      this.teamRepository.update(
+        { id: homeTeam.id },
+        { rosterPower: homeRoster },
+      ),
+      this.teamRepository.update(
+        { id: awayTeam.id },
+        { rosterPower: awayRoster },
+      ),
+    ]);
+
+    return {
+      homePower: calculateTeamPowerRating(homeRoster, homeTeam.perfDelta),
+      awayPower: calculateTeamPowerRating(awayRoster, awayTeam.perfDelta),
+    };
   }
   /**
    * Find matches stuck in TACTICS_LOCKED whose scheduledAt is already past

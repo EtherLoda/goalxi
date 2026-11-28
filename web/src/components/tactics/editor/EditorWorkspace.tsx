@@ -17,6 +17,7 @@ import type {
   BenchSlot,
   DefensiveLineValue,
   LineupMap,
+  MatchAttitudeValue,
   PitchSlot,
   PitchWidthValue,
   PositionKey,
@@ -39,6 +40,9 @@ interface EditorWorkspaceProps {
   // Dimensions
   pitchWidth: PitchWidthValue;
   defensiveLine: DefensiveLineValue;
+  matchAttitude: MatchAttitudeValue;
+  attitudeRestricted: boolean;
+  onMatchAttitudeChange: (attitude: MatchAttitudeValue) => void;
   // Team tactic
   teamTactic: TeamTacticCodeValue | null;
   onTeamTacticChange: (tactic: TeamTacticCodeValue | null) => void;
@@ -117,6 +121,9 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     assignedPlayerIds,
     pitchWidth,
     defensiveLine,
+    matchAttitude,
+    attitudeRestricted,
+    onMatchAttitudeChange,
     teamTactic,
     onTeamTacticChange,
     events,
@@ -199,8 +206,11 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
       <DimensionsPanel
         pitchWidth={pitchWidth}
         defensiveLine={defensiveLine}
+        matchAttitude={matchAttitude}
         onChange={onDimensionChange}
+        onMatchAttitudeChange={onMatchAttitudeChange}
         disabled={isLocked}
+        attitudeRestricted={attitudeRestricted}
       />
       <GlassPanel size="sm">
         <div className="flex items-center gap-micro mb-tight">

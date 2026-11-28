@@ -861,6 +861,79 @@
         "experience-meaning",
         "condition-form-injury"
       ]
+    },
+    {
+      "id": "team-morale-and-attitude",
+      "intent": "morale_tactics",
+      "tags": [
+        "morale",
+        "match attitude",
+        "home advantage",
+        "psychology expert"
+      ],
+      "questions": [
+        "what does team morale do",
+        "how should I choose match attitude",
+        "what is the difference between relaxed and all out",
+        "is there home advantage",
+        "what does the psychology expert do"
+      ],
+      "keywords": [
+        "morale",
+        "attitude",
+        "relaxed",
+        "normal",
+        "all out",
+        "home advantage",
+        "psychology expert"
+      ],
+      "answer": "**Team Morale** is a club-wide indicator of match-day spirit (shown as an integer 0–10 tier from **Collapsed** to **Unstoppable**, with **Composed** in the middle). Both your own and your opponent's morale tier are visible pre-match.\n\n### How Morale Affects Matches\n- Morale applies only in **competitive senior fixtures** (league, cup, and play-offs). Friendlies and youth matches stay neutral and never gain or spend morale.\n- Higher morale lifts overall on-pitch sharpness and finishing composure; low morale drags performance down.\n- **Mild Home Advantage**: playing at home adds a temporary match-day morale boost driven by ground familiarity, home supporter mood, and crowd turnout (for that match only, never written permanently to team morale; neutral venues grant no home edge).\n\n### Match Attitude (Manager Mind Games)\nBefore kickoff, pick your **Match Attitude** in the tactics editor (your opponent's choice stays hidden until full time, then is revealed):\n- **Relaxed**: dial back intensity to conserve stamina and **build morale** for bigger fixtures ahead.\n- **Normal**: balanced intensity and standard stamina drain with no extra morale cost (also locked for friendlies and youth matches).\n- **All Out**: push for maximum match-day edge at the cost of faster stamina drain, more fouls, and a post-match morale hangover — ideal for decisive title, relegation, or knockout clashes.\n\n### How Morale Changes & Recovers\n- **Surprise-driven results**: post-match shifts depend on **how the result compares to pre-match expectations** — a heavy favorite cruising past an underdog earns only a modest lift, while an underdog snatching a draw or upset victory earns a major boost.\n- **Daily natural reversion**: morale gradually drifts back toward Composed each day. Hiring a **Psychology Expert** slows decay when morale is high and speeds recovery when morale is low (stronger at higher staff levels).\n- **Season rollover**: team morale resets to Composed at the start of a new season.",
+      "links": [
+        {
+          "label": "Club Overview",
+          "href": "/club"
+        },
+        {
+          "label": "Manage Staff",
+          "href": "/staff"
+        }
+      ],
+      "followUp": [
+        "fan-expectation-tiers",
+        "condition-form-injury"
+      ]
+    },
+    {
+      "id": "fan-expectation-tiers",
+      "intent": "fan_expectations",
+      "tags": [
+        "fan expectation",
+        "fan emotion",
+        "strength rating"
+      ],
+      "questions": [
+        "what is fan expectation",
+        "why did fan mood barely rise after a win",
+        "how does fan emotion change"
+      ],
+      "keywords": [
+        "fan expectation",
+        "fan emotion",
+        "heavy favorites",
+        "evenly matched",
+        "heavy underdogs",
+        "upset"
+      ],
+      "answer": "Before every competitive senior match, supporters form a 7-tier symmetric **Fan Expectation** based on both squads' current strength and recent form:\n- **Heavy Favorites / Clear Favorites / Slight Favorites**\n- **Evenly Matched**\n- **Slight Underdogs / Clear Underdogs / Heavy Underdogs**\n\n### How Supporter Mood Updates\n- **Driven by expectation gap**: post-match supporter mood responds to whether you **beat or fell short of pre-match expectations** — a routine win as Heavy Favorites gives only a modest bump, whereas an upset win or away point as underdogs fires up the fanbase; losing as clear favorites hits mood much harder.\n- **Competitive senior matches only**: friendlies and youth matches do not alter first-team supporter mood.\n- **Weekly cooling**: extreme highs and lows gently drift back toward neutral each week so supporter mood never gets permanently stuck.",
+      "links": [
+        {
+          "label": "View Matches",
+          "href": "/matches"
+        }
+      ],
+      "followUp": [
+        "team-morale-and-attitude"
+      ]
     }
   ]
 }

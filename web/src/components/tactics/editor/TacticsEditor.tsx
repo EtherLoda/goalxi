@@ -31,6 +31,7 @@ import {
   type BenchSlot,
   type EditorState,
   type LockState,
+  type MatchAttitudeValue,
   type MatchStatus,
   type PitchSlot,
   type PositionKey,
@@ -328,12 +329,25 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // ---------------------------------------------------------------------
   // Dimension change
   // ---------------------------------------------------------------------
+  const isAttitudeRestricted =
+    match.type === "friendly" ||
+    match.type === "youth_league" ||
+    Boolean(match.youthLeagueId);
+
   const handleDimensionChange = useCallback(
     (key: "pitchWidth" | "defensiveLine", value: string) => {
       if (state.lock.isLocked) return;
       dispatch({ type: "SET_DIMENSION", key, value: value as never });
     },
     [state.lock.isLocked, dispatch],
+  );
+
+  const handleMatchAttitudeChange = useCallback(
+    (attitude: MatchAttitudeValue) => {
+      if (state.lock.isLocked || isAttitudeRestricted) return;
+      dispatch({ type: "SET_MATCH_ATTITUDE", attitude });
+    },
+    [state.lock.isLocked, isAttitudeRestricted, dispatch],
   );
 
   const handleTeamTacticChange = useCallback(
@@ -534,7 +548,10 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     dispatch({ type: "SUBMIT_START" });
     try {
       const { serializeTactics } = await import("../api-helpers");
-      const payload = serializeTactics(matchId, teamId, stateRef.current.draft);
+      const draftToSubmit = isAttitudeRestricted
+        ? { ...stateRef.current.draft, matchAttitude: "normal" as const }
+        : stateRef.current.draft;
+      const payload = serializeTactics(matchId, teamId, draftToSubmit);
       await api.matches.submitTactics(matchId, payload);
       dispatch({ type: "SUBMIT_OK" });
       showToast(
@@ -557,6 +574,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     state.draft.events.length,
     matchId,
     teamId,
+    isAttitudeRestricted,
     dispatch,
     formation,
     t,
@@ -755,6 +773,9 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           assignedPlayerIds={assignedIds}
           pitchWidth={state.draft.pitchWidth}
           defensiveLine={state.draft.defensiveLine}
+          matchAttitude={state.draft.matchAttitude}
+          attitudeRestricted={isAttitudeRestricted}
+          onMatchAttitudeChange={handleMatchAttitudeChange}
           teamTactic={state.draft.teamTactic}
           onTeamTacticChange={handleTeamTacticChange}
           events={state.draft.events}

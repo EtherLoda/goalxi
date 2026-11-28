@@ -4,7 +4,12 @@ import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Job } from 'bullmq';
-import { FanEntity, TeamEntity, FAN_HIDDEN_CAP } from '@goalxi/database';
+import {
+  FanEntity,
+  TeamEntity,
+  FAN_HIDDEN_CAP,
+  calculateWeeklyFanEmotionReversion,
+} from '@goalxi/database';
 
 /**
  * Bilinear fan growth model.
@@ -101,6 +106,8 @@ export class FanProcessor extends WorkerHost {
           fan.fanEmotion,
         );
         fan.totalFans = Math.max(1000, fan.totalFans + change);
+        // Gentle weekly reversion (10% toward 50) so emotion doesn't stick at 0 or 100.
+        fan.fanEmotion = calculateWeeklyFanEmotionReversion(fan.fanEmotion);
 
         await this.fanRepo.save(fan);
         totalFansUpdated++;

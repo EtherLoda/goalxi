@@ -8,6 +8,7 @@ import { TeamCrest } from '@/components/match/TeamCrest';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { api, type TeamSummary, type VisitList } from '@/lib/api';
+import { getMoraleTierInfo } from '@/lib/morale';
 import { useGameStore } from '@/stores/gameStore';
 import { VisitTracker } from '@/components/visits/VisitTracker';
 import { VisitorsPanel } from '@/components/visits/VisitorsPanel';
@@ -233,6 +234,24 @@ export default function TeamPublicPage({ params }: PageProps) {
                 )}
               </dd>
             </div>
+
+            {team.moraleLevel != null && (() => {
+              const morale = getMoraleTierInfo(team.moraleLevel);
+              const lang = locale === 'zh' ? 'zh' : 'en';
+              return (
+                <div>
+                  <dt className="text-kicker text-on-surface-variant">
+                    {t('morale')}
+                  </dt>
+                  <dd className="mt-0.5 flex items-center gap-2 text-label font-bold">
+                    <span className={morale.textClass}>{morale.label[lang]}</span>
+                    <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${morale.chipClass}`}>
+                      {morale.level} / 10
+                    </span>
+                  </dd>
+                </div>
+              );
+            })()}
 
             <div>
               <dt className="text-kicker text-on-surface-variant">

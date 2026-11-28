@@ -1,4 +1,4 @@
-import { GAME_SETTINGS, TeamTacticCode } from '@goalxi/database';
+import { GAME_SETTINGS, MatchAttitude, TeamTacticCode } from '@goalxi/database';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -78,4 +78,12 @@ export class SubmitTacticsReqDto {
   @IsEnum(TeamTacticCode)
   @IsOptional()
   teamTactic?: TeamTacticCode | null;
+
+  /**
+   * Match attitude ('relaxed' | 'normal' | 'all_out'). Competitive senior
+   * matches only — friendlies and youth matches reject non-normal values.
+   */
+  @IsEnum(MatchAttitude)
+  @IsOptional()
+  matchAttitude?: MatchAttitude;
 }

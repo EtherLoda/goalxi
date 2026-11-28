@@ -108,6 +108,13 @@ export class MatchTacticsEntity extends BaseEntity {
     @Column({ name: 'team_tactic', type: 'varchar', length: 20, nullable: true })
     teamTactic?: string | null;
 
+    /**
+     * 赛前比赛态度 (`MatchAttitude`: 'relaxed' | 'normal' | 'all_out')。
+     * 仅正式赛可选，友谊赛与青训赛强制 'normal'；赛前对对手隐藏。
+     */
+    @Column({ name: 'match_attitude', type: 'varchar', length: 16, default: 'normal' })
+    matchAttitude!: string;
+
     @Column({ name: 'submitted_at', type: 'timestamp' })
     submittedAt!: Date;
 

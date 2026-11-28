@@ -9,7 +9,11 @@ import {
   normalizePositionKey,
 } from '../utils/attribute-calculator';
 import { NEUTRAL_STYLE, StyleModifiers } from '../style';
-import { gkSetPieceRating } from '@goalxi/database';
+import {
+  gkSetPieceRating,
+  MoraleModifiers,
+  NEUTRAL_MORALE_MODIFIERS,
+} from '@goalxi/database';
 import { ConditionSystem } from '../systems/condition.system';
 import { Player } from '../../types/player.types';
 import { PitchWidth } from '../types/tactics-config';
@@ -65,6 +69,13 @@ export class Team {
    */
   public style: StyleModifiers = { ...NEUTRAL_STYLE };
 
+  /**
+   * 本队的士气与比赛态度修正系数（含主队临场主场氛围）。默认全中性，
+   * 不影响既有逻辑。由调用方（SimulationProcessor / spec）在模拟前写入；
+   * 引擎只读。
+   */
+  public morale: MoraleModifiers = { ...NEUTRAL_MORALE_MODIFIERS };
+
   constructor(
     public name: string,
     public players: TacticalPlayer[],
@@ -107,7 +118,8 @@ export class Team {
       if (minutesDelta > 0) {
         current -=
           ConditionSystem.calculateFitnessDecay(minutesDelta) *
-          this.style.fitnessDecay;
+          this.style.fitnessDecay *
+          this.morale.fitnessDecay;
       }
 
       // Recovery
@@ -256,6 +268,16 @@ export class Team {
       }
     }
 
+    // 球队士气 + 比赛态度 + 主场临场氛围修正（团队级后乘，绝不写入
+    // AttributeCalculator 缓存；中性时 laneMult === 1，逐位无变化）。
+    if (this.morale.laneMult !== 1) {
+      for (const lane of lanes) {
+        laneStrengths[lane].attack *= this.morale.laneMult;
+        laneStrengths[lane].defense *= this.morale.laneMult;
+        laneStrengths[lane].possession *= this.morale.laneMult;
+      }
+    }
+
     // Round all lane strengths
     const roundedLaneStrengths: TeamSnapshot['laneStrengths'] = {
       left: {
@@ -297,7 +319,14 @@ export class Team {
       // in the cache untransformed, which keeps the AttributeCalculator
       // pure and testable.
       const specialtyMult = gkSaveMultiplier(player);
-      gkRating = parseFloat((rawRating * multiplier * specialtyMult).toFixed(2));
+      gkRating = parseFloat(
+        (
+          rawRating *
+          multiplier *
+          specialtyMult *
+          this.morale.conversionMult
+        ).toFixed(2),
+      );
     }
 
     this.snapshot = {

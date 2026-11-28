@@ -354,6 +354,8 @@ interface Team {
    * it is read from `stadium.team_id`), so it is optional everywhere else.
    */
   stadiumId?: string | null;
+  /** Visible integer morale tier (0–10); backend never exposes raw float morale. */
+  moraleLevel?: number;
 }
 
 /**
@@ -402,6 +404,7 @@ export interface TeamSummary {
   } | null;
   stadium: { name: string; capacity: number } | null;
   fans: { totalFans: number } | null;
+  moraleLevel?: number;
   standing: {
     season: number;
     position: number;
@@ -539,6 +542,15 @@ interface BenchConfig {
 // Tempo（比赛节奏）已整体删除，见 web/src/components/tactics/types.ts。
 type PitchWidthValue = "narrow" | "balanced" | "wide";
 type DefensiveLineValue = "low" | "mid" | "high";
+export type MatchAttitudeValue = "relaxed" | "normal" | "all_out";
+export type FanExpectationValue =
+  | "heavy_favorites"
+  | "clear_favorites"
+  | "slight_favorites"
+  | "evenly_matched"
+  | "slight_underdogs"
+  | "clear_underdogs"
+  | "heavy_underdogs";
 
 interface TacticsSubstitution {
   minute: number;
@@ -562,6 +574,7 @@ interface SubmitTacticsPayload {
   lineup: Record<string, number>;
   pitchWidth: PitchWidthValue;
   defensiveLine: DefensiveLineValue;
+  matchAttitude?: MatchAttitudeValue;
   /**
    * Always sent. `null` clears a previously stored tactic — omitting the
    * key would mean "keep whatever is stored", which is not what the editor
@@ -581,6 +594,7 @@ interface Tactics {
   lineup: Record<string, number>;
   pitchWidth: PitchWidthValue;
   defensiveLine: DefensiveLineValue;
+  matchAttitude?: MatchAttitudeValue;
   /** `null` = no team tactic (the engine stays neutral), not "unset". */
   teamTactic: TeamTacticCodeValue | null;
   substitutions: TacticsSubstitution[] | null;
@@ -1019,6 +1033,7 @@ interface MatchTeam {
   id: string;
   name: string;
   logo: string | null;
+  moraleLevel?: number;
 }
 
 /**
@@ -1116,6 +1131,12 @@ interface Match {
   /** Match-day attendance (home crowd). Only meaningful for completed
    *  matches; `null` for scheduled / in_progress fixtures. */
   attendance?: number | null;
+  /** 7-tier pre-match fan expectation for competitive senior fixtures. */
+  homeFanExpectation?: FanExpectationValue | null;
+  awayFanExpectation?: FanExpectationValue | null;
+  /** Revealed only once `status === "completed"`. */
+  homeMatchAttitude?: MatchAttitudeValue | null;
+  awayMatchAttitude?: MatchAttitudeValue | null;
 }
 
 interface MatchEvent {

@@ -10,7 +10,7 @@
  * handler and the apply-preset handler.
  */
 
-import type { TacticsDraft, TacticalEvent, PositionKey, PitchSlot, BenchSlot, TeamTacticCodeValue } from './types';
+import type { TacticsDraft, TacticalEvent, PositionKey, PitchSlot, BenchSlot, TeamTacticCodeValue, MatchAttitudeValue } from './types';
 import { ALL_POSITION_KEY_SET, BENCH_SLOT_SET, PITCH_SLOT_SET } from './types';
 import type { HydratePayload, PresetPayload } from './use-tactics-state';
 
@@ -24,6 +24,7 @@ export interface SubmitTacticsPayload {
   lineup: Record<string, number>;
   pitchWidth: 'narrow' | 'balanced' | 'wide';
   defensiveLine: 'low' | 'mid' | 'high';
+  matchAttitude: MatchAttitudeValue;
   /**
    * `null` clears any previously stored tactic; omitting the field keeps
    * it. The editor always sends it explicitly so "no tactic" is a
@@ -135,6 +136,7 @@ export function serializeTactics(
     lineup: flattenLineup(draft),
     pitchWidth: draft.pitchWidth,
     defensiveLine: draft.defensiveLine,
+    matchAttitude: draft.matchAttitude,
     teamTactic: draft.teamTactic,
     substitutions,
     instructions: { moves },
@@ -262,6 +264,7 @@ export function hydrateTactics(
         lineup: Record<string, number>;
         pitchWidth: 'narrow' | 'balanced' | 'wide';
         defensiveLine: 'low' | 'mid' | 'high';
+        matchAttitude?: MatchAttitudeValue;
         teamTactic?: TeamTacticCodeValue | null;
         substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
         instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
@@ -274,6 +277,7 @@ export function hydrateTactics(
       lineup: {},
       pitchWidth: 'balanced',
       defensiveLine: 'mid',
+      matchAttitude: 'normal',
       teamTactic: null,
       substitutions: null,
       instructions: null,
@@ -312,6 +316,7 @@ export function hydrateTactics(
     lineup,
     pitchWidth: tactics.pitchWidth,
     defensiveLine: tactics.defensiveLine,
+    matchAttitude: tactics.matchAttitude ?? 'normal',
     teamTactic: tactics.teamTactic ?? null,
     substitutions,
     instructions: moves.length > 0 ? { moves } : null,

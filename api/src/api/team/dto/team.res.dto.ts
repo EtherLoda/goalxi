@@ -47,6 +47,10 @@ export class TeamResDto {
   @Expose()
   staminaTrainingIntensity: number;
 
+  /** Floored team morale tier (0–10). Never exposes raw fractional morale. */
+  @Expose()
+  moraleLevel: number;
+
   @Expose()
   @Type(() => Date)
   trainingIntensityLastChangedAt: Date | null;

@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { TeamCrest } from "@/components/match/TeamCrest";
 import { api, type Team, type StadiumSummary } from "@/lib/api";
+import { getMoraleTierInfo } from "@/lib/morale";
 import { useCurrentTeamId } from "@/stores/gameStore";
 
 type Locale = "en" | "zh";
@@ -80,12 +81,13 @@ export default function ClubOverviewPage() {
             </header>
 
             {isLoading ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="h-32 rounded-xl bg-surface-container/30 animate-pulse" />
                     <div className="h-32 rounded-xl bg-surface-container/30 animate-pulse" />
                     <div className="h-32 rounded-xl bg-surface-container/30 animate-pulse" />
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="bg-surface-container-low rounded-xl p-6 border border-outline-variant/10">
                         <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-3">
                             <AppIcon name="stadium" className="text-base" />
@@ -100,6 +102,34 @@ export default function ClubOverviewPage() {
                             })}
                         </div>
                     </div>
+                    {(() => {
+                        const morale = getMoraleTierInfo(team?.moraleLevel);
+                        return (
+                            <div className="bg-surface-container-low rounded-xl p-6 border border-outline-variant/10">
+                                <div className="flex items-center justify-between gap-2 mb-3">
+                                    <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-on-surface-variant">
+                                        <AppIcon name="local_fire_department" className="text-base" />
+                                        <span>{t("morale.title")}</span>
+                                    </div>
+                                    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${morale.chipClass}`}>
+                                        {morale.level} / 10
+                                    </span>
+                                </div>
+                                <div className={`font-headline text-3xl font-black ${morale.textClass}`}>
+                                    {morale.label[locale]}
+                                </div>
+                                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                                    <div
+                                        className={`h-full rounded-full transition-all ${morale.barClass}`}
+                                        style={{ width: `${(morale.level / 10) * 100}%` }}
+                                    />
+                                </div>
+                                <p className="font-body text-xs text-on-surface-variant mt-2">
+                                    {t("morale.subtitle")}
+                                </p>
+                            </div>
+                        );
+                    })()}
                     <div className="bg-surface-container-low rounded-xl p-6 border border-outline-variant/10">
                         <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-3">
                             <AppIcon name="info" className="text-base" />

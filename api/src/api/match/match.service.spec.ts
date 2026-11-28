@@ -959,4 +959,83 @@ describe('MatchService', () => {
       }
     });
   });
+
+  describe('morale, matchAttitude & 7-tier fanExpectation', () => {
+    it('rejects non-normal matchAttitude on friendly or youth matches', async () => {
+      const friendlyMatch = {
+        id: 'm-friendly',
+        type: MatchType.FRIENDLY,
+        isYouth: false,
+        status: 'scheduled',
+        scheduledAt: new Date(Date.now() + 3_600_000 * 4),
+        homeTeamId: 'team-1',
+        awayTeamId: 'team-2',
+      } as unknown as MatchEntity;
+      mockMatchRepository.findOne.mockResolvedValueOnce(friendlyMatch);
+      mockTeamRepository.findOne.mockResolvedValueOnce({
+        id: 'team-1',
+        userId: 'user-1',
+      });
+
+      const dto = {
+        teamId: 'team-1',
+        formation: '4-4-2',
+        lineup: { GK: 1 },
+        matchAttitude: 'all_out',
+      } as unknown as SubmitTacticsReqDto;
+
+      await expect(
+        service.submitTactics('m-friendly', 'team-1', dto),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('hides matchAttitude before COMPLETED, reveals after COMPLETED, floors moraleLevel, and never leaks raw float morale', () => {
+      const baseMatch = {
+        id: 'm-1',
+        type: MatchType.LEAGUE,
+        isYouth: false,
+        status: 'scheduled',
+        scheduledAt: new Date(),
+        homeTeamId: 't-1',
+        awayTeamId: 't-2',
+        homeTeam: {
+          id: 't-1',
+          name: 'Home',
+          morale: 7.89,
+          rosterPower: 62,
+          perfDelta: 2,
+        },
+        awayTeam: {
+          id: 't-2',
+          name: 'Away',
+          morale: 4.95,
+          rosterPower: 50,
+          perfDelta: 0,
+        },
+      } as unknown as MatchEntity;
+
+      const preMatchDto = (service as any).mapToResDto(baseMatch, {
+        homeMatchAttitude: 'all_out',
+        awayMatchAttitude: 'relaxed',
+      });
+      expect(preMatchDto.homeTeam.moraleLevel).toBe(7);
+      expect(preMatchDto.awayTeam.moraleLevel).toBe(4);
+      expect((preMatchDto.homeTeam as any).morale).toBeUndefined();
+      expect((preMatchDto.homeTeam as any).rosterPower).toBeUndefined();
+      expect(preMatchDto.homeFanExpectation).toBeDefined();
+      expect(preMatchDto.awayFanExpectation).toBeDefined();
+      expect(preMatchDto.homeMatchAttitude).toBeNull();
+      expect(preMatchDto.awayMatchAttitude).toBeNull();
+
+      const completedDto = (service as any).mapToResDto(
+        { ...baseMatch, status: 'completed' },
+        {
+          homeMatchAttitude: 'all_out',
+          awayMatchAttitude: 'relaxed',
+        },
+      );
+      expect(completedDto.homeMatchAttitude).toBe('all_out');
+      expect(completedDto.awayMatchAttitude).toBe('relaxed');
+    });
+  });
 });

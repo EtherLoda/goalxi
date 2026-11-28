@@ -8,6 +8,7 @@ import {
   BenchConfig,
   FanEntity,
   generateUniqueShortCode,
+  getMoraleDisplayLevel,
   isValidShortCode,
   LeagueEntity,
   LeagueStandingEntity,
@@ -187,6 +188,7 @@ export class TeamService {
         ? { name: stadium.name, capacity: stadium.capacity }
         : null,
       fans: fan ? { totalFans: fan.totalFans } : null,
+      moraleLevel: getMoraleDisplayLevel(team.morale),
       standing: standing
         ? {
             season: standing.season,
@@ -528,6 +530,7 @@ export class TeamService {
       bio: team.bio,
       benchConfig: team.benchConfig,
       staminaTrainingIntensity: team.staminaTrainingIntensity,
+      moraleLevel: getMoraleDisplayLevel(team.morale),
       trainingIntensityLastChangedAt: team.trainingIntensityLastChangedAt,
       createdAt: team.createdAt,
       updatedAt: team.updatedAt,

@@ -1848,7 +1848,7 @@
       "team_doctor": "加快伤病恢复。",
       "tactical_assistant": "该岗位暂未实装游戏效果。",
       "finance_director": "该岗位暂未实装游戏效果。",
-      "psychology_expert": "该岗位暂未实装游戏效果。"
+      "psychology_expert": "减缓高士气自然回落，并在低士气时加快每日恢复。"
     }
   },
   "notification": {
@@ -2420,6 +2420,18 @@
         "low": "低",
         "mid": "中",
         "high": "高"
+      },
+      "matchAttitude": {
+        "label": "比赛态度",
+        "relaxed": "保留实力",
+        "normal": "正常出战",
+        "all_out": "全力以赴",
+        "restrictedHint": "友谊赛与青训赛固定为「正常出战」。",
+        "hint": {
+          "relaxed": "放低比赛强度以节省体能并积蓄士气，为关键硬仗留力。",
+          "normal": "标准比赛强度与体能消耗，无额外士气代价。",
+          "all_out": "倾力一战换取更强临场发挥，但体能消耗、犯规风险与赛后士气损耗更高。"
+        }
       }
     },
     "events": {
@@ -2591,6 +2603,10 @@
         "title": "主场",
         "none": "尚未建造球场",
         "capacity": "{n} 个座位"
+      },
+      "morale": {
+        "title": "球队士气",
+        "subtitle": "影响正式比赛临场表现，随赛果、比赛态度与每日恢复动态变化。"
       },
       "info": {
         "title": "身份信息",
@@ -3300,6 +3316,7 @@
     "noManager": "暂无经理",
     "stadium": "球场",
     "fans": "球迷",
+    "morale": "球队士气",
     "leaguePosition": "联赛名次",
     "seasonRecord": "本季战绩",
     "seasonLabel": "第",
@@ -3364,7 +3381,26 @@
     "weatherWindy": "大风",
     "weatherFoggy": "雾",
     "weatherSnowy": "雪",
-    "weatherStormy": "雷暴"
+    "weatherStormy": "雷暴",
+    "morale": "球队士气",
+    "fanExpectation": "球迷预期",
+    "matchAttitude": "比赛态度",
+    "homeShort": "主队",
+    "awayShort": "客队",
+    "fanExpectations": {
+      "heavy_favorites": "绝对热门",
+      "clear_favorites": "明显热门",
+      "slight_favorites": "略占优势",
+      "evenly_matched": "势均力敌",
+      "slight_underdogs": "略处下风",
+      "clear_underdogs": "明显劣势",
+      "heavy_underdogs": "绝对弱旅"
+    },
+    "matchAttitudes": {
+      "relaxed": "保留实力",
+      "normal": "正常出战",
+      "all_out": "全力以赴"
+    }
   },
   "matchPlayerCard": {
     "title": "球员",

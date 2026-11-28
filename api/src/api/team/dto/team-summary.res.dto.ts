@@ -194,6 +194,11 @@ export class TeamSummaryResDto {
   @Type(() => TeamSummaryFansDto)
   fans: TeamSummaryFansDto | null;
 
+  /** Floored team morale tier (0–10). Publicly visible; fractional part stays hidden. */
+  @Expose()
+  @ApiProperty()
+  moraleLevel: number;
+
   @Expose()
   @ApiProperty({ type: TeamSummaryStandingDto, nullable: true })
   @Type(() => TeamSummaryStandingDto)

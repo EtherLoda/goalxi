@@ -31,6 +31,12 @@ import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import React from 'react';
+import type { FanExpectationValue, MatchAttitudeValue } from '@/lib/api';
+import {
+  FAN_EXPECTATION_ACCENT,
+  MATCH_ATTITUDE_ACCENT,
+  getMoraleTierInfo,
+} from '@/lib/morale';
 import { weatherLabel } from '@/lib/weather-labels';
 
 /** The subset of `Match` this card reads. */
@@ -53,6 +59,12 @@ export interface MatchInfoSource {
   attendance?: number | null;
   capacity?: number | null;
   ticketRevenue?: number | null;
+  homeTeam?: { id?: string; name?: string; moraleLevel?: number };
+  awayTeam?: { id?: string; name?: string; moraleLevel?: number };
+  homeFanExpectation?: FanExpectationValue | null;
+  awayFanExpectation?: FanExpectationValue | null;
+  homeMatchAttitude?: MatchAttitudeValue | null;
+  awayMatchAttitude?: MatchAttitudeValue | null;
 }
 
 type TFn = ReturnType<typeof useTranslations<'matchInfo'>>;
@@ -315,6 +327,137 @@ export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
           </FactRow>
         </div>
       )}
+
+      {/* ---------- morale, fan expectation & revealed match attitude ---- */}
+      {(match.homeTeam?.moraleLevel != null ||
+        match.awayTeam?.moraleLevel != null ||
+        match.homeFanExpectation != null ||
+        match.awayFanExpectation != null ||
+        match.homeMatchAttitude != null ||
+        match.awayMatchAttitude != null) && (() => {
+        const lang = locale === 'zh' ? 'zh' : 'en';
+        const homeMorale =
+          match.homeTeam?.moraleLevel != null
+            ? getMoraleTierInfo(match.homeTeam.moraleLevel)
+            : null;
+        const awayMorale =
+          match.awayTeam?.moraleLevel != null
+            ? getMoraleTierInfo(match.awayTeam.moraleLevel)
+            : null;
+        return (
+          <div className="mt-3 border-t border-white/[0.07] pt-2.5 space-y-2.5">
+            {(homeMorale || awayMorale) && (
+              <div className="space-y-1">
+                <div className={KICKER}>{t('morale')}</div>
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  {homeMorale && (
+                    <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                      <div className="truncate text-[10px] text-on-surface-variant">
+                        {match.homeTeam?.name ?? t('homeShort')}
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-1">
+                        <span className={`font-semibold ${homeMorale.textClass}`}>
+                          {homeMorale.label[lang]}
+                        </span>
+                        <span className="tabular-nums text-[10px] text-on-surface-variant">
+                          {homeMorale.level}/10
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {awayMorale && (
+                    <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                      <div className="truncate text-[10px] text-on-surface-variant">
+                        {match.awayTeam?.name ?? t('awayShort')}
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-1">
+                        <span className={`font-semibold ${awayMorale.textClass}`}>
+                          {awayMorale.label[lang]}
+                        </span>
+                        <span className="tabular-nums text-[10px] text-on-surface-variant">
+                          {awayMorale.level}/10
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {(match.homeFanExpectation || match.awayFanExpectation) && (
+              <div className="space-y-1">
+                <div className={KICKER}>{t('fanExpectation')}</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {match.homeFanExpectation && (() => {
+                    const meta = FAN_EXPECTATION_ACCENT[match.homeFanExpectation];
+                    return (
+                      <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                        <div className="truncate text-[10px] text-on-surface-variant">
+                          {match.homeTeam?.name ?? t('homeShort')}
+                        </div>
+                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
+                          <AppIcon name={meta.icon} className="text-[12px]" />
+                          {t(`fanExpectations.${match.homeFanExpectation}` as never)}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                  {match.awayFanExpectation && (() => {
+                    const meta = FAN_EXPECTATION_ACCENT[match.awayFanExpectation];
+                    return (
+                      <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                        <div className="truncate text-[10px] text-on-surface-variant">
+                          {match.awayTeam?.name ?? t('awayShort')}
+                        </div>
+                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
+                          <AppIcon name={meta.icon} className="text-[12px]" />
+                          {t(`fanExpectations.${match.awayFanExpectation}` as never)}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {(match.homeMatchAttitude || match.awayMatchAttitude) && (
+              <div className="space-y-1">
+                <div className={KICKER}>{t('matchAttitude')}</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {match.homeMatchAttitude && (() => {
+                    const meta = MATCH_ATTITUDE_ACCENT[match.homeMatchAttitude];
+                    return (
+                      <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                        <div className="truncate text-[10px] text-on-surface-variant">
+                          {match.homeTeam?.name ?? t('homeShort')}
+                        </div>
+                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
+                          <AppIcon name={meta.icon} className="text-[12px]" />
+                          {t(`matchAttitudes.${match.homeMatchAttitude}` as never)}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                  {match.awayMatchAttitude && (() => {
+                    const meta = MATCH_ATTITUDE_ACCENT[match.awayMatchAttitude];
+                    return (
+                      <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                        <div className="truncate text-[10px] text-on-surface-variant">
+                          {match.awayTeam?.name ?? t('awayShort')}
+                        </div>
+                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
+                          <AppIcon name={meta.icon} className="text-[12px]" />
+                          {t(`matchAttitudes.${match.awayMatchAttitude}` as never)}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

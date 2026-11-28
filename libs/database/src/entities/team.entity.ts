@@ -125,6 +125,26 @@ export class TeamEntity extends AbstractEntity {
     @Column({ name: 'elo_rating', type: 'int', default: 1500 })
     eloRating: number;
 
+    /**
+     * 球队士气 (0.00–10.99，中性平衡点 5.50)。
+     * 对外展示一律 `Math.floor(morale)` 整数 0–10，禁止向客户端下发小数位。
+     */
+    @Column({ name: 'morale', type: 'float', default: 5.5 })
+    morale!: number;
+
+    /**
+     * 俱乐部常态最佳 11 人纸面即战力 (0–100+)，不含潜力与核心特技。
+     * 内部隐藏指标，与 `perfDelta` 共同组成 `TeamPowerRating`。
+     */
+    @Column({ name: 'roster_power', type: 'float', default: 40 })
+    rosterPower!: number;
+
+    /**
+     * 有界实战表现残差 (-8.0 ~ +8.0)，仅由正式赛驱动并向 0 衰减。
+     */
+    @Column({ name: 'perf_delta', type: 'float', default: 0 })
+    perfDelta!: number;
+
     @OneToMany('MatchEntity', (match: MatchEntity) => match.homeTeam)
     homeMatches: MatchEntity[];
 

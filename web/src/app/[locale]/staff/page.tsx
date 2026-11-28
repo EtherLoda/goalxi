@@ -25,7 +25,6 @@ const ROLE_ORDER = [
 const NO_EFFECT_ROLES = new Set([
   "tactical_assistant",
   "finance_director",
-  "psychology_expert",
 ]);
 
 const ROLE_INDEX = new Map<string, number>(

@@ -1,6 +1,6 @@
 import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In, IsNull, EntityManager } from 'typeorm';
@@ -27,6 +27,14 @@ import {
   applyInjuryBatch,
   StaffEntity,
   StaffRole,
+  FanEntity,
+  StadiumEntity,
+  MatchAttitude,
+  MORALE_NEUTRAL,
+  isMatchAttitude,
+  calculateHomeMoraleBonus,
+  calculateEffectiveMorale,
+  resolveMoraleModifiers,
   calculateMatchExperience,
   addExperience,
   Uuid,
@@ -285,6 +293,12 @@ export class SimulationProcessor extends WorkerHost {
     private readonly competitionStatsRepo: Repository<PlayerCompetitionStatsEntity>,
     private readonly dataSource: DataSource,
     private readonly notificationService: NotificationService,
+    @Optional()
+    @InjectRepository(FanEntity)
+    private readonly fanRepository?: Repository<FanEntity>,
+    @Optional()
+    @InjectRepository(StadiumEntity)
+    private readonly stadiumRepository?: Repository<StadiumEntity>,
   ) {
     super();
   }
@@ -752,6 +766,59 @@ export class SimulationProcessor extends WorkerHost {
       awayDoctorLevel,
       match.awayTeamId,
     );
+
+    // Team Morale + Match Attitude + Home Advantage (competitive senior matches only).
+    // Friendlies and youth fixtures keep NEUTRAL_MORALE_MODIFIERS.
+    const isCompetitiveSenior =
+      !match.isYouth && match.type !== MatchType.FRIENDLY;
+    if (isCompetitiveSenior) {
+      const [homeFan, homeStadium] = await Promise.all([
+        this.fanRepository
+          ? this.fanRepository.findOne({ where: { teamId: match.homeTeamId } })
+          : Promise.resolve(null),
+        this.stadiumRepository
+          ? this.stadiumRepository.findOne({
+              where: { teamId: match.homeTeamId },
+            })
+          : Promise.resolve(null),
+      ]);
+
+      const isNeutralVenue = Boolean(
+        match.stadiumId && homeStadium && match.stadiumId !== homeStadium.id,
+      );
+      const homeBonus = calculateHomeMoraleBonus({
+        isNeutralVenue,
+        fanEmotion: homeFan?.fanEmotion ?? 50,
+        attendance: match.attendance ?? 0,
+      });
+
+      const homeBaseMorale = homeTeamEntity?.isBot
+        ? MORALE_NEUTRAL
+        : (homeTeamEntity?.morale ?? MORALE_NEUTRAL);
+      const awayBaseMorale = awayTeamEntity?.isBot
+        ? MORALE_NEUTRAL
+        : (awayTeamEntity?.morale ?? MORALE_NEUTRAL);
+
+      const homeAttitude = homeTeamEntity?.isBot
+        ? MatchAttitude.NORMAL
+        : isMatchAttitude(homeTactics.matchAttitude)
+          ? homeTactics.matchAttitude
+          : MatchAttitude.NORMAL;
+      const awayAttitude = awayTeamEntity?.isBot
+        ? MatchAttitude.NORMAL
+        : isMatchAttitude(awayTactics.matchAttitude)
+          ? awayTactics.matchAttitude
+          : MatchAttitude.NORMAL;
+
+      tA.morale = resolveMoraleModifiers(
+        calculateEffectiveMorale(homeBaseMorale, homeBonus),
+        homeAttitude,
+      );
+      tB.morale = resolveMoraleModifiers(
+        calculateEffectiveMorale(awayBaseMorale, 0),
+        awayAttitude,
+      );
+    }
 
     // Normalize weather string for MatchEngine
     const normalizedWeather = weather || 'cloudy';

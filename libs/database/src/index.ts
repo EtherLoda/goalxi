@@ -110,5 +110,7 @@ export * from "./services/specialty-generator";
 export * from "./services/init-date-resolver";
 export * from "./services/cup-calculator";
 export * from "./services/thielen-ehv";
+export * from "./services/morale-calculator";
+export * from "./services/team-power-calculator";
 export * from "./types/match-event-data";
 export * from "./types/simulation-player";

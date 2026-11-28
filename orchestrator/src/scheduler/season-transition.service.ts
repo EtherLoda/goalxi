@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -7,6 +7,8 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
+  MORALE_NEUTRAL,
+  TeamEntity,
   GAME_SETTINGS,
   currentSeasonWeek,
   resolveGameStart,
@@ -63,6 +65,9 @@ export class SeasonTransitionService {
     private readonly leagueStandingService: LeagueStandingService,
     private readonly seasonArchiveService: SeasonArchiveService,
     private readonly financeSeasonSummaryService: FinanceSeasonSummaryService,
+    @Optional()
+    @InjectRepository(TeamEntity)
+    private readonly teamRepository?: Repository<TeamEntity>,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
@@ -334,6 +339,19 @@ export class SeasonTransitionService {
             error.stack,
           );
         }
+      }
+
+      // 6. 新赛季士气重置（全非 BOT 球队回 5.50）与实战残差衰减（perfDelta × 0.50）
+      if (this.teamRepository) {
+        await this.teamRepository
+          .createQueryBuilder()
+          .update(TeamEntity)
+          .set({
+            morale: MORALE_NEUTRAL,
+            perfDelta: () => '"perf_delta" * 0.5',
+          })
+          .where('"is_bot" = false')
+          .execute();
       }
 
       this.logger.info(

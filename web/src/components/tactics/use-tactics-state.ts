@@ -13,6 +13,7 @@ import {
   type EditorState,
   type LineupMap,
   type LockState,
+  type MatchAttitudeValue,
   type PitchSlot,
   type PitchWidthValue,
   type PositionKey,
@@ -41,6 +42,7 @@ export interface HydratePayload {
   lineup: Record<string, number>;        // slot → playerId
   pitchWidth: PitchWidthValue;
   defensiveLine: DefensiveLineValue;
+  matchAttitude?: MatchAttitudeValue;
   /** `null` is "no tactic", the state every pre-feature row is in. */
   teamTactic?: TeamTacticCodeValue | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
@@ -72,6 +74,7 @@ export type Action =
   | { type: 'UPDATE_EVENT'; index: number; patch: Partial<TacticalEvent> }
   | { type: 'REMOVE_EVENT'; index: number }
   | { type: 'SET_DIMENSION'; key: 'pitchWidth' | 'defensiveLine'; value: PitchWidthValue | DefensiveLineValue }
+  | { type: 'SET_MATCH_ATTITUDE'; attitude: MatchAttitudeValue }
   | { type: 'SET_TEAM_TACTIC'; tactic: TeamTacticCodeValue | null }
   | { type: 'SET_PRESET'; id: string | null }
   | { type: 'TICK_LOCK'; now: number; scheduledAt: string }
@@ -177,6 +180,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
           events: sortEventsByMinute(events),
           pitchWidth: payload.pitchWidth,
           defensiveLine: payload.defensiveLine,
+          matchAttitude: payload.matchAttitude ?? 'normal',
           teamTactic: payload.teamTactic ?? null,
           activePresetId: payload.presetId,
           isDirty: false,
@@ -238,6 +242,12 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'SET_DIMENSION': {
       const draft = { ...state.draft, [action.key]: action.value };
       return markDirty({ ...state, draft: draft as TacticsDraft });
+    }
+
+    case 'SET_MATCH_ATTITUDE': {
+      if (state.draft.matchAttitude === action.attitude) return state;
+      const draft = { ...state.draft, matchAttitude: action.attitude };
+      return markDirty({ ...state, draft });
     }
 
     case 'SET_TEAM_TACTIC': {
@@ -319,6 +329,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
           events: sortEventsByMinute(events),
           pitchWidth: state.draft.pitchWidth,
           defensiveLine: state.draft.defensiveLine,
+          matchAttitude: state.draft.matchAttitude,
           teamTactic: action.preset.teamTactic ?? null,
           activePresetId: action.preset.id,
           isDirty: false,

@@ -1,9 +1,16 @@
 import {
+  calculateExpectedMatchScore,
   calculateMatchAttendance,
+  calculateNextPerfDelta,
+  calculatePostMatchMorale,
+  calculateTeamPowerRating,
   FanEntity,
   FINANCE_CONSTANTS,
+  HOME_EXPECTED_SHIFT,
   InjuryEntity,
+  isMatchAttitude,
   LeagueStandingEntity,
+  MatchAttitude,
   MatchEntity,
   MatchEventEntity,
   MatchStatus,
@@ -137,8 +144,11 @@ export class MatchCompletionService {
     // 4. Update ELO ratings
     await this.updateEloRatings(match);
 
-    // 5. Update Fan Morale and Calculate Revenue
-    await this.updateFanAndRevenue(match);
+    // 4.5. Update Team Morale & Dynamic Power Performance Residual (competitive senior matches only)
+    const expectedScores = await this.updateTeamMoraleAndPerf(match);
+
+    // 5. Update Fan Emotion (by TeamPowerRating expectation) and Calculate Revenue
+    await this.updateFanAndRevenue(match, expectedScores);
 
     // 6. Instant injury recovery for bot players
     await this.recoverBotPlayerInjuries(match);
@@ -692,9 +702,156 @@ export class MatchCompletionService {
   }
 
   /**
-   * Update fan morale and calculate stadium revenue
+   * Whether a match counts toward competitive senior morale, dynamic power
+   * `perfDelta`, and first-team `fanEmotion`. Excludes youth fixtures,
+   * friendlies, and forfeits.
    */
-  private async updateFanAndRevenue(match: MatchEntity): Promise<void> {
+  private isCompetitiveSeniorMatch(match: MatchEntity): boolean {
+    return (
+      !match.isYouth &&
+      match.type !== MatchType.FRIENDLY &&
+      !match.homeForfeit &&
+      !match.awayForfeit
+    );
+  }
+
+  /**
+   * Atomically update both teams' `morale` and `perfDelta` after a competitive
+   * senior match. Returns the pre-match expected scores (`homeExpected`,
+   * `awayExpected`) so `updateFanAndRevenue` uses the exact same expectation.
+   */
+  private async updateTeamMoraleAndPerf(
+    match: MatchEntity,
+  ): Promise<{ homeExpected: number; awayExpected: number } | null> {
+    if (
+      match.homeScore === undefined ||
+      match.awayScore === undefined ||
+      !this.isCompetitiveSeniorMatch(match)
+    ) {
+      return null;
+    }
+
+    const [homeStadium, homeTactics, awayTactics] = await Promise.all([
+      this.stadiumRepository.findOne({ where: { teamId: match.homeTeamId } }),
+      this.tacticsRepository.findOne({
+        where: { matchId: match.id, teamId: match.homeTeamId },
+      }),
+      this.tacticsRepository.findOne({
+        where: { matchId: match.id, teamId: match.awayTeamId },
+      }),
+    ]);
+
+    const isNeutralVenue = Boolean(
+      match.stadiumId && homeStadium && match.stadiumId !== homeStadium.id,
+    );
+    const homeShift = isNeutralVenue ? 0 : HOME_EXPECTED_SHIFT;
+
+    const homeActualScore: 0 | 0.5 | 1 =
+      match.homeScore > match.awayScore
+        ? 1
+        : match.homeScore < match.awayScore
+          ? 0
+          : 0.5;
+    const awayActualScore: 0 | 0.5 | 1 =
+      homeActualScore === 1 ? 0 : homeActualScore === 0 ? 1 : 0.5;
+    const homeGoalDiff = match.homeScore - match.awayScore;
+
+    const homeAttitude = isMatchAttitude(homeTactics?.matchAttitude)
+      ? homeTactics!.matchAttitude
+      : MatchAttitude.NORMAL;
+    const awayAttitude = isMatchAttitude(awayTactics?.matchAttitude)
+      ? awayTactics!.matchAttitude
+      : MatchAttitude.NORMAL;
+
+    return this.dataSource.transaction(async (manager) => {
+      const txTeamRepo = manager.getRepository(TeamEntity);
+
+      // Deterministic lock order (id ASC) to prevent deadlocks under concurrent completions.
+      const orderedIds = [match.homeTeamId, match.awayTeamId].sort();
+      const first = await txTeamRepo.findOne({
+        where: { id: orderedIds[0] as Uuid },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const second = await txTeamRepo.findOne({
+        where: { id: orderedIds[1] as Uuid },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      const homeTeam = first?.id === match.homeTeamId ? first : second;
+      const awayTeam = first?.id === match.awayTeamId ? first : second;
+      if (!homeTeam || !awayTeam) {
+        return null;
+      }
+
+      const homePower =
+        match.homePowerSnapshot ??
+        calculateTeamPowerRating(
+          homeTeam.rosterPower ?? 40,
+          homeTeam.perfDelta ?? 0,
+        );
+      const awayPower =
+        match.awayPowerSnapshot ??
+        calculateTeamPowerRating(
+          awayTeam.rosterPower ?? 40,
+          awayTeam.perfDelta ?? 0,
+        );
+
+      const homeExpected = calculateExpectedMatchScore(
+        homePower,
+        awayPower,
+        homeShift,
+      );
+      const awayExpected = Math.round((1 - homeExpected) * 10000) / 10000;
+
+      if (!homeTeam.isBot) {
+        const nextHomeMorale = calculatePostMatchMorale({
+          currentMorale: homeTeam.morale ?? 5.5,
+          attitude: homeAttitude,
+          actualScore: homeActualScore,
+          expectedScore: homeExpected,
+          goalDiff: homeGoalDiff,
+        });
+        const nextHomePerf = calculateNextPerfDelta(
+          homeTeam.perfDelta ?? 0,
+          homeActualScore,
+          homeExpected,
+        );
+        await txTeamRepo.update(
+          { id: homeTeam.id },
+          { morale: nextHomeMorale.moraleAfter, perfDelta: nextHomePerf },
+        );
+      }
+
+      if (!awayTeam.isBot) {
+        const nextAwayMorale = calculatePostMatchMorale({
+          currentMorale: awayTeam.morale ?? 5.5,
+          attitude: awayAttitude,
+          actualScore: awayActualScore,
+          expectedScore: awayExpected,
+          goalDiff: -homeGoalDiff,
+        });
+        const nextAwayPerf = calculateNextPerfDelta(
+          awayTeam.perfDelta ?? 0,
+          awayActualScore,
+          awayExpected,
+        );
+        await txTeamRepo.update(
+          { id: awayTeam.id },
+          { morale: nextAwayMorale.moraleAfter, perfDelta: nextAwayPerf },
+        );
+      }
+
+      return { homeExpected, awayExpected };
+    });
+  }
+
+  /**
+   * Update fan emotion (competitive senior matches only) and calculate stadium revenue.
+   */
+  private async updateFanAndRevenue(
+    match: MatchEntity,
+    expectedScores?: { homeExpected: number; awayExpected: number } | null,
+  ): Promise<void> {
     if (
       !match.homeTeam ||
       !match.awayTeam ||
@@ -705,42 +862,60 @@ export class MatchCompletionService {
     }
 
     const tier = match.league?.tier || 4;
-    const homeElo = match.homeTeam.eloRating || 1500;
-    const awayElo = match.awayTeam.eloRating || 1500;
 
-    // Get expected points for home team
-    const homeExpected = this.fanService.getExpectedPoints(homeElo, awayElo);
-    const awayExpected = this.fanService.getExpectedPoints(awayElo, homeElo);
+    if (this.isCompetitiveSeniorMatch(match)) {
+      let homeExpected = expectedScores?.homeExpected;
+      let awayExpected = expectedScores?.awayExpected;
+      if (homeExpected === undefined || awayExpected === undefined) {
+        const homePower =
+          match.homePowerSnapshot ??
+          calculateTeamPowerRating(
+            match.homeTeam.rosterPower,
+            match.homeTeam.perfDelta,
+          );
+        const awayPower =
+          match.awayPowerSnapshot ??
+          calculateTeamPowerRating(
+            match.awayTeam.rosterPower,
+            match.awayTeam.perfDelta,
+          );
+        homeExpected = calculateExpectedMatchScore(
+          homePower,
+          awayPower,
+          HOME_EXPECTED_SHIFT,
+        );
+        awayExpected = Math.round((1 - homeExpected) * 10000) / 10000;
+      }
 
-    // Determine results
-    const homeResult: 'W' | 'D' | 'L' =
-      match.homeScore > match.awayScore
-        ? 'W'
-        : match.homeScore < match.awayScore
-          ? 'L'
-          : 'D';
-    const awayResult: 'W' | 'D' | 'L' =
-      homeResult === 'W' ? 'L' : homeResult === 'L' ? 'W' : 'D';
+      const homeResult: 'W' | 'D' | 'L' =
+        match.homeScore > match.awayScore
+          ? 'W'
+          : match.homeScore < match.awayScore
+            ? 'L'
+            : 'D';
+      const awayResult: 'W' | 'D' | 'L' =
+        homeResult === 'W' ? 'L' : homeResult === 'L' ? 'W' : 'D';
+      const homeActualScore: 0 | 0.5 | 1 =
+        homeResult === 'W' ? 1 : homeResult === 'D' ? 0.5 : 0;
+      const awayActualScore: 0 | 0.5 | 1 =
+        awayResult === 'W' ? 1 : awayResult === 'D' ? 0.5 : 0;
+      const homeGoalDiff = match.homeScore - match.awayScore;
 
-    // Calculate actual points
-    const homeActualPoints =
-      homeResult === 'W' ? 3 : homeResult === 'D' ? 1 : 0;
-    const awayActualPoints =
-      awayResult === 'W' ? 3 : awayResult === 'D' ? 1 : 0;
-
-    // Update fan morale
-    await this.fanService.updateAfterMatch(
-      match.homeTeamId,
-      homeActualPoints,
-      homeExpected,
-      homeResult,
-    );
-    await this.fanService.updateAfterMatch(
-      match.awayTeamId,
-      awayActualPoints,
-      awayExpected,
-      awayResult,
-    );
+      await this.fanService.updateAfterMatchByPower(
+        match.homeTeamId,
+        homeActualScore,
+        homeExpected,
+        homeGoalDiff,
+        homeResult,
+      );
+      await this.fanService.updateAfterMatchByPower(
+        match.awayTeamId,
+        awayActualScore,
+        awayExpected,
+        -homeGoalDiff,
+        awayResult,
+      );
+    }
 
     // Calculate and record stadium revenue
     await this.calculateStadiumRevenue(match, tier);

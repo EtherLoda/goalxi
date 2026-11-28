@@ -305,4 +305,62 @@ describe('FanService', () => {
       }
     });
   });
+
+  describe('updateAfterMatchByPower', () => {
+    it('gives a larger emotion lift for an underdog upset than a heavy favorite win', async () => {
+      const underdogFan = {
+        teamId: 'team-underdog',
+        fanEmotion: 50,
+        recentForm: '',
+      } as unknown as FanEntity;
+      const favoriteFan = {
+        teamId: 'team-favorite',
+        fanEmotion: 50,
+        recentForm: '',
+      } as unknown as FanEntity;
+
+      (fanRepository.findOne as jest.Mock)
+        .mockResolvedValueOnce(underdogFan)
+        .mockResolvedValueOnce(favoriteFan);
+      (fanRepository.save as jest.Mock).mockImplementation(async (f) => f);
+
+      const resUnderdog = await service.updateAfterMatchByPower(
+        'team-underdog',
+        1,
+        0.15,
+        1,
+        'W',
+      );
+      const resFavorite = await service.updateAfterMatchByPower(
+        'team-favorite',
+        1,
+        0.85,
+        1,
+        'W',
+      );
+
+      expect(resUnderdog!.fanEmotion).toBeGreaterThan(resFavorite!.fanEmotion);
+      expect(resUnderdog!.recentForm).toBe('W');
+    });
+
+    it('clamps fanEmotion within [0, 100]', async () => {
+      const fan = {
+        teamId: 'team-low',
+        fanEmotion: 2,
+        recentForm: 'LLLL',
+      } as unknown as FanEntity;
+      (fanRepository.findOne as jest.Mock).mockResolvedValueOnce(fan);
+      (fanRepository.save as jest.Mock).mockImplementation(async (f) => f);
+
+      const res = await service.updateAfterMatchByPower(
+        'team-low',
+        0,
+        0.9,
+        -4,
+        'L',
+      );
+      expect(res!.fanEmotion).toBe(0);
+      expect(res!.recentForm).toBe('LLLLL');
+    });
+  });
 });

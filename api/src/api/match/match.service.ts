@@ -1,9 +1,17 @@
 import {
+  calculateExpectedMatchScore,
+  calculateTeamPowerRating,
   checkTacticRequirement,
   CupBracketSlotEntity,
+  FanExpectation,
   GAME_SETTINGS,
+  getFanExpectation,
+  getMoraleDisplayLevel,
+  HOME_EXPECTED_SHIFT,
+  isMatchAttitude,
   isTeamTacticCode,
   LeagueEntity,
+  MatchAttitude,
   MatchEntity,
   MatchEventEntity,
   MatchStatus,
@@ -240,10 +248,9 @@ export class MatchService {
   }
 
   async findOne(id: string): Promise<MatchResDto> {
-    // `v3`: the venue link moved from `stadiumTeamId` to `stadiumId`. Bumping
-    // the key retires the previous entries immediately instead of serving
-    // matches with a link to the wrong page until their hour-long TTL expires.
-    const cacheKey = `match:v3:${id}`;
+    // `v4`: adds floored moraleLevel, 7-tier pre-match fan expectations, and
+    // post-completion revealed match attitudes.
+    const cacheKey = `match:v4:${id}`;
     const cachedMatch = await this.cacheManager.get<MatchResDto>(cacheKey);
 
     if (cachedMatch) {
@@ -275,7 +282,33 @@ export class MatchService {
       cupRound = slot?.roundNumber ?? null;
     }
 
-    const result = this.mapToResDto(match, { cupId, cupRound });
+    // Reveal match attitudes ONLY after match completion.
+    let homeMatchAttitude: MatchAttitude | null = null;
+    let awayMatchAttitude: MatchAttitude | null = null;
+    if (
+      match.status === MatchStatus.COMPLETED &&
+      !match.isYouth &&
+      match.type !== MatchType.FRIENDLY
+    ) {
+      const tacticsRows = await this.tacticsRepository.find({
+        where: { matchId: id },
+        select: ['teamId', 'matchAttitude'],
+      });
+      for (const row of tacticsRows) {
+        const attitude = isMatchAttitude(row.matchAttitude)
+          ? row.matchAttitude
+          : MatchAttitude.NORMAL;
+        if (row.teamId === match.homeTeamId) homeMatchAttitude = attitude;
+        if (row.teamId === match.awayTeamId) awayMatchAttitude = attitude;
+      }
+    }
+
+    const result = this.mapToResDto(match, {
+      cupId,
+      cupRound,
+      homeMatchAttitude,
+      awayMatchAttitude,
+    });
 
     // Cache completed matches for 1 hour, others for 1 minute
     const ttl = match.status === MatchStatus.COMPLETED ? 3600000 : 60000;
@@ -527,6 +560,23 @@ export class MatchService {
       );
     }
 
+    // Match attitude gate: only competitive senior matches may choose
+    // RELAXED / ALL_OUT (friendlies and youth fixtures are locked to NORMAL).
+    const isCompetitiveSenior =
+      !match.isYouth && match.type !== MatchType.FRIENDLY;
+    if (
+      !isCompetitiveSenior &&
+      dto.matchAttitude !== undefined &&
+      dto.matchAttitude !== MatchAttitude.NORMAL
+    ) {
+      throw new BadRequestException(
+        'Match attitude can only be set for competitive senior matches',
+      );
+    }
+    const requestedAttitude = isCompetitiveSenior
+      ? dto.matchAttitude
+      : MatchAttitude.NORMAL;
+
     // If presetId provided, load preset
     let lineup = dto.lineup;
     let formation = dto.formation;
@@ -650,6 +700,9 @@ export class MatchService {
       if (requestedTactic !== undefined) {
         tactics.teamTactic = requestedTactic;
       }
+      if (requestedAttitude !== undefined) {
+        tactics.matchAttitude = requestedAttitude;
+      }
     } else {
       // Create new
       tactics = this.tacticsRepository.create({
@@ -666,6 +719,7 @@ export class MatchService {
         pitchWidth: pitchWidth || 'balanced',
         defensiveLine: defensiveLine || 'mid',
         teamTactic: requestedTactic ?? null,
+        matchAttitude: requestedAttitude ?? MatchAttitude.NORMAL,
       });
     }
 
@@ -815,11 +869,48 @@ export class MatchService {
 
   private mapToResDto(
     match: MatchEntity,
-    cupContext: { cupId: string | null; cupRound: number | null } = {
+    extra: {
+      cupId: string | null;
+      cupRound: number | null;
+      homeMatchAttitude?: MatchAttitude | null;
+      awayMatchAttitude?: MatchAttitude | null;
+    } = {
       cupId: null,
       cupRound: null,
     },
   ): MatchResDto {
+    let homeFanExpectation: FanExpectation | null = null;
+    let awayFanExpectation: FanExpectation | null = null;
+    if (
+      !match.isYouth &&
+      match.type !== MatchType.FRIENDLY &&
+      match.homeTeam &&
+      match.awayTeam
+    ) {
+      const homePower =
+        match.homePowerSnapshot ??
+        calculateTeamPowerRating(
+          match.homeTeam.rosterPower,
+          match.homeTeam.perfDelta,
+        );
+      const awayPower =
+        match.awayPowerSnapshot ??
+        calculateTeamPowerRating(
+          match.awayTeam.rosterPower,
+          match.awayTeam.perfDelta,
+        );
+      const isNeutralVenue = Boolean(
+        match.stadium?.teamId && match.stadium.teamId !== match.homeTeamId,
+      );
+      const homeExpected = calculateExpectedMatchScore(
+        homePower,
+        awayPower,
+        isNeutralVenue ? 0 : HOME_EXPECTED_SHIFT,
+      );
+      homeFanExpectation = getFanExpectation(homeExpected);
+      awayFanExpectation = getFanExpectation(1 - homeExpected);
+    }
+
     return {
       id: match.id,
       leagueId: match.leagueId,
@@ -838,11 +929,13 @@ export class MatchService {
         id: match.homeTeam.id,
         name: match.homeTeam.name,
         logo: match.homeTeam.logoUrl || null,
+        moraleLevel: getMoraleDisplayLevel(match.homeTeam.morale),
       },
       awayTeam: {
         id: match.awayTeam.id,
         name: match.awayTeam.name,
         logo: match.awayTeam.logoUrl || null,
+        moraleLevel: getMoraleDisplayLevel(match.awayTeam.morale),
       },
       // Phase 4 fields
       tacticsLocked: match.tacticsLocked,
@@ -869,8 +962,18 @@ export class MatchService {
       // Cup context — only set for single-match fetches (see findOne
       // above). List responses always pass `null` for both because
       // the FE matches/archive/type-filter don't need them.
-      cupId: cupContext.cupId,
-      cupRound: cupContext.cupRound,
+      cupId: extra.cupId,
+      cupRound: extra.cupRound,
+      homeFanExpectation,
+      awayFanExpectation,
+      homeMatchAttitude:
+        match.status === MatchStatus.COMPLETED
+          ? (extra.homeMatchAttitude ?? null)
+          : null,
+      awayMatchAttitude:
+        match.status === MatchStatus.COMPLETED
+          ? (extra.awayMatchAttitude ?? null)
+          : null,
     };
   }
 
@@ -906,6 +1009,9 @@ export class MatchService {
       pitchWidth: (tactics.pitchWidth || 'balanced') as any,
       defensiveLine: (tactics.defensiveLine || 'mid') as any,
       teamTactic: (tactics.teamTactic as TeamTacticCode) ?? null,
+      matchAttitude: isMatchAttitude(tactics.matchAttitude)
+        ? tactics.matchAttitude
+        : MatchAttitude.NORMAL,
     };
   }
 }

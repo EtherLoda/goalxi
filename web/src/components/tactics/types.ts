@@ -287,9 +287,11 @@ export type MatchStatus =
 
 export type PitchWidthValue = 'narrow' | 'balanced' | 'wide';
 export type DefensiveLineValue = 'low' | 'mid' | 'high';
+export type MatchAttitudeValue = 'relaxed' | 'normal' | 'all_out';
 
 export const PITCH_WIDTH_VALUES: readonly PitchWidthValue[] = ['narrow', 'balanced', 'wide'];
 export const DEFENSIVE_LINE_VALUES: readonly DefensiveLineValue[] = ['low', 'mid', 'high'];
+export const MATCH_ATTITUDE_VALUES: readonly MatchAttitudeValue[] = ['relaxed', 'normal', 'all_out'];
 
 // ============================================================================
 // Tactical Events (substitutions + position moves)
@@ -408,6 +410,7 @@ export interface TacticsDraft {
   events: TacticalEvent[];
   pitchWidth: PitchWidthValue;
   defensiveLine: DefensiveLineValue;
+  matchAttitude: MatchAttitudeValue;
   /**
    * `null` means "no team tactic", which is a real choice and not a missing
    * value: the engine treats it as all-neutral. Every pre-existing match row
@@ -455,6 +458,7 @@ export function createEmptyDraft(): TacticsDraft {
     events: [],
     pitchWidth: 'balanced',
     defensiveLine: 'mid',
+    matchAttitude: 'normal',
     teamTactic: null,
     activePresetId: null,
     isDirty: false,

@@ -1,4 +1,10 @@
-import { MatchStatus, MatchType, WeatherType } from '@goalxi/database';
+import {
+  FanExpectation,
+  MatchAttitude,
+  MatchStatus,
+  MatchType,
+  WeatherType,
+} from '@goalxi/database';
 
 export class MatchResDto {
   id!: string;
@@ -18,11 +24,13 @@ export class MatchResDto {
     id: string;
     name: string;
     logo: string | null;
+    moraleLevel?: number;
   };
   awayTeam!: {
     id: string;
     name: string;
     logo: string | null;
+    moraleLevel?: number;
   };
 
   // Phase 4: Match automation fields
@@ -93,4 +101,18 @@ export class MatchResDto {
    * revealed goals for the same reason.
    */
   currentMinute?: number | null;
+
+  /**
+   * 7-tier pre-match fan expectation derived from TeamPowerRating.
+   * Only populated for competitive senior matches; never exposes raw ratings.
+   */
+  homeFanExpectation?: FanExpectation | null;
+  awayFanExpectation?: FanExpectation | null;
+
+  /**
+   * Revealed match attitudes. Strictly null until `status === COMPLETED`
+   * so opponent pre-match choices remain hidden.
+   */
+  homeMatchAttitude?: MatchAttitude | null;
+  awayMatchAttitude?: MatchAttitude | null;
 }

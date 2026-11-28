@@ -281,6 +281,16 @@ export class MatchEntity extends AbstractEntity {
     ticketRevenue?: number | null;
 
     /**
+     * 赛前锁盘固化的双方动态能力评级快照 (`rosterPower + perfDelta`)。
+     * 用于赛后士气、球迷情绪与 `perfDelta` 确定性结算，不对客户端暴露。
+     */
+    @Column({ name: 'home_power_snapshot', type: 'float', nullable: true })
+    homePowerSnapshot?: number | null;
+
+    @Column({ name: 'away_power_snapshot', type: 'float', nullable: true })
+    awayPowerSnapshot?: number | null;
+
+    /**
      * [RFC 0001] When this is non-null, the match is a youth-league match
      * (taken over from the dropped `youth_match` table). The senior
      * `match` table now serves both senior and youth fixtures, with this

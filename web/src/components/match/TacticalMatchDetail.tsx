@@ -7,6 +7,8 @@ import {
   api,
   MAX_FORECAST_DAYS,
   MATCH_STATUS,
+  type FanExpectationValue,
+  type MatchAttitudeValue,
   type MatchEvent,
   type MatchStatsRes,
   type Player,
@@ -63,8 +65,8 @@ interface TacticalMatchDetailProps {
     stadiumId?: string | null;
     homeScore?: number | null;
     awayScore?: number | null;
-    homeTeam?: { id?: string; name?: string; logo?: string | null };
-    awayTeam?: { id?: string; name?: string; logo?: string | null };
+    homeTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number };
+    awayTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number };
     status?: string;
     scheduledAt?: string | Date;
     homeForfeit?: boolean;
@@ -79,6 +81,10 @@ interface TacticalMatchDetailProps {
     weather?: WeatherType | null;
     /** Match-day attendance (home crowd). */
     attendance?: number | null;
+    homeFanExpectation?: FanExpectationValue | null;
+    awayFanExpectation?: FanExpectationValue | null;
+    homeMatchAttitude?: MatchAttitudeValue | null;
+    awayMatchAttitude?: MatchAttitudeValue | null;
   };
   events: MatchEvent[];
   /** May be null for matches that haven't started yet (no recorded stats). */

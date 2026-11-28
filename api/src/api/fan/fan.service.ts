@@ -1,4 +1,7 @@
-import { FanEntity } from '@goalxi/database';
+import {
+  calculateFanEmotionDelta,
+  FanEntity,
+} from '@goalxi/database';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -83,7 +86,43 @@ export class FanService {
   }
 
   /**
-   * 更新单场比赛后的球迷士气
+   * 更新单场比赛后的球迷情绪（基于 TeamPowerRating 预期得分与净胜球）
+   */
+  async updateAfterMatchByPower(
+    teamId: string,
+    actualScore: 0 | 0.5 | 1,
+    expectedScore: number,
+    goalDiff: number,
+    result: 'W' | 'D' | 'L',
+  ): Promise<FanEntity> {
+    let fan = await this.fanRepository.findOne({ where: { teamId } });
+    if (!fan) {
+      fan = await this.create(teamId);
+    }
+
+    const emotionChange = calculateFanEmotionDelta({
+      actualScore,
+      expectedScore,
+      goalDiff,
+    });
+
+    let recentForm = fan.recentForm || '';
+    recentForm = (recentForm + result).slice(-5);
+
+    fan.fanEmotion = Math.max(0, Math.min(100, fan.fanEmotion + emotionChange));
+    fan.recentForm = recentForm;
+
+    await this.fanRepository.save(fan);
+
+    this.logger.debug(
+      `Fan emotion update (power) for team ${teamId}: ${result}, expected=${expectedScore.toFixed(2)}, goalDiff=${goalDiff}, emotionChange=${emotionChange}, newEmotion=${fan.fanEmotion}`,
+    );
+
+    return fan;
+  }
+
+  /**
+   * 更新单场比赛后的球迷士气（legacy ELO 接口，保留兼容）
    */
   async updateAfterMatch(
     teamId: string,

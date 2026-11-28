@@ -186,7 +186,7 @@ describe('MatchCompletionService data-flow review', () => {
         },
         {
           provide: getRepositoryToken(MatchTacticsEntity),
-          useValue: { find: jest.fn() },
+          useValue: { find: jest.fn(), findOne: jest.fn() },
         },
         {
           provide: getRepositoryToken(TeamEntity),
@@ -227,6 +227,7 @@ describe('MatchCompletionService data-flow review', () => {
           provide: FanService,
           useValue: {
             updateAfterMatch: jest.fn().mockResolvedValue(undefined),
+            updateAfterMatchByPower: jest.fn().mockResolvedValue(undefined),
             getExpectedPoints: jest.fn().mockReturnValue(1.0),
           },
         },
@@ -1413,6 +1414,86 @@ describe('MatchCompletionService data-flow review', () => {
       await expect(
         (service as any).notifyMatchResult(buildMatch(), 10, 100),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('updateTeamMoraleAndPerf & fan emotion by power', () => {
+    it('updates morale & perfDelta under deterministic write locks and boosts underdog upsets more than favorite wins', async () => {
+      const match = {
+        id: 'match-morale-1',
+        type: 'league',
+        isYouth: false,
+        homeForfeit: false,
+        awayForfeit: false,
+        homeTeamId: 'team-z',
+        awayTeamId: 'team-a',
+        homeScore: 2,
+        awayScore: 0,
+        homePowerSnapshot: 40,
+        awayPowerSnapshot: 80,
+        status: MatchStatus.COMPLETED,
+      } as unknown as MatchEntity;
+
+      stadiumRepository.findOne.mockResolvedValue({ id: 'stad-1' } as any);
+      (tacticsRepository.findOne as jest.Mock)
+        .mockResolvedValueOnce({ matchAttitude: 'normal' })
+        .mockResolvedValueOnce({ matchAttitude: 'normal' });
+      // Deterministic id ASC lock order: team-a first, then team-z
+      mockTeamRepo.findOne
+        .mockResolvedValueOnce({
+          id: 'team-a',
+          isBot: false,
+          morale: 5.5,
+          rosterPower: 80,
+          perfDelta: 0,
+        })
+        .mockResolvedValueOnce({
+          id: 'team-z',
+          isBot: false,
+          morale: 5.5,
+          rosterPower: 40,
+          perfDelta: 0,
+        });
+
+      const expected = await (service as any).updateTeamMoraleAndPerf(match);
+      expect(expected).not.toBeNull();
+      // Lock order must be sorted ASC ('team-a' before 'team-z')
+      expect(mockTeamRepo.findOne.mock.calls[0][0].where.id).toBe('team-a');
+      expect(mockTeamRepo.findOne.mock.calls[1][0].where.id).toBe('team-z');
+
+      const underdogWrite = mockTeamRepo.update.mock.calls.find(
+        (c: any[]) => c[0]?.id === 'team-z',
+      );
+      const favoriteWrite = mockTeamRepo.update.mock.calls.find(
+        (c: any[]) => c[0]?.id === 'team-a',
+      );
+      // Underdog winning 2-0 should gain substantial morale and positive perfDelta
+      expect(underdogWrite?.[1].morale).toBeGreaterThan(6.1);
+      expect(underdogWrite?.[1].perfDelta).toBeGreaterThan(1.0);
+      // Heavy favorite losing 0-2 should drop morale and perfDelta
+      expect(favoriteWrite?.[1].morale).toBeLessThan(4.9);
+      expect(favoriteWrite?.[1].perfDelta).toBeLessThan(-1.0);
+    });
+
+    it('skips BOT teams and skips friendlies / youth / forfeits', async () => {
+      const friendlyMatch = {
+        id: 'match-friendly',
+        type: 'friendly',
+        isYouth: false,
+        homeTeamId: 'team-home',
+        awayTeamId: 'team-away',
+        homeScore: 2,
+        awayScore: 1,
+        homeTeam: { id: 'team-home', eloRating: 1500 },
+        awayTeam: { id: 'team-away', eloRating: 1500 },
+      } as unknown as MatchEntity;
+
+      const res = await (service as any).updateTeamMoraleAndPerf(friendlyMatch);
+      expect(res).toBeNull();
+      expect(mockTeamRepo.update).not.toHaveBeenCalled();
+
+      await (service as any).updateFanAndRevenue(friendlyMatch, null);
+      expect(fanService.updateAfterMatchByPower).not.toHaveBeenCalled();
     });
   });
 });

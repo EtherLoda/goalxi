@@ -51,7 +51,7 @@ export function DimensionSegmented({ label, iconName, value, options, onChange, 
               data-testid={`dimension-${opt.value}`}
             >
               <AppIcon name={opt.iconName} className="text-body" />
-              {t(opt.labelKey as `pitchWidth.narrow` | `pitchWidth.balanced` | `pitchWidth.wide` | `defensiveLine.low` | `defensiveLine.mid` | `defensiveLine.high`)}
+              {t(opt.labelKey as never)}
             </button>
           );
         })}

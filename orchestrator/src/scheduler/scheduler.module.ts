@@ -36,6 +36,7 @@ import { LeagueAwardService } from './league-award.service';
 import { WeatherSchedulerService } from './weather-scheduler.service';
 import { WeatherService } from './weather.service';
 import { InjuryRecoveryService } from './injury-recovery.service';
+import { MoraleDailyService } from './morale-daily.service';
 import { WeeklySettlementService } from './weekly-settlement.service';
 import { MatchSchedulerService } from './match-scheduler.service';
 import { CupSchedulerService } from './cup-scheduler.service';
@@ -155,6 +156,7 @@ import { NotificationModule } from '../notification/notification.module';
     WeatherSchedulerService,
     WeatherService,
     InjuryRecoveryService,
+    MoraleDailyService,
     WeeklySettlementService,
     MatchSchedulerService,
     CupSchedulerService,
@@ -181,6 +183,7 @@ import { NotificationModule } from '../notification/notification.module';
     WeatherSchedulerService,
     WeatherService,
     InjuryRecoveryService,
+    MoraleDailyService,
     WeeklySettlementService,
     MatchSchedulerService,
     CupSchedulerService,

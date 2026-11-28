@@ -3252,7 +3252,9 @@ export class MatchEngine {
         // RFC 0003 — pass the recorder so the long-shot specialty
         // hook (currently empty in v2, forward-compat for v3) gets
         // attributed if it ever fires.
-        finalShootRating = this.calculateLongShotRating(player, specialtyRecorder);
+        finalShootRating =
+          this.calculateLongShotRating(player, specialtyRecorder) *
+          this.possessionTeam.morale.conversionMult;
         // The old inline `shotLongMultiplier` call moved into
         // `calculateLongShotRating` so the recorder can see the
         // multiplier. The line above is the single source of
@@ -3379,6 +3381,11 @@ export class MatchEngine {
             break;
           default:
             finalShootRating = this.calculateShootRating(player, specialtyRecorder);
+        }
+
+        // 士气与比赛态度对运动战终结的对称修正（与防守端 GK conversionMult 对称）。
+        if (this.possessionTeam.morale.conversionMult !== 1) {
+          finalShootRating *= this.possessionTeam.morale.conversionMult;
         }
 
         // 随机波动因子 — 这个 random 同时驱动两件事:
@@ -3534,8 +3541,10 @@ export class MatchEngine {
     // 犯规总数（总数由每分钟的独立 roll 和 key moment 的 0.3 入口决定）。
     // 默认两队都是 1.0 ⇒ 与原来的 50/50 完全等价。高压 / 凶狠打法拉高
     // 自己的系数，代价是同时吃到更多定位球判罚和更多牌。
-    const homeFoulWeight = this.homeTeam.style.foulRate;
-    const awayFoulWeight = this.awayTeam.style.foulRate;
+    const homeFoulWeight =
+      this.homeTeam.style.foulRate * this.homeTeam.morale.foulRate;
+    const awayFoulWeight =
+      this.awayTeam.style.foulRate * this.awayTeam.morale.foulRate;
     const foulingTeam =
       Math.random() < homeFoulWeight / (homeFoulWeight + awayFoulWeight)
         ? this.homeTeam

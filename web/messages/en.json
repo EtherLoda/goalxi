@@ -1848,7 +1848,7 @@
       "team_doctor": "Speeds up injury recovery.",
       "tactical_assistant": "This role has no gameplay effect yet.",
       "finance_director": "This role has no gameplay effect yet.",
-      "psychology_expert": "This role has no gameplay effect yet."
+      "psychology_expert": "Helps maintain high team morale and speeds recovery when morale is low."
     }
   },
   "notification": {
@@ -2420,6 +2420,18 @@
         "low": "Low",
         "mid": "Mid",
         "high": "High"
+      },
+      "matchAttitude": {
+        "label": "Attitude",
+        "relaxed": "Relaxed",
+        "normal": "Normal",
+        "all_out": "All Out",
+        "restrictedHint": "Fixed at Normal for friendlies and youth matches.",
+        "hint": {
+          "relaxed": "Conserve energy and lift team morale for tougher fixtures ahead, at the cost of lower match intensity.",
+          "normal": "Balanced intensity with standard stamina drain and no extra morale cost.",
+          "all_out": "Push for maximum on-pitch edge at the cost of higher stamina drain, more fouls, and post-match morale drop."
+        }
       }
     },
     "events": {
@@ -2591,6 +2603,10 @@
         "title": "Home Ground",
         "none": "No stadium yet",
         "capacity": "{n} seats"
+      },
+      "morale": {
+        "title": "Team Morale",
+        "subtitle": "Shapes match-day sharpness; shifts with results, match attitude, and daily recovery."
       },
       "info": {
         "title": "Identity",
@@ -3300,6 +3316,7 @@
     "noManager": "No manager",
     "stadium": "Stadium",
     "fans": "Supporters",
+    "morale": "Team Morale",
     "leaguePosition": "Position",
     "seasonRecord": "Season record",
     "seasonLabel": "Season",
@@ -3364,7 +3381,26 @@
     "weatherWindy": "Windy",
     "weatherFoggy": "Foggy",
     "weatherSnowy": "Snowy",
-    "weatherStormy": "Stormy"
+    "weatherStormy": "Stormy",
+    "morale": "Team Morale",
+    "fanExpectation": "Fan Expectation",
+    "matchAttitude": "Match Attitude",
+    "homeShort": "Home",
+    "awayShort": "Away",
+    "fanExpectations": {
+      "heavy_favorites": "Heavy Favorites",
+      "clear_favorites": "Clear Favorites",
+      "slight_favorites": "Slight Favorites",
+      "evenly_matched": "Evenly Matched",
+      "slight_underdogs": "Slight Underdogs",
+      "clear_underdogs": "Clear Underdogs",
+      "heavy_underdogs": "Heavy Underdogs"
+    },
+    "matchAttitudes": {
+      "relaxed": "Relaxed",
+      "normal": "Normal",
+      "all_out": "All Out"
+    }
   },
   "matchPlayerCard": {
     "title": "Player",
