@@ -738,6 +738,8 @@ export class LeagueService {
           progress: summary.progress,
           lastMatchweek: summary.lastMatchweek,
           nextMatchweek: summary.nextMatchweek,
+          lastRound: summary.lastRound,
+          nextRound: summary.nextRound,
           lastMatchday: summary.lastMatchday,
           nextMatchday: summary.nextMatchday,
           hasLiveMatch: summary.hasLiveMatch,
@@ -848,6 +850,8 @@ export class LeagueService {
     progress: LeagueSeasonProgressDto;
     lastMatchweek: number | null;
     nextMatchweek: number | null;
+    lastRound: number | null;
+    nextRound: number | null;
     lastMatchday: LeagueMatchSummaryDto[];
     nextMatchday: LeagueMatchSummaryDto[];
     hasLiveMatch: boolean;
@@ -879,25 +883,37 @@ export class LeagueService {
     const hasLiveMatch = aggRows.some((row) => Boolean(row.hasLive));
 
     let currentWeek = 1;
-    let lastGroup: { week: number; round: number; ts: number } | null = null;
-    let nextGroup: { week: number; round: number; ts: number } | null = null;
+    let lastGroup: {
+      week: number;
+      round: number;
+      ordinal: number;
+      ts: number;
+    } | null = null;
+    let nextGroup: {
+      week: number;
+      round: number;
+      ordinal: number;
+      ts: number;
+    } | null = null;
 
-    for (const row of aggRows) {
+    for (let index = 0; index < aggRows.length; index++) {
+      const row = aggRows[index];
       const week = Number(row.week);
       const round = Number(row.round);
+      const ordinal = index + 1;
 
       if (row.lastCompletedKickoff != null) {
         if (week > currentWeek) currentWeek = week;
         const ts = new Date(row.lastCompletedKickoff).getTime();
         if (!lastGroup || ts > lastGroup.ts) {
-          lastGroup = { week, round, ts };
+          lastGroup = { week, round, ordinal, ts };
         }
       }
 
       if (row.nextUpcomingKickoff != null) {
         const ts = new Date(row.nextUpcomingKickoff).getTime();
         if (!nextGroup || ts < nextGroup.ts) {
-          nextGroup = { week, round, ts };
+          nextGroup = { week, round, ordinal, ts };
         }
       }
     }
@@ -915,6 +931,8 @@ export class LeagueService {
         progress,
         lastMatchweek: null,
         nextMatchweek: null,
+        lastRound: null,
+        nextRound: null,
         lastMatchday: [],
         nextMatchday: [],
         hasLiveMatch,
@@ -1001,6 +1019,10 @@ export class LeagueService {
       progress,
       lastMatchweek: lastMatchday[0]?.week ?? null,
       nextMatchweek: nextMatchday[0]?.week ?? null,
+      lastRound:
+        lastMatchday[0]?.round ?? (lastGroup ? lastGroup.ordinal : null),
+      nextRound:
+        nextMatchday[0]?.round ?? (nextGroup ? nextGroup.ordinal : null),
       lastMatchday,
       nextMatchday,
       hasLiveMatch,

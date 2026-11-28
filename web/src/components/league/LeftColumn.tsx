@@ -24,10 +24,10 @@ interface LeftColumnProps {
   newsTotal?: number;
   isNewsLoading?: boolean;
   leagueId: string;
-  /** Matchweek of the last completed matchday, or null pre-kickoff. */
-  lastMatchweek: number | null;
-  /** Matchweek of the next scheduled matchday, or null when finished. */
-  nextMatchweek: number | null;
+  /** Season round number of the last completed matchday, or null pre-kickoff. */
+  lastRound: number | null;
+  /** Season round number of the next scheduled matchday, or null when finished. */
+  nextRound: number | null;
   lastRoundResults: MatchResult[];
   nextRoundMatches: MatchResult[];
   userTeamId?: string;
@@ -40,8 +40,8 @@ export default function LeftColumn({
   newsTotal,
   isNewsLoading,
   leagueId,
-  lastMatchweek,
-  nextMatchweek,
+  lastRound,
+  nextRound,
   lastRoundResults,
   nextRoundMatches,
   userTeamId,
@@ -50,8 +50,8 @@ export default function LeftColumn({
   return (
     <div className="space-y-6">
       <MatchweekResults
-        lastMatchweek={lastMatchweek}
-        nextMatchweek={nextMatchweek}
+        lastRound={lastRound}
+        nextRound={nextRound}
         lastRoundResults={lastRoundResults}
         nextRoundMatches={nextRoundMatches}
         userTeamId={userTeamId}

@@ -90,7 +90,7 @@ export default function RecentEvents({
   const visible = news.slice(0, maxItems);
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-2.5">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
           <span className="font-label text-[10px] font-black uppercase tracking-[0.3em] text-primary">
@@ -114,21 +114,21 @@ export default function RecentEvents({
       </div>
 
       {isLoading && !hasNews ? (
-        <div className="glass-panel rounded-2xl p-8 flex items-center justify-center">
+        <div className="glass-panel rounded-2xl p-6 flex items-center justify-center">
           <AppIcon
             name="progress_activity"
             className="text-2xl text-primary animate-spin"
           />
         </div>
       ) : hasNews ? (
-        <div className="space-y-2.5">
+        <div className="space-y-1.5">
           {visible.map((item) => (
             <NewsCard key={item.id} item={item} now={now} />
           ))}
           {canExpand && (
             <Link
               href={`/${locale}/league/${leagueId}/news`}
-              className="flex w-full items-center justify-center gap-1 rounded-xl bg-white/[0.04] py-2 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant transition-colors hover:bg-white/[0.08] hover:text-on-surface"
+              className="flex w-full items-center justify-center gap-1 rounded-xl bg-white/[0.04] py-1.5 font-label text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant transition-colors hover:bg-white/[0.08] hover:text-on-surface"
             >
               {t("viewAll", { count: total ?? news.length })}
               <AppIcon name="arrow_forward" className="text-[14px]" />
@@ -165,22 +165,22 @@ export function NewsCard({ item, now }: { item: LeagueNewsItem; now: Date }) {
   const style = STYLE[item.type];
   return (
     <article
-      className={`glass-panel rounded-2xl border-l-2 p-4 transition-colors hover:border-white/15 ${style.border}`}
+      className={`glass-panel rounded-xl border-l-2 px-3 py-2 transition-colors hover:border-white/15 ${style.border}`}
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
           <div
-            className={`flex h-6 w-6 items-center justify-center rounded-lg ${style.iconClass}`}
+            className={`flex h-5 w-5 items-center justify-center rounded-md ${style.iconClass}`}
           >
-            <AppIcon name={style.icon} className="text-[14px]" />
+            <AppIcon name={style.icon} className="text-[13px]" />
           </div>
           <span
-            className={`font-headline text-[9px] font-black uppercase tracking-[0.25em] ${style.labelClass}`}
+            className={`font-headline text-[9px] font-black uppercase tracking-[0.22em] ${style.labelClass}`}
           >
             {t(style.labelKey)}
           </span>
           {item.transferKind && (
-            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-label text-[9px] text-on-surface-variant">
+            <span className="rounded bg-white/[0.06] px-1.5 py-0 font-label text-[9px] text-on-surface-variant">
               {t(`transfer.kind.${item.transferKind}`)}
             </span>
           )}
@@ -193,7 +193,7 @@ export function NewsCard({ item, now }: { item: LeagueNewsItem; now: Date }) {
         </time>
       </div>
 
-      <p className="font-body text-xs leading-relaxed text-on-surface-variant">
+      <p className="font-body text-xs leading-snug text-on-surface-variant">
         <NewsSentence item={item} locale={locale} t={t} />
       </p>
     </article>

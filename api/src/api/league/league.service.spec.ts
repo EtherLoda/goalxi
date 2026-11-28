@@ -948,8 +948,8 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
       if (sql.includes('BOOL_AND')) {
         return [
           {
-            week: 1,
-            round: 1,
+            week: 2,
+            round: 4,
             firstKickoff: '2026-11-20T12:00:00Z',
             allCompleted: true,
             lastCompletedKickoff: '2026-11-20T12:00:00Z',
@@ -958,7 +958,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
           },
           {
             week: 2,
-            round: 2,
+            round: 5,
             firstKickoff: '2026-11-28T12:00:00Z',
             allCompleted: false,
             lastCompletedKickoff: null,
@@ -973,8 +973,8 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
             id: 'm-1',
             leagueId: LEAGUE,
             season: 2,
-            week: 1,
-            round: 1,
+            week: 2,
+            round: 4,
             status: 'completed',
             type: 'league',
             scheduledAt: '2026-11-20T12:00:00Z',
@@ -990,7 +990,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
             leagueId: LEAGUE,
             season: 2,
             week: 2,
-            round: 2,
+            round: 5,
             status: 'scheduled',
             type: 'league',
             scheduledAt: '2026-11-28T12:00:00Z',
@@ -1046,14 +1046,16 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
 
     expect(overview.progress).toEqual({
       season: 2,
-      week: 1,
+      week: 2,
       current: 2,
       total: 2,
       completed: 1,
     });
     expect(overview.hasLiveMatch).toBe(true);
-    expect(overview.lastMatchweek).toBe(1);
+    expect(overview.lastMatchweek).toBe(2);
     expect(overview.nextMatchweek).toBe(2);
+    expect(overview.lastRound).toBe(4);
+    expect(overview.nextRound).toBe(5);
     expect(overview.lastMatchday).toHaveLength(1);
     expect(overview.lastMatchday[0].homeScore).toBe(2);
     expect(overview.nextMatchday).toHaveLength(1);

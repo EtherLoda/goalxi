@@ -863,6 +863,8 @@ export interface LeagueOverview {
   progress: LeagueSeasonProgress;
   lastMatchweek: number | null;
   nextMatchweek: number | null;
+  lastRound: number | null;
+  nextRound: number | null;
   lastMatchday: LeagueMatchSummary[];
   nextMatchday: LeagueMatchSummary[];
   hasLiveMatch: boolean;

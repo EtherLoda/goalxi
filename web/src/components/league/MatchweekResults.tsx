@@ -21,8 +21,8 @@ interface MatchResult {
 }
 
 interface MatchweekResultsProps {
-  lastMatchweek: number | null;
-  nextMatchweek: number | null;
+  lastRound: number | null;
+  nextRound: number | null;
   lastRoundResults: MatchResult[];
   nextRoundMatches: MatchResult[];
   userTeamId?: string;
@@ -157,20 +157,17 @@ function MatchRow({
 
 function RoundPanel({
   kicker,
-  round,
+  roundLabel,
   status,
   statusAccent,
   children,
 }: {
   kicker: string;
   /**
-   * Matchweek number, or null when there is nothing to label — e.g. the
-   * "next" panel after the season is over, or "last" before kickoff.
-   * Rendering `null` as an empty span is deliberate: the previous code
-   * synthesised a number (`currentRound + 1`) that pointed at a week with
-   * no fixtures in it.
+   * Formatted season round label (e.g. "第 4 轮" / "Round 4"), or null
+   * when there is nothing to label.
    */
-  round: number | null;
+  roundLabel: string | null;
   status: string;
   statusAccent: 'primary' | 'tertiary';
   children: React.ReactNode;
@@ -187,9 +184,11 @@ function RoundPanel({
           <span className="font-label text-[9px] font-black uppercase tracking-[0.25em] text-primary">
             {kicker}
           </span>
-          <span className="font-headline text-xs font-black text-on-surface">
-            {round ?? ''}
-          </span>
+          {roundLabel && (
+            <span className="font-headline text-xs font-black text-on-surface tabular-nums">
+              {roundLabel}
+            </span>
+          )}
         </div>
         <span
           className={clsx(
@@ -206,8 +205,8 @@ function RoundPanel({
 }
 
 export default function MatchweekResults({
-  lastMatchweek,
-  nextMatchweek,
+  lastRound,
+  nextRound,
   lastRoundResults,
   nextRoundMatches,
   userTeamId,
@@ -220,7 +219,11 @@ export default function MatchweekResults({
       {/* This Round (Last Completed) */}
       <RoundPanel
         kicker={t('league.sections.matchweek')}
-        round={lastMatchweek}
+        roundLabel={
+          lastRound != null
+            ? t('league.matchweek.round', { round: lastRound })
+            : null
+        }
         status={t('league.matchweek.completed')}
         statusAccent="primary"
       >
@@ -245,7 +248,11 @@ export default function MatchweekResults({
       {/* Next Round */}
       <RoundPanel
         kicker={t('league.sections.nextMatchweek')}
-        round={nextMatchweek}
+        roundLabel={
+          nextRound != null
+            ? t('league.matchweek.round', { round: nextRound })
+            : null
+        }
         status={t('league.matchweek.upcoming')}
         statusAccent="tertiary"
       >

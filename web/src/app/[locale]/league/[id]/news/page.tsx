@@ -185,7 +185,7 @@ function LeagueNewsContent() {
         {isLoadingItems ? (
           <Loading />
         ) : visible.length > 0 ? (
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {visible.map((item) => (
               <NewsCard key={item.id} item={item} now={now} />
             ))}

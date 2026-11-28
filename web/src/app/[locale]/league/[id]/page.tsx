@@ -123,8 +123,8 @@ function LeaguePageContent() {
     completed: number;
   } | null>(null);
   const [lastRoundResults, setLastRoundResults] = useState<MatchResult[]>([]);
-  const [lastMatchweek, setLastMatchweek] = useState<number | null>(null);
-  const [nextMatchweek, setNextMatchweek] = useState<number | null>(null);
+  const [lastRound, setLastRound] = useState<number | null>(null);
+  const [nextRound, setNextRound] = useState<number | null>(null);
   const [nextRoundMatches, setNextRoundMatches] = useState<MatchResult[]>([]);
   const [leagueNews, setLeagueNews] = useState<LeagueNewsItem[]>([]);
   const [newsTotal, setNewsTotal] = useState(0);
@@ -143,8 +143,12 @@ function LeaguePageContent() {
       setGameState(overview.progress);
       setLastRoundResults(overview.lastMatchday.map(matchToResult));
       setNextRoundMatches(overview.nextMatchday.map(matchToResult));
-      setLastMatchweek(overview.lastMatchweek);
-      setNextMatchweek(overview.nextMatchweek);
+      setLastRound(
+        overview.lastRound ?? overview.lastMatchday[0]?.round ?? null,
+      );
+      setNextRound(
+        overview.nextRound ?? overview.nextMatchday[0]?.round ?? null,
+      );
       setCachedEntry(
         `league:info:${leagueId}`,
         overview.league,
@@ -302,8 +306,8 @@ function LeaguePageContent() {
             newsTotal={newsTotal}
             isNewsLoading={isNewsLoading}
             leagueId={leagueId}
-            lastMatchweek={lastMatchweek}
-            nextMatchweek={nextMatchweek}
+            lastRound={lastRound}
+            nextRound={nextRound}
             lastRoundResults={lastRoundResults}
             nextRoundMatches={nextRoundMatches}
             userTeamId={userTeam?.id}

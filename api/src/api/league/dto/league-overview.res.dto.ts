@@ -93,6 +93,12 @@ export class LeagueOverviewResDto {
   nextMatchweek: number | null;
 
   @Expose()
+  lastRound: number | null;
+
+  @Expose()
+  nextRound: number | null;
+
+  @Expose()
   @Type(() => LeagueMatchSummaryDto)
   lastMatchday: LeagueMatchSummaryDto[];
 
