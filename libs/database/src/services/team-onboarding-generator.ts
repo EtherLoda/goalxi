@@ -14,6 +14,8 @@ import { GAME_SETTINGS } from "../constants/game.constants";
 import { floorWageToHundreds } from "../constants/finance.constants";
 import { rollSpecialty } from "./specialty-generator";
 import { calculatePotentialAbility } from "./potential";
+import { MORALE_NEUTRAL } from "./morale-calculator";
+import { calculateRosterPower } from "./team-power-calculator";
 import type { Uuid } from "../types/common.type";
 
 // ============================================================
@@ -281,6 +283,13 @@ export async function createTeam(
     ovrMin,
     ovrMax,
   });
+
+  // 3b. Initialize team Power Rating from the starting squad and reset morale/perfDelta
+  //     so every fresh club (BOT or newly-claimed human team) starts with its true rating.
+  team.rosterPower = calculateRosterPower(players);
+  team.perfDelta = 0;
+  team.morale = MORALE_NEUTRAL;
+  await manager.save(team);
 
   // 4. No default staff. Coaches (including the fitness coach) must
   //    be hired, so a fresh squad starts with no training bonuses.

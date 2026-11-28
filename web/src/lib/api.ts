@@ -1041,6 +1041,7 @@ interface MatchTeam {
   name: string;
   logo: string | null;
   moraleLevel?: number;
+  powerRating?: number;
 }
 
 /**
@@ -1141,9 +1142,6 @@ interface Match {
   /** 7-tier pre-match fan expectation for competitive senior fixtures. */
   homeFanExpectation?: FanExpectationValue | null;
   awayFanExpectation?: FanExpectationValue | null;
-  /** Revealed only once `status === "completed"`. */
-  homeMatchAttitude?: MatchAttitudeValue | null;
-  awayMatchAttitude?: MatchAttitudeValue | null;
 }
 
 interface MatchEvent {

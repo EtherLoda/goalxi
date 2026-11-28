@@ -14,7 +14,6 @@ import {
 } from 'typeorm';
 import {
   calculateMatchAttendance,
-  calculateRosterPower,
   calculateTeamPowerRating,
   FanEntity,
   LeagueEntity,
@@ -369,9 +368,10 @@ export class MatchSchedulerService {
   }
 
   /**
-   * Recompute fresh Best-11 `rosterPower` for both clubs right before tactics
-   * lock and return their combined `TeamPowerRating` snapshots for `match`.
-   * Returns `null` for friendlies, youth matches, or when optional repos are absent.
+   * Snapshot both clubs' current `TeamPowerRating` (`rosterPower + perfDelta`)
+   * onto the match row right before tactics lock. `rosterPower` itself is
+   * initialized on team creation and refreshed weekly, so preprocess only
+   * reads the stored team rows without scanning every player.
    */
   private async computePowerSnapshotsForPreprocess(
     match: MatchEntity,
@@ -379,51 +379,28 @@ export class MatchSchedulerService {
     if (
       match.isYouth ||
       match.type === MatchType.FRIENDLY ||
-      !this.teamRepository ||
-      !this.playerRepository
+      !this.teamRepository
     ) {
       return null;
     }
 
-    const [teams, players] = await Promise.all([
-      this.teamRepository.find({
-        where: { id: In([match.homeTeamId, match.awayTeamId]) as any },
-      }),
-      this.playerRepository.find({
-        where: { teamId: In([match.homeTeamId, match.awayTeamId]) },
-      }),
-    ]);
+    const teams = await this.teamRepository.find({
+      where: { id: In([match.homeTeamId, match.awayTeamId]) as any },
+    });
 
     const homeTeam = teams.find((t) => t.id === match.homeTeamId);
     const awayTeam = teams.find((t) => t.id === match.awayTeamId);
     if (!homeTeam || !awayTeam) return null;
 
-    const homePlayers = players.filter((p) => p.teamId === match.homeTeamId);
-    const awayPlayers = players.filter((p) => p.teamId === match.awayTeamId);
-
-    const homeRoster =
-      homePlayers.length > 0
-        ? calculateRosterPower(homePlayers)
-        : homeTeam.rosterPower;
-    const awayRoster =
-      awayPlayers.length > 0
-        ? calculateRosterPower(awayPlayers)
-        : awayTeam.rosterPower;
-
-    await Promise.all([
-      this.teamRepository.update(
-        { id: homeTeam.id },
-        { rosterPower: homeRoster },
-      ),
-      this.teamRepository.update(
-        { id: awayTeam.id },
-        { rosterPower: awayRoster },
-      ),
-    ]);
-
     return {
-      homePower: calculateTeamPowerRating(homeRoster, homeTeam.perfDelta),
-      awayPower: calculateTeamPowerRating(awayRoster, awayTeam.perfDelta),
+      homePower: calculateTeamPowerRating(
+        homeTeam.rosterPower,
+        homeTeam.perfDelta,
+      ),
+      awayPower: calculateTeamPowerRating(
+        awayTeam.rosterPower,
+        awayTeam.perfDelta,
+      ),
     };
   }
   /**

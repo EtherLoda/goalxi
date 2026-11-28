@@ -84,9 +84,9 @@ describe('team-power-calculator', () => {
             );
 
             expect(ovr14).toBeGreaterThan(ovr10);
-            // 4 OVR diff ≈ +20 points on the 0–100 scale
-            expect(ovr14 - ovr10).toBeGreaterThan(18);
-            expect(ovr14 - ovr10).toBeLessThan(23);
+            // 4 OVR diff ≈ +200 points on the 0–1,000+ scale
+            expect(ovr14 - ovr10).toBeGreaterThan(180);
+            expect(ovr14 - ovr10).toBeLessThan(230);
             expect(bloatedOvr14).toBe(ovr14);
         });
 
@@ -118,21 +118,21 @@ describe('team-power-calculator', () => {
     });
 
     describe('calculateExpectedMatchScore & PerfDelta', () => {
-        it('matches engine strength-gap curve (0 -> 0.50, +20 -> ~0.72)', () => {
-            expect(calculateExpectedMatchScore(60, 60, 0)).toBeCloseTo(0.5, 4);
-            const ePlus20 = calculateExpectedMatchScore(70, 50, 0);
-            expect(ePlus20).toBeGreaterThan(0.71);
-            expect(ePlus20).toBeLessThan(0.74);
+        it('matches engine strength-gap curve (0 -> 0.50, +200 -> ~0.72)', () => {
+            expect(calculateExpectedMatchScore(600, 600, 0)).toBeCloseTo(0.5, 4);
+            const ePlus200 = calculateExpectedMatchScore(700, 500, 0);
+            expect(ePlus200).toBeGreaterThan(0.71);
+            expect(ePlus200).toBeLessThan(0.74);
 
             // Home/away expected scores sum to 1.0
-            const homeE = calculateExpectedMatchScore(60, 60, HOME_EXPECTED_SHIFT);
-            const awayE = calculateExpectedMatchScore(60, 60, -HOME_EXPECTED_SHIFT);
+            const homeE = calculateExpectedMatchScore(600, 600, HOME_EXPECTED_SHIFT);
+            const awayE = calculateExpectedMatchScore(600, 600, -HOME_EXPECTED_SHIFT);
             expect(homeE + awayE).toBeCloseTo(1.0, 4);
             expect(homeE).toBeGreaterThan(0.53);
             expect(homeE).toBeLessThan(0.55);
         });
 
-        it('keeps PerfDelta strictly bounded in [-8, +8] and decays toward 0', () => {
+        it('keeps PerfDelta strictly bounded in [-80, +80] and decays toward 0', () => {
             let delta = 0;
             for (let i = 0; i < 40; i++) {
                 delta = calculateNextPerfDelta(delta, 1, 0.1);
@@ -146,8 +146,8 @@ describe('team-power-calculator', () => {
             expect(neg).toBeGreaterThanOrEqual(PERF_DELTA_MIN);
 
             // Equal result with E=0.5 decays toward 0
-            expect(calculateNextPerfDelta(5.0, 0.5, 0.5)).toBeCloseTo(4.6, 2);
-            expect(calculateTeamPowerRating(50, 100)).toBe(58);
+            expect(calculateNextPerfDelta(50.0, 0.5, 0.5)).toBeCloseTo(46.0, 2);
+            expect(calculateTeamPowerRating(500, 1000)).toBe(580);
         });
     });
 

@@ -1,9 +1,10 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
+  DEFAULT_ROSTER_POWER,
   GAME_SETTINGS,
   PlayerEntity,
   StaffEntity,
@@ -18,16 +19,19 @@ import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
 
 /**
- * Daily team morale natural reversion & dynamic `rosterPower` refresh.
+ * Scheduled maintenance for Team Morale and Team Power Rating:
  *
- * Runs every day at 00:00 UTC:
- *  - Reverts every non-BOT team's `morale` toward 5.50, modulated by active
- *    `StaffRole.PSYCHOLOGY_EXPERT` level (Lv 1–5).
- *  - Refreshes `rosterPower` (Best-11 instant strength) for all teams so
- *    pre-match 7-tier fan expectations stay accurate even between matches.
+ *  - Daily (`00:00 UTC`): reverts every non-BOT team's `morale` toward 5.50,
+ *    modulated by active `StaffRole.PSYCHOLOGY_EXPERT` level (Lv 1–5).
+ *  - Weekly (Thursday `00:00 UTC`): refreshes `rosterPower` (Best-11 instant
+ *    strength, 0–1,000+ scale) for all teams after weekly training & form
+ *    settlement.
+ *  - On bootstrap: backfills any existing team still carrying the placeholder
+ *    default `rosterPower` (`<= 40` or exact `DEFAULT_ROSTER_POWER`) so
+ *    already-seeded clubs show their real Power Rating immediately.
  */
 @Injectable()
-export class MoraleDailyService {
+export class MoraleDailyService implements OnApplicationBootstrap {
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
@@ -46,35 +50,65 @@ export class MoraleDailyService {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.backfillUninitializedRosterPower();
+    } catch (err) {
+      this.logger.warn(
+        `[PowerBackfill] Skipped startup backfill: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+
+  /**
+   * One-time startup backfill for legacy rows still sitting at the column
+   * default (`40` pre-rescale or exact `400` post-rescale). Teams already
+   * initialized on creation or refreshed weekly are left untouched.
+   */
+  async backfillUninitializedRosterPower(): Promise<number> {
+    const teams = await this.teamRepository.find();
+    const pending = teams.filter(
+      (t) =>
+        !Number.isFinite(t.rosterPower) ||
+        t.rosterPower <= 40 ||
+        t.rosterPower === DEFAULT_ROSTER_POWER,
+    );
+    if (pending.length === 0) return 0;
+
+    const updated = await this.refreshRosterPowerForTeams(pending);
+    if (updated > 0) {
+      this.logger.info(
+        `[PowerBackfill] Initialized rosterPower for ${updated}/${pending.length} existing teams`,
+      );
+    }
+    return updated;
+  }
+
   @Cron('0 0 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('settlement.morale.daily-reversion', { ttlMs: 10 * 60_000 })
-  async processDailyMoraleAndPower(): Promise<{
+  async processDailyMorale(): Promise<{
     teamsProcessed: number;
     moraleUpdated: number;
-    powerUpdated: number;
   }> {
     if (isBeforeGameStart(new Date(), this.gameStart)) {
-      return { teamsProcessed: 0, moraleUpdated: 0, powerUpdated: 0 };
+      return { teamsProcessed: 0, moraleUpdated: 0 };
     }
 
     const teams = await this.teamRepository.find();
     if (teams.length === 0) {
-      return { teamsProcessed: 0, moraleUpdated: 0, powerUpdated: 0 };
+      return { teamsProcessed: 0, moraleUpdated: 0 };
     }
 
     const teamIds = teams.map((t) => t.id as string);
-    const [psychologists, allPlayers] = await Promise.all([
-      this.staffRepository.find({
-        where: {
-          teamId: In(teamIds),
-          role: StaffRole.PSYCHOLOGY_EXPERT,
-          isActive: true,
-        },
-      }),
-      this.playerRepository.find({
-        where: { teamId: In(teamIds) },
-      }),
-    ]);
+    const psychologists = await this.staffRepository.find({
+      where: {
+        teamId: In(teamIds),
+        role: StaffRole.PSYCHOLOGY_EXPERT,
+        isActive: true,
+      },
+    });
 
     const psychLevelByTeam = new Map<string, number>();
     for (const s of psychologists) {
@@ -83,6 +117,67 @@ export class MoraleDailyService {
         psychLevelByTeam.set(s.teamId, s.level);
       }
     }
+
+    let moraleUpdated = 0;
+    for (const team of teams) {
+      if (team.isBot) continue;
+
+      const psychLevel = psychLevelByTeam.get(team.id) ?? 0;
+      const nextMorale = calculateDailyMoraleReversion(team.morale, psychLevel);
+      if (Math.abs(nextMorale - team.morale) > 1e-4) {
+        await this.teamRepository.update(
+          { id: team.id },
+          { morale: nextMorale },
+        );
+        moraleUpdated++;
+      }
+    }
+
+    this.logger.info(
+      `[MoraleDaily] Processed ${teams.length} teams: moraleUpdated=${moraleUpdated}`,
+    );
+
+    return {
+      teamsProcessed: teams.length,
+      moraleUpdated,
+    };
+  }
+
+  @Cron('0 0 0 * * 4', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
+  @CronLocked('settlement.power.weekly-refresh', { ttlMs: 10 * 60_000 })
+  async processWeeklyPowerRating(): Promise<{
+    teamsProcessed: number;
+    powerUpdated: number;
+  }> {
+    if (isBeforeGameStart(new Date(), this.gameStart)) {
+      return { teamsProcessed: 0, powerUpdated: 0 };
+    }
+
+    const teams = await this.teamRepository.find();
+    if (teams.length === 0) {
+      return { teamsProcessed: 0, powerUpdated: 0 };
+    }
+
+    const powerUpdated = await this.refreshRosterPowerForTeams(teams);
+    this.logger.info(
+      `[PowerWeekly] Processed ${teams.length} teams: powerUpdated=${powerUpdated}`,
+    );
+
+    return {
+      teamsProcessed: teams.length,
+      powerUpdated,
+    };
+  }
+
+  private async refreshRosterPowerForTeams(
+    teams: TeamEntity[],
+  ): Promise<number> {
+    if (teams.length === 0) return 0;
+
+    const teamIds = teams.map((t) => t.id as string);
+    const allPlayers = await this.playerRepository.find({
+      where: { teamId: In(teamIds) },
+    });
 
     const playersByTeam = new Map<string, PlayerEntity[]>();
     for (const p of allPlayers) {
@@ -95,46 +190,21 @@ export class MoraleDailyService {
       bucket.push(p);
     }
 
-    let moraleUpdated = 0;
     let powerUpdated = 0;
-
     for (const team of teams) {
-      const updates: Partial<TeamEntity> = {};
-
-      if (!team.isBot) {
-        const psychLevel = psychLevelByTeam.get(team.id) ?? 0;
-        const nextMorale = calculateDailyMoraleReversion(
-          team.morale,
-          psychLevel,
-        );
-        if (Math.abs(nextMorale - team.morale) > 1e-4) {
-          updates.morale = nextMorale;
-          moraleUpdated++;
-        }
-      }
-
       const roster = playersByTeam.get(team.id);
-      if (roster && roster.length > 0) {
-        const nextPower = calculateRosterPower(roster);
-        if (Math.abs(nextPower - team.rosterPower) > 0.01) {
-          updates.rosterPower = nextPower;
-          powerUpdated++;
-        }
-      }
+      if (!roster || roster.length === 0) continue;
 
-      if (Object.keys(updates).length > 0) {
-        await this.teamRepository.update({ id: team.id }, updates);
+      const nextPower = calculateRosterPower(roster);
+      if (Math.abs(nextPower - team.rosterPower) > 0.01) {
+        await this.teamRepository.update(
+          { id: team.id },
+          { rosterPower: nextPower },
+        );
+        powerUpdated++;
       }
     }
 
-    this.logger.info(
-      `[MoraleDaily] Processed ${teams.length} teams: moraleUpdated=${moraleUpdated}, powerUpdated=${powerUpdated}`,
-    );
-
-    return {
-      teamsProcessed: teams.length,
-      moraleUpdated,
-      powerUpdated,
-    };
+    return powerUpdated;
   }
 }

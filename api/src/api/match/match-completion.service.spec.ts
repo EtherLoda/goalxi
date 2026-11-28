@@ -1429,8 +1429,8 @@ describe('MatchCompletionService data-flow review', () => {
         awayTeamId: 'team-a',
         homeScore: 2,
         awayScore: 0,
-        homePowerSnapshot: 40,
-        awayPowerSnapshot: 80,
+        homePowerSnapshot: 400,
+        awayPowerSnapshot: 800,
         status: MatchStatus.COMPLETED,
       } as unknown as MatchEntity;
 
@@ -1444,14 +1444,14 @@ describe('MatchCompletionService data-flow review', () => {
           id: 'team-a',
           isBot: false,
           morale: 5.5,
-          rosterPower: 80,
+          rosterPower: 800,
           perfDelta: 0,
         })
         .mockResolvedValueOnce({
           id: 'team-z',
           isBot: false,
           morale: 5.5,
-          rosterPower: 40,
+          rosterPower: 400,
           perfDelta: 0,
         });
 
@@ -1469,10 +1469,10 @@ describe('MatchCompletionService data-flow review', () => {
       );
       // Underdog winning 2-0 should gain substantial morale and positive perfDelta
       expect(underdogWrite?.[1].morale).toBeGreaterThan(6.1);
-      expect(underdogWrite?.[1].perfDelta).toBeGreaterThan(1.0);
+      expect(underdogWrite?.[1].perfDelta).toBeGreaterThan(10.0);
       // Heavy favorite losing 0-2 should drop morale and perfDelta
       expect(favoriteWrite?.[1].morale).toBeLessThan(4.9);
-      expect(favoriteWrite?.[1].perfDelta).toBeLessThan(-1.0);
+      expect(favoriteWrite?.[1].perfDelta).toBeLessThan(-10.0);
     });
 
     it('skips BOT teams and skips friendlies / youth / forfeits', async () => {

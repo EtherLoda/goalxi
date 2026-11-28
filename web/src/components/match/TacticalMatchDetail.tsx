@@ -8,7 +8,6 @@ import {
   MAX_FORECAST_DAYS,
   MATCH_STATUS,
   type FanExpectationValue,
-  type MatchAttitudeValue,
   type MatchEvent,
   type MatchStatsRes,
   type Player,
@@ -65,8 +64,8 @@ interface TacticalMatchDetailProps {
     stadiumId?: string | null;
     homeScore?: number | null;
     awayScore?: number | null;
-    homeTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number };
-    awayTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number };
+    homeTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number; powerRating?: number };
+    awayTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number; powerRating?: number };
     status?: string;
     scheduledAt?: string | Date;
     homeForfeit?: boolean;
@@ -83,8 +82,6 @@ interface TacticalMatchDetailProps {
     attendance?: number | null;
     homeFanExpectation?: FanExpectationValue | null;
     awayFanExpectation?: FanExpectationValue | null;
-    homeMatchAttitude?: MatchAttitudeValue | null;
-    awayMatchAttitude?: MatchAttitudeValue | null;
   };
   events: MatchEvent[];
   /** May be null for matches that haven't started yet (no recorded stats). */
@@ -465,6 +462,7 @@ export function TacticalMatchDetail({
                   reads as the fixture's calendar entry and after it gains the
                   crowd. */}
               <MatchInfoPanel
+                showPowerRating
                 match={{
                   ...match,
                   weather: resolvedWeather,

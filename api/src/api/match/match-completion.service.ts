@@ -786,13 +786,13 @@ export class MatchCompletionService {
       const homePower =
         match.homePowerSnapshot ??
         calculateTeamPowerRating(
-          homeTeam.rosterPower ?? 40,
+          homeTeam.rosterPower ?? 400,
           homeTeam.perfDelta ?? 0,
         );
       const awayPower =
         match.awayPowerSnapshot ??
         calculateTeamPowerRating(
-          awayTeam.rosterPower ?? 40,
+          awayTeam.rosterPower ?? 400,
           awayTeam.perfDelta ?? 0,
         );
 

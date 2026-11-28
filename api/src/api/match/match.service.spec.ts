@@ -989,7 +989,7 @@ describe('MatchService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('hides matchAttitude before COMPLETED, reveals after COMPLETED, floors moraleLevel, and never leaks raw float morale', () => {
+    it('includes rounded powerRating, floors moraleLevel, and never exposes matchAttitude or raw float morale', () => {
       const baseMatch = {
         id: 'm-1',
         type: MatchType.LEAGUE,
@@ -1002,40 +1002,36 @@ describe('MatchService', () => {
           id: 't-1',
           name: 'Home',
           morale: 7.89,
-          rosterPower: 62,
-          perfDelta: 2,
+          rosterPower: 620,
+          perfDelta: 20,
         },
         awayTeam: {
           id: 't-2',
           name: 'Away',
           morale: 4.95,
-          rosterPower: 50,
+          rosterPower: 500,
           perfDelta: 0,
         },
       } as unknown as MatchEntity;
 
-      const preMatchDto = (service as any).mapToResDto(baseMatch, {
-        homeMatchAttitude: 'all_out',
-        awayMatchAttitude: 'relaxed',
-      });
+      const preMatchDto = (service as any).mapToResDto(baseMatch);
       expect(preMatchDto.homeTeam.moraleLevel).toBe(7);
       expect(preMatchDto.awayTeam.moraleLevel).toBe(4);
+      expect(preMatchDto.homeTeam.powerRating).toBe(640);
+      expect(preMatchDto.awayTeam.powerRating).toBe(500);
       expect((preMatchDto.homeTeam as any).morale).toBeUndefined();
       expect((preMatchDto.homeTeam as any).rosterPower).toBeUndefined();
       expect(preMatchDto.homeFanExpectation).toBeDefined();
       expect(preMatchDto.awayFanExpectation).toBeDefined();
-      expect(preMatchDto.homeMatchAttitude).toBeNull();
-      expect(preMatchDto.awayMatchAttitude).toBeNull();
+      expect((preMatchDto as any).homeMatchAttitude).toBeUndefined();
+      expect((preMatchDto as any).awayMatchAttitude).toBeUndefined();
 
-      const completedDto = (service as any).mapToResDto(
-        { ...baseMatch, status: 'completed' },
-        {
-          homeMatchAttitude: 'all_out',
-          awayMatchAttitude: 'relaxed',
-        },
-      );
-      expect(completedDto.homeMatchAttitude).toBe('all_out');
-      expect(completedDto.awayMatchAttitude).toBe('relaxed');
+      const completedDto = (service as any).mapToResDto({
+        ...baseMatch,
+        status: 'completed',
+      });
+      expect((completedDto as any).homeMatchAttitude).toBeUndefined();
+      expect((completedDto as any).awayMatchAttitude).toBeUndefined();
     });
   });
 });

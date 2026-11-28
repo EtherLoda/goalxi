@@ -32,5 +32,5 @@ export class TacticsResDto {
    * state the player picks, not a missing setting.
    */
   teamTactic!: TeamTacticCode | null;
-  matchAttitude!: MatchAttitude;
+  matchAttitude?: MatchAttitude;
 }

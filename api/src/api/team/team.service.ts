@@ -6,6 +6,7 @@ import { ValidationException } from '@/exceptions/validation.exception';
 import { paginate } from '@/utils/offset-pagination';
 import {
   BenchConfig,
+  calculateRosterPower,
   calculateTeamPowerRating,
   DEFAULT_ROSTER_POWER,
   FanEntity,
@@ -312,6 +313,14 @@ export class TeamService {
     // Staff are deliberately NOT created here: a new club must hire
     // its own coaches, including the fitness coach.
     await this.playerService.generateRandom(18, team.id, team.nationality);
+
+    const startingSquad = await PlayerEntity.find({
+      where: { teamId: team.id },
+    });
+    if (startingSquad.length > 0) {
+      team.rosterPower = calculateRosterPower(startingSquad);
+      await team.save();
+    }
 
     return this.mapToResDto(team);
   }

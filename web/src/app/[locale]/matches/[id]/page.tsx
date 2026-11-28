@@ -172,8 +172,6 @@ function MatchPageContent() {
           attendance: match.attendance ?? null,
           homeFanExpectation: match.homeFanExpectation ?? null,
           awayFanExpectation: match.awayFanExpectation ?? null,
-          homeMatchAttitude: match.homeMatchAttitude ?? null,
-          awayMatchAttitude: match.awayMatchAttitude ?? null,
         }}
         events={restEvents}
         stats={stats}

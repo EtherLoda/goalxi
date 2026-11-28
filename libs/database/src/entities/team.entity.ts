@@ -133,14 +133,14 @@ export class TeamEntity extends AbstractEntity {
     morale!: number;
 
     /**
-     * 俱乐部常态最佳 11 人纸面即战力 (0–100+)，不含潜力与核心特技。
-     * 内部隐藏指标，与 `perfDelta` 共同组成 `TeamPowerRating`。
+     * 俱乐部常态最佳 11 人纸面即战力 (0–1,000+)，不含潜力与核心特技。
+     * 建队时初始化并每周四结算刷新，与 `perfDelta` 共同组成 `TeamPowerRating`。
      */
-    @Column({ name: 'roster_power', type: 'float', default: 40 })
+    @Column({ name: 'roster_power', type: 'float', default: 400 })
     rosterPower!: number;
 
     /**
-     * 有界实战表现残差 (-8.0 ~ +8.0)，仅由正式赛驱动并向 0 衰减。
+     * 有界实战表现残差 (-80 ~ +80)，仅由正式赛驱动并向 0 衰减。
      */
     @Column({ name: 'perf_delta', type: 'float', default: 0 })
     perfDelta!: number;

@@ -1,6 +1,5 @@
 import {
   FanExpectation,
-  MatchAttitude,
   MatchStatus,
   MatchType,
   WeatherType,
@@ -25,12 +24,14 @@ export class MatchResDto {
     name: string;
     logo: string | null;
     moraleLevel?: number;
+    powerRating?: number;
   };
   awayTeam!: {
     id: string;
     name: string;
     logo: string | null;
     moraleLevel?: number;
+    powerRating?: number;
   };
 
   // Phase 4: Match automation fields
@@ -108,11 +109,4 @@ export class MatchResDto {
    */
   homeFanExpectation?: FanExpectation | null;
   awayFanExpectation?: FanExpectation | null;
-
-  /**
-   * Revealed match attitudes. Strictly null until `status === COMPLETED`
-   * so opponent pre-match choices remain hidden.
-   */
-  homeMatchAttitude?: MatchAttitude | null;
-  awayMatchAttitude?: MatchAttitude | null;
 }

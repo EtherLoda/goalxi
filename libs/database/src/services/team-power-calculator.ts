@@ -20,16 +20,18 @@ import { FORMATIONS, FormationKey } from '../utils/auto-lineup.util';
 import { calculatePositionFit } from '../utils/position-fit.util';
 import { SimulationPlayerAttributes } from '../types/simulation-player';
 
-export const DEFAULT_ROSTER_POWER = 40;
-export const PERF_DELTA_MIN = -8.0;
-export const PERF_DELTA_MAX = 8.0;
+/** Display/model multiplier on top of the 0–100 raw position-fit average (→ 0–1,000+ club power scale). */
+export const POWER_SCALE_FACTOR = 10;
+export const DEFAULT_ROSTER_POWER = 400;
+export const PERF_DELTA_MIN = -80.0;
+export const PERF_DELTA_MAX = 80.0;
 export const PERF_DELTA_DECAY = 0.92;
-export const PERF_DELTA_STEP = 2.0;
+export const PERF_DELTA_STEP = 20.0;
 
-/** Logistic scale calibrated against GoalXI engine strength-gap win rates. */
-export const POWER_EXPECTED_SCALE = 48;
-/** Home-venue expected power shift (+3.0 home / -3.0 away, ~+3pp). */
-export const HOME_EXPECTED_SHIFT = 3.0;
+/** Logistic scale calibrated against GoalXI engine strength-gap win rates (×10 scale-invariant). */
+export const POWER_EXPECTED_SCALE = 480;
+/** Home-venue expected power shift (+30 home / -30 away, ~+3pp). */
+export const HOME_EXPECTED_SHIFT = 30.0;
 
 /** Lightweight player projection accepted by `calculateRosterPower`. */
 export interface TeamPowerPlayerInput {
@@ -277,7 +279,7 @@ export function calculateRosterPower(
         }
     }
 
-    return Math.round(bestFormationAvg * 100) / 100;
+    return Math.round(bestFormationAvg * POWER_SCALE_FACTOR * 100) / 100;
 }
 
 export function calculateTeamPowerRating(

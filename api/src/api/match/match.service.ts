@@ -3,6 +3,7 @@ import {
   calculateTeamPowerRating,
   checkTacticRequirement,
   CupBracketSlotEntity,
+  DEFAULT_ROSTER_POWER,
   FanExpectation,
   GAME_SETTINGS,
   getFanExpectation,
@@ -248,9 +249,9 @@ export class MatchService {
   }
 
   async findOne(id: string): Promise<MatchResDto> {
-    // `v4`: adds floored moraleLevel, 7-tier pre-match fan expectations, and
-    // post-completion revealed match attitudes.
-    const cacheKey = `match:v4:${id}`;
+    // `v5`: adds rounded team `powerRating` and stops revealing post-match
+    // `matchAttitude` to spectators/opponents.
+    const cacheKey = `match:v5:${id}`;
     const cachedMatch = await this.cacheManager.get<MatchResDto>(cacheKey);
 
     if (cachedMatch) {
@@ -282,32 +283,9 @@ export class MatchService {
       cupRound = slot?.roundNumber ?? null;
     }
 
-    // Reveal match attitudes ONLY after match completion.
-    let homeMatchAttitude: MatchAttitude | null = null;
-    let awayMatchAttitude: MatchAttitude | null = null;
-    if (
-      match.status === MatchStatus.COMPLETED &&
-      !match.isYouth &&
-      match.type !== MatchType.FRIENDLY
-    ) {
-      const tacticsRows = await this.tacticsRepository.find({
-        where: { matchId: id },
-        select: ['teamId', 'matchAttitude'],
-      });
-      for (const row of tacticsRows) {
-        const attitude = isMatchAttitude(row.matchAttitude)
-          ? row.matchAttitude
-          : MatchAttitude.NORMAL;
-        if (row.teamId === match.homeTeamId) homeMatchAttitude = attitude;
-        if (row.teamId === match.awayTeamId) awayMatchAttitude = attitude;
-      }
-    }
-
     const result = this.mapToResDto(match, {
       cupId,
       cupRound,
-      homeMatchAttitude,
-      awayMatchAttitude,
     });
 
     // Cache completed matches for 1 hour, others for 1 minute
@@ -477,17 +455,34 @@ export class MatchService {
     const userId = user.id;
 
     if (isAdmin || match.status === MatchStatus.COMPLETED) {
-      const [homeTactics, awayTactics] = await Promise.all([
+      const [homeTactics, awayTactics, ownedTeams] = await Promise.all([
         this.tacticsRepository.findOne({
           where: { matchId, teamId: match.homeTeamId },
         }),
         this.tacticsRepository.findOne({
           where: { matchId, teamId: match.awayTeamId },
         }),
+        isAdmin
+          ? Promise.resolve([])
+          : this.teamRepository.find({
+              where: { userId, id: In([match.homeTeamId, match.awayTeamId]) },
+              select: ['id'],
+            }),
       ]);
+      const ownedSet = new Set(ownedTeams.map((t) => t.id as string));
       return {
-        homeTactics: homeTactics ? this.mapTacticsToResDto(homeTactics) : null,
-        awayTactics: awayTactics ? this.mapTacticsToResDto(awayTactics) : null,
+        homeTactics: homeTactics
+          ? this.mapTacticsToResDto(
+              homeTactics,
+              isAdmin || ownedSet.has(match.homeTeamId as string),
+            )
+          : null,
+        awayTactics: awayTactics
+          ? this.mapTacticsToResDto(
+              awayTactics,
+              isAdmin || ownedSet.has(match.awayTeamId as string),
+            )
+          : null,
       };
     }
 
@@ -872,13 +867,24 @@ export class MatchService {
     extra: {
       cupId: string | null;
       cupRound: number | null;
-      homeMatchAttitude?: MatchAttitude | null;
-      awayMatchAttitude?: MatchAttitude | null;
     } = {
       cupId: null,
       cupRound: null,
     },
   ): MatchResDto {
+    const homePower =
+      match.homePowerSnapshot ??
+      calculateTeamPowerRating(
+        match.homeTeam?.rosterPower ?? DEFAULT_ROSTER_POWER,
+        match.homeTeam?.perfDelta ?? 0,
+      );
+    const awayPower =
+      match.awayPowerSnapshot ??
+      calculateTeamPowerRating(
+        match.awayTeam?.rosterPower ?? DEFAULT_ROSTER_POWER,
+        match.awayTeam?.perfDelta ?? 0,
+      );
+
     let homeFanExpectation: FanExpectation | null = null;
     let awayFanExpectation: FanExpectation | null = null;
     if (
@@ -887,18 +893,6 @@ export class MatchService {
       match.homeTeam &&
       match.awayTeam
     ) {
-      const homePower =
-        match.homePowerSnapshot ??
-        calculateTeamPowerRating(
-          match.homeTeam.rosterPower,
-          match.homeTeam.perfDelta,
-        );
-      const awayPower =
-        match.awayPowerSnapshot ??
-        calculateTeamPowerRating(
-          match.awayTeam.rosterPower,
-          match.awayTeam.perfDelta,
-        );
       const isNeutralVenue = Boolean(
         match.stadium?.teamId && match.stadium.teamId !== match.homeTeamId,
       );
@@ -930,12 +924,14 @@ export class MatchService {
         name: match.homeTeam.name,
         logo: match.homeTeam.logoUrl || null,
         moraleLevel: getMoraleDisplayLevel(match.homeTeam.morale),
+        powerRating: Math.round(homePower),
       },
       awayTeam: {
         id: match.awayTeam.id,
         name: match.awayTeam.name,
         logo: match.awayTeam.logoUrl || null,
         moraleLevel: getMoraleDisplayLevel(match.awayTeam.morale),
+        powerRating: Math.round(awayPower),
       },
       // Phase 4 fields
       tacticsLocked: match.tacticsLocked,
@@ -966,18 +962,13 @@ export class MatchService {
       cupRound: extra.cupRound,
       homeFanExpectation,
       awayFanExpectation,
-      homeMatchAttitude:
-        match.status === MatchStatus.COMPLETED
-          ? (extra.homeMatchAttitude ?? null)
-          : null,
-      awayMatchAttitude:
-        match.status === MatchStatus.COMPLETED
-          ? (extra.awayMatchAttitude ?? null)
-          : null,
     };
   }
 
-  private mapTacticsToResDto(tactics: MatchTacticsEntity): TacticsResDto {
+  private mapTacticsToResDto(
+    tactics: MatchTacticsEntity,
+    includeAttitude: boolean = true,
+  ): TacticsResDto {
     // Read the int-keyed v2 columns in priority. Fall back to legacy only if
     // a row somehow predates the migration (it shouldn't — the migration
     // wiped the legacy column to `{}` and sets `lineupV2` on the next save
@@ -1009,9 +1000,13 @@ export class MatchService {
       pitchWidth: (tactics.pitchWidth || 'balanced') as any,
       defensiveLine: (tactics.defensiveLine || 'mid') as any,
       teamTactic: (tactics.teamTactic as TeamTacticCode) ?? null,
-      matchAttitude: isMatchAttitude(tactics.matchAttitude)
-        ? tactics.matchAttitude
-        : MatchAttitude.NORMAL,
+      ...(includeAttitude
+        ? {
+            matchAttitude: isMatchAttitude(tactics.matchAttitude)
+              ? tactics.matchAttitude
+              : MatchAttitude.NORMAL,
+          }
+        : {}),
     };
   }
 }

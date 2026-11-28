@@ -31,10 +31,9 @@ import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import React from 'react';
-import type { FanExpectationValue, MatchAttitudeValue } from '@/lib/api';
+import type { FanExpectationValue } from '@/lib/api';
 import {
   FAN_EXPECTATION_ACCENT,
-  MATCH_ATTITUDE_ACCENT,
   getMoraleTierInfo,
 } from '@/lib/morale';
 import { weatherLabel } from '@/lib/weather-labels';
@@ -59,12 +58,10 @@ export interface MatchInfoSource {
   attendance?: number | null;
   capacity?: number | null;
   ticketRevenue?: number | null;
-  homeTeam?: { id?: string; name?: string; moraleLevel?: number };
-  awayTeam?: { id?: string; name?: string; moraleLevel?: number };
+  homeTeam?: { id?: string; name?: string; moraleLevel?: number; powerRating?: number };
+  awayTeam?: { id?: string; name?: string; moraleLevel?: number; powerRating?: number };
   homeFanExpectation?: FanExpectationValue | null;
   awayFanExpectation?: FanExpectationValue | null;
-  homeMatchAttitude?: MatchAttitudeValue | null;
-  awayMatchAttitude?: MatchAttitudeValue | null;
 }
 
 type TFn = ReturnType<typeof useTranslations<'matchInfo'>>;
@@ -146,7 +143,14 @@ function FactRow({
   );
 }
 
-export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
+export function MatchInfoPanel({
+  match,
+  showPowerRating = false,
+}: {
+  match?: MatchInfoSource | null;
+  /** Pre-match view shows both teams' Power Rating; hidden once live/completed. */
+  showPowerRating?: boolean;
+}) {
   const t = useTranslations('matchInfo');
   const tCommon = useTranslations('common');
   const locale = useLocale();
@@ -328,14 +332,19 @@ export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
         </div>
       )}
 
-      {/* ---------- morale, fan expectation & revealed match attitude ---- */}
-      {(match.homeTeam?.moraleLevel != null ||
+      {/* ---------- pre-match Power Rating, morale & fan expectation ---- */}
+      {((showPowerRating &&
+        (match.homeTeam?.powerRating != null ||
+          match.awayTeam?.powerRating != null)) ||
+        match.homeTeam?.moraleLevel != null ||
         match.awayTeam?.moraleLevel != null ||
         match.homeFanExpectation != null ||
-        match.awayFanExpectation != null ||
-        match.homeMatchAttitude != null ||
-        match.awayMatchAttitude != null) && (() => {
+        match.awayFanExpectation != null) && (() => {
         const lang = locale === 'zh' ? 'zh' : 'en';
+        const showPower =
+          showPowerRating &&
+          (match.homeTeam?.powerRating != null ||
+            match.awayTeam?.powerRating != null);
         const homeMorale =
           match.homeTeam?.moraleLevel != null
             ? getMoraleTierInfo(match.homeTeam.moraleLevel)
@@ -346,6 +355,33 @@ export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
             : null;
         return (
           <div className="mt-3 border-t border-white/[0.07] pt-2.5 space-y-2.5">
+            {showPower && (
+              <div className="space-y-1">
+                <div className={`flex items-center gap-1 ${KICKER}`}>
+                  <AppIcon name="bolt" className="text-[12px] text-primary" />
+                  <span>Power Rating</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                    <div className="truncate text-[10px] text-on-surface-variant">
+                      {match.homeTeam?.name ?? t('homeShort')}
+                    </div>
+                    <div className="mt-0.5 font-headline text-base font-black tabular-nums leading-none text-on-surface">
+                      {match.homeTeam?.powerRating ?? '--'}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                    <div className="truncate text-[10px] text-on-surface-variant">
+                      {match.awayTeam?.name ?? t('awayShort')}
+                    </div>
+                    <div className="mt-0.5 font-headline text-base font-black tabular-nums leading-none text-on-surface">
+                      {match.awayTeam?.powerRating ?? '--'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {(homeMorale || awayMorale) && (
               <div className="space-y-1">
                 <div className={KICKER}>{t('morale')}</div>
@@ -412,42 +448,6 @@ export function MatchInfoPanel({ match }: { match?: MatchInfoSource | null }) {
                         <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
                           <AppIcon name={meta.icon} className="text-[12px]" />
                           {t(`fanExpectations.${match.awayFanExpectation}` as never)}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-            )}
-
-            {(match.homeMatchAttitude || match.awayMatchAttitude) && (
-              <div className="space-y-1">
-                <div className={KICKER}>{t('matchAttitude')}</div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {match.homeMatchAttitude && (() => {
-                    const meta = MATCH_ATTITUDE_ACCENT[match.homeMatchAttitude];
-                    return (
-                      <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                        <div className="truncate text-[10px] text-on-surface-variant">
-                          {match.homeTeam?.name ?? t('homeShort')}
-                        </div>
-                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
-                          <AppIcon name={meta.icon} className="text-[12px]" />
-                          {t(`matchAttitudes.${match.homeMatchAttitude}` as never)}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                  {match.awayMatchAttitude && (() => {
-                    const meta = MATCH_ATTITUDE_ACCENT[match.awayMatchAttitude];
-                    return (
-                      <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                        <div className="truncate text-[10px] text-on-surface-variant">
-                          {match.awayTeam?.name ?? t('awayShort')}
-                        </div>
-                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}>
-                          <AppIcon name={meta.icon} className="text-[12px]" />
-                          {t(`matchAttitudes.${match.awayMatchAttitude}` as never)}
                         </span>
                       </div>
                     );
