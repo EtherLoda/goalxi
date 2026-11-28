@@ -1,6 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
@@ -85,7 +84,6 @@ export class LeagueAwardService {
    */
   // Slowest weekly tick: 85 leagues, prize money + per-player
   // leader events. 30 min crash window.
-  @Cron('0 0 * * 0', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周日 00:00
   @CronLocked('settlement.league-award.season-end', { ttlMs: 30 * 60_000 })
   async checkAndProcessSeasonAwards() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

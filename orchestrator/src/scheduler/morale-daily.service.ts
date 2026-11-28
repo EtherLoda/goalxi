@@ -1,6 +1,5 @@
 import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
@@ -23,7 +22,7 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
  *
  *  - Daily (`00:00 UTC`): reverts every non-BOT team's `morale` toward 5.50,
  *    modulated by active `StaffRole.PSYCHOLOGY_EXPERT` level (Lv 1–5).
- *  - Weekly (Thursday `00:00 UTC`): refreshes `rosterPower` (Best-11 instant
+ *  - Weekly (Friday `12:05 UTC`): refreshes `rosterPower` (Best-11 instant
  *    strength, 0–1,000+ scale) for all teams after weekly training & form
  *    settlement.
  *  - On bootstrap: backfills any existing team still carrying the placeholder
@@ -86,7 +85,6 @@ export class MoraleDailyService implements OnApplicationBootstrap {
     return updated;
   }
 
-  @Cron('0 0 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('settlement.morale.daily-reversion', { ttlMs: 10 * 60_000 })
   async processDailyMorale(): Promise<{
     teamsProcessed: number;
@@ -143,7 +141,6 @@ export class MoraleDailyService implements OnApplicationBootstrap {
     };
   }
 
-  @Cron('0 0 0 * * 4', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('settlement.power.weekly-refresh', { ttlMs: 10 * 60_000 })
   async processWeeklyPowerRating(): Promise<{
     teamsProcessed: number;

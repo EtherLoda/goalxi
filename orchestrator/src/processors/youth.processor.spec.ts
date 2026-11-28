@@ -185,8 +185,8 @@ describe('YouthSettlementProcessor', () => {
     }
   });
 
-  it('purges a 17-year-old and clears his training slot', async () => {
-    const harness = buildHarness({ playerAges: [17, 16, 16, 15, 16] });
+  it('purges a 19-year-old and clears his training slot', async () => {
+    const harness = buildHarness({ playerAges: [19, 17, 16, 15, 16] });
     const result = await (harness.processor as any).settleWeek(
       { getRepository: (target: any) => harness.repos.get(target) },
       1,

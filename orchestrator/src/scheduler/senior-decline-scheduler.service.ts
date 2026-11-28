@@ -1,5 +1,4 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Cron } from '@nestjs/schedule';
 import { Injectable, Inject } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
@@ -76,7 +75,6 @@ export class SeniorDeclineSchedulerService {
   // its OWN lock name — sharing one would not serialise them, it would
   // make one of them SKIP its tick, silently. See the "One lock per
   // handler" note in `CronLockService`.
-  @Cron('0 0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Monday at 00:00 UTC
   @CronLocked('settlement.senior-decline.weekly', { ttlMs: 15 * 60_000 })
   async triggerWeeklyDecline() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

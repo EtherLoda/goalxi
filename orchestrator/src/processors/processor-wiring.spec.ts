@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
+import { GAME_SETTINGS } from '@goalxi/database';
+import { SCHEDULED_TICKS } from '../scheduler/scheduled-ticks.constants';
+import { SCHEDULED_TICK_IDS_HANDLED } from './scheduled-ticks.processor';
 
 const PROCESSORS_DIR = join(__dirname, '..', 'processors');
 
@@ -131,7 +134,7 @@ describe('orchestrator cron timezone (wiring tripwire)', () => {
         (stripComments(readFileSync(f, 'utf8')).match(/@Cron\(/g) ?? []).length,
       0,
     );
-    expect(total).toBeGreaterThan(5);
+    expect(total).toBeGreaterThanOrEqual(5);
   });
 });
 
@@ -197,7 +200,7 @@ describe('orchestrator cron locking (wiring tripwire)', () => {
       const src = stripComments(readFileSync(file, 'utf8'));
       count += (src.match(/^\s*@Cron\(/gm) ?? []).length;
     }
-    expect(count).toBeGreaterThanOrEqual(15);
+    expect(count).toBeGreaterThanOrEqual(5);
   });
 
   it('no two crons share BOTH a cron expression and a lock name', () => {
@@ -291,6 +294,45 @@ describe('orchestrator cron locking (wiring tripwire)', () => {
     }
 
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('orchestrator BullMQ job schedulers (wiring tripwire)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { defaultRepeatStrategy } = require('bullmq/dist/cjs/classes/job-scheduler');
+
+  it('registers all 15 low-frequency ticks with unique ids', () => {
+    expect(SCHEDULED_TICKS).toHaveLength(15);
+    const ids = SCHEDULED_TICKS.map((t) => t.id);
+    expect(new Set(ids).size).toBe(15);
+  });
+
+  it('pins every BullMQ scheduler timezone to GAME_SETTINGS.CRON_TIME_ZONE and has valid cron patterns', () => {
+    const anchorMs = Date.UTC(2026, 10, 28, 12, 0, 0);
+    for (const def of SCHEDULED_TICKS) {
+      expect(def.tz).toBe(GAME_SETTINGS.CRON_TIME_ZONE);
+      expect(def.attempts).toBeGreaterThanOrEqual(1);
+      const next = defaultRepeatStrategy(anchorMs, {
+        pattern: def.pattern,
+        tz: def.tz,
+      });
+      expect(typeof next).toBe('number');
+      expect(Number.isFinite(next)).toBe(true);
+      expect(next).toBeGreaterThan(anchorMs);
+    }
+  });
+
+  it('handles every registered tick in ScheduledTicksProcessor', () => {
+    const registered = new Set(SCHEDULED_TICKS.map((t) => t.id));
+    const handled = new Set(SCHEDULED_TICK_IDS_HANDLED);
+    expect([...registered].sort()).toEqual([...handled].sort());
+
+    const processorSrc = stripComments(
+      readFileSync(join(PROCESSORS_DIR, 'scheduled-ticks.processor.ts'), 'utf8'),
+    );
+    for (const id of registered) {
+      expect(processorSrc).toContain(`'${id}'`);
+    }
   });
 });
 

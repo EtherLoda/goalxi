@@ -19,8 +19,7 @@ type SettlementKind =
 
 /**
  * Weekly training, condition, stadium construction, fan and youth
- * orchestrator cron. Runs every Thursday at
- * 00:00 UTC.
+ * orchestrator tick. Scheduled every Friday at 12:00 UTC via BullMQ.
  *
  * Each settlement is a single "all teams" BullMQ job that the
  * respective processor drains. The five jobs are enqueued in
@@ -74,11 +73,11 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
+  // Scheduled via BullMQ ('weekly.settlement', Friday 12:00 UTC).
   // Only enqueues; the 5 consumers do the heavy work. The
   // BullMQ business-key jobIds (`weekly-{kind}-{season}-week{n}`)
   // already dedupe the enqueue, so this lock mainly stops two
-  // replicas racing the same Thursday tick.
-  @Cron('0 0 0 * * 4', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Thursday at 00:00 UTC
+  // replicas racing the same Friday tick.
   @CronLocked('settlement.weekly.enqueue', { ttlMs: 15 * 60_000 })
   async processWeeklySettlement() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

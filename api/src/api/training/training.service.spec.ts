@@ -10,7 +10,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { TrainingService } from './training.service';
+import { TrainingService, nextRosterLockDeadline } from './training.service';
 
 describe('TrainingService', () => {
   let service: TrainingService;
@@ -195,6 +195,36 @@ describe('TrainingService', () => {
 
       expect(result).toHaveLength(1);
       expect(result[0].playerName).toBe('Adult');
+    });
+  });
+
+  describe('nextRosterLockDeadline', () => {
+    it('returns the upcoming Friday 10:00 UTC from earlier in the week', () => {
+      const wed = new Date('2026-11-25T15:00:00.000Z');
+      expect(nextRosterLockDeadline(wed).toISOString()).toBe(
+        '2026-11-27T10:00:00.000Z',
+      );
+    });
+
+    it('returns today when called on Friday before 10:00 UTC', () => {
+      const friMorning = new Date('2026-11-27T09:59:59.000Z');
+      expect(nextRosterLockDeadline(friMorning).toISOString()).toBe(
+        '2026-11-27T10:00:00.000Z',
+      );
+    });
+
+    it('advances 7 days when called on Friday at or after 10:00 UTC', () => {
+      const friAtLock = new Date('2026-11-27T10:00:00.000Z');
+      expect(nextRosterLockDeadline(friAtLock).toISOString()).toBe(
+        '2026-12-04T10:00:00.000Z',
+      );
+    });
+
+    it('returns next Friday 10:00 UTC when called on Saturday', () => {
+      const sat = new Date('2026-11-28T12:00:00.000Z');
+      expect(nextRosterLockDeadline(sat).toISOString()).toBe(
+        '2026-12-04T10:00:00.000Z',
+      );
     });
   });
 });

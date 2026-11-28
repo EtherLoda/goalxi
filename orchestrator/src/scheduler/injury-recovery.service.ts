@@ -1,6 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
-import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
 import {
@@ -9,7 +8,6 @@ import {
   StaffRole,
   Uuid,
   applyDailyInjuryRecovery,
-  GAME_SETTINGS,
 } from '@goalxi/database';
 import {
   NotificationService,
@@ -89,7 +87,9 @@ export class InjuryRecoveryService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  @Cron('0 30 * * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
+  // Scheduled daily at 02:00 UTC via BullMQ ('injury.recovery') so missed ticks
+  // during downtime catch up on restart, while `lastRecoveryRunAt` prevents
+  // double-decrementing within a 23h window.
   @CronLocked('settlement.injury-recovery.hourly', { ttlMs: 30 * 60_000 })
   async processDailyInjuryRecovery() {
     const now = new Date();

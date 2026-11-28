@@ -43,7 +43,7 @@ export class TrainingService {
    * The weekly-points math goes through `computeWeeklyTrainingPoints`
    * — the SAME pure helper the orchestrator worker uses — so the number
    * the manager sees on the training page can never disagree with the
-   * number actually applied to the player in the Thursday tick.
+   * number actually applied to the player in the Friday 12:00 UTC tick.
    */
   async getWeeklyTrainingPreview(
     teamId: string,
@@ -201,7 +201,7 @@ export class TrainingService {
 
   /**
    * Roster-lock status for the current week. The deadline is the next
-   * Wednesday 22:00 UTC; after it the preview is driven by the frozen
+   * Friday 10:00 UTC; after it the preview is driven by the frozen
    * snapshot instead of the live assignment table.
    */
   async getRosterLock(teamId: string): Promise<TrainingRosterLockDto> {
@@ -381,14 +381,15 @@ export interface TrainingRosterLockDto {
 }
 
 /**
- * Next Wednesday 22:00 UTC. When called on Wednesday before 22:00 the
- * deadline is today; otherwise it is seven days out.
+ * Next Friday 10:00 UTC (two hours before the Friday 12:00 UTC training
+ * tick). When called on Friday before 10:00 the deadline is today;
+ * otherwise it is seven days out.
  */
-function nextRosterLockDeadline(now: Date = new Date()): Date {
+export function nextRosterLockDeadline(now: Date = new Date()): Date {
   const deadline = new Date(now);
-  const daysUntilWednesday = (3 - now.getUTCDay() + 7) % 7;
-  deadline.setUTCDate(now.getUTCDate() + daysUntilWednesday);
-  deadline.setUTCHours(22, 0, 0, 0);
+  const daysUntilFriday = (5 - now.getUTCDay() + 7) % 7;
+  deadline.setUTCDate(now.getUTCDate() + daysUntilFriday);
+  deadline.setUTCHours(10, 0, 0, 0);
   if (deadline.getTime() <= now.getTime()) {
     deadline.setUTCDate(deadline.getUTCDate() + 7);
   }

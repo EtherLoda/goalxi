@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
@@ -38,7 +37,6 @@ export class AcademySeasonService {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
-  @Cron('0 10 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('academy.season.rollover', { ttlMs: 30 * 60_000 })
   async rolloverSeason() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

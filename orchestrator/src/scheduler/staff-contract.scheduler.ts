@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Cron } from '@nestjs/schedule';
 import { DataSource, In, LessThanOrEqual } from 'typeorm';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import {
@@ -49,7 +48,6 @@ export class StaffContractSchedulerService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  @Cron('0 5 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   @CronLocked('settlement.staff.contracts', { ttlMs: 10 * 60_000 })
   async processExpiredContracts(): Promise<{
     renewed: number;

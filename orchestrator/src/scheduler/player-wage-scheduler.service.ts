@@ -1,5 +1,4 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Cron } from '@nestjs/schedule';
 import { Injectable, Inject } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Queue } from 'bullmq';
@@ -82,7 +81,6 @@ export class PlayerWageSchedulerService {
    * catch-up run (see `CATCHUP_DAYS`) produces the same jobId the
    * original run would have emitted and BullMQ dedupes it.
    */
-  @Cron('0 0 0 * * *', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every day at midnight
   @CronLocked('settlement.player-wage.birthday', { ttlMs: 15 * 60_000 })
   async processBirthdayWageUpdates() {
     const todayGameDay = computeTodayGameDay();

@@ -1,5 +1,4 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Cron } from '@nestjs/schedule';
 import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Queue } from 'bullmq';
@@ -119,10 +118,9 @@ export class FinanceSchedulerService implements OnApplicationBootstrap {
   }
 
   /**
-   * Weekly finance settlement cron - runs every Monday at UTC 00:00
+   * Weekly finance settlement - scheduled via BullMQ ('finance.weekly', Monday 00:00 UTC)
    * Generates financial data (sponsorship, wages, staff, youth) for the NEW week
    */
-  @Cron('0 0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // Every Monday at 00:00 UTC
   @CronLocked('settlement.finance.weekly', { ttlMs: 15 * 60_000 })
   async processWeeklyFinanceSettlement() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

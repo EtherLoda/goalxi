@@ -1,5 +1,4 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import {
@@ -63,7 +62,6 @@ export class AcademyReportService implements OnModuleInit {
     this.gameStart = await resolveInitDate(this.academyRepo.manager, process.env.GAME_START_DATE);
   }
 
-  @Cron('0 9 * * 6', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
   async sendWeeklyReports(): Promise<number> {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
     if (isBeforeGameStart(new Date(), this.gameStart)) return 0;

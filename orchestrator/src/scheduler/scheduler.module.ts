@@ -58,6 +58,8 @@ import { FinanceSeasonSummaryService } from '../services/finance-season-summary.
 import { AcademySeasonService } from '../services/academy-season.service';
 import { MarketSaleRetentionSchedulerService } from './market-sale-retention.scheduler';
 import { MatchSnapshotCompactionSchedulerService } from './match-snapshot-compaction.scheduler';
+import { ScheduledTicksService } from './scheduled-ticks.service';
+import { ScheduledTicksProcessor } from '../processors/scheduled-ticks.processor';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
@@ -120,6 +122,10 @@ import { NotificationModule } from '../notification/notification.module';
       name: 'youth-settlement',
       defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
+    BullModule.registerQueue({
+      name: 'scheduled-ticks',
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
+    }),
     TypeOrmModule.forFeature([
       MatchEntity,
       MatchTacticsEntity,
@@ -179,6 +185,8 @@ import { NotificationModule } from '../notification/notification.module';
     AcademySeasonService,
     MarketSaleRetentionSchedulerService,
     MatchSnapshotCompactionSchedulerService,
+    ScheduledTicksService,
+    ScheduledTicksProcessor,
   ],
   exports: [
     LeagueAwardService,
@@ -207,6 +215,7 @@ import { NotificationModule } from '../notification/notification.module';
     AcademySeasonService,
     MarketSaleRetentionSchedulerService,
     MatchSnapshotCompactionSchedulerService,
+    ScheduledTicksService,
   ],
 })
 export class SchedulerModule {}

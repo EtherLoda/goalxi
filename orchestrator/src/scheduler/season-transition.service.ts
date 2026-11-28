@@ -1,6 +1,5 @@
 import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -115,7 +114,6 @@ export class SeasonTransitionService {
   // logs. `processor-wiring.spec.ts` now asserts that no two crons share
   // both a cron expression and a lock name, which is the condition that
   // actually drops a tick.
-  @Cron('0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周一 00:00
   @CronLocked('settlement.season.playoffs', { ttlMs: 60 * 60_000 })
   async checkAndGeneratePlayoffs() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
@@ -207,7 +205,6 @@ export class SeasonTransitionService {
    * work. Moving the swap to Sunday restores a 30-hour buffer, and the
    * step-0 retry remains the safety net if Sunday's run fails.
    */
-  @Cron('0 0 * * 0', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周日 00:00
   @CronLocked('settlement.season.playoff-swap', { ttlMs: 60 * 60_000 })
   async processPlayoffResultsAndSwap() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.
@@ -253,7 +250,6 @@ export class SeasonTransitionService {
    * `playoff_swapped_at` latch — so a failed Sunday still gets retried
    * before this method commits the rest of the ladder.
    */
-  @Cron('0 0 * * 1', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE }) // 每周一 00:00
   @CronLocked('settlement.season.start', { ttlMs: 60 * 60_000 })
   async checkAndProcessSeasonStart() {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Cron } from '@nestjs/schedule';
 import { DataSource, In } from 'typeorm';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import {
@@ -20,7 +19,7 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
 
 /**
  * Freezes each non-bot team's skill-training roster two hours before
- * the Thursday 00:00 UTC training tick.
+ * the Friday 12:00 UTC training tick.
  *
  * After this runs, assignment edits, coach firings and stamina-slider
  * changes no longer affect the current week. Training reads only the
@@ -42,10 +41,10 @@ export class TrainingRosterLockSchedulerService {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
-  // Wednesday 22:00 UTC — exactly two hours before the Thursday
-  // training tick. `currentSeasonWeek` labels weeks from Monday, so
-  // Wednesday 22:00 and Thursday 00:00 resolve to the same week key.
-  @Cron('0 0 22 * * 3', { timeZone: GAME_SETTINGS.CRON_TIME_ZONE })
+  // Friday 10:00 UTC — scheduled via BullMQ ('training.roster-lock'),
+  // two hours before the Friday 12:00 UTC training tick. `currentSeasonWeek`
+  // labels weeks from Monday, so Friday 10:00 and Friday 12:00 resolve to
+  // the same week key.
   @CronLocked('settlement.training.roster-lock', { ttlMs: 10 * 60_000 })
   async lockRosters(): Promise<void> {
     // Pre-open (2026-11-23): no weekly settlement before the opening Monday.

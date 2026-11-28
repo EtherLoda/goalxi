@@ -479,16 +479,11 @@ describe('SeasonSchedulerService', () => {
     /**
      * `initDate` for `ScheduleGenerator`.
      *
-     * `computeSeasonWeekOneMonday` always pushes to the NEXT Monday, so a
-     * Monday input lands a week later. Feeding it the Monday *before*
-     * `WEEK_ONE_MONDAY` anchors both generators on the same week. That
-     * one-week gap between the schedule anchor and `currentSeasonWeek`'s
-     * `gameStart` is load-bearing, not a bug — see the note on
-     * `generateDoubleRoundRobin`.
+     * `computeSeasonWeekOneMonday` returns a Monday input directly as
+     * week 1 Monday (`dayOfWeek === 1 ? 0 : ...`), so `WEEK_ONE_MONDAY`
+     * anchors both generators on the exact same week.
      */
-    const season1InitDate = new Date(
-      WEEK_ONE_MONDAY.getTime() - 7 * 86_400_000,
-    );
+    const season1InitDate = WEEK_ONE_MONDAY;
 
     /** Run the season-1 generator and return its saved fixture list. */
     const runSeason1 = async (): Promise<Partial<MatchEntity>[]> => {
