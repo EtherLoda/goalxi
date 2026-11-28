@@ -148,6 +148,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // The crest rides along with the same summary, so pages that draw
           // the auth team (dashboard) show the uploaded badge without a refetch.
           logoUrl: onboardingState.team.logoUrl ?? "",
+          moraleLevel: onboardingState.team.moraleLevel,
+          powerRating: onboardingState.team.powerRating,
         });
         useGameStore.getState().setTeam({
           teamId: onboardingState.team.id,

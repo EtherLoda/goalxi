@@ -48,6 +48,12 @@ export class OnboardingTeamSummaryDto {
    */
   @Expose()
   logoUrl?: string | null;
+
+  @Expose()
+  moraleLevel?: number;
+
+  @Expose()
+  powerRating?: number;
 }
 
 /**

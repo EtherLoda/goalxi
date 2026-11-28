@@ -72,6 +72,10 @@ export class FanEntity extends AbstractEntity {
     @Column({ name: 'total_fans', type: 'int', default: 10000 })
     totalFans!: number;
 
+    /** 上一次周结算的球迷净增减（如 +23 / -15） */
+    @Column({ name: 'last_weekly_change', type: 'int', default: 0 })
+    lastWeeklyChange!: number;
+
     /** 球迷情绪 (0-100) */
     @Column({ name: 'fan_emotion', type: 'int', default: 50 })
     fanEmotion!: number;

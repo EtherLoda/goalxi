@@ -265,6 +265,8 @@ interface OnboardingTeamSummary {
   stadiumId: string | null;
   /** Crest art, already uploaded to object storage. */
   logoUrl?: string | null;
+  moraleLevel?: number;
+  powerRating?: number;
 }
 
 interface OnboardingState {
@@ -356,6 +358,8 @@ interface Team {
   stadiumId?: string | null;
   /** Visible integer morale tier (0–10); backend never exposes raw float morale. */
   moraleLevel?: number;
+  /** Rounded dynamic team power rating. */
+  powerRating?: number;
 }
 
 /**
@@ -405,6 +409,7 @@ export interface TeamSummary {
   stadium: { name: string; capacity: number } | null;
   fans: { totalFans: number } | null;
   moraleLevel?: number;
+  powerRating?: number;
   standing: {
     season: number;
     position: number;
@@ -433,6 +438,8 @@ interface Fan {
   id: string;
   teamId: string;
   totalFans: number;
+  /** Signed weekly supporter delta from the latest Thursday settlement (e.g. +23 / -15). */
+  lastWeeklyChange?: number;
   fanEmotion: number; // 0-100
   recentForm: string; // last 5 results, e.g. "WWDLL"
 }

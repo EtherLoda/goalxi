@@ -199,6 +199,11 @@ export class TeamSummaryResDto {
   @ApiProperty()
   moraleLevel: number;
 
+  /** Rounded dynamic team power rating. */
+  @Expose()
+  @ApiProperty()
+  powerRating: number;
+
   @Expose()
   @ApiProperty({ type: TeamSummaryStandingDto, nullable: true })
   @Type(() => TeamSummaryStandingDto)

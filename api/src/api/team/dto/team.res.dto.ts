@@ -51,6 +51,10 @@ export class TeamResDto {
   @Expose()
   moraleLevel: number;
 
+  /** Rounded dynamic team power rating (Best-11 roster power + recent performance). */
+  @Expose()
+  powerRating: number;
+
   @Expose()
   @Type(() => Date)
   trainingIntensityLastChangedAt: Date | null;

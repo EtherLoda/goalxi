@@ -163,6 +163,7 @@
     "fanMood": "球迷与士气",
     "fans": "球迷",
     "fanMoodTier": "球迷情绪",
+    "teamMorale": "球队士气",
     "moodDesc": "球迷情绪：{tier}",
     "nav": {
       "overview": "概览",
@@ -1888,7 +1889,9 @@
     "loading": "加载中…",
     "back": "返回",
     "youthRetired": "{academy}的 {player} 年满 19 岁仍未获得一线队合同，已离开青训，结束了自己的足球生涯。",
-    "youthPromoted": "{academy}的 {player} 获得提拔，正式加入一线队。"
+    "youthPromoted": "{academy}的 {player} 获得提拔，正式加入一线队。",
+    "fanCountIncreased": "本周新增 {delta} 名球迷，目前共有 {totalFans} 名球迷。",
+    "fanCountDecreased": "本周流失 {delta} 名球迷，目前共有 {totalFans} 名球迷。"
   },
   "commentary": {
     "goal": {

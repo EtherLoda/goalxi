@@ -1,6 +1,9 @@
 import { QueueName } from '@/constants/job.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
 import {
+  calculateTeamPowerRating,
+  DEFAULT_ROSTER_POWER,
+  getMoraleDisplayLevel,
   StadiumEntity,
   TeamEntity,
   UserEntity,
@@ -105,6 +108,13 @@ export class OnboardingService {
             botLevel: team.botLevel,
             stadiumId: stadium?.id ?? null,
             logoUrl: team.logoUrl || null,
+            moraleLevel: getMoraleDisplayLevel(team.morale),
+            powerRating: Math.round(
+              calculateTeamPowerRating(
+                team.rosterPower ?? DEFAULT_ROSTER_POWER,
+                team.perfDelta ?? 0,
+              ),
+            ),
           },
           bankruptcyUntil: user.bankruptcyUntil ?? null,
         };

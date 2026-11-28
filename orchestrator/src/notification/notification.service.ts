@@ -29,6 +29,9 @@ export enum NotificationType {
   YOUTH_RETIRED = 'YOUTH_RETIRED',
   // Youth academy: a youth was promoted to the first team (api side).
   YOUTH_PROMOTED = 'YOUTH_PROMOTED',
+
+  // Fans: weekly supporter count update (orchestrator fan-settlement).
+  FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',
 }
 
 export interface NotificationData {

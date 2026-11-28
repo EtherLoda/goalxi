@@ -141,6 +141,12 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-white/10",
     text: "text-on-surface-variant",
   },
+  FAN_COUNT_CHANGED: {
+    icon: "groups",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
 };
 
 const FALLBACK_ICON: IconStyle = {
@@ -288,6 +294,12 @@ export function NotificationRow({
             data.capacityCap != null
               ? Number(data.capacityCap).toLocaleString()
               : "",
+          delta:
+            data.delta != null ? Number(data.delta).toLocaleString() : "",
+          totalFans:
+            data.totalFans != null
+              ? Number(data.totalFans).toLocaleString()
+              : "",
         })
       : null;
 
@@ -311,7 +323,14 @@ export function NotificationRow({
 
   const iconStyle = isMatch
     ? (COMPETITION_STYLE[data.competition ?? ""] ?? MATCH_FALLBACK_STYLE)
-    : (ICON_BY_TYPE[type] ?? FALLBACK_ICON);
+    : type === "FAN_COUNT_CHANGED" && Number(data.signedDelta ?? 0) < 0
+      ? {
+          icon: "groups" as MaterialIconName,
+          bg: "bg-error/10",
+          border: "border-error/20",
+          text: "text-error",
+        }
+      : (ICON_BY_TYPE[type] ?? FALLBACK_ICON);
   const href = isMatch && data.matchId
     ? `/${locale}/matches/${data.matchId}`
     : data.playerId

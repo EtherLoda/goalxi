@@ -61,6 +61,9 @@ export enum NotificationType {
   // Youth academy (orchestrator youth-settlement)
   YOUTH_RETIRED = 'YOUTH_RETIRED',
   YOUTH_PROMOTED = 'YOUTH_PROMOTED',
+
+  // Fans (orchestrator fan-settlement)
+  FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',
 }
 
 export interface CreateNotificationParams {

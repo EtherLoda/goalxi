@@ -6,6 +6,8 @@ import { ValidationException } from '@/exceptions/validation.exception';
 import { paginate } from '@/utils/offset-pagination';
 import {
   BenchConfig,
+  calculateTeamPowerRating,
+  DEFAULT_ROSTER_POWER,
   FanEntity,
   generateUniqueShortCode,
   getMoraleDisplayLevel,
@@ -189,6 +191,12 @@ export class TeamService {
         : null,
       fans: fan ? { totalFans: fan.totalFans } : null,
       moraleLevel: getMoraleDisplayLevel(team.morale),
+      powerRating: Math.round(
+        calculateTeamPowerRating(
+          team.rosterPower ?? DEFAULT_ROSTER_POWER,
+          team.perfDelta ?? 0,
+        ),
+      ),
       standing: standing
         ? {
             season: standing.season,
@@ -531,6 +539,12 @@ export class TeamService {
       benchConfig: team.benchConfig,
       staminaTrainingIntensity: team.staminaTrainingIntensity,
       moraleLevel: getMoraleDisplayLevel(team.morale),
+      powerRating: Math.round(
+        calculateTeamPowerRating(
+          team.rosterPower ?? DEFAULT_ROSTER_POWER,
+          team.perfDelta ?? 0,
+        ),
+      ),
       trainingIntensityLastChangedAt: team.trainingIntensityLastChangedAt,
       createdAt: team.createdAt,
       updatedAt: team.updatedAt,

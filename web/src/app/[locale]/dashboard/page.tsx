@@ -14,6 +14,7 @@ import {
   FAN_EMOTION_TIER_ICON,
   FAN_EMOTION_TIER_ACCENT,
 } from "@/lib/fan-constants";
+import { getMoraleTierInfo } from "@/lib/morale";
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
 import { TeamCrest } from "@/components/match/TeamCrest";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
@@ -60,6 +61,7 @@ function DashboardPageContent() {
   const [teamNotifications, setTeamNotifications] = useState<Notification[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [fanData, setFanData] = useState<Fan | null>(null);
+  const [freshTeam, setFreshTeam] = useState<Team | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Fetch viewed team info when teamId changes.
@@ -129,8 +131,9 @@ function DashboardPageContent() {
       api.matches.getByTeam(currentTeam.id, { status: MATCH_STATUS.SCHEDULED }),
       api.notifications.getNotifications(1, 50).catch(() => ({ items: [] })),
       api.fans.getByTeam(currentTeam.id).catch(() => null),
+      api.teams.getById(currentTeam.id).catch(() => null),
     ])
-      .then(([standingsData, upcomingData, notificationsData, fan]) => {
+      .then(([standingsData, upcomingData, notificationsData, fan, teamDetail]) => {
         setStandings(standingsData);
         // Sort by `scheduledAt` to find the actual next match. The
         // old `round ?? week*2` sort put every cup match (which
@@ -155,12 +158,15 @@ function DashboardPageContent() {
         );
         // Fan record (raw — the card displays the exact count, no cap)
         setFanData(fan);
+        setFreshTeam(teamDetail);
       })
       .catch(console.error)
       .finally(() => setIsLoading(false));
   }, [currentTeam?.id, currentTeam?.leagueId, viewedTeam]);
 
   const userStanding = standings.find((s) => s.teamId === currentTeam?.id);
+  const resolvedTeam =
+    freshTeam && freshTeam.id === currentTeam?.id ? freshTeam : currentTeam;
 
   const locale = (params?.locale as string) ?? "en";
 
@@ -392,15 +398,15 @@ function DashboardPageContent() {
             </div>
 
             {/* Squad Status */}
-            <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+            <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between gap-4">
               <div>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center justify-between mb-4">
                   <h3 className="font-headline font-black text-xs uppercase tracking-[0.2em] text-primary">
                     {t("dashboard.squadStatus")}
                   </h3>
                 </div>
-                <div className="flex items-center gap-4 mb-6">
-                  <span className="font-headline text-6xl font-black text-on-surface tracking-tighter">
+                <div className="flex items-center gap-4 mb-4">
+                  <span className="font-headline text-6xl font-black text-on-surface tracking-tighter leading-none">
                     {userStanding ? `#${userStanding.position}` : "--"}
                   </span>
                   <div className="space-y-1">
@@ -432,6 +438,21 @@ function DashboardPageContent() {
                         : "Loading..."}
                     </p>
                   </div>
+                </div>
+
+                {/* Power Rating (literal label, intentionally not localized) */}
+                <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <AppIcon name="bolt" className="text-sm text-primary" />
+                    <span className="font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
+                      Power Rating
+                    </span>
+                  </div>
+                  <span className="font-headline text-2xl font-black tabular-nums leading-none text-on-surface">
+                    {resolvedTeam?.powerRating != null
+                      ? resolvedTeam.powerRating
+                      : "--"}
+                  </span>
                 </div>
               </div>
 
@@ -483,9 +504,10 @@ function DashboardPageContent() {
               </div>
             </div>
 
-            {/* Fan & Mood */}
+            {/* Fan & Mood + Morale */}
             <FanMoodCard
               fan={fanData}
+              moraleLevel={resolvedTeam?.moraleLevel}
               locale={typeof params.locale === 'string' ? params.locale : 'en'}
             />
           </section>
@@ -597,91 +619,134 @@ function DashboardPageContent() {
 }
 
 /**
- * Fan & Mood panel — shows the exact fan count (no K/M abbrev, no
- * cap), the fan mood as one of 10 text-only "temperature" tiers
- * (no gauge bar, no 0-100 number — the tier name IS the value), a
- * 10-dot thermometer for at-a-glance position, and the recent form
- * chip row. Mirrors the visual language of the Squad Status card so
- * the two read as a paired "team health" column.
+ * Fan & Morale panel — shows the exact fan count (no K/M abbrev, no cap) plus
+ * two paired 10-step bars: Fan Mood (supporter temperature) and Team Morale
+ * (club-wide integer 0–10 tier). Keeps the exact vertical rhythm of Squad Status.
  */
 function FanMoodCard({
   fan,
+  moraleLevel,
   locale,
 }: {
   fan: Fan | null;
+  moraleLevel?: number;
   locale: string;
 }) {
   const t = useTranslations();
+  const lang = locale === 'zh' ? 'zh' : 'en';
   const totalFans = fan?.totalFans ?? 0;
   const emotion = fan?.fanEmotion ?? 0;
   const tier = getFanEmotionTier(emotion);
-  const tierName = FAN_EMOTION_TIER_NAMES[tier][locale === 'zh' ? 'zh' : 'en'];
+  const tierName = FAN_EMOTION_TIER_NAMES[tier][lang];
   const tierIcon = FAN_EMOTION_TIER_ICON[tier] as MaterialIconName;
   const accent = FAN_EMOTION_TIER_ACCENT[tier];
+  const morale = getMoraleTierInfo(moraleLevel);
 
   return (
-    <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+    <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between gap-4">
       <div>
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           <h3 className="font-headline font-black text-xs uppercase tracking-[0.2em] text-primary flex items-center gap-2">
             <AppIcon name="groups" className="text-base" />
             {t('dashboard.fanMood')}
           </h3>
-          {fan ? (
-            <span
-              className={`font-label text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-lg border ${accent.chip}`}
-            >
-              Tier {tier}/10
-            </span>
-          ) : null}
         </div>
 
-        {/* Exact fan count — no K/M abbrev, no cap, just the raw number. */}
-        <div className="flex items-baseline gap-2">
-          <span className="font-headline text-4xl font-black text-on-surface tracking-tighter">
+        {/* Exact fan count + latest weekly delta badge (+23 / -15). */}
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="font-headline text-3xl font-black text-on-surface tracking-tighter tabular-nums leading-none">
             {totalFans.toLocaleString()}
           </span>
           <span className="font-label text-[10px] font-black text-on-surface-variant uppercase tracking-widest">
             {t('dashboard.fans')}
           </span>
-        </div>
-
-        {/* Mood: text-only, 10 tiers. No gauge, no 0-100 number. */}
-        <div className="mt-5 space-y-3">
-          <p className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black">
-            {t('dashboard.fanMoodTier')}
-          </p>
-          <div className={`flex items-center gap-3 ${accent.text}`}>
-            <AppIcon name={tierIcon} className="text-4xl" />
-            <span className="font-headline text-4xl font-black tracking-tighter leading-none">
-              {tierName}
+          {fan?.lastWeeklyChange != null && fan.lastWeeklyChange !== 0 ? (
+            <span
+              className={`ml-auto inline-flex items-center rounded-md border px-1.5 py-0.5 font-label text-[10px] font-black tabular-nums ${
+                fan.lastWeeklyChange > 0
+                  ? 'border-primary/25 bg-primary/10 text-primary'
+                  : 'border-error/25 bg-error/10 text-error'
+              }`}
+            >
+              {fan.lastWeeklyChange > 0
+                ? `+${fan.lastWeeklyChange.toLocaleString()}`
+                : fan.lastWeeklyChange.toLocaleString()}
             </span>
-          </div>
+          ) : null}
         </div>
       </div>
 
-      {/* 10-dot thermometer: cold (left) → blazing (right). Each filled dot is
-          a tier passed; the current tier uses the accent colour, future tiers
-          are dim. Pinned to the bottom now that the form row lives in Squad
-          Status. */}
-      <div className="space-y-2">
-        <div
-          className="flex items-center gap-1"
-          aria-label={`Fan mood tier ${tier} of 10`}
-        >
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
-            <div
-              key={i}
-              className={`h-1.5 flex-1 rounded-full transition-colors ${
-                i <= tier ? accent.dot : 'bg-white/10'
-              }`}
-              style={i > tier ? { opacity: 0.35 } : undefined}
-            />
-          ))}
+      {/* Paired Fan Mood + Team Morale blocks */}
+      <div className="space-y-3.5 border-t border-white/5 pt-3.5">
+        {/* Fan Emotion (1–10 temperature tiers) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black">
+              {t('dashboard.fanMoodTier')}
+            </span>
+            {fan ? (
+              <span
+                className={`font-label text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md border tabular-nums ${accent.chip}`}
+              >
+                {tier}/10
+              </span>
+            ) : null}
+          </div>
+          <div className={`flex items-center gap-2 ${accent.text}`}>
+            <AppIcon name={tierIcon} className="text-xl" />
+            <span className="font-headline text-xl font-black tracking-tight leading-none">
+              {tierName}
+            </span>
+          </div>
+          <div
+            className="flex items-center gap-1 pt-0.5"
+            aria-label={`Fan mood tier ${tier} of 10`}
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+              <div
+                key={i}
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
+                  i <= tier ? accent.dot : 'bg-white/10'
+                }`}
+                style={i > tier ? { opacity: 0.35 } : undefined}
+              />
+            ))}
+          </div>
         </div>
-        <p className="font-label text-[9px] uppercase tracking-[0.2em] text-on-surface-variant/60">
-          {t('dashboard.fanMoodScale')}
-        </p>
+
+        {/* Team Morale (0–10 integer tiers) */}
+        <div className="space-y-1.5 border-t border-white/5 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-black">
+              {t('dashboard.teamMorale')}
+            </span>
+            <span
+              className={`font-label text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md border tabular-nums ${morale.chipClass}`}
+            >
+              {morale.level}/10
+            </span>
+          </div>
+          <div className={`flex items-center gap-2 ${morale.textClass}`}>
+            <AppIcon name="local_fire_department" className="text-xl" />
+            <span className="font-headline text-xl font-black tracking-tight leading-none">
+              {morale.label[lang]}
+            </span>
+          </div>
+          <div
+            className="flex items-center gap-1 pt-0.5"
+            aria-label={`Team morale level ${morale.level} of 10`}
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+              <div
+                key={i}
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
+                  i <= morale.level ? morale.barClass : 'bg-white/10'
+                }`}
+                style={i > morale.level ? { opacity: 0.35 } : undefined}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

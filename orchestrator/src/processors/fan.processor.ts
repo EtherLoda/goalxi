@@ -1,5 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,6 +10,10 @@ import {
   FAN_HIDDEN_CAP,
   calculateWeeklyFanEmotionReversion,
 } from '@goalxi/database';
+import {
+  NotificationService,
+  NotificationType,
+} from '../notification/notification.service';
 
 /**
  * Bilinear fan growth model.
@@ -54,6 +58,8 @@ export class FanProcessor extends WorkerHost {
     private fanRepo: Repository<FanEntity>,
     @InjectRepository(TeamEntity)
     private teamRepo: Repository<TeamEntity>,
+    @Optional()
+    private readonly notificationService?: NotificationService,
   ) {
     super();
   }
@@ -105,12 +111,48 @@ export class FanProcessor extends WorkerHost {
           cap,
           fan.fanEmotion,
         );
-        fan.totalFans = Math.max(1000, fan.totalFans + change);
+        const prevTotal = fan.totalFans;
+        const nextTotal = Math.max(1000, prevTotal + Math.round(change));
+        const actualDelta = nextTotal - prevTotal;
+
+        fan.totalFans = nextTotal;
+        fan.lastWeeklyChange = actualDelta;
         // Gentle weekly reversion (10% toward 50) so emotion doesn't stick at 0 or 100.
         fan.fanEmotion = calculateWeeklyFanEmotionReversion(fan.fanEmotion);
 
         await this.fanRepo.save(fan);
         totalFansUpdated++;
+
+        if (
+          this.notificationService &&
+          !team.isBot &&
+          team.userId &&
+          actualDelta !== 0
+        ) {
+          try {
+            const isGain = actualDelta > 0;
+            await this.notificationService.create(
+              team.userId,
+              NotificationType.FAN_COUNT_CHANGED,
+              isGain
+                ? 'notification.fanCountIncreased'
+                : 'notification.fanCountDecreased',
+              {
+                delta: Math.abs(actualDelta),
+                signedDelta: actualDelta,
+                totalFans: nextTotal,
+                season: job.data?.season,
+                week: job.data?.week,
+              },
+            );
+          } catch (notifyErr) {
+            this.logger.warn(
+              `[FanProcessor] Failed to notify user ${team.userId} for team ${team.id}: ${
+                notifyErr instanceof Error ? notifyErr.message : String(notifyErr)
+              }`,
+            );
+          }
+        }
       }
 
       const duration = Date.now() - startTime;
