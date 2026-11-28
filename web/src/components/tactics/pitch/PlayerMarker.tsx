@@ -1,10 +1,12 @@
 'use client';
 
 import { AppIcon } from "@/components/icons/AppIcon";
-import React from 'react';
+import React, { useMemo } from 'react';
+import { MatchRatingStars } from '@/components/player/MatchRatingStars';
 import type { Player } from '@/lib/api';
+import { calculateFullStaminaSlotRating } from '@/lib/position-rating';
 import { positionShortLabel } from '../shared/position-legend';
-import type { PitchSlot } from '../types';
+import { isPitchSlot, type PitchSlot } from '../types';
 import { MatchPlayerMarker } from '../../match/MatchPlayerMarker';
 
 interface PlayerMarkerProps {
@@ -98,8 +100,15 @@ export function PlayerMarker({
   snapshotFitness,
   snapshotStarRating,
 }: PlayerMarkerProps) {
+  const isLiveMatch = snapshotFitness !== undefined || snapshotStarRating !== undefined;
+  const onPitch = isPitchSlot(slot);
+  const slotRating = useMemo(
+    () => (!isLiveMatch && onPitch ? calculateFullStaminaSlotRating(player, slot) : null),
+    [isLiveMatch, onPitch, player, slot],
+  );
+
   // Live match view — delegate to dedicated component
-  if (snapshotFitness !== undefined || snapshotStarRating !== undefined) {
+  if (isLiveMatch) {
     return (
       <MatchPlayerMarker
         player={player}
@@ -188,15 +197,26 @@ export function PlayerMarker({
         {renderVerticalStrip(staminaFilled, player.stamina, 'sm', `stamina ${player.stamina}`)}
       </div>
 
-      {/* Bottom: slot + name + overall */}
+      {/* Bottom: on pitch show name + 100%-stamina slot stars; bench keeps slot + name + overall */}
       <div className="flex flex-col items-center leading-none">
-        <span className="font-label text-kicker tracking-widest uppercase text-outline">
-          {positionShortLabel(slot)}
-        </span>
-        <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[64px]">
-          {player.name.split(' ').pop()}
-        </span>
-        <span className="font-headline font-black text-kicker text-primary">{player.overall}</span>
+        {onPitch ? (
+          <>
+            <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[76px]">
+              {player.name.split(' ').pop()}
+            </span>
+            <MatchRatingStars rating={slotRating} variant="pitch" />
+          </>
+        ) : (
+          <>
+            <span className="font-label text-kicker tracking-widest uppercase text-outline">
+              {positionShortLabel(slot)}
+            </span>
+            <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[64px]">
+              {player.name.split(' ').pop()}
+            </span>
+            <span className="font-headline font-black text-kicker text-primary">{player.overall}</span>
+          </>
+        )}
       </div>
     </div>
   );
