@@ -1,6 +1,17 @@
 import { TransferTransactionStatus } from '@goalxi/database';
 import { NewsService } from './news.service';
 
+const NOW = new Date('2026-10-31T00:00:00Z');
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 /**
  * The feed is deliberately dumb: it ships facts (ids, names, amount, how the
  * deal was done) and lets the web app write the sentence. These tests pin the
@@ -93,7 +104,7 @@ describe('NewsService.getLeagueNews', () => {
       transfer({
         id: 'older',
         season: 1,
-        settledAt: new Date('2026-09-30T10:00:00Z'),
+        settledAt: new Date('2026-10-24T10:00:00Z'),
       }),
     ]);
 
@@ -122,6 +133,18 @@ describe('NewsService.getLeagueNews', () => {
 
     expect(result.items.map((i) => i.id)).toEqual(['a', 'b']);
     expect(result.total).toBe(3);
+  });
+
+  it('drops items older than the 14-day TTL while keeping recent ones', async () => {
+    const { service } = buildService([
+      transfer({ id: 'fresh', settledAt: new Date('2026-10-18T00:00:00Z') }),
+      transfer({ id: 'stale', settledAt: new Date('2026-10-16T00:00:00Z') }),
+    ]);
+
+    const { items, total } = await service.getLeagueNews('league-1');
+
+    expect(items.map((i) => i.id)).toEqual(['fresh']);
+    expect(total).toBe(1);
   });
 });
 
@@ -191,7 +214,7 @@ describe('NewsService — promotions and relegations', () => {
     season: 1,
     promoted: true,
     relegated: false,
-    createdAt: new Date('2026-06-01T10:00:00Z'),
+    createdAt: new Date('2026-10-20T10:00:00Z'),
     team: { id: 't-1', name: 'Alpha' },
     league: { id: 'l-old', name: 'China L3 · Group 1', tier: 3 },
     ...overrides,

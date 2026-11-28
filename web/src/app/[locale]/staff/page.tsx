@@ -475,14 +475,6 @@ export default function StaffPage() {
             <div className="mt-5 space-y-2 rounded-xl bg-surface-container-low p-4 text-sm">
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">
-                  {t("signingFee")}
-                </span>
-                <span className="font-semibold text-on-surface">
-                  {formatMoney(cost.signingFeesByLevel[selectedLevel] ?? 0)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-on-surface-variant">
                   {t("weeklySalary")}
                 </span>
                 <span className="font-semibold text-on-surface">

@@ -62,17 +62,6 @@ export const STAFF_SALARY: Record<StaffLevel, number> = {
   [StaffLevel.LEVEL_5]: 80000,
 };
 
-/**
- * Signing fee = one season's worth of salary.
- *
- * Was `* 16` — a bare week count. Compressing the season to 11 weeks
- * would have silently dropped every signing fee by 31% without touching
- * `STAFF_SALARY`, so the two would have drifted apart.
- */
-export function getSigningFee(level: StaffLevel): number {
-  return STAFF_SALARY[level] * GAME_SETTINGS.SEASON_LENGTH_WEEKS;
-}
-
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -245,20 +234,8 @@ export class StaffsService implements OnModuleInit {
       }
     }
 
-    // Check finance
-    const signingFee = getSigningFee(level);
     const team = await this.teamRepo.findOne({ where: { id: teamId as Uuid } });
     if (!team) throw new NotFoundException('Team not found');
-
-    const finance = await this.financeRepo.findOne({
-      where: { teamId: teamId as Uuid },
-    });
-    if (!finance || finance.balance < signingFee) {
-      throw new BadRequestException('Insufficient funds');
-    }
-
-    // Get current season and week
-    const { season, week } = this.getCurrentSeasonWeek();
 
     // Contract is one season long, in real days.
     //
@@ -272,8 +249,8 @@ export class StaffsService implements OnModuleInit {
       Date.now() + GAME_SETTINGS.SEASON_LENGTH_DAYS * 86_400_000,
     );
 
-    // Retire the incumbent only once the fee is affordable, so a rejected
-    // upgrade leaves the academy exactly as it was.
+    // Retire the incumbent after validation passes (e.g. academy level
+    // replacement) so a failed request leaves the existing staff intact.
     if (existingSameRole) {
       await this.assignmentRepo.delete({ coachId: existingSameRole.id });
       existingSameRole.isActive = false;
@@ -302,25 +279,6 @@ export class StaffsService implements OnModuleInit {
 
     await this.staffRepo.save(staff);
 
-    // The signing fee and the staff row must not diverge. If the ledger
-    // write fails, remove the just-created staff member and surface the
-    // error instead of silently hiring for free.
-    try {
-      await this.financeService.processTransaction(
-        teamId as Uuid,
-        -signingFee,
-        TransactionType.STAFF_EXPENSES,
-        season,
-        week,
-        `Signing fee for ${staff.name} (${role})`,
-        staff.id,
-      );
-    } catch (error) {
-      this.logger.error('Failed to record signing fee transaction', error);
-      await this.staffRepo.remove(staff);
-      throw error;
-    }
-
     await this.notifyStaffEvent(
       userId || team.userId,
       NotificationType.STAFF_HIRED,
@@ -330,7 +288,6 @@ export class StaffsService implements OnModuleInit {
         staffName: staff.name,
         staffRole: staff.role,
         level: staff.level,
-        signingFee,
         salary: staff.salary,
         isAcademy: isAcademyRole(staff.role),
       },

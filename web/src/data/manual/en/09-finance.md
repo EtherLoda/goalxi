@@ -12,7 +12,7 @@ relatedEntries: [comparing-two-players]
 
 The team earns and spends money — this chapter covers **where the money comes from, where it goes, and how to avoid going broke**.
 
-> Stadium build / expansion is in [chapter 11: Stadium](11-stadium.md). Buy / sell players is in [chapter 18: Transfer](18-transfer.md). Coach wages / signing fees are in [chapter 8: Coaches](08-staff.md).
+> Stadium build / expansion is in [chapter 11: Stadium](11-stadium.md). Buy / sell players is in [chapter 18: Transfer](18-transfer.md). Coach wages / termination fees are in [chapter 8: Coaches](08-staff.md).
 
 ---
 
@@ -68,7 +68,6 @@ Recorded only when they happen:
 | Season-end ranking | **Prize money** | L1 champion 6M, 8th place 1M; L5 champion 1.2M, 8th place 200k |
 | Sell a player | **Transfer income** | sale price |
 | Buy a player | **Transfer expense** | purchase price |
-| Hire a coach | **Signing fee** | weekly wage × 16 |
 | Fire a coach | possible **termination fee** | depends on remaining contract |
 | Build / expand stadium | **Construction cost** | big one-time cost, see chapter 11 |
 | Forfeit | 0 | opponent gets 3-0 walkover |
@@ -132,7 +131,7 @@ Go to "Club" → "Finance":
 
 ## 5 common mistakes
 
-❌ **"100k starting balance is a lot"** — looks big, but **a single S-tier coach signing = -2M**, a single skill-18 player = -500k-1M, a few moves and you're broke
+❌ **"100k starting balance is a lot"** — looks big, but a single skill-18 player = -500k-1M and high-tier coaches drain weekly wages fast; a few moves and you're broke
 ❌ **"Prize money is easy"** — **only 8th place earns 1M**. 9th+ = 0. Mid-table teams live on **sponsorship + tickets**, not prizes
 ❌ **"No income on away weeks"** — no tickets, but **wages still pay, youth still deducts, coaches still deduct** — pure-expense week
 ❌ **"Coach wages only count what you hired"** — no, **fitness + strength + all specialised coaches + all players** are counted
@@ -144,7 +143,7 @@ Go to "Club" → "Finance":
 
 - **Compare total season income vs total expenses**, keep a **2-3 season buffer** for emergencies
 - **Don't load the squad with skill-18 players** — wages scale with skill, **skill-16 starters are much cheaper**
-- **Check the wallet before signing** — S-tier coach signing = 2M, ≈ a mid-table L1 team's full season income
+- **Check weekly wages before hiring** — 5 tiers of coaches cost 5k → 80k/week, which adds up fast across multiple slots
 - **Don't expand the stadium carelessly** — capacity ↑ = tickets ↑ = maintenance ↑ (**no stadium = 0 maintenance**)
 - **Upgrade your squad after you collect the season-end ranking prize**
 
@@ -154,7 +153,7 @@ Go to "Club" → "Finance":
 
 | Concept | Relationship |
 |---|---|
-| **Coaches** (chapter 8) | wages + signing fees + termination fees — the three big coach expenses |
+| **Coaches** (chapter 8) | weekly wages + termination fees — the two big coach expenses |
 | **Stadium** (chapter 11) | build / expand = big one-time cost; maintenance is weekly |
 | **Match** (chapter 6) | tickets = attendance × unit price × league multiplier |
 | **Fans** (chapter 10) | fan count ↑ → sponsorship bonus ↑ (formula-driven) |
@@ -165,7 +164,7 @@ Go to "Club" → "Finance":
 
 ## Next
 
-- [chapter 8: Coaches](08-staff.md) — coach wages, signing fees, termination fees
+- [chapter 8: Coaches](08-staff.md) — coach wages, termination fees
 - [chapter 10: Fans](10-fans.md) — how fan count affects sponsorship
 - [chapter 11: Stadium](11-stadium.md) — build / expand / maintenance
 - [chapter 18: Transfer](18-transfer.md) — buy / sell player money flows

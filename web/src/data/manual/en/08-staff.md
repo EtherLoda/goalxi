@@ -74,15 +74,14 @@ Staff page → click any empty slot → choose a role.
 1. Pick one of the 10 roles
 2. Pick a level (D / C / B / A / S)
 3. (Specialised coach) Pick a main trained skill
-4. See the **signing fee + weekly wage** preview
-5. Confirm → cash deducted → staff member active
+4. See the **weekly wage** preview
+5. Confirm → staff member active
 
 **Rules**:
 - The role already has an active staff member → **can't hire** (fire the old one first)
 - The club already has 5 staff → **can't hire**; fire someone first
 - Specialised total already at 2 → can't hire a 3rd
-- **Insufficient cash** → system rejects ("Insufficient funds")
-- After hire, **signing fee deducted immediately** (one-time) + **weekly wage starts ticking**
+- **No signing fee** — hiring takes effect immediately and the weekly wage starts ticking each week
 
 ---
 
@@ -96,7 +95,7 @@ Staff page → click any empty slot → choose a role.
 - **No more weekly wage**
 - A **termination fee** applies; the dialog shows the exact amount (formula below)
 
-> Want to upgrade after firing? **Hire a new one** (pays the new signing fee). "Upgrading a coach" is just this flow in the system.
+> Want to upgrade after firing? **Hire a new one**. "Upgrading a coach" is just this flow in the system.
 
 ---
 
@@ -104,7 +103,7 @@ Staff page → click any empty slot → choose a role.
 
 **There's no in-place upgrade** mechanism. So-called "upgrading" in the system is:
 1. Fire the existing coach (pays the termination fee)
-2. Rehire at a higher level (pays new signing fee)
+2. Rehire at a higher level (no signing fee; pays the new weekly wage)
 3. Old player assignments are **lost — re-drag** everyone
 
 > Short-term "save money" tip: **don't swap every season**. A B-tier mid coach can hold up for 2-3 seasons. Only go A / S when you're pushing for the title.
@@ -145,7 +144,7 @@ Each specialised coach can take **up to 3 players**. The detailed mechanics are 
 - **Auto-renew is on by default**: on the expiry date the contract is extended by another 77 days
 - With auto-renew off, the staff member becomes **inactive immediately** at expiry, wages stop, and their player assignments are cleared
 - Renewal/expiry is checked **daily** in the background, not batched at season end
-- **Signing fee = 11 weeks of wages**, paid once; the weekly wage is deducted every week
+- **No signing fee** — hiring takes effect immediately and the weekly wage is deducted every week
 
 ## Termination fee
 
@@ -172,21 +171,21 @@ Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly w
 
 ---
 
-## 5-tier price reference
+## 5-tier price reference (no signing fee)
 
-| Level | Weekly wage | Signing fee (11 weeks' wage) |
-|---|---|---|
-| D | 5,000 | 55,000 |
-| C | 10,000 | 110,000 |
-| B | 20,000 | 220,000 |
-| A | 40,000 | 440,000 |
-| S | 80,000 | 880,000 |
+| Level | Weekly wage |
+|---|---|
+| D | 5,000 |
+| C | 10,000 |
+| B | 20,000 |
+| A | 40,000 |
+| S | 80,000 |
 
 **Practical guidance**:
 - **Early game** (just took over the team): **don't hire anyone**, save up for a few weeks
 - **First core squad forming**: **D strength + D fitness** (10k / week combined) is enough
 - **Mid-table**: **C-B specialised** (20-40k / week total) + D strength
-- **Pushing for the title**: **A-S** (a single S = 80k / week; signing fee 880k). **Don't sign without checking the budget first** (see [chapter 9: Finance](09-finance.md))
+- **Pushing for the title**: **A-S** (a single S = 80k / week; early termination up to 1.76M). **Check your budget before swapping** (see [chapter 9: Finance](09-finance.md))
 
 > Wages auto-deduct weekly. **Check [chapter 9: Finance](09-finance.md) before signing.**
 
@@ -197,8 +196,8 @@ Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly w
 ❌ **"I already have a coach and want to upgrade"** — no in-place upgrade; **fire then rehire**
 ❌ **"I want a 6th staff member"** — **max 5 staff per club**; fire one first
 ❌ **"I want a 3rd specialised coach"** — **max 2 specialised**; fire one first
-❌ **"I hired but don't see the coach"** — payment may have failed; refresh the Training page
-❌ **"I fired but didn't get a refund"** — **signing fee is non-refundable**; you only stop paying the weekly wage
+❌ **"I hired but don't see the coach"** — refresh the Training page to sync active state
+❌ **"Firing early cost a fortune"** — early dismissal charges **2× weekly wage per remaining week**; if you plan to replace them, turn off auto-renew and wait for the contract to expire
 ❌ **"Contract expired and the coach is gone"** — auto-renew was off; **turn it on before expiry**
 ❌ **"My doctor is gone"** — same as above
 ❌ **"I changed the main trained skill but the player still trains elsewhere"** — probably the main skill **hit potential** and the system fell back to random (see [chapter 7](07-training.md))
@@ -212,7 +211,7 @@ Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly w
 |---|---|
 | **Training** (chapter 7) | coaches are the core of training; higher level = bigger bonus |
 | **Injuries** (chapter 4) | the doctor speeds up recovery; doesn't directly affect on-pitch performance |
-| **Finance** (chapter 9) | signing fee + weekly wages are expenses; check the budget first |
+| **Finance** (chapter 9) | weekly wages + termination fees are expenses; check the budget first |
 | **Lineup** (chapter 5) | coaches only train; **they don't set the lineup** |
 
 ---
@@ -221,4 +220,4 @@ Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly w
 
 - [chapter 7: Training](07-training.md) — how to use coaches, stamina intensity, how skills grow
 - [chapter 4: Player Other Attributes](04-player-attributes.md) — how form / experience / injury affect on-pitch play
-- [chapter 9: Finance](09-finance.md) — coach wages + signing fees vs your budget
+- [chapter 9: Finance](09-finance.md) — coach wages + termination fees vs your budget

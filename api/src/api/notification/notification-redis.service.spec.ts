@@ -13,6 +13,7 @@ const buildRedisMock = () => {
   const pipelineMock: AnyMock = jest.fn(() => ({
     zcard: jest.fn().mockReturnThis(),
     zrevrange: jest.fn().mockReturnThis(),
+    expire: jest.fn().mockReturnThis(),
     exec: jest.fn().mockResolvedValue([
       [null, 5],
       [null, ['id-a', 'id-b', 'id-c', 'id-d', 'id-e']],

@@ -79,7 +79,7 @@ describe('StaffsService hiring limits', () => {
       nationality: expect.any(String),
     });
     expect(staffRepo.save).toHaveBeenCalledTimes(1);
-    expect(financeService.processTransaction).toHaveBeenCalledTimes(1);
+    expect(financeService.processTransaction).not.toHaveBeenCalled();
     expect(notificationService.create).toHaveBeenCalledWith({
       userId: 'user-1',
       type: NotificationType.STAFF_HIRED,
@@ -89,10 +89,13 @@ describe('StaffsService hiring limits', () => {
         staffName: staff.name,
         staffRole: StaffRole.FINANCE_DIRECTOR,
         level: StaffLevel.LEVEL_2,
-        signingFee: 110_000,
+        salary: 10_000,
         isAcademy: false,
       }),
     });
+    expect(
+      notificationService.create.mock.calls[0][0].data,
+    ).not.toHaveProperty('signingFee');
   });
 
   it('emits STAFF_FIRED with fee when dismissing a senior staff member early', async () => {

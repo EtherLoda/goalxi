@@ -29,7 +29,7 @@ const ROLE_ICONS: Record<AcademyRole, "school" | "visibility" | "analytics"> = {
 };
 
 // Fallback salary ladder, used before /staffs/cost-summary has loaded.
-const SALARY_FALLBACK: Record<number, number> = { 1: 500, 2: 2000, 3: 8000 };
+const SALARY_FALLBACK: Record<number, number> = { 1: 5000, 2: 10000, 3: 20000 };
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -516,7 +516,6 @@ export default function AcademyStaffPage() {
         ? (state?.scoutMaxLevel ?? 3)
         : (state?.analystMaxLevel ?? 3);
   const salaryForLevel = cost?.salaryByLevel?.[pickedLevel] ?? SALARY_FALLBACK[pickedLevel] ?? 0;
-  const feeForLevel = cost?.signingFeesByLevel?.[pickedLevel] ?? salaryForLevel * 11;
   const incumbent = hiring ? (state?.[hiring] ?? null) : null;
 
   return (
@@ -676,7 +675,6 @@ export default function AcademyStaffPage() {
             </div>
 
             <div className="mt-4 space-y-2 rounded-xl bg-surface-container-low p-4 text-xs">
-              <DetailRow label={t("staff.signingFee")} value={formatMoney(feeForLevel)} />
               <DetailRow label={t("staff.weeklySalary")} value={formatMoney(salaryForLevel)} />
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-on-surface-variant">

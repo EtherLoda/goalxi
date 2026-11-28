@@ -24,7 +24,6 @@ import { Public } from '../../decorators/public.decorator';
 import { AuthGuard } from '../../guards/auth.guard';
 import {
   calculateTerminationFee,
-  getSigningFee,
   MAX_STAFF_PER_TEAM,
   STAFF_SALARY,
   StaffsService,
@@ -68,13 +67,6 @@ export class StaffsController {
       staffCount: staffs.length,
       maxStaff: MAX_STAFF_PER_TEAM,
       weeklySalary,
-      signingFeesByLevel: {
-        [StaffLevel.LEVEL_1]: getSigningFee(StaffLevel.LEVEL_1),
-        [StaffLevel.LEVEL_2]: getSigningFee(StaffLevel.LEVEL_2),
-        [StaffLevel.LEVEL_3]: getSigningFee(StaffLevel.LEVEL_3),
-        [StaffLevel.LEVEL_4]: getSigningFee(StaffLevel.LEVEL_4),
-        [StaffLevel.LEVEL_5]: getSigningFee(StaffLevel.LEVEL_5),
-      },
       salaryByLevel: STAFF_SALARY,
     };
   }
@@ -231,7 +223,6 @@ export interface CostSummaryDto {
   staffCount: number;
   maxStaff: number;
   weeklySalary: number;
-  signingFeesByLevel: Record<StaffLevel, number>;
   salaryByLevel: Record<number, number>;
 }
 

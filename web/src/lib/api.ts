@@ -3633,7 +3633,6 @@ interface StaffCostSummary {
   staffCount: number;
   maxStaff: number;
   weeklySalary: number;
-  signingFeesByLevel: Record<number, number>;
   salaryByLevel: Record<number, number>;
 }
 

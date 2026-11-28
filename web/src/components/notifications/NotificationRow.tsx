@@ -308,11 +308,11 @@ export function NotificationRow({
       ? tsr(data.staffRole)
       : (data.staffRole ?? "");
   const staffFee =
-    data.signingFee != null
-      ? `$${Number(data.signingFee).toLocaleString()}`
-      : data.terminationFee != null
-        ? `$${Number(data.terminationFee).toLocaleString()}`
-        : "";
+    data.terminationFee != null
+      ? `$${Number(data.terminationFee).toLocaleString()}`
+      : "";
+  const staffSalary =
+    data.salary != null ? `$${Number(data.salary).toLocaleString()}` : "";
   const translated =
     legacyKey && tn.has(legacyKey)
       ? tn(legacyKey, {
@@ -325,6 +325,7 @@ export function NotificationRow({
           staff: data.staffName ?? "",
           role: staffRoleLabel,
           fee: staffFee,
+          salary: staffSalary,
           amount: data.amount != null ? formatAmount(data.amount) : "",
           newCapacity:
             data.newCapacity != null
