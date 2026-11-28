@@ -403,15 +403,22 @@ describe('pushOffenseMultiplier (v2.5 attackType-gated)', () => {
     expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'SILVER'), 'THROUGH_PASS')).toBe(1.18);
   });
 
-  it('PLAYMAKER THROUGH_PASS boost applies across tiers', () => {
-    // v2.8: the 1.18 is a fixed attackType-tier bump, not a
-    // base that goes through `applyTierMultiplier`. PLAYMAKER
-    // Gold and Bronze should see the same 1.18 on THROUGH_PASS.
-    // The base 1.10 on other pass types still tier-scales
-    // (1.10^1.4 ≈ 1.143 at Gold).
-    expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'GOLD'), 'THROUGH_PASS')).toBe(1.18);
-    expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'BRONZE'), 'THROUGH_PASS')).toBe(1.18);
-    // But other pass types tier-scale.
+  it('PLAYMAKER THROUGH_PASS boost scales with tier (Gold > Silver > Bronze)', () => {
+    // v2.8+: THROUGH_PASS uses 1.18 Silver base scaled via `applyTierMultiplier`
+    // (Gold 1.18^1.4 ≈ 1.261, Bronze 1.18^0.7 ≈ 1.123).
+    expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'GOLD'), 'THROUGH_PASS')).toBeCloseTo(
+      Math.pow(1.18, 1.4),
+      3,
+    );
+    expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'SILVER'), 'THROUGH_PASS')).toBeCloseTo(
+      1.18,
+      5,
+    );
+    expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'BRONZE'), 'THROUGH_PASS')).toBeCloseTo(
+      Math.pow(1.18, 0.7),
+      3,
+    );
+    // Other pass types also tier-scale.
     expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'GOLD'), 'SHORT_PASS')).toBeCloseTo(1.143, 3);
     expect(pushOffenseMultiplier(playerWith('PLAYMAKER', 'BRONZE'), 'SHORT_PASS')).toBeCloseTo(1.069, 3);
   });

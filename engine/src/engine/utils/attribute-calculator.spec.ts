@@ -155,12 +155,12 @@ describe('calculateAndCacheContribution — 3-slot slot keys', () => {
     }
   });
 
-  it('CML contributes to center.defense (CM weights center.defense = {defending:8, positioning:4, pace:2, composure:2})', () => {
-    const p = mkPlayer({ attributes: { defending: 6, positioning: 5, pace: 4, composure: 3 } });
-    // 6*8 + 5*4 + 4*2 + 3*2 = 48 + 20 + 8 + 6 = 82
+  it('CML contributes to center.defense (CM weights center.defense = {defending:6, positioning:4, pace:2, strength:2})', () => {
+    const p = mkPlayer({ attributes: { defending: 6, positioning: 5, pace: 4, strength: 3 } });
+    // 6*6 + 5*4 + 4*2 + 3*2 = 36 + 20 + 8 + 6 = 70
     expect(
       AttributeCalculator.calculateAndCacheContribution(p, 'CML', 'center', 'defense'),
-    ).toBeCloseTo(82, 5);
+    ).toBeCloseTo(70, 5);
   });
 
   it('DMFL contributes via DML weights (DML left.attack = {passing:4} only)', () => {
@@ -173,15 +173,12 @@ describe('calculateAndCacheContribution — 3-slot slot keys', () => {
     ).toBeCloseTo(40, 5);
   });
 
-  it('CAML contributes via AML weights (AML center.attack = {passing:10, dribbling:12, finishing:6, pace:4})', () => {
-    const p = mkPlayer({ attributes: { passing: 8, dribbling: 9, finishing: 7, pace: 6 } });
-    // After commit 2, CAML folds to AML (the new left slot key).
-    // AML's center segment inherits the AM centre weight: same numbers
-    // as before, 254 — so this case is a regression test for the
-    // fold correctness, not a number change.
+  it('CAML contributes via AML weights (AML center.attack = {passing:10, dribbling:8, finishing:6, composure:4, positioning:2, pace:2})', () => {
+    const p = mkPlayer({ attributes: { passing: 8, dribbling: 9, finishing: 7, composure: 6, positioning: 5, pace: 6 } });
+    // 8*10 + 9*8 + 7*6 + 6*4 + 5*2 + 6*2 = 80 + 72 + 42 + 24 + 10 + 12 = 240
     expect(
       AttributeCalculator.calculateAndCacheContribution(p, 'CAML', 'center', 'attack'),
-    ).toBeCloseTo(254, 5);
+    ).toBeCloseTo(240, 5);
   });
 
   it('GK still returns 0 across every lane×phase', () => {

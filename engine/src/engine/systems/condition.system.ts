@@ -54,8 +54,30 @@ export class ConditionSystem {
   }
 
   /**
+   * Compute raw fitness factor (unrounded) from current vs starting stamina.
+   * Clamps non-positive startFit and negative currentFit safely so low-stamina
+   * players remain monotonically penalized down to the natural exp(-0.8) floor.
+   */
+  private static computeFitnessFactor(
+    currentFit: number,
+    startFit: number,
+  ): number {
+    if (!Number.isFinite(startFit) || startFit <= 0) {
+      return Math.exp(-this.F_LAMBDA * (1 - this.F_R_FREE));
+    }
+    const safeCurrent = Number.isFinite(currentFit) ? Math.max(0, currentFit) : 0;
+    const consumed = startFit - safeCurrent;
+    const buffer = startFit * this.F_R_FREE;
+    if (consumed > buffer) {
+      const overdraftRatio = (consumed - buffer) / startFit;
+      return Math.exp(-this.F_LAMBDA * overdraftRatio);
+    }
+    return 1.0;
+  }
+
+  /**
    * Calculates the overall performance multiplier for a player.
-   * @param currentFit Current fitness [1, 6)
+   * @param currentFit Current fitness [0, 6]
    * @param startFit Starting fitness (Stamina attribute) [1, 6)
    * @param status Form/Status [1, 6)
    * @param exp Experience [0, Infinity)
@@ -74,14 +96,10 @@ export class ConditionSystem {
     const statusFactor = ConditionSystem.statusCurve(status);
 
     // 3. Fitness Factor (Exponential Decay)
-    let fitnessFactor = 1.0;
-    const consumed = startFit - currentFit;
-    const buffer = startFit * this.F_R_FREE;
-
-    if (consumed > buffer) {
-      const overdraftRatio = (consumed - buffer) / startFit;
-      fitnessFactor = Math.exp(-this.F_LAMBDA * overdraftRatio);
-    }
+    const fitnessFactor = ConditionSystem.computeFitnessFactor(
+      currentFit,
+      startFit,
+    );
 
     // 4. Combined Result
     const result = fitnessFactor * statusFactor * expFactor;
@@ -125,14 +143,10 @@ export class ConditionSystem {
    * Does NOT include form or experience.
    */
   static getFitnessFactor(currentFit: number, startFit: number): number {
-    let fitnessFactor = 1.0;
-    const consumed = startFit - currentFit;
-    const buffer = startFit * this.F_R_FREE;
-
-    if (consumed > buffer) {
-      const overdraftRatio = (consumed - buffer) / startFit;
-      fitnessFactor = Math.exp(-this.F_LAMBDA * overdraftRatio);
-    }
+    const fitnessFactor = ConditionSystem.computeFitnessFactor(
+      currentFit,
+      startFit,
+    );
 
     return Math.round(fitnessFactor * 1000) / 1000;
   }
@@ -166,13 +180,10 @@ export class ConditionSystem {
 
     // 3. Fitness Factor (Exponential Decay) — once, shared
     //    between the returned `fitnessFactor` and the multiplier.
-    let fitnessFactor = 1.0;
-    const consumed = startFit - currentFit;
-    const buffer = startFit * this.F_R_FREE;
-    if (consumed > buffer) {
-      const overdraftRatio = (consumed - buffer) / startFit;
-      fitnessFactor = Math.exp(-this.F_LAMBDA * overdraftRatio);
-    }
+    const fitnessFactor = ConditionSystem.computeFitnessFactor(
+      currentFit,
+      startFit,
+    );
 
     const multiplier = Math.round(
       fitnessFactor * statusFactor * expFactor * 1000,

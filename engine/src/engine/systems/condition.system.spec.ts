@@ -1,4 +1,7 @@
 import { ConditionSystem } from "./condition.system";
+import { Team } from "../classes/Team";
+import { Player } from "../../types/player.types";
+import { TacticalPlayer } from "../types/simulation.types";
 
 describe("ConditionSystem - experience multiplier", () => {
     describe("source-of-truth constants (tripwire against accidental edits)", () => {
@@ -129,6 +132,73 @@ describe("ConditionSystem - experience multiplier", () => {
                 const a = ConditionSystem.calculateMultiplier(6, 6, 3.5, exp);
                 const b = ConditionSystem.getMultiplierWithFitnessFactor(6, 6, 3.5, exp).multiplier;
                 expect(a).toBeCloseTo(b, 4);
+            }
+        });
+    });
+
+    describe("fitnessFactor monotonicity across starting stamina", () => {
+        const mkPlayer = (id: number, stamina: number): Player => ({
+            id,
+            name: `P${id}`,
+            position: "CM",
+            exactAge: [25, 0],
+            attributes: {
+                finishing: 10,
+                composure: 10,
+                positioning: 10,
+                strength: 10,
+                pace: 10,
+                dribbling: 10,
+                passing: 10,
+                defending: 10,
+                freeKicks: 10,
+                penalties: 10,
+            },
+            currentStamina: stamina,
+            form: 5,
+            experience: 10,
+        });
+
+        it("is monotonically non-decreasing in starting stamina at min 45 and min 90", () => {
+            const staminas = [1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 5.99];
+            const ff45: number[] = [];
+            const ff90: number[] = [];
+
+            for (let idx = 0; idx < staminas.length; idx++) {
+                const s0 = staminas[idx];
+                const tp: TacticalPlayer = {
+                    player: mkPlayer(idx + 1, s0),
+                    positionKey: "CM",
+                };
+                const team = new Team("StaminaTest", [tp]);
+                for (let t = 1; t <= 45; t++) {
+                    team.updateCondition(1, false);
+                }
+                ff45.push(ConditionSystem.getFitnessFactor(team.playerFitness[0], s0));
+                for (let t = 46; t <= 90; t++) {
+                    team.updateCondition(1, t === 46);
+                }
+                ff90.push(ConditionSystem.getFitnessFactor(team.playerFitness[0], s0));
+            }
+
+            // Low stamina (1.0) must suffer clear fatigue by 90', not stay at 1.0
+            expect(ff90[0]).toBeLessThan(0.6);
+            expect(ff45[0]).toBeLessThan(0.8);
+
+            for (let i = 1; i < staminas.length; i++) {
+                expect(ff45[i]).toBeGreaterThanOrEqual(ff45[i - 1]);
+                expect(ff90[i]).toBeGreaterThanOrEqual(ff90[i - 1]);
+            }
+        });
+
+        it("handles non-positive / NaN startFit gracefully without NaN or Infinity", () => {
+            for (const bad of [0, -1, NaN]) {
+                const ff = ConditionSystem.getFitnessFactor(0, bad);
+                const mult = ConditionSystem.calculateMultiplier(0, bad, 3.5, 10);
+                expect(Number.isFinite(ff)).toBe(true);
+                expect(Number.isFinite(mult)).toBe(true);
+                expect(ff).toBeGreaterThan(0);
+                expect(ff).toBeLessThanOrEqual(1);
             }
         });
     });

@@ -4,6 +4,8 @@ import {
     getBestPosition,
     POSITION_KEYS,
     POSITION_LABELS,
+    POSITION_WEIGHTS,
+    PositionWeightMatrix,
 } from './position-fit.util';
 import { SimulationPlayerAttributes } from '../types/simulation-player';
 
@@ -182,6 +184,24 @@ describe('PositionFitUtil', () => {
             const keyPositions = ['GK', 'CF', 'LW', 'RW', 'AM', 'CM', 'DM', 'LB', 'RB', 'CB'];
             for (const pos of keyPositions) {
                 expect(POSITION_KEYS).toContain(pos);
+            }
+        });
+    });
+
+    describe('POSITION_WEIGHTS weight-sum invariant', () => {
+        it('every outfield position weight matrix sums to exactly 100', () => {
+            for (const [posKey, matrix] of Object.entries(POSITION_WEIGHTS)) {
+                if ('saveRating' in matrix) continue;
+                const outfield = matrix as PositionWeightMatrix;
+                let total = 0;
+                for (const lane of ['left', 'center', 'right'] as const) {
+                    for (const phase of ['attack', 'possession', 'defense'] as const) {
+                        for (const w of Object.values(outfield[lane][phase] || {})) {
+                            if (typeof w === 'number') total += w;
+                        }
+                    }
+                }
+                expect({ posKey, total }).toEqual({ posKey, total: 100 });
             }
         });
     });

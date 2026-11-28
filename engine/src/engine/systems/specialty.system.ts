@@ -415,7 +415,8 @@ export const pushOffenseMultiplier = (
   // select_assist 1.25 后 PLAYMAKER "关键一传" 的主补偿 —
   // 不是把加权加回选人侧,而是"被选为传球者后,直塞更有穿透力"。
   if (code === 'PLAYMAKER' && attackType === 'THROUGH_PASS') {
-    return 1.18;
+    const tier = player?.attributes?.coreSpecialtyTier ?? 'BRONZE';
+    return applyTierMultiplier(1.18, tier);
   }
   return getEventMultiplier(player, 'push_offense');
 };

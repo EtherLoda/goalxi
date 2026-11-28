@@ -422,7 +422,10 @@ const PUSH_ATTACKER_WEIGHT: Record<Lane, Record<string, number>> = {
     LB: 4,
     LWB: 4,
     CML: 4,
+    CM: 2,
+    AML: 3,
     CAML: 3,
+    DML: 2,
     DMFL: 2,
     CFL: 2,
   },
@@ -434,9 +437,15 @@ const PUSH_ATTACKER_WEIGHT: Record<Lane, Record<string, number>> = {
     CM: 7,
     CML: 6,
     CMR: 6,
+    AM: 5,
+    AML: 4,
+    AMR: 4,
     CAM: 5,
     CAML: 4,
     CAMR: 4,
+    DM: 4,
+    DML: 2,
+    DMR: 2,
     DMF: 4,
     DMFL: 2,
     DMFR: 2,
@@ -451,7 +460,10 @@ const PUSH_ATTACKER_WEIGHT: Record<Lane, Record<string, number>> = {
     RB: 4,
     RWB: 4,
     CMR: 4,
+    CM: 2,
+    AMR: 3,
     CAMR: 3,
+    DMR: 2,
     DMFR: 2,
     CFR: 2,
   },
@@ -463,8 +475,12 @@ const PUSH_DEFENDER_WEIGHT: Record<Lane, Record<string, number>> = {
     RB: 10,
     RWB: 7,
     CBR: 6,
+    CB: 3,
+    DMR: 5,
     DMFR: 5,
     CMR: 3,
+    CM: 2,
+    AMR: 2,
     CAMR: 2,
     CFR: 1,
   },
@@ -473,12 +489,18 @@ const PUSH_DEFENDER_WEIGHT: Record<Lane, Record<string, number>> = {
     CB: 10,
     CBL: 8,
     CBR: 8,
+    DM: 8,
+    DML: 6,
+    DMR: 6,
     DMF: 8,
     DMFL: 6,
     DMFR: 6,
     CM: 4,
     CML: 3,
     CMR: 3,
+    AM: 2,
+    AML: 1,
+    AMR: 1,
     CAM: 2,
     CAML: 1,
     CAMR: 1,
@@ -488,12 +510,64 @@ const PUSH_DEFENDER_WEIGHT: Record<Lane, Record<string, number>> = {
     LB: 10,
     LWB: 7,
     CBL: 6,
+    CB: 3,
+    DML: 5,
     DMFL: 5,
     CML: 3,
+    CM: 2,
+    AML: 2,
     CAML: 2,
     CFL: 1,
   },
 };
+
+// Position-bucket predicates for shooter / long-shot / assist selection.
+// Avoid bare `.includes('W')` (which misclassified LWB/RWB as wingers and
+// excluded LM/RM wide midfielders).
+function isForwardSlot(k: string): boolean {
+  return k.startsWith('CF') || k === 'ST';
+}
+
+function isWideAttackerSlot(k: string): boolean {
+  return (
+    (k.startsWith('LW') && !k.startsWith('LWB')) ||
+    (k.startsWith('RW') && !k.startsWith('RWB')) ||
+    k.startsWith('LM') ||
+    k.startsWith('RM') ||
+    k === 'WML' ||
+    k === 'WMR'
+  );
+}
+
+function isWingBackSlot(k: string): boolean {
+  return k === 'LWB' || k === 'RWB' || k === 'WBL' || k === 'WBR' || k === 'WB';
+}
+
+function isWideCrossAssisterSlot(k: string): boolean {
+  return (
+    k.startsWith('LB') ||
+    k.startsWith('RB') ||
+    isWingBackSlot(k) ||
+    isWideAttackerSlot(k)
+  );
+}
+
+function isAttackingMidSlot(k: string): boolean {
+  return k.includes('AM');
+}
+
+function isCentralMidSlot(k: string): boolean {
+  return k.includes('CM');
+}
+
+function isPreferredAssisterSlot(k: string): boolean {
+  return (
+    isAttackingMidSlot(k) ||
+    isCentralMidSlot(k) ||
+    isWideAttackerSlot(k) ||
+    isWingBackSlot(k)
+  );
+}
 
 /** How a set-piece delivery ended up in the net. */
 type SetPieceFinish = 'header' | 'volley' | 'tap_in' | 'direct';
@@ -1198,9 +1272,9 @@ export class MatchEngine {
    */
   private getOffensiveComposite(p: Player): number {
     const a = p.attributes as unknown as Record<string, number | undefined>;
-    const dribbling = a.dribbling ?? 50;
-    const passing = a.passing ?? 50;
-    const pace = a.pace ?? 50;
+    const dribbling = a.dribbling ?? 10;
+    const passing = a.passing ?? 10;
+    const pace = a.pace ?? 10;
     return (dribbling * 2 + passing + pace) / 4;
   }
 
@@ -1208,59 +1282,43 @@ export class MatchEngine {
    * Composite score for a player on the **defending** side of a push
    * duel. `defending` is the primary attribute (tackle / intercept);
    * `positioning` and `composure` are secondary. Mirrors the
-   * offensive formula so the two scores are on the same 0-100 scale
+   * offensive formula so the two scores are on the same 0-20 scale
    * and the marginal comparison (see `computePlayerMarginal`) is
    * symmetric.
    */
   private getDefensiveComposite(p: Player): number {
     const a = p.attributes as unknown as Record<string, number | undefined>;
-    const defending = a.defending ?? 50;
-    const positioning = a.positioning ?? 50;
-    const composure = a.composure ?? 50;
+    const defending = a.defending ?? 10;
+    const positioning = a.positioning ?? 10;
+    const composure = a.composure ?? 10;
     return (defending * 2 + positioning + composure) / 4;
   }
 
   /**
    * Per-side `[-0.1, 0.1]` marginal: how much better (or worse) this
-   * player is than the average of his own slot on the same team. The
-   * baseline is the **rest of the team** in the same slot — including
-   * the player himself would anchor the comparison to himself and
-   * collapse the marginal to 0.
+   * player is than the average of active outfield teammates on the same team.
    *
-   * The 100-point divisor maps a 10-OVR gap to a ±0.1 marginal
-   * (matches the hard cap), so a 30-OVR swing (worst-in-slot vs
-   * best-in-slot) saturates the cap. The clamp guarantees we stay
-   * inside `[-0.1, 0.1]` even if attribute values are out-of-range
-   * (e.g. legacy test fixtures with `0` defaults).
+   * The 20-point divisor maps a 2-point gap on the 0-20 attribute scale
+   * to the `±0.1` cap. Clamped to `[-0.1, 0.1]`.
    */
   private computePlayerMarginal(
     player: TacticalPlayer,
     team: Team,
     scoreOf: (p: Player) => number,
   ): { marginal: number; playerComposite: number } {
-    // Scan the team once for same-slot peers instead of allocating
-    // a filtered array. We need the average composite of the
-    // player's own slot — excluding the player himself (otherwise
-    // the baseline anchors to himself and the marginal collapses
-    // to 0).
     let baselineSum = 0;
     let baselineCount = 0;
     for (const p of team.players) {
-      if (p === player) continue;
-      if (p.positionKey !== player.positionKey) continue;
+      if (p === player || p.isSentOff || p.positionKey.includes('GK')) continue;
       baselineSum += scoreOf(p.player as Player);
       baselineCount++;
     }
     const playerScore = scoreOf(player.player as Player);
     const baseline =
       baselineCount > 0 ? baselineSum / baselineCount : playerScore;
-    const raw = (playerScore - baseline) / 100;
+    const raw = (playerScore - baseline) / 20;
     return {
       marginal: Math.max(-0.1, Math.min(0.1, raw)),
-      // Surface the player's own composite so the caller (push
-      // marginal) can reuse it without recomputing
-      // `getOffensiveComposite(attacker.player)` /
-      // `getDefensiveComposite(defender.player)` a second time.
       playerComposite: playerScore,
     };
   }
@@ -1708,8 +1766,7 @@ export class MatchEngine {
    * must pass a range it is actually going to walk, otherwise
    * the moments outside it are baked and then never matched:
    *   regulation -> (MOMENTS_COUNT, 1, 90)   ← shared by both halves
-   *   ET1        -> (7, 91, 105)
-   *   ET2        -> (7, 106, 120)
+   *   ET         -> (7, 91, 120)             ← shared by both ET halves
    */
   /**
    * Chance-count distribution for ONE half's stoppage time, indexed by
@@ -1827,14 +1884,11 @@ export class MatchEngine {
     this.generateSnapshotEvent(90, 5400);
 
     // [RFC injury-time-2026] ET follows the same phased structure as
-    // regular time: each ET half bakes its own moment set, runs
-    // its 15 regulation minutes, then plays its 0-5 stoppage
-    // minutes. The legacy code baked 7 moments across 91-120 and
-    // never split the kickoffs into separate half loops, so the
-    // second-half kickoff had to be retroactively emitted at t=106
-    // — same anti-pattern as the regular second-half kickoff at
-    // t=46. With the new structure, each half is its own clean
-    // phase with the kickoff pushed *before* the per-minute loop.
+    // regular time: bake ONE shared set of 7 moments across 91-120
+    // (matching the 30 mins = ~7 moments design density, proportional to
+    // 20 moments across 90 mins), then each ET half consumes only the
+    // minutes in its own 15-minute span and plays its 0-5 stoppage minutes.
+    const etMomentTimes = this.bakeMomentTimes(MOMENTS_COUNT, 91, 120);
 
     // ET 1st half: kickoff, then 91-105. `clockSeconds: 5400` is
     // the in-game 90'0" — same convention as the 2H kickoff
@@ -1851,7 +1905,7 @@ export class MatchEngine {
     });
 
     this.resetHalfStats();
-    this.currentMomentTimes = this.bakeMomentTimes(MOMENTS_COUNT, 91, 105);
+    this.currentMomentTimes = etMomentTimes;
     for (let t = 91; t <= 105; t++) {
       this.simulateMinute(t, 'extra_time_first_half', false);
     }
@@ -1893,9 +1947,9 @@ export class MatchEngine {
       },
     });
 
-    // ET 2nd half: 106-120.
+    // ET 2nd half: 106-120 (re-installing the shared 91-120 moment set).
     this.resetHalfStats();
-    this.currentMomentTimes = this.bakeMomentTimes(MOMENTS_COUNT, 106, 120);
+    this.currentMomentTimes = etMomentTimes;
     for (let t = 106; t <= 120; t++) {
       this.simulateMinute(t, 'extra_time_second_half', false);
     }
@@ -1963,9 +2017,17 @@ export class MatchEngine {
     ) => {
       const attrs = player.attributes;
       if (isGK) {
-        return (attrs.gk_reflexes * 0.7 + attrs.composure * 0.3) * multiplier;
+        return (
+          ((attrs.gk_reflexes ?? 10) * 0.5 +
+            (attrs.gk_handling ?? 10) * 0.3 +
+            (attrs.composure ?? 10) * 0.2) *
+          multiplier
+        );
       } else {
-        return (attrs.finishing * 0.3 + attrs.composure * 0.7) * multiplier;
+        return (
+          ((attrs.penalties ?? 10) * 0.7 + (attrs.composure ?? 10) * 0.3) *
+          multiplier
+        );
       }
     };
 
@@ -1977,7 +2039,7 @@ export class MatchEngine {
       const kPlayer = kicker.player as Player;
       const gPlayer = keeper.player as Player;
 
-      const kMultiplier = ConditionSystem.calculatePenaltyMultiplier(
+      let kMultiplier = ConditionSystem.calculatePenaltyMultiplier(
         kPlayer.form,
         kPlayer.experience,
       );
@@ -1986,6 +2048,7 @@ export class MatchEngine {
         gPlayer.experience,
       );
 
+      kMultiplier *= shotPenaltyMultiplier(kPlayer);
       // v2 SAVING_MASTER — multiplies the penalty-save multiplier
       // (1.0 baseline, so 1.10 / 1.07 / 1.143 for Silver/Bronze/Gold).
       gMultiplier *= gkSaveMultiplier(gPlayer);
@@ -1993,8 +2056,7 @@ export class MatchEngine {
       const kickerScore = getPenaltyScore(kPlayer, kMultiplier, false);
       const keeperScore = getPenaltyScore(gPlayer, gMultiplier, true);
 
-      // K=0.1, Offset=11.5 for ~76% base
-      return this.resolveDuel(kickerScore, keeperScore, 0.1, -11.5);
+      return resolveDuelPure(kickerScore, keeperScore, DUEL_PROFILES.penalty);
     };
 
     // Standard 5 rounds
@@ -2733,6 +2795,12 @@ export class MatchEngine {
     return team.players.find((p) => p.positionKey === pos)?.player;
   }
 
+  private static mirrorLane(lane: Lane): Lane {
+    if (lane === 'left') return 'right';
+    if (lane === 'right') return 'left';
+    return 'center';
+  }
+
   private simulateKeyMoment() {
     this.changeLane();
 
@@ -2780,8 +2848,10 @@ export class MatchEngine {
       this.homeTeam.calculateLaneStrength(this.currentLane, 'possession') *
       this.homeTeam.style.possessionControl;
     const awayControl =
-      this.awayTeam.calculateLaneStrength(this.currentLane, 'possession') *
-      this.awayTeam.style.possessionControl;
+      this.awayTeam.calculateLaneStrength(
+        MatchEngine.mirrorLane(this.currentLane),
+        'possession',
+      ) * this.awayTeam.style.possessionControl;
 
     // v2 TACKLER — team's midfield control is boosted by a
     // decision-class team multiplier. Picks one TACKLER on the pitch
@@ -2818,6 +2888,12 @@ export class MatchEngine {
 
     this.possessionTeam = homeWinsPossession ? this.homeTeam : this.awayTeam;
     this.defendingTeam = homeWinsPossession ? this.awayTeam : this.homeTeam;
+    if (!homeWinsPossession) {
+      // Keep `this.currentLane` in the possessing team's own flank perspective
+      // (home's left flank = away's right flank).
+      this.currentLane = MatchEngine.mirrorLane(this.currentLane);
+    }
+    const midfieldLane = this.currentLane;
 
     // Step 2b: Injury check for midfield battle (tackle/muscle strain from the duel)
     // Check the team that lost possession (they were tackling)
@@ -2832,8 +2908,8 @@ export class MatchEngine {
       this.currentLane,
       'attack',
     );
-    const defPower = this.defendingTeam.calculateLaneStrength(
-      this.currentLane,
+    let defPower = this.defendingTeam.calculateLaneStrength(
+      MatchEngine.mirrorLane(this.currentLane),
       'defense',
     );
 
@@ -2865,6 +2941,7 @@ export class MatchEngine {
     let preSelectedShooter: TacticalPlayer | null = null;
     let preSelectedPasser: TacticalPlayer | null = null;
     let interceptTriggered = false;
+    let interceptCounterBonus = 0;
     let effectiveAttPower: number;
     let effectiveDefPower: number;
     if (attackType !== AttackType.LONG_SHOT) {
@@ -3031,6 +3108,8 @@ export class MatchEngine {
         const temp = this.possessionTeam;
         this.possessionTeam = this.defendingTeam;
         this.defendingTeam = temp;
+        // 换队后把 `this.currentLane` 镜像到新进攻方的左右视角
+        this.currentLane = MatchEngine.mirrorLane(this.currentLane);
 
         // 断球是真正的「球权易手 + 就地反击」，所以由它来产出 turnover
         // 记录（此前这条记录由「推进被拦下」产出，但那条路径没有任何反击
@@ -3060,11 +3139,18 @@ export class MatchEngine {
           },
         });
 
-        // 重新计算新进攻方的effectiveAttPower（换了队）
+        // 重新计算新进攻方的攻防通道强度（换了队并已镜像 lane）
         const newAttPower = this.possessionTeam.calculateLaneStrength(
           this.currentLane,
           'attack',
         );
+        const rawNewDefPower = this.defendingTeam.calculateLaneStrength(
+          MatchEngine.mirrorLane(this.currentLane),
+          'defense',
+        );
+        attPower = newAttPower;
+        defPower = rawNewDefPower;
+
         const newDefConfig = this.getTacticsForTeam(this.defendingTeam);
         const newAttDefConfig = this.getTacticsForTeam(this.possessionTeam);
         const newAttDefMult =
@@ -3076,27 +3162,14 @@ export class MatchEngine {
         // 换队之后 possessionTeam 已经是原来的防守方，加上它自己的
         // 推进力风格倍率（反击打法通常 > 1）。
         effectiveAttPower *= this.possessionTeam.style.pushPower;
-        const newDefPower =
-          this.defendingTeam.calculateLaneStrength(
-            this.currentLane,
-            'defense',
-          ) * newDefDefMult;
+        effectiveDefPower = rawNewDefPower * newDefDefMult;
 
-        // 反击加成：断球强度按「高于均势多少」计，均势时归零。
-        //
-        // 已知缺陷（待处理）：这个加成乘进 `effectiveAttPower`，但断球
-        // 路径随后把 `pushSuccess` 直接置 true 并跳过推进判定（见下方的
-        // `if (!interceptTriggered)`），而射门判定用的是
-        // `calculateShootRating` / `calculateHeaderRating`，不再读这个
-        // 变量。也就是说断球后的射门质量目前**不受**该加成影响，
-        // `StyleModifiers.counterBonus`（防守反击 1.2）也因此尚未生效。
-        // 修法是把加成挪到断球路径的射门评分上，属于独立的一次改动，
-        // 不在这里顺手做，避免把行为变更混进删除提交。
-        const counterBonus = Math.min(
+        // 反击加成：断球强度按「高于均势多少」计，均势时归零；
+        // 直接作用到断球后即刻起脚的射门评分上（让 StyleModifiers.counterBonus 真实生效）。
+        interceptCounterBonus = Math.min(
           MAX_COUNTER_BONUS,
           Math.max(0, defRatio - 1) * 0.15 * defStyle.counterBonus,
         );
-        effectiveAttPower *= 1 + counterBonus;
 
         // 拦截成功后直接射门（不需要再走推进流程）
         pushSuccess = true;
@@ -3249,16 +3322,17 @@ export class MatchEngine {
       if (shooter) {
         const player = shooter.player as Player;
         shotType = ShotType.LONG_SHOT;
+        const shooterCond =
+          this.possessionTeam.getPlayerConditionMultiplier(player);
+        shotVariance = Math.random();
         // RFC 0003 — pass the recorder so the long-shot specialty
         // hook (currently empty in v2, forward-compat for v3) gets
         // attributed if it ever fires.
         finalShootRating =
           this.calculateLongShotRating(player, specialtyRecorder) *
-          this.possessionTeam.morale.conversionMult;
-        // The old inline `shotLongMultiplier` call moved into
-        // `calculateLongShotRating` so the recorder can see the
-        // multiplier. The line above is the single source of
-        // truth for the long-shot specialty path now.
+          shooterCond *
+          this.possessionTeam.morale.conversionMult *
+          (0.8 + shotVariance * 0.4);
 
         const gk = this.defendingTeam.getGoalkeeper();
         gkRating = gk ? this.defendingTeam.getSnapshot()?.gkRating || 100 : 100;
@@ -3281,12 +3355,28 @@ export class MatchEngine {
           );
         }
 
-        shotResult = isGoal ? 'goal' : 'miss';
+        if (isGoal) {
+          shotResult = 'goal';
+        } else {
+          const missRoll = Math.random();
+          if (missRoll < 0.15) {
+            shotResult = 'blocked';
+          } else if (missRoll < 0.5) {
+            shotResult = 'save';
+            if (gk) {
+              const gkPlayer = gk.player as Player;
+              const saveMult = gkSaveMultiplier(gkPlayer);
+              specialtyRecorder.record(gkPlayer, 'gk_save', 'gk', false, saveMult);
+            }
+          } else {
+            shotResult = 'miss';
+          }
+        }
       }
     } else if (pushSuccess) {
       // 常规进攻：推进成功后选择射门类型
       shotType = this.selectShotType(attackType);
-      // 如果是反击（interceptTriggered），进攻方已换，需要重新选射手
+      // 如果是反击（interceptTriggered），进攻方已换，需要重新选射手与助攻者
       // 否则复用预选的射手
       if (interceptTriggered) {
         shooter = this.selectShooter(this.possessionTeam, {
@@ -3294,6 +3384,11 @@ export class MatchEngine {
           shotType: shotType,
           attackType,
         });
+        const counterAssistType =
+          attackType === AttackType.CROSS ? 'CROSS' : 'OTHER';
+        preSelectedPasser = shooter
+          ? this.selectAssist(this.possessionTeam, shooter, counterAssistType)
+          : null;
       } else {
         shooter = preSelectedShooter;
       }
@@ -3355,21 +3450,10 @@ export class MatchEngine {
             finalShootRating = this.calculateOneOnOneRating(player, specialtyRecorder);
             break;
           case ShotType.REBOUND:
-            // RFC 0003 — `shot_normal` (PHYSICAL_BEAST) is the
-            // active hook for REBOUND shots in v2.6+. The
-            // `shot_rebound` hook is reserved for POACHER's
-            // future entry.
-            finalShootRating = this.calculateShootRating(player, specialtyRecorder);
-            // v2: rebound bonuses are now handled by POACHER's
-            // `select_shooter_rebound` weight at shooter-selection
-            // time. The shoot-rating multiplier is 1.0 unless a future
-            // specialty populates the `shot_rebound` event row.
-            const reboundMult = shotReboundMultiplier(player);
-            // RFC 0003 — record the rebound hook fire so a
-            // future POACHER v3 entry is automatically surfaced
-            // without touching the call site again.
-            specialtyRecorder?.record(player, 'shot_rebound', 'shooter', false, reboundMult);
-            finalShootRating *= reboundMult;
+            finalShootRating = this.calculateReboundRating(
+              player,
+              specialtyRecorder,
+            );
             break;
           case ShotType.NORMAL:
             // RFC 0003 — `shot_normal` is PHYSICAL_BEAST's
@@ -3383,6 +3467,15 @@ export class MatchEngine {
             finalShootRating = this.calculateShootRating(player, specialtyRecorder);
         }
 
+        // 断球反击的终结质量加成（由拦截双方通道强度差与防守反击风格驱动）
+        if (interceptTriggered && interceptCounterBonus > 0) {
+          finalShootRating *= 1 + interceptCounterBonus;
+        }
+
+        // 对齐门将端：射手同样受当前体能/状态/经验/轻伤倍率影响
+        finalShootRating *=
+          this.possessionTeam.getPlayerConditionMultiplier(player);
+
         // 士气与比赛态度对运动战终结的对称修正（与防守端 GK conversionMult 对称）。
         if (this.possessionTeam.morale.conversionMult !== 1) {
           finalShootRating *= this.possessionTeam.morale.conversionMult;
@@ -3393,8 +3486,9 @@ export class MatchEngine {
         //   2. shotQuality 0-100 评分,描述"这脚本身怎么样"
         // 必须用同一个 random draw,这样 wire 上看到的 shotQuality 跟
         // 实际决定是否进球的扰动是同一次,UI 跟 game logic 自洽。
+        // 区间 [0.75, 1.25]，均值 1.00，确保均势下不系统性偏低。
         shotVariance = Math.random();
-        finalShootRating *= 0.6 + shotVariance * 0.5;
+        finalShootRating *= 0.75 + shotVariance * 0.5;
 
         const gk = this.defendingTeam.getGoalkeeper();
         gkRating = gk ? this.defendingTeam.getSnapshot()?.gkRating || 100 : 100;
@@ -3472,9 +3566,18 @@ export class MatchEngine {
     const attacker: TacticalPlayer | null =
       this.pushDuelAttacker ?? shooter ?? preSelectedShooter;
     const defender: TacticalPlayer | null = this.pushDuelDefender;
+    const attackingSide: 'home' | 'away' = interceptTriggered
+      ? homeWinsPossession
+        ? 'away'
+        : 'home'
+      : homeWinsPossession
+        ? 'home'
+        : 'away';
 
     this.recordAttackSequence({
       lane: this.currentLane,
+      midfieldLane,
+      attackingSide,
       attackType: attackType,
       midfieldBattle: {
         homeStrength: homeControl,
@@ -3738,10 +3841,6 @@ export class MatchEngine {
     const player = tacticalPlayer.player as Player;
     if (!player) return;
 
-    // Mark this player as already injured so later
-    // `checkAndGenerateInjury` calls in the same match skip them.
-    team.injuredThisMatch.add(player.id);
-
     // Get player age (use a default if not available)
     const playerAge = (player as any).age || 25;
 
@@ -3784,6 +3883,10 @@ export class MatchEngine {
       injuryResult.severity &&
       injuryResult.injuryValue
     ) {
+      // Mark this player as already injured so later
+      // `checkAndGenerateInjury` calls in the same match skip them.
+      team.injuredThisMatch.add(player.id);
+
       const injuryEventData: InjuryEventData = {
         playerId: player.id,
         injuryType: injuryResult.injuryType,
@@ -3914,6 +4017,8 @@ export class MatchEngine {
 
   private recordAttackSequence(sequence: {
     lane: Lane;
+    midfieldLane?: Lane;
+    attackingSide?: 'home' | 'away';
     attackType: AttackType;
     midfieldBattle: {
       homeStrength: number;
@@ -3972,26 +4077,39 @@ export class MatchEngine {
      *  who triggered the outcome is primary"). */
     specialtyRecorder?: SpecialtyAttributionRecorder;
   }) {
-    const { lane, attackType, midfieldBattle, attackPush, shot, specialtyRecorder } = sequence;
+    const {
+      lane,
+      midfieldLane = lane,
+      attackType,
+      midfieldBattle,
+      attackPush,
+      shot,
+      specialtyRecorder,
+    } = sequence;
 
-    // Running lane counters for the FE snapshot panel. The `winner` of the
-    // midfield battle is the attacking team for this sequence — increment
-    // THEIR lane's counters (not the defender's). `attempts` always ticks;
-    // `pushSuccess` only ticks when the push duel resolved successfully.
-    // `pushProbabilitySum` / `midfieldProbabilitySum` accumulate the
-    // engine-computed expected probabilities so the FE can read
-    // stable rate values via `lc.pr` and `lc.mpr` (no "1/1 = 100%"
-    // small-sample noise — the probability is the model output, not
-    // the empirical hit rate).
-    const attackerSide = midfieldBattle.winner;
-    const attackerCounters = this.laneCounters[attackerSide][lane];
+    // Running lane counters for the FE snapshot panel.
+    // `midfieldSide` is the side that won the midfield duel (`midfieldBattle.winner`);
+    // `attackingSide` may flip when an interception triggers a counter-attack, so
+    // attack-push counters credit `attackingSide` while midfield-battle counters
+    // stay on `midfieldSide`.
+    const midfieldSide = midfieldBattle.winner;
+    const attackingSide = sequence.attackingSide ?? midfieldSide;
+    const defendingSide: 'home' | 'away' =
+      attackingSide === 'home' ? 'away' : 'home';
+    const attackingTeam =
+      attackingSide === 'home' ? this.homeTeam : this.awayTeam;
+    const defendingTeamObj =
+      defendingSide === 'home' ? this.homeTeam : this.awayTeam;
+
+    const attackerCounters = this.laneCounters[attackingSide][lane];
     attackerCounters.attempts += 1;
     attackerCounters.pushProbabilitySum += attackPush.probability;
-    attackerCounters.midfieldProbabilitySum += midfieldBattle.probability;
-    attackerCounters.midfieldBattles += 1;
     if (attackPush.success) {
       attackerCounters.pushSuccess += 1;
     }
+    const midfieldCounters = this.laneCounters[midfieldSide][midfieldLane];
+    midfieldCounters.midfieldProbabilitySum += midfieldBattle.probability;
+    midfieldCounters.midfieldBattles += 1;
 
     // Determine overall result
     let ffinalResult: 'goal' | 'save' | 'blocked' | 'miss' | 'defense_stopped';
@@ -4029,22 +4147,16 @@ export class MatchEngine {
       }
     };
 
-    const possessor =
-      midfieldBattle.winner === 'home'
-        ? this.homeTeam.name
-        : this.awayTeam.name;
-    const defender =
-      midfieldBattle.winner === 'home'
-        ? this.awayTeam.name
-        : this.homeTeam.name;
+    const possessor = attackingTeam.name;
+    const defender = defendingTeamObj.name;
 
     const scoreAfterEvent = {
       home:
-        ffinalResult === 'goal' && midfieldBattle.winner === 'home'
+        ffinalResult === 'goal' && attackingSide === 'home'
           ? this.homeScore + 1
           : this.homeScore,
       away:
-        ffinalResult === 'goal' && midfieldBattle.winner === 'away'
+        ffinalResult === 'goal' && attackingSide === 'away'
           ? this.awayScore + 1
           : this.awayScore,
     };
@@ -4167,7 +4279,7 @@ export class MatchEngine {
       // can change if the starter was sent off and a
       // outfield player had to fill in).
       if (ffinalResult === 'save') {
-        const gk = this.defendingTeam.getGoalkeeper();
+        const gk = defendingTeamObj.getGoalkeeper();
         if (gk) {
           const gkStats = this.playerMatchStats.get(
             (gk.player as Player).id,
@@ -4182,7 +4294,7 @@ export class MatchEngine {
     // (`attackPush.defendingPlayer`) so the tackle counter and the
     // event's named tackler line up.
     if (ffinalResult === 'defense_stopped' && attackPush.defendingPlayer) {
-      this.teamCounters[this.sideOf(this.defendingTeam)].tackles++;
+      this.teamCounters[defendingSide].tackles++;
       const defenderId = (attackPush.defendingPlayer.player as Player).id;
       const stats = this.playerMatchStats.get(defenderId);
       if (stats) {
@@ -4255,22 +4367,23 @@ export class MatchEngine {
       if (ffinalResult === 'blocked') cornerChance = 0.87;
       else if (ffinalResult === 'save') cornerChance = 0.28;
       if (cornerChance > 0 && Math.random() < cornerChance) {
-        const cornerTeam =
-          midfieldBattle.winner === 'home' ? this.homeTeam : this.awayTeam;
-        const defendingTeam =
-          midfieldBattle.winner === 'home' ? this.awayTeam : this.homeTeam;
-        this.resolveCorner(cornerTeam, defendingTeam);
+        this.resolveCorner(attackingTeam, defendingTeamObj);
       }
     }
 
     // 更新统计数据
-    this.updateStats(attackType, shot, ffinalResult);
+    this.updateStats(attackType, shot, ffinalResult, midfieldSide);
   }
 
   /**
    * 更新比赛统计
    */
-  private updateStats(attackType: AttackType, shot: any, result: string) {
+  private updateStats(
+    attackType: AttackType,
+    shot: any,
+    result: string,
+    midfieldWinner: 'home' | 'away',
+  ) {
     const attackKey = AttackType[attackType];
     this.matchStats.attackTypeStats[attackKey].attempts++;
 
@@ -4295,8 +4408,7 @@ export class MatchEngine {
     // 真实足球控球率反映的是"持球时间"占比,本质上 = mid 胜率(push 失败的
     // turnover 球权归 mid 败方,跟"mid 胜方持球"是同一件事)。
     // 之前按 push 结果算会被 push 50% 拉向 50/50,跟真实偏离。
-    const possessionTeam = this.possessionTeam.name;
-    if (possessionTeam === this.homeTeam.name) {
+    if (midfieldWinner === 'home') {
       this.matchStats.possessionStats.home++;
     } else {
       this.matchStats.possessionStats.away++;
@@ -4323,24 +4435,18 @@ export class MatchEngine {
     const all: TacticalPlayer[] = [];
     for (const p of team.players) {
       if (p.isSentOff) continue;
+      if (p.positionKey.includes('GK')) continue;
       all.push(p);
       const k = p.positionKey;
-      // The bucket predicates are mutually exclusive at the
-      // position-key level for any well-formed 4-4-2 (CF / LM/RM
-      // / AM* / CM* / etc. share no common prefixes), so the
-      // if/else chain below matches the old `filter` semantics
-      // exactly. Exotic position keys fall through to `all`.
-      if (k.includes('CF')) cfs.push(p);
-      else if (k.includes('W')) ws.push(p);
-      else if (k.includes('AM')) ams.push(p);
+      if (isForwardSlot(k)) cfs.push(p);
+      else if (isWideAttackerSlot(k)) ws.push(p);
+      else if (isAttackingMidSlot(k)) ams.push(p);
     }
     const len = all.length;
     if (len === 0) {
-      // Defensive fallback — should be unreachable because
-      // every team has at least 11 players on the pitch, but
-      // TypeScript needs the early return for the
-      // noUncheckedIndexedAccess.
-      return all[0];
+      // Defensive fallback — only reached if every outfield player was sent off.
+      const fallback = team.players.find((p) => !p.isSentOff);
+      return fallback ?? team.players[0];
     }
 
     // v2.7: selectShooter no longer reads `player.coreSpecialty` to
@@ -4419,9 +4525,9 @@ export class MatchEngine {
       if (p.positionKey.includes('GK')) continue;
       outfield.push(p);
       const k = p.positionKey;
-      if (k.includes('AM')) ams.push(p);
-      else if (k.includes('W')) ws.push(p);
-      else if (k.includes('CM')) cms.push(p);
+      if (isAttackingMidSlot(k)) ams.push(p);
+      else if (isWideAttackerSlot(k)) ws.push(p);
+      else if (isCentralMidSlot(k)) cms.push(p);
       else others.push(p);
     }
     if (outfield.length === 0) {
@@ -4482,21 +4588,10 @@ export class MatchEngine {
       if (p.positionKey.includes('GK')) continue;
       candidates.push(p);
       const k = p.positionKey;
-      if (
-        k.includes('LB') ||
-        k.includes('RB') ||
-        k.includes('WBL') ||
-        k.includes('WBR') ||
-        k.includes('LW') ||
-        k.includes('RW')
-      ) {
+      if (isWideCrossAssisterSlot(k)) {
         widePlayers.push(p);
       }
-      if (
-        k.includes('AM') ||
-        k.includes('CM') ||
-        k.includes('W')
-      ) {
+      if (isPreferredAssisterSlot(k)) {
         preferredAssisters.push(p);
       }
     }
@@ -4666,9 +4761,10 @@ export class MatchEngine {
   ): number {
     const attrs = player.attributes;
     const raw =
-      (attrs.finishing ?? 10) * 5 +
-      (attrs.composure ?? 10) * 3 +
-      (attrs.positioning ?? 10) * 2;
+      (attrs.finishing ?? 10) * 4 +
+      (attrs.strength ?? 10) * 2.5 +
+      (attrs.positioning ?? 10) * 2 +
+      (attrs.composure ?? 10) * 1.5;
     // v2.6: PHYSICAL_BEAST moved off `shot_header` (repositioned
     // to `shot_normal` in `calculateShootRating` — see below).
     // The header shot hook is now AERIAL_THREAT-only; "野兽"
@@ -4714,9 +4810,27 @@ export class MatchEngine {
   }
 
   /**
+   * 计算补射评分（门前近距离抢点）
+   * 补射靠终结和嗅觉跑位：finishing×5 + positioning×3 + composure×2
+   */
+  private calculateReboundRating(
+    player: Player,
+    recorder?: SpecialtyAttributionRecorder,
+  ): number {
+    const attrs = player.attributes;
+    const raw =
+      (attrs.finishing ?? 10) * 5 +
+      (attrs.positioning ?? 10) * 3 +
+      (attrs.composure ?? 10) * 2;
+    const mult = shotReboundMultiplier(player);
+    recorder?.record(player, 'shot_rebound', 'shooter', false, mult);
+    return raw * mult;
+  }
+
+  /**
    * 计算单刀球评分
-   * 单刀 1v1 面对门将：终结能力最重要，冷静次之
-   * finishing×8 + composure×2 + dribbling×1
+   * 单刀 1v1 面对门将：终结能力最重要，冷静与盘带次之（总权重 = 10）
+   * finishing×7 + composure×2 + dribbling×1
    *
    * v2.8: `shot_one_on_one` hook wired — POACHER (1.08, 1v1
    * 终结,冷静决断) and SPEEDSTER (1.10, 速度冲刺后单刀) now
@@ -4734,7 +4848,7 @@ export class MatchEngine {
   ): number {
     const attrs = player.attributes;
     const raw =
-      (attrs.finishing ?? 10) * 8 +
+      (attrs.finishing ?? 10) * 7 +
       (attrs.composure ?? 10) * 2 +
       (attrs.dribbling ?? 10) * 1;
     const mult = shotOneOnOneMultiplier(player);
@@ -4874,31 +4988,9 @@ export class MatchEngine {
             player.experience,
           );
 
-        // One block fetch instead of nine string-keyed cache lookups.
-        // `totalContribution` below still sums all nine values, in the same
-        // order (left/center/right × attack/defense/possession), so the
-        // arithmetic is unchanged — only the lookup cost is.
-        const block = AttributeCalculator.getContributionBlock(
-          player,
-          tacticalPlayer.positionKey,
-        );
-        const lAtk = block[0];
-        const lDef = block[1];
-        const lPos = block[2];
-        const cAtk = block[3];
-        const cDef = block[4];
-        const cPos = block[5];
-        const rAtk = block[6];
-        const rDef = block[7];
-        const rPos = block[8];
-
-        const totalContribution =
-          (lAtk + lDef + lPos + cAtk + cDef + cPos + rAtk + rDef + rPos) *
-          multiplier;
-
         // Calculate stars based on position
         let stars = 0.5;
-        let normalizedContribution = totalContribution; // For history tracking
+        let normalizedContribution = 0; // For history tracking (0-100 scale)
         if (tacticalPlayer.positionKey === 'GK') {
           // GK: apply multiplier first, then normalize to 0-100 scale
           // gkRating range: ~100 (skill 10) to ~200 (skill 20).
@@ -5084,8 +5176,8 @@ export class MatchEngine {
       (p) => !p.isSentOff && !p.positionKey.includes('GK'),
     );
 
-    let best: TacticalPlayer | undefined;
-    let bestScore = -Infinity;
+    const scoredCandidates: Array<{ slot: TacticalPlayer; weight: number }> = [];
+    let totalWeight = 0;
     for (const p of candidates) {
       const player = p.player as Player;
       if (player.id === takerId) continue;
@@ -5101,13 +5193,22 @@ export class MatchEngine {
       if (key.startsWith('CF') || key.startsWith('ST')) score *= 1.3;
       else if (key.startsWith('CB')) score *= 1.15;
       else if (key.startsWith('WB') || key.startsWith('DM')) score *= 0.85;
-      if (score > bestScore) {
-        bestScore = score;
-        best = p;
-      }
+      const weight = Math.pow(Math.max(score, 0.1), 3);
+      scoredCandidates.push({ slot: p, weight });
+      totalWeight += weight;
     }
     // Nobody else on the pitch (all sent off): the taker's ball is the goal.
-    if (!best) return { slot: taker, finish: 'direct' };
+    if (scoredCandidates.length === 0) return { slot: taker, finish: 'direct' };
+
+    let rollTarget = Math.random() * totalWeight;
+    let best = scoredCandidates[scoredCandidates.length - 1].slot;
+    for (const entry of scoredCandidates) {
+      rollTarget -= entry.weight;
+      if (rollTarget <= 0) {
+        best = entry.slot;
+        break;
+      }
+    }
 
     // Who gets on the end of it decides the verb: centre-backs head corners,
     // strikers mix in volleys and tap-ins, everyone else is a header first.
@@ -5222,16 +5323,33 @@ export class MatchEngine {
    * - 大差距放大（amplification=2.0 让 ratio=3 接近 0.97）
    */
   private resolveCorner(attackingTeam: Team, defendingTeam: Team): void {
-    const avgFK = attackingTeam.getAvgFreeKicks();
+    const avgBoxAttack = attackingTeam.getAvgSetPieceAttack();
     const kicker = attackingTeam.getBestSetPieceTaker('corner');
-    const opponentAvgFK = defendingTeam.getAvgFreeKicks();
+    const opponentAvgDef = defendingTeam.getAvgSetPieceDefense();
     const gkRating = defendingTeam.getGoalkeeperSetPieceRating();
 
     if (!kicker) return;
 
+    const attCond =
+      attackingTeam.getTeamConditionAvg() * attackingTeam.morale.conversionMult;
+    const defCond =
+      defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
+
+    const aerialAttMult = teamSampledEventMultiplier(
+      attackingTeam.players,
+      'shot_header',
+    );
+    const aerialDefDebuff = teamProductEventMultiplier(
+      defendingTeam.players,
+      'defensive_header',
+    );
+
     const attackScore =
-      avgFK * 0.7 + (kicker.player as Player).attributes.freeKicks * 0.5;
-    const defenseScore = opponentAvgFK * 0.6 + gkRating * 0.2;
+      (avgBoxAttack * 0.7 + (kicker.player as Player).attributes.freeKicks * 0.5) *
+      attCond *
+      aerialAttMult *
+      aerialDefDebuff;
+    const defenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
     // baseline 0.10 → 0.20:把现实多次机会合成到游戏一次机会,
     // 对等双方角球转化率翻倍(用户 2026-08-05 决定)
     const probability = duelProbability(
@@ -5303,16 +5421,33 @@ export class MatchEngine {
     attackingTeam: Team,
     defendingTeam: Team,
   ): void {
-    const avgFK = attackingTeam.getAvgFreeKicks();
+    const avgBoxAttack = attackingTeam.getAvgSetPieceAttack();
     const kicker = attackingTeam.getBestSetPieceTaker('free_kick');
-    const opponentAvgFK = defendingTeam.getAvgFreeKicks();
+    const opponentAvgDef = defendingTeam.getAvgSetPieceDefense();
     const gkRating = defendingTeam.getGoalkeeperSetPieceRating();
 
     if (!kicker) return;
 
+    const attCond =
+      attackingTeam.getTeamConditionAvg() * attackingTeam.morale.conversionMult;
+    const defCond =
+      defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
+
+    const aerialAttMult = teamSampledEventMultiplier(
+      attackingTeam.players,
+      'shot_header',
+    );
+    const aerialDefDebuff = teamProductEventMultiplier(
+      defendingTeam.players,
+      'defensive_header',
+    );
+
     const attackScore =
-      avgFK * 0.6 + (kicker.player as Player).attributes.freeKicks * 0.6;
-    const defenseScore = opponentAvgFK * 0.6 + gkRating * 0.2;
+      (avgBoxAttack * 0.6 + (kicker.player as Player).attributes.freeKicks * 0.6) *
+      attCond *
+      aerialAttMult *
+      aerialDefDebuff;
+    const defenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
     // baseline 0.12 → 0.24:合成多次机会 → 一次,转化率翻倍
     const probability = duelProbability(
       attackScore,
@@ -5401,16 +5536,21 @@ export class MatchEngine {
     const fkRecorder = new SpecialtyAttributionRecorder();
     const fkShotMult = shotFkMultiplier(kickerP);
     fkRecorder.record(kickerP, 'shot_fk', 'shooter', false, fkShotMult);
-    const fkAttackScore = attackScore * fkShotMult;
+    const fkAttCond =
+      attackingTeam.getPlayerConditionMultiplier(kickerP) *
+      attackingTeam.morale.conversionMult;
+    const fkAttackScore = attackScore * fkShotMult * fkAttCond;
+    const gkSaveMult = gkSaveMultiplier(gkP);
+    fkRecorder.record(gkP, 'gk_save', 'gk', false, gkSaveMult);
+    const fkDefCond =
+      defendingTeam.getPlayerConditionMultiplier(gkP) *
+      defendingTeam.morale.conversionMult;
     const defenseScore =
-      (gkP.attributes.gk_reflexes ?? 10) * 0.6 +
-      (gkP.attributes.gk_handling ?? 10) * 0.4 +
-      (gkP.attributes.composure ?? 10) * 0.4;
-    // RFC 0003 — note we don't currently apply a `gkSaveMultiplier`
-    // to the FK defense score (unlike `resolvePenalty` above). The
-    // base formula already has the GK hand/reflex terms folded in.
-    // If a future spec adds a SAVING_MASTER on FK, this is the
-    // single line to wire.
+      ((gkP.attributes.gk_reflexes ?? 10) * 0.6 +
+        (gkP.attributes.gk_handling ?? 10) * 0.4 +
+        (gkP.attributes.composure ?? 10) * 0.4) *
+      gkSaveMult *
+      fkDefCond;
     const probability = duelProbability(
       fkAttackScore,
       defenseScore,
@@ -5508,20 +5648,27 @@ export class MatchEngine {
     // RFC 0003 — record the COMPOSED `shot_penalty` hook fire
     // (non-primary; primary is resolved below based on outcome).
     penaltyRecorder.record(kickerP, 'shot_penalty', 'shooter', false, penaltyShotMult);
-    const finalAttackScore = attackScore * penaltyShotMult;
+    const kickerPenCond =
+      ConditionSystem.calculatePenaltyMultiplier(
+        kickerP.form,
+        kickerP.experience,
+      ) *
+      ((kickerP as any).injuryPenalty ?? 1.0) *
+      attackingTeam.morale.conversionMult;
+    const finalAttackScore = attackScore * penaltyShotMult * kickerPenCond;
     let defenseScore =
       (gkP.attributes.gk_reflexes ?? 10) * 0.8 +
       (gkP.attributes.gk_handling ?? 10) * 0.6 +
       (gkP.attributes.composure ?? 10) * 0.4;
     // v2 SAVING_MASTER — penalty save boost (replaces v1 PSAVE +10%).
-    // The kicker's penalty composure boost (COMPOSED) lives in the
-    // kickerP.attributes.composure term above; the system doesn't
-    // add a multiplier there because penalties are already
-    // composure-gated by the base formula.
     const gkSaveMult = gkSaveMultiplier(gkP);
     // RFC 0003 — record the SAVING_MASTER `gk_save` hook fire.
     penaltyRecorder.record(gkP, 'gk_save', 'gk', false, gkSaveMult);
-    defenseScore *= gkSaveMult;
+    const gkPenCond =
+      ConditionSystem.calculatePenaltyMultiplier(gkP.form, gkP.experience) *
+      ((gkP as any).injuryPenalty ?? 1.0) *
+      foulingTeam.morale.conversionMult;
+    defenseScore *= gkSaveMult * gkPenCond;
     const probability = duelProbability(
       finalAttackScore,
       defenseScore,

@@ -4,6 +4,8 @@ import { TacticalPlayer } from './types/simulation.types';
 import { Player } from '../types/player.types';
 import { MatchEvent } from './match.engine';
 import { BenchConfig } from '@goalxi/database';
+import { resolveStyle } from './style';
+import { InjurySystem } from './systems/injury.system';
 
 describe('MatchEngine', () => {
   let homeTeam: Team;
@@ -1827,5 +1829,696 @@ describe('MatchEngine.shouldFire — condition gating', () => {
   it('falls back to firing for unknown conditions (forward compatibility)', () => {
     expect(shouldFire('someFutureCondition', 'leading')).toBe(true);
     expect(shouldFire('someFutureCondition', 'draw')).toBe(true);
+  });
+});
+
+// ============================================================================
+// P0 Regression Suite — interception attribution, lane mirroring,
+// penalty shootout math, and injury tracking
+// ============================================================================
+
+describe('P0 engine regressions', () => {
+  const mkPlayer = (
+    id: number,
+    pos: string,
+    skill: number,
+    overrides: Partial<Player['attributes']> = {},
+  ): Player => ({
+    id,
+    name: `P${id}`,
+    position: pos,
+    exactAge: [25, 0],
+    attributes: {
+      finishing: skill,
+      composure: skill,
+      positioning: skill,
+      strength: skill,
+      pace: skill,
+      dribbling: skill,
+      passing: skill,
+      defending: skill,
+      freeKicks: skill,
+      penalties: skill,
+      gk_reflexes: skill,
+      gk_handling: skill,
+      gk_aerial: skill,
+      ...overrides,
+    },
+    currentStamina: 4,
+    form: 5,
+    experience: 10,
+  });
+
+  const mk442Team = (
+    name: string,
+    idOffset: number,
+    skill: number,
+    slotOverrides: Record<string, Partial<Player['attributes']>> = {},
+  ): Team => {
+    const slots = [
+      'GK',
+      'LB',
+      'CB',
+      'CB',
+      'RB',
+      'LM',
+      'CM',
+      'CM',
+      'RM',
+      'CF',
+      'CF',
+    ];
+    const players: TacticalPlayer[] = slots.map((pos, i) => ({
+      player: mkPlayer(idOffset + i, pos, skill, slotOverrides[pos]),
+      positionKey: pos,
+    }));
+    return new Team(name, players);
+  };
+
+  it('P0-1: attributes interception counter-attack goals, assists, tackles, and possession to the right teams', () => {
+    let sawInterceptGoal = false;
+    let sawFailedPushTackle = false;
+
+    for (let i = 0; i < 40; i++) {
+      const home = mk442Team('HomeFC', 100, 10, {
+        GK: { gk_reflexes: 1, gk_handling: 1, positioning: 1, gk_aerial: 1, composure: 1 },
+        CF: { finishing: 2, composure: 2 },
+      });
+      const away = mk442Team('AwayFC', 200, 18, {
+        CF: { finishing: 20, composure: 20, positioning: 20 },
+      });
+      const homeIds = new Set(home.players.map((p) => p.player.id));
+      const awayIds = new Set(away.players.map((p) => p.player.id));
+
+      const engine = new MatchEngine(home, away);
+      // Force Home to dominate midfield possession so open-play goals by
+      // AwayFC can only come from interception counter-attacks, and Away
+      // hits the 25% intercept cap against Home's weak attack.
+      home.style = resolveStyle({ possessionControl: 1000 });
+      away.style = resolveStyle({ interceptChance: 3.0, counterBonus: 1.5 });
+
+      const events = engine.simulateMatch();
+
+      // Score must strictly match goal events per side
+      const homeGoalEvents = events.filter(
+        (e) => e.type === 'goal' && e.teamName === 'HomeFC',
+      );
+      const awayGoalEvents = events.filter(
+        (e) => e.type === 'goal' && e.teamName === 'AwayFC',
+      );
+      expect(engine.homeScore).toBe(homeGoalEvents.length);
+      expect(engine.awayScore).toBe(awayGoalEvents.length);
+
+      for (const e of events) {
+        if (e.type !== 'goal') continue;
+        const seq = e.data?.sequence;
+        if (seq?.attackPush?.attackingTeam === 'AwayFC') {
+          sawInterceptGoal = true;
+          expect(e.teamName).toBe('AwayFC');
+          expect(awayIds.has(e.playerId!)).toBe(true);
+          expect(homeIds.has(e.playerId!)).toBe(false);
+          if (e.relatedPlayerId !== undefined) {
+            expect(awayIds.has(e.relatedPlayerId)).toBe(true);
+            expect(homeIds.has(e.relatedPlayerId)).toBe(false);
+          }
+        }
+      }
+
+      const stats = engine.getMatchStats();
+      if (stats.teamCounters.away.tackles > 0) {
+        sawFailedPushTackle = true;
+      }
+      // Home won ~100% of midfield duels, so Home must dominate possessionStats
+      // even when its pushes fail against Away's strong defense.
+      expect(stats.possessionStats.home).toBeGreaterThan(
+        stats.possessionStats.away,
+      );
+    }
+
+    expect(sawInterceptGoal).toBe(true);
+    expect(sawFailedPushTackle).toBe(true);
+  });
+
+  it('P0-2: mirrors left/right lanes so attacking left faces defending right', () => {
+    const home = mk442Team('HomeFC', 100, 10, {
+      LW: { pace: 20, dribbling: 20 },
+      LM: { pace: 20, dribbling: 20, passing: 20 },
+      LB: { pace: 20, passing: 20 },
+    });
+    const away = mk442Team('AwayFC', 200, 10, {
+      LB: { defending: 1, positioning: 1, pace: 1, strength: 1 },
+      RB: { defending: 20, positioning: 20, pace: 20, strength: 20 },
+    });
+    home.updateSnapshot(0);
+    away.updateSnapshot(0);
+
+    const awayLeftDef = away.calculateLaneStrength('left', 'defense');
+    const awayRightDef = away.calculateLaneStrength('right', 'defense');
+    const awayRightPos = away.calculateLaneStrength('right', 'possession');
+    expect(awayRightDef).toBeGreaterThan(awayLeftDef);
+
+    const engine = new MatchEngine(home, away);
+    home.style = resolveStyle({ possessionControl: 1000 });
+    away.style = resolveStyle({ interceptChance: 0 });
+    (engine as any).changeLane = () => {
+      (engine as any).currentLane = 'left';
+    };
+    (engine as any).resolveFoul = () => {};
+    (engine as any).checkAndGenerateInjury = () => {};
+
+    // Run moments until a non-LONG_SHOT sequence occurs (so attackPush uses
+    // mirrored defending lane)
+    for (let i = 0; i < 20; i++) {
+      (engine as any).simulateKeyMoment();
+    }
+    const events = (engine as any).events as MatchEvent[];
+    const seqEvents = events.filter((e) => e.data?.sequence?.attackPush);
+    expect(seqEvents.length).toBeGreaterThan(0);
+
+    for (const e of seqEvents) {
+      expect(e.data.sequence.midfieldBattle.awayStrength).toBeCloseTo(
+        awayRightPos,
+        1,
+      );
+      expect(e.data.sequence.attackPush.defensePower).toBeCloseTo(
+        awayRightDef,
+        1,
+      );
+    }
+  });
+
+  it('P0-4: penalty shootout uses penalties attribute and ~75% equal-skill baseline', () => {
+    const runShootoutBatch = (kickerPen: number, runs: number) => {
+      let goals = 0;
+      let total = 0;
+      for (let i = 0; i < runs; i++) {
+        const home = mk442Team('HomeFC', 100, 10, {
+          CF: { penalties: kickerPen, finishing: 10, composure: 10 },
+          LM: { penalties: kickerPen, finishing: 10, composure: 10 },
+          CM: { penalties: kickerPen, finishing: 10, composure: 10 },
+          RM: { penalties: kickerPen, finishing: 10, composure: 10 },
+          LB: { penalties: kickerPen, finishing: 10, composure: 10 },
+          RB: { penalties: kickerPen, finishing: 10, composure: 10 },
+          CB: { penalties: kickerPen, finishing: 10, composure: 10 },
+          GK: { penalties: kickerPen, finishing: 10, composure: 10 },
+        });
+        const away = mk442Team('AwayFC', 200, 10);
+        const engine = new MatchEngine(home, away);
+        (engine as any).phase = 'extra';
+        const events = engine.simulatePenaltyShootout();
+        const pkEvents = events.filter(
+          (e) =>
+            (e.type === 'penalty_goal' || e.type === 'penalty_miss') &&
+            e.teamName === 'HomeFC',
+        );
+        for (const e of pkEvents) {
+          total++;
+          if (e.type === 'penalty_goal') goals++;
+        }
+      }
+      return goals / total;
+    };
+
+    const equalRate = runShootoutBatch(10, 200);
+    // Expected ~0.73-0.75 (old broken formula was ~0.50)
+    expect(equalRate).toBeGreaterThan(0.65);
+    expect(equalRate).toBeLessThan(0.85);
+
+    const lowPenRate = runShootoutBatch(2, 200);
+    const highPenRate = runShootoutBatch(20, 200);
+    expect(highPenRate).toBeGreaterThan(lowPenRate + 0.15);
+  });
+
+  it('P0-5: checkAndGenerateInjury does not add uninjured players to injuredThisMatch', () => {
+    const home = mk442Team('HomeFC', 100, 12);
+    const away = mk442Team('AwayFC', 200, 12);
+    const engine = new MatchEngine(home, away);
+
+    const spy = jest.spyOn(InjurySystem, 'generateInjury').mockReturnValue({
+      willInjure: false,
+      injuryType: null,
+      severity: null,
+      injuryValue: null,
+      estimatedDays: null,
+    });
+
+    try {
+      for (let i = 0; i < 30; i++) {
+        (engine as any).checkAndGenerateInjury(home, 'other');
+      }
+      expect(home.injuredThisMatch.size).toBe(0);
+
+      spy.mockReturnValue({
+        willInjure: true,
+        injuryType: 'muscle',
+        severity: 'mild',
+        injuryValue: 15,
+        estimatedDays: 2,
+      });
+
+      for (let i = 0; i < 20; i++) {
+        (engine as any).checkAndGenerateInjury(home, 'other');
+      }
+      // All 11 players can be injured at most once (never > 11, never repeats)
+      expect(home.injuredThisMatch.size).toBe(11);
+      const injuryEvents = ((engine as any).events as MatchEvent[]).filter(
+        (e) => e.type === 'injury',
+      );
+      expect(injuryEvents).toHaveLength(11);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+// ============================================================================
+// P1 Regression Suite — push/shooter/assist buckets, open-play shot parity,
+// set-piece football logic (scale preserved), and 0-20 push marginal
+// ============================================================================
+
+describe('P1 engine regressions', () => {
+  const mkPlayer = (
+    id: number,
+    pos: string,
+    skill: number,
+    overrides: Partial<Player['attributes']> = {},
+    playerOverrides: Partial<Player> = {},
+  ): Player => ({
+    id,
+    name: `P${id}`,
+    position: pos,
+    exactAge: [25, 0],
+    attributes: {
+      finishing: skill,
+      composure: skill,
+      positioning: skill,
+      strength: skill,
+      pace: skill,
+      dribbling: skill,
+      passing: skill,
+      defending: skill,
+      freeKicks: skill,
+      penalties: skill,
+      gk_reflexes: skill,
+      gk_handling: skill,
+      gk_aerial: skill,
+      ...overrides,
+    },
+    currentStamina: 4,
+    form: 5,
+    experience: 10,
+    ...playerOverrides,
+  });
+
+  const mkTeam = (
+    name: string,
+    slots: string[],
+    idOffset: number,
+    skill: number,
+    slotOverrides: Record<string, Partial<Player['attributes']>> = {},
+    playerOverrides: Record<string, Partial<Player>> = {},
+  ): Team => {
+    const players: TacticalPlayer[] = slots.map((pos, i) => ({
+      player: mkPlayer(
+        idOffset + i,
+        pos,
+        skill,
+        slotOverrides[pos],
+        playerOverrides[pos],
+      ),
+      positionKey: pos,
+    }));
+    return new Team(name, players);
+  };
+
+  it('P1-2: PUSH tables support AM/DM canonical keys, selectShooter skips GK & LWB/RWB, and LM/RM can cross-assist', () => {
+    const midTeam = mkTeam(
+      'Mid',
+      ['GK', 'DM', 'DML', 'DMR', 'AM', 'AML', 'AMR', 'LWB', 'RWB', 'LM', 'RM'],
+      100,
+      10,
+    );
+    const engine = new MatchEngine(midTeam, midTeam);
+
+    const pickedPositions = new Set<string>();
+    // Drive push duels across all 3 lanes via simulateKeyMoment on AM/DM/LWB/LM team
+    midTeam.style = resolveStyle({ possessionControl: 1, interceptChance: 0 });
+    (engine as any).resolveFoul = () => {};
+    (engine as any).checkAndGenerateInjury = () => {};
+    for (let i = 0; i < 120; i++) {
+      (engine as any).simulateKeyMoment();
+    }
+    const events = (engine as any).events as MatchEvent[];
+    const seqs = events.filter((e) => e.data?.sequence?.attackPush);
+    expect(seqs.length).toBeGreaterThan(0);
+    for (const e of seqs) {
+      if (e.data.sequence.shot?.shotType !== 'LONG_SHOT') {
+        expect(typeof e.data.sequence.attackPush.attackingPlayer).toBe('string');
+        expect(typeof e.data.sequence.attackPush.defendingPlayer).toBe('string');
+      }
+    }
+
+    // Pure AM/DM team (only GK + AM/AML/AMR + DM/DML/DMR) must also produce
+    // non-null attackers/defenders across all 3 lanes in push duels.
+    const pureAmDm = mkTeam(
+      'AmDm',
+      ['GK', 'DM', 'DML', 'DMR', 'AM', 'AML', 'AMR'],
+      150,
+      10,
+    );
+    const amDmEngine = new MatchEngine(pureAmDm, pureAmDm);
+    pureAmDm.style = resolveStyle({ possessionControl: 1, interceptChance: 0 });
+    (amDmEngine as any).resolveFoul = () => {};
+    (amDmEngine as any).checkAndGenerateInjury = () => {};
+    for (let i = 0; i < 60; i++) {
+      (amDmEngine as any).simulateKeyMoment();
+    }
+    const amDmSeqs = ((amDmEngine as any).events as MatchEvent[]).filter(
+      (e) =>
+        e.data?.sequence?.attackPush &&
+        e.data.sequence.shot?.shotType !== 'LONG_SHOT',
+    );
+    expect(amDmSeqs.length).toBeGreaterThan(0);
+    for (const e of amDmSeqs) {
+      expect(typeof e.data.sequence.attackPush.attackingPlayer).toBe('string');
+      expect(typeof e.data.sequence.attackPush.defendingPlayer).toBe('string');
+    }
+
+    // selectShooter must never pick GK
+    for (let i = 0; i < 500; i++) {
+      const s = (engine as any).selectShooter(midTeam);
+      expect(s.positionKey).not.toBe('GK');
+      pickedPositions.add(s.positionKey);
+    }
+    expect(pickedPositions.has('GK')).toBe(false);
+
+    // On a 4-4-2 with only LM/RM/LB/RB wide players, CROSS assist must be able to pick LM/RM
+    const team442 = mkTeam(
+      '442',
+      ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'CF', 'CF'],
+      200,
+      10,
+    );
+    const cfShooter = team442.players[9];
+    const crossAssisters = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const a = (engine as any).selectAssist(team442, cfShooter, 'CROSS');
+      if (a) crossAssisters.add(a.positionKey);
+    }
+    expect(crossAssisters.has('LM')).toBe(true);
+    expect(crossAssisters.has('RM')).toBe(true);
+
+    // LWB/RWB must not hijack the wide-attacker bucket in selectShooter:
+    // on a team with only GK + 9x CB + 1x LWB, LWB should only appear in the
+    // 25% fallback bucket (~2.5% rate), NOT the 20% winger bucket.
+    const lwbTestTeam = mkTeam(
+      'LwbTest',
+      ['GK', 'CB', 'CB', 'CB', 'CB', 'CB', 'CB', 'CB', 'CB', 'CB', 'LWB'],
+      300,
+      10,
+    );
+    let lwbShots = 0;
+    for (let i = 0; i < 1000; i++) {
+      const s = (engine as any).selectShooter(lwbTestTeam);
+      if (s.positionKey === 'LWB') lwbShots++;
+    }
+    // 10% of 100% fallback = 100 expected; if LWB were in winger bucket it would be 200 + 75 = 275.
+    expect(lwbShots).toBeLessThan(170);
+  });
+
+  it('P1-3: shot ratings use sum=10, header uses strength, rebound avoids double-dip, and shooter condition + LONG_SHOT outcomes work', () => {
+    const team = mkTeam(
+      'ShotTest',
+      ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'CF', 'CF'],
+      100,
+      10,
+    );
+    const engine = new MatchEngine(team, team);
+
+    const baseP = mkPlayer(1, 'CF', 10);
+    expect((engine as any).calculateOneOnOneRating(baseP)).toBe(100);
+    expect((engine as any).calculateHeaderRating(baseP)).toBe(100);
+    expect((engine as any).calculateReboundRating(baseP)).toBe(100);
+
+    // Header must increase with strength
+    const strongHeader = mkPlayer(2, 'CF', 10, { strength: 20 });
+    expect((engine as any).calculateHeaderRating(strongHeader)).toBeGreaterThan(
+      100,
+    );
+
+    // Rebound for POACHER applies shot_rebound (1.15) ONLY, not shot_normal (1.05) * 1.15
+    const poacher = mkPlayer(3, 'CF', 10, {
+      coreSpecialty: 'POACHER',
+      coreSpecialtyTier: 'SILVER',
+    });
+    expect((engine as any).calculateReboundRating(poacher)).toBeCloseTo(115, 5);
+
+    // Shooter with poor form (1.0) scores significantly less than full-form (5.99)
+    // against an identical GK
+    const runOpenPlayConversion = (shooterForm: number) => {
+      let goals = 0;
+      const runs = 300;
+      for (let i = 0; i < runs; i++) {
+        const att = mkTeam(
+          'Att',
+          ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'CF', 'CF'],
+          100,
+          12,
+          {},
+          {
+            LB: { form: shooterForm },
+            CB: { form: shooterForm },
+            RB: { form: shooterForm },
+            LM: { form: shooterForm },
+            CM: { form: shooterForm },
+            RM: { form: shooterForm },
+            CF: { form: shooterForm },
+          },
+        );
+        const def = mkTeam(
+          'Def',
+          ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'CF', 'CF'],
+          200,
+          12,
+        );
+        const eng = new MatchEngine(att, def);
+        // Set styles before updateSnapshot so possessionControl applies, and keep
+        // att.style.possessionControl huge so Att wins ~100% of midfield battles.
+        att.style = resolveStyle({ possessionControl: 1000 });
+        def.style = resolveStyle({ interceptChance: 0 });
+        att.updateSnapshot(0);
+        def.updateSnapshot(0);
+        (eng as any).resolveFoul = () => {};
+        (eng as any).checkAndGenerateInjury = () => {};
+        (eng as any).simulateKeyMoment();
+        const evs = (eng as any).events as MatchEvent[];
+        if (evs.some((e) => e.type === 'goal')) goals++;
+      }
+      return goals / runs;
+    };
+    const lowFormRate = runOpenPlayConversion(1.0);
+    const highFormRate = runOpenPlayConversion(5.99);
+    expect(highFormRate).toBeGreaterThan(lowFormRate);
+
+    // LONG_SHOT produces non-zero shotQuality and non-miss outcomes (save / blocked)
+    const longResults = new Set<string>();
+    let nonZeroQuality = 0;
+    for (let i = 0; i < 100; i++) {
+      const eng = new MatchEngine(team, team);
+      team.style = resolveStyle({
+        possessionControl: 1000,
+        attackTypeWeights: [0, 0, 0, 0, 100],
+      });
+      (eng as any).resolveFoul = () => {};
+      (eng as any).checkAndGenerateInjury = () => {};
+      (eng as any).simulateKeyMoment();
+      const ev = ((eng as any).events as MatchEvent[]).find(
+        (e) => e.data?.sequence?.shot?.shotType === 'LONG_SHOT',
+      );
+      if (ev) {
+        longResults.add(ev.data.sequence.shot.result);
+        if (ev.data.sequence.shot.shotQuality > 0) nonZeroQuality++;
+      }
+    }
+    expect(nonZeroQuality).toBeGreaterThan(0);
+    expect(longResults.has('save') || longResults.has('blocked')).toBe(true);
+  });
+
+  it('P1-4: corner defense uses defending/positioning/strength (not freeKicks), direct FK uses SAVING_MASTER, target pick is non-deterministic, and equal-skill ratio stays 1.50', () => {
+    const slots = [
+      'GK',
+      'LB',
+      'CB',
+      'CB',
+      'RB',
+      'LM',
+      'CM',
+      'CM',
+      'RM',
+      'CF',
+      'CF',
+    ];
+    const att = mkTeam('Att', slots, 100, 10);
+    const defLowFk = mkTeam('DefLowFK', slots, 200, 10, {
+      CB: { freeKicks: 1, defending: 10 },
+      CM: { freeKicks: 1, defending: 10 },
+      LB: { freeKicks: 1, defending: 10 },
+      RB: { freeKicks: 1, defending: 10 },
+    });
+    const defHighFk = mkTeam('DefHighFK', slots, 300, 10, {
+      CB: { freeKicks: 20, defending: 10 },
+      CM: { freeKicks: 20, defending: 10 },
+      LB: { freeKicks: 20, defending: 10 },
+      RB: { freeKicks: 20, defending: 10 },
+    });
+    const defStrongDef = mkTeam('DefStrong', slots, 400, 10, {
+      CB: { freeKicks: 1, defending: 20, positioning: 20, strength: 20 },
+      CM: { freeKicks: 1, defending: 20, positioning: 20, strength: 20 },
+      LB: { freeKicks: 1, defending: 20, positioning: 20, strength: 20 },
+      RB: { freeKicks: 1, defending: 20, positioning: 20, strength: 20 },
+    });
+
+    const getCornerPayload = (d: Team) => {
+      const eng = new MatchEngine(att, d);
+      (eng as any).resolveCorner(att, d);
+      const evs = (eng as any).events as MatchEvent[];
+      return evs.find((e) => e.data?.setPieceType === 'corner')!.data!;
+    };
+
+    const equalData = getCornerPayload(mkTeam('Eq', slots, 500, 10));
+    // Equal-skill 10 vs 10 (with form=5, exp=10 identical on both sides) keeps 1.50 ratio (12 / 8)
+    expect(equalData.attackScore / equalData.defenseScore).toBeCloseTo(1.5, 2);
+
+    const lowFkData = getCornerPayload(defLowFk);
+    const highFkData = getCornerPayload(defHighFk);
+    const strongDefData = getCornerPayload(defStrongDef);
+    expect(lowFkData.defenseScore).toBeCloseTo(highFkData.defenseScore, 2);
+    expect(strongDefData.defenseScore).toBeGreaterThan(lowFkData.defenseScore);
+
+    // Direct FK: SAVING_MASTER increases GK defenseScore
+    const defNormalGk = mkTeam('NormGK', slots, 600, 10);
+    const defMasterGk = mkTeam('MasterGK', slots, 700, 10, {
+      GK: { coreSpecialty: 'SAVING_MASTER', coreSpecialtyTier: 'GOLD' },
+    });
+    const eng1 = new MatchEngine(att, defNormalGk);
+    (eng1 as any).resolveDirectFreeKick(att, defNormalGk);
+    const eng2 = new MatchEngine(att, defMasterGk);
+    (eng2 as any).resolveDirectFreeKick(att, defMasterGk);
+    const fkNorm = ((eng1 as any).events as MatchEvent[]).find(
+      (e) => e.data?.setPieceType === 'direct_free_kick',
+    )!.data!;
+    const fkMaster = ((eng2 as any).events as MatchEvent[]).find(
+      (e) => e.data?.setPieceType === 'direct_free_kick',
+    )!.data!;
+    expect(fkMaster.defenseScore).toBeGreaterThan(fkNorm.defenseScore);
+
+    // pickSetPieceTarget distributes across multiple box targets rather than always picking 1 player
+    const targets = new Set<number>();
+    const taker = att.players[6];
+    for (let i = 0; i < 60; i++) {
+      const picked = (eng1 as any).pickSetPieceTarget(att, taker);
+      targets.add((picked.slot.player as Player).id);
+    }
+    expect(targets.size).toBeGreaterThan(1);
+  });
+
+  it('P1-5: computePushMarginal uses 0-20 scale against team outfield average even for unique slots', () => {
+    const slots = [
+      'GK',
+      'LB',
+      'CB',
+      'CB',
+      'RB',
+      'LM',
+      'CM',
+      'CM',
+      'RM',
+      'CF',
+      'CF',
+    ];
+    // Unique-slot LM has 20 skill vs 10 team outfield avg; away RB is average 10
+    const home = mkTeam('Home', slots, 100, 10, {
+      LM: { dribbling: 20, passing: 20, pace: 20 },
+    });
+    const away = mkTeam('Away', slots, 200, 10);
+    const engine = new MatchEngine(home, away);
+
+    const lmAttacker = home.players[5]; // unique LM slot
+    const rbDefender = away.players[4]; // unique RB slot
+    const res = (engine as any).computePushMarginal(lmAttacker, rbDefender);
+
+    expect(res.attackerComposite).toBe(20);
+    expect(res.defenderComposite).toBe(10);
+    // Home LM beats team avg by +10 -> saturates +0.1; Away RB matches team avg (0)
+    // Combined marginal = (0.1 - 0) / 2 = 0.05
+    expect(res.marginal).toBeCloseTo(0.05, 5);
+    expect(res.marginal).toBeGreaterThanOrEqual(-0.1);
+    expect(res.marginal).toBeLessThanOrEqual(0.1);
+  });
+});
+
+// ============================================================================
+// P2 Regression Suite — extra-time key-moment density
+// ============================================================================
+
+describe('P2 engine regressions', () => {
+  it('P2-1: simulateExtraTime shares 7 moments across 91-120 instead of baking 7 per ET half (14 total)', () => {
+    const mkPlayer = (id: number, pos: string): Player => ({
+      id,
+      name: `ET${id}`,
+      position: pos,
+      exactAge: [25, 0],
+      attributes: {
+        finishing: 10,
+        composure: 10,
+        positioning: 10,
+        strength: 10,
+        pace: 10,
+        dribbling: 10,
+        passing: 10,
+        defending: 10,
+        freeKicks: 10,
+        penalties: 10,
+        gk_reflexes: 10,
+        gk_handling: 10,
+        gk_aerial: 10,
+      },
+      currentStamina: 4,
+      form: 5,
+      experience: 10,
+    });
+    const slots = [
+      'GK',
+      'LB',
+      'CB',
+      'CB',
+      'RB',
+      'LM',
+      'CM',
+      'CM',
+      'RM',
+      'CF',
+      'CF',
+    ];
+    const mkTeam = (name: string, offset: number) =>
+      new Team(
+        name,
+        slots.map((pos, i) => ({
+          player: mkPlayer(offset + i, pos),
+          positionKey: pos,
+        })),
+      );
+
+    const engine = new MatchEngine(mkTeam('H', 100), mkTeam('A', 200));
+    engine.simulateMatch();
+
+    const spy = jest.spyOn(engine as any, 'simulateKeyMoment');
+    try {
+      engine.simulateExtraTime();
+      expect(spy.mock.calls.length).toBeGreaterThan(0);
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(7);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

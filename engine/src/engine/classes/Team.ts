@@ -130,10 +130,12 @@ export class Team {
       // In-match cap is 6.0 — the DB-side `STAMINA_MAX` is 5.99
       // (see libs/database/src/services/stamina-calculator.ts), so a
       // player at full 5.99 can recover up to 6.0 in one half-time
-      // break. The 1.0 floor keeps the engine's fitness factor
-      // from going degenerate when a player runs out of gas.
+      // break. The 0.0 floor matches `STAMINA_MIN` and preserves
+      // monotonicity of `ConditionSystem`'s fitness factor (which
+      // naturally floors at exp(-0.8) ≈ 0.449 at current === 0,
+      // never going degenerate).
       if (current > 6.0) current = 6.0;
-      if (current < 1.0) current = 1.0;
+      if (current < 0.0) current = 0.0;
 
       this.playerFitness[i] = current;
     }
@@ -343,7 +345,7 @@ export class Team {
     if (idx !== undefined) {
       const p = this.players[idx];
       p.isSentOff = true;
-      this.playerFitness[idx] = 1.0; // Minimal fitness
+      this.playerFitness[idx] = 0.0; // Minimal fitness
     }
   }
 
@@ -421,6 +423,73 @@ export class Team {
 
   getSnapshot(): TeamSnapshot | null {
     return this.snapshot;
+  }
+
+  /**
+   * Effective per-player condition + injury multiplier for in-match actions
+   * (open-play shots, direct free kicks, etc.), matching the snapshot/GK path.
+   */
+  getPlayerConditionMultiplier(player: Player): number {
+    const currentFit =
+      this.getPlayerEnergy(player.id) ?? player.currentStamina ?? 3.0;
+    const cond = ConditionSystem.calculateMultiplier(
+      currentFit,
+      player.currentStamina,
+      player.form,
+      player.experience,
+    );
+    const injuryPenalty = (player as any).injuryPenalty ?? 1.0;
+    return cond * injuryPenalty;
+  }
+
+  /**
+   * Average condition + injury multiplier across active outfield players.
+   */
+  getTeamConditionAvg(): number {
+    let total = 0;
+    let count = 0;
+    for (const p of this.players) {
+      if (p.isSentOff || p.positionKey.includes('GK')) continue;
+      total += this.getPlayerConditionMultiplier(p.player as Player);
+      count++;
+    }
+    return count > 0 ? total / count : 1.0;
+  }
+
+  /**
+   * Average outfield aerial/box attacking ability for corners and indirect FKs (0-20 scale).
+   */
+  getAvgSetPieceAttack(): number {
+    let total = 0;
+    let count = 0;
+    for (const p of this.players) {
+      if (p.isSentOff || p.positionKey.includes('GK')) continue;
+      const attrs = (p.player as Player).attributes;
+      total +=
+        (attrs.strength ?? 10) * 0.4 +
+        (attrs.positioning ?? 10) * 0.35 +
+        (attrs.finishing ?? 10) * 0.25;
+      count++;
+    }
+    return count > 0 ? total / count : 10;
+  }
+
+  /**
+   * Average outfield set-piece defending ability for corners and indirect FKs (0-20 scale).
+   */
+  getAvgSetPieceDefense(): number {
+    let total = 0;
+    let count = 0;
+    for (const p of this.players) {
+      if (p.isSentOff || p.positionKey.includes('GK')) continue;
+      const attrs = (p.player as Player).attributes;
+      total +=
+        (attrs.defending ?? 10) * 0.5 +
+        (attrs.positioning ?? 10) * 0.3 +
+        (attrs.strength ?? 10) * 0.2;
+      count++;
+    }
+    return count > 0 ? total / count : 10;
   }
 
   /**
@@ -525,6 +594,11 @@ export class Team {
     if (!gk) return 10;
 
     const player = gk.player as Player;
-    return gkSetPieceRating(player.attributes);
+    const injuryPenalty = (player as any).injuryPenalty ?? 1.0;
+    return (
+      gkSetPieceRating(player.attributes) *
+      injuryPenalty *
+      gkSaveMultiplier(player)
+    );
   }
 }
