@@ -96,14 +96,40 @@ const LANE_ATTACK_DISTRIBUTION: Record<string, number[]> = {
   center: [5, 45, 15, 25, 10], // 中路：短传为主
 };
 
-// 射门类型配置
+// 射门类型配置 & 对抗概率曲线（方案 C：sinh 光滑凸 Logit）
 // baseline 是对等双方射门时进球概率（GK 评分与射门员相当时）
 // 不同射门类型有显著差异，反映真实足球规律
 /**
+ * 同族共享曲线形状（sensitivity = r=1 对数赔率斜率，convexity = 大差距凸性加速）。
+ * 同一组 (sensitivity, convexity) 下，不同事件仅通过 `baseline` 平行平移，
+ * 数学上保证在全比值域内严格保序、绝不交叉且斜率永远为正。
+ */
+export const CONTEST_DUEL_CURVE = {
+  baseline: 0.5,
+  sensitivity: 1.48,
+  convexity: 2.0,
+} as const;
+
+export const SHOT_DUEL_CURVE = {
+  sensitivity: 1.0,
+  convexity: 1.0,
+} as const;
+
+/**
+ * 定位球（非点球）共享曲线：不设强制上下界，通过较缓的 sensitivity/convexity
+ * 让角球/任意球在真实比值域（r ∈ [0.5, 3.0]）自然落在约 14%–54% 区间。
+ */
+export const SET_PIECE_DUEL_CURVE = {
+  sensitivity: 0.6,
+  convexity: 0.8,
+} as const;
+
+/**
  * 射门对决配置。
  *
- * `baseline`           = 攻守评分相等时的进球概率（对等点）。
- * `anchorProbability`  = 攻方评分是守方 2 倍（anchorRatio=2.0）时的进球概率。
+ * `baseline` = 攻守评分相等时的进球概率（对等点）。曲线陡峭度与凸性由
+ * `SHOT_DUEL_CURVE` 统一提供，确保 5 种射门在全比值域严格保序：
+ *   ONE_ON_ONE > REBOUND > HEADER > NORMAL > LONG_SHOT
  *
  * baseline 是「每场关键时刻密度」的倒数刻度：引擎每半场烘焙
  * `MOMENTS_COUNT` 个关键时刻（2026-10-16 起上下半场各自按本半场区间
@@ -111,143 +137,79 @@ const LANE_ATTACK_DISTRIBUTION: Record<string, number[]> = {
  * 若 baseline 不变，进球数也会翻倍。所以 2026-10-16 把全部 baseline
  * 减半，把场均进球守在 2.5-3 球，同时把单次射门转化率从约 40-50%
  * 拉回足球量级的 20% 附近。**改动关键时刻密度时必须同步核对这张表。**
- *
- * ⚠️ 不变量：`anchorProbability` 必须 **大于** `baseline`。
- * `duel.ts` 用这两个点解出曲线斜率：
- *   k = (logit(anchorProbability) - logit(baseline)) / ln(anchorRatio)^amplification
- * 一旦 anchor <= baseline，k <= 0，整条曲线**反向** —— 评分越高的射手
- * 进球概率反而越低。历史上 ONE_ON_ONE（baseline 0.65）配全局
- * anchor 0.55 就踩过这个坑，见 `duel-profiles.spec.ts` 的回归断言。
  */
-export const SHOT_TYPE_CONFIG: Record<
-  ShotType,
-  { baseline: number; anchorProbability: number }
-> = {
-  // 1v1 面对门将：baseline 是五种射门里最高的，anchor 也必须最高。
-  // 0.78 ⇒ k≈1.35，与 NORMAL 的 k≈1.26 同量级，保证曲线陡峭度一致。
-  [ShotType.ONE_ON_ONE]: { baseline: 0.33, anchorProbability: 0.78 },
-  [ShotType.HEADER]: { baseline: 0.23, anchorProbability: 0.55 }, // 头球靠位置争顶
-  [ShotType.NORMAL]: { baseline: 0.2, anchorProbability: 0.55 }, // 禁区内常规抽射
-  [ShotType.REBOUND]: { baseline: 0.25, anchorProbability: 0.55 }, // 补射（门前近距离）
-  [ShotType.LONG_SHOT]: { baseline: 0.15, anchorProbability: 0.55 }, // 远射
+export const SHOT_TYPE_CONFIG: Record<ShotType, { baseline: number }> = {
+  [ShotType.ONE_ON_ONE]: { baseline: 0.36 }, // 1v1 面对门将 (+0.03)
+  [ShotType.HEADER]: { baseline: 0.26 }, // 头球靠位置争顶 (+0.03)
+  [ShotType.NORMAL]: { baseline: 0.23 }, // 禁区内常规抽射 (+0.03)
+  [ShotType.REBOUND]: { baseline: 0.28 }, // 补射（门前近距离）(+0.03)
+  [ShotType.LONG_SHOT]: { baseline: 0.15 }, // 远射
 };
 
 /**
  * 引擎里所有 `duelProbability` 调用点的参数表（射门类除外 ——
- * 射门按 `SHOT_TYPE_CONFIG` 逐类型取值）。
+ * 射门按 `SHOT_TYPE_CONFIG[shotType].baseline` + `SHOT_DUEL_CURVE` 取值）。
  *
  * 集中在一处的两个原因：
- *  1. 让「斜率不能反向」(anchorProbability > baseline) 成为可被测试的
- *     表级不变量，而不是散落在 6 个调用点里的魔法数字；
+ *  1. 让「斜率严格为正 / 同族绝不交叉」成为可被测试的表级不变量，
+ *     而不是散落在调用点里的魔法数字；
  *  2. FE 面板展示的预期概率（push success / possession share）直接来自
  *     这些参数，调参时只需要改这里。
  */
 export const DUEL_PROFILES = {
   /**
-   * 中场拼抢：控球权归属。anchor 比 push 略高，让中场被压制更明显。
-   *
-   * 2026-10-16：anchorRatio 从 2.0 收到 1.5，与 push 同样的原因 ——
-   * 跨队真实比值域只有 0.86-1.93，锚点 2.0 落在域外，域中点 r=1.29
-   * 处只比均势高 1.8pp，中场对抗几乎不随实力变化。收锚后：
-   *
-   *   比值 1.29（约 12 vs 14.5）51.8% → 54.6%
-   *   比值 1.50（14 vs 10）     54.1% → 60.0%
-   *   比值 1.93（18 vs 10）     59.2% → 71.6%
-   *
-   * baseline 0.5 就是对等点，所以 r=1.0 处仍是 50%，不需要重解。
+   * 中场拼抢：控球权归属。使用 `CONTEST_DUEL_CURVE`（baseline=0.5,
+   * sensitivity=1.48, convexity=2.0），P(2.0) ≈ 80%。
+   * 消除 r=1 死区的同时保留大差距加速：
+   *   r=1.15 → 55.2%, r=1.50 → 66.1%, r=2.00 → 80.0%
    */
   midfield: {
-    amplification: 1.7,
-    baseline: 0.5,
-    anchorRatio: 1.5,
-    anchorProbability: 0.6,
+    ...CONTEST_DUEL_CURVE,
   },
   /**
    * 推进对决：把球从后场推到射门位置。真实足球约 50-60%。
    *
-   * 2026-10-16：anchorRatio 从 2.0 收到 1.5，baseline 从 0.55 微调到
-   * 0.53205。原因是**真实推进比值根本到不了 2.0**：均势到全属性翻倍
-   * 的实际比值域只有 0.92-2.70（见 debug-strength-gap），而锚点在 2.0
-   * 时这些点全部落在曲线最平的一段 —— 20 vs 10 的推进率只比均势高
-   * 6.4pp。收锚到 1.5 后：
-   *
-   *   比值 1.35（均势边路） 55.2% → 57.5%
-   *   比值 1.50（14 vs 10）57.3% → 60.0%
-   *   比值 1.71（16 vs 10）58.4% → 63.5%
-   *   比值 2.14（20 vs 10）60.7% → 69.9%
-   *
-   * baseline 同步重解，使**按车道加权的均势推进率完全不变**
-   * （42.9% 中路 r=1.070、28.4/28.7% 边路 r=1.349，加权
-   * 55.89% → 55.89%），所以均势比赛的手感不动，只有强弱差被拉开。
-   * 代价是弱攻方（r=0.918）从 54.8% 压到 52.5%，这是曲线变陡的
-   * 必然结果，方向也是对的。
+   * 与 `midfield` 共享同一套 `CONTEST_DUEL_CURVE`（baseline=0.5,
+   * sensitivity=1.48, convexity=2.0）：均势按 42.9% 中路(r=1.070) /
+   * 57.1% 边路(r=1.349) 加权推进率 ≈ 57.7%，落在真实足球 50-60% 区间内。
    */
   push: {
-    amplification: 1.5,
-    baseline: 0.53205,
-    anchorRatio: 1.5,
-    anchorProbability: 0.6,
+    ...CONTEST_DUEL_CURVE,
   },
   /**
    * 中场断球（拦截）：防守方在推进阶段直接断下球权并立刻反击。
    *
-   * 2026-10-18 之前这里没有曲线，用的是一段以 1.3 为起点的分段线性：
-   * `chance = min(0.25, (defRatio - 1.3) × 0.1)`。问题是**均势时
-   * defRatio 只有 0.9 左右**，整场都进不了那一段，断球反击于是成了
-   * 只存在于代码里的事件（实测 0.04 次/场）。而且分段线性有个硬拐点：
-   * 比值从 1.29 到 1.30 时概率从 0 跳到 0，再从 1.30 起突然线性增长。
-   *
-   * 改成曲线后：
-   *   比值 1.00（均势）        10.0%
-   *   比值 1.20                 10.4%
-   *   比值 1.50（14 vs 10）     20.0%
-   *   比值 2.00（18 vs 9）      25%（受 MAX_INTERCEPT_CHANCE 封顶）
-   *
-   * baseline 0.10 是用户 2026-10-18 定的「均势时长这样」的值：
-   * 每队每场约 7 次推进，10% 基线约等于 1.4 次断球/场 —— 一场看到
-   * 一两次「后腰断球直接打反击」是合理的，再多推进阶段就失去意义。
-   *
-   * amplification 1.4 略低于 push 的 1.5：拦截是**被动**判定（防守方
-   * 强才发生），不该像主动推进那样陡。
+   * baseline=0.10（约 1.4 次断球/场），sensitivity=1.8, convexity=1.5：
+   *   r=1.00 → 10.0%, r=1.20 → 13.4%, r=1.50 → 19.4%, r=2.00 → 32.9%
    */
   intercept: {
-    amplification: 1.4,
     baseline: 0.1,
-    anchorRatio: 1.5,
-    anchorProbability: 0.2,
+    sensitivity: 1.8,
+    convexity: 1.5,
   },
-  /** 角球：baseline 0.10 → 0.20（用户 2026-08-05 决定）。 */
+  /** 角球：baseline=0.20 + `SET_PIECE_DUEL_CURVE`。 */
   corner: {
-    amplification: 2.0,
     baseline: 0.2,
-    anchorRatio: 2.0,
-    anchorProbability: 0.55,
+    ...SET_PIECE_DUEL_CURVE,
   },
-  /** 间接任意球：baseline 0.12 → 0.24（合成多次机会为一次）。 */
+  /** 间接任意球：baseline=0.24 + `SET_PIECE_DUEL_CURVE`。 */
   indirectFreeKick: {
-    amplification: 2.0,
     baseline: 0.24,
-    anchorRatio: 2.0,
-    anchorProbability: 0.55,
+    ...SET_PIECE_DUEL_CURVE,
   },
-  /** 直接任意球：baseline 0.18 → 0.36（合成多次机会为一次）。 */
+  /** 直接任意球：baseline=0.36 + `SET_PIECE_DUEL_CURVE`。 */
   directFreeKick: {
-    amplification: 2.0,
     baseline: 0.36,
-    anchorRatio: 2.0,
-    anchorProbability: 0.55,
+    ...SET_PIECE_DUEL_CURVE,
   },
   /**
-   * 点球：amplification=1.0（点球只打一次对决，曲线取线性）。
-   * anchor 必须大于 baseline 0.75 —— 历史上这里是 0.55，
-   * 导致「点球手越强、命中率越低」的反向曲线。
-   * 0.90 ⇒ k≈1.585；对等点仍是 75%，而顶级点球手明显更稳。
+   * 点球：convexity=0 退化为线性 log-ratio（点球是单挑对决，不需要凸性放大），
+   * sensitivity=1.585 精确保持 P(1.0)=75%、P(2.0)=90%。
    */
   penalty: {
-    amplification: 1.0,
     baseline: 0.75,
-    anchorRatio: 2.0,
-    anchorProbability: 0.9,
+    sensitivity: 1.585,
+    convexity: 0,
   },
 } as const;
 
@@ -895,8 +857,8 @@ export class MatchEngine {
       this.simulateKeyMoment();
     }
 
-    // Per-minute independent foul. Damped in injury time.
-    const foulProb = isInjuryTime ? 0.04 : 0.12;
+    // Per-minute independent foul. Damped in injury time (halved from 0.12/0.04 to ~8-9 fouls/match).
+    const foulProb = isInjuryTime ? 0.02 : 0.06;
     if (t > 0 && Math.random() < foulProb) {
       this.resolveFoul();
     }
@@ -2828,9 +2790,8 @@ export class MatchEngine {
     // (players, event) and could be memoized here if profiling
     // shows it matters; for now it's a per-call walk too.
 
-    // Step 1: Foul Check (提高频率,配合 90 分钟独立 foul event 让总犯规 ~14-16/场,
-    // 接近真实足球 20-26 但不至于过密)
-    if (Math.random() < 0.3) {
+    // Step 1: Foul Check (与每分钟独立 foul 同步减半，总犯规 ~8-9 次/场)
+    if (Math.random() < 0.15) {
       this.resolveFoul();
       return; // Foul interrupts the play
     }
@@ -2874,8 +2835,8 @@ export class MatchEngine {
     const homeControlWithBonus = homeControl * homeTackleBonus;
     const awayControlWithBonus = awayControl * awayTackleBonus;
 
-    // 拼抢：amplification=1.7（中场对抗温和放大，比主推更平）
-    // anchorProbability=0.6(比 push 0.55 略高,让弱队中场被压制更明显)
+    // 拼抢：使用 DUEL_PROFILES.midfield（CONTEST_DUEL_CURVE: baseline=0.5,
+    // sensitivity=1.48, convexity=2.0），P(2.0) ≈ 80%
     // 同时累加 home 视角的预期控球概率——FE 的 Possession Share 面板
     // 读 lc.mpr（=sum(midfieldProbability) / midfieldBattles），不再是
     // ls.pos 的强度比，而是 engine 用 duelProbability 算出来的真实预期。
@@ -3067,27 +3028,19 @@ export class MatchEngine {
       // 风格修正：拦截窗口是**防守方**的能力，所以读 defendingTeam 的
       // 风格（chance ×1 / bonus ×1 为默认）。见 engine/style.ts。
       const defStyle = this.defendingTeam.style;
-      const MAX_INTERCEPT_CHANCE = 0.25; // 最高25%断球率
       const MAX_COUNTER_BONUS = 0.3; // 最高30%反击加成
 
       interceptTriggered = false;
       const defRatio = effectiveDefPower / effectiveAttPower;
 
-      // 断球概率走和 push / midfield / 射门同一条 `duelProbability` 曲线。
-      //
-      // 历史：这里曾是「比值越过 1.3 才开始有概率」的分段线性
-      // `min(0.25, (defRatio - 1.3) × 0.1)`。但均势时 defRatio 只有 0.9
-      // 左右，整场都进不去那一段 —— 断球反击等于不存在（实测 0.04 次/场）。
-      // 曲线版在均势就有 baseline 0.10 的平局基线，差值越大越快上升，
-      // 且没有硬拐点。参数与理由见 DUEL_PROFILES.intercept。
-      const interceptChance = Math.min(
-        MAX_INTERCEPT_CHANCE,
+      // 断球概率走和 push / midfield / 射门同一条 `duelProbability` 曲线（无强制封顶）。
+      // 参数与理由见 DUEL_PROFILES.intercept。
+      const interceptChance =
         duelProbability(
           effectiveDefPower,
           effectiveAttPower,
           DUEL_PROFILES.intercept,
-        ) * defStyle.interceptChance,
-      );
+        ) * defStyle.interceptChance;
 
       if (Math.random() < interceptChance) {
         // 直接断球，防守方获得球权并发动反击
@@ -3186,10 +3139,7 @@ export class MatchEngine {
         // No-op: counterBonus removed in v2.7.
       }
 
-      // 推进曲线陡峭度直接用 DUEL_PROFILES.push 的标定值。tempo 曾经在
-      // 这里按 `duelK / 0.5` 缩放 amplification（SLOW 1.26 / BALANCED 1.5 /
-      // FAST 1.74），tempo 移除后不再缩放——BALANCED 的折算系数本来就是
-      // 1.0，因此这一改动在行为上等价。
+      // 推进曲线直接用 DUEL_PROFILES.push（与 midfield 共享 CONTEST_DUEL_CURVE）。
 
       // Push-phase player duel — pick one attacker + one defender
       // (per the slot-weight tables at the top of the file), then
@@ -3221,9 +3171,8 @@ export class MatchEngine {
 
       // 推进判定（正常流程）
       if (!interceptTriggered) {
-        // 主推进参数见 `DUEL_PROFILES.push`（amplification 1.5、
-        // baseline 0.53205、anchorRatio 1.5 @ 0.60）。baseline 由「均势
-        // 路口加权推进率保持 55.89%」反解得出，改锚点时必须一起重解。
+        // 主推进参数见 `DUEL_PROFILES.push`（CONTEST_DUEL_CURVE：baseline 0.5、
+        // sensitivity 1.48、convexity 2.0，P(2.0) ≈ 80%）。
         // 同时计算 attacker 视角的预期推进概率（0..1），通过 recordAttackSequence
         // 累加到 laneCounters.pushProbabilitySum，给 FE 的 Push Success Rate 面板
         // 提供模型输出而不是 empirical 命中率。
@@ -3338,12 +3287,9 @@ export class MatchEngine {
         gkRating = gk ? this.defendingTeam.getSnapshot()?.gkRating || 100 : 100;
 
         const shotConfig = SHOT_TYPE_CONFIG[shotType];
-        // 直接从 shotConfig 读取 baseline（不再从 k+offset 反推）
         const isGoal = resolveDuelPure(finalShootRating, gkRating, {
-          amplification: 2.0,
           baseline: shotConfig.baseline,
-          anchorRatio: 2.0,
-          anchorProbability: shotConfig.anchorProbability,
+          ...SHOT_DUEL_CURVE,
         });
 
         // 远射：65% 有助攻
@@ -3495,12 +3441,9 @@ export class MatchEngine {
 
         // 根据射门类型计算成功率
         const shotConfig = SHOT_TYPE_CONFIG[shotType];
-        // 直接从 shotConfig 读取 baseline（不再从 k+offset 反推）
         const isGoal = resolveDuelPure(finalShootRating, gkRating, {
-          amplification: 2.0,
           baseline: shotConfig.baseline,
-          anchorRatio: 2.0,
-          anchorProbability: shotConfig.anchorProbability,
+          ...SHOT_DUEL_CURVE,
         });
 
         // 助攻逻辑（根据射门类型）
@@ -3787,23 +3730,21 @@ export class MatchEngine {
 
     if (isInPenaltyArea) {
       // In attacking zone - could be penalty or indirect FK
-      // 8% penalty (per-match target ~0.5/场) + 14% indirect FK
-      // (target ~1.0/场) → 剩下 78% 是简单犯规
-      if (roll < 0.08) {
-        // 8% chance to be a penalty in the box
+      // 6% penalty + 12% indirect FK → 剩下 82% 是简单犯规
+      if (roll < 0.06) {
+        // 6% chance to be a penalty in the box
         this.resolvePenalty(foulingTeam, victimTeam);
-      } else if (roll < 0.22) {
-        // 14% chance to be an indirect free kick
+      } else if (roll < 0.18) {
+        // 12% chance to be an indirect free kick
         this.resolveIndirectFreeKick(victimTeam, foulingTeam);
       }
-      // 78% chance nothing happens (simple foul)
+      // 82% chance nothing happens (simple foul)
     } else {
-      // Not in attacking zone - 11% chance to be direct free kick
-      // (target ~1.0/场,大约 7.5 non-center fouls × 11% ≈ 0.83)
-      if (roll < 0.11) {
+      // Not in attacking zone - 7.5% chance to be direct free kick
+      if (roll < 0.075) {
         this.resolveDirectFreeKick(victimTeam, foulingTeam);
       }
-      // 89% chance nothing happens (simple foul)
+      // 92.5% chance nothing happens (simple foul)
     }
   }
 
@@ -4364,8 +4305,8 @@ export class MatchEngine {
     // 用户 2026-08-05 决定,之前只看 blocked 太少所以加 save。
     if (shot?.shooter) {
       let cornerChance = 0;
-      if (ffinalResult === 'blocked') cornerChance = 0.87;
-      else if (ffinalResult === 'save') cornerChance = 0.28;
+      if (ffinalResult === 'blocked') cornerChance = 0.42;
+      else if (ffinalResult === 'save') cornerChance = 0.13;
       if (cornerChance > 0 && Math.random() < cornerChance) {
         this.resolveCorner(attackingTeam, defendingTeamObj);
       }
@@ -4911,16 +4852,10 @@ export class MatchEngine {
     // 对等点附近两种曲线接近相同，但 ratio > 2 时会有微小差异。
     // 后续阶段会按场景引入 amplification > 1.0 以匹配业务直觉。
     const baseline = 1 / (1 + Math.exp((offset * k) / 100));
-    // anchor 必须严格大于 baseline，否则斜率反向（强的一方更难赢）。
-    // 这一层的 baseline 由 (k, offset) 动态算出，所以不能写死 0.55 ——
-    // 用 max(0.55, baseline + 0.05) 保证单调性对任意 offset 都成立。
-    // 唯一调用点是点球大战（k=0.1, offset=-11.5 ⇒ baseline≈0.497），
-    // 结果仍是原来的 0.55。
     return resolveDuelPure(valA, valB, {
-      amplification: 1.0,
       baseline,
-      anchorRatio: 2.0,
-      anchorProbability: Math.min(0.99, Math.max(0.55, baseline + 0.05)),
+      sensitivity: Math.max(0.5, k * 0.5),
+      convexity: 0,
     });
   }
 
@@ -5315,12 +5250,10 @@ export class MatchEngine {
   /**
    * Resolve a corner kick.
    *
-   * 公式：duelProbability(attackScore, defenseScore, { amplification: 2.0, baseline: 0.10 })
+   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.corner)
    * - Attack = avgFK×0.7 + kickerFK×0.5
    * - Defense = opponentAvgFK×0.6 + GKRating×0.2
-   * - 对等双方时 P ≈ baseline = 0.10（角球转化率低）
-   * - attackScore 2 倍于 defenseScore 时 P = 0.80（锚点）
-   * - 大差距放大（amplification=2.0 让 ratio=3 接近 0.97）
+   * - 对等双方时 P = baseline = 0.20（由 DUEL_PROFILES.corner 统一管理）
    */
   private resolveCorner(attackingTeam: Team, defendingTeam: Team): void {
     const avgBoxAttack = attackingTeam.getAvgSetPieceAttack();
@@ -5413,7 +5346,7 @@ export class MatchEngine {
   /**
    * Resolve an indirect free kick (free kick that requires a touch).
    *
-   * 公式：duelProbability(attackScore, defenseScore, { amplification: 2.0, baseline: 0.12 })
+   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.indirectFreeKick)
    * - Attack = avgFK×0.6 + kickerFK×0.6
    * - Defense = opponentAvgFK×0.6 + GKRating×0.2
    */
@@ -5505,7 +5438,7 @@ export class MatchEngine {
   /**
    * Resolve a direct free kick (shoot directly on goal).
    *
-   * 公式：duelProbability(attackScore, defenseScore, { amplification: 2.0, baseline: 0.18 })
+   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.directFreeKick)
    * - Attack = kickerFK×1.0 + kickerComp×0.5
    * - Defense = GKref×0.6 + GKhand×0.4 + GKcomp×0.4
    */
@@ -5610,8 +5543,8 @@ export class MatchEngine {
   /**
    * Resolve a penalty kick.
    *
-   * 公式：duelProbability(attackScore, defenseScore, { amplification: 1.0, baseline: 0.75 })
-   * - amplification=1.0 保持线性（点球是单挑对决，不需要凸性放大）
+   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.penalty)
+   * - convexity=0 保持线性 log-ratio（点球是单挑对决，不需要凸性放大）
    * - baseline=0.75 表示对等点球 P=75%（真实点球命中率）
    * - Attack = kickerPen×1.2 + kickerComp×0.5
    * - Defense = GKref×0.8 + GKhand×0.6 + GKcomp×0.4（penalty_saver 能力 +10%）

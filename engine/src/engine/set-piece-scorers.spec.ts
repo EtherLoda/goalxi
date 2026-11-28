@@ -77,7 +77,7 @@ describe('set-piece scorers', () => {
   beforeEach(() => AttributeCalculator.clearCache());
 
   it('credits the player in the box, not the taker', () => {
-    const MATCHES = 12;
+    const MATCHES = 80;
     let cornerGoals = 0;
     let cornerByTaker = 0;
     let indirectGoals = 0;

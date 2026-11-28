@@ -104,26 +104,25 @@ describe('InjurySystem', () => {
       }
     });
 
-    // Distribution calibrated 2026-08-06 (post-collapse):
-    // 20% mild / 80% severe. The old `moderate` tier was folded into
+    // 40% mild / 60% severe. The old `moderate` tier was folded into
     // `severe` because both forced the player off the pitch; only the
     // recovery length differs, and that is now driven by `injuryValue`.
-    it('should have ~20% mild injuries (player can continue)', () => {
+    it('should have ~40% mild injuries (player can continue)', () => {
       const mildCount = Array.from({ length: 1000 }, () =>
         InjurySystem.determineSeverity(),
       ).filter((s) => s === 'mild').length;
-      // 20% ± 5% over 1000 rolls gives a tight CI around 200
-      expect(mildCount).toBeGreaterThan(150);
-      expect(mildCount).toBeLessThan(250);
+      // 40% ± 5% over 1000 rolls gives a tight CI around 400
+      expect(mildCount).toBeGreaterThan(350);
+      expect(mildCount).toBeLessThan(450);
     });
 
-    it('should have ~80% severe injuries (force off the pitch)', () => {
+    it('should have ~60% severe injuries (force off the pitch)', () => {
       const severeCount = Array.from({ length: 1000 }, () =>
         InjurySystem.determineSeverity(),
       ).filter((s) => s === 'severe').length;
-      // 80% ± 5% over 1000 rolls
-      expect(severeCount).toBeGreaterThan(750);
-      expect(severeCount).toBeLessThan(850);
+      // 60% ± 5% over 1000 rolls
+      expect(severeCount).toBeGreaterThan(550);
+      expect(severeCount).toBeLessThan(650);
     });
   });
 
@@ -258,9 +257,9 @@ describe('InjurySystem', () => {
             // 1st call: pass the `> chance` gate (tackle chance
             //    is 0.02, so any value ≤ 0.02 works).
             .mockReturnValueOnce(0)
-            // 2nd call: severity roll — 0.5 lands in the
-            //    'severe' branch (>= SEVERITY_MILD_THRESHOLD = 0.2).
-            .mockReturnValueOnce(0.5)
+            // 2nd call: severity roll — 0.9 lands in the
+            //    'severe' branch (>= SEVERITY_MILD_THRESHOLD = 0.4).
+            .mockReturnValueOnce(0.9)
             // 3rd call: value roll — 0.99 picks the upper end
             //    of the severe range, where the gap to the
             //    minor threshold is widest.

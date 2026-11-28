@@ -7,7 +7,7 @@
  * 设计约束：
  *
  * 1. **全部是乘在球队自身量上的倍率，不是对决基准值。** 对决基础
- *    （baseline / anchorProbability）是全局调参面，归 `DUEL_PROFILES` 管。
+ *    （baseline / sensitivity / convexity）是全局调参面，归 `DUEL_PROFILES` 管。
  *    风格如果去改基准值，「快 vs 快」和「慢 vs 慢」就会用不同基准，
  *    模型无法解释也无法对外展示预期概率。
  *

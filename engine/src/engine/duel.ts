@@ -1,110 +1,103 @@
 /**
- * 对抗概率核心公式
+ * 对抗概率核心公式（sinh 光滑凸 Logit）
  *
  * 设计目标（业务直觉）：
- *   1. 双方差距不大时，结果差距也不大（小差距 → 结果几乎 50/50）
- *   2. 差距大的时候，结果差距要比小差距大得多（凸性放大）
- *   3. 2 倍数值差应有压倒性优势（约 80% 胜率）
+ *   1. 小差距温和且有感知：r = 1 处导数严格 > 0（消除幂次死区），小幅优势即可体现但仍保留悬念
+ *   2. 大差距加速拉开：通过 sinh(s · ln r) / s 实现光滑凸性放大，2 倍实力差约 80% 胜率
+ *   3. 参数正交、绝不交叉：baseline 控制对等点，sensitivity 控制 r=1 斜率，convexity 控制大差距加速；
+ *      同族事件共享 (sensitivity, convexity) 时全域严格保序，不会因基线不同而反向或交叉
  *
  * 数学形式：
- *   log_r = ln(valA / valB)
- *   v     = sign(log_r) · |log_r|^a
- *   k     = (logit(anchorP) − logit(baseline)) / ln(anchorRatio)^a   ← 由锚点反推
- *   z     = k · v + logit(baseline)
- *   P     = sigmoid(z)
+ *   log_r = ln(max(valA, 1e-3) / max(valB, 1e-3))
+ *   v     = convexity < 1e-6 ? log_r : sinh(clamp(convexity · log_r, -30, 30)) / convexity
+ *   z     = logit(baseline) + sensitivity · v
+ *   P     = sigmoid(z) = 1 / (1 + exp(-z))
  *
  * 性质：
- *   - 对称：P(valA, valB) + P(valB, valA) = 1
- *   - 单调：valA 越大，P 越大
- *   - 凸性：a > 1 时小差距压缩、大差距放大
- *   - 锚点：P(anchorRatio) = anchorProbability
+ *   - 对称：baseline = 0.5 时 P(valA, valB) + P(valB, valA) = 1
+ *   - 单调：sensitivity > 0、convexity >= 0 时 valA 越大 P 越大
+ *   - 对等：P(x, x) = baseline
+ *   - 退化：convexity = 0 退化为标准 Bradley-Terry / 线性 log-ratio
  */
 
 export interface DuelOptions {
-  /** 凸性强度。>1 时小差距压缩、大差距放大；1.0 = 标准 log-ratio sigmoid。默认 2.0 */
-  amplification?: number;
-  /** 对等时的基线概率。默认 0.5 */
+  /** 对等点 (valA === valB) 的基线概率，范围 (0, 1)。默认 0.5 */
   baseline?: number;
-  /** 锚定 ratio，k 会反推使 P(anchorRatio) ≈ anchorProbability。默认 2.0 */
-  anchorRatio?: number;
-  /** 锚定概率。默认 0.80 */
-  anchorProbability?: number;
+  /** r = 1 处的对数赔率斜率（小差距敏感度），必须 > 0。默认 1.48（配合 convexity=2.0 时 P(2.0) ≈ 0.80） */
+  sensitivity?: number;
+  /** 大差距凸性加速强度，>= 0；0 退化为标准 Bradley-Terry / 线性 log-ratio。默认 2.0 */
+  convexity?: number;
+}
+
+const DEFAULT_BASELINE = 0.5;
+const DEFAULT_SENSITIVITY = 1.48;
+const DEFAULT_CONVEXITY = 2.0;
+const SINH_ARG_CLAMP = 30;
+
+/**
+ * Per-baseline logit cache (`Math.log(b / (1 - b))`).
+ * Short-circuits `baseline === 0.5` to `0` and bounds the cache to the small fixed set of engine baselines.
+ */
+const baselineShiftCache = new Map<number, number>();
+
+function getBaselineShift(baseline: number): number {
+  if (baseline === 0.5) return 0;
+  let shift = baselineShiftCache.get(baseline);
+  if (shift === undefined) {
+    shift = Math.log(baseline / (1 - baseline));
+    baselineShiftCache.set(baseline, shift);
+  }
+  return shift;
 }
 
 /**
  * 计算 A 在对抗中胜出的概率。
  *
- * 默认参数下：
- *   - P(1.0) = 0.50
- *   - P(1.1) ≈ 0.51
- *   - P(1.3) ≈ 0.55
- *   - P(1.5) ≈ 0.62
- *   - P(2.0) = 0.80  ← 锚点
- *   - P(2.5) ≈ 0.92
- *   - P(3.0) ≈ 0.97
+ * 默认参数（baseline=0.5, sensitivity=1.48, convexity=2.0）下：
+ *   - P(1.00) = 0.500
+ *   - P(1.10) ≈ 0.535
+ *   - P(1.15) ≈ 0.552
+ *   - P(1.30) ≈ 0.600
+ *   - P(1.50) ≈ 0.661
+ *   - P(2.00) ≈ 0.800
+ *   - P(2.50) ≈ 0.905
+ *   - P(3.00) ≈ 0.964
  */
 export function duelProbability(
   valA: number,
   valB: number,
   options: DuelOptions = {},
 ): number {
-  // k 反推：保证 P(anchorRatio) = anchorProbability 且 P(1) = baseline
-  // 即 k · ln(anchorRatio)^a + logit(baseline) = logit(anchorProbability)
-  //   k · ln(anchorRatio)^a = logit(anchorProbability) − logit(baseline)
-  // k 仅依赖 options,不依赖 valA/valB。整个 match 内的所有
-  // `duelProbability` 调用只会落在 ~6-8 个不同的 options 组合
-  // (midfield / push / 5 种 shot / corner),用 string-key
-  // cache 把 4 个 Math 常量 (anchorLogR / anchorV / baselineShift
-  // / anchorZ → k) 算一次,后续命中后这 4 行都是 0 cost。
-  // 60-80 calls/match × ~200ns/4-Math-op 节省 ≈ 10-15µs/match。
-  // cache 容量上限受引擎 options 字面量集合约束(~8 个 entry),
-  // 不会无界增长。
-  const key =
-    `${options.amplification ?? 2}|${options.baseline ?? 0.5}|` +
-    `${options.anchorRatio ?? 2}|${options.anchorProbability ?? 0.8}`;
-  let coeff = duelCoeffCache.get(key);
-  if (coeff === undefined) {
-    const amp = options.amplification ?? 2.0;
-    const baseline = options.baseline ?? 0.5;
-    const anchorRatio = options.anchorRatio ?? 2.0;
-    const anchorProbability = options.anchorProbability ?? 0.8;
-    const anchorLogR = Math.log(anchorRatio);
-    const anchorV = Math.pow(anchorLogR, amp);
-    const baselineShift = Math.log(baseline / (1 - baseline));
-    const anchorZ = Math.log(anchorProbability / (1 - anchorProbability));
-    const k = (anchorZ - baselineShift) / anchorV;
-    coeff = { amp, baselineShift, k };
-    duelCoeffCache.set(key, coeff);
-  }
+  const baseline = options.baseline ?? DEFAULT_BASELINE;
+  const sensitivity = options.sensitivity ?? DEFAULT_SENSITIVITY;
+  const convexity = options.convexity ?? DEFAULT_CONVEXITY;
+
+  const baselineShift = getBaselineShift(baseline);
 
   const safeA = Math.max(valA, 1e-3);
   const safeB = Math.max(valB, 1e-3);
 
   const logR = Math.log(safeA / safeB);
-  const v = Math.sign(logR) * Math.pow(Math.abs(logR), coeff.amp);
-  const z = coeff.k * v + coeff.baselineShift;
+  let v: number;
+  if (convexity < 1e-6) {
+    v = logR;
+  } else {
+    const sx = Math.max(
+      -SINH_ARG_CLAMP,
+      Math.min(SINH_ARG_CLAMP, convexity * logR),
+    );
+    v = Math.sinh(sx) / convexity;
+  }
 
+  const z = baselineShift + sensitivity * v;
   return 1 / (1 + Math.exp(-z));
 }
-
-/**
- * Per-options coefficient cache. Holds the four Math
- * constants that `duelProbability` derives from `options` but
- * not from `valA`/`valB`. Keys are the four option values
- * joined with `|` (cheap, distinct, and the only call sites
- * pass a small fixed set of literals so the cache is bounded
- * by the engine's option domain).
- */
-const duelCoeffCache = new Map<
-  string,
-  { amp: number; baselineShift: number; k: number }
->();
 
 /**
  * 根据 duelProbability 决定布尔结果。封装 RNG 便于测试时注入确定性随机源。
  *
  * @example
- *   const ok = resolveDuel(attacker.strength, defender.strength, { amplification: 2.0 });
+ *   const ok = resolveDuel(attacker.strength, defender.strength, { sensitivity: 1.48, convexity: 2.0 });
  */
 export function resolveDuel(
   valA: number,

@@ -394,10 +394,9 @@ describe('凸性改造回归：100 场模拟', () => {
     let homeWins = 0;
     for (let i = 0; i < 1000; i++) {
       const P = duelProbability(homePoss, awayPoss, {
-        amplification: 1.7,
         baseline: 0.5,
-        anchorRatio: 2.0,
-        anchorProbability: 0.8,
+        sensitivity: 1.48,
+        convexity: 2.0,
       });
       if (Math.random() < P) homeWins++;
     }

@@ -96,11 +96,11 @@ export class InjurySystem {
   static readonly INJURY_VALUES: Readonly<
     Record<InjuryType, Record<InjurySeverity, [number, number]>>
   > = {
-    muscle: { mild: [10, 21], severe: [34, 55] },
-    ligament: { mild: [10, 21], severe: [41, 69] },
-    joint: { mild: [10, 21], severe: [38, 62] },
-    head: { mild: [10, 21], severe: [48, 76] },
-    other: { mild: [10, 21], severe: [34, 55] },
+    muscle: { mild: [10, 21], severe: [50, 105] },
+    ligament: { mild: [10, 21], severe: [65, 130] },
+    joint: { mild: [10, 21], severe: [60, 120] },
+    head: { mild: [10, 21], severe: [70, 140] },
+    other: { mild: [10, 21], severe: [50, 105] },
   };
 
   // (Removed: `TREATMENT_TIME` table and `getTreatmentTime()`
@@ -112,8 +112,8 @@ export class InjurySystem {
   // wants "delayed re-entry after treatment", re-introduce the
   // constant alongside the consumer that needs it.)
 
-  /** Severity roll cutoff. 20% mild, 80% severe. */
-  private static readonly SEVERITY_MILD_THRESHOLD = 0.2;
+  /** Severity roll cutoff. 40% mild, 60% severe. */
+  private static readonly SEVERITY_MILD_THRESHOLD = 0.4;
 
   /**
    * Calculate if a player will get injured based on various factors.
@@ -204,9 +204,9 @@ export class InjurySystem {
   /**
    * Determine injury severity based on random chance.
    *
-   * Distribution (calibrated 2026-08-06, post-collapse):
-   *   - mild (20%): player can continue playing (knock, shakes it off)
-   *   - severe (80%): tissue damage / serious injury, player must
+   * Distribution (40% mild / 60% severe):
+   *   - mild (40%): player can continue playing (knock, shakes it off)
+   *   - severe (60%): tissue damage / serious injury, player must
    *     leave the pitch. The engine attempts a substitution; if no
    *     bench player is available, the injured player is sent off
    *     (team plays with 10 men for the rest of the match).
