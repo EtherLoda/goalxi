@@ -55,11 +55,11 @@ export function isAcademyRole(role: StaffRole): boolean {
 }
 
 export const STAFF_SALARY: Record<StaffLevel, number> = {
-  [StaffLevel.LEVEL_1]: 500,
-  [StaffLevel.LEVEL_2]: 2000,
-  [StaffLevel.LEVEL_3]: 8000,
-  [StaffLevel.LEVEL_4]: 32000,
-  [StaffLevel.LEVEL_5]: 128000,
+  [StaffLevel.LEVEL_1]: 5000,
+  [StaffLevel.LEVEL_2]: 10000,
+  [StaffLevel.LEVEL_3]: 20000,
+  [StaffLevel.LEVEL_4]: 40000,
+  [StaffLevel.LEVEL_5]: 80000,
 };
 
 /**

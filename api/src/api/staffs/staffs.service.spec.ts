@@ -70,7 +70,7 @@ describe('StaffsService hiring limits', () => {
     );
 
     expect(staff.role).toBe(StaffRole.FINANCE_DIRECTOR);
-    expect(staff.salary).toBe(2000);
+    expect(staff.salary).toBe(10000);
     expect(staff.name).toMatch(/^Director /);
     expect(staff.nationality).toBeTruthy();
     expect(staff.appearance).toMatchObject({
@@ -89,7 +89,7 @@ describe('StaffsService hiring limits', () => {
         staffName: staff.name,
         staffRole: StaffRole.FINANCE_DIRECTOR,
         level: StaffLevel.LEVEL_2,
-        signingFee: 22_000,
+        signingFee: 110_000,
         isAcademy: false,
       }),
     });

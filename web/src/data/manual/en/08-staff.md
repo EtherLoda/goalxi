@@ -26,15 +26,15 @@ Every coach has one of **5 levels**:**S / A / B / C / D** (S highest, D lowest).
 
 | Level | Role | Training bonus | Weekly wage (ref) |
 |---|---|---|---|
-| **D** | entry | lowest | 500 |
-| **C** | junior | low | 2,000 |
-| **B** | mid | medium | 8,000 |
-| **A** | senior | high | 32,000 |
-| **S** | top | highest | 128,000 |
+| **D** | entry | lowest | 5,000 |
+| **C** | junior | low | 10,000 |
+| **B** | mid | medium | 20,000 |
+| **A** | senior | high | 40,000 |
+| **S** | top | highest | 80,000 |
 
 **Key facts**:
 - Higher level = **bigger training bonus** (the actual bonus is in [chapter 7](07-training.md))
-- Higher level = **more expensive weekly wage** (each tier is roughly 4× the previous one)
+- Higher level = **more expensive weekly wage** (each tier is 2× the previous one)
 - **No "in-place upgrade"** — to change a level, **fire + rehire**
 
 ---
@@ -154,8 +154,8 @@ The dismissal dialog shows the **exact fee for that staff member**.
 Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly wage × 2**
 
 - Contract already expired: **0**
-- Example: wage 2,000, 11 weeks left → 2,000 × 11 × 2 = **44,000**
-- Example: wage 128,000, 11 weeks left → **2,816,000**
+- Example: wage 10,000, 11 weeks left → 10,000 × 11 × 2 = **220,000**
+- Example: wage 80,000, 11 weeks left → **1,760,000**
 - You cannot dismiss without enough balance; the fee is recorded as a club expense
 
 ---
@@ -176,17 +176,17 @@ Formula: **termination fee = remaining weeks (rounded up, minimum 1) × weekly w
 
 | Level | Weekly wage | Signing fee (11 weeks' wage) |
 |---|---|---|
-| D | 500 | 5,500 |
-| C | 2,000 | 22,000 |
-| B | 8,000 | 88,000 |
-| A | 32,000 | 352,000 |
-| S | 128,000 | 1,408,000 |
+| D | 5,000 | 55,000 |
+| C | 10,000 | 110,000 |
+| B | 20,000 | 220,000 |
+| A | 40,000 | 440,000 |
+| S | 80,000 | 880,000 |
 
 **Practical guidance**:
 - **Early game** (just took over the team): **don't hire anyone**, save up for a few weeks
-- **First core squad forming**: **D strength + D fitness** (1k / week combined) is enough
-- **Mid-table**: **C-B specialised** (10-20k / week total) + D strength
-- **Pushing for the title**: **A-S** (a single S = 130k / week; signing fee 2M+). **Don't sign without checking the budget first** (see [chapter 9: Finance](09-finance.md))
+- **First core squad forming**: **D strength + D fitness** (10k / week combined) is enough
+- **Mid-table**: **C-B specialised** (20-40k / week total) + D strength
+- **Pushing for the title**: **A-S** (a single S = 80k / week; signing fee 880k). **Don't sign without checking the budget first** (see [chapter 9: Finance](09-finance.md))
 
 > Wages auto-deduct weekly. **Check [chapter 9: Finance](09-finance.md) before signing.**
 
