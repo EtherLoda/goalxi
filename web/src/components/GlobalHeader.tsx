@@ -238,17 +238,6 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
           )}
         </Link>
 
-        {/* Settings — the gear deep-links to the settings shell; the section
-            picker (Team / User / Site) lives on those pages, not here. */}
-        <Link
-          href={`/${locale}/settings`}
-          aria-label={t("settings")}
-          title={t("settings")}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"
-        >
-          <AppIcon name="settings" />
-        </Link>
-
         {/* Search icon */}
         <Link
           href={`/${locale}/search`}

@@ -291,7 +291,7 @@ export default function StadiumPage() {
       <header>
         <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-primary/70 mb-3">
           <AppIcon name="stadium" className="text-base" />
-          <span>{tCommon("dashboard.nav.operations")}</span>
+          <span>{tCommon("dashboard.nav.overview")}</span>
         </div>
         <h1 className="font-headline text-4xl font-black uppercase tracking-tight text-on-surface">
           {summary.name}

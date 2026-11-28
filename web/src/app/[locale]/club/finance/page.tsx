@@ -508,7 +508,7 @@ export default function FinancePage() {
         <div>
           <div className="mb-3 flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.3em] text-primary/70">
             <AppIcon name="payments" className="h-3.5 w-3.5" />
-            {tCommon("dashboard.nav.operations")}
+            {tCommon("dashboard.nav.overview")}
           </div>
           <h1 className="font-headline text-4xl font-black uppercase tracking-tight text-on-surface">
             {t("title")}

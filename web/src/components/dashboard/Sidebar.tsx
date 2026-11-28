@@ -110,7 +110,7 @@ export default function Sidebar() {
         : null;
 
   // Three groups (2026-11-23): the club as a whole, the first team, and the
-  // youth team. "Operations" used to mix club-wide pages (finance, search)
+  // youth team. "Operations" used to mix club-wide pages (finance)
   // with first-team ones (training, staff, medical).
   const overviewItems: NavItem[] = [
     { labelKey: "dashboard", href: `/${locale}/dashboard?team=${currentTeamId}`, icon: "home" as const },
@@ -120,8 +120,14 @@ export default function Sidebar() {
       : []),
     { labelKey: "stadium", href: stadiumHref, icon: "stadium" as const },
     { labelKey: "finance", href: `/${locale}/club/finance?team=${currentTeamId}`, icon: "account_balance_wallet" as const },
-    { labelKey: "search", href: `/${locale}/search`, icon: "search" as const },
   ];
+
+  const settingsHref = `/${locale}/settings`;
+  const manualHref = `/${locale}/manual`;
+  const isSettingsActive =
+    pathname === settingsHref || pathname.startsWith(settingsHref + "/");
+  const isManualActive =
+    pathname === manualHref || pathname.startsWith(manualHref + "/");
 
   const navGroups: readonly NavGroup[] = [
     {
@@ -191,7 +197,7 @@ export default function Sidebar() {
       {/* Team Indicator */}
       <div className="px-3 py-3 border-b border-white/5 flex justify-center">
         <span className="font-headline font-black text-sm uppercase tracking-[0.2em] text-on-surface/70">
-          {displayTeam?.name || "Team"}
+          {displayTeam?.name || t("clubProfile")}
         </span>
       </div>
 
@@ -283,18 +289,34 @@ export default function Sidebar() {
       {/* Bottom */}
       <div className="p-4 border-t border-white/5 space-y-3">
         <div className="flex gap-3">
-          <button
-            aria-label="Settings"
-            className="flex-1 flex items-center justify-center py-2 rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/5 transition-all"
+          <Link
+            href={settingsHref}
+            aria-label={t("settings")}
+            title={t("settings")}
+            aria-current={isSettingsActive ? "page" : undefined}
+            className={clsx(
+              "flex-1 flex items-center justify-center py-2 rounded-lg transition-all",
+              isSettingsActive
+                ? "bg-primary text-on-primary"
+                : "text-on-surface-variant hover:text-primary hover:bg-white/5"
+            )}
           >
             <AppIcon name="settings" className="text-lg" />
-          </button>
-          <button
-            aria-label="Help"
-            className="flex-1 flex items-center justify-center py-2 rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/5 transition-all"
+          </Link>
+          <Link
+            href={manualHref}
+            aria-label={t("manual")}
+            title={t("manual")}
+            aria-current={isManualActive ? "page" : undefined}
+            className={clsx(
+              "flex-1 flex items-center justify-center py-2 rounded-lg transition-all",
+              isManualActive
+                ? "bg-primary text-on-primary"
+                : "text-on-surface-variant hover:text-primary hover:bg-white/5"
+            )}
           >
-            <AppIcon name="help_outline" className="text-lg" />
-          </button>
+            <AppIcon name="menu_book" className="text-lg" />
+          </Link>
         </div>
         {/* User */}
         <div className="flex items-center gap-3 px-2">
@@ -305,16 +327,17 @@ export default function Sidebar() {
           </div>
           <div className="flex-1 min-w-0">
             <div className="font-headline text-xs font-bold text-on-surface truncate">
-              {user?.nickname || "Manager"}
+              {user?.nickname || t("managerProfile")}
             </div>
             <div className="font-body text-[10px] text-on-surface-variant truncate">
               {/* Your club, not the one you are browsing. */}
-              {team?.name || "No Team"}
+              {team?.name || t("noTeam")}
             </div>
           </div>
           <button
             onClick={logout}
-            aria-label="Log out"
+            aria-label={t("logout")}
+            title={t("logout")}
             className="text-on-surface-variant hover:text-error transition-colors"
           >
             <AppIcon name="logout" className="text-base" />

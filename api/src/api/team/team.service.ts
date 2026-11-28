@@ -350,7 +350,7 @@ export class TeamService {
     if (reqDto.staminaTrainingIntensity !== undefined) {
       // §5.4: at most one training-intensity change per real-world
       // week. The check is on the server, not just the client
-      // (the Medical & Performance page has the matching UI gate) — anything else
+      // (the Medical & Fitness page has the matching UI gate) — anything else
       // is bypassable with a curl. The 7-day window matches the
       // `WEEK_MS` constant in TrainingSlider so the two stay in sync.
       assertTrainingIntensityChangeAllowed(
@@ -563,7 +563,7 @@ export class TeamService {
 
 // ---------- §5.4 weekly-intensity cooldown helper ----------
 
-/** Cooldown window in milliseconds — must match the Medical & Performance page cooldown. */
+/** Cooldown window in milliseconds — must match the Medical & Fitness page cooldown. */
 const TRAINING_INTENSITY_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
