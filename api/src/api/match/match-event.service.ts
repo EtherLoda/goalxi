@@ -1,8 +1,15 @@
 import {
+  expandSnapshotBundle,
+  hydrateEventsNames,
+  hydrateSnapshotEvents,
   MatchEntity,
   MatchEventEntity,
+  MatchFrozenNames,
+  MatchSnapshotBundle,
   MatchStatus,
   MatchTeamStatsEntity,
+  parseBundleTimestamp,
+  SNAPSHOT_EVENT_TYPE_NAME,
   TeamEntity,
 } from '@goalxi/database';
 import {
@@ -125,43 +132,65 @@ export class MatchEventService {
     let events = await this.matchCacheService.getMatchEvents(matchId);
 
     if (!events) {
-      // Cache miss, fetch from DB
-      events = await this.eventRepository.find({
-        where: { matchId },
-        order: { phase: 'ASC', minute: 'ASC', second: 'ASC' },
-        select: [
-          'id',
-          'matchId',
-          'minute',
-          'second',
-          // RFC 0002 Phase 3 — the legacy `type` int column
-          // is dropped. `typeName` (the wire format) is kept.
-          'typeName',
-          'teamId',
-          'playerId',
-          'relatedPlayerId',
-          'phase',
-          'lane',
-          'isHome',
-          'data',
-          // RFC 0002 — Two-Axis Event Coding. The new tuple
-          // is the single source of truth for the event
-          // classification.
-          'eventClassId',
-          'outcomeId',
-          'outcomeCode',
-          // RFC 0003 — specialty attribution array. Not in the
-          // `select: false` set so it rides on every read. The
-          // primarySpecialtyCode/Tier generated columns are NOT
-          // selected here because the FE derives them from the
-          // array's first element if needed; we save the column
-          // round-trip.
-          'specialtyContributions',
-          'eventScheduledTime',
-          'isRevealed',
-          'createdAt',
-        ],
-      });
+      // Cache miss, fetch events + frozen match names in parallel
+      const [dbEvents, nameRows] = await Promise.all([
+        this.eventRepository.find({
+          where: { matchId },
+          order: { phase: 'ASC', minute: 'ASC', second: 'ASC' },
+          select: [
+            'id',
+            'matchId',
+            'minute',
+            'second',
+            // RFC 0002 Phase 3 — the legacy `type` int column
+            // is dropped. `typeName` (the wire format) is kept.
+            'typeName',
+            'teamId',
+            'playerId',
+            'relatedPlayerId',
+            'phase',
+            'lane',
+            'isHome',
+            'data',
+            // RFC 0002 — Two-Axis Event Coding. The new tuple
+            // is the single source of truth for the event
+            // classification.
+            'eventClassId',
+            'outcomeId',
+            'outcomeCode',
+            // RFC 0003 — specialty attribution array. Not in the
+            // `select: false` set so it rides on every read. The
+            // primarySpecialtyCode/Tier generated columns are NOT
+            // selected here because the FE derives them from the
+            // array's first element if needed; we save the column
+            // round-trip.
+            'specialtyContributions',
+            'eventScheduledTime',
+            'isRevealed',
+            'createdAt',
+          ],
+        }),
+        this.eventRepository.query(
+          `SELECT names FROM match_names WHERE match_id = $1`,
+          [matchId],
+        ) as Promise<Array<{ names?: MatchFrozenNames }>>,
+      ]);
+      events = dbEvents;
+      const matchNames = nameRows?.[0]?.names;
+
+      // Completed matches may have had their SNAPSHOT rows folded into
+      // `match_snapshot_bundle` by the orchestrator's compaction job.
+      // Re-insert them at their original positions so the wire shape is
+      // identical to the pre-compaction row list (see
+      // `match-snapshot-bundle.ts` in @goalxi/database).
+      if (match.status === MatchStatus.COMPLETED) {
+        events = await this.mergeSnapshotBundle(matchId, events);
+      }
+
+      // Hydrate delta-encoded snapshot player arrays and frozen per-match
+      // names before caching/returning.
+      events = hydrateSnapshotEvents(events);
+      events = hydrateEventsNames(events, matchNames);
 
       // If we have events and the simulation has run (events exist), cache them
       if (events && events.length > 0) {
@@ -232,6 +261,46 @@ export class MatchEventService {
       currentScore,
       stats,
     };
+  }
+
+  private async mergeSnapshotBundle(
+    matchId: string,
+    events: MatchEventEntity[],
+  ): Promise<MatchEventEntity[]> {
+    const rows: { snapshots: MatchSnapshotBundle }[] =
+      await this.eventRepository.query(
+        `SELECT snapshots FROM match_snapshot_bundle WHERE match_id = $1`,
+        [matchId],
+      );
+    const bundle = rows?.[0]?.snapshots;
+    if (!bundle) return events;
+
+    return expandSnapshotBundle(
+      events,
+      bundle,
+      (item) =>
+        ({
+          id: item.id,
+          matchId,
+          minute: item.minute,
+          second: item.second ?? 0,
+          typeName: SNAPSHOT_EVENT_TYPE_NAME,
+          teamId: item.teamId ?? undefined,
+          playerId: item.playerId ?? undefined,
+          relatedPlayerId: item.relatedPlayerId ?? undefined,
+          phase: item.phase,
+          lane: item.lane ?? undefined,
+          isHome: item.isHome ?? undefined,
+          data: item.data,
+          eventClassId: item.eventClassId,
+          outcomeId: item.outcomeId ?? null,
+          outcomeCode: item.outcomeCode ?? null,
+          specialtyContributions: item.specialtyContributions ?? null,
+          eventScheduledTime: parseBundleTimestamp(item.eventScheduledTime),
+          isRevealed: item.isRevealed,
+          createdAt: parseBundleTimestamp(item.createdAt),
+        }) as unknown as MatchEventEntity,
+    );
   }
 
   private calculateScoreFromEvents(

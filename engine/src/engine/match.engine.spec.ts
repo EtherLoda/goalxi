@@ -228,6 +228,32 @@ describe('MatchEngine', () => {
     expect(firstSnapshot.data.h.ls).toBeDefined();
     expect(firstSnapshot.data.h.ps).toBeDefined(); // player states
     expect(firstSnapshot.data.h.ps.length).toBeGreaterThan(0);
+
+    // Slimming checks (Scheme 2):
+    // 1. Starter players omit em=0, while carrying full initial state on min 0.
+    const firstPlayer = firstSnapshot.data.h.ps[0];
+    expect(firstPlayer.em).toBeUndefined();
+    expect(firstPlayer.p).toBeDefined();
+    expect(firstPlayer.f).toBeDefined();
+    expect(firstPlayer.ff).toBeDefined();
+    expect(firstPlayer.sr).toBeDefined();
+
+    // 2. Subsequent snapshots omit unchanged fields (e.g. `f` never changes mid-match)
+    //    and round lc.*.pr / mpr to at most 3 decimal places.
+    if (snapshots.length > 1) {
+      const secondSnap = snapshots[1];
+      const sameStarter = secondSnap.data.h.ps.find(
+        (p: any) => p.id === firstPlayer.id,
+      );
+      if (sameStarter) {
+        expect(sameStarter.f).toBeUndefined();
+      }
+      for (const lane of ['left', 'center', 'right'] as const) {
+        const cell = secondSnap.data.h.lc[lane];
+        expect(Number(cell.pr.toFixed(3))).toBe(cell.pr);
+        expect(Number(cell.mpr.toFixed(3))).toBe(cell.mpr);
+      }
+    }
   });
 
   it('snapshot lane counters (att / ps_) are non-decreasing and final ≥ any prior', () => {

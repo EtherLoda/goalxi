@@ -112,5 +112,7 @@ export * from "./services/cup-calculator";
 export * from "./services/thielen-ehv";
 export * from "./services/morale-calculator";
 export * from "./services/team-power-calculator";
+export * from "./services/match-snapshot-bundle";
+export * from "./services/match-event-names";
 export * from "./types/match-event-data";
 export * from "./types/simulation-player";

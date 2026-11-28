@@ -41,10 +41,17 @@ export function shotOutcome(event: MatchEvent): ShotOutcome | null {
 
   const shot = data.shot ?? data.sequence?.shot;
   if (shot) {
-    return normalize(shot.result) ?? normalize(data.ffinalResult) ?? 'miss';
+    return (
+      normalize(shot.result) ??
+      normalize(data.result) ??
+      normalize(data.ffinalResult) ??
+      'miss'
+    );
   }
 
-  if (data.ffinalResult === 'blocked') return 'blocked';
+  if (data.result === 'blocked' || data.ffinalResult === 'blocked') {
+    return 'blocked';
+  }
 
   return null;
 }

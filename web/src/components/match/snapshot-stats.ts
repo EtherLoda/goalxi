@@ -63,7 +63,45 @@ export function extractSnapshots(events: MatchEvent[]): MatchSnapshot[] {
   // Snapshots are already emitted in chronological order by the
   // simulator, but sort defensively so the scrubber never desyncs.
   out.sort((a, b) => a.minute - b.minute);
-  return out;
+
+  // Engine v2+ delta-encodes per-player fields (`p`, `st`, `f`, `ff`, `pc`,
+  // `sr`, `em`) across consecutive snapshots of a match. Hydrate in
+  // chronological order without mutating the input events so both live
+  // incremental pushes and full REST fetches carry complete player state.
+  const seen = {
+    h: new Map<number, Record<string, unknown>>(),
+    a: new Map<number, Record<string, unknown>>(),
+  };
+  const deltaKeys = ['p', 'st', 'f', 'ff', 'pc', 'sr', 'em'] as const;
+
+  return out.map((snap) => {
+    const hydrateSide = (
+      side: MatchSnapshotSide,
+      cache: Map<number, Record<string, unknown>>,
+    ): MatchSnapshotSide => {
+      if (!Array.isArray(side.ps)) return side;
+      const ps = side.ps.map((p) => {
+        const prev = cache.get(p.id);
+        const merged = prev
+          ? ({ ...prev, ...p } as typeof p)
+          : ({ ...p } as typeof p);
+        const next: Record<string, unknown> = prev ? { ...prev } : {};
+        for (const k of deltaKeys) {
+          const v = (merged as unknown as Record<string, unknown>)[k];
+          if (v !== undefined) next[k] = v;
+        }
+        cache.set(p.id, next);
+        return merged;
+      });
+      return { ...side, ps };
+    };
+
+    return {
+      minute: snap.minute,
+      h: hydrateSide(snap.h, seen.h),
+      a: hydrateSide(snap.a, seen.a),
+    };
+  });
 }
 
 // ============================================================================

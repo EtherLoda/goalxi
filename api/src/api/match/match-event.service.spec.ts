@@ -59,6 +59,9 @@ describe('MatchEventService', () => {
             // path does NOT call `update` (the previous version did
             // — see header on `getMatchEvents`).
             update: jest.fn(),
+            // `match_snapshot_bundle` lookup for completed matches.
+            // No bundle by default.
+            query: jest.fn().mockResolvedValue([]),
           },
         },
         {
@@ -174,6 +177,185 @@ describe('MatchEventService', () => {
       expect(result.homeTeam.name).toBe('Home Team');
       expect(result.awayTeam.logo).toBeNull();
       expect(result.stats).toBeDefined();
+    });
+
+    it('re-inserts compacted snapshots from match_snapshot_bundle in original order', async () => {
+      matchRepository.findOne.mockResolvedValue(mockMatch as any);
+      eventRepository.find.mockResolvedValue([
+        { id: 'k', matchId: 'match-1', minute: 0, second: 0, typeName: 'kickoff' },
+        { id: 'sh', matchId: 'match-1', minute: 46, second: 0, typeName: 'second_half' },
+      ] as any);
+      eventRepository.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('match_snapshot_bundle')) {
+          return [
+            {
+              snapshots: {
+                v: 1,
+                items: [
+                  { id: 's0', afterId: 'k', minute: 0, second: 0, phase: 'FIRST_HALF', eventClassId: 17, isRevealed: true, data: { h: {}, a: {} }, eventScheduledTime: '2026-11-28T20:00:00.000', createdAt: '2026-11-28T19:00:00.000' },
+                  { id: 's46a', afterId: null, minute: 46, second: 0, phase: 'FIRST_HALF', eventClassId: 17, isRevealed: true, createdAt: '2026-11-28T19:00:00.000' },
+                  { id: 's46b', afterId: 'sh', minute: 46, second: 0, phase: 'FIRST_HALF', eventClassId: 17, isRevealed: true, createdAt: '2026-11-28T19:00:00.000' },
+                ],
+              },
+            },
+          ];
+        }
+        return [];
+      });
+      statsRepository.findOne.mockResolvedValue(null);
+
+      const result = await service.getMatchEvents('match-1');
+
+      expect(eventRepository.query).toHaveBeenCalledWith(
+        expect.stringMatching(/FROM match_snapshot_bundle/),
+        ['match-1'],
+      );
+      expect(result.events.map((e) => e.id)).toEqual(['s46a', 'k', 's0', 'sh', 's46b']);
+      const s0 = result.events.find((e) => e.id === 's0')!;
+      expect(s0.typeName).toBe('snapshot');
+      expect(s0.matchId).toBe('match-1');
+      expect(s0.eventClassId).toBe(17);
+      expect(s0.data).toEqual({ h: {}, a: {} });
+      expect(s0.eventScheduledTime).toBeInstanceOf(Date);
+      // The expanded list is what gets cached.
+      expect(matchCacheService.cacheMatchEvents).toHaveBeenCalledWith(
+        'match-1',
+        result.events,
+      );
+    });
+
+    it('does not look up a snapshot bundle for a live match', async () => {
+      matchRepository.findOne.mockResolvedValue({
+        ...mockMatch,
+        status: MatchStatus.IN_PROGRESS,
+      } as any);
+      eventRepository.find.mockResolvedValue([]);
+
+      await service.getMatchEvents('match-1');
+
+      expect(eventRepository.query).not.toHaveBeenCalledWith(
+        expect.stringMatching(/FROM match_snapshot_bundle/),
+        expect.anything(),
+      );
+    });
+
+    it('hydrates stripped team, player, and lineup names from match_names', async () => {
+      matchRepository.findOne.mockResolvedValue(mockMatch as any);
+      eventRepository.find.mockResolvedValue([
+        {
+          id: 'intro',
+          matchId: 'match-1',
+          minute: 0,
+          second: 0,
+          typeName: 'player_introduction',
+          data: {},
+        },
+        {
+          id: 'save-1',
+          matchId: 'match-1',
+          minute: 12,
+          second: 0,
+          typeName: 'save',
+          playerId: 10,
+          isHome: true,
+          data: {
+            lane: 'center',
+            sequence: {
+              midfieldBattle: { winner: 'h' },
+              attackPush: { attackingPlayerId: 10, defendingPlayerId: 20, success: true },
+              shot: { result: 'save', shooterId: 10, assistId: null },
+            },
+          },
+        },
+        {
+          id: 'sub-1',
+          matchId: 'match-1',
+          minute: 60,
+          second: 0,
+          typeName: 'substitution',
+          playerId: 10,
+          data: { playerInId: 11, playerOutId: 10, reason: 'tactical' },
+        },
+      ] as any);
+      eventRepository.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('match_names')) {
+          return [
+            {
+              names: {
+                h: 'Home FC',
+                a: 'Away FC',
+                p: { '10': 'Alice', '11': 'Bob', '20': 'Charlie' },
+                xi: { h: [[10, 'CF']], a: [[20, 'CB']] },
+              },
+            },
+          ];
+        }
+        return [];
+      });
+      statsRepository.findOne.mockResolvedValue(null);
+
+      const result = await service.getMatchEvents('match-1');
+      const intro = result.events[0].data as any;
+      expect(intro.homeTeam).toBe('Home FC');
+      expect(intro.awayTeam).toBe('Away FC');
+      expect(intro.homePlayers).toEqual([{ id: 10, name: 'Alice', position: 'CF' }]);
+      expect(intro.awayPlayers).toEqual([{ id: 20, name: 'Charlie', position: 'CB' }]);
+
+      const save = result.events[1].data as any;
+      expect(save.playerName).toBe('Alice');
+      expect(save.sequence.midfieldBattle.winner).toBe('Home FC');
+      expect(save.sequence.attackPush.attackingTeam).toBe('Home FC');
+      expect(save.sequence.attackPush.defendingTeam).toBe('Away FC');
+      expect(save.sequence.attackPush.attackingPlayer).toBe('Alice');
+      expect(save.sequence.attackPush.defendingPlayer).toBe('Charlie');
+      expect(save.sequence.shot.shooter).toBe('Alice');
+
+      const sub = result.events[2].data as any;
+      expect(sub.playerName).toBe('Alice');
+      expect(sub.playerOutName).toBe('Alice');
+      expect(sub.playerInName).toBe('Bob');
+    });
+
+    it('hydrates delta-encoded snapshots for live/uncompacted matches', async () => {
+      matchRepository.findOne.mockResolvedValue({
+        ...mockMatch,
+        status: MatchStatus.IN_PROGRESS,
+        scheduledAt: new Date(Date.now() - 10 * 60 * 1000),
+      } as any);
+      eventRepository.find.mockResolvedValue([
+        {
+          id: 's0',
+          matchId: 'match-1',
+          minute: 0,
+          second: 0,
+          typeName: 'snapshot',
+          data: {
+            h: { gk: 70, ps: [{ id: 1, p: 'GK', f: 3, ff: 1, st: 3, sr: 8 }] },
+            a: { gk: 68, ps: [] },
+          },
+        },
+        {
+          id: 's5',
+          matchId: 'match-1',
+          minute: 5,
+          second: 0,
+          typeName: 'snapshot',
+          data: {
+            h: { gk: 70, ps: [{ id: 1, st: 2.9, sr: 7.5 }] },
+            a: { gk: 68, ps: [] },
+          },
+        },
+      ] as any);
+
+      const result = await service.getMatchEvents('match-1');
+      expect((result.events[1].data as any).h.ps[0]).toEqual({
+        id: 1,
+        p: 'GK',
+        f: 3,
+        ff: 1,
+        st: 2.9,
+        sr: 7.5,
+      });
     });
 
     it('should calculate correct score from events', async () => {

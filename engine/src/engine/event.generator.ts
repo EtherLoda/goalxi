@@ -99,8 +99,8 @@ export function generatePlayerIntroductionEvent(
   minute: number,
   homeTeam: string,
   awayTeam: string,
-  homePlayers: Array<{ name: string; position: string }>,
-  awayPlayers: Array<{ name: string; position: string }>,
+  homePlayers: Array<{ id?: number; name: string; position: string }>,
+  awayPlayers: Array<{ id?: number; name: string; position: string }>,
   clockSeconds: number = minute * 60,
 ): any {
   return {

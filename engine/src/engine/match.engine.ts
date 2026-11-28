@@ -886,6 +886,8 @@ export class MatchEngine {
 
   private currentLane: Lane = 'center';
   private knownPlayerIds: Set<number> = new Set();
+  private lastSnapshotPlayerState: Map<number, Record<string, unknown>> =
+    new Map();
 
   // 位置契合度只取决于 (球员属性, 位置) —— 两者在一场比赛里都不变，
   // 但 `mapPlayerStates` 每 5 分钟给每个在场球员重算一遍（22 人 × 18 次
@@ -1463,6 +1465,7 @@ export class MatchEngine {
     // names and slots so the FE can print the team sheets instead of a
     // bare "11 vs 11".
     const getPlayerInfo = (p: TacticalPlayer) => ({
+      id: (p.player as Player).id,
       name: (p.player as Player).name,
       // Canonical slot the editor stored (e.g. `CBL` not `CB`) so a
       // future FE blurb that renders "GK / CM" sees the same shape
@@ -4053,11 +4056,11 @@ export class MatchEngine {
     midfieldCounters.midfieldBattles += 1;
 
     // Determine overall result
-    let ffinalResult: 'goal' | 'save' | 'blocked' | 'miss' | 'defense_stopped';
+    let finalResult: 'goal' | 'save' | 'blocked' | 'miss' | 'defense_stopped';
     let eventType: MatchEvent['type'];
 
     if (shot) {
-      ffinalResult = shot.result;
+      finalResult = shot.result;
       eventType =
         shot.result === 'goal'
           ? 'goal'
@@ -4065,10 +4068,10 @@ export class MatchEngine {
             ? 'save'
             : 'miss';
     } else if (attackPush.success) {
-      ffinalResult = 'blocked';
+      finalResult = 'blocked';
       eventType = 'miss';
     } else {
-      ffinalResult = 'defense_stopped';
+      finalResult = 'defense_stopped';
       eventType = 'turnover';
     }
 
@@ -4093,11 +4096,11 @@ export class MatchEngine {
 
     const scoreAfterEvent = {
       home:
-        ffinalResult === 'goal' && attackingSide === 'home'
+        finalResult === 'goal' && attackingSide === 'home'
           ? this.homeScore + 1
           : this.homeScore,
       away:
-        ffinalResult === 'goal' && attackingSide === 'away'
+        finalResult === 'goal' && attackingSide === 'away'
           ? this.awayScore + 1
           : this.awayScore,
     };
@@ -4121,11 +4124,17 @@ export class MatchEngine {
           attackingPlayer: attackPush.attackingPlayer
             ? (attackPush.attackingPlayer.player as Player).name
             : undefined,
+          attackingPlayerId: attackPush.attackingPlayer
+            ? (attackPush.attackingPlayer.player as Player).id
+            : undefined,
           // Name of the defender credited with stopping the play (the
           // tackler on turnovers, the blocker on blocked shots, etc.).
           // Used by the FE `turnover` commentary template as `{tackler}`.
           defendingPlayer: attackPush.defendingPlayer
             ? (attackPush.defendingPlayer.player as Player).name
+            : undefined,
+          defendingPlayerId: attackPush.defendingPlayer
+            ? (attackPush.defendingPlayer.player as Player).id
             : undefined,
           defendingTeam: defender,
           attackPower: Math.round((attackPush.attackPower) * 100) / 100,
@@ -4158,8 +4167,8 @@ export class MatchEngine {
           : null,
       },
       lane: lane,
-      ffinalResult: ffinalResult,
-      scoreAfterEvent: ffinalResult === 'goal' ? scoreAfterEvent : undefined,
+      result: !shot && finalResult === 'blocked' ? 'blocked' : undefined,
+      scoreAfterEvent: finalResult === 'goal' ? scoreAfterEvent : undefined,
     };
 
     // Track player stats: goals and assists
@@ -4168,7 +4177,7 @@ export class MatchEngine {
       const shooterName = (shot.shooter.player as Player).name;
       const stats = this.playerMatchStats.get(shooterId);
       if (stats) {
-        if (ffinalResult === 'goal') {
+        if (finalResult === 'goal') {
           stats.goals++;
           // Check for hat-trick (3 goals)
           if (stats.goals === 3) {
@@ -4219,7 +4228,7 @@ export class MatchEngine {
       // to whoever is between the posts this minute (which
       // can change if the starter was sent off and a
       // outfield player had to fill in).
-      if (ffinalResult === 'save') {
+      if (finalResult === 'save') {
         const gk = defendingTeamObj.getGoalkeeper();
         if (gk) {
           const gkStats = this.playerMatchStats.get(
@@ -4234,7 +4243,7 @@ export class MatchEngine {
     // We re-use the defender already picked in `simulateKeyMoment`
     // (`attackPush.defendingPlayer`) so the tackle counter and the
     // event's named tackler line up.
-    if (ffinalResult === 'defense_stopped' && attackPush.defendingPlayer) {
+    if (finalResult === 'defense_stopped' && attackPush.defendingPlayer) {
       this.teamCounters[defendingSide].tackles++;
       const defenderId = (attackPush.defendingPlayer.player as Player).id;
       const stats = this.playerMatchStats.get(defenderId);
@@ -4254,7 +4263,7 @@ export class MatchEngine {
     // resolveFoul，角球只来自 blocked / save，所以它在解说里是纯噪音。
     // 用丢弃数组而不是跳过整段 push，避免重排下面 40 行事件体。
     const stoppedAttackSink: typeof this.events = [];
-    (ffinalResult === 'defense_stopped' ? stoppedAttackSink : this.events).push({
+    (finalResult === 'defense_stopped' ? stoppedAttackSink : this.events).push({
       minute: this.time,
       clockSeconds: this.currentClockSeconds,
       type: eventType,
@@ -4305,15 +4314,15 @@ export class MatchEngine {
     // 用户 2026-08-05 决定,之前只看 blocked 太少所以加 save。
     if (shot?.shooter) {
       let cornerChance = 0;
-      if (ffinalResult === 'blocked') cornerChance = 0.42;
-      else if (ffinalResult === 'save') cornerChance = 0.13;
+      if (finalResult === 'blocked') cornerChance = 0.42;
+      else if (finalResult === 'save') cornerChance = 0.13;
       if (cornerChance > 0 && Math.random() < cornerChance) {
         this.resolveCorner(attackingTeam, defendingTeamObj);
       }
     }
 
     // 更新统计数据
-    this.updateStats(attackType, shot, ffinalResult, midfieldSide);
+    this.updateStats(attackType, shot, finalResult, midfieldSide);
   }
 
   /**
@@ -4969,12 +4978,13 @@ export class MatchEngine {
           });
         }
 
-        // A player needs full data if it's the global full snapshot (min 0) or if they just appeared (sub)
-        const isNewPlayer = !this.knownPlayerIds.has(player.id);
+        // A player needs full bio data if it's the global full snapshot (min 0) or if they just appeared (sub)
+        const prevState = this.lastSnapshotPlayerState.get(player.id);
+        const isNewPlayer = !prevState || !this.knownPlayerIds.has(player.id);
         const needsFullData = isFullMatchSnapshot || isNewPlayer;
 
-        const state: any = {
-          id: player.id,
+        const entryMinute = tacticalPlayer.entryMinute || 0;
+        const currRepeatable: Record<string, unknown> = {
           // Emit the canonical slot key the editor stored (`CBL`,
           // `CMR`, ...) so the FE renders 3 distinct markers for a
           // 3-CB team. Falls back to the family-folded `positionKey`
@@ -4982,21 +4992,35 @@ export class MatchEngine {
           // of their own — the swap path keeps the out-player's
           // `positionKey` on the in-player until the next snapshot).
           p: tacticalPlayer.lineupSlotKey ?? tacticalPlayer.positionKey,
-          st: Math.round((fitness) * 10) / 10,
+          st: Math.round(fitness * 10) / 10,
           f: player.form,
-          ff: Math.round((fitnessFactor) * 1000) / 1000,
-          pc: Math.round((normalizedContribution) * 10) / 10, // Normalized to 0-100 scale
+          ff: Math.round(fitnessFactor * 1000) / 1000,
+          pc: Math.round(normalizedContribution * 10) / 10, // Normalized to 0-100 scale
           // Power rating 0–20 in 2-point steps (0.5-step × 4 = the
           // 5-star max → 20 mapping). Emitted directly on the
           // 0–20 scale so the FE just reads and displays.
           sr: stars,
-          em: tacticalPlayer.entryMinute || 0,
+          ...(entryMinute > 0 ? { em: entryMinute } : {}),
         };
+
+        const state: any = { id: player.id };
+        if (!prevState) {
+          Object.assign(state, currRepeatable);
+          this.lastSnapshotPlayerState.set(player.id, { ...currRepeatable });
+        } else {
+          for (const k of ['p', 'st', 'f', 'ff', 'pc', 'sr', 'em'] as const) {
+            if (currRepeatable[k] === undefined) continue;
+            if (prevState[k] !== currRepeatable[k]) {
+              state[k] = currRepeatable[k];
+              prevState[k] = currRepeatable[k];
+            }
+          }
+        }
 
         if (needsFullData) {
           state.n = player.name;
           state.o = player.overall || 50;
-          state.ex = player.experience || 0;
+          state.ex = Math.round((player.experience || 0) * 100) / 100;
           state.age = player.exactAge[0] || 0;
           state.ad = player.exactAge[1] || 0;
           // state.ap (appearance) removed: the underlying `player.appearance` field
@@ -5057,14 +5081,17 @@ export class MatchEngine {
       const out: any = {};
       for (const lane of ['left', 'center', 'right'] as const) {
         const cell = counters[lane];
+        const prRaw =
+          cell.attempts > 0 ? cell.pushProbabilitySum / cell.attempts : 0;
+        const mprRaw =
+          cell.midfieldBattles > 0
+            ? cell.midfieldProbabilitySum / cell.midfieldBattles
+            : 0;
         out[lane] = {
           att: cell.attempts,
           ps_: cell.pushSuccess,
-          pr: cell.attempts > 0 ? cell.pushProbabilitySum / cell.attempts : 0,
-          mpr:
-            cell.midfieldBattles > 0
-              ? cell.midfieldProbabilitySum / cell.midfieldBattles
-              : 0,
+          pr: Math.round(prRaw * 1000) / 1000,
+          mpr: Math.round(mprRaw * 1000) / 1000,
         };
       }
       return out;

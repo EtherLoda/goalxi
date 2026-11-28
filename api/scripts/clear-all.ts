@@ -8,6 +8,12 @@ async function clearAllData() {
     console.log('✅ Connected\n');
 
     // Use DROP TABLE IF EXISTS ... CASCADE to handle dependent objects
+    console.log('🗑️  Dropping match names...');
+    await AppDataSource.query('DROP TABLE IF EXISTS match_names CASCADE');
+
+    console.log('🗑️  Dropping match snapshot bundles...');
+    await AppDataSource.query('DROP TABLE IF EXISTS match_snapshot_bundle CASCADE');
+
     console.log('🗑️  Dropping match events...');
     await AppDataSource.query('DROP TABLE IF EXISTS match_event CASCADE');
 

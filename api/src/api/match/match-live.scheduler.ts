@@ -1,4 +1,10 @@
-import { MatchEntity, MatchEventEntity, MatchStatus } from '@goalxi/database';
+import {
+  hydrateEventsNames,
+  MatchEntity,
+  MatchEventEntity,
+  MatchFrozenNames,
+  MatchStatus,
+} from '@goalxi/database';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -108,6 +114,19 @@ export class MatchLiveScheduler {
     });
     const matchById = new Map(matchEntities.map((m) => [m.id, m]));
 
+    // Batch-fetch frozen per-match names so stripped live events hydrate
+    // cleanly before being serialised onto the socket.
+    const namesByMatch = new Map<string, MatchFrozenNames>();
+    if (matchIds.length > 0 && typeof this.eventRepository.query === 'function') {
+      const nameRows = (await this.eventRepository.query(
+        `SELECT match_id AS "matchId", names FROM match_names WHERE match_id = ANY($1::uuid[])`,
+        [matchIds],
+      )) as Array<{ matchId: string; names?: MatchFrozenNames }>;
+      for (const row of nameRows ?? []) {
+        if (row?.names) namesByMatch.set(row.matchId, row.names);
+      }
+    }
+
     // Process each match
     for (const [matchId, events] of byMatch.entries()) {
       try {
@@ -123,7 +142,12 @@ export class MatchLiveScheduler {
           );
           continue;
         }
-        await this.processMatchEvents(match, events, stats);
+        await this.processMatchEvents(
+          match,
+          events,
+          stats,
+          namesByMatch.get(matchId),
+        );
       } catch (error) {
         this.logger.error(
           `[MatchLive] Error processing match ${matchId}: ${error.message}`,
@@ -300,6 +324,7 @@ export class MatchLiveScheduler {
     match: MatchEntity,
     events: MatchEventEntity[],
     cumulative: CumulativeMatchStats,
+    matchNames?: MatchFrozenNames,
   ) {
     const matchId = match.id;
 
@@ -312,7 +337,8 @@ export class MatchLiveScheduler {
     // without the RFC 0002 (classId, outcomeId) tuple — the highlights rail
     // classifies by that tuple and nothing else, so a reader who joined at
     // kickoff saw an empty panel while the commentary feed filled up.
-    const eventPayloads = events.map(toMatchEventPayload);
+    const hydratedEvents = hydrateEventsNames(events, matchNames);
+    const eventPayloads = hydratedEvents.map(toMatchEventPayload);
 
     this.matchLiveGateway.broadcastEvents(matchId, eventPayloads);
 

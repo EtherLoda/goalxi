@@ -57,6 +57,7 @@ import { SeasonArchiveService } from '../services/season-archive.service';
 import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 import { AcademySeasonService } from '../services/academy-season.service';
 import { MarketSaleRetentionSchedulerService } from './market-sale-retention.scheduler';
+import { MatchSnapshotCompactionSchedulerService } from './match-snapshot-compaction.scheduler';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
@@ -177,6 +178,7 @@ import { NotificationModule } from '../notification/notification.module';
     FinanceSeasonSummaryService,
     AcademySeasonService,
     MarketSaleRetentionSchedulerService,
+    MatchSnapshotCompactionSchedulerService,
   ],
   exports: [
     LeagueAwardService,
@@ -204,6 +206,7 @@ import { NotificationModule } from '../notification/notification.module';
     FinanceSeasonSummaryService,
     AcademySeasonService,
     MarketSaleRetentionSchedulerService,
+    MatchSnapshotCompactionSchedulerService,
   ],
 })
 export class SchedulerModule {}

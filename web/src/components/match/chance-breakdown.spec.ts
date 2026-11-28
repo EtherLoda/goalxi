@@ -52,12 +52,17 @@ describe("buildChanceBreakdown", () => {
     expect(result.away).toBe(3);
   });
 
-  it("counts a blocked push as a chance in its lane", () => {
+  it("counts a blocked push as a chance in its lane (both result and legacy ffinalResult)", () => {
     const events = [
       ev({
         type: "miss",
         isHome: true,
         data: { lane: "center", ffinalResult: "blocked", shot: null },
+      }),
+      ev({
+        type: "miss",
+        isHome: false,
+        data: { lane: "right", result: "blocked", shot: null },
       }),
     ];
 
@@ -66,6 +71,11 @@ describe("buildChanceBreakdown", () => {
       lane: "center",
       home: 1,
       away: 0,
+    });
+    expect(result.rows.find((row) => row.lane === "right")).toEqual({
+      lane: "right",
+      home: 0,
+      away: 1,
     });
   });
 

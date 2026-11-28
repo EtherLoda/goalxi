@@ -55,6 +55,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
       eventScheduledTime: overrides.eventScheduledTime ?? new Date(),
       teamId: overrides.teamId ?? 'team-1',
       playerId: overrides.playerId ?? null,
+      relatedPlayerId: overrides.relatedPlayerId ?? null,
       isRevealed: overrides.isRevealed ?? false,
     }) as MatchEventEntity;
 
@@ -101,6 +102,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
             find: jest.fn(),
             createQueryBuilder: jest.fn(),
             update: jest.fn().mockResolvedValue({ affected: 0 }),
+            query: jest.fn().mockResolvedValue([]),
           },
         },
         {
@@ -425,5 +427,48 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
       1,
       30,
     );
+  });
+
+  it('hydrates stripped event names from match_names before broadcasting', async () => {
+    eventRepository.find.mockResolvedValue([
+      mkEvent({
+        id: 'evt-g1',
+        matchId: 'match-1',
+        typeName: 'goal',
+        playerId: 7,
+        relatedPlayerId: 8,
+        isHome: true,
+        minute: 18,
+        data: {
+          lane: 'left',
+          sequence: {
+            attackPush: { attackingPlayerId: 7, defendingPlayerId: 9, success: true },
+            shot: { result: 'goal', shooterId: 7, assistId: 8 },
+          },
+        } as any,
+      }),
+    ]);
+    eventRepository.createQueryBuilder.mockReturnValue(
+      mockAggregateQuery([{ matchId: 'match-1', homeGoals: '1', awayGoals: '0' }]),
+    );
+    matchRepository.find.mockResolvedValue([mkMatch({ id: 'match-1' })]);
+    (eventRepository.query as jest.Mock).mockResolvedValue([
+      {
+        matchId: 'match-1',
+        names: {
+          h: 'Home FC',
+          a: 'Away FC',
+          p: { '7': 'Striker', '8': 'Playmaker', '9': 'Defender' },
+        },
+      },
+    ]);
+
+    await scheduler.processRevealableEvents();
+
+    const [, payloads] = matchLiveGateway.broadcastEvents.mock.calls[0];
+    expect(payloads[0].playerName).toBe('Striker');
+    expect((payloads[0].data as any).assistName).toBe('Playmaker');
+    expect((payloads[0].data as any).sequence.attackPush.attackingTeam).toBe('Home FC');
+    expect((payloads[0].data as any).sequence.shot.shooter).toBe('Striker');
   });
 });

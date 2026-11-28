@@ -158,6 +158,72 @@ describe("extractSnapshots", () => {
     extractSnapshots(events);
     expect(events.map((e) => e.minute)).toEqual(before);
   });
+
+  it("hydrates delta-encoded ps entries across snapshots without resurrecting absent players", () => {
+    const e0 = {
+      id: "s0",
+      matchId: "m-1",
+      minute: 0,
+      type: "SNAPSHOT",
+      typeName: "SNAPSHOT",
+      data: {
+        h: {
+          ls: mkLs(50),
+          ps: [
+            { id: 1, p: "GK", f: 3, ff: 1, st: 3, sr: 8 },
+            { id: 2, p: "CB", f: 3, ff: 1, st: 3, sr: 6 },
+          ],
+        },
+        a: { ls: mkLs(50), ps: [] },
+      },
+    } as unknown as MatchEvent;
+    const e5 = {
+      id: "s5",
+      matchId: "m-1",
+      minute: 5,
+      type: "SNAPSHOT",
+      typeName: "SNAPSHOT",
+      data: {
+        h: {
+          ls: mkLs(50),
+          // player 1 only reports changed st/sr; player 2 sent off (omitted)
+          ps: [{ id: 1, st: 2.9, sr: 7.5 }],
+        },
+        a: { ls: mkLs(50), ps: [] },
+      },
+    } as unknown as MatchEvent;
+    const e10 = {
+      id: "s10",
+      matchId: "m-1",
+      minute: 10,
+      type: "SNAPSHOT",
+      typeName: "SNAPSHOT",
+      data: {
+        h: {
+          ls: mkLs(50),
+          ps: [
+            { id: 1, ff: 0.98 },
+            { id: 3, p: "CBL", st: 3, f: 3, ff: 1, sr: 6.5, em: 10 },
+          ],
+        },
+        a: { ls: mkLs(50), ps: [] },
+      },
+    } as unknown as MatchEvent;
+
+    const out = extractSnapshots([e10, e0, e5]);
+    expect(out.map((s) => s.minute)).toEqual([0, 5, 10]);
+    expect(out[1].h.ps).toEqual([
+      { id: 1, p: "GK", f: 3, ff: 1, st: 2.9, sr: 7.5 },
+    ]);
+    expect(out[2].h.ps).toEqual([
+      { id: 1, p: "GK", f: 3, ff: 0.98, st: 2.9, sr: 7.5 },
+      { id: 3, p: "CBL", st: 3, f: 3, ff: 1, sr: 6.5, em: 10 },
+    ]);
+    // Input remains untouched
+    expect((e5.data as { h: { ps: unknown[] } }).h.ps).toEqual([
+      { id: 1, st: 2.9, sr: 7.5 },
+    ]);
+  });
 });
 
 // ============================================================================

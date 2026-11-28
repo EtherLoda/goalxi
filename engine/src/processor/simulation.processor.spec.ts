@@ -669,4 +669,16 @@ describe('SimulationProcessor', () => {
       // Belt-and-braces: explicitly forbid the API-side source.
       expect(src).not.toMatch(/player\.matchMinutes/);
     });
+
+    it('source: processor freezes names into match_names and strips event payloads', () => {
+      const fs = require('fs');
+      const path = require('path');
+      const src = fs.readFileSync(
+        path.join(__dirname, 'simulation.processor.ts'),
+        'utf8',
+      );
+      expect(src).toContain('INSERT INTO match_names');
+      expect(src).toContain('buildMatchFrozenNames');
+      expect(src).toContain('stripEventNames');
+    });
   });});

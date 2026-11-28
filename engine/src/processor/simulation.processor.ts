@@ -33,6 +33,8 @@ import {
   MORALE_NEUTRAL,
   isMatchAttitude,
   calculateHomeMoraleBonus,
+  buildMatchFrozenNames,
+  stripEventNames,
   calculateEffectiveMorale,
   resolveMoraleModifiers,
   calculateMatchExperience,
@@ -1171,6 +1173,24 @@ export class SimulationProcessor extends WorkerHost {
       // an opaque PG error.
       SimulationProcessor.assertAllEventsMapped(events, match.id, 'simulation');
 
+      const frozenNames = buildMatchFrozenNames({
+        homeTeamName: match.homeTeam.name,
+        awayTeamName: match.awayTeam.name,
+        players: playerById.entries(),
+        introEventData: events.find(
+          (e) => (e.type as string) === 'player_introduction',
+        )?.data as Record<string, unknown> | undefined,
+      });
+
+      await manager.query(
+        `INSERT INTO match_names (match_id, names)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (match_id) DO UPDATE
+           SET names = EXCLUDED.names,
+               created_at = now()`,
+        [match.id, JSON.stringify(frozenNames)],
+      );
+
       await manager
         .createQueryBuilder()
         .insert()
@@ -1186,6 +1206,19 @@ export class SimulationProcessor extends WorkerHost {
             const assistName = e.relatedPlayerId
               ? playerById.get(e.relatedPlayerId)
               : undefined;
+            const isHome = e.teamName
+              ? e.teamName === match.homeTeam.name
+              : null;
+            const cleanedData = stripEventNames(
+              {
+                typeName: e.type,
+                playerId: e.playerId || null,
+                relatedPlayerId: e.relatedPlayerId || null,
+                isHome,
+                data: { ...e.data, playerName, assistName },
+              },
+              frozenNames,
+            );
             return {
               matchId: match.id,
               minute: e.minute,
@@ -1224,8 +1257,8 @@ export class SimulationProcessor extends WorkerHost {
               relatedPlayerId: e.relatedPlayerId || null,
               phase: (e.phase as MatchPhase) || MatchPhase.FIRST_HALF,
               lane: (e.lane as any) || null,
-              isHome: e.teamName ? e.teamName === match.homeTeam.name : null,
-              data: { ...e.data, playerName, assistName },
+              isHome,
+              data: cleanedData,
               eventScheduledTime: e.eventScheduledTime,
               // Every row starts fogged. The API's `MatchLiveScheduler`
               // flips `is_revealed` when `eventScheduledTime` passes, which
@@ -1351,12 +1384,15 @@ export class SimulationProcessor extends WorkerHost {
           typeof data.setPieceType === 'string' && data.setPieceType.length > 0;
         const shotObject = data.shot ?? data.sequence?.shot;
         const isAttempt =
-          isSetPiece || Boolean(shotObject) || data.ffinalResult === 'blocked';
+          isSetPiece ||
+          Boolean(shotObject) ||
+          data.result === 'blocked' ||
+          data.ffinalResult === 'blocked';
         if (isAttempt) {
           c.shots++;
           const outcome = isSetPiece
             ? data.result
-            : (shotObject?.result ?? data.ffinalResult);
+            : (shotObject?.result ?? data.result ?? data.ffinalResult);
           if (outcome === 'goal' || outcome === 'save') c.shotsOnTarget++;
         }
       }
