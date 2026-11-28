@@ -1437,6 +1437,7 @@
       "thisRound": "Round {round}",
       "nextRound": "Round {round}",
       "completed": "Completed",
+      "live": "Live",
       "upcoming": "Upcoming",
       "noResults": "No results yet",
       "noUpcoming": "No fixtures scheduled",

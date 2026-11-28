@@ -41,6 +41,7 @@ interface MatchResult {
   awayScore: number;
   scheduledAt?: string;
   status?: string;
+  currentMinute?: number | null;
 }
 
 function toShortName(name: string): string {
@@ -66,6 +67,7 @@ function matchToResult(match: LeagueMatchSummary): MatchResult {
     awayScore: match.awayScore ?? 0,
     scheduledAt: match.scheduledAt,
     status: match.status,
+    currentMinute: match.currentMinute ?? null,
   };
 }
 
@@ -155,6 +157,14 @@ function LeaguePageContent() {
         LEAGUE_CACHE_TTL.league.staleTimeMs,
         LEAGUE_CACHE_TTL.league.gcTimeMs,
       );
+      if (overview.hasLiveMatch) {
+        setCachedEntry(
+          `league:overview:${leagueId}`,
+          overview,
+          15_000,
+          60_000,
+        );
+      }
     };
 
     const overviewCacheHit = getCachedEntry<LeagueOverview>(

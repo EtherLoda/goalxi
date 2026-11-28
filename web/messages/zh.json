@@ -1437,6 +1437,7 @@
       "thisRound": "第 {round} 轮",
       "nextRound": "第 {round} 轮",
       "completed": "已结束",
+      "live": "进行中",
       "upcoming": "待进行",
       "noResults": "暂无赛果",
       "noUpcoming": "暂无赛程",

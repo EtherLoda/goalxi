@@ -45,6 +45,7 @@ import { LeagueResDto } from './dto/league.res.dto';
 import { ListLeagueReqDto } from './dto/list-league.req.dto';
 import { UpdateLeagueReqDto } from './dto/update-league.req.dto';
 import { LEAGUE_CACHE_TTL, LeagueCacheService } from './league-cache.service';
+import { computeCurrentInGameMinute } from '../match/match-current-minute';
 
 /**
  * How many completed matches the FE's recent-form strip shows per team.
@@ -205,6 +206,9 @@ interface LeagueMatchSummaryRow {
   homeTeamName: string | null;
   awayTeamId: string;
   awayTeamName: string | null;
+  firstHalfInjuryTime?: number | null;
+  secondHalfInjuryTime?: number | null;
+  hasExtraTime?: boolean | null;
 }
 
 @Injectable()
@@ -917,13 +921,13 @@ export class LeagueService {
     const hasLiveMatch = aggRows.some((row) => Boolean(row.hasLive));
 
     let currentWeek = 1;
-    let lastGroup: {
+    let liveGroup: {
       week: number;
       round: number;
       ordinal: number;
       ts: number;
     } | null = null;
-    let nextGroup: {
+    let lastCompletedGroup: {
       week: number;
       round: number;
       ordinal: number;
@@ -936,19 +940,48 @@ export class LeagueService {
       const round = Number(row.round);
       const ordinal = index + 1;
 
-      if (row.lastCompletedKickoff != null) {
+      if (row.hasLive) {
         if (week > currentWeek) currentWeek = week;
-        const ts = new Date(row.lastCompletedKickoff).getTime();
-        if (!lastGroup || ts > lastGroup.ts) {
-          lastGroup = { week, round, ordinal, ts };
+        const ts = new Date(row.firstKickoff).getTime();
+        if (!liveGroup || ts > liveGroup.ts) {
+          liveGroup = { week, round, ordinal, ts };
         }
       }
 
-      if (row.nextUpcomingKickoff != null) {
-        const ts = new Date(row.nextUpcomingKickoff).getTime();
-        if (!nextGroup || ts < nextGroup.ts) {
-          nextGroup = { week, round, ordinal, ts };
+      if (row.lastCompletedKickoff != null) {
+        if (week > currentWeek) currentWeek = week;
+        const ts = new Date(row.lastCompletedKickoff).getTime();
+        if (!lastCompletedGroup || ts > lastCompletedGroup.ts) {
+          lastCompletedGroup = { week, round, ordinal, ts };
         }
+      }
+    }
+
+    const activeGroup = liveGroup ?? lastCompletedGroup;
+
+    let nextGroup: {
+      week: number;
+      round: number;
+      ordinal: number;
+      ts: number;
+    } | null = null;
+
+    for (let index = 0; index < aggRows.length; index++) {
+      const row = aggRows[index];
+      if (row.nextUpcomingKickoff == null) continue;
+      const week = Number(row.week);
+      const round = Number(row.round);
+      const ordinal = index + 1;
+      if (
+        liveGroup &&
+        week === liveGroup.week &&
+        round === liveGroup.round
+      ) {
+        continue;
+      }
+      const ts = new Date(row.nextUpcomingKickoff).getTime();
+      if (!nextGroup || ts < nextGroup.ts) {
+        nextGroup = { week, round, ordinal, ts };
       }
     }
 
@@ -960,7 +993,7 @@ export class LeagueService {
       completed,
     };
 
-    if (!lastGroup && !nextGroup) {
+    if (!activeGroup && !nextGroup) {
       return {
         progress,
         lastMatchweek: null,
@@ -976,11 +1009,13 @@ export class LeagueService {
     const clauses: string[] = [];
     const params: unknown[] = [leagueId, season];
 
-    if (lastGroup) {
-      const wIdx = params.push(lastGroup.week);
-      const rIdx = params.push(lastGroup.round);
+    if (activeGroup) {
+      const wIdx = params.push(activeGroup.week);
+      const rIdx = params.push(activeGroup.round);
       clauses.push(
-        `(m.week = $${wIdx} AND COALESCE(m.round, 1) = $${rIdx} AND m.status = 'completed')`,
+        liveGroup
+          ? `(m.week = $${wIdx} AND COALESCE(m.round, 1) = $${rIdx} AND m.status IN ('in_progress', 'completed', 'scheduled', 'tactics_locked'))`
+          : `(m.week = $${wIdx} AND COALESCE(m.round, 1) = $${rIdx} AND m.status = 'completed')`,
       );
     }
     if (nextGroup) {
@@ -1007,7 +1042,10 @@ export class LeagueService {
           m.home_team_id::text AS "homeTeamId",
           ht.name AS "homeTeamName",
           m.away_team_id::text AS "awayTeamId",
-          at.name AS "awayTeamName"
+          at.name AS "awayTeamName",
+          m.first_half_injury_time AS "firstHalfInjuryTime",
+          m.second_half_injury_time AS "secondHalfInjuryTime",
+          m.has_extra_time AS "hasExtraTime"
         FROM "match" m
         JOIN "team" ht ON ht.id = m.home_team_id
         JOIN "team" at ON at.id = m.away_team_id
@@ -1023,16 +1061,24 @@ export class LeagueService {
 
     const lastMatchday: LeagueMatchSummaryDto[] = [];
     const nextMatchday: LeagueMatchSummaryDto[] = [];
+    const rowByMatchId = new Map<string, LeagueMatchSummaryRow>();
 
     for (const row of matchRows) {
+      rowByMatchId.set(row.id, row);
       const dto = this.mapMatchSummaryRow(row);
       const roundVal = dto.round ?? 1;
-      if (
-        lastGroup &&
-        dto.status === MatchStatus.COMPLETED &&
-        dto.week === lastGroup.week &&
-        roundVal === lastGroup.round
-      ) {
+      const matchesActiveGroup =
+        activeGroup &&
+        dto.week === activeGroup.week &&
+        roundVal === activeGroup.round &&
+        (liveGroup
+          ? dto.status === MatchStatus.IN_PROGRESS ||
+            dto.status === MatchStatus.COMPLETED ||
+            dto.status === MatchStatus.SCHEDULED ||
+            dto.status === MatchStatus.TACTICS_LOCKED
+          : dto.status === MatchStatus.COMPLETED);
+
+      if (matchesActiveGroup) {
         lastMatchday.push(dto);
       } else if (
         nextGroup &&
@@ -1045,16 +1091,57 @@ export class LeagueService {
       }
     }
 
-    // Reverse completed matchday kickoff order to match `matchdayGroups`
-    // ("most recent completed matchday first") when timestamps differ.
-    lastMatchday.sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+    const liveMatches = lastMatchday.filter(
+      (dto) => dto.status === MatchStatus.IN_PROGRESS,
+    );
+    if (liveMatches.length > 0) {
+      const liveRows = (await this.dataSource.query(
+        `
+          SELECT
+            e.match_id::text AS "matchId",
+            COUNT(*) FILTER (WHERE e.type_name IN ('goal', 'penalty_goal') AND e.is_home = true)::int AS "homeGoals",
+            COUNT(*) FILTER (WHERE e.type_name IN ('goal', 'penalty_goal') AND e.is_home = false)::int AS "awayGoals"
+          FROM match_event e
+          WHERE e.match_id = ANY($1::uuid[])
+            AND e.is_revealed = true
+          GROUP BY e.match_id
+        `,
+        [liveMatches.map((m) => m.id)],
+      )) as { matchId: string; homeGoals: number | string; awayGoals: number | string }[];
+
+      const scoreByMatch = new Map(
+        liveRows.map((r) => [
+          r.matchId,
+          { home: Number(r.homeGoals), away: Number(r.awayGoals) },
+        ]),
+      );
+
+      for (const dto of liveMatches) {
+        const score = scoreByMatch.get(dto.id);
+        dto.homeScore = score?.home ?? 0;
+        dto.awayScore = score?.away ?? 0;
+        const raw = rowByMatchId.get(dto.id);
+        dto.currentMinute = computeCurrentInGameMinute({
+          scheduledAt: new Date(dto.scheduledAt),
+          firstHalfInjuryTime: raw?.firstHalfInjuryTime,
+          secondHalfInjuryTime: raw?.secondHalfInjuryTime,
+          hasExtraTime: Boolean(raw?.hasExtraTime),
+        });
+      }
+    }
+
+    if (!liveGroup) {
+      // Reverse completed matchday kickoff order to match `matchdayGroups`
+      // ("most recent completed matchday first") when timestamps differ.
+      lastMatchday.sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+    }
 
     return {
       progress,
       lastMatchweek: lastMatchday[0]?.week ?? null,
       nextMatchweek: nextMatchday[0]?.week ?? null,
       lastRound:
-        lastMatchday[0]?.round ?? (lastGroup ? lastGroup.ordinal : null),
+        lastMatchday[0]?.round ?? (activeGroup ? activeGroup.ordinal : null),
       nextRound:
         nextMatchday[0]?.round ?? (nextGroup ? nextGroup.ordinal : null),
       lastMatchday,

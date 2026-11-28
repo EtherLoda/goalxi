@@ -44,6 +44,9 @@ export class LeagueMatchSummaryDto {
   awayScore: number | null;
 
   @Expose()
+  currentMinute?: number | null;
+
+  @Expose()
   @Type(() => LeagueMatchTeamRefDto)
   homeTeam: LeagueMatchTeamRefDto;
 

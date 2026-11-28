@@ -16,6 +16,7 @@ interface MatchResult {
   awayScore: number;
   scheduledAt?: string;
   status?: string;
+  currentMinute?: number | null;
 }
 
 interface LeftColumnProps {

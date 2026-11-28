@@ -844,6 +844,7 @@ export interface LeagueMatchSummary {
   scheduledAt: string;
   homeScore: number | null;
   awayScore: number | null;
+  currentMinute?: number | null;
   homeTeam: LeagueMatchTeamRef;
   awayTeam: LeagueMatchTeamRef;
 }

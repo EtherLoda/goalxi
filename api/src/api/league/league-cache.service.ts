@@ -7,7 +7,7 @@ import { LeagueBoardMetric } from './dto/league-stats.res.dto';
  * Bump when any cached league DTO changes shape so old Redis entries are
  * bypassed cleanly without flushing the store.
  */
-export const LEAGUE_CACHE_VERSION = 3;
+export const LEAGUE_CACHE_VERSION = 4;
 
 export const LEAGUE_CACHE_TTL = {
   PYRAMID_MS: 60 * 60 * 1000, // 1 hour
