@@ -1,7 +1,7 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
 type Side = 'top' | 'bottom';
@@ -46,7 +46,7 @@ const POSITION: Record<Side, Record<Align, string>> = {
 };
 
 const FLOATING =
-  'pointer-events-none fixed z-[9999] max-w-[280px] rounded-lg border border-outline-variant/50 ' +
+  'pointer-events-none fixed z-[9999] w-max max-w-[280px] rounded-lg border border-outline-variant/50 ' +
   'bg-surface-container-highest/95 px-2 py-1 font-label text-kicker font-bold tracking-[0.04em] ' +
   'text-on-surface shadow-[0_10px_30px_-6px_rgba(0,0,0,0.85)] backdrop-blur-sm ' +
   'whitespace-normal break-words text-left';
@@ -64,12 +64,27 @@ function FloatingTooltip({
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
 
+  useEffect(() => {
+    if (!rect) return;
+    const hide = () => setRect(null);
+    window.addEventListener('scroll', hide, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', hide, { capture: true });
+  }, [rect]);
+
   const show = (el: HTMLElement) => setRect(el.getBoundingClientRect());
+
+  const effectiveSide: Side =
+    rect && side === 'bottom' && window.innerHeight - rect.bottom < 72
+      ? 'top'
+      : side;
 
   const style: CSSProperties | undefined = rect
     ? {
-        top: side === 'top' ? undefined : rect.bottom + 6,
-        bottom: side === 'top' ? window.innerHeight - rect.top + 6 : undefined,
+        top: effectiveSide === 'top' ? undefined : rect.bottom + 6,
+        bottom:
+          effectiveSide === 'top'
+            ? window.innerHeight - rect.top + 6
+            : undefined,
         left: align === 'end' ? undefined : rect.left,
         right: align === 'end' ? window.innerWidth - rect.right : undefined,
       }

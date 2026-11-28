@@ -528,19 +528,48 @@ export class LeagueService {
       const [redCards, injured, listed, transfers] = await Promise.all([
         this.dataSource.query(
           `
-            SELECT e.team_id AS "teamId", COUNT(*)::int AS "count"
-            FROM match_event e
-            JOIN match m ON m.id = e.match_id
-            WHERE m.league_id = $1
-              AND m.season = $2
-              AND e.type_name = 'red_card'
+            WITH latest_match AS (
+              SELECT DISTINCT ON (t.team_id)
+                t.team_id,
+                t.match_id
+              FROM (
+                SELECT m.home_team_id AS team_id, m.id AS match_id, m.completed_at, m.scheduled_at
+                FROM "match" m
+                WHERE m.league_id = $1
+                  AND m.season = $2
+                  AND m.type = 'league'
+                  AND m.is_youth = false
+                  AND m.status = 'completed'
+                  AND m.home_team_id = ANY($3::uuid[])
+                UNION ALL
+                SELECT m.away_team_id AS team_id, m.id AS match_id, m.completed_at, m.scheduled_at
+                FROM "match" m
+                WHERE m.league_id = $1
+                  AND m.season = $2
+                  AND m.type = 'league'
+                  AND m.is_youth = false
+                  AND m.status = 'completed'
+                  AND m.away_team_id = ANY($3::uuid[])
+              ) t
+              ORDER BY t.team_id, t.completed_at DESC NULLS LAST, t.scheduled_at DESC, t.match_id DESC
+            )
+            SELECT lm.team_id AS "teamId", COUNT(DISTINCT e.player_id)::int AS "count"
+            FROM latest_match lm
+            JOIN match_event e
+              ON e.match_id = lm.match_id
+             AND e.team_id = lm.team_id
+            JOIN player p
+              ON p.id = e.player_id
+             AND p.team_id = lm.team_id
+             AND p.is_youth = false
+             AND p.deleted_at IS NULL
+            WHERE e.type_name = 'red_card'
               -- A forced exit ("injured, nobody left to bring on") is
               -- stored as a red_card so the pitch state is right, but it
               -- is not a suspension: the player already misses time
               -- through the injury itself.
               AND COALESCE(e.data->>'reason', '') <> 'injury_no_sub'
-              AND e.team_id = ANY($3::uuid[])
-            GROUP BY e.team_id
+            GROUP BY lm.team_id
           `,
           [leagueId, seasonToUse, teamIds],
         ) as Promise<CountRow[]>,
@@ -549,7 +578,8 @@ export class LeagueService {
             SELECT p.team_id AS "teamId", COUNT(*)::int AS "count"
             FROM player p
             WHERE p.team_id = ANY($1::uuid[])
-              AND p.injury_state IS NOT NULL
+              AND p.is_youth = false
+              AND p.current_injury_value > 0
               AND p.deleted_at IS NULL
             GROUP BY p.team_id
           `,
@@ -557,12 +587,16 @@ export class LeagueService {
         ) as Promise<CountRow[]>,
         this.dataSource.query(
           `
-            SELECT p.team_id AS "teamId", COUNT(*)::int AS "count"
-            FROM player p
-            WHERE p.team_id = ANY($1::uuid[])
-              AND p.on_transfer = true
+            SELECT a.team_id AS "teamId", COUNT(DISTINCT a.player_id)::int AS "count"
+            FROM auction a
+            JOIN player p ON p.id = a.player_id
+            WHERE a.team_id = ANY($1::uuid[])
+              AND a.status = 'ACTIVE'
+              AND a.expires_at > now()
+              AND p.team_id = a.team_id
+              AND p.is_youth = false
               AND p.deleted_at IS NULL
-            GROUP BY p.team_id
+            GROUP BY a.team_id
           `,
           [teamIds],
         ) as Promise<CountRow[]>,
@@ -575,13 +609,13 @@ export class LeagueService {
               SELECT to_team_id AS team_id, 1 AS joined, 0 AS departed
               FROM transfer_transaction
               WHERE status = 'COMPLETED'
-                AND settled_at >= now() - make_interval(days => $2::int)
+                AND COALESCE(settled_at, created_at) >= now() - make_interval(days => $2::int)
                 AND to_team_id = ANY($1::uuid[])
               UNION ALL
               SELECT from_team_id AS team_id, 0 AS joined, 1 AS departed
               FROM transfer_transaction
               WHERE status = 'COMPLETED'
-                AND settled_at >= now() - make_interval(days => $2::int)
+                AND COALESCE(settled_at, created_at) >= now() - make_interval(days => $2::int)
                 AND from_team_id = ANY($1::uuid[])
             ) x
             GROUP BY x.team_id

@@ -1456,7 +1456,7 @@
       "l": "L",
       "gd": "GD",
       "pts": "PTS",
-      "form": "Last 5",
+      "form": "Recent Form",
       "recentForm": "Recent 5",
       "promote": "PROMO",
       "promotePlayoff": "P.PLAYOFF",
@@ -1495,7 +1495,7 @@
       "listed": "LIST",
       "joined": "IN",
       "left": "OUT",
-      "window": "Last {days}d",
+      "window": "Transfers · {days}d",
       "empty": "No data yet"
     },
     "moreInfo": {

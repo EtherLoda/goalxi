@@ -1456,7 +1456,7 @@
       "l": "负",
       "gd": "净胜",
       "pts": "分",
-      "form": "近5场",
+      "form": "近期战绩",
       "recentForm": "最近5场",
       "promote": "晋级",
       "promotePlayoff": "附加赛",
@@ -1495,7 +1495,7 @@
       "listed": "挂牌",
       "joined": "转入",
       "left": "转出",
-      "window": "近 {days} 天",
+      "window": "转会近 {days} 天",
       "empty": "暂无数据"
     },
     "moreInfo": {

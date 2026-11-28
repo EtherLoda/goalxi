@@ -21,15 +21,15 @@ export class LeagueTeamStatusDto {
   @Expose()
   position: number;
 
-  /** Red cards shown this season (not the current suspension count). */
+  /** Active red cards from each club's latest completed league match for current senior squad players. */
   @Expose()
   redCards: number;
 
-  /** Squad members currently carrying an injury, minor or severe. */
+  /** Squad members currently carrying an active injury (`current_injury_value > 0`). */
   @Expose()
   injured: number;
 
-  /** Squad members currently offered on the transfer market. */
+  /** Squad members currently listed in an active, non-expired auction. */
   @Expose()
   listed: number;
 

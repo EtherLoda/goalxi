@@ -145,9 +145,10 @@ export function FormChipStrip({
             key={i}
             href={link.href}
             aria-label={link.date ? `${link.fixture} · ${link.date}` : link.fixture}
-            className="inline-flex transition-transform hover:-translate-y-0.5"
+            className="relative inline-flex transition-transform hover:z-10 hover:-translate-y-0.5"
           >
             <Tooltip
+              portal
               side="bottom"
               align="end"
               label={

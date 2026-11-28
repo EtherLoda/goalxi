@@ -122,7 +122,7 @@ export default function StandingsTable({
               <th className="pb-2 px-2 text-center font-black text-on-surface">
                 {t("league.standings.pts")}
               </th>
-              <th className="pb-2 pl-3 pr-1 text-center hidden xl:table-cell">
+              <th className="pb-2 pl-3 pr-1 text-center hidden xl:table-cell whitespace-nowrap">
                 {t("league.standings.form")}
               </th>
             </tr>

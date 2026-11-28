@@ -647,10 +647,10 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       if (sql.includes("type_name = 'red_card'")) {
         return data.redCards ?? [];
       }
-      if (sql.includes('injury_state')) {
+      if (sql.includes('current_injury_value > 0')) {
         return data.injured ?? [];
       }
-      if (sql.includes('on_transfer = true')) {
+      if (sql.includes('FROM auction a')) {
         return data.listed ?? [];
       }
       if (sql.includes('transfer_transaction')) {
@@ -776,7 +776,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
     expect(calls.some((c) => c.sql.includes('type_name'))).toBe(false);
   });
 
-  it('scopes the arrival/departure counters to the transfer window', async () => {
+  it('scopes the arrival/departure counters to the 7-day transfer window', async () => {
     const { service, calls } = build({
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
@@ -791,9 +791,10 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
     expect(result.transferWindowDays).toBe(7);
     expect(transferCall?.params).toEqual([[TEAM_A], 7]);
     expect(transferCall?.sql).toContain("status = 'COMPLETED'");
+    expect(transferCall?.sql).toContain('COALESCE(settled_at, created_at)');
   });
 
-  it('only counts red cards from the season being displayed', async () => {
+  it('scopes red cards, injuries, and listings to current squad state', async () => {
     const { service, calls } = build({
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
@@ -801,9 +802,24 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
     await service.getTeamStatus(LEAGUE as Uuid, 2);
 
     const redCall = calls.find((c) => c.sql.includes("type_name = 'red_card'"));
-    // League + season + team ids: a card from another league or another
-    // season must never reach the board.
     expect(redCall?.params).toEqual([LEAGUE, 2, [TEAM_A]]);
+    expect(redCall?.sql).toContain('WITH latest_match AS');
+    expect(redCall?.sql).toContain("m.status = 'completed'");
+    expect(redCall?.sql).toContain("m.type = 'league'");
+    expect(redCall?.sql).toContain('m.is_youth = false');
+    expect(redCall?.sql).toContain('p.is_youth = false');
+
+    const injuredCall = calls.find((c) =>
+      c.sql.includes('current_injury_value > 0'),
+    );
+    expect(injuredCall?.params).toEqual([[TEAM_A]]);
+    expect(injuredCall?.sql).toContain('p.is_youth = false');
+
+    const listedCall = calls.find((c) => c.sql.includes('FROM auction a'));
+    expect(listedCall?.params).toEqual([[TEAM_A]]);
+    expect(listedCall?.sql).toContain("a.status = 'ACTIVE'");
+    expect(listedCall?.sql).toContain('a.expires_at > now()');
+    expect(listedCall?.sql).toContain('p.is_youth = false');
   });
 });
 
