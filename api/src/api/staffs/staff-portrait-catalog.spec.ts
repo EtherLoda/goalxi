@@ -11,28 +11,12 @@ describe('staff portrait catalog', () => {
     }
   });
 
-  it('has unique portrait keys, except the documented analyst reuse', () => {
-    // Every role owns its own art files; YOUTH_ANALYST is the single
-    // exception: it has no dedicated portraits yet and borrows the youth
-    // scout set, so those keys appear twice in the catalog. Guard both halves
-    // of that bargain — nothing else may share a key, and the analyst may not
-    // repeat one inside its own pool or point at a file no scout owns.
-    const owned = STAFF_PORTRAITS.filter(
-      (p) => p.role !== StaffRole.YOUTH_ANALYST,
-    ).map((p) => p.key);
-    expect(new Set(owned).size).toBe(owned.length);
-
-    const scoutKeys = STAFF_PORTRAITS.filter(
-      (p) => p.role === StaffRole.YOUTH_SCOUT,
-    ).map((p) => p.key);
-    const analystKeys = STAFF_PORTRAITS.filter(
-      (p) => p.role === StaffRole.YOUTH_ANALYST,
-    ).map((p) => p.key);
-
-    expect(new Set(analystKeys).size).toBe(analystKeys.length);
-    for (const key of analystKeys) {
-      expect(scoutKeys).toContain(key);
-    }
+  it('has unique portrait keys across every role', () => {
+    // Every role owns its own art files: the analyst's dedicated
+    // `youth_analyst-*` set removed the last cross-role reuse, so no key may
+    // appear twice in the catalog any more.
+    const keys = STAFF_PORTRAITS.map((p) => p.key);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('uses role-appropriate honorifics', () => {

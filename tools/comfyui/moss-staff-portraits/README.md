@@ -16,7 +16,7 @@ For each staff portrait variant:
 
 A labelled `contact-sheet.webp` and `manifest.json` are written next to the size folders.
 
-Current catalog: **10 roles × 5 variants = 50 portraits**. Measured output: **272.6 KiB across both WebP sizes** (about 5.45 KiB per portrait for both sizes, so 10,000 portraits would be ~54 MB). The exact total is printed at the end of a full run and recorded in `manifest.json`. There is deliberately no 720px WebP output.
+Current catalog: **13 roles × 5 variants = 65 portraits** — the ten senior roles plus the three youth-academy roles (`youth_coach`, `youth_scout`, `youth_analyst`) added 2026-11-29. Measured output: **272.6 KiB** for the 50 senior portraits and **76.0 KiB** for the 15 youth portraits, across both WebP sizes (about 5.4 KiB per portrait for both sizes, so 10,000 portraits would be ~54 MB). The exact total is printed at the end of a full run and recorded in `manifest.json`. There is deliberately no 720px WebP output.
 
 ## Prerequisites
 
@@ -37,7 +37,7 @@ Current catalog: **10 roles × 5 variants = 50 portraits**. Measured output: **2
 ## Run
 
 ```bash
-# all 10 roles × 5 variants
+# all 13 roles × 5 variants
 node tools/comfyui/moss-staff-portraits/generate.mjs
 
 # one or more roles
@@ -148,7 +148,7 @@ Suggested production serving:
 
 ## Performance
 
-On the local ComfyUI machine, 720×912 at 28 steps takes about **15 seconds per image**. The full 50-variant catalog is roughly 12–15 minutes plus download/post-processing.
+On the local ComfyUI machine, 720×912 at 28 steps takes about **15 seconds per image**. The full 65-variant catalog is roughly 16–20 minutes plus download/post-processing.
 
 ## Troubleshooting
 
@@ -162,6 +162,6 @@ On the local ComfyUI machine, 720×912 at 28 steps takes about **15 seconds per 
 
 ## Current sample set
 
-Names, roles, genders, nationalities and seeds are in `roles.json`. The 50-image set lives under `artifacts/staff-portrait-samples/moss/{96,360}` plus `manifest.json` and `contact-sheet.webp`; the 100 published objects live in Cloudflare R2 under `staff/{96,360}/<portraitKey>.webp` and are not bundled into the web app.
+Names, roles, genders, nationalities and seeds are in `roles.json`. The 65-image set lives under `artifacts/staff-portrait-samples/moss/{96,360}` plus `manifest.json` and `contact-sheet.webp`; the 130 published objects live in Cloudflare R2 under `staff/{96,360}/<portraitKey>.webp` and are not bundled into the web app.
 
 This folder is a generation tool, not the runtime UI. The game should serve pre-generated WebP assets and never call MOSS at request time.

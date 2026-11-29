@@ -163,6 +163,48 @@ const roles = [
       { key: 'psychology_expert-m2', gender: 'male', nationality: 'IN', name: 'Arjun Mehta', age: 43, subject: 'Indian', features: 'short black hair, a trimmed beard and a slim build', outfit: 'a plain charcoal blazer over a light blue shirt with no logos, holding a notebook', seed: 42050 },
     ],
   },
+  {
+    id: 'youth_coach',
+    role: 'YOUTH_COACH',
+    label: '青训教练',
+    title: 'youth academy coach',
+    context: 'warm encouraging expression, holding a training cone',
+    variants: [
+      { key: 'youth_coach-m1', gender: 'male', nationality: 'GB', name: 'Owen Pritchard', age: 41, subject: 'White British', features: 'short sandy hair, light stubble and a sturdy build', outfit: 'a plain navy academy training jacket with no logos, holding a training cone', seed: 42051 },
+      { key: 'youth_coach-f1', gender: 'female', nationality: 'ES', name: 'Paula Rivas', age: 36, subject: 'Spanish', features: 'dark hair tied back and a warm expression', outfit: 'a plain black academy polo with no logos, holding a training cone', seed: 42052 },
+      { key: 'youth_coach-m2', gender: 'male', nationality: 'JP', name: 'Daichi Mori', age: 45, subject: 'Japanese', features: 'short black hair and a calm expression', outfit: 'a plain navy academy tracksuit with no badges', seed: 42053 },
+      { key: 'youth_coach-f2', gender: 'female', nationality: 'BR', name: 'Renata Alves', age: 33, subject: 'Brazilian', features: 'dark curly hair in a ponytail and an athletic build', outfit: 'a plain dark green academy training top with no logos', seed: 42054 },
+      { key: 'youth_coach-m3', gender: 'male', nationality: 'DE', name: 'Jonas Keller', age: 48, subject: 'German', features: 'short blond hair, a trimmed beard and a lean build', outfit: 'a plain charcoal academy jacket with no logos, holding a training cone', seed: 42055 },
+    ],
+  },
+  {
+    id: 'youth_scout',
+    role: 'YOUTH_SCOUT',
+    label: '青训球探',
+    title: 'youth academy scout',
+    context: 'sharp observant expression, holding a scouting notebook',
+    variants: [
+      { key: 'youth_scout-m1', gender: 'male', nationality: 'GB', name: 'Callum Reid', age: 39, subject: 'White British', features: 'short dark hair, a light beard and a lean build', outfit: 'a plain navy field jacket with no logos, holding a notebook', seed: 42056 },
+      { key: 'youth_scout-f1', gender: 'female', nationality: 'FR', name: 'Camille Girard', age: 42, subject: 'French', features: 'shoulder-length brown hair and a composed expression', outfit: 'a plain charcoal coat with no badges, holding a scouting notebook', seed: 42057 },
+      { key: 'youth_scout-m2', gender: 'male', nationality: 'AR', name: 'Tomas Ibarra', age: 51, subject: 'Argentine', features: 'short gray hair, a mustache and a sturdy build', outfit: 'a plain dark green jacket with no logos, holding a notebook', seed: 42058 },
+      { key: 'youth_scout-f2', gender: 'female', nationality: 'NG', name: 'Adaeze Obi', age: 35, subject: 'Nigerian', features: 'braided hair tied back and a focused expression', outfit: 'a plain black jacket with no logos, holding a scouting notebook', seed: 42059 },
+      { key: 'youth_scout-m3', gender: 'male', nationality: 'NL', name: 'Bram de Vries', age: 46, subject: 'Dutch', features: 'short blond hair and a clean-shaven face', outfit: 'a plain navy jacket with no logos, holding a notebook', seed: 42060 },
+    ],
+  },
+  {
+    id: 'youth_analyst',
+    role: 'YOUTH_ANALYST',
+    label: '青训分析师',
+    title: 'youth academy performance analyst',
+    context: 'precise analytical expression, holding a tablet',
+    variants: [
+      { key: 'youth_analyst-f1', gender: 'female', nationality: 'SE', name: 'Linnea Berg', age: 31, subject: 'Swedish', features: 'blonde hair in a low bun, thin glasses and a focused expression', outfit: 'a plain black blazer over a light gray top with no logos, holding a tablet', seed: 42061 },
+      { key: 'youth_analyst-f2', gender: 'female', nationality: 'NG', name: 'Amara Nwosu', age: 34, subject: 'Nigerian', features: 'braided hair tied back and a sharp expression', outfit: 'a plain navy blazer over a white top with no badges, holding a tablet', seed: 42062 },
+      { key: 'youth_analyst-m1', gender: 'male', nationality: 'GB', name: 'Rory McAllister', age: 29, subject: 'White British', features: 'short brown hair, a clean-shaven face and a slim build', outfit: 'a plain charcoal sweater over a white shirt with no logos, holding a tablet', seed: 42063 },
+      { key: 'youth_analyst-m2', gender: 'male', nationality: 'PT', name: 'Rui Carvalho', age: 37, subject: 'Portuguese', features: 'short dark hair, a trimmed beard and a lean build', outfit: 'a plain black quarter-zip with no logos, holding a tablet', seed: 42064 },
+      { key: 'youth_analyst-m3', gender: 'male', nationality: 'KR', name: 'Min-jun Seo', age: 40, subject: 'Korean', features: 'short black hair, thin glasses and a calm expression', outfit: 'a plain navy jacket with no logos, holding a tablet', seed: 42065 },
+    ],
+  },
 ];
 
 const payload = { common, roles };

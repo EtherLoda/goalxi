@@ -170,6 +170,9 @@ function roleAccent(role) {
     TACTICAL_ASSISTANT: '#22d3ee',
     FINANCE_DIRECTOR: '#f87171',
     PSYCHOLOGY_EXPERT: '#f472b6',
+    YOUTH_COACH: '#34d399',
+    YOUTH_SCOUT: '#a3e635',
+    YOUTH_ANALYST: '#60a5fa',
   }[role.role] || '#58a6ff';
 }
 
@@ -208,7 +211,7 @@ async function contactSheet(items) {
   const title = `
     <svg width="${width}" height="${titleH}" xmlns="http://www.w3.org/2000/svg">
       <text x="${margin}" y="48" fill="#f4f7fb" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="28" font-weight="700" letter-spacing="1">GOALXI · STAFF PORTRAITS</text>
-      <text x="${margin}" y="76" fill="#8d9aab" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14">MOSS-IMAGE · 10 roles · ${variants} variants · 360×450 list / 96×120 avatar</text>
+      <text x="${margin}" y="76" fill="#8d9aab" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14">MOSS-IMAGE · ${catalog.roles.length} roles · ${variants} variants · 360×450 list / 96×120 avatar</text>
       <line x1="${margin}" y1="94" x2="${width - margin}" y2="94" stroke="#1f2a37" stroke-width="1"/>
     </svg>`;
   const composites = [{ input: await sharp(Buffer.from(title)).png().toBuffer(), left: 0, top: 0 }];

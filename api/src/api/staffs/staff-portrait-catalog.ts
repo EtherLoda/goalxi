@@ -442,41 +442,39 @@ export const STAFF_PORTRAITS: StaffPortrait[] = [
     nationality: 'NL',
     name: 'Bram de Vries',
   },
-  // 2026-11-23: the academy analyst (Lv1-3) sets the observation budget.
-  // No dedicated analyst art yet, so all five variants borrow scout files:
-  // the hire pool still shows a different face per analyst, and the catalog
-  // spec allows exactly this documented cross-role reuse. Swap the keys for
-  // `youth_analyst-*` once the art is uploaded.
+  // 2026-11-29: the academy analyst (Lv1-3) sets the observation budget and
+  // now owns a dedicated `youth_analyst-*` art set; no role borrows another
+  // role's files any more.
   {
-    key: 'youth_scout-f1',
+    key: 'youth_analyst-f1',
     role: StaffRole.YOUTH_ANALYST,
     gender: 'female',
     nationality: 'SE',
     name: 'Linnea Berg',
   },
   {
-    key: 'youth_scout-f2',
+    key: 'youth_analyst-f2',
     role: StaffRole.YOUTH_ANALYST,
     gender: 'female',
     nationality: 'NG',
-    name: 'Adaeze Obi',
+    name: 'Amara Nwosu',
   },
   {
-    key: 'youth_scout-m1',
+    key: 'youth_analyst-m1',
     role: StaffRole.YOUTH_ANALYST,
     gender: 'male',
     nationality: 'GB',
-    name: 'Callum Reid',
+    name: 'Rory McAllister',
   },
   {
-    key: 'youth_scout-m2',
+    key: 'youth_analyst-m2',
     role: StaffRole.YOUTH_ANALYST,
     gender: 'male',
     nationality: 'PT',
     name: 'Rui Carvalho',
   },
   {
-    key: 'youth_scout-m3',
+    key: 'youth_analyst-m3',
     role: StaffRole.YOUTH_ANALYST,
     gender: 'male',
     nationality: 'KR',
