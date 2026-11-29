@@ -121,172 +121,132 @@ type Props = {
  * there is no frame behind it. Inner shapes use `currentColor` so
  * the tier class on the wrapper propagates through.
  */
-const GLYPHS: Record<string, () => ReactElement> = {
-  // 空霸 — solid head + shoulder silhouette, ball with pentagonal
-  // football pattern above, radiating impact lines.
+/**
+ * Shared stroke style for the v3 glyphs: one stroke weight, round
+ * caps/joins, no decoration. On the 64-unit grid a 5-unit stroke is
+ * ~1.25px at 16px, so every glyph stays legible at list sizes.
+ */
+const S = {
+  stroke: "currentColor",
+  strokeWidth: 5,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  fill: "none",
+} as const;
+
+/**
+ * v3 glyphs (9 active specialties) — redrawn as minimal, single-idea
+ * symbols: one shape per concept, no motion lines or ornaments.
+ */
+const V3_GLYPHS: Record<string, () => ReactElement> = {
+  // 空霸 — head & closed shoulders, hollow ball up and to the side.
   AERIAL_THREAT: () => (
     <g>
-      <circle cx="32" cy="18" r="7" fill="none" stroke="currentColor" strokeWidth="2.5" />
-      <path
-        d="M32 13 L36 16 L34 21 L30 21 L28 16 Z"
-        fill="currentColor"
-        fillOpacity="0.45"
-        stroke="currentColor"
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-      <path d="M32 13 L32 21 M28 16 L34 21" stroke="currentColor" strokeWidth="1" opacity="0.5" />
-      <path d="M22 26 L26 30" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-      <path d="M42 26 L38 30" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-      <path d="M18 22 L22 26" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.45" />
-      <path d="M46 22 L42 26" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.45" />
-      <circle cx="32" cy="42" r="7" fill="currentColor" />
-      <path
-        d="M22 56 L22 51 Q22 49, 24 49 L40 49 Q42 49, 42 51 L42 56 Z"
-        fill="currentColor"
-      />
-      <path d="M14 38 L20 40" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-      <path d="M50 38 L44 40" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-      <path d="M12 30 L18 34" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
-      <path d="M52 30 L46 34" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
+      <circle cx="47" cy="14" r="7" {...S} />
+      <circle cx="25" cy="32" r="8" {...S} />
+      <path d="M7 58 C7 49 15 45 25 45 C35 45 43 49 43 58 Z" {...S} />
     </g>
   ),
 
-  // 盘带大师 — center ball with three motion trails to the left.
+  // 盘带大师 — zig-zag run ending at the ball.
   DRIBBLER: () => (
     <g>
-      <circle cx="32" cy="34" r="9" stroke="currentColor" strokeWidth="2.5" />
-      <path
-        d="M32 25 L36 30 L32 34 L28 30 Z M32 34 L36 38 L32 43 L28 38 Z"
-        fill="currentColor"
-        fillOpacity="0.3"
-        stroke="currentColor"
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-      <path d="M14 28 Q22 24, 26 30" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.6" />
-      <path d="M12 36 Q22 36, 24 36" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.6" />
-      <path d="M14 44 Q22 44, 26 38" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.6" />
+      <path d="M6 57 L16 45 L24 53 L34 39" {...S} />
+      <circle cx="46" cy="22" r="11" {...S} />
+      <path d="M46 16.5 L51.2 20.3 L49.2 26.4 L42.8 26.4 L40.8 20.3 Z" fill="currentColor" />
     </g>
   ),
 
-  // 组织核心 — center ball, four-way passing arrows.
+  // 组织核心 — hub distributing to three teammates.
   PLAYMAKER: () => (
     <g>
-      <circle cx="32" cy="32" r="7" fill="currentColor" fillOpacity="0.4" stroke="currentColor" strokeWidth="2" />
-      <path
-        d="M32 22 L32 14 M29 17 L32 14 L35 17"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M32 42 L32 50 M29 47 L32 50 L35 47"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M22 32 L14 32 M17 29 L14 32 L17 35"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M42 32 L50 32 M47 29 L50 32 L47 35"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="32" cy="32" r="2" fill="currentColor" />
+      <circle cx="32" cy="30" r="8" {...S} />
+      <path d="M25.6 24.2 L17.5 17 M38.4 24.2 L46.5 17 M32 40 L32 46" {...S} />
+      <circle cx="12" cy="12" r="6" fill="currentColor" />
+      <circle cx="52" cy="12" r="6" fill="currentColor" />
+      <circle cx="32" cy="54" r="6" fill="currentColor" />
     </g>
   ),
 
-  // 抢断专家 — boot silhouette + studs + slide-tackle motion lines.
+  // 抢断专家 — boot tilted 45°, studs first, as in a slide tackle.
   TACKLER: () => (
-    <g>
+    <g transform="translate(32 32) rotate(-45) scale(0.9) translate(-26 -36)">
       <path
-        d="M14 46 L20 38 Q22 36, 26 36 L36 36 Q40 36, 42 34 L46 32 L48 36 L46 42 Q44 46, 38 48 L20 48 Q14 48, 14 46 Z"
-        fill="currentColor"
-        fillOpacity="0.4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
+        d="M10 20 H24 L27 29 L42 32 C50 34 54 38 54 43 V45 H10 Z"
+        {...S}
+        strokeWidth={5.5}
       />
-      <path
-        d="M22 50 L22 52 M28 50 L28 52 M34 50 L34 52 M40 50 L40 52"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M48 32 L54 28 M50 32 L54 28"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity="0.7"
-      />
-      <path d="M48 38 L52 38" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+      <path d="M17 45 V51 M29 45 V51 M41 45 V51" {...S} strokeWidth={5.5} />
+      <path d="M-4 28 H2 M-8 38 H2" {...S} strokeWidth={5.5} opacity="0.6" />
     </g>
   ),
 
-  // 铁壁 — shield + cross + impact lines.
+  // 铁壁 — shield with an inset inner outline.
   WALL: () => (
-    <g>
+    <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
       <path
-        d="M32 14 L46 20 L46 34 Q46 44, 32 50 Q18 44, 18 34 L18 20 Z"
-        fill="currentColor"
-        fillOpacity="0.4"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
+        transform="translate(32 32) scale(0.55) translate(-32 -32)"
+        d="M32 6 L53 13 V30 C53 44 44 53 32 58 C20 53 11 44 11 30 V13 Z"
+        {...S}
+        strokeWidth={6.4}
       />
       <path
-        d="M32 24 L32 40 M24 32 L40 32"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        opacity="0.8"
-      />
-      <path
-        d="M14 18 L18 22 M16 16 L20 20"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        opacity="0.6"
-      />
-      <path
-        d="M50 18 L46 22 M48 16 L44 20"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        opacity="0.6"
+        d="M32 6 L53 13 V30 C53 44 44 53 32 58 C20 53 11 44 11 30 V13 Z"
+        {...S}
+        strokeWidth={6}
       />
     </g>
   ),
 
-  // 闪电疾锋 — lightning bolt + speed lines.
+  // 闪电疾锋 — lightning bolt.
   SPEEDSTER: () => (
+    <path
+      d="M37 5 L13 36 H30 L26 59 L51 27 H34 Z"
+      {...S}
+      strokeWidth={3}
+      fill="currentColor"
+    />
+  ),
+
+  // 禁区之狐 — crosshair: always in the right spot.
+  POACHER: () => (
     <g>
-      <path
-        d="M36 12 L22 34 L30 34 L24 52 L42 28 L34 28 L40 12 Z"
-        fill="currentColor"
-        fillOpacity="0.5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path d="M14 18 L20 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-      <path d="M12 26 L18 26" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
-      <path d="M14 46 L20 46" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-      <path d="M44 50 L50 50" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      <circle cx="32" cy="32" r="19" {...S} />
+      <path d="M32 4 V15 M32 49 V60 M4 32 H15 M49 32 H60" {...S} />
+      <circle cx="32" cy="32" r="6" fill="currentColor" />
     </g>
   ),
+
+  // 大心脏 — heart with an ECG pulse.
+  COMPOSED: () => (
+    <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
+      <path d="M14 31 H22 L26 24 L31 40 L36 20 L40 34 L43 31 H50" {...S} />
+      <path
+        d="M32 55 C14 43 7 33 7 23 C7 15 13 9 21 9 C26 9 30 12 32 16 C34 12 38 9 43 9 C51 9 57 15 57 23 C57 33 50 43 32 55 Z"
+        {...S}
+        strokeWidth={6}
+      />
+    </g>
+  ),
+
+  // 铁人 — dumbbell.
+  PHYSICAL_BEAST: () => (
+    <g fill="currentColor">
+      <rect x="5" y="24" width="7" height="16" rx="2" />
+      <rect x="14" y="15" width="9" height="34" rx="2.5" />
+      <rect x="22" y="29" width="20" height="6" rx="1" />
+      <rect x="41" y="15" width="9" height="34" rx="2.5" />
+      <rect x="52" y="24" width="7" height="16" rx="2" />
+    </g>
+  ),
+};
+
+/**
+ * Per-specialty inner glyphs. v3 active codes use the minimal set
+ * above; retired v2 codes keep their original art below.
+ */
+const GLYPHS: Record<string, () => ReactElement> = {
+  ...V3_GLYPHS,
 
   // 传中狂魔 — corner-flag source ball, arcing cross, target dot.
   CROSSER: () => (
@@ -314,74 +274,6 @@ const GLYPHS: Record<string, () => ReactElement> = {
         fill="none"
       />
       <circle cx="48" cy="22" r="3" fill="currentColor" />
-    </g>
-  ),
-
-  // 禁区之狐 — fox head with ears, eyes, nose, whiskers.
-  POACHER: () => (
-    <g>
-      <path
-        d="M22 26 L26 16 L32 22 L38 16 L42 26 Q44 36, 38 44 Q34 50, 32 50 Q30 50, 26 44 Q20 36, 22 26 Z"
-        fill="currentColor"
-        fillOpacity="0.4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <circle cx="29" cy="32" r="1.5" fill="currentColor" />
-      <circle cx="35" cy="32" r="1.5" fill="currentColor" />
-      <path d="M32 38 L30 40 L34 40 Z" fill="currentColor" />
-      <path d="M28 38 L24 39 M36 38 L40 39" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
-      <path d="M26 16 L28 12 M38 16 L36 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
-    </g>
-  ),
-
-  // 泰山 — mountain peaks with snow cap + sun on horizon.
-  COMPOSED: () => (
-    <g>
-      <path
-        d="M14 50 L26 28 L32 36 L40 18 L50 50 Z"
-        fill="currentColor"
-        fillOpacity="0.4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M40 18 L46 32"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        opacity="0.5"
-      />
-      <path
-        d="M36 24 L40 18 L44 24 L42 26 L40 24 L38 26 Z"
-        fill="currentColor"
-        fillOpacity="0.6"
-      />
-      <path d="M10 50 L54 50" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
-      <circle cx="14" cy="22" r="2" fill="currentColor" opacity="0.6" />
-    </g>
-  ),
-
-  // 铁人 — flexed arm + fist + impact stars.
-  PHYSICAL_BEAST: () => (
-    <g>
-      <path
-        d="M16 38 a10 10 0 0 1 12 -12 L36 18 L40 22 L36 28 L28 28 L24 34 L20 38 Z"
-        fill="currentColor"
-        fillOpacity="0.4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <circle cx="42" cy="20" r="5" fill="currentColor" fillOpacity="0.6" stroke="currentColor" strokeWidth="2" />
-      <path
-        d="M48 14 L50 12 L50 16 L48 16 Z M52 22 L54 20 L54 24 Z"
-        fill="currentColor"
-        opacity="0.7"
-      />
-      <path d="M16 38 L14 46" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </g>
   ),
 
@@ -519,7 +411,7 @@ export function SpecialtyIcon({
       <svg
         viewBox="0 0 64 64"
         fill="none"
-        xmlns="http://www.w3.org/200/svg"
+        xmlns="http://www.w3.org/2000/svg"
         aria-label={code}
         role="img"
         className={clsx(
