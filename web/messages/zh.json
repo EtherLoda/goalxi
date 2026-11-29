@@ -1896,7 +1896,9 @@
     "staffFired": "已解雇 {role} {staff}（Lv.{level}），支付违约金 {fee}。",
     "staffFiredNoFee": "已解雇 {role} {staff}（Lv.{level}）。",
     "staffRenewed": "{role} {staff}（Lv.{level}）的合同已自动续约一个赛季。",
-    "staffContractExpired": "{role} {staff}（Lv.{level}）合同到期未续约，已离开球队。"
+    "staffContractExpired": "{role} {staff}（Lv.{level}）合同到期未续约，已离开球队。",
+    "friendRequestReceived": "{manager} 向你发送了好友申请。",
+    "friendRequestAccepted": "{manager} 同意了你的好友申请。"
   },
   "commentary": {
     "goal": {
@@ -3354,6 +3356,8 @@
     "exitView": "退出查看，回到我的球队",
     "mail": "邮件",
     "mailUnread": "{count} 封未读邮件",
+    "friends": "好友",
+    "friendsPending": "{count} 条好友申请",
     "preOpen": "S1 未开赛",
     "opensAt": "{when} 开赛",
     "opensInDays": "{days}天{hours}小时",
@@ -3457,5 +3461,42 @@
       "event": "活动",
       "maintenance": "维护"
     }
+  },
+  "friends": {
+    "title": "好友",
+    "subtitle": "与其他经理结为好友，快速浏览对方球队并发送邮件。",
+    "friendsTab": "好友列表",
+    "requestsTab": "好友申请",
+    "incoming": "收到的申请",
+    "outgoing": "发出的申请",
+    "noFriends": "还没有好友",
+    "noFriendsHint": "前往其他非 BOT 经理的档案页即可发送好友申请。",
+    "noIncoming": "暂无待处理的收到的申请。",
+    "noOutgoing": "暂无发出的待处理申请。",
+    "addFriend": "添加好友",
+    "requestSent": "已发送申请",
+    "cancelRequest": "撤回申请",
+    "accept": "同意",
+    "decline": "拒绝",
+    "friendsBadge": "已是好友",
+    "removeFriend": "删除好友",
+    "removeConfirm": "确定将 {name} 从好友列表中移除吗？",
+    "sendMail": "发邮件",
+    "viewClub": "浏览球队",
+    "noClub": "暂无执教球队",
+    "since": "成为好友于 {date}",
+    "modalTitle": "发送好友申请",
+    "modalSubtitle": "向 {name} 发送好友申请",
+    "noteLabel": "验证附言（选填）",
+    "notePlaceholder": "简单打个招呼或说明来意...",
+    "sendCta": "发送申请",
+    "sending": "发送中...",
+    "requestSentToast": "好友申请已发送。",
+    "acceptedToast": "已同意好友申请。",
+    "declinedToast": "已拒绝好友申请。",
+    "cancelledToast": "已撤回好友申请。",
+    "removedToast": "已删除好友。",
+    "actionFailed": "操作失败，请重试。",
+    "loadFailed": "加载好友数据失败。"
   }
 }

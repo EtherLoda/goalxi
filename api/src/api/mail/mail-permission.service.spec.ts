@@ -1,6 +1,12 @@
 import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
-import { MailBlockEntity, UserEntity, Uuid } from '@goalxi/database';
+import {
+  canonicalFriendPair,
+  FriendshipEntity,
+  MailBlockEntity,
+  UserEntity,
+  Uuid,
+} from '@goalxi/database';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { MailBotService } from './mail-bot.service';
@@ -13,6 +19,8 @@ describe('MailPermissionService BOT recipient guard', () => {
   let service: MailPermissionService;
   const userFindOne = jest.fn();
   const blockFindOne = jest.fn();
+  const blockInsertExecute = jest.fn();
+  const friendshipDelete = jest.fn();
   const isBotUser = jest.fn();
 
   beforeEach(async () => {
@@ -20,6 +28,10 @@ describe('MailPermissionService BOT recipient guard', () => {
     userFindOne.mockResolvedValue({ id: RECIPIENT_ID, deletedAt: null });
     blockFindOne.mockReset();
     blockFindOne.mockResolvedValue(null);
+    blockInsertExecute.mockReset();
+    blockInsertExecute.mockResolvedValue(undefined);
+    friendshipDelete.mockReset();
+    friendshipDelete.mockResolvedValue(undefined);
     isBotUser.mockReset();
     isBotUser.mockResolvedValue(true);
 
@@ -32,7 +44,22 @@ describe('MailPermissionService BOT recipient guard', () => {
         },
         {
           provide: getRepositoryToken(MailBlockEntity),
-          useValue: { findOne: blockFindOne },
+          useValue: {
+            findOne: blockFindOne,
+            createQueryBuilder: () => ({
+              insert: () => ({
+                into: () => ({
+                  values: () => ({
+                    orIgnore: () => ({ execute: blockInsertExecute }),
+                  }),
+                }),
+              }),
+            }),
+          },
+        },
+        {
+          provide: getRepositoryToken(FriendshipEntity),
+          useValue: { delete: friendshipDelete },
         },
         { provide: MailBotService, useValue: { isBotUser } },
       ],
@@ -74,5 +101,16 @@ describe('MailPermissionService BOT recipient guard', () => {
 
   it('is reachable through the M011 error code', () => {
     expect(ErrorCode.M011).toBe('mail.error.recipient_is_bot');
+  });
+
+  it('removes any friendship or pending request when blocking a user', async () => {
+    await service.blockUser(VIEWER_ID, RECIPIENT_ID);
+
+    expect(blockInsertExecute).toHaveBeenCalledTimes(1);
+    const [userLowId, userHighId] = canonicalFriendPair(
+      VIEWER_ID,
+      RECIPIENT_ID,
+    );
+    expect(friendshipDelete).toHaveBeenCalledWith({ userLowId, userHighId });
   });
 });

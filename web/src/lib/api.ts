@@ -3178,6 +3178,50 @@ export const api = {
       );
     },
   },
+
+  friends: {
+    list: async (): Promise<FriendItem[]> => {
+      return request<FriendItem[]>("/friends");
+    },
+    requests: async (): Promise<FriendRequestsResponse> => {
+      return request<FriendRequestsResponse>("/friends/requests");
+    },
+    getPendingCount: async (): Promise<{ count: number }> => {
+      return request<{ count: number }>("/friends/pending-count");
+    },
+    getStatus: async (userId: string): Promise<FriendStatusResponse> => {
+      return request<FriendStatusResponse>(`/friends/status/${userId}`);
+    },
+    sendRequest: async (
+      targetUserId: string,
+      note?: string,
+    ): Promise<FriendStatusResponse> => {
+      return request<FriendStatusResponse>("/friends/requests", {
+        method: "POST",
+        body: JSON.stringify({ targetUserId, ...(note ? { note } : {}) }),
+      });
+    },
+    acceptRequest: async (id: string): Promise<FriendStatusResponse> => {
+      return request<FriendStatusResponse>(`/friends/requests/${id}/accept`, {
+        method: "POST",
+      });
+    },
+    declineRequest: async (id: string): Promise<void> => {
+      return request<void>(`/friends/requests/${id}/decline`, {
+        method: "POST",
+      });
+    },
+    cancelRequest: async (id: string): Promise<void> => {
+      return request<void>(`/friends/requests/${id}`, {
+        method: "DELETE",
+      });
+    },
+    remove: async (userId: string): Promise<void> => {
+      return request<void>(`/friends/${userId}`, {
+        method: "DELETE",
+      });
+    },
+  },
 };
 
 interface TransferAuction {
@@ -3725,6 +3769,57 @@ interface SearchLeagueResult {
   name: string;
   tier: number;
   tierDivision: number;
+}
+
+export interface FriendManager {
+  id: string;
+  username: string;
+  displayName: string;
+  avatar: string | null;
+  supporterLevel: number;
+}
+
+export interface FriendTeam {
+  id: string;
+  name: string;
+  shortCode: string;
+  logoUrl: string | null;
+  leagueId: string | null;
+  leagueName: string | null;
+}
+
+export interface FriendItem {
+  friendshipId: string;
+  since: string;
+  manager: FriendManager;
+  team: FriendTeam | null;
+}
+
+export interface FriendRequestItem {
+  id: string;
+  note: string | null;
+  createdAt: string;
+  manager: FriendManager;
+  team: FriendTeam | null;
+}
+
+export interface FriendRequestsResponse {
+  incoming: FriendRequestItem[];
+  outgoing: FriendRequestItem[];
+}
+
+export type FriendRelationStatus =
+  | "self"
+  | "bot"
+  | "blocked"
+  | "none"
+  | "outgoing_pending"
+  | "incoming_pending"
+  | "friends";
+
+export interface FriendStatusResponse {
+  status: FriendRelationStatus;
+  requestId?: string;
 }
 
 export type {

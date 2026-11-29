@@ -1,6 +1,12 @@
 import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
-import { MailBlockEntity, UserEntity, Uuid } from '@goalxi/database';
+import {
+  canonicalFriendPair,
+  FriendshipEntity,
+  MailBlockEntity,
+  UserEntity,
+  Uuid,
+} from '@goalxi/database';
 import {
   ForbiddenException,
   Injectable,
@@ -18,6 +24,8 @@ export class MailPermissionService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(MailBlockEntity)
     private readonly blockRepository: Repository<MailBlockEntity>,
+    @InjectRepository(FriendshipEntity)
+    private readonly friendshipRepository: Repository<FriendshipEntity>,
     private readonly botService: MailBotService,
   ) {}
 
@@ -124,6 +132,9 @@ export class MailPermissionService {
       .values({ blockerId: viewerId, blockedId: targetId })
       .orIgnore()
       .execute();
+
+    const [userLowId, userHighId] = canonicalFriendPair(viewerId, targetId);
+    await this.friendshipRepository.delete({ userLowId, userHighId });
   }
 
   async unblockUser(viewerId: Uuid, targetId: Uuid): Promise<void> {

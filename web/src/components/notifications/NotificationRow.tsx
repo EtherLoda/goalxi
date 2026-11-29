@@ -171,6 +171,18 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-tertiary/20",
     text: "text-tertiary",
   },
+  FRIEND_REQUEST_RECEIVED: {
+    icon: "person_add",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
+  FRIEND_REQUEST_ACCEPTED: {
+    icon: "handshake",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
 };
 
 const FALLBACK_ICON: IconStyle = {
@@ -200,6 +212,8 @@ const TYPE_TO_KEY: Record<string, string> = {
   STAFF_FIRED: "staffFiredNoFee",
   STAFF_RENEWED: "staffRenewed",
   STAFF_CONTRACT_EXPIRED: "staffContractExpired",
+  FRIEND_REQUEST_RECEIVED: "friendRequestReceived",
+  FRIEND_REQUEST_ACCEPTED: "friendRequestAccepted",
 };
 
 function formatAmount(amount: number): string {
@@ -343,6 +357,7 @@ export function NotificationRow({
             data.totalFans != null
               ? Number(data.totalFans).toLocaleString()
               : "",
+          manager: data.requesterName ?? data.accepterName ?? "",
         })
       : null;
 
@@ -380,19 +395,24 @@ export function NotificationRow({
     data.staffRole === "youth_coach" ||
     data.staffRole === "youth_scout" ||
     data.staffRole === "youth_analyst";
-  const href = isStaff
-    ? `/${locale}/${isAcademyStaff ? "academy/staff" : "staff"}`
-    : isMatch && data.matchId
-      ? `/${locale}/matches/${data.matchId}`
-      : data.playerId
-        ? `/${locale}/players/${data.playerId}`
-        : data.stadiumId
-          ? `/${locale}/stadium/${data.stadiumId}`
-          : // Rows written before the payload carried `stadiumId` still know
-            // their team, and the entry page resolves it to the ground.
-            data.teamId
-            ? `/${locale}/club/stadium?team=${data.teamId}`
-            : null;
+  const href =
+    type === "FRIEND_REQUEST_RECEIVED"
+      ? `/${locale}/friends?tab=requests`
+      : type === "FRIEND_REQUEST_ACCEPTED"
+        ? `/${locale}/friends`
+        : isStaff
+          ? `/${locale}/${isAcademyStaff ? "academy/staff" : "staff"}`
+          : isMatch && data.matchId
+            ? `/${locale}/matches/${data.matchId}`
+            : data.playerId
+              ? `/${locale}/players/${data.playerId}`
+              : data.stadiumId
+                ? `/${locale}/stadium/${data.stadiumId}`
+                : // Rows written before the payload carried `stadiumId` still know
+                  // their team, and the entry page resolves it to the ground.
+                  data.teamId
+                  ? `/${locale}/club/stadium?team=${data.teamId}`
+                  : null;
 
   const content = (
     <div

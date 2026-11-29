@@ -1,5 +1,6 @@
 import { AuthModule } from '@/api/auth/auth.module';
 import {
+  FriendshipEntity,
   MailBlockEntity,
   MailMessageEntity,
   MailMessageReferenceEntity,
@@ -30,6 +31,7 @@ import { MailController } from './mail.controller';
       MailMessageEntity,
       MailMessageReferenceEntity,
       MailBlockEntity,
+      FriendshipEntity,
       UserEntity,
       PlayerEntity,
       MatchEntity,
@@ -47,6 +49,6 @@ import { MailController } from './mail.controller';
     MailReferenceService,
     MailSystemService,
   ],
-  exports: [MailThreadService, MailSystemService],
+  exports: [MailThreadService, MailSystemService, MailBotService],
 })
 export class MailModule {}

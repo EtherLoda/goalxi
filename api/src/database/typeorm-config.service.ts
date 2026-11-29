@@ -10,6 +10,7 @@ import {
   ForumPostEntity,
   ForumReactionEntity,
   ForumThreadEntity,
+  FriendshipEntity,
   LeagueEntity,
   LeagueStandingEntity,
   MatchEntity,
@@ -120,6 +121,7 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
         YouthOfferEntity,
         YouthFixtureRequestEntity,
         YouthPlayerEntity,
+        FriendshipEntity,
       ],
       // Exclude `*.spec.ts` / `*.spec.js` so Jest tripwire specs that
       // live next to migrations (see 1722000000000-UnifyYouthIntoPlayer

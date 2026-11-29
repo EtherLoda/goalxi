@@ -41,13 +41,14 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [leagueName, setLeagueName] = useState<string | null>(null);
   const [mailUnreadCount, setMailUnreadCount] = useState(0);
+  const [friendPendingCount, setFriendPendingCount] = useState(0);
 
-  // Mail is polled rather than pushed (MVP): 120s is the agreed cadence,
-  // plus an immediate refresh when the tab regains focus or a mail page
-  // dispatches `goalxi:mail-read`.
+  // Mail & friend-requests are polled rather than pushed (MVP): 120s is the
+  // agreed cadence, plus an immediate refresh when the tab regains focus or
+  // a mail/friends page dispatches `goalxi:mail-read` / `goalxi:friends-changed`.
   useEffect(() => {
     let cancelled = false;
-    const refresh = () => {
+    const refreshMail = () => {
       api.mail
         .getUnreadCount()
         .then(({ count }) => {
@@ -55,19 +56,33 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
         })
         .catch(() => null);
     };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") refresh();
+    const refreshFriends = () => {
+      api.friends
+        .getPendingCount()
+        .then(({ count }) => {
+          if (!cancelled) setFriendPendingCount(count);
+        })
+        .catch(() => null);
     };
-    refresh();
-    const timer = window.setInterval(refresh, 120_000);
-    window.addEventListener("goalxi:mail-read", refresh);
-    window.addEventListener("focus", refresh);
+    const refreshAll = () => {
+      refreshMail();
+      refreshFriends();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refreshAll();
+    };
+    refreshAll();
+    const timer = window.setInterval(refreshAll, 120_000);
+    window.addEventListener("goalxi:mail-read", refreshMail);
+    window.addEventListener("goalxi:friends-changed", refreshFriends);
+    window.addEventListener("focus", refreshAll);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-      window.removeEventListener("goalxi:mail-read", refresh);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("goalxi:mail-read", refreshMail);
+      window.removeEventListener("goalxi:friends-changed", refreshFriends);
+      window.removeEventListener("focus", refreshAll);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
@@ -231,6 +246,25 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
           className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"
         >
           <AppIcon name="storefront" />
+        </Link>
+
+        {/* Friends icon — opens friends list and pending requests. */}
+        <Link
+          href={`/${locale}/friends`}
+          aria-label={t("friends")}
+          title={
+            friendPendingCount > 0
+              ? t("friendsPending", { count: friendPendingCount })
+              : t("friends")
+          }
+          className="relative w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"
+        >
+          <AppIcon name="group" />
+          {friendPendingCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-label text-[9px] font-black leading-none text-on-primary">
+              {friendPendingCount > 99 ? "99+" : friendPendingCount}
+            </span>
+          )}
         </Link>
 
         {/* Mail icon — opens the dedicated mailbox. The badge is the real

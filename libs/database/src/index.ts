@@ -55,6 +55,7 @@ export * from "./entities/cup.entity";
 export * from "./entities/system-config.entity";
 export * from "./entities/forum";
 export * from "./entities/mail";
+export * from "./entities/friendship.entity";
 export * from "./entities/bankruptcy";
 export * from "./utils/password.util";
 export * from "./utils/position-fit.util";

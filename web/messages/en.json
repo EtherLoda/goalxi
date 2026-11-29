@@ -1896,7 +1896,9 @@
     "staffFired": "Dismissed {role} {staff} (Lv.{level}) with a termination fee of {fee}.",
     "staffFiredNoFee": "Dismissed {role} {staff} (Lv.{level}).",
     "staffRenewed": "{role} {staff} (Lv.{level}) has automatically renewed their contract for another season.",
-    "staffContractExpired": "{role} {staff} (Lv.{level}) has left the club after their contract expired."
+    "staffContractExpired": "{role} {staff} (Lv.{level}) has left the club after their contract expired.",
+    "friendRequestReceived": "{manager} sent you a friend request.",
+    "friendRequestAccepted": "{manager} accepted your friend request."
   },
   "commentary": {
     "goal": {
@@ -3354,6 +3356,8 @@
     "exitView": "Exit and return to my club",
     "mail": "Mail",
     "mailUnread": "{count} unread mail",
+    "friends": "Friends",
+    "friendsPending": "{count} pending friend requests",
     "preOpen": "S1 pre-season",
     "opensAt": "Kicks off {when}",
     "opensInDays": "{days}d {hours}h",
@@ -3457,5 +3461,42 @@
       "event": "Event",
       "maintenance": "Maintenance"
     }
+  },
+  "friends": {
+    "title": "Friends",
+    "subtitle": "Connect with other managers, visit their clubs, and send mail quickly.",
+    "friendsTab": "Friends",
+    "requestsTab": "Requests",
+    "incoming": "Incoming Requests",
+    "outgoing": "Sent Requests",
+    "noFriends": "No friends yet",
+    "noFriendsHint": "Visit another manager's profile to send a friend request.",
+    "noIncoming": "No pending incoming requests.",
+    "noOutgoing": "No pending sent requests.",
+    "addFriend": "Add Friend",
+    "requestSent": "Request Sent",
+    "cancelRequest": "Cancel Request",
+    "accept": "Accept",
+    "decline": "Decline",
+    "friendsBadge": "Friends",
+    "removeFriend": "Remove Friend",
+    "removeConfirm": "Remove {name} from your friends?",
+    "sendMail": "Send Mail",
+    "viewClub": "View Club",
+    "noClub": "No active club",
+    "since": "Friends since {date}",
+    "modalTitle": "Send Friend Request",
+    "modalSubtitle": "Send a request to {name}",
+    "noteLabel": "Note (optional)",
+    "notePlaceholder": "Say hello or mention your club...",
+    "sendCta": "Send Request",
+    "sending": "Sending...",
+    "requestSentToast": "Friend request sent.",
+    "acceptedToast": "Friend request accepted.",
+    "declinedToast": "Friend request declined.",
+    "cancelledToast": "Friend request cancelled.",
+    "removedToast": "Removed from friends.",
+    "actionFailed": "Action failed. Please try again.",
+    "loadFailed": "Failed to load friends."
   }
 }
