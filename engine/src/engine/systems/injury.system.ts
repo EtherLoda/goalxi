@@ -168,11 +168,9 @@ export class InjurySystem {
       chance *= 1 - 0.1 * doctorLevel;
     }
 
-    // v2 specialty robustness — applied last so the multiplier
+    // v3 specialty robustness — applied last so the multiplier
     // composes with every other modifier rather than being
-    // double-discounted. < 1.0 for PHYSICAL_BEAST (any actionType) and
-    // AERIAL_THREAT (when actionType === 'jump', gated by the engine
-    // call site — InjurySystem stays specialty-agnostic).
+    // double-discounted. < 1.0 for PHYSICAL_BEAST (any actionType).
     chance *= injuryMult;
 
     return chance;

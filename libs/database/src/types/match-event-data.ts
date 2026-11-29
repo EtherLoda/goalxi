@@ -213,6 +213,13 @@ export type MatchEventData =
  * `formatSpecialtyBonus` helper in `web/src/lib/specialty-bonus.ts`
  * to render "+14% 效果" / "+14% boost" instead.
  */
+export type SpecialtyContributionKind =
+    | 'signature'
+    | 'combo'
+    | 'counter'
+    | 'override'
+    | 'negative';
+
 export interface SpecialtyContribution {
     playerId: number;
     /** `ActiveCoreSpecialty` string, e.g. 'AERIAL_THREAT' | 'DRIBBLER'. */
@@ -230,8 +237,7 @@ export interface SpecialtyContribution {
     /**
      * The player's role in this event. Distinct from `effectKey`
      * because one player can hold multiple roles/hooks in a single
-     * event (rare but possible — e.g. a SAVING_MASTER GK whose
-     * SWEEPER_KEEPER aura also fired on the same play).
+     * event.
      */
     role:
         | 'shooter'
@@ -248,4 +254,14 @@ export interface SpecialtyContribution {
         | 'generic';
     /** Engine guarantee: ≤1 primary per event. */
     isPrimary: boolean;
+    /** Specialty v3 event nature classification. Absent on legacy v2 rows. */
+    kind?: SpecialtyContributionKind;
+    /** Specialty v3 scenario identifier driving FE commentary & badges. */
+    scenarioCode?: string;
+    /** True when this entry represents a Track C negative specialty event. */
+    isNegative?: boolean;
+    /** True when Track B counterfactual CRN check proved the outcome flipped. */
+    decisive?: boolean;
+    /** Linked combo teammate or counter opponent player id. */
+    partnerPlayerId?: number;
 }

@@ -820,3 +820,129 @@ describe('visibleKeyEvents (compact vs detailed)', () => {
     }
   });
 });
+
+describe('MatchKeyEvents · Specialty v3 scenarios & compact visibility', () => {
+  it('builds a v3 chip even when multiplier is 1.0 and exposes combo partner icons', () => {
+    const result = extractKeyEvents(
+      [
+        ev({
+          eventClassId: 3,
+          outcomeId: 1,
+          typeName: 'goal',
+          minute: 31,
+          teamId: home,
+          playerId: 101,
+          data: { playerName: '李雷', assistName: '韩梅梅' },
+          specialtyContributions: [
+            {
+              playerId: 202,
+              specialtyCode: 'PLAYMAKER',
+              tier: 'GOLD',
+              effectKey: 'combo_through_run',
+              multiplier: 1.0,
+              role: 'assister',
+              isPrimary: true,
+              kind: 'combo',
+              scenarioCode: 'COMBO_THROUGH_RUN',
+              partnerPlayerId: 101,
+            },
+            {
+              playerId: 101,
+              specialtyCode: 'SPEEDSTER',
+              tier: 'SILVER',
+              effectKey: 'combo_through_run',
+              multiplier: 1.0,
+              role: 'shooter',
+              isPrimary: false,
+              kind: 'combo',
+            },
+          ],
+        }),
+      ],
+      roster,
+      home,
+      away,
+      'zh',
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0].specialtyChip).toMatchObject({
+      code: 'PLAYMAKER',
+      tier: 'GOLD',
+      kind: 'combo',
+      tone: 'combo',
+      tagText: '致命连线',
+      partnerCode: 'SPEEDSTER',
+      partnerTier: 'SILVER',
+    });
+  });
+
+  it('surfaces v3 saves, counter turnovers, and negative fouls in compact mode while keeping plain shots hidden', () => {
+    const entries = extractKeyEvents(
+      [
+        ev({
+          eventClassId: 3,
+          outcomeId: 4,
+          typeName: 'miss',
+          minute: 15,
+          teamId: home,
+          playerId: 101,
+        }),
+        ev({
+          eventClassId: 3,
+          outcomeId: 2,
+          typeName: 'save',
+          minute: 28,
+          teamId: home,
+          playerId: 101,
+          specialtyContributions: [
+            {
+              playerId: 303,
+              specialtyCode: 'WALL',
+              tier: 'GOLD',
+              effectKey: 'gk_save',
+              multiplier: 1.0,
+              role: 'gk',
+              isPrimary: true,
+              kind: 'override',
+              scenarioCode: 'MIRACLE_SAVE',
+              decisive: true,
+            },
+          ],
+        }),
+        ev({
+          eventClassId: 4,
+          outcomeId: 5,
+          typeName: 'foul',
+          minute: 66,
+          teamId: home,
+          playerId: 101,
+          specialtyContributions: [
+            {
+              playerId: 101,
+              specialtyCode: 'COMPOSED',
+              tier: 'SILVER',
+              effectKey: 'restraint',
+              multiplier: 1.0,
+              role: 'fouler',
+              isPrimary: true,
+              kind: 'override',
+              scenarioCode: 'COMPOSED_RESTRAINT',
+              decisive: true,
+            },
+          ],
+        }),
+      ],
+      roster,
+      home,
+      away,
+      'zh',
+    );
+
+    const compact = visibleKeyEvents(entries, false);
+    expect(compact).toHaveLength(2);
+    expect(compact[0].label).toBe('Jim');
+    expect(compact[0].specialtyChip?.tagText).toBe('极限神扑');
+    expect(compact[1].kind).toBe('specialty');
+    expect(compact[1].specialtyChip?.label).toBe('大心脏');
+  });
+});

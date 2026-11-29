@@ -200,35 +200,30 @@ describe('createTeam — v2 specialty distribution', () => {
       }
     }
 
-    // Standard error on a proportion with N=2000 and p=0.5
-    // is ~1.1%. We allow ±3% slack — tight enough to catch
-    // a 5/25/70 regression, loose enough not to flake.
-    //
-    // v2.8.1: 2000 players = 1750 outfield (5/15/30/50) +
-    // 250 GK (1/3/6/90). Mixed mean: gold 4.5% / silver 13.5%
-    // / bronze 27% / noSpec 55%. Old test expected pure
-    // outfield (5/15/30/50) — now widened to bracket the mixed
-    // distribution.
+    // Standard error on a proportion with N=2000 and p=0.4
+    // is ~1.1%. Unified v3 distribution (4/12/24/60) applies
+    // equally to outfield and GK players.
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     const goldPct = counts.GOLD / total;
     const silverPct = counts.SILVER / total;
     const bronzePct = counts.BRONZE / total;
     const noSpecPct = counts.NO_SPEC / total;
 
-    expect(goldPct).toBeGreaterThan(0.02);
-    expect(goldPct).toBeLessThan(0.08);
-    expect(silverPct).toBeGreaterThan(0.10);
-    expect(silverPct).toBeLessThan(0.17);
-    expect(bronzePct).toBeGreaterThan(0.24);
-    expect(bronzePct).toBeLessThan(0.30);
-    expect(noSpecPct).toBeGreaterThan(0.52);
-    expect(noSpecPct).toBeLessThan(0.58);
+    expect(goldPct).toBeGreaterThan(0.015);
+    expect(goldPct).toBeLessThan(0.07);
+    expect(silverPct).toBeGreaterThan(0.09);
+    expect(silverPct).toBeLessThan(0.15);
+    expect(bronzePct).toBeGreaterThan(0.21);
+    expect(bronzePct).toBeLessThan(0.27);
+    expect(noSpecPct).toBeGreaterThan(0.56);
+    expect(noSpecPct).toBeLessThan(0.64);
   });
 
-  it('never produces a deprecated v1 code (HEADER, LPASS, etc.)', async () => {
+  it('never produces a deprecated or retired code (HEADER, LPASS, CROSSER, etc.)', async () => {
     const DEPRECATED_CODES = new Set([
       'HEADER', 'LPASS', 'CROSS', 'DRBLE', 'LSHT', 'CLUCH',
       'TACKL', 'PSAVE', 'CNTR', 'REBND', 'FSTRT',
+      'CROSSER', 'SAVING_MASTER', 'SWEEPER_KEEPER',
     ]);
     for (let i = 0; i < 50; i++) {
       const manager = noopEntityManager();
@@ -273,9 +268,9 @@ describe('createTeam — v2 specialty distribution', () => {
         if (p.coreSpecialty) seenCodes.add(p.coreSpecialty);
       }
     }
-    // 100 teams × 16 = 1600 players; v2 rolls uniformly so
-    // every code should be hit at least a few times.
-    expect(seenCodes.size).toBeGreaterThanOrEqual(10);
+    // 100 teams × 16 = 1600 players; v3 rolls uniformly so
+    // all 9 active codes should be hit.
+    expect(seenCodes.size).toBe(ACTIVE_SPECIALTIES.length);
   });
 
   it('mirrors coreSpecialty into the legacy abilities array (for migration)', async () => {

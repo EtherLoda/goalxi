@@ -2,14 +2,17 @@ import {
   ACTIVE_SPECIALTIES,
   ACTIVE_SPECIALTY_SET,
   DEPRECATED_SPECIALTIES,
-  GK_SPECIALTIES,
-  GK_SPECIALTY_SET,
-  OUTFIELD_SPECIALTIES,
-  OUTFIELD_SPECIALTY_SET,
+  GK_COMPATIBLE_SPECIALTIES,
+  GK_COMPATIBLE_SPECIALTY_SET,
+  RETIRED_V2_SPECIALTIES,
   TIER_DISTRIBUTION,
+  TIER_NEGATIVE_MULTIPLIERS,
+  TIER_TRIGGER_WEIGHTS,
   isActiveSpecialty,
   isDeprecatedSpecialty,
   isKnownSpecialty,
+  isRetiredV2Specialty,
+  migrateSpecialtyCodeV2ToV3,
 } from '../constants/specialty-codes';
 import { rollSpecialty, rollSpecialtyOrThrow } from './specialty-generator';
 
@@ -27,21 +30,19 @@ function seeded(seed: number): () => number {
   };
 }
 
-describe('rollSpecialty', () => {
-  it('returns null ~50% of the time across a large sample (outfield path)', () => {
+describe('rollSpecialty (v3 unified 40% distribution)', () => {
+  it('returns null ~60% of the time across a large sample (outfield path)', () => {
     let nullCount = 0;
     const N = 100_000;
     for (let i = 0; i < N; i++) {
       if (rollSpecialty(seeded(i), false) === null) nullCount++;
     }
     const ratio = nullCount / N;
-    // ±1% tolerance on the 50% target. With N=100k the standard
-    // deviation is well under 0.5%, so this is a tight check.
-    expect(ratio).toBeGreaterThan(0.49);
-    expect(ratio).toBeLessThan(0.51);
+    expect(ratio).toBeGreaterThan(0.59);
+    expect(ratio).toBeLessThan(0.61);
   });
 
-  it('tier distribution among specialty-having players is 5/15/30 (Gold/Silver/Bronze)', () => {
+  it('tier distribution among specialty-having players is 4/12/24 → 10/30/60 (outfield)', () => {
     const counts = { GOLD: 0, SILVER: 0, BRONZE: 0 };
     const N = 100_000;
     for (let i = 0; i < N; i++) {
@@ -49,12 +50,9 @@ describe('rollSpecialty', () => {
       if (r !== null) counts[r.tier]++;
     }
     const total = counts.GOLD + counts.SILVER + counts.BRONZE;
-    // Proportions are: 5/50 = 10% Gold, 15/50 = 30% Silver, 30/50 = 60% Bronze
-    // (since we're conditioning on "has a specialty").
     const goldPct = counts.GOLD / total;
     const silverPct = counts.SILVER / total;
     const bronzePct = counts.BRONZE / total;
-    // ±1.5% tolerance — with N=100k the stddev on each ratio is ~0.15%.
     expect(goldPct).toBeGreaterThan(0.085);
     expect(goldPct).toBeLessThan(0.115);
     expect(silverPct).toBeGreaterThan(0.285);
@@ -63,12 +61,7 @@ describe('rollSpecialty', () => {
     expect(bronzePct).toBeLessThan(0.615);
   });
 
-  it('tier distribution holds in the GK pool (2 codes, 1/3/6/90 — v2.8.1)', () => {
-    // v2.8.1: GK 走 GOALKEEPER_TIER_DISTRIBUTION (1/3/6/90),
-    // 不是 outfield 的 TIER_DISTRIBUTION (5/15/30/50). 只有 10%
-    // GK 有特技 (vs outfield 50%), 守门员是场上最稀缺位置,
-    // GK with spec 应该像 "discovery"。条件化 tier ratio
-    // (Gold 10% / Silver 30% / Bronze 60% of "has spec") 不变。
+  it('tier distribution holds in the GK pool (unified 4/12/24/60)', () => {
     const counts = { GOLD: 0, SILVER: 0, BRONZE: 0 };
     const N = 100_000;
     for (let i = 0; i < N; i++) {
@@ -79,8 +72,6 @@ describe('rollSpecialty', () => {
     const goldPct = counts.GOLD / total;
     const silverPct = counts.SILVER / total;
     const bronzePct = counts.BRONZE / total;
-    // ±1.5% tolerance. The conditional ratio is the same as
-    // outfield (5/15/30 → 10/30/60).
     expect(goldPct).toBeGreaterThan(0.085);
     expect(goldPct).toBeLessThan(0.115);
     expect(silverPct).toBeGreaterThan(0.285);
@@ -89,9 +80,7 @@ describe('rollSpecialty', () => {
     expect(bronzePct).toBeLessThan(0.615);
   });
 
-  it('v2.8.1: GK has-spec rate is 10% (vs outfield 50%)', () => {
-    // User 2026-08-25 request: GK specialty is 5× rarer. outfield
-    // 50% have spec, GK only 10%. ±0.5% tolerance with N=100k.
+  it('v3: both outfield and GK have-spec rate is unified at 40%', () => {
     let outfieldHasSpec = 0;
     let gkHasSpec = 0;
     const N = 100_000;
@@ -101,63 +90,57 @@ describe('rollSpecialty', () => {
     }
     const outfieldRate = outfieldHasSpec / N;
     const gkRate = gkHasSpec / N;
-    // outfield ~50% (TIER_DISTRIBUTION.NO_SPEC = 50)
-    expect(outfieldRate).toBeGreaterThan(0.495);
-    expect(outfieldRate).toBeLessThan(0.505);
-    // GK ~10% (GOALKEEPER_TIER_DISTRIBUTION.NO_SPEC = 90)
-    expect(gkRate).toBeGreaterThan(0.095);
-    expect(gkRate).toBeLessThan(0.105);
+    expect(outfieldRate).toBeGreaterThan(0.39);
+    expect(outfieldRate).toBeLessThan(0.41);
+    expect(gkRate).toBeGreaterThan(0.39);
+    expect(gkRate).toBeLessThan(0.41);
   });
 
-  it('outfield path: returned codes are always from the outfield pool (never GK, never deprecated)', () => {
+  it('outfield path: returned codes are always from the 9 universal codes (never retired/deprecated)', () => {
     for (let i = 0; i < 10_000; i++) {
       const r = rollSpecialty(seeded(i + 100), false);
       if (r === null) continue;
-      expect(OUTFIELD_SPECIALTY_SET.has(r.code)).toBe(true);
-      expect(GK_SPECIALTY_SET.has(r.code)).toBe(false);
+      expect(ACTIVE_SPECIALTY_SET.has(r.code)).toBe(true);
       expect(DEPRECATED_SPECIALTIES.includes(r.code as any)).toBe(false);
+      expect(RETIRED_V2_SPECIALTIES.includes(r.code as any)).toBe(false);
     }
   });
 
-  it('GK path: returned codes are always from the GK pool (never outfield, never deprecated)', () => {
+  it('GK path: returned codes are always from the 6 GK-compatible universal codes (never DRIBBLER/TACKLER/POACHER)', () => {
+    const outfieldOnly = new Set(['DRIBBLER', 'TACKLER', 'POACHER']);
     for (let i = 0; i < 10_000; i++) {
       const r = rollSpecialty(seeded(i + 200), true);
       if (r === null) continue;
-      expect(GK_SPECIALTY_SET.has(r.code)).toBe(true);
-      expect(OUTFIELD_SPECIALTY_SET.has(r.code)).toBe(false);
+      expect(GK_COMPATIBLE_SPECIALTY_SET.has(r.code)).toBe(true);
+      expect(ACTIVE_SPECIALTY_SET.has(r.code)).toBe(true);
+      expect(outfieldOnly.has(r.code)).toBe(false);
       expect(DEPRECATED_SPECIALTIES.includes(r.code as any)).toBe(false);
+      expect(RETIRED_V2_SPECIALTIES.includes(r.code as any)).toBe(false);
     }
   });
 
-  it('outfield path covers all 10 outfield codes (no code is unreachable)', () => {
-    // Chi-square-style sanity check: each of the 10 outfield codes
-    // should appear at least once in a modest sample. Catches "we
-    // forgot to include the new code in the pool" regressions
-    // (and would catch a future contributor accidentally putting an
-    // outfield code behind the GK gate).
+  it('outfield path covers all 9 universal active codes', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 10_000; i++) {
       const r = rollSpecialty(seeded(i + 300), false);
       if (r !== null) seen.add(r.code);
     }
-    expect(seen.size).toBe(OUTFIELD_SPECIALTIES.length);
-    for (const code of OUTFIELD_SPECIALTIES) {
+    expect(seen.size).toBe(9);
+    expect(seen.size).toBe(ACTIVE_SPECIALTIES.length);
+    for (const code of ACTIVE_SPECIALTIES) {
       expect(seen.has(code)).toBe(true);
     }
   });
 
-  it('GK path covers both GK codes (no code is unreachable)', () => {
-    // Same as the outfield version, just for the 2-code GK pool.
-    // Smaller sample is fine — 10k against a 2-code pool yields an
-    // expected ~5000 hits per code, which is plenty to surface a
-    // missing entry.
+  it('GK path covers all 6 GK-compatible codes', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 10_000; i++) {
       const r = rollSpecialty(seeded(i + 400), true);
       if (r !== null) seen.add(r.code);
     }
-    expect(seen.size).toBe(GK_SPECIALTIES.length);
-    for (const code of GK_SPECIALTIES) {
+    expect(seen.size).toBe(6);
+    expect(seen.size).toBe(GK_COMPATIBLE_SPECIALTIES.length);
+    for (const code of GK_COMPATIBLE_SPECIALTIES) {
       expect(seen.has(code)).toBe(true);
     }
   });
@@ -166,10 +149,6 @@ describe('rollSpecialty', () => {
     const r1 = rollSpecialty(seeded(42), false);
     const r2 = rollSpecialty(seeded(42), false);
     expect(r1).toEqual(r2);
-    // Different isGoalkeeper flag → different pool, different result.
-    // Not asserting the exact result here (deterministic within a
-    // path is the property that matters); the GK-vs-outfield
-    // disjointness tests above cover cross-path divergence.
   });
 });
 
@@ -179,7 +158,7 @@ describe('rollSpecialtyOrThrow', () => {
       const r = rollSpecialtyOrThrow(seeded(i + 500), false);
       expect(r).not.toBeNull();
       expect(r.code).toBeDefined();
-      expect(OUTFIELD_SPECIALTY_SET.has(r.code)).toBe(true);
+      expect(ACTIVE_SPECIALTY_SET.has(r.code)).toBe(true);
       expect(['GOLD', 'SILVER', 'BRONZE']).toContain(r.tier);
     }
   });
@@ -189,23 +168,33 @@ describe('rollSpecialtyOrThrow', () => {
       const r = rollSpecialtyOrThrow(seeded(i + 600), true);
       expect(r).not.toBeNull();
       expect(r.code).toBeDefined();
-      expect(GK_SPECIALTY_SET.has(r.code)).toBe(true);
+      expect(GK_COMPATIBLE_SPECIALTY_SET.has(r.code)).toBe(true);
       expect(['GOLD', 'SILVER', 'BRONZE']).toContain(r.tier);
     }
   });
 });
 
-describe('type guards', () => {
+describe('type guards & v3 constants', () => {
   it('isActiveSpecialty narrows correctly', () => {
-    // `isActiveSpecialty` is a TS type guard — verify it accepts all
-    // 12 active codes and rejects unknown ones / null / undefined.
     for (const code of ACTIVE_SPECIALTIES) {
       expect(isActiveSpecialty(code)).toBe(true);
     }
+    expect(isActiveSpecialty('SAVING_MASTER')).toBe(false);
+    expect(isActiveSpecialty('SWEEPER_KEEPER')).toBe(false);
+    expect(isActiveSpecialty('CROSSER')).toBe(false);
     expect(isActiveSpecialty('NOT_REAL')).toBe(false);
-    expect(isActiveSpecialty('LONG_SHOT')).toBe(false); // deprecated, not active
+    expect(isActiveSpecialty('LONG_SHOT')).toBe(false);
     expect(isActiveSpecialty(null)).toBe(false);
     expect(isActiveSpecialty(undefined)).toBe(false);
+  });
+
+  it('isRetiredV2Specialty narrows the 3 retired v2 codes', () => {
+    for (const code of RETIRED_V2_SPECIALTIES) {
+      expect(isRetiredV2Specialty(code)).toBe(true);
+    }
+    expect(isRetiredV2Specialty('WALL')).toBe(false);
+    expect(isRetiredV2Specialty('LONG_SHOT')).toBe(false);
+    expect(isRetiredV2Specialty(null)).toBe(false);
   });
 
   it('isDeprecatedSpecialty narrows correctly', () => {
@@ -216,7 +205,7 @@ describe('type guards', () => {
     expect(isDeprecatedSpecialty(null)).toBe(false);
   });
 
-  it('isKnownSpecialty returns true for both pools', () => {
+  it('isKnownSpecialty returns true for both active and deprecated pools', () => {
     for (const code of ACTIVE_SPECIALTIES) {
       expect(isKnownSpecialty(code)).toBe(true);
     }
@@ -225,6 +214,34 @@ describe('type guards', () => {
     }
     expect(isKnownSpecialty('FAKE_CODE')).toBe(false);
     expect(isKnownSpecialty(null)).toBe(false);
+  });
+
+  it('TIER_TRIGGER_WEIGHTS and TIER_NEGATIVE_MULTIPLIERS follow v3 monotonicity', () => {
+    expect(TIER_TRIGGER_WEIGHTS.GOLD).toBeGreaterThan(TIER_TRIGGER_WEIGHTS.SILVER);
+    expect(TIER_TRIGGER_WEIGHTS.SILVER).toBeGreaterThan(TIER_TRIGGER_WEIGHTS.BRONZE);
+    expect(TIER_NEGATIVE_MULTIPLIERS.GOLD).toBeLessThan(TIER_NEGATIVE_MULTIPLIERS.SILVER);
+    expect(TIER_NEGATIVE_MULTIPLIERS.SILVER).toBeLessThan(TIER_NEGATIVE_MULTIPLIERS.BRONZE);
+  });
+});
+
+describe('migrateSpecialtyCodeV2ToV3', () => {
+  it('maps SAVING_MASTER -> WALL and SWEEPER_KEEPER -> SPEEDSTER', () => {
+    expect(migrateSpecialtyCodeV2ToV3('SAVING_MASTER')).toBe('WALL');
+    expect(migrateSpecialtyCodeV2ToV3('SWEEPER_KEEPER')).toBe('SPEEDSTER');
+  });
+
+  it('splits CROSSER by pace > passing', () => {
+    expect(migrateSpecialtyCodeV2ToV3('CROSSER', { pace: 15, passing: 12 })).toBe('SPEEDSTER');
+    expect(migrateSpecialtyCodeV2ToV3('CROSSER', { pace: 12, passing: 12 })).toBe('PLAYMAKER');
+    expect(migrateSpecialtyCodeV2ToV3('CROSSER', { pace: 8, passing: 14 })).toBe('PLAYMAKER');
+    expect(migrateSpecialtyCodeV2ToV3('CROSSER')).toBe('PLAYMAKER');
+  });
+
+  it('passes through other codes and handles nullish', () => {
+    expect(migrateSpecialtyCodeV2ToV3('WALL')).toBe('WALL');
+    expect(migrateSpecialtyCodeV2ToV3('POACHER')).toBe('POACHER');
+    expect(migrateSpecialtyCodeV2ToV3(null)).toBeNull();
+    expect(migrateSpecialtyCodeV2ToV3(undefined)).toBeNull();
   });
 });
 

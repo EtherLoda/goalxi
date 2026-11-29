@@ -74,7 +74,7 @@ export const SPECIALTIES: readonly SpecialtyMeta[] = [
   { code: "SPEEDSTER",       file: "speedster",       zh: "闪电疾锋",   en: "Speedster"       },
   { code: "CROSSER",         file: "crosser",         zh: "传中狂魔",   en: "Crosser"         },
   { code: "POACHER",         file: "poacher",         zh: "禁区之狐",   en: "Poacher"         },
-  { code: "COMPOSED",        file: "composed",        zh: "泰山",       en: "Composed"        },
+  { code: "COMPOSED",        file: "composed",        zh: "大心脏",       en: "Composed"        },
   { code: "PHYSICAL_BEAST",  file: "physical_beast",  zh: "铁人",       en: "Physical Beast"  },
   { code: "SAVING_MASTER",   file: "saving_master",   zh: "扑救专家",   en: "Saving Master"   },
   { code: "SWEEPER_KEEPER",  file: "sweeper_keeper",  zh: "出击门将",   en: "Sweeper Keeper"  },
@@ -103,6 +103,19 @@ const ACTIVE_V2_CODES = new Set<SpecialtyCode>([
   "SAVING_MASTER", "SWEEPER_KEEPER",
 ]);
 
+/** v3 active code set (9 universal specialties, GK-adaptive). */
+export const ACTIVE_V3_CODES = new Set<SpecialtyCode>([
+  "AERIAL_THREAT",
+  "DRIBBLER",
+  "PLAYMAKER",
+  "TACKLER",
+  "WALL",
+  "SPEEDSTER",
+  "POACHER",
+  "COMPOSED",
+  "PHYSICAL_BEAST",
+]);
+
 /** Return the SVG file stem for a specialty code, or `null` if unknown. */
 export function getSpecialtyFile(code: string | null | undefined): string | null {
   if (!code) return null;
@@ -112,6 +125,11 @@ export function getSpecialtyFile(code: string | null | undefined): string | null
 /** True iff the given code is one of the 12 v2 active specialities. */
 export function isV2ActiveSpecialty(code: string | null | undefined): code is SpecialtyCode {
   return code != null && ACTIVE_V2_CODES.has(code as SpecialtyCode);
+}
+
+/** True iff the given code is one of the 9 v3 active specialties. */
+export function isV3ActiveSpecialty(code: string | null | undefined): code is SpecialtyCode {
+  return code != null && ACTIVE_V3_CODES.has(code as SpecialtyCode);
 }
 
 /** Return localized label for a specialty code. Falls back to the raw code. */

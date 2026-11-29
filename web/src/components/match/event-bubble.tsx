@@ -26,9 +26,19 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { MatchEvent } from '@/lib/api';
 import { canonicalEventType, formatEventCommentary } from '@/lib/commentary';
+import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
+import { getSpecialtyLabel } from '@/lib/specialties';
+import {
+  getPartnerSpecialty,
+  getPrimarySpecialty,
+  getSpecialtyScenarioBadge,
+  isV3SpecialtyContribution,
+  resolveSpecialtyTone,
+  type SpecialtyVisualTone,
+} from '@/lib/specialty-scenarios';
 import { LinkedPlayerText } from './linked-player-text';
 import { formationOf, lineOf, sortLineup } from './lineup-order';
 import { useRailCardOptional } from './rail-card-context';
@@ -213,7 +223,25 @@ export interface EventBubbleProps {
   venue?: string | null;
   /** Stadium capacity of the match — only the crowd announcement uses it. */
   capacity?: number | null;
+  /** Roster map for resolving Specialty v3 actor / partner display names. */
+  rosterById?: Map<string, { name: string }>;
 }
+
+const V3_BUBBLE_TONE: Record<SpecialtyVisualTone, string> = {
+  signature: 'border-l-2 border-emerald-400/70 bg-emerald-500/[0.05] rounded-md pr-2',
+  override: 'border-l-2 border-emerald-400/80 bg-emerald-500/[0.07] rounded-md pr-2',
+  combo: 'border-l-2 border-violet-400/80 bg-violet-500/[0.07] rounded-md pr-2',
+  counter: 'border-l-2 border-sky-400/80 bg-sky-500/[0.06] rounded-md pr-2',
+  negative: 'border-l-2 border-amber-400/80 bg-amber-500/[0.06] rounded-md pr-2',
+};
+
+const V3_BADGE_TONE: Record<SpecialtyVisualTone, string> = {
+  signature: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200',
+  override: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-100',
+  combo: 'border-violet-400/40 bg-violet-500/15 text-violet-200',
+  counter: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+  negative: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
+};
 
 export const EventBubble: React.FC<EventBubbleProps> = ({
   typed,
@@ -229,8 +257,10 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
   onSelect,
   venue,
   capacity,
+  rosterById,
 }) => {
   const t = useTranslations('commentary');
+  const locale: 'zh' | 'en' = useLocale() === 'en' ? 'en' : 'zh';
   const rowRef = useRef<HTMLDivElement | null>(null);
 
   // Bring the picked row into view. Runs when the selection *becomes* this
@@ -252,6 +282,8 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
       capacity,
       homeTeamId,
       awayTeamId,
+      locale,
+      rosterById,
     }) ?? '';
   // Hover label: which lane, how the ball was struck, what came of it —
   // e.g. 中路 · 抽射 · 进球, 角球 · 头球 · 被扑出. The sentence below already
@@ -300,11 +332,31 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
   const eventCode = eventCodeFromTypeName(
     event.typeName ?? String(event.type),
   );
+  const primarySpec = getPrimarySpecialty(event);
+  const v3Primary =
+    primarySpec && isV3SpecialtyContribution(primarySpec)
+      ? primarySpec
+      : undefined;
+  const v3Partner = v3Primary
+    ? getPartnerSpecialty(event, v3Primary)
+    : undefined;
+  const v3Tone = v3Primary ? resolveSpecialtyTone(v3Primary) : null;
+  const v3BadgeText = v3Primary
+    ? getSpecialtyScenarioBadge(v3Primary.scenarioCode, locale, v3Primary.kind)
+    : null;
+  const v3Label = v3Primary
+    ? getSpecialtyLabel(v3Primary.specialtyCode, locale) || v3Primary.specialtyCode
+    : null;
+
   // Goal rows get a faint wash so the eye can find them while scanning;
-  // everything else stays on the panel surface. A row picked from the
-  // strip or the key-events column overrides the tint with a stronger
-  // primary wash + ring, so "the event you clicked" is unambiguous.
-  const rowTint = eventCode.indexOf('.GOAL') >= 0 ? 'bg-primary/[0.06] rounded-md' : '';
+  // v3 specialty events surface subtle 4-tier visual grading; a row picked
+  // from the strip or key-events column takes precedence with primary wash + ring.
+  const rowTint =
+    v3Tone != null
+      ? V3_BUBBLE_TONE[v3Tone]
+      : eventCode.indexOf('.GOAL') >= 0
+        ? 'bg-primary/[0.06] rounded-md'
+        : '';
   const rowState = isSelected
     ? 'bg-primary/10 ring-1 ring-inset ring-primary/40 rounded-md'
     : rowTint;
@@ -360,6 +412,34 @@ export const EventBubble: React.FC<EventBubbleProps> = ({
             </Tooltip>
           </span>
           <div className="flex-1 min-w-0">
+            {v3Primary && v3Tone && v3BadgeText && v3Label && (
+              <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none ${V3_BADGE_TONE[v3Tone]}`}
+                >
+                  <SpecialtyIcon
+                    code={v3Primary.specialtyCode}
+                    tier={v3Primary.tier}
+                    size="xs"
+                    showTooltip={false}
+                  />
+                  {v3Primary.kind === 'combo' && v3Partner && (
+                    <>
+                      <span className="opacity-60">+</span>
+                      <SpecialtyIcon
+                        code={v3Partner.specialtyCode}
+                        tier={v3Partner.tier}
+                        size="xs"
+                        showTooltip={false}
+                      />
+                    </>
+                  )}
+                  <span>{v3Label}</span>
+                  <span className="opacity-55">·</span>
+                  <span>{v3BadgeText}</span>
+                </span>
+              </div>
+            )}
             <p className="text-body leading-snug text-on-surface">
             {typed ? <TypedText text={text} /> : <LinkedPlayerText text={text} event={event} />}
           </p>

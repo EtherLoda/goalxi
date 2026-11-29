@@ -1863,3 +1863,152 @@ describe('turnover side resolution', () => {
     expect(text).not.toContain('Hello Goalxi FC');
   });
 });
+
+describe('Specialty v3 · scenario-driven bilingual commentary', () => {
+  function v3T(locale: 'zh' | 'en'): jest.Mock<string, [string]> {
+    // Load directly from messages JSON so tests match production copy.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const messages = locale === 'zh' ? require('../../messages/zh.json') : require('../../messages/en.json');
+    const lookup = (obj: Record<string, any>, parts: string[]): unknown =>
+      parts.reduce<unknown>((acc, key) => (acc && typeof acc === 'object' ? (acc as Record<string, any>)[key] : undefined), obj);
+
+    return jest.fn((key: string) => {
+      const val = lookup(messages.commentary as Record<string, any>, key.split('.'));
+      return typeof val === 'string' ? val : key;
+    });
+  }
+
+  const rosterById = new Map<string, { name: string }>([
+    ['10', { name: '张三' }],
+    ['11', { name: '李四' }],
+    ['20', { name: '王五' }],
+  ]);
+
+  it('renders COMBO goal commentary with dual specialty names and zero raw percentages (zh & en)', () => {
+    const ev = baseEvent({
+      type: 'goal',
+      typeName: 'goal',
+      minute: 23,
+      playerId: 11,
+      data: { playerName: '李四', assistName: '张三', lane: 'left', shotType: 'HEADER' },
+      specialtyContributions: [
+        {
+          playerId: 10,
+          specialtyCode: 'PLAYMAKER',
+          tier: 'GOLD',
+          effectKey: 'combo_pinpoint_header',
+          multiplier: 1.0,
+          role: 'assister',
+          isPrimary: true,
+          kind: 'combo',
+          scenarioCode: 'COMBO_PINPOINT_HEADER',
+          partnerPlayerId: 11,
+        },
+        {
+          playerId: 11,
+          specialtyCode: 'AERIAL_THREAT',
+          tier: 'SILVER',
+          effectKey: 'combo_pinpoint_header',
+          multiplier: 1.0,
+          role: 'shooter',
+          isPrimary: false,
+          kind: 'combo',
+          scenarioCode: 'COMBO_PINPOINT_HEADER',
+        },
+      ],
+    });
+
+    const zhText = formatEventCommentary(ev, 'Home', 'Away', v3T('zh'), { locale: 'zh', rosterById });
+    expect(zhText).toContain('组织核心');
+    expect(zhText).toContain('空霸');
+    expect(zhText).toContain('张三');
+    expect(zhText).toContain('李四');
+    expect(zhText).not.toMatch(/[+-]\d+%/);
+
+    const enText = formatEventCommentary(ev, 'Home', 'Away', v3T('en'), { locale: 'en', rosterById });
+    expect(enText).toContain('Playmaker');
+    expect(enText).toContain('Aerial Threat');
+    expect(enText).toContain('张三');
+    expect(enText).toContain('李四');
+    expect(enText).not.toMatch(/[+-]\d+%/);
+  });
+
+  it('renders GK MIRACLE_SAVE override and standalone COMPOSED_RESTRAINT foul copy', () => {
+    const saveEv = baseEvent({
+      type: 'save',
+      typeName: 'save',
+      minute: 58,
+      playerId: 11,
+      data: { playerName: '李四', defenderName: '王五' },
+      specialtyContributions: [
+        {
+          playerId: 20,
+          specialtyCode: 'WALL',
+          tier: 'GOLD',
+          effectKey: 'gk_save',
+          multiplier: 1.0,
+          role: 'gk',
+          isPrimary: true,
+          kind: 'override',
+          scenarioCode: 'MIRACLE_SAVE',
+          decisive: true,
+        },
+      ],
+    });
+    const saveZh = formatEventCommentary(saveEv, 'Home', 'Away', v3T('zh'), { locale: 'zh', rosterById });
+    expect(saveZh).toContain('铁壁');
+    expect(saveZh).toContain('王五');
+
+    const foulEv = baseEvent({
+      type: 'foul',
+      typeName: 'foul',
+      minute: 72,
+      playerId: 10,
+      data: { playerName: '张三' },
+      specialtyContributions: [
+        {
+          playerId: 10,
+          specialtyCode: 'COMPOSED',
+          tier: 'SILVER',
+          effectKey: 'restraint',
+          multiplier: 1.0,
+          role: 'fouler',
+          isPrimary: true,
+          kind: 'override',
+          scenarioCode: 'COMPOSED_RESTRAINT',
+          decisive: true,
+        },
+      ],
+    });
+    const foulZh = formatEventCommentary(foulEv, 'Home', 'Away', v3T('zh'), { locale: 'zh', rosterById });
+    expect(foulZh).toContain('[大心脏] 张三');
+    expect(foulZh).toContain('冷静');
+  });
+
+  it('renders standalone negative turnover commentary without leaking generic turnover copy', () => {
+    const negEv = baseEvent({
+      type: 'turnover',
+      typeName: 'turnover',
+      minute: 74,
+      playerId: 11,
+      data: { playerName: '李四' },
+      specialtyContributions: [
+        {
+          playerId: 11,
+          specialtyCode: 'DRIBBLER',
+          tier: 'BRONZE',
+          effectKey: 'overdribble_dispossessed',
+          multiplier: 1.0,
+          role: 'attacker',
+          isPrimary: true,
+          kind: 'negative',
+          scenarioCode: 'OVERDRIBBLE_DISPOSSESSED',
+          isNegative: true,
+        },
+      ],
+    });
+    const textEn = formatEventCommentary(negEv, 'Home', 'Away', v3T('en'), { locale: 'en', rosterById });
+    expect(textEn).toContain('[Dribbler] 李四');
+    expect(textEn).toContain('dispossessed');
+  });
+});

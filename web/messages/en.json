@@ -906,6 +906,24 @@
       "substitutes": {
         "title": "Substitutes",
         "used": "Used: {count}"
+      },
+      "specialtyImpact": {
+        "title": "Specialty Impact",
+        "empty": "No decisive specialty moments yet",
+        "stats": {
+          "proactive": "Proactive",
+          "decisive": "Decisive",
+          "counter": "Counters",
+          "negative": "Blunders"
+        },
+        "highlights": "Key Moments",
+        "kind": {
+          "signature": "Signature",
+          "override": "Decisive",
+          "combo": "Combo",
+          "counter": "Counter",
+          "negative": "Blunder"
+        }
       }
     },
     "spine": {
@@ -2312,6 +2330,71 @@
     "turnoverOutcome": {
       "counter": "counter-attack",
       "stopped": "attack stopped"
+    },
+    "specialtyName": {
+      "AERIAL_THREAT": "Aerial Threat",
+      "DRIBBLER": "Dribbler",
+      "PLAYMAKER": "Playmaker",
+      "TACKLER": "Tackler",
+      "WALL": "Wall",
+      "SPEEDSTER": "Speedster",
+      "POACHER": "Poacher",
+      "COMPOSED": "Composed",
+      "PHYSICAL_BEAST": "Physical Beast",
+      "CROSSER": "Crosser",
+      "SAVING_MASTER": "Saving Master",
+      "SWEEPER_KEEPER": "Sweeper Keeper"
+    },
+    "specialtyV3": {
+      "SPEED_BURST": "[{specialty}] {player} hits the afterburners and leaves the marker behind!",
+      "SWEEPER_INTERCEPT": "[{specialty}] Keeper {player} charges off the line and sweeps clear at the edge of the box!",
+      "RECOVERY_TACKLE": "[{specialty}] {player} tracks back at full tilt and wins the ball with a clean recovery tackle!",
+      "PINPOINT_CROSS": "[{specialty}] {player} whips in an inch-perfect curled cross from the flank!",
+      "COMBO_PINPOINT_HEADER": "[{specialty}] {player} links up with [{partnerSpecialty}] {partner}, dropping the cross right onto the head!",
+      "KILLER_THROUGH_BALL": "[{specialty}] {player} spots the gap and threads a razor-sharp through ball!",
+      "COMBO_THROUGH_RUN": "[{specialty}] {player} slices the backline open for [{partnerSpecialty}] {partner} to burst clear!",
+      "LONG_SWITCH_LAUNCH": "[{specialty}] {player} launches a laser-guided long switch from deep to unlock the defense!",
+      "ANKLE_BREAKER_RUN": "[{specialty}] {player} drops a sharp shoulder feint and carves open space inside!",
+      "FOUL_DRAWER": "[{specialty}] {player} baits the late challenge on the dribble and wins a cardable foul!",
+      "AERIAL_BOMBARD": "[{specialty}] {player} climbs highest in the box for a towering aerial assault!",
+      "AERIAL_MIDFIELD_WIN": "[{specialty}] {player} dominates the aerial duel in midfield and nods it into danger!",
+      "AERIAL_CLAIM": "[{specialty}] Keeper {player} rises above the crowd and plucks the high cross cleanly out of the air!",
+      "AERIAL_CLEARANCE": "[{specialty}] {player} outleaps the attacker and powers a commanding clearance away from danger!",
+      "HIGH_PRESS_STEAL": "[{specialty}] {player} springs the high press, nicks possession cleanly, and sparks an instant break!",
+      "CLEAN_INTERCEPT_COUNTER": "[{specialty}] {player} reads the passing lane perfectly, intercepts, and springs a counter!",
+      "PHYSICAL_DOMINANCE": "[{specialty}] {player} shields the ball with sheer physical power and muscled possession back!",
+      "BULLDOZER_RUN": "[{specialty}] {player} shrugs off tight marking and bulldozes into shooting range!",
+      "FOX_IN_THE_BOX": "[{specialty}] {player} smells danger in the six-yard box and snaps off a predator finish!",
+      "CLINICAL_REBOUND": "[{specialty}] The loose ball barely settles before [{specialty}] {player} reacts in a flash for the rebound!",
+      "LOCKDOWN_STOP": "[{specialty}] {player} slams the door shut like a brick wall, snuffing out the attack cold!",
+      "CLUTCH_POISE_PLAY": "[{specialty}] {player} stays ice-cold under heavy pressure and picks the killer option!",
+      "DRIBBLE_BREAKTHROUGH": "Breakthrough! [{specialty}] {player} wriggles past the last defender in tight quarters!",
+      "LAST_DITCH_TACKLE": "Last-ditch intervention! [{specialty}] {player} stretches every sinew to shut down the move!",
+      "COMPOSED_RESTRAINT": "[{specialty}] {player} keeps a cool head in the tackle, pulling back just in time to avoid a card or penalty!",
+      "AERIAL_SET_PIECE": "Set-piece air dominance! [{specialty}] {player} meets the delivery at its highest point!",
+      "AERIAL_FINISH": "Aerial supremacy pays off! [{specialty}] {player} powers the decisive header home!",
+      "POACHER_CLINICAL_FINISH": "Stone-cold poaching! [{specialty}] {player} buries the half-chance at the vital moment!",
+      "BEAST_FINISH": "Unstoppable power! [{specialty}] {player} muscles through contact to force the effort on goal!",
+      "BEAST_LATE_OVERPOWER": "Deep into the closing stretch, [{specialty}] {player} outmuscles tired legs for a decisive strike!",
+      "CLUTCH_EQUALIZER_OR_WINNER": "Big-moment nerve! [{specialty}] {player} rises to the occasion when everything is on the line!",
+      "CLUTCH_FK": "Ice in the veins! [{specialty}] {player} steps up and whips a venomous dead-ball strike!",
+      "CLUTCH_PENALTY": "Unflappable from twelve yards! [{specialty}] {player} sends the keeper guessing!",
+      "CLUTCH_PENALTY_SAVE": "Nerves of steel on the line! [{specialty}] {player} reads the spot-kick and denies it!",
+      "CLUTCH_GK_SAVE": "Huge composure in goal! [{specialty}] Keeper {player} stands tall when it matters most!",
+      "MIRACLE_SAVE": "Unbelievable reflexes! [{specialty}] Keeper {player} throws out a palm to tip away a certain goal!",
+      "HEROIC_BLOCK": "Body on the line! [{specialty}] {player} launches in front of the strike to block it clear!",
+      "DOUBLE_SAVE_VS_POACHER": "Stunning double reaction! [{specialty}] Keeper {player} springs back up to stone the follow-up rebound!",
+      "AERIAL_MISJUDGE": "Misread in flight! [{specialty}] {player} mistimes the jump and lets possession slip away!",
+      "OFFSIDE_TRAP_CAUGHT": "[{specialty}] {player} sprints a split-second too early and walks straight into the offside trap!",
+      "HEAVY_TOUCH_SLIP": "A heavy touch on slick turf lets [{specialty}] {player} down, surrendering possession!",
+      "RISKY_PASS_TURNOVER": "[{specialty}] {player} forces an ambitious pass straight into traffic and loses the ball!",
+      "OVERDRIBBLE_DISPOSSESSED": "[{specialty}] {player} takes one touch too many in a crowd and gets dispossessed!",
+      "GREEDY_OFFSIDE": "Too eager on the shoulder! [{specialty}] {player} strays offside chasing the early ball!",
+      "CLUMSY_HANDBALL_OR_FOUL": "[{specialty}] {player} gets tangled up making the challenge and concedes a clumsy foul!",
+      "RECKLESS_SLIDE_CARD": "Over the top! [{specialty}] {player} slides in a beat late and goes straight into the book!",
+      "BULLY_FOUL_CHARGE": "Too physical in the challenge! [{specialty}] {player} barges the opponent over and draws the whistle!",
+      "OVER_NONCHALANT_MISTAKE": "[{specialty}] {player} tries to be too casual on the ball and gets picked clean!",
+      "SPECIALTY_MISTAKE": "[{specialty}] {player} gambles on a high-risk play that backfires, handing the ball over!"
     }
   },
   "tactics": {

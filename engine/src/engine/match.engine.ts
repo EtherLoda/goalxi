@@ -15,33 +15,25 @@ import { ConditionSystem } from './systems/condition.system';
 import { InjurySystem, InjuryEventData } from './systems/injury.system';
 import { Player } from '../types/player.types';
 import { BenchConfig, calculatePositionFit, Uuid } from '@goalxi/database';
+import { SpecialtyV3Budget } from './systems/specialty-v3.budget';
 import {
-  attackLaneMultiplier,
-  defenseLaneMultiplier,
-  foulRateMultiplier,
-  getEventMultiplier,
-  gkSaveMultiplier,
-  injuryChanceMultiplier,
-  midfieldControlMultiplier,
-  pushDefenseMultiplier,
-  pushOffenseMultiplier,
-  shotFkMultiplier,
-  shotHeaderMultiplier,
-  shotLongMultiplier,
-  shotPenaltyMultiplier,
-  shotOneOnOneMultiplier,
-  shotReboundMultiplier,
-  shotNormalMultiplier,
-  teamProductEventMultiplier,
-  teamSampledEventMultiplier,
-  defensiveHeaderMultiplier,
-} from './systems/specialty.system';
-// RFC 0003 — Specialty Attribution. The recorder is created per
-// event-resolution call (resolveShot / resolvePenalty / etc.) and
-// passed only to the leaf-multiplier call sites that are part of
-// that specific event's math. Lane-strength and selection
-// paths stay recorder-free so they don't pollute the DB with
-// "every player on the team triggered something" noise.
+  OVERRIDE_DELTAS,
+  getActiveSpecialty,
+  getPhysicalBeastInjuryMultiplier,
+  getRoleFit,
+  getTierTriggerWeight,
+  getWeatherGlobalNegMult,
+  resolveRoleGroup,
+  resolveSlotLane,
+  scaleOverrideDelta,
+} from './systems/specialty-v3.config';
+import {
+  findComboPartner,
+  findCounterSpecialist,
+  pickNegativeCandidate,
+  pickProactiveCandidate,
+  resolveWithCounterfactual,
+} from './systems/specialty-v3.resolver';
 import { SpecialtyAttributionRecorder } from './systems/specialty.attribution';
 import { LoggerService } from '@nestjs/common';
 import { GAME_SETTINGS, SpecialtyContribution } from '@goalxi/database';
@@ -347,6 +339,7 @@ export interface MatchEvent {
   phase?: string;
   lane?: string;
   data?: Record<string, any>;
+  specialtyContributions?: SpecialtyContribution[];
   eventScheduledTime?: Date; // Real-world time when this event should be revealed (calculated by processor)
 }
 
@@ -805,8 +798,8 @@ export class MatchEngine {
     const isPeriodStart =
       (period === 'second_half' && t === 46) ||
       (period === 'extra_time_second_half' && t === 106);
-    this.homeTeam.updateCondition(1, isPeriodStart);
-    this.awayTeam.updateCondition(1, isPeriodStart);
+    this.homeTeam.updateCondition(1, isPeriodStart, t);
+    this.awayTeam.updateCondition(1, isPeriodStart, t);
 
     // 3. Generate snapshot on the legacy cadence. We keep the existing
     //    special-cased minutes (45/46/90 for regulation, 105/120 for ET)
@@ -883,6 +876,7 @@ export class MatchEngine {
   private possessionTeam: Team;
   private defendingTeam: Team;
   private freshPossession: boolean = false; // 刚获得球权，第一次进攻享受反击加成
+  private specialtyBudget = new SpecialtyV3Budget();
 
   private currentLane: Lane = 'center';
   private knownPlayerIds: Set<number> = new Set();
@@ -1999,38 +1993,86 @@ export class MatchEngine {
     const resolvePenalty = (
       kicker: TacticalPlayer,
       keeper: TacticalPlayer | undefined,
-    ): boolean => {
-      if (!keeper) return true;
+    ): { goal: boolean; specialtyContributions?: SpecialtyContribution[] } => {
+      if (!keeper) return { goal: true };
       const kPlayer = kicker.player as Player;
       const gPlayer = keeper.player as Player;
 
-      let kMultiplier = ConditionSystem.calculatePenaltyMultiplier(
+      const kBaseMult = ConditionSystem.calculatePenaltyMultiplier(
         kPlayer.form,
         kPlayer.experience,
       );
-      let gMultiplier = ConditionSystem.calculatePenaltyMultiplier(
+      const gBaseMult = ConditionSystem.calculatePenaltyMultiplier(
         gPlayer.form,
         gPlayer.experience,
       );
 
-      kMultiplier *= shotPenaltyMultiplier(kPlayer);
-      // v2 SAVING_MASTER — multiplies the penalty-save multiplier
-      // (1.0 baseline, so 1.10 / 1.07 / 1.143 for Silver/Bronze/Gold).
-      gMultiplier *= gkSaveMultiplier(gPlayer);
+      const kSpec = getActiveSpecialty(kPlayer);
+      const gSpec = getActiveSpecialty(gPlayer);
 
-      const kickerScore = getPenaltyScore(kPlayer, kMultiplier, false);
-      const keeperScore = getPenaltyScore(gPlayer, gMultiplier, true);
+      const kMultBoosted =
+        kSpec?.code === 'COMPOSED'
+          ? kBaseMult * (1 + scaleOverrideDelta(OVERRIDE_DELTAS.COMPOSED_PENALTY, kSpec.tier))
+          : kBaseMult;
 
-      return resolveDuelPure(kickerScore, keeperScore, DUEL_PROFILES.penalty);
+      let gSpecDelta = 0;
+      let gScenarioCode: string | undefined;
+      if (gSpec?.code === 'WALL') {
+        gSpecDelta = scaleOverrideDelta(OVERRIDE_DELTAS.WALL_GK_SAVE, gSpec.tier);
+        gScenarioCode = 'MIRACLE_SAVE';
+      } else if (gSpec?.code === 'COMPOSED') {
+        gSpecDelta = scaleOverrideDelta(OVERRIDE_DELTAS.COMPOSED_GK_CLUTCH, gSpec.tier);
+        gScenarioCode = 'CLUTCH_PENALTY_SAVE';
+      }
+      const gMultBoosted = gBaseMult * (1 + gSpecDelta);
+
+      const baseKickerScore = getPenaltyScore(kPlayer, kBaseMult, false);
+      const baseKeeperScore = getPenaltyScore(gPlayer, gBaseMult, true);
+      const boostedKickerScore = getPenaltyScore(kPlayer, kMultBoosted, false);
+      const boostedKeeperScore = getPenaltyScore(gPlayer, gMultBoosted, true);
+
+      const crn = resolveWithCounterfactual(
+        baseKickerScore,
+        baseKeeperScore,
+        boostedKickerScore,
+        boostedKeeperScore,
+        DUEL_PROFILES.penalty,
+      );
+
+      const rec = new SpecialtyAttributionRecorder();
+      if (crn.decisive) {
+        if (crn.flippedToWin && kSpec?.code === 'COMPOSED') {
+          rec.record(kPlayer, 'shot_penalty', 'shooter', true, 1.0, {
+            kind: 'override',
+            scenarioCode: 'CLUTCH_PENALTY',
+            decisive: true,
+          });
+        } else if (crn.flippedToLoss && gSpec && gScenarioCode) {
+          rec.record(gPlayer, 'gk_save', 'gk', true, 1.0, {
+            kind: 'override',
+            scenarioCode: gScenarioCode,
+            decisive: true,
+          });
+        }
+      }
+
+      return { goal: crn.won, specialtyContributions: rec.snapshot() };
     };
 
     // Standard 5 rounds
     for (round = 1; round <= 5; round++) {
       // Home team kicks
       const hKicker = homeKickers[(round - 1) % homeKickers.length];
-      const hGoal = resolvePenalty(hKicker, awayGK);
-      if (hGoal) homePKScore++;
-      this.recordPenaltyEvent(hKicker, hGoal, homePKScore, awayPKScore, this.homeTeam);
+      const hRes = resolvePenalty(hKicker, awayGK);
+      if (hRes.goal) homePKScore++;
+      this.recordPenaltyEvent(
+        hKicker,
+        hRes.goal,
+        homePKScore,
+        awayPKScore,
+        this.homeTeam,
+        hRes.specialtyContributions,
+      );
 
       // Check if decided
       if (this.isShootoutDecided(homePKScore, awayPKScore, 5, round, true))
@@ -2038,9 +2080,16 @@ export class MatchEngine {
 
       // Away team kicks
       const aKicker = awayKickers[(round - 1) % awayKickers.length];
-      const aGoal = resolvePenalty(aKicker, homeGK);
-      if (aGoal) awayPKScore++;
-      this.recordPenaltyEvent(aKicker, aGoal, homePKScore, awayPKScore, this.awayTeam);
+      const aRes = resolvePenalty(aKicker, homeGK);
+      if (aRes.goal) awayPKScore++;
+      this.recordPenaltyEvent(
+        aKicker,
+        aRes.goal,
+        homePKScore,
+        awayPKScore,
+        this.awayTeam,
+        aRes.specialtyContributions,
+      );
 
       // Check if decided
       if (this.isShootoutDecided(homePKScore, awayPKScore, 5, round, false))
@@ -2052,18 +2101,32 @@ export class MatchEngine {
       round = 6;
       while (true) {
         const hKicker = homeKickers[(round - 1) % homeKickers.length];
-        const hGoal = resolvePenalty(hKicker, awayGK);
+        const hRes = resolvePenalty(hKicker, awayGK);
 
         const aKicker = awayKickers[(round - 1) % awayKickers.length];
-        const aGoal = resolvePenalty(aKicker, homeGK);
+        const aRes = resolvePenalty(aKicker, homeGK);
 
-        if (hGoal) homePKScore++;
-        this.recordPenaltyEvent(hKicker, hGoal, homePKScore, awayPKScore, this.homeTeam);
+        if (hRes.goal) homePKScore++;
+        this.recordPenaltyEvent(
+          hKicker,
+          hRes.goal,
+          homePKScore,
+          awayPKScore,
+          this.homeTeam,
+          hRes.specialtyContributions,
+        );
 
-        if (aGoal) awayPKScore++;
-        this.recordPenaltyEvent(aKicker, aGoal, homePKScore, awayPKScore, this.awayTeam);
+        if (aRes.goal) awayPKScore++;
+        this.recordPenaltyEvent(
+          aKicker,
+          aRes.goal,
+          homePKScore,
+          awayPKScore,
+          this.awayTeam,
+          aRes.specialtyContributions,
+        );
 
-        if (hGoal !== aGoal) break; // Decided
+        if (hRes.goal !== aRes.goal) break; // Decided
         round++;
         if (round > 22) break; // Safety
       }
@@ -2514,25 +2577,17 @@ export class MatchEngine {
     hScore: number,
     aScore: number,
     team: Team,
+    specialtyContributions?: SpecialtyContribution[],
   ) {
-    // `team` is the kicker's team (passed by the caller — the
-    // shootout loop already knows which side is kicking). Was
-    // previously derived by `this.homeTeam.players.some(...)` on
-    // every call, which is an 11-element linear scan per kick
-    // (up to ~20 kicks per shootout — small absolute cost, but
-    // zero reason to keep it).
     const p = kicker.player as Player;
     this.events.push({
       minute: 120,
-      // Penalty shootout events use 120'0" (clockSeconds 7200) as
-      // a fixed "post-120" anchor — the shootout isn't part of
-      // either ET half's in-game clock. Sequence is preserved by
-      // event order, not by clockSeconds.
       clockSeconds: 7200,
       type: goal ? 'penalty_goal' : 'penalty_miss',
       teamName: team.name,
       playerId: p.id,
       data: { homeScore: hScore, awayScore: aScore },
+      ...(specialtyContributions ? { specialtyContributions } : {}),
     });
   }
 
@@ -2769,10 +2824,7 @@ export class MatchEngine {
   private simulateKeyMoment() {
     this.changeLane();
 
-    // Reset the push-duel state at the start of each sequence. A
-    // previous `simulateKeyMoment` (from the same or previous match
-    // — engines are single-use but the caller may chain several
-    // methods) must not bleed its selection into this one.
+    // Reset the push-duel state at the start of each sequence.
     this.pushDuelAttacker = null;
     this.pushDuelDefender = null;
     this.pushDuelMarginal = {
@@ -2781,17 +2833,32 @@ export class MatchEngine {
       marginal: 0,
     };
 
-    // The previous `teamMaxEventCached` memoization wrapper was used
-    // by the v2.0 team-max single-pick helper. The new decision-class
-    // helper `teamSampledEventMultiplier` (in `specialty.system.ts`)
-    // consumes a random draw on every call, so it can't share a
-    // cache the same way — caching would make the engine
-    // deterministic and break the weighted-pick semantics. We
-    // accept the per-call O(N) walk over ~11 players as the
-    // steady-state cost. The strength-class
-    // `teamProductEventMultiplier` is already deterministic per
-    // (players, event) and could be memoized here if profiling
-    // shows it matters; for now it's a per-call walk too.
+    // Specialty v3: Track C (Negative) & Track A (Proactive Signature) upgrade
+    // this key-moment slot into a specialty-driven sequence so total match
+    // attack volume stays strictly conserved (no goal inflation).
+    const liveWeightW = this.specialtyBudget.computeEffectiveWeight(
+      this.homeTeam.players,
+      this.awayTeam.players,
+    );
+    if (liveWeightW > 0 && this.time > 0) {
+      const negProb = this.specialtyBudget.getNegativePerMomentProb(
+        liveWeightW,
+        getWeatherGlobalNegMult(this.weather),
+        20,
+      );
+      if (Math.random() < negProb && this.executeNegativeSpecialtyEvent()) {
+        return;
+      }
+
+      const proProb = this.specialtyBudget.getProactivePerMomentProb(
+        liveWeightW,
+        this.time,
+        20,
+      );
+      if (Math.random() < proProb && this.executeProactiveSpecialtyEvent()) {
+        return;
+      }
+    }
 
     // Step 1: Foul Check (与每分钟独立 foul 同步减半，总犯规 ~8-9 次/场)
     if (Math.random() < 0.15) {
@@ -2800,14 +2867,10 @@ export class MatchEngine {
     }
 
     // Step 1b: General injury check - represents muscle strain/joint issues during play
-    // Check both teams (random player from each team)
     this.checkAndGenerateInjury(this.homeTeam, 'other');
     this.checkAndGenerateInjury(this.awayTeam, 'other');
 
-    // Step 2: Midfield Battle (Possession)
-    // 双方都用 'possession' phase 才能形成有效 ratio
-    // 之前用 home='possession' vs away='defense' 是交叉 phase，
-    // 不同 phase 数量级不同，ratio ≈ 1，P ≈ 0.5，导致控球永远 50/50
+    // Step 2: Midfield Battle (Possession) — pure attribute/tactic lane strengths
     const homeControl =
       this.homeTeam.calculateLaneStrength(this.currentLane, 'possession') *
       this.homeTeam.style.possessionControl;
@@ -2817,35 +2880,9 @@ export class MatchEngine {
         'possession',
       ) * this.awayTeam.style.possessionControl;
 
-    // v2 TACKLER — team's midfield control is boosted by a
-    // decision-class team multiplier. Picks one TACKLER on the pitch
-    // weighted by their per-player multiplier (1.0 / 1.20 / 1.40
-    // for Bronze/Silver/Gold). Replaces the v1 "0.08 per TACKL
-    // player" additive model and the v2.0 team-max single-pick
-    // model. The weighted pick gives lineup diversity real
-    // numerical meaning — a Gold + Silver mix produces a different
-    // number from a Gold-only lineup, even though both have a "best
-    // TACKLER on the pitch" candidate.
-    const homeTackleBonus = teamSampledEventMultiplier(
-      this.homeTeam.players,
-      'midfield_control',
-    );
-    const awayTackleBonus = teamSampledEventMultiplier(
-      this.awayTeam.players,
-      'midfield_control',
-    );
-
-    const homeControlWithBonus = homeControl * homeTackleBonus;
-    const awayControlWithBonus = awayControl * awayTackleBonus;
-
-    // 拼抢：使用 DUEL_PROFILES.midfield（CONTEST_DUEL_CURVE: baseline=0.5,
-    // sensitivity=1.48, convexity=2.0），P(2.0) ≈ 80%
-    // 同时累加 home 视角的预期控球概率——FE 的 Possession Share 面板
-    // 读 lc.mpr（=sum(midfieldProbability) / midfieldBattles），不再是
-    // ls.pos 的强度比，而是 engine 用 duelProbability 算出来的真实预期。
     const midfieldProbability = duelProbability(
-      homeControlWithBonus,
-      awayControlWithBonus,
+      homeControl,
+      awayControl,
       DUEL_PROFILES.midfield,
     );
     const homeWinsPossession = Math.random() < midfieldProbability;
@@ -2853,21 +2890,16 @@ export class MatchEngine {
     this.possessionTeam = homeWinsPossession ? this.homeTeam : this.awayTeam;
     this.defendingTeam = homeWinsPossession ? this.awayTeam : this.homeTeam;
     if (!homeWinsPossession) {
-      // Keep `this.currentLane` in the possessing team's own flank perspective
-      // (home's left flank = away's right flank).
       this.currentLane = MatchEngine.mirrorLane(this.currentLane);
     }
     const midfieldLane = this.currentLane;
 
-    // Step 2b: Injury check for midfield battle (tackle/muscle strain from the duel)
-    // Check the team that lost possession (they were tackling)
+    // Step 2b: Injury check for midfield battle
     this.checkAndGenerateInjury(this.defendingTeam, 'tackle');
 
     // Step 3: Select Attack Type (based on lane)
     const attackType = this.selectAttackType(this.currentLane);
 
-    // Calculate attack/defense power for this lane
-    // 移除 1.15 进攻加成和 1.3 防守倍率，让攻守双方在相等的 lane strength 下公平对抗
     let attPower = this.possessionTeam.calculateLaneStrength(
       this.currentLane,
       'attack',
@@ -2877,30 +2909,12 @@ export class MatchEngine {
       'defense',
     );
 
-    // v2 SPEEDSTER — counter attack boost. Decision-class — pick
-    // one SPEEDSTER weighted by per-player multiplier (1.0 / 1.14 /
-    // 1.20 / 1.28 for no-spec / B / S / G). Replaces the v1 "0.05
-    // v2.7: SPEEDSTER's counter-attack boost no longer reads
-    // `select_shooter_counter` (event removed). The hook is now
-    // a *passive* attPower multiplier applied to SPEEDSTER
-    // holders; the engine does not steer the pick toward
-    // SPEEDSTERs on counter phases. SPEEDSTER FW still gets
-    // picked more often on counters because their pace
-    // attribute is high — the natural attribute edge, not
-    // engine steering.
     if (this.freshPossession) {
-      // No specialty multiplier on attPower here; counterBonus
-      // would have been 1.0 without SPEEDSTER holders anyway.
-      this.freshPossession = false; // 重置标志
+      this.freshPossession = false;
     }
 
     // Step 4: Attack Push (Attack vs Defense)
-    // 远射跳过推进阶段
     let pushSuccess = false;
-    // Attacker-perspective expected push success probability (0..1) from
-    // duelProbability(attPower, defPower, ...). Defaults to 0 when the
-    // sequence skips the push phase (intercept-then-shot, long_shot), so
-    // the accumulator never sees a fabricated probability.
     let pushProbability = 0;
     let preSelectedShooter: TacticalPlayer | null = null;
     let preSelectedPasser: TacticalPlayer | null = null;
@@ -2908,12 +2922,13 @@ export class MatchEngine {
     let interceptCounterBonus = 0;
     let effectiveAttPower: number;
     let effectiveDefPower: number;
+    const specialtyRecorder = new SpecialtyAttributionRecorder();
+
     if (attackType !== AttackType.LONG_SHOT) {
       preSelectedShooter = this.selectShooter(this.possessionTeam, {
         phase: this.freshPossession ? 'counter' : 'normal',
         attackType,
       });
-      // 预先选取传球者，以便检查 ability 对 push 的加成
       const passAssistType =
         attackType === AttackType.CROSS ? 'CROSS' : 'OTHER';
       preSelectedPasser = this.selectAssist(
@@ -2921,123 +2936,28 @@ export class MatchEngine {
         preSelectedShooter,
         passAssistType,
       );
-      const passerPlayer = preSelectedPasser?.player as Player | undefined;
 
-      let effectiveAttPower = attPower;
-
-      // 打法风格：进攻方自身的推进力倍率（默认 1.0，见 engine/style.ts）。
-      // 放在所有 specialty / 战术修正之前，因为它描述的是「这套打法本身」
-      // 的推进能力，而不是某名球员或某个战术开关的加成。
-      effectiveAttPower *= this.possessionTeam.style.pushPower;
-
-      // v2.5 pass-type specialty hooks — single call with attackType.
-      // Replaces the v2.0 three-branch `if` chain that missed
-      // SHORT_PASS (the most common pass type, ~80% of NORMAL
-      // shots end up short-pass-built). Now:
-      //   DRIBBLER (1.15) fires only on DRIBBLE
-      //   PLAYMAKER (1.10) fires on any pass type (THROUGH_PASS /
-      //                     SHORT_PASS / CROSS)
-      //   CROSSER (1.12) fires only on CROSS
-      //   PHYSICAL_BEAST (1.15) fires on any pushDuel (body contact
-      //                        semantic, not delivery-specific)
-      // The gate lives in `pushOffenseMultiplier`; the engine
-      // always passes `attackType` so DRIBBLER / CROSSER don't
-      // accidentally fire on wrong attack types.
-      if (passerPlayer) {
-        effectiveAttPower *= pushOffenseMultiplier(
-          passerPlayer,
-          AttackType[attackType] as Parameters<typeof pushOffenseMultiplier>[1],
-        );
-      }
-
-      // v2 AERIAL_THREAT (formerly HEADER): team gets a multiplicative
-      // boost on CROSS attacks. Decision-class — pick one AERIAL_THREAT
-      // (or PHYSICAL_BEAST, which shares the shot_header hook row)
-      // weighted by their per-player multiplier (1.0 / 1.10 / 1.40).
-      // Replaces v2.0 team-max single pick so lineup diversity (Gold +
-      // Silver mix vs Gold-only) has a different outcome. See
-      // §2.1 + §2.10 in the design doc.
-      //
-      // v2.8.1 explicit: only possessionTeam (攻方) AERIAL_THREAT
-      // holders count here — defendingTeam 球员 (守方) 不参与
-      // attackerHeaderBonus 聚合。守方有自己的 defenderHeaderBonus
-      // 段 (下方)。两个聚合独立, 不混合。
-      // No cap (v2.5+ 决策类 design intent) — 5 Silver = 1.44 / 1 Gold + 5 Silver = 1.61。
-      if (attackType === AttackType.CROSS) {
-        const attackerHeaderBonus = teamSampledEventMultiplier(
-          this.possessionTeam.players,
-          'shot_header',
-        );
-        if (attackerHeaderBonus > 1.0) {
-          effectiveAttPower *= attackerHeaderBonus;
-        }
-      }
-
-      // v2 AERIAL_THREAT on the defending side — boosts defPower
-      // during CROSS attacks. Same decision-class pattern as the
-      // attacker side.
-      //
-      // v2.8.1 explicit: only defendingTeam (守方) AERIAL_THREAT
-      // holders count here — possessionTeam (攻方) 球员 不参与
-      // defenderHeaderBonus 聚合。两个聚合独立, 不混合。
-      // No cap (decision class) — 5 Silver = 1.44。
+      let effectiveAttPower = attPower * this.possessionTeam.style.pushPower;
       let effectiveDefPower = defPower;
-      if (attackType === AttackType.CROSS) {
-        const defenderHeaderBonus = teamSampledEventMultiplier(
-          this.defendingTeam.players,
-          'shot_header',
-        );
-        if (defenderHeaderBonus > 1.0) {
-          effectiveDefPower *= defenderHeaderBonus;
-        }
-      }
 
-      // v2 TACKLER (1.0 / 1.105 / 1.15 / 1.21) + WALL (1.0 / 1.126 /
-      // 1.18 / 1.252) on the defending side — boosts defPower during
-      // the push duel. Strength-class — every eligible defender
-      // contributes multiplicatively, capped at 1.80 so a deep
-      // defender lineup doesn't over-scale (5+ TACKLERs would
-      // otherwise push defPower past 2.0). Applies to all attack
-      // types (not just CROSS) because a TACKLER's tackle chance
-      // matters whenever the defender is contesting the push.
-      const defenderPushBonus = teamProductEventMultiplier(
-        this.defendingTeam.players,
-        'push_defense',
-        /* cap */ 1.80,
-      );
-      if (defenderPushBonus > 1.0) {
-        effectiveDefPower *= defenderPushBonus;
-      }
-
-      // ==========================================
       // 战术维度加成：防线高度 → 攻守强度修正
-      // ==========================================
       const attDefConfig = this.getTacticsForTeam(this.possessionTeam);
       const defDefConfig = this.getTacticsForTeam(this.defendingTeam);
 
-      // 进攻方受防线高度影响（进攻加成）
       const attDefMult =
         DEFENSIVE_LINE_MODIFIERS[attDefConfig.defensiveLine].attackMult;
-      // 防守方受防线高度影响（防守加成）
       const defDefMult =
         DEFENSIVE_LINE_MODIFIERS[defDefConfig.defensiveLine].defenseMult;
 
       effectiveAttPower *= attDefMult;
       effectiveDefPower *= defDefMult;
 
-      // ==========================================
-      // 反击机制：当防守强度远高于进攻时，增加断球概率和反击加成
-      // ==========================================
-      // 风格修正：拦截窗口是**防守方**的能力，所以读 defendingTeam 的
-      // 风格（chance ×1 / bonus ×1 为默认）。见 engine/style.ts。
       const defStyle = this.defendingTeam.style;
-      const MAX_COUNTER_BONUS = 0.3; // 最高30%反击加成
+      const MAX_COUNTER_BONUS = 0.3;
 
       interceptTriggered = false;
       const defRatio = effectiveDefPower / effectiveAttPower;
 
-      // 断球概率走和 push / midfield / 射门同一条 `duelProbability` 曲线（无强制封顶）。
-      // 参数与理由见 DUEL_PROFILES.intercept。
       const interceptChance =
         duelProbability(
           effectiveDefPower,
@@ -3046,31 +2966,35 @@ export class MatchEngine {
         ) * defStyle.interceptChance;
 
       if (Math.random() < interceptChance) {
-        // 直接断球，防守方获得球权并发动反击
         interceptTriggered = true;
 
-        // 断球者按拦截所在 lane 的防守权重（CB / DM / CM 优先）加权挑选。
-        // 必须在换队之前取，因为此刻 defendingTeam 还是抢下球的那一方。
         const interceptor = this.pickPlayerBySlotWeight(
           this.defendingTeam,
           PUSH_DEFENDER_WEIGHT[this.currentLane],
         );
 
-        // 球队级断球计数：此刻 defendingTeam 还是抢下球的一方，
-        // 必须在下面的换队之前记录。
         this.teamCounters[this.sideOf(this.defendingTeam)].interceptions++;
 
-        // 角色互换： possessionTeam 变成 defendingTeam，defendingTeam 变成 possessionTeam
         const temp = this.possessionTeam;
         this.possessionTeam = this.defendingTeam;
         this.defendingTeam = temp;
-        // 换队后把 `this.currentLane` 镜像到新进攻方的左右视角
         this.currentLane = MatchEngine.mirrorLane(this.currentLane);
 
-        // 断球是真正的「球权易手 + 就地反击」，所以由它来产出 turnover
-        // 记录（此前这条记录由「推进被拦下」产出，但那条路径没有任何反击
-        // 加成，语义是错位的）。换队之后 possessionTeam 已经是抢下球的
-        // 一方，事件归属它。
+        // v3: credit TACKLER if the interceptor holds TACKLER
+        let interceptorSpecContrib: SpecialtyContribution[] | undefined;
+        if (interceptor) {
+          const iPlayer = interceptor.player as Player;
+          const iSpec = getActiveSpecialty(iPlayer);
+          if (iSpec?.code === 'TACKLER') {
+            const iRec = new SpecialtyAttributionRecorder();
+            iRec.record(iPlayer, 'intercept_counter', 'tackler', true, 1.0, {
+              kind: 'signature',
+              scenarioCode: 'CLEAN_INTERCEPT_COUNTER',
+            });
+            interceptorSpecContrib = iRec.snapshot();
+          }
+        }
+
         this.events.push({
           minute: this.time,
           clockSeconds: this.currentClockSeconds,
@@ -3079,6 +3003,7 @@ export class MatchEngine {
           relatedPlayerId: interceptor
             ? (interceptor.player as Player).id
             : undefined,
+          lane: this.currentLane,
           data: {
             via: 'intercept',
             counterAttacking: true,
@@ -3086,16 +3011,15 @@ export class MatchEngine {
             defenderName: interceptor
               ? (interceptor.player as Player).name
               : null,
-            // The commentary formatter reads `data.tacklerName` as its
-            // last fallback for `{tackler}`; the interception path has no
-            // `data.sequence.attackPush` to read it from.
             tacklerName: interceptor
               ? (interceptor.player as Player).name
               : null,
           },
+          ...(interceptorSpecContrib
+            ? { specialtyContributions: interceptorSpecContrib }
+            : {}),
         });
 
-        // 重新计算新进攻方的攻防通道强度（换了队并已镜像 lane）
         const newAttPower = this.possessionTeam.calculateLaneStrength(
           this.currentLane,
           'attack',
@@ -3114,49 +3038,18 @@ export class MatchEngine {
         const newDefDefMult =
           DEFENSIVE_LINE_MODIFIERS[newDefConfig.defensiveLine].defenseMult;
 
-        effectiveAttPower = newAttPower * newAttDefMult;
-        // 换队之后 possessionTeam 已经是原来的防守方，加上它自己的
-        // 推进力风格倍率（反击打法通常 > 1）。
-        effectiveAttPower *= this.possessionTeam.style.pushPower;
+        effectiveAttPower =
+          newAttPower * newAttDefMult * this.possessionTeam.style.pushPower;
         effectiveDefPower = rawNewDefPower * newDefDefMult;
 
-        // 反击加成：断球强度按「高于均势多少」计，均势时归零；
-        // 直接作用到断球后即刻起脚的射门评分上（让 StyleModifiers.counterBonus 真实生效）。
         interceptCounterBonus = Math.min(
           MAX_COUNTER_BONUS,
           Math.max(0, defRatio - 1) * 0.15 * defStyle.counterBonus,
         );
 
-        // 拦截成功后直接射门（不需要再走推进流程）
         pushSuccess = true;
       }
 
-      // v2.7: SPEEDSTER counter-attack boost no longer reads
-      // `select_shooter_counter` (event removed). See the
-      // earlier freshPossession block in this function for the
-      // v2.7 rationale. Counter attacks no longer get a
-      // specialty-driven attPower bump; SPEEDSTER holders'
-      // passive pacE_attack_lane (1.10 base) is the only
-      // counter-phase specialty effect.
-      if (!interceptTriggered && this.freshPossession) {
-        // No-op: counterBonus removed in v2.7.
-      }
-
-      // 推进曲线直接用 DUEL_PROFILES.push（与 midfield 共享 CONTEST_DUEL_CURVE）。
-
-      // Push-phase player duel — pick one attacker + one defender
-      // (per the slot-weight tables at the top of the file), then
-      // fold their composite-skill differential into the team-level
-      // push probability as a `[-0.1, 0.1]` marginal. The team-level
-      // number is still the dominant signal — the marginal is a
-      // "small adjustment" that makes the FE's "X was dispossessed
-      // by Y" narrative land on a believable 1-v-1 every time.
-      //
-      // For `interceptTriggered` (midfield steal → instant shot) we
-      // skip the duel — there is no push to win or lose, so no
-      // marginal is appropriate. `pushDuelAttacker/Defender/Marginal`
-      // stay at the `null / 0` reset values from the top of
-      // `simulateKeyMoment`.
       if (!interceptTriggered) {
         this.pushDuelAttacker = this.pickPlayerBySlotWeight(
           this.possessionTeam,
@@ -3170,56 +3063,105 @@ export class MatchEngine {
           this.pushDuelAttacker,
           this.pushDuelDefender,
         );
-      }
 
-      // 推进判定（正常流程）
-      if (!interceptTriggered) {
-        // 主推进参数见 `DUEL_PROFILES.push`（CONTEST_DUEL_CURVE：baseline 0.5、
-        // sensitivity 1.48、convexity 2.0，P(2.0) ≈ 80%）。
-        // 同时计算 attacker 视角的预期推进概率（0..1），通过 recordAttackSequence
-        // 累加到 laneCounters.pushProbabilitySum，给 FE 的 Push Success Rate 面板
-        // 提供模型输出而不是 empirical 命中率。
-        const teamP = duelProbability(
-          effectiveAttPower,
-          effectiveDefPower,
+        // v3 Track B CRN on Push Duel (DRIBBLER on DRIBBLE vs TACKLER on defense)
+        const baseAtt = effectiveAttPower * (1 + this.pushDuelMarginal.marginal);
+        const baseDef = effectiveDefPower;
+        let boostedAtt = baseAtt;
+        let boostedDef = baseDef;
+
+        const atkPlayer = this.pushDuelAttacker?.player as Player | undefined;
+        const defPlayer = this.pushDuelDefender?.player as Player | undefined;
+        const atkSpec = getActiveSpecialty(atkPlayer);
+        const defSpec = getActiveSpecialty(defPlayer);
+
+        if (attackType === AttackType.DRIBBLE && atkSpec?.code === 'DRIBBLER') {
+          boostedAtt *=
+            1 + scaleOverrideDelta(OVERRIDE_DELTAS.DRIBBLER_PUSH, atkSpec.tier);
+        }
+        if (defSpec?.code === 'TACKLER') {
+          boostedDef *=
+            1 +
+            scaleOverrideDelta(OVERRIDE_DELTAS.TACKLER_PUSH_DEF, defSpec.tier);
+        }
+
+        const pushCrn = resolveWithCounterfactual(
+          baseAtt,
+          baseDef,
+          boostedAtt,
+          boostedDef,
           DUEL_PROFILES.push,
         );
-        // Apply the player-duel marginal and clamp to keep a single
-        // Bernoulli draw within sane bounds. The clamp guards against
-        // a future OVR gap that might push teamP to 0.95 and a +0.1
-        // marginal to 1.05, which would make every push succeed.
-        pushProbability = Math.max(
-          0.01,
-          Math.min(0.99, teamP * (1 + this.pushDuelMarginal.marginal)),
-        );
-        pushSuccess = Math.random() < pushProbability;
-        // 如果进攻失败，防守方获得球权并发动反击。
-        // Mirror the `interceptTriggered` path below: swap
-        // `possessionTeam` / `defendingTeam` so the upcoming
-        // counter-attack sees the right "new attacker" / "new
-        // defender" pair. Without this swap, `freshPossession =
-        // true` would still fire on the next `simulateKeyMoment`
-        // (the flag is read at line ~1849 to apply a counter-attack
-        // boost), but the boost would land on whichever side
-        // happened to win the *next* midfield duel — i.e. it
-        // would be applied to the wrong team about half the time.
-        // Swapping here keeps the possession flag and the team
-        // identity in lockstep, so the counter-attack bonus
-        // correctly rewards the side that actually won the ball.
+        pushProbability = Math.max(0.01, Math.min(0.99, pushCrn.pWithSpec));
+        pushSuccess = pushCrn.won;
+
+        const attSide = this.sideOf(this.possessionTeam);
+        const defSide = this.sideOf(this.defendingTeam);
+
+        if (
+          pushCrn.flippedToWin &&
+          atkPlayer &&
+          atkSpec?.code === 'DRIBBLER' &&
+          this.specialtyBudget.canEmitOverride(attSide)
+        ) {
+          this.specialtyBudget.recordOverride(attSide);
+          specialtyRecorder.record(atkPlayer, 'push_dribble', 'attacker', false, 1.0, {
+            kind: 'override',
+            scenarioCode: 'DRIBBLE_BREAKTHROUGH',
+            decisive: true,
+          });
+        } else if (
+          !pushSuccess &&
+          pushCrn.flippedToLoss &&
+          defPlayer &&
+          defSpec?.code === 'TACKLER' &&
+          this.specialtyBudget.canEmitOverride(defSide)
+        ) {
+          // TACKLER flipped push into a decisive stop -> emit visible turnover event
+          this.specialtyBudget.recordOverride(defSide);
+          this.teamCounters[defSide].tackles++;
+          const dStats = this.playerMatchStats.get(defPlayer.id);
+          if (dStats) dStats.tackles++;
+          const tRec = new SpecialtyAttributionRecorder();
+          tRec.record(defPlayer, 'push_tackle', 'tackler', true, 1.0, {
+            kind: 'override',
+            scenarioCode: 'LAST_DITCH_TACKLE',
+            decisive: true,
+          });
+          this.events.push({
+            minute: this.time,
+            clockSeconds: this.currentClockSeconds,
+            type: 'turnover',
+            teamName: this.defendingTeam.name,
+            playerId: atkPlayer?.id,
+            relatedPlayerId: defPlayer.id,
+            lane: this.currentLane,
+            data: {
+              via: 'tackle',
+              lane: this.currentLane,
+              playerName: atkPlayer?.name,
+              defenderName: defPlayer.name,
+              tacklerName: defPlayer.name,
+            },
+            specialtyContributions: tRec.snapshot(),
+          });
+          const temp = this.possessionTeam;
+          this.possessionTeam = this.defendingTeam;
+          this.defendingTeam = temp;
+          this.freshPossession = true;
+          return;
+        }
+
         if (!pushSuccess) {
           const temp = this.possessionTeam;
           this.possessionTeam = this.defendingTeam;
           this.defendingTeam = temp;
           this.freshPossession = true;
         } else {
-          // 推进成功：进攻方冲刺过人受伤检核
           this.checkAndGenerateInjury(this.possessionTeam, 'sprint');
         }
       } else {
-        // 反击触发后，重置标志（反击加成已应用）
         this.freshPossession = false;
-        // 拦截成功后直接射门（不需要再走推进流程）——push 阶段被跳过，
-        // pushProbability 保持 0，accumulator 不会计入假数据。
       }
     }
 
@@ -3228,40 +3170,13 @@ export class MatchEngine {
       'no_shot';
     let shooter: TacticalPlayer | null = null;
     let assistPlayer: TacticalPlayer | null = null;
-    let finalShootRating = 0;
     let gkRating = 0;
     let shotType: ShotType = ShotType.NORMAL;
-    // shotVariance is set inside the `if (shooter)` block but read
-    // outside it (in the wire payload). Hoisted so the post-scope
-    // payload writer can see it. Stays 0 when there's no shooter,
-    // in which case the wire payload is `shot: null` anyway.
     let shotVariance = 0;
-
-    // RFC 0003 — Specialty Attribution. The recorder captures
-    // every specialty hook that fires during this single
-    // `simulateKeyMoment` call (one shot attempt). It's
-    // passed to the rating helpers (`calculateHeaderRating` /
-    // `calculateShootRating` / `calculateLongShotRating`) and
-    // also pushed to inline when a specialty fires outside the
-    // helpers (the rebound-multiplier + the GK save side).
-    // The recorder is then handed to `recordAttackSequence`
-    // which attaches the snapshot to the emitted event.
-    //
-    // Skipped for the reduction-class hooks (`foul_rate` /
-    // `injury_chance`) because those try to PREVENT the event
-    // — recording them on the event they "failed to prevent"
-    // would be misleading ("COMPOSED 发威" on a foul).
-    const specialtyRecorder = new SpecialtyAttributionRecorder();
 
     // 远射：直接起脚，不经过推进
     if (attackType === AttackType.LONG_SHOT) {
       shooter = this.selectLongShotShooter(this.possessionTeam);
-      // Long shots skip the push duel entirely, so the
-      // `pushDuelAttacker` / `pushDuelDefender` slot still needs a
-      // sensible value for the event payload. We credit the shooter
-      // as the duel "attacker" so the FE can name him; the
-      // `defender` slot stays null (no marker was beaten) and the
-      // marginal is 0 (no 1-v-1 happened).
       this.pushDuelAttacker = shooter;
       this.pushDuelDefender = null;
       this.pushDuelMarginal = {
@@ -3277,11 +3192,8 @@ export class MatchEngine {
         const shooterCond =
           this.possessionTeam.getPlayerConditionMultiplier(player);
         shotVariance = Math.random();
-        // RFC 0003 — pass the recorder so the long-shot specialty
-        // hook (currently empty in v2, forward-compat for v3) gets
-        // attributed if it ever fires.
-        finalShootRating =
-          this.calculateLongShotRating(player, specialtyRecorder) *
+        const baseShoot =
+          this.calculateLongShotRating(player) *
           shooterCond *
           this.possessionTeam.morale.conversionMult *
           (0.8 + shotVariance * 0.4);
@@ -3289,13 +3201,20 @@ export class MatchEngine {
         const gk = this.defendingTeam.getGoalkeeper();
         gkRating = gk ? this.defendingTeam.getSnapshot()?.gkRating || 100 : 100;
 
-        const shotConfig = SHOT_TYPE_CONFIG[shotType];
-        const isGoal = resolveDuelPure(finalShootRating, gkRating, {
-          baseline: shotConfig.baseline,
-          ...SHOT_DUEL_CURVE,
-        });
+        const outcome = this.resolveShotWithV3Overrides(
+          shooter,
+          gk,
+          shotType,
+          baseShoot,
+          gkRating,
+          this.possessionTeam,
+          this.defendingTeam,
+          this.currentLane,
+          specialtyRecorder,
+          true,
+        );
+        shotResult = outcome.shotResult;
 
-        // 远射：65% 有助攻
         if (Math.random() < 0.65) {
           assistPlayer = this.selectAssist(
             this.possessionTeam,
@@ -3303,30 +3222,9 @@ export class MatchEngine {
             'OTHER',
           );
         }
-
-        if (isGoal) {
-          shotResult = 'goal';
-        } else {
-          const missRoll = Math.random();
-          if (missRoll < 0.15) {
-            shotResult = 'blocked';
-          } else if (missRoll < 0.5) {
-            shotResult = 'save';
-            if (gk) {
-              const gkPlayer = gk.player as Player;
-              const saveMult = gkSaveMultiplier(gkPlayer);
-              specialtyRecorder.record(gkPlayer, 'gk_save', 'gk', false, saveMult);
-            }
-          } else {
-            shotResult = 'miss';
-          }
-        }
       }
     } else if (pushSuccess) {
-      // 常规进攻：推进成功后选择射门类型
       shotType = this.selectShotType(attackType);
-      // 如果是反击（interceptTriggered），进攻方已换，需要重新选射手与助攻者
-      // 否则复用预选的射手
       if (interceptTriggered) {
         shooter = this.selectShooter(this.possessionTeam, {
           phase: this.freshPossession ? 'counter' : 'normal',
@@ -3342,147 +3240,119 @@ export class MatchEngine {
         shooter = preSelectedShooter;
       }
 
+      // v3 Track B pre-shot 1v1 interruption: SPEEDSTER GK sweeper or SPEEDSTER DEF recovery
+      if (shooter && shotType === ShotType.ONE_ON_ONE) {
+        const defSide = this.sideOf(this.defendingTeam);
+        const counterSpeedster = findCounterSpecialist(
+          this.defendingTeam,
+          ['SPEEDSTER'],
+          MatchEngine.mirrorLane(this.currentLane),
+          true,
+        );
+        if (counterSpeedster && this.specialtyBudget.canEmitOverride(defSide)) {
+          const isGk = counterSpeedster.roleGroup === 'GK';
+          const baseProb = isGk
+            ? OVERRIDE_DELTAS.SPEEDSTER_GK_SWEEP_PROB
+            : OVERRIDE_DELTAS.SPEEDSTER_DEF_RECOVERY_PROB;
+          const prob = baseProb * getTierTriggerWeight(counterSpeedster.tier);
+          if (Math.random() < prob) {
+            this.specialtyBudget.recordOverride(defSide);
+            const shooterPlayer = shooter.player as Player;
+            const cRec = new SpecialtyAttributionRecorder();
+            const scenarioCode = isGk ? 'SWEEPER_INTERCEPT' : 'RECOVERY_TACKLE';
+            cRec.record(
+              counterSpeedster.player,
+              isGk ? 'gk_sweep' : 'def_recovery',
+              isGk ? 'gk' : 'tackler',
+              true,
+              1.0,
+              {
+                kind: 'override',
+                scenarioCode,
+                decisive: true,
+                partnerPlayerId: shooterPlayer.id,
+              },
+            );
+            this.events.push({
+              minute: this.time,
+              clockSeconds: this.currentClockSeconds,
+              type: 'turnover',
+              teamName: this.defendingTeam.name,
+              playerId: shooterPlayer.id,
+              relatedPlayerId: counterSpeedster.player.id,
+              lane: this.currentLane,
+              data: {
+                via: isGk ? 'sweeper' : 'recovery',
+                lane: this.currentLane,
+                playerName: shooterPlayer.name,
+                defenderName: counterSpeedster.player.name,
+                tacklerName: counterSpeedster.player.name,
+              },
+              specialtyContributions: cRec.snapshot(),
+            });
+            return;
+          }
+        }
+      }
+
       if (shooter) {
         const player = shooter.player as Player;
+        let rawShootRating = 0;
 
-        // 根据射门类型计算评分
         switch (shotType) {
           case ShotType.HEADER:
-            // RFC 0003 — AERIAL_THREAT's `shot_header` hook is
-            // recorded inside the helper. The shooter is the
-            // primary contributor.
-            finalShootRating = this.calculateHeaderRating(player, specialtyRecorder);
-            // v2.8.1: 守方 AERIAL_THREAT debuff — 守方场上
-            // AERIAL_THREAT 球员越多, 对手 HEADER 射门评分越低。
-            // Product class, no cap (per user 2026-08-25) — 多个
-            // AERIAL_THREAT 累加: 1 Silver 0.90 / 2 Silver 0.81 /
-            // 3 Silver 0.729 / 4 Silver 0.656 / 5 Silver 0.59 /
-            // 1 Gold + 5 Silver 0.509。default cap 1.80 (buff
-            // ceiling) 对 debuff < 1.0 不生效 (cap > 1.0 && product
-            // > cap 条件 product < 1.0 不成立, 返回 product 自由
-            // 乘)。
-            //
-            // 只算 defendingTeam (守方) AERIAL_THREAT — possessionTeam
-            // 攻方球员不参与 debuff 聚合。
-            const defendingHeaderDeBuff = teamProductEventMultiplier(
-              this.defendingTeam.players,
-              'defensive_header',
-            );
-            if (defendingHeaderDeBuff < 1.0) {
-              // RFC 0003 — record the debuff on the first
-              // AERIAL_THREAT holder we find (any defender that
-              // contributed to the product). If none, the helper
-              // would have returned 1.0 so we don't reach here.
-              const aerialHolder = this.defendingTeam.players.find(
-                (p) => defensiveHeaderMultiplier(p.player) < 1.0,
-              );
-              if (aerialHolder && specialtyRecorder) {
-                specialtyRecorder.record(
-                  aerialHolder.player,
-                  'defensive_header',
-                  'defender',
-                  false,
-                  defendingHeaderDeBuff,
-                );
-              }
-              finalShootRating *= defendingHeaderDeBuff;
-            }
-            // 头球争顶受伤检核
+            rawShootRating = this.calculateHeaderRating(player);
             this.checkAndGenerateInjury(this.possessionTeam, 'jump');
             break;
           case ShotType.ONE_ON_ONE:
-            // RFC 0003 + v2.8: 1v1 now consumes the
-            // `shot_one_on_one` hook (POACHER 1.08, SPEEDSTER
-            // 1.10). The recorder fires so a future specialty
-            // populating the table is automatically surfaced
-            // without touching the call site again.
-            finalShootRating = this.calculateOneOnOneRating(player, specialtyRecorder);
+            rawShootRating = this.calculateOneOnOneRating(player);
             break;
           case ShotType.REBOUND:
-            finalShootRating = this.calculateReboundRating(
-              player,
-              specialtyRecorder,
-            );
+            rawShootRating = this.calculateReboundRating(player);
             break;
           case ShotType.NORMAL:
-            // RFC 0003 — `shot_normal` is PHYSICAL_BEAST's
-            // home; record fires when the player has that
-            // specialty. Non-PHYSICAL_BEAST players are a
-            // 1.0 multiplier that the recorder early-returns
-            // on (no array allocation, no DB write).
-            finalShootRating = this.calculateShootRating(player, specialtyRecorder);
-            break;
           default:
-            finalShootRating = this.calculateShootRating(player, specialtyRecorder);
+            rawShootRating = this.calculateShootRating(player);
         }
 
-        // 断球反击的终结质量加成（由拦截双方通道强度差与防守反击风格驱动）
         if (interceptTriggered && interceptCounterBonus > 0) {
-          finalShootRating *= 1 + interceptCounterBonus;
+          rawShootRating *= 1 + interceptCounterBonus;
         }
 
-        // 对齐门将端：射手同样受当前体能/状态/经验/轻伤倍率影响
-        finalShootRating *=
+        rawShootRating *=
           this.possessionTeam.getPlayerConditionMultiplier(player);
 
-        // 士气与比赛态度对运动战终结的对称修正（与防守端 GK conversionMult 对称）。
         if (this.possessionTeam.morale.conversionMult !== 1) {
-          finalShootRating *= this.possessionTeam.morale.conversionMult;
+          rawShootRating *= this.possessionTeam.morale.conversionMult;
         }
 
-        // 随机波动因子 — 这个 random 同时驱动两件事:
-        //   1. finalShootRating 的噪声,决定 goal 概率 (玩家真实"准头")
-        //   2. shotQuality 0-100 评分,描述"这脚本身怎么样"
-        // 必须用同一个 random draw,这样 wire 上看到的 shotQuality 跟
-        // 实际决定是否进球的扰动是同一次,UI 跟 game logic 自洽。
-        // 区间 [0.75, 1.25]，均值 1.00，确保均势下不系统性偏低。
         shotVariance = Math.random();
-        finalShootRating *= 0.75 + shotVariance * 0.5;
+        const baseShootRating = rawShootRating * (0.75 + shotVariance * 0.5);
 
         const gk = this.defendingTeam.getGoalkeeper();
         gkRating = gk ? this.defendingTeam.getSnapshot()?.gkRating || 100 : 100;
 
-        // 根据射门类型计算成功率
-        const shotConfig = SHOT_TYPE_CONFIG[shotType];
-        const isGoal = resolveDuelPure(finalShootRating, gkRating, {
-          baseline: shotConfig.baseline,
-          ...SHOT_DUEL_CURVE,
-        });
-
-        // 助攻逻辑（根据射门类型）
         if (shotType === ShotType.HEADER) {
-          // 头球：100% 有助攻（来自传中），复用预选的边路传球者
           assistPlayer = preSelectedPasser;
         } else if (shotType === ShotType.REBOUND) {
-          // 补射：0% 助攻
           assistPlayer = null;
-        } else {
-          // 抽射/单刀：65% 有助攻，复用预选的传球者
-          if (Math.random() < 0.65) {
-            assistPlayer = preSelectedPasser;
-          }
+        } else if (Math.random() < 0.65) {
+          assistPlayer = preSelectedPasser;
         }
 
-        // 15% 概率被封堵（产生角球）
-        if (!isGoal && Math.random() < 0.15) {
-          shotResult = 'blocked';
-        } else {
-          shotResult = isGoal ? 'goal' : 'save';
-        }
-
-        // RFC 0003 — record the GK's `gk_save` hook on a save
-        // outcome. The shooter is already recorded above via
-        // `calculateHeaderRating` / `calculateShootRating` etc.
-        // so this is the *defender's side* of the same play.
-        // GK is not primary here — the primary is the shooter
-        // on a goal, the GK on a save. We resolve primary
-        // ownership in `recordAttackSequence` based on the
-        // final `shotResult`.
-        if (shotResult === 'save' && gk) {
-          const gkPlayer = gk.player as Player;
-          const saveMult = gkSaveMultiplier(gkPlayer);
-          specialtyRecorder.record(gkPlayer, 'gk_save', 'gk', false, saveMult);
-        }
+        const outcome = this.resolveShotWithV3Overrides(
+          shooter,
+          gk,
+          shotType,
+          baseShootRating,
+          gkRating,
+          this.possessionTeam,
+          this.defendingTeam,
+          this.currentLane,
+          specialtyRecorder,
+          false,
+        );
+        shotResult = outcome.shotResult;
       } else {
         shotResult = 'blocked';
       }
@@ -3583,6 +3453,20 @@ export class MatchEngine {
       // from the wire payload entirely.
       specialtyRecorder,
     });
+
+    // Specialty v3: POACHER post-shot rebound chain on open-play save/blocked
+    if (
+      (shotResult === 'save' || shotResult === 'blocked') &&
+      shooter &&
+      this.time > 0
+    ) {
+      this.tryPoacherReboundChain(
+        attackingSide === 'home' ? this.homeTeam : this.awayTeam,
+        attackingSide === 'home' ? this.awayTeam : this.homeTeam,
+        this.currentLane,
+        shooter,
+      );
+    }
   }
 
   private resolveFoul() {
@@ -3604,24 +3488,49 @@ export class MatchEngine {
     const player = foulingTeam.players[playerIdx];
     if (!player || player.isSentOff) return;
 
-    // v2 specialty: foul_rate hook (TACKLER 0.80, DRIBBLER 0.90,
-    // COMPOSED 0.50 — see BASE_EFFECTS in specialty.system).
-    // Applied at the "is this player actually going to foul?"
-    // gate: COMPOSED players halve the chance of being the
-    // fouler when randomly picked. On a skip the entire
-    // resolveFoul call is a no-op — the team foul counter is
-    // not bumped, no card is drawn, and no set-piece fires.
-    // (Re-rolling to a different player would preserve the
-    // team-level foul-count invariant but for a 50% buff on
-    // typically 1-2 COMPOSED players in an 11-player team
-    // it's a 4-9% shift to other players — invisible. The
-    // skip semantics match the design-doc wording "less
-    // likely to foul" and also fix the v1→v2 dead-code bug
-    // where TACKLER / DRIBBLER's foul_rate hook was defined
-    // in the table but never consumed.)
-    const foulRate = foulRateMultiplier(player.player as Player);
-    if (foulRate < 1.0 && Math.random() > foulRate) {
-      return;
+    const p = player.player as Player;
+    const roll = Math.random();
+
+    // v3 Track B: COMPOSED restraint — when a COMPOSED player would receive
+    // a card or risk conceding a penalty/set-piece, they can keep cool and
+    // pull out cleanly, emitting a visible restraint event instead of silently
+    // swallowing the call.
+    const spec = getActiveSpecialty(p);
+    const foulingSide = this.sideOf(foulingTeam);
+    if (
+      spec?.code === 'COMPOSED' &&
+      this.specialtyBudget.canEmitOverride(foulingSide)
+    ) {
+      const restraintProb = Math.min(
+        0.75,
+        OVERRIDE_DELTAS.COMPOSED_RESTRAINT_PROB *
+          getTierTriggerWeight(spec.tier),
+      );
+      const isHighRisk = roll < 0.2 || this.currentLane === 'center';
+      if (isHighRisk && Math.random() < restraintProb) {
+        this.specialtyBudget.recordOverride(foulingSide);
+        const rec = new SpecialtyAttributionRecorder();
+        rec.record(p, 'foul_restraint', 'fouler', true, 1.0, {
+          kind: 'override',
+          scenarioCode: 'COMPOSED_RESTRAINT',
+          decisive: true,
+        });
+        this.events.push({
+          minute: this.time,
+          clockSeconds: this.currentClockSeconds,
+          type: 'foul',
+          teamName: foulingTeam.name,
+          playerId: p.id,
+          lane: this.currentLane,
+          data: {
+            playerName: p.name,
+            lane: this.currentLane,
+            restraint: true,
+          },
+          specialtyContributions: rec.snapshot(),
+        });
+        return;
+      }
     }
 
     // Bump the per-team foul counter. Counts every foul call regardless
@@ -3633,14 +3542,7 @@ export class MatchEngine {
     } else {
       this.matchStats.foulStats.away += 1;
     }
-    // [RFC injury-time-2026] Also bump the per-half stoppage counter.
-    // Every foul call — yellow, red, or plain — adds to the half's
-    // stoppage calculation, since plain fouls still consume referee
-    // time (set-piece restart + measurement).
     this.halfStats.fouls += 1;
-
-    const p = player.player as Player;
-    const roll = Math.random();
 
     // 红黄牌分布(参考真实足球,目标每场黄牌~2,红牌~0.15):
     //   - 直接红牌(暴力犯规/严重犯规):0.2% (原 10%, 真实 < 1%)
@@ -3797,13 +3699,8 @@ export class MatchEngine {
       | 'severe'
       | null;
 
-    // Generate injury
-    // v2 PHYSICAL_BEAST (any actionType) + AERIAL_THREAT (jump only) —
-    // both reduce injury chance via the `injury_chance` event. The
-    // helper internally gates AERIAL_THREAT on jump, so passing
-    // `actionType` through is enough — no need to inspect the
-    // player's specialty code here.
-    const injuryMult = injuryChanceMultiplier(player, actionType);
+    // Generate injury (v3: only PHYSICAL_BEAST retains global robustness)
+    const injuryMult = getPhysicalBeastInjuryMultiplier(player);
     const injuryResult = InjurySystem.generateInjury(
       actionType,
       playerAge,
@@ -4707,135 +4604,61 @@ export class MatchEngine {
    */
   private calculateHeaderRating(
     player: Player,
-    recorder?: SpecialtyAttributionRecorder,
+    _recorder?: SpecialtyAttributionRecorder,
   ): number {
     const attrs = player.attributes;
-    const raw =
+    return (
       (attrs.finishing ?? 10) * 4 +
       (attrs.strength ?? 10) * 2.5 +
       (attrs.positioning ?? 10) * 2 +
-      (attrs.composure ?? 10) * 1.5;
-    // v2.6: PHYSICAL_BEAST moved off `shot_header` (repositioned
-    // to `shot_normal` in `calculateShootRating` — see below).
-    // The header shot hook is now AERIAL_THREAT-only; "野兽"
-    // semantic fits body contact in the box, not aerial duels.
-    // Team-max (now `teamSampledEventMultiplier`) handles
-    // multiple AERIAL_THREATs in the cross-attack snapshot path.
-    const mult = shotHeaderMultiplier(player);
-    // RFC 0003: record the hook fire. `isPrimary` is resolved
-    // later in `recordAttackSequence` once the shot outcome is
-    // known (shooter is primary on a goal, GK is primary on a
-    // save). Recording as non-primary here keeps the helper
-    // simple.
-    recorder?.record(player, 'shot_header', 'shooter', false, mult);
-    return raw * mult;
+      (attrs.composure ?? 10) * 1.5
+    );
   }
 
-  /**
-   * 计算抽射评分（禁区内常规射门）
-   * 抽射靠终结和冷静：finishing×7 + composure×3
-   *
-   * v2.6: PHYSICAL_BEAST (1.10 base) wired here. Previously
-   * `shotNormalMultiplier` was a forward-compat helper defined but
-   * never consumed at any call site — see commit de96c3f for the
-   * tripwire fix that surfaced this dead hook. v2.6 fixes it as
-   * part of the AERIAL_THREAT vs PHYSICAL_BEAST differentiation
-   * (PHYSICAL_BEAST moves from `shot_header` to `shot_normal` so
-   * the "野兽" semantic — body contact in the box — matches a
-   * NORMAL shot rather than a header). PHYSICAL_BEAST Silver
-   * on a NORMAL shot: raw × 1.10.
-   *
-   * RFC 0003 — `recorder` is optional. When passed, the
-   * PHYSICAL_BEAST hook fire is captured for FE surfacing.
-   */
   private calculateShootRating(
     player: Player,
-    recorder?: SpecialtyAttributionRecorder,
+    _recorder?: SpecialtyAttributionRecorder,
   ): number {
     const attrs = player.attributes;
-    const raw = (attrs.finishing ?? 10) * 7 + (attrs.composure ?? 10) * 3;
-    const mult = shotNormalMultiplier(player);
-    recorder?.record(player, 'shot_normal', 'shooter', false, mult);
-    return raw * mult;
+    return (attrs.finishing ?? 10) * 7 + (attrs.composure ?? 10) * 3;
   }
 
-  /**
-   * 计算补射评分（门前近距离抢点）
-   * 补射靠终结和嗅觉跑位：finishing×5 + positioning×3 + composure×2
-   */
   private calculateReboundRating(
     player: Player,
-    recorder?: SpecialtyAttributionRecorder,
+    _recorder?: SpecialtyAttributionRecorder,
   ): number {
     const attrs = player.attributes;
-    const raw =
+    return (
       (attrs.finishing ?? 10) * 5 +
       (attrs.positioning ?? 10) * 3 +
-      (attrs.composure ?? 10) * 2;
-    const mult = shotReboundMultiplier(player);
-    recorder?.record(player, 'shot_rebound', 'shooter', false, mult);
-    return raw * mult;
+      (attrs.composure ?? 10) * 2
+    );
   }
 
-  /**
-   * 计算单刀球评分
-   * 单刀 1v1 面对门将：终结能力最重要，冷静与盘带次之（总权重 = 10）
-   * finishing×7 + composure×2 + dribbling×1
-   *
-   * v2.8: `shot_one_on_one` hook wired — POACHER (1.08, 1v1
-   * 终结,冷静决断) and SPEEDSTER (1.10, 速度冲刺后单刀) now
-   * get a shoot-rating multiplier on 1v1. Before v2.8 the hook
-   * was dead code (helper was imported but never called — same
-   * class of failure mode the v2.5/v2.6 `de96c3f` commit
-   * surfaced for 4 other specialty hooks). The recorder is
-   * optional so callers that don't have one (e.g. unit tests)
-   * still work; the multiplier is 1.0 for players without an
-   * active `shot_one_on_one` row.
-   */
   private calculateOneOnOneRating(
     player: Player,
-    recorder?: SpecialtyAttributionRecorder,
+    _recorder?: SpecialtyAttributionRecorder,
   ): number {
     const attrs = player.attributes;
-    const raw =
+    return (
       (attrs.finishing ?? 10) * 7 +
       (attrs.composure ?? 10) * 2 +
-      (attrs.dribbling ?? 10) * 1;
-    const mult = shotOneOnOneMultiplier(player);
-    recorder?.record(player, 'shot_one_on_one', 'shooter', false, mult);
-    return raw * mult;
+      (attrs.dribbling ?? 10) * 1
+    );
   }
 
-  /**
-   * 计算远射评分
-   * 远射靠终结和力量：finishing×7 + composure×3 × 距离因子
-   * 距离因子（18-30米）会显著降低评分
-   *
-   * RFC 0003 — `recorder` is optional. The `shot_long` hook is
-   * currently empty (no active specialty targets long shots — see
-   * `specialty.system.ts:111-114`); the recorder wiring is in
-   * place so a future specialty only needs to populate the
-   * table, not touch this call site.
-   */
   private calculateLongShotRating(
     player: Player,
-    recorder?: SpecialtyAttributionRecorder,
+    _recorder?: SpecialtyAttributionRecorder,
   ): number {
     const attrs = player.attributes;
-
-    // 基础评分
     const baseRating =
       (attrs.finishing ?? 10) * 7 + (attrs.composure ?? 10) * 3;
-
-    // 距离因子（越远越难）
     const minDistance = 18;
     const maxDistance = 30;
     const distance = minDistance + Math.random() * (maxDistance - minDistance);
     const distanceFactor = 1 - (distance - minDistance) / 50;
-
-    const mult = shotLongMultiplier(player);
-    recorder?.record(player, 'shot_long', 'shooter', false, mult);
-    return baseRating * distanceFactor * mult;
+    return baseRating * distanceFactor;
   }
 
   private resolveDuel(
@@ -5286,6 +5109,7 @@ export class MatchEngine {
     const avgBoxAttack = attackingTeam.getAvgSetPieceAttack();
     const kicker = attackingTeam.getBestSetPieceTaker('corner');
     const opponentAvgDef = defendingTeam.getAvgSetPieceDefense();
+    const gk = defendingTeam.getGoalkeeper();
     const gkRating = defendingTeam.getGoalkeeperSetPieceRating();
 
     if (!kicker) return;
@@ -5295,42 +5119,85 @@ export class MatchEngine {
     const defCond =
       defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
 
-    const aerialAttMult = teamSampledEventMultiplier(
-      attackingTeam.players,
-      'shot_header',
+    const baseAttackScore =
+      (avgBoxAttack * 0.7 + (kicker.player as Player).attributes.freeKicks * 0.5) *
+      attCond;
+    const baseDefenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
+
+    // v3 Track B CRN for AERIAL_THREAT on attacking & defending sides
+    const attAerial = findComboPartner(
+      attackingTeam,
+      (kicker.player as Player).id,
+      ['AERIAL_THREAT'],
     );
-    const aerialDefDebuff = teamProductEventMultiplier(
-      defendingTeam.players,
-      'defensive_header',
+    const defAerial = findCounterSpecialist(
+      defendingTeam,
+      ['AERIAL_THREAT'],
+      undefined,
+      true,
     );
 
-    const attackScore =
-      (avgBoxAttack * 0.7 + (kicker.player as Player).attributes.freeKicks * 0.5) *
-      attCond *
-      aerialAttMult *
-      aerialDefDebuff;
-    const defenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
-    // baseline 0.10 → 0.20:把现实多次机会合成到游戏一次机会,
-    // 对等双方角球转化率翻倍(用户 2026-08-05 决定)
-    const probability = duelProbability(
-      attackScore,
-      defenseScore,
+    const boostedAttackScore =
+      baseAttackScore *
+      (attAerial
+        ? 1 + scaleOverrideDelta(OVERRIDE_DELTAS.AERIAL_HEADER_ATT, attAerial.tier)
+        : 1);
+    const boostedDefenseScore =
+      baseDefenseScore *
+      (defAerial
+        ? 1 + scaleOverrideDelta(OVERRIDE_DELTAS.AERIAL_HEADER_DEF, defAerial.tier)
+        : 1);
+
+    const crn = resolveWithCounterfactual(
+      baseAttackScore,
+      baseDefenseScore,
+      boostedAttackScore,
+      boostedDefenseScore,
       DUEL_PROFILES.corner,
     );
-    const isGoal = Math.random() < probability;
+    const isGoal = crn.won;
 
     const kickerPlayer = kicker.player as Player;
     const attack = this.resolveSetPieceFinish(attackingTeam, kicker, isGoal);
+    const cornerRec = new SpecialtyAttributionRecorder();
+    const attSide = this.sideOf(attackingTeam);
+    const defSide = this.sideOf(defendingTeam);
+
+    if (crn.decisive) {
+      if (crn.flippedToWin && attAerial && this.specialtyBudget.canEmitOverride(attSide)) {
+        this.specialtyBudget.recordOverride(attSide);
+        cornerRec.record(attAerial.player, 'corner_aerial', 'shooter', true, 1.0, {
+          kind: 'override',
+          scenarioCode: 'AERIAL_SET_PIECE',
+          decisive: true,
+        });
+      } else if (
+        crn.flippedToLoss &&
+        defAerial &&
+        this.specialtyBudget.canEmitOverride(defSide)
+      ) {
+        this.specialtyBudget.recordOverride(defSide);
+        const isGk = defAerial.roleGroup === 'GK';
+        cornerRec.record(
+          defAerial.player,
+          isGk ? 'aerial_claim' : 'aerial_clearance',
+          isGk ? 'gk' : 'defender',
+          true,
+          1.0,
+          {
+            kind: 'override',
+            scenarioCode: isGk ? 'AERIAL_CLAIM' : 'AERIAL_CLEARANCE',
+            decisive: true,
+          },
+        );
+      }
+    }
 
     this.events.push({
       minute: this.time,
       clockSeconds: this.currentClockSeconds,
       type: isGoal ? 'goal' : 'corner',
       teamName: attackingTeam.name,
-      // A corner is a cross, so the *event actor* is whoever it lands on:
-      // the scorer on a goal, the taker when it is cleared/saved. The
-      // taker is always named in `data.takerName` (and is the assister on
-      // a goal) so nothing downstream has to guess who swung it in.
       playerId: isGoal ? attack.scorer.id : kickerPlayer.id,
       relatedPlayerId: isGoal
         ? attack.scorer.id === kickerPlayer.id
@@ -5339,44 +5206,28 @@ export class MatchEngine {
         : (attack.targetId ?? undefined),
       data: {
         setPieceType: 'corner',
-        attackScore: Math.round(attackScore * 100) / 100,
-        defenseScore: Math.round(defenseScore * 100) / 100,
-        probability: Math.round(probability * 100) / 100,
+        attackScore: Math.round(boostedAttackScore * 100) / 100,
+        defenseScore: Math.round(boostedDefenseScore * 100) / 100,
+        probability: Math.round(crn.pWithSpec * 100) / 100,
         result: isGoal ? 'goal' : 'save',
         ...attack.data,
       },
+      ...this.resolveSpecialtyAttribution(
+        cornerRec,
+        isGoal ? 'goal' : 'corner',
+        { shooter: kicker },
+      ),
     });
 
     if (isGoal) {
       this.recordSetPieceGoal(attack, kickerPlayer);
-    }
-
-    // Corner-driven goal also triggers a snapshot (the open-play
-    // goal emit in `recordAttackSequence` doesn't cover set-piece
-    // goals). See that block for the FE rationale.
-    if (isGoal) {
       this.generateSnapshotEvent(this.time);
     }
 
-    // Score is updated by the main minute loop (it scans newEvents for
-    // type === 'goal'). Do NOT increment homeScore/awayScore here —
-    // doing both was double-counting set-piece goals (e.g. 5 goal events
-    // but match.awayScore = 7 because corners and free kicks scored
-    // twice each).
-
-    // Update stats (keyed by the real `team.id`, not the display name —
-    // two teams can share a name, e.g. bot teams in different leagues)
     const teamId = attackingTeam.teamId;
     this.updateSetPieceStats(teamId, 'corner');
   }
 
-  /**
-   * Resolve an indirect free kick (free kick that requires a touch).
-   *
-   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.indirectFreeKick)
-   * - Attack = avgFK×0.6 + kickerFK×0.6
-   * - Defense = opponentAvgFK×0.6 + GKRating×0.2
-   */
   private resolveIndirectFreeKick(
     attackingTeam: Team,
     defendingTeam: Team,
@@ -5393,34 +5244,78 @@ export class MatchEngine {
     const defCond =
       defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
 
-    const aerialAttMult = teamSampledEventMultiplier(
-      attackingTeam.players,
-      'shot_header',
+    const baseAttackScore =
+      (avgBoxAttack * 0.6 + (kicker.player as Player).attributes.freeKicks * 0.6) *
+      attCond;
+    const baseDefenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
+
+    const attAerial = findComboPartner(
+      attackingTeam,
+      (kicker.player as Player).id,
+      ['AERIAL_THREAT'],
     );
-    const aerialDefDebuff = teamProductEventMultiplier(
-      defendingTeam.players,
-      'defensive_header',
+    const defAerial = findCounterSpecialist(
+      defendingTeam,
+      ['AERIAL_THREAT'],
+      undefined,
+      true,
     );
 
-    const attackScore =
-      (avgBoxAttack * 0.6 + (kicker.player as Player).attributes.freeKicks * 0.6) *
-      attCond *
-      aerialAttMult *
-      aerialDefDebuff;
-    const defenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
-    // baseline 0.12 → 0.24:合成多次机会 → 一次,转化率翻倍
-    const probability = duelProbability(
-      attackScore,
-      defenseScore,
+    const boostedAttackScore =
+      baseAttackScore *
+      (attAerial
+        ? 1 + scaleOverrideDelta(OVERRIDE_DELTAS.AERIAL_HEADER_ATT, attAerial.tier)
+        : 1);
+    const boostedDefenseScore =
+      baseDefenseScore *
+      (defAerial
+        ? 1 + scaleOverrideDelta(OVERRIDE_DELTAS.AERIAL_HEADER_DEF, defAerial.tier)
+        : 1);
+
+    const crn = resolveWithCounterfactual(
+      baseAttackScore,
+      baseDefenseScore,
+      boostedAttackScore,
+      boostedDefenseScore,
       DUEL_PROFILES.indirectFreeKick,
     );
-
-    const isGoal = Math.random() < probability;
+    const isGoal = crn.won;
 
     const kickerPlayer = kicker.player as Player;
-    // An indirect free kick is a cross too — the law says somebody else has
-    // to touch it before it counts, so the taker should never be the scorer.
     const attack = this.resolveSetPieceFinish(attackingTeam, kicker, isGoal, 0);
+    const fkRec = new SpecialtyAttributionRecorder();
+    const attSide = this.sideOf(attackingTeam);
+    const defSide = this.sideOf(defendingTeam);
+
+    if (crn.decisive) {
+      if (crn.flippedToWin && attAerial && this.specialtyBudget.canEmitOverride(attSide)) {
+        this.specialtyBudget.recordOverride(attSide);
+        fkRec.record(attAerial.player, 'fk_aerial', 'shooter', true, 1.0, {
+          kind: 'override',
+          scenarioCode: 'AERIAL_SET_PIECE',
+          decisive: true,
+        });
+      } else if (
+        crn.flippedToLoss &&
+        defAerial &&
+        this.specialtyBudget.canEmitOverride(defSide)
+      ) {
+        this.specialtyBudget.recordOverride(defSide);
+        const isGk = defAerial.roleGroup === 'GK';
+        fkRec.record(
+          defAerial.player,
+          isGk ? 'aerial_claim' : 'aerial_clearance',
+          isGk ? 'gk' : 'defender',
+          true,
+          1.0,
+          {
+            kind: 'override',
+            scenarioCode: isGk ? 'AERIAL_CLAIM' : 'AERIAL_CLEARANCE',
+            decisive: true,
+          },
+        );
+      }
+    }
 
     this.events.push({
       minute: this.time,
@@ -5435,40 +5330,28 @@ export class MatchEngine {
         : attack.targetId ?? undefined,
       data: {
         setPieceType: 'indirect_free_kick',
-        attackScore: Math.round((attackScore) * 100) / 100,
-        defenseScore: Math.round((defenseScore) * 100) / 100,
-        probability: Math.round((probability) * 100) / 100,
+        attackScore: Math.round(boostedAttackScore * 100) / 100,
+        defenseScore: Math.round(boostedDefenseScore * 100) / 100,
+        probability: Math.round(crn.pWithSpec * 100) / 100,
         result: isGoal ? 'goal' : 'save',
         ...attack.data,
       },
+      ...this.resolveSpecialtyAttribution(
+        fkRec,
+        isGoal ? 'goal' : 'free_kick',
+        { shooter: kicker },
+      ),
     });
 
     if (isGoal) {
       this.recordSetPieceGoal(attack, kickerPlayer);
-    }
-
-    // See the corner-driven goal branch above for the rationale.
-    if (isGoal) {
       this.generateSnapshotEvent(this.time);
     }
 
-    // Score is updated by the main minute loop (it scans newEvents for
-    // type === 'goal'). Do NOT increment homeScore/awayScore here —
-    // doing both was double-counting set-piece goals (see handleCorner
-    // comment for the original bug write-up).
-
-    // Update stats
     const teamId = attackingTeam.teamId;
     this.updateSetPieceStats(teamId, 'indirect_fk');
   }
 
-  /**
-   * Resolve a direct free kick (shoot directly on goal).
-   *
-   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.directFreeKick)
-   * - Attack = kickerFK×1.0 + kickerComp×0.5
-   * - Defense = GKref×0.6 + GKhand×0.4 + GKcomp×0.4
-   */
   private resolveDirectFreeKick(
     attackingTeam: Team,
     defendingTeam: Team,
@@ -5481,42 +5364,81 @@ export class MatchEngine {
     const kickerP = kicker.player as Player;
     const gkP = gk.player as Player;
 
-    const attackScore =
-      (kickerP.attributes.freeKicks ?? 10) * 1.0 +
-      (kickerP.attributes.composure ?? 10) * 0.5;
-    // v2.5: COMPOSED "冷静 in the clutch" buff on direct free
-    // kicks. Silver base 1.10 (Gold 1.14, Bronze 1.07) — see
-    // `docs/specialty-v2-design.md` §2.9 Hook 3. Previously the
-    // BASE_EFFECTS row was never added and this call site didn't
-    // exist; v2.0 was effectively promising a buff that was
-    // silently a no-op. Same wiring as `resolvePenalty` below.
-    // RFC 0003 — Specialty Attribution. Direct FK also has
-    // both sides potentially firing (COMPOSED on the kicker,
-    // SAVING_MASTER on the GK).
-    const fkRecorder = new SpecialtyAttributionRecorder();
-    const fkShotMult = shotFkMultiplier(kickerP);
-    fkRecorder.record(kickerP, 'shot_fk', 'shooter', false, fkShotMult);
     const fkAttCond =
       attackingTeam.getPlayerConditionMultiplier(kickerP) *
       attackingTeam.morale.conversionMult;
-    const fkAttackScore = attackScore * fkShotMult * fkAttCond;
-    const gkSaveMult = gkSaveMultiplier(gkP);
-    fkRecorder.record(gkP, 'gk_save', 'gk', false, gkSaveMult);
+    const baseAttackScore =
+      ((kickerP.attributes.freeKicks ?? 10) * 1.0 +
+        (kickerP.attributes.composure ?? 10) * 0.5) *
+      fkAttCond;
+
     const fkDefCond =
       defendingTeam.getPlayerConditionMultiplier(gkP) *
       defendingTeam.morale.conversionMult;
-    const defenseScore =
+    const baseDefenseScore =
       ((gkP.attributes.gk_reflexes ?? 10) * 0.6 +
         (gkP.attributes.gk_handling ?? 10) * 0.4 +
         (gkP.attributes.composure ?? 10) * 0.4) *
-      gkSaveMult *
       fkDefCond;
-    const probability = duelProbability(
+
+    const kSpec = getActiveSpecialty(kickerP);
+    const gSpec = getActiveSpecialty(gkP);
+
+    const fkAttackScore =
+      kSpec?.code === 'COMPOSED'
+        ? baseAttackScore *
+          (1 + scaleOverrideDelta(OVERRIDE_DELTAS.COMPOSED_FK, kSpec.tier))
+        : baseAttackScore;
+
+    let gkDelta = 0;
+    let gkScenario: string | undefined;
+    if (gSpec?.code === 'WALL') {
+      gkDelta = scaleOverrideDelta(OVERRIDE_DELTAS.WALL_GK_SAVE, gSpec.tier);
+      gkScenario = 'MIRACLE_SAVE';
+    } else if (gSpec?.code === 'COMPOSED' && this.time >= 75) {
+      gkDelta = scaleOverrideDelta(OVERRIDE_DELTAS.COMPOSED_GK_CLUTCH, gSpec.tier);
+      gkScenario = 'CLUTCH_FK_SAVE';
+    }
+    const defenseScore = baseDefenseScore * (1 + gkDelta);
+
+    const crn = resolveWithCounterfactual(
+      baseAttackScore,
+      baseDefenseScore,
       fkAttackScore,
       defenseScore,
       DUEL_PROFILES.directFreeKick,
     );
-    const isGoal = Math.random() < probability;
+    const isGoal = crn.won;
+
+    const fkRecorder = new SpecialtyAttributionRecorder();
+    const attSide = this.sideOf(attackingTeam);
+    const defSide = this.sideOf(defendingTeam);
+    if (crn.decisive) {
+      if (
+        crn.flippedToWin &&
+        kSpec?.code === 'COMPOSED' &&
+        this.specialtyBudget.canEmitOverride(attSide)
+      ) {
+        this.specialtyBudget.recordOverride(attSide);
+        fkRecorder.record(kickerP, 'shot_fk', 'shooter', true, 1.0, {
+          kind: 'override',
+          scenarioCode: 'CLUTCH_FK',
+          decisive: true,
+        });
+      } else if (
+        crn.flippedToLoss &&
+        gSpec &&
+        gkScenario &&
+        this.specialtyBudget.canEmitOverride(defSide)
+      ) {
+        this.specialtyBudget.recordOverride(defSide);
+        fkRecorder.record(gkP, 'gk_save', 'gk', true, 1.0, {
+          kind: 'override',
+          scenarioCode: gkScenario,
+          decisive: true,
+        });
+      }
+    }
 
     this.events.push({
       minute: this.time,
@@ -5526,21 +5448,15 @@ export class MatchEngine {
       playerId: kickerP.id,
       data: {
         setPieceType: 'direct_free_kick',
-        // v2.5: report the post-COMPOSED multiplier attack score so
-        // a debug replay shows the actual number that fed the duel.
-        attackScore: Math.round((fkAttackScore) * 100) / 100,
-        defenseScore: Math.round((defenseScore) * 100) / 100,
-        probability: Math.round((probability) * 100) / 100,
+        attackScore: Math.round(fkAttackScore * 100) / 100,
+        defenseScore: Math.round(defenseScore * 100) / 100,
+        probability: Math.round(crn.pWithSpec * 100) / 100,
         result: isGoal ? 'goal' : 'save',
-        // A direct free kick is the one set piece the taker *shoots*: the
-        // commentary says so, and the scorer is the taker rather than a
-        // header in the box.
         takerName: kickerP.name,
         takerId: kickerP.id,
         playerName: kickerP.name,
         finish: 'direct',
       },
-      // RFC 0003 — Specialty Attribution.
       ...this.resolveSpecialtyAttribution(
         fkRecorder,
         isGoal ? 'goal' : 'free_kick',
@@ -5548,7 +5464,6 @@ export class MatchEngine {
       ),
     });
 
-    // See the corner-driven goal branch above for the rationale.
     if (isGoal) {
       this.recordSetPieceGoal(
         { scorer: kickerP, targetId: null, finish: 'direct', data: {} },
@@ -5557,25 +5472,10 @@ export class MatchEngine {
       this.generateSnapshotEvent(this.time);
     }
 
-    // Score is updated by the main minute loop (it scans newEvents for
-    // type === 'goal'). Do NOT increment homeScore/awayScore here —
-    // doing both was double-counting set-piece goals (see handleCorner
-    // comment for the original bug write-up).
-
-    // Update stats
     const teamId = attackingTeam.teamId;
     this.updateSetPieceStats(teamId, 'direct_fk');
   }
 
-  /**
-   * Resolve a penalty kick.
-   *
-   * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.penalty)
-   * - convexity=0 保持线性 log-ratio（点球是单挑对决，不需要凸性放大）
-   * - baseline=0.75 表示对等点球 P=75%（真实点球命中率）
-   * - Attack = kickerPen×1.2 + kickerComp×0.5
-   * - Defense = GKref×0.8 + GKhand×0.6 + GKcomp×0.4（penalty_saver 能力 +10%）
-   */
   private resolvePenalty(foulingTeam: Team, attackingTeam: Team): void {
     const kicker = attackingTeam.getBestSetPieceTaker('penalty');
     const gk = foulingTeam.getGoalkeeper();
@@ -5585,29 +5485,6 @@ export class MatchEngine {
     const kickerP = kicker.player as Player;
     const gkP = gk.player as Player;
 
-    // RFC 0003 — Specialty Attribution. Penalty is a 1v1 with
-    // both sides' specialties potentially firing (COMPOSED on
-    // the kicker, SAVING_MASTER on the GK).
-    const penaltyRecorder = new SpecialtyAttributionRecorder();
-
-    const attackScore =
-      (kickerP.attributes.penalties ?? 10) * 1.2 +
-      (kickerP.attributes.composure ?? 10) * 0.5;
-    // v2.5: COMPOSED "冷静 in the clutch" buff on penalties.
-    // Silver base 1.15 (Gold 1.21, Bronze 1.105) — see
-    // `docs/specialty-v2-design.md` §2.9 Hook 1. Previously the
-    // BASE_EFFECTS row was never added and this call site ignored
-    // the specialty; v2.0 was effectively promising a buff that
-    // was silently a no-op. The pre-v2.5 comment ("composure-gated
-    // by the base formula") was wrong — composure feeds the base
-    // score, but COMPOSED the *specialty* is what should be applied
-    // multiplicatively on top. Apply at the end of the attacker
-    // computation so the buff is independent of how the base score
-    // happened to be assembled.
-    const penaltyShotMult = shotPenaltyMultiplier(kickerP);
-    // RFC 0003 — record the COMPOSED `shot_penalty` hook fire
-    // (non-primary; primary is resolved below based on outcome).
-    penaltyRecorder.record(kickerP, 'shot_penalty', 'shooter', false, penaltyShotMult);
     const kickerPenCond =
       ConditionSystem.calculatePenaltyMultiplier(
         kickerP.form,
@@ -5615,26 +5492,80 @@ export class MatchEngine {
       ) *
       ((kickerP as any).injuryPenalty ?? 1.0) *
       attackingTeam.morale.conversionMult;
-    const finalAttackScore = attackScore * penaltyShotMult * kickerPenCond;
-    let defenseScore =
-      (gkP.attributes.gk_reflexes ?? 10) * 0.8 +
-      (gkP.attributes.gk_handling ?? 10) * 0.6 +
-      (gkP.attributes.composure ?? 10) * 0.4;
-    // v2 SAVING_MASTER — penalty save boost (replaces v1 PSAVE +10%).
-    const gkSaveMult = gkSaveMultiplier(gkP);
-    // RFC 0003 — record the SAVING_MASTER `gk_save` hook fire.
-    penaltyRecorder.record(gkP, 'gk_save', 'gk', false, gkSaveMult);
+
+    const baseAttackScore =
+      ((kickerP.attributes.penalties ?? 10) * 1.2 +
+        (kickerP.attributes.composure ?? 10) * 0.5) *
+      kickerPenCond;
+
     const gkPenCond =
       ConditionSystem.calculatePenaltyMultiplier(gkP.form, gkP.experience) *
       ((gkP as any).injuryPenalty ?? 1.0) *
       foulingTeam.morale.conversionMult;
-    defenseScore *= gkSaveMult * gkPenCond;
-    const probability = duelProbability(
+    const baseDefenseScore =
+      ((gkP.attributes.gk_reflexes ?? 10) * 0.8 +
+        (gkP.attributes.gk_handling ?? 10) * 0.6 +
+        (gkP.attributes.composure ?? 10) * 0.4) *
+      gkPenCond;
+
+    const kSpec = getActiveSpecialty(kickerP);
+    const gSpec = getActiveSpecialty(gkP);
+
+    const finalAttackScore =
+      kSpec?.code === 'COMPOSED'
+        ? baseAttackScore *
+          (1 + scaleOverrideDelta(OVERRIDE_DELTAS.COMPOSED_PENALTY, kSpec.tier))
+        : baseAttackScore;
+
+    let gkDelta = 0;
+    let gkScenario: string | undefined;
+    if (gSpec?.code === 'WALL') {
+      gkDelta = scaleOverrideDelta(OVERRIDE_DELTAS.WALL_GK_SAVE, gSpec.tier);
+      gkScenario = 'MIRACLE_SAVE';
+    } else if (gSpec?.code === 'COMPOSED') {
+      gkDelta = scaleOverrideDelta(OVERRIDE_DELTAS.COMPOSED_GK_CLUTCH, gSpec.tier);
+      gkScenario = 'CLUTCH_PENALTY_SAVE';
+    }
+    const defenseScore = baseDefenseScore * (1 + gkDelta);
+
+    const crn = resolveWithCounterfactual(
+      baseAttackScore,
+      baseDefenseScore,
       finalAttackScore,
       defenseScore,
       DUEL_PROFILES.penalty,
     );
-    const isGoal = Math.random() < probability;
+    const isGoal = crn.won;
+
+    const penaltyRecorder = new SpecialtyAttributionRecorder();
+    const attSide = this.sideOf(attackingTeam);
+    const defSide = this.sideOf(foulingTeam);
+    if (crn.decisive) {
+      if (
+        crn.flippedToWin &&
+        kSpec?.code === 'COMPOSED' &&
+        this.specialtyBudget.canEmitOverride(attSide)
+      ) {
+        this.specialtyBudget.recordOverride(attSide);
+        penaltyRecorder.record(kickerP, 'shot_penalty', 'shooter', true, 1.0, {
+          kind: 'override',
+          scenarioCode: 'CLUTCH_PENALTY',
+          decisive: true,
+        });
+      } else if (
+        crn.flippedToLoss &&
+        gSpec &&
+        gkScenario &&
+        this.specialtyBudget.canEmitOverride(defSide)
+      ) {
+        this.specialtyBudget.recordOverride(defSide);
+        penaltyRecorder.record(gkP, 'gk_save', 'gk', true, 1.0, {
+          kind: 'override',
+          scenarioCode: gkScenario,
+          decisive: true,
+        });
+      }
+    }
 
     this.events.push({
       minute: this.time,
@@ -5644,23 +5575,15 @@ export class MatchEngine {
       playerId: kickerP.id,
       data: {
         setPieceType: 'penalty',
-        // v2.5: report the post-COMPOSED multiplier attack score so
-        // a debug replay shows the actual number that fed the duel.
-        attackScore: Math.round((finalAttackScore) * 100) / 100,
-        defenseScore: Math.round((defenseScore) * 100) / 100,
-        probability: Math.round((probability) * 100) / 100,
+        attackScore: Math.round(finalAttackScore * 100) / 100,
+        defenseScore: Math.round(defenseScore * 100) / 100,
+        probability: Math.round(crn.pWithSpec * 100) / 100,
         result: isGoal ? 'goal' : 'save',
-        // Same shape as the other set pieces so the commentary can name the
-        // taker without special-casing penalties.
         takerName: kickerP.name,
         takerId: kickerP.id,
         playerName: kickerP.name,
         finish: 'direct',
       },
-      // RFC 0003 — Specialty Attribution. `eventType` is
-      // 'goal' on success (shooter primary) and 'penalty_miss'
-      // on miss (no primary — the kicker "missed" and the GK
-      // "saved" but neither gets a clean attribution).
       ...this.resolveSpecialtyAttribution(
         penaltyRecorder,
         isGoal ? 'goal' : 'penalty_miss',
@@ -5668,7 +5591,6 @@ export class MatchEngine {
       ),
     });
 
-    // See the corner-driven goal branch above for the rationale.
     if (isGoal) {
       this.recordSetPieceGoal(
         { scorer: kickerP, targetId: null, finish: 'direct', data: {} },
@@ -5677,70 +5599,1155 @@ export class MatchEngine {
       this.generateSnapshotEvent(this.time);
     }
 
-    // Score is updated by the main minute loop (it scans newEvents for
-    // type === 'goal'). Do NOT increment homeScore/awayScore here —
-    // doing both was double-counting set-piece goals (see handleCorner
-    // comment for the original bug write-up).
-
-    // Update stats
     const teamId = attackingTeam.teamId;
     this.updateSetPieceStats(teamId, 'penalty');
   }
 
-  // ==================== SPECIALTY ATTRIBUTION (RFC 0003) ====================
+  // ==================== SPECIALTY V3 ENGINE CORE ====================
 
   /**
-   * Resolve the `isPrimary` flag for the per-event
-   * `specialtyContributions` array. D8: "the person who triggered
-   * the outcome is primary". The leaf-multiplier helpers all
-   * record with `isPrimary: false`; this method promotes the
-   * right entry based on the final shot outcome.
-   *
-   * Returns an empty object spread when there's nothing to
-   * attach, so the field is omitted from the wire payload
-   * entirely (no `specialtyContributions: []` noise on the
-   * 90% of events with no effect).
-   *
-   *   goal   → shooter is primary
-   *   save   → gk is primary
-   *   miss / blocked / turnover / no_shot → no primary
-   *            (both sides tried, neither "won" the attribution
-   *             in a player-meaningful way — the FE shows
-   *             non-primary entries as secondary).
+   * Resolve an open-play shot using Track B Common Random Numbers (CRN)
+   * counterfactual evaluation so decisive overrides only highlight when a
+   * specialty actually flips the duel outcome.
    */
+  private resolveShotWithV3Overrides(
+    shooter: TacticalPlayer,
+    gk: TacticalPlayer | undefined,
+    shotType: ShotType,
+    baseShootRating: number,
+    baseGkRating: number,
+    attackingTeam: Team,
+    defendingTeam: Team,
+    lane: Lane,
+    recorder: SpecialtyAttributionRecorder,
+    isLongShot: boolean,
+  ): { shotResult: 'goal' | 'save' | 'blocked' | 'miss' } {
+    const shooterPlayer = shooter.player as Player;
+    const gkPlayer = gk?.player as Player | undefined;
+    const sSpec = getActiveSpecialty(shooterPlayer);
+    const gSpec = getActiveSpecialty(gkPlayer);
+
+    const attSide = this.sideOf(attackingTeam);
+    const defSide = this.sideOf(defendingTeam);
+    const scoreDiff =
+      attSide === 'home'
+        ? this.homeScore - this.awayScore
+        : this.awayScore - this.homeScore;
+
+    // 1. Compute specialty-boosted shooter rating
+    let attDelta = 0;
+    let attScenario: string | undefined;
+    let attEffect = 'shot_finish';
+    if (sSpec) {
+      if (shotType === ShotType.HEADER && sSpec.code === 'AERIAL_THREAT') {
+        attDelta = scaleOverrideDelta(OVERRIDE_DELTAS.AERIAL_HEADER_ATT, sSpec.tier);
+        attScenario = 'AERIAL_FINISH';
+        attEffect = 'shot_header';
+      } else if (
+        (shotType === ShotType.NORMAL ||
+          shotType === ShotType.ONE_ON_ONE ||
+          shotType === ShotType.REBOUND) &&
+        sSpec.code === 'POACHER'
+      ) {
+        attDelta = scaleOverrideDelta(OVERRIDE_DELTAS.POACHER_FINISH, sSpec.tier);
+        attScenario = 'POACHER_CLINICAL_FINISH';
+        attEffect = 'shot_poacher';
+      } else if (
+        shotType === ShotType.NORMAL &&
+        sSpec.code === 'PHYSICAL_BEAST'
+      ) {
+        const base =
+          this.time >= 70
+            ? OVERRIDE_DELTAS.PHYSICAL_LATE_FINISH
+            : OVERRIDE_DELTAS.PHYSICAL_FINISH;
+        attDelta = scaleOverrideDelta(base, sSpec.tier);
+        attScenario = this.time >= 70 ? 'BEAST_LATE_OVERPOWER' : 'BEAST_FINISH';
+        attEffect = 'shot_physical';
+      } else if (
+        sSpec.code === 'COMPOSED' &&
+        this.time >= 75 &&
+        Math.abs(scoreDiff) <= 1
+      ) {
+        attDelta = scaleOverrideDelta(
+          OVERRIDE_DELTAS.COMPOSED_LATE_FINISH,
+          sSpec.tier,
+        );
+        attScenario = 'CLUTCH_EQUALIZER_OR_WINNER';
+        attEffect = 'shot_clutch';
+      }
+    }
+
+    // 2. Compute specialty-boosted GK / header-defense rating
+    let defDelta = 0;
+    let defScenario: string | undefined;
+    let defHolderPlayer: Player | undefined = gkPlayer;
+    let defHolderRole: 'gk' | 'defender' = 'gk';
+    let defEffect = 'gk_save';
+
+    if (shotType === ShotType.HEADER) {
+      const defAerial = findCounterSpecialist(
+        defendingTeam,
+        ['AERIAL_THREAT'],
+        MatchEngine.mirrorLane(lane),
+        true,
+      );
+      if (defAerial) {
+        defDelta = scaleOverrideDelta(
+          OVERRIDE_DELTAS.AERIAL_HEADER_DEF,
+          defAerial.tier,
+        );
+        defHolderPlayer = defAerial.player;
+        defHolderRole = defAerial.roleGroup === 'GK' ? 'gk' : 'defender';
+        defScenario =
+          defAerial.roleGroup === 'GK' ? 'AERIAL_CLAIM' : 'AERIAL_CLEARANCE';
+        defEffect = 'defensive_header';
+      }
+    }
+
+    if (defDelta === 0 && gSpec && gkPlayer) {
+      if (gSpec.code === 'WALL') {
+        defDelta = scaleOverrideDelta(OVERRIDE_DELTAS.WALL_GK_SAVE, gSpec.tier);
+        defScenario = 'MIRACLE_SAVE';
+      } else if (
+        gSpec.code === 'COMPOSED' &&
+        (shotType === ShotType.ONE_ON_ONE || this.time >= 75)
+      ) {
+        defDelta = scaleOverrideDelta(
+          OVERRIDE_DELTAS.COMPOSED_GK_CLUTCH,
+          gSpec.tier,
+        );
+        defScenario = 'CLUTCH_GK_SAVE';
+      }
+    }
+
+    const boostedShoot = baseShootRating * (1 + attDelta);
+    const boostedGk = baseGkRating * (1 + defDelta);
+    const shotConfig = SHOT_TYPE_CONFIG[shotType];
+
+    const crn = resolveWithCounterfactual(
+      baseShootRating,
+      baseGkRating,
+      boostedShoot,
+      boostedGk,
+      { baseline: shotConfig.baseline, ...SHOT_DUEL_CURVE },
+    );
+
+    if (crn.decisive) {
+      if (
+        crn.flippedToWin &&
+        attScenario &&
+        this.specialtyBudget.canEmitOverride(attSide)
+      ) {
+        this.specialtyBudget.recordOverride(attSide);
+        recorder.record(shooterPlayer, attEffect, 'shooter', false, 1.0, {
+          kind: 'override',
+          scenarioCode: attScenario,
+          decisive: true,
+        });
+      } else if (
+        crn.flippedToLoss &&
+        defHolderPlayer &&
+        defScenario &&
+        this.specialtyBudget.canEmitOverride(defSide)
+      ) {
+        this.specialtyBudget.recordOverride(defSide);
+        recorder.record(defHolderPlayer, defEffect, defHolderRole, false, 1.0, {
+          kind: 'override',
+          scenarioCode: defScenario,
+          decisive: true,
+        });
+      }
+    }
+
+    if (crn.won) {
+      // Check defending WALL outfield block (HEROIC_BLOCK) on non-headers
+      if (shotType !== ShotType.HEADER) {
+        const wallDef = findCounterSpecialist(
+          defendingTeam,
+          ['WALL'],
+          MatchEngine.mirrorLane(lane),
+          false,
+        );
+        if (wallDef && this.specialtyBudget.canEmitOverride(defSide)) {
+          const blockProb =
+            OVERRIDE_DELTAS.WALL_DEF_BLOCK_PROB *
+            getTierTriggerWeight(wallDef.tier);
+          if (Math.random() < blockProb) {
+            this.specialtyBudget.recordOverride(defSide);
+            recorder.record(
+              wallDef.player,
+              'heroic_block',
+              'defender',
+              true,
+              1.0,
+              {
+                kind: 'override',
+                scenarioCode: 'HEROIC_BLOCK',
+                decisive: true,
+                partnerPlayerId: shooterPlayer.id,
+              },
+            );
+            return { shotResult: 'blocked' };
+          }
+        }
+      }
+      return { shotResult: 'goal' };
+    }
+
+    if (isLongShot) {
+      const missRoll = Math.random();
+      if (missRoll < 0.15) return { shotResult: 'blocked' };
+      if (missRoll < 0.5) return { shotResult: 'save' };
+      return { shotResult: 'miss' };
+    }
+
+    return {
+      shotResult: Math.random() < 0.15 ? 'blocked' : 'save',
+    };
+  }
+
+  /**
+   * Post-shot POACHER rebound chain (`CLINICAL_REBOUND`): immediately follows
+   * a saved or blocked open-play shot with an opportunistic rebound attempt.
+   */
+  private tryPoacherReboundChain(
+    attackingTeam: Team,
+    defendingTeam: Team,
+    lane: Lane,
+    prevShooter: TacticalPlayer,
+  ): void {
+    let bestPoacher: { tp: TacticalPlayer; tierWeight: number } | null = null;
+    for (const tp of attackingTeam.players) {
+      if (tp.isSentOff) continue;
+      const p = tp.player as Player;
+      const spec = getActiveSpecialty(p);
+      if (!spec || spec.code !== 'POACHER') continue;
+      const roleGroup = resolveRoleGroup(tp.positionKey, tp.lineupSlotKey);
+      if (getRoleFit('POACHER', roleGroup) <= 0) continue;
+      if (!this.specialtyBudget.canPlayerTriggerProactive(p.id, this.time)) {
+        continue;
+      }
+      const tw = getTierTriggerWeight(spec.tier) * (roleGroup === 'ATT' ? 1.0 : 0.6);
+      if (!bestPoacher || tw > bestPoacher.tierWeight) {
+        bestPoacher = { tp, tierWeight: tw };
+      }
+    }
+    if (!bestPoacher) return;
+
+    const triggerProb =
+      OVERRIDE_DELTAS.POACHER_REBOUND_CHAIN_PROB * bestPoacher.tierWeight;
+    if (Math.random() >= triggerProb) return;
+
+    const poacherPlayer = bestPoacher.tp.player as Player;
+    this.specialtyBudget.recordProactiveTrigger(poacherPlayer.id, this.time);
+
+    const rec = new SpecialtyAttributionRecorder();
+    rec.record(poacherPlayer, 'clinical_rebound', 'shooter', true, 1.0, {
+      kind: 'signature',
+      scenarioCode: 'CLINICAL_REBOUND',
+      partnerPlayerId: (prevShooter.player as Player).id,
+    });
+
+    const gk = defendingTeam.getGoalkeeper();
+    const gkRating = gk ? defendingTeam.getSnapshot()?.gkRating || 100 : 100;
+    const shotVariance = Math.random();
+    const baseShoot =
+      this.calculateReboundRating(poacherPlayer) *
+      attackingTeam.getPlayerConditionMultiplier(poacherPlayer) *
+      attackingTeam.morale.conversionMult *
+      (0.85 + shotVariance * 0.4);
+
+    // Check GK counter (WALL / COMPOSED second-reaction save)
+    const gkPlayer = gk?.player as Player | undefined;
+    const gkSpec = getActiveSpecialty(gkPlayer);
+    let boostedGk = gkRating;
+    if (gkSpec && (gkSpec.code === 'WALL' || gkSpec.code === 'COMPOSED')) {
+      boostedGk *=
+        1 + scaleOverrideDelta(OVERRIDE_DELTAS.WALL_GK_SAVE, gkSpec.tier);
+    }
+
+    const crn = resolveWithCounterfactual(
+      baseShoot,
+      gkRating,
+      baseShoot,
+      boostedGk,
+      {
+        baseline: SHOT_TYPE_CONFIG[ShotType.REBOUND].baseline,
+        ...SHOT_DUEL_CURVE,
+      },
+    );
+
+    const defSide = this.sideOf(defendingTeam);
+    let shotResult: 'goal' | 'save' | 'blocked' = crn.won ? 'goal' : 'save';
+    if (!crn.won && crn.decisive && gkPlayer && gkSpec && this.specialtyBudget.canEmitOverride(defSide)) {
+      this.specialtyBudget.recordOverride(defSide);
+      rec.record(gkPlayer, 'double_save', 'gk', true, 1.0, {
+        kind: 'counter',
+        scenarioCode: 'DOUBLE_SAVE_VS_POACHER',
+        decisive: true,
+        partnerPlayerId: poacherPlayer.id,
+      });
+      // Re-rank: GK counter wins the headline attribution
+      shotResult = 'save';
+    } else if (!crn.won && Math.random() < 0.1) {
+      shotResult = 'blocked';
+    }
+
+    const attackingSide = this.sideOf(attackingTeam);
+    this.recordAttackSequence({
+      lane,
+      midfieldLane: lane,
+      attackingSide,
+      attackType: AttackType.SHORT_PASS,
+      midfieldBattle: {
+        homeStrength: 50,
+        awayStrength: 50,
+        winner: attackingSide,
+        probability: 0.5,
+      },
+      attackPush: {
+        attackPower: 50,
+        defensePower: 50,
+        success: true,
+        attackingPlayer: bestPoacher.tp,
+        defendingPlayer: null,
+        probability: 1.0,
+        attackerComposite: null,
+        defenderComposite: null,
+        playerMarginal: 0,
+      },
+      shot: {
+        result: shotResult,
+        shotType: ShotType.REBOUND,
+        shooter: bestPoacher.tp,
+        assist: null,
+        shotQuality: Math.round(shotVariance * 100),
+        gkRating,
+      },
+      specialtyRecorder: rec,
+    });
+  }
+
+  /**
+   * Track A: Execute a proactive specialty signature sequence (substitutes for
+   * a regular key-moment attack).
+   */
+  private executeProactiveSpecialtyEvent(): boolean {
+    const picked = pickProactiveCandidate({
+      homeTeam: this.homeTeam,
+      awayTeam: this.awayTeam,
+      minute: this.time,
+      homeScore: this.homeScore,
+      awayScore: this.awayScore,
+      weather: this.weather,
+      homeTactic: this.homeTactics.teamTactic,
+      awayTactic: this.awayTactics.teamTactic,
+      homeDefLine: this.homeTactics.defensiveLine,
+      awayDefLine: this.awayTactics.defensiveLine,
+      budget: this.specialtyBudget,
+    });
+    if (!picked) return false;
+
+    const { team, opponent, side, tacticalPlayer, player, code, tier, roleGroup, isWide, slotLane } =
+      picked;
+    this.specialtyBudget.recordProactiveTrigger(player.id, this.time);
+
+    const lane: Lane =
+      slotLane !== 'any' && slotLane !== 'center'
+        ? slotLane
+        : isWide
+          ? Math.random() < 0.5
+            ? 'left'
+            : 'right'
+          : 'center';
+    const oppMirrorLane = MatchEngine.mirrorLane(lane);
+    const defSide = this.sideOf(opponent);
+    const rec = new SpecialtyAttributionRecorder();
+
+    const emitTurnoverCounter = (
+      defender: { tacticalPlayer: TacticalPlayer; player: Player; code: string },
+      scenarioCode: string,
+      via: string,
+      isCounter: boolean,
+    ) => {
+      this.teamCounters[defSide].interceptions++;
+      const cRec = new SpecialtyAttributionRecorder();
+      cRec.record(defender.player, scenarioCode.toLowerCase(), 'tackler', true, 1.0, {
+        kind: isCounter ? 'counter' : 'signature',
+        scenarioCode,
+        partnerPlayerId: isCounter ? player.id : undefined,
+      });
+      this.events.push({
+        minute: this.time,
+        clockSeconds: this.currentClockSeconds,
+        type: 'turnover',
+        teamName: opponent.name,
+        playerId: player.id,
+        relatedPlayerId: defender.player.id,
+        lane,
+        data: {
+          via,
+          lane,
+          playerName: player.name,
+          defenderName: defender.player.name,
+          tacklerName: defender.player.name,
+        },
+        specialtyContributions: cRec.snapshot(),
+      });
+    };
+
+    const runProactiveShot = (
+      shooterTp: TacticalPlayer,
+      assisterTp: TacticalPlayer | null,
+      shotType: ShotType,
+      attackType: AttackType,
+      scenarioCode: string,
+      boostFactor: number,
+      kind: 'signature' | 'combo' = 'signature',
+      partnerId?: number,
+    ) => {
+      const shooterP = shooterTp.player as Player;
+      const gk = opponent.getGoalkeeper();
+      const gkRating = gk ? opponent.getSnapshot()?.gkRating || 100 : 100;
+      const shotVariance = Math.random();
+
+      let raw = 0;
+      if (shotType === ShotType.HEADER) raw = this.calculateHeaderRating(shooterP);
+      else if (shotType === ShotType.ONE_ON_ONE) raw = this.calculateOneOnOneRating(shooterP);
+      else if (shotType === ShotType.REBOUND) raw = this.calculateReboundRating(shooterP);
+      else raw = this.calculateShootRating(shooterP);
+
+      const baseShoot =
+        raw *
+        boostFactor *
+        team.getPlayerConditionMultiplier(shooterP) *
+        team.morale.conversionMult *
+        (0.78 + shotVariance * 0.44);
+
+      if (kind === 'combo' && assisterTp) {
+        const assisterP = assisterTp.player as Player;
+        rec.record(assisterP, scenarioCode.toLowerCase(), 'assister', false, 1.0, {
+          kind: 'combo',
+          scenarioCode,
+          partnerPlayerId: shooterP.id,
+        });
+        rec.record(shooterP, scenarioCode.toLowerCase(), 'shooter', true, 1.0, {
+          kind: 'combo',
+          scenarioCode,
+          partnerPlayerId: assisterP.id,
+        });
+      } else {
+        rec.record(player, scenarioCode.toLowerCase(), shooterP.id === player.id ? 'shooter' : 'assister', true, 1.0, {
+          kind: 'signature',
+          scenarioCode,
+          partnerPlayerId: partnerId,
+        });
+      }
+
+      const outcome = this.resolveShotWithV3Overrides(
+        shooterTp,
+        gk,
+        shotType,
+        baseShoot,
+        gkRating,
+        team,
+        opponent,
+        lane,
+        rec,
+        false,
+      );
+
+      this.recordAttackSequence({
+        lane,
+        midfieldLane: lane,
+        attackingSide: side,
+        attackType,
+        midfieldBattle: {
+          homeStrength: 50,
+          awayStrength: 50,
+          winner: side,
+          probability: 0.5,
+        },
+        attackPush: {
+          attackPower: 55,
+          defensePower: 45,
+          success: true,
+          attackingPlayer: tacticalPlayer,
+          defendingPlayer: null,
+          probability: 1.0,
+          attackerComposite: null,
+          defenderComposite: null,
+          playerMarginal: 0,
+        },
+        shot: {
+          result: outcome.shotResult,
+          shotType,
+          shooter: shooterTp,
+          assist: assisterTp,
+          shotQuality: Math.round(shotVariance * 100),
+          gkRating,
+        },
+        specialtyRecorder: rec,
+      });
+
+      if (
+        code !== 'POACHER' &&
+        (outcome.shotResult === 'save' || outcome.shotResult === 'blocked')
+      ) {
+        this.tryPoacherReboundChain(team, opponent, lane, shooterTp);
+      }
+    };
+
+    const tierScale = getTierTriggerWeight(tier);
+
+    switch (code) {
+      case 'SPEEDSTER': {
+        if (roleGroup === 'DEF' || roleGroup === 'GK') {
+          const oppAtt = this.selectShooter(opponent, { phase: 'normal' });
+          const oppPlayer = oppAtt?.player as Player | undefined;
+          const scenarioCode = roleGroup === 'GK' ? 'SWEEPER_INTERCEPT' : 'RECOVERY_TACKLE';
+          this.teamCounters[side].interceptions++;
+          rec.record(
+            player,
+            scenarioCode.toLowerCase(),
+            roleGroup === 'GK' ? 'gk' : 'tackler',
+            true,
+            1.0,
+            { kind: 'signature', scenarioCode, partnerPlayerId: oppPlayer?.id },
+          );
+          this.events.push({
+            minute: this.time,
+            clockSeconds: this.currentClockSeconds,
+            type: 'turnover',
+            teamName: team.name,
+            playerId: oppPlayer?.id,
+            relatedPlayerId: player.id,
+            lane,
+            data: {
+              via: roleGroup === 'GK' ? 'sweeper' : 'recovery',
+              lane,
+              playerName: oppPlayer?.name,
+              defenderName: player.name,
+              tacklerName: player.name,
+            },
+            specialtyContributions: rec.snapshot(),
+          });
+          return true;
+        }
+        // ATT/MID: SPEED_BURST — check WALL/SPEEDSTER counter
+        const counter = findCounterSpecialist(
+          opponent,
+          ['WALL', 'SPEEDSTER'],
+          oppMirrorLane,
+          true,
+        );
+        if (
+          counter &&
+          Math.random() < 0.28 * getTierTriggerWeight(counter.tier)
+        ) {
+          emitTurnoverCounter(
+            counter,
+            counter.roleGroup === 'GK'
+              ? 'SWEEPER_INTERCEPT'
+              : counter.code === 'SPEEDSTER'
+                ? 'RECOVERY_TACKLE'
+                : 'LOCKDOWN_STOP',
+            'counter',
+            true,
+          );
+          return true;
+        }
+        const isOneOnOne = Math.random() < 0.7;
+        const shooterTp = isOneOnOne
+          ? tacticalPlayer
+          : this.selectShooter(team, { phase: 'counter', attackType: AttackType.CROSS });
+        runProactiveShot(
+          shooterTp,
+          shooterTp === tacticalPlayer ? null : tacticalPlayer,
+          isOneOnOne ? ShotType.ONE_ON_ONE : ShotType.NORMAL,
+          isOneOnOne ? AttackType.THROUGH_PASS : AttackType.CROSS,
+          'SPEED_BURST',
+          1 + 0.08 * tierScale,
+        );
+        return true;
+      }
+
+      case 'PLAYMAKER': {
+        if (isWide) {
+          const comboAerial = findComboPartner(team, player.id, ['AERIAL_THREAT']);
+          const counterAerial = findCounterSpecialist(
+            opponent,
+            ['AERIAL_THREAT'],
+            oppMirrorLane,
+            true,
+          );
+          if (
+            counterAerial &&
+            Math.random() < 0.25 * getTierTriggerWeight(counterAerial.tier)
+          ) {
+            emitTurnoverCounter(
+              counterAerial,
+              counterAerial.roleGroup === 'GK' ? 'AERIAL_CLAIM' : 'AERIAL_CLEARANCE',
+              'aerial',
+              true,
+            );
+            return true;
+          }
+          const targetTp = comboAerial
+            ? comboAerial.tacticalPlayer
+            : this.selectShooter(team, { shotType: ShotType.HEADER, attackType: AttackType.CROSS });
+          runProactiveShot(
+            targetTp,
+            tacticalPlayer,
+            ShotType.HEADER,
+            AttackType.CROSS,
+            comboAerial ? 'COMBO_PINPOINT_HEADER' : 'PINPOINT_CROSS',
+            1 + (comboAerial ? 0.14 : 0.08) * tierScale,
+            comboAerial ? 'combo' : 'signature',
+          );
+          return true;
+        }
+
+        // Central MID / ATT / DEF / GK
+        const counter = findCounterSpecialist(
+          opponent,
+          ['TACKLER', 'SPEEDSTER'],
+          oppMirrorLane,
+          true,
+        );
+        if (
+          counter &&
+          Math.random() < 0.26 * getTierTriggerWeight(counter.tier)
+        ) {
+          emitTurnoverCounter(
+            counter,
+            counter.roleGroup === 'GK' ? 'SWEEPER_INTERCEPT' : 'CLEAN_INTERCEPT_COUNTER',
+            'intercept',
+            true,
+          );
+          return true;
+        }
+        const comboRunner = findComboPartner(team, player.id, ['SPEEDSTER', 'POACHER']);
+        const targetTp = comboRunner
+          ? comboRunner.tacticalPlayer
+          : this.selectShooter(team, { shotType: ShotType.ONE_ON_ONE, attackType: AttackType.THROUGH_PASS });
+        const scenarioCode =
+          roleGroup === 'DEF' || roleGroup === 'GK'
+            ? 'LONG_SWITCH_LAUNCH'
+            : comboRunner
+              ? 'COMBO_THROUGH_RUN'
+              : 'KILLER_THROUGH_BALL';
+        runProactiveShot(
+          targetTp,
+          tacticalPlayer,
+          ShotType.ONE_ON_ONE,
+          AttackType.THROUGH_PASS,
+          scenarioCode,
+          1 + (comboRunner ? 0.14 : 0.08) * tierScale,
+          comboRunner ? 'combo' : 'signature',
+        );
+        return true;
+      }
+
+      case 'DRIBBLER': {
+        const counter = findCounterSpecialist(
+          opponent,
+          ['TACKLER', 'WALL'],
+          oppMirrorLane,
+          false,
+        );
+        if (
+          counter &&
+          Math.random() < 0.3 * getTierTriggerWeight(counter.tier)
+        ) {
+          emitTurnoverCounter(
+            counter,
+            counter.code === 'TACKLER' ? 'CLEAN_INTERCEPT_COUNTER' : 'LOCKDOWN_STOP',
+            'tackle',
+            true,
+          );
+          return true;
+        }
+        // 35% FOUL_DRAWER (yellow card + FK / penalty)
+        if (Math.random() < 0.35) {
+          const foulerTp =
+            this.pickPlayerBySlotWeight(opponent, PUSH_DEFENDER_WEIGHT[lane]) ??
+            opponent.players.find((p) => !p.isSentOff && p.positionKey !== 'GK');
+          if (foulerTp) {
+            const foulerP = foulerTp.player as Player;
+            const prevYellows = foulerTp.yellowCards || 0;
+            foulerTp.yellowCards = prevYellows + 1;
+            const isSecondYellow = prevYellows >= 1;
+            if (isSecondYellow) {
+              opponent.sendOffPlayer(foulerP.id);
+              foulerTp.isSentOff = true;
+              this.halfStats.redCards += 1;
+            } else {
+              this.halfStats.yellowCards += 1;
+            }
+            if (defSide === 'home') this.matchStats.foulStats.home += 1;
+            else this.matchStats.foulStats.away += 1;
+            this.halfStats.fouls += 1;
+
+            rec.record(player, 'foul_drawer', 'fouled', true, 1.0, {
+              kind: 'signature',
+              scenarioCode: 'FOUL_DRAWER',
+              partnerPlayerId: foulerP.id,
+            });
+            this.events.push({
+              minute: this.time,
+              clockSeconds: this.currentClockSeconds,
+              type: isSecondYellow ? 'red_card' : 'yellow_card',
+              teamName: opponent.name,
+              playerId: foulerP.id,
+              relatedPlayerId: player.id,
+              lane,
+              data: {
+                playerName: foulerP.name,
+                fouledPlayerName: player.name,
+                lane,
+              },
+              specialtyContributions: rec.snapshot(),
+            });
+            if (isSecondYellow) {
+              opponent.updateSnapshot(this.time, this.getTacticsForTeam(opponent).pitchWidth);
+              this.generateSnapshotEvent(this.time);
+            }
+            if (lane === 'center' && Math.random() < 0.35) {
+              this.resolvePenalty(opponent, team);
+            } else {
+              this.resolveDirectFreeKick(team, opponent);
+            }
+            return true;
+          }
+        }
+        runProactiveShot(
+          tacticalPlayer,
+          null,
+          ShotType.NORMAL,
+          AttackType.DRIBBLE,
+          'ANKLE_BREAKER_RUN',
+          1 + 0.1 * tierScale,
+        );
+        return true;
+      }
+
+      case 'AERIAL_THREAT': {
+        if (roleGroup === 'GK') {
+          const oppAtt = this.selectShooter(opponent, { shotType: ShotType.HEADER });
+          const oppP = oppAtt?.player as Player | undefined;
+          this.teamCounters[side].interceptions++;
+          rec.record(player, 'aerial_claim', 'gk', true, 1.0, {
+            kind: 'signature',
+            scenarioCode: 'AERIAL_CLAIM',
+            partnerPlayerId: oppP?.id,
+          });
+          this.events.push({
+            minute: this.time,
+            clockSeconds: this.currentClockSeconds,
+            type: 'turnover',
+            teamName: team.name,
+            playerId: oppP?.id,
+            relatedPlayerId: player.id,
+            lane: 'center',
+            data: {
+              via: 'aerial_claim',
+              lane: 'center',
+              playerName: oppP?.name,
+              defenderName: player.name,
+              tacklerName: player.name,
+            },
+            specialtyContributions: rec.snapshot(),
+          });
+          return true;
+        }
+        const counterAerial = findCounterSpecialist(
+          opponent,
+          ['AERIAL_THREAT'],
+          oppMirrorLane,
+          true,
+        );
+        if (
+          counterAerial &&
+          Math.random() < 0.28 * getTierTriggerWeight(counterAerial.tier)
+        ) {
+          emitTurnoverCounter(
+            counterAerial,
+            counterAerial.roleGroup === 'GK' ? 'AERIAL_CLAIM' : 'AERIAL_CLEARANCE',
+            'aerial',
+            true,
+          );
+          return true;
+        }
+        const assister = this.selectAssist(team, tacticalPlayer, 'CROSS');
+        runProactiveShot(
+          tacticalPlayer,
+          assister,
+          ShotType.HEADER,
+          AttackType.CROSS,
+          roleGroup === 'MID' ? 'AERIAL_MIDFIELD_WIN' : 'AERIAL_BOMBARD',
+          1 + 0.1 * tierScale,
+        );
+        return true;
+      }
+
+      case 'TACKLER': {
+        const oppAtt = this.selectShooter(opponent, { phase: 'normal' });
+        const oppP = oppAtt?.player as Player | undefined;
+        this.teamCounters[side].tackles++;
+        this.teamCounters[side].interceptions++;
+        const stats = this.playerMatchStats.get(player.id);
+        if (stats) stats.tackles++;
+        const scenarioCode =
+          roleGroup === 'ATT' ? 'HIGH_PRESS_STEAL' : 'CLEAN_INTERCEPT_COUNTER';
+        const triggersCounterShot =
+          Math.random() < (roleGroup === 'ATT' ? 0.75 : 0.45);
+        if (!triggersCounterShot) {
+          rec.record(player, scenarioCode.toLowerCase(), 'tackler', true, 1.0, {
+            kind: 'signature',
+            scenarioCode,
+            partnerPlayerId: oppP?.id,
+          });
+        }
+        this.events.push({
+          minute: this.time,
+          clockSeconds: this.currentClockSeconds,
+          type: 'turnover',
+          teamName: team.name,
+          playerId: oppP?.id,
+          relatedPlayerId: player.id,
+          lane,
+          data: {
+            via: 'tackle',
+            counterAttacking: true,
+            lane,
+            playerName: oppP?.name,
+            defenderName: player.name,
+            tacklerName: player.name,
+          },
+          ...(triggersCounterShot
+            ? {}
+            : { specialtyContributions: rec.snapshot() }),
+        });
+        // Immediate counter-attack shot on steal (higher chance for ATT high-press steal)
+        if (triggersCounterShot) {
+          const counterShooter =
+            roleGroup === 'ATT'
+              ? tacticalPlayer
+              : this.selectShooter(team, { phase: 'counter' });
+          runProactiveShot(
+            counterShooter,
+            counterShooter === tacticalPlayer ? null : tacticalPlayer,
+            ShotType.NORMAL,
+            AttackType.THROUGH_PASS,
+            scenarioCode,
+            1 + 0.08 * tierScale,
+          );
+        }
+        return true;
+      }
+
+      case 'PHYSICAL_BEAST': {
+        if (roleGroup === 'DEF' || roleGroup === 'GK') {
+          const oppAtt = this.selectShooter(opponent, { phase: 'normal' });
+          const oppP = oppAtt?.player as Player | undefined;
+          this.teamCounters[side].tackles++;
+          rec.record(
+            player,
+            'physical_dominance',
+            roleGroup === 'GK' ? 'gk' : 'defender',
+            true,
+            1.0,
+            {
+              kind: 'signature',
+              scenarioCode: 'PHYSICAL_DOMINANCE',
+              partnerPlayerId: oppP?.id,
+            },
+          );
+          this.events.push({
+            minute: this.time,
+            clockSeconds: this.currentClockSeconds,
+            type: 'turnover',
+            teamName: team.name,
+            playerId: oppP?.id,
+            relatedPlayerId: player.id,
+            lane,
+            data: {
+              via: 'physical',
+              lane,
+              playerName: oppP?.name,
+              defenderName: player.name,
+              tacklerName: player.name,
+            },
+            specialtyContributions: rec.snapshot(),
+          });
+          return true;
+        }
+        runProactiveShot(
+          tacticalPlayer,
+          this.selectAssist(team, tacticalPlayer, 'OTHER'),
+          ShotType.NORMAL,
+          AttackType.DRIBBLE,
+          'BULLDOZER_RUN',
+          1 + (this.time >= 70 ? 0.14 : 0.08) * tierScale,
+        );
+        return true;
+      }
+
+      case 'POACHER': {
+        const counterDef = findCounterSpecialist(
+          opponent,
+          ['WALL', 'TACKLER'],
+          oppMirrorLane,
+          false,
+        );
+        if (
+          counterDef &&
+          Math.random() < 0.25 * getTierTriggerWeight(counterDef.tier)
+        ) {
+          emitTurnoverCounter(
+            counterDef,
+            counterDef.code === 'WALL' ? 'LOCKDOWN_STOP' : 'CLEAN_INTERCEPT_COUNTER',
+            counterDef.code === 'WALL' ? 'wall_stop' : 'tackle',
+            false,
+          );
+          return true;
+        }
+        runProactiveShot(
+          tacticalPlayer,
+          this.selectAssist(team, tacticalPlayer, 'OTHER'),
+          ShotType.NORMAL,
+          AttackType.SHORT_PASS,
+          'FOX_IN_THE_BOX',
+          1 + 0.08 * tierScale,
+        );
+        return true;
+      }
+
+      case 'WALL': {
+        const oppAtt = this.selectShooter(opponent, { phase: 'normal' });
+        const oppP = oppAtt?.player as Player | undefined;
+        this.teamCounters[side].tackles++;
+        rec.record(player, 'lockdown_stop', 'defender', true, 1.0, {
+          kind: 'signature',
+          scenarioCode: 'LOCKDOWN_STOP',
+          partnerPlayerId: oppP?.id,
+        });
+        this.events.push({
+          minute: this.time,
+          clockSeconds: this.currentClockSeconds,
+          type: 'turnover',
+          teamName: team.name,
+          playerId: oppP?.id,
+          relatedPlayerId: player.id,
+          lane,
+          data: {
+            via: 'wall_stop',
+            lane,
+            playerName: oppP?.name,
+            defenderName: player.name,
+            tacklerName: player.name,
+          },
+          specialtyContributions: rec.snapshot(),
+        });
+        return true;
+      }
+
+      case 'COMPOSED': {
+        runProactiveShot(
+          tacticalPlayer,
+          this.selectAssist(team, tacticalPlayer, 'OTHER'),
+          ShotType.NORMAL,
+          AttackType.SHORT_PASS,
+          'CLUTCH_POISE_PLAY',
+          1 + 0.12 * tierScale,
+        );
+        return true;
+      }
+
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * Track C: Execute a negative specialty event (adverse weather, low fitness,
+   * or tactical pressure). Net EV remains strictly positive across all specialties.
+   */
+  private executeNegativeSpecialtyEvent(): boolean {
+    const picked = pickNegativeCandidate({
+      homeTeam: this.homeTeam,
+      awayTeam: this.awayTeam,
+      minute: this.time,
+      homeScore: this.homeScore,
+      awayScore: this.awayScore,
+      weather: this.weather,
+      homeTactic: this.homeTactics.teamTactic,
+      awayTactic: this.awayTactics.teamTactic,
+      homeDefLine: this.homeTactics.defensiveLine,
+      awayDefLine: this.awayTactics.defensiveLine,
+      budget: this.specialtyBudget,
+    });
+    if (!picked) return false;
+
+    const { team, opponent, side, tacticalPlayer, player, code, roleGroup, slotLane } =
+      picked;
+    this.specialtyBudget.recordNegativeTrigger(player.id);
+
+    const lane: Lane = slotLane === 'any' ? 'center' : slotLane;
+    const oppSide = this.sideOf(opponent);
+    const rec = new SpecialtyAttributionRecorder();
+
+    const scenarioByCode: Record<string, string> = {
+      AERIAL_THREAT: 'AERIAL_MISJUDGE',
+      SPEEDSTER:
+        roleGroup === 'ATT' ? 'OFFSIDE_TRAP_CAUGHT' : 'HEAVY_TOUCH_SLIP',
+      PLAYMAKER: 'RISKY_PASS_TURNOVER',
+      DRIBBLER: 'OVERDRIBBLE_DISPOSSESSED',
+      POACHER: 'GREEDY_OFFSIDE',
+      WALL: 'CLUMSY_HANDBALL_OR_FOUL',
+      TACKLER: 'RECKLESS_SLIDE_CARD',
+      PHYSICAL_BEAST: 'BULLY_FOUL_CHARGE',
+      COMPOSED: 'OVER_NONCHALANT_MISTAKE',
+    };
+    const scenarioCode = scenarioByCode[code] ?? 'SPECIALTY_MISTAKE';
+
+    // Card-risk negative events (TACKLER reckless slide)
+    if (code === 'TACKLER') {
+      const prevYellows = tacticalPlayer.yellowCards || 0;
+      tacticalPlayer.yellowCards = prevYellows + 1;
+      const isSecondYellow = prevYellows >= 1;
+      if (isSecondYellow) {
+        team.sendOffPlayer(player.id);
+        tacticalPlayer.isSentOff = true;
+        this.halfStats.redCards += 1;
+      } else {
+        this.halfStats.yellowCards += 1;
+      }
+      if (side === 'home') this.matchStats.foulStats.home += 1;
+      else this.matchStats.foulStats.away += 1;
+      this.halfStats.fouls += 1;
+
+      rec.record(player, scenarioCode.toLowerCase(), 'fouler', true, 1.0, {
+        kind: 'negative',
+        scenarioCode,
+        isNegative: true,
+      });
+      this.events.push({
+        minute: this.time,
+        clockSeconds: this.currentClockSeconds,
+        type: isSecondYellow ? 'red_card' : 'yellow_card',
+        teamName: team.name,
+        playerId: player.id,
+        lane,
+        data: {
+          playerName: player.name,
+          lane,
+          negativeSpecialty: true,
+        },
+        specialtyContributions: rec.snapshot(),
+      });
+      if (isSecondYellow) {
+        team.updateSnapshot(this.time, this.getTacticsForTeam(team).pitchWidth);
+        this.generateSnapshotEvent(this.time);
+      }
+      if (lane !== 'center' && Math.random() < 0.25) {
+        this.resolveDirectFreeKick(opponent, team);
+      }
+      return true;
+    }
+
+    // Foul-type negative events (PHYSICAL_BEAST / WALL)
+    if (code === 'PHYSICAL_BEAST' || code === 'WALL') {
+      if (side === 'home') this.matchStats.foulStats.home += 1;
+      else this.matchStats.foulStats.away += 1;
+      this.halfStats.fouls += 1;
+
+      rec.record(player, scenarioCode.toLowerCase(), 'fouler', true, 1.0, {
+        kind: 'negative',
+        scenarioCode,
+        isNegative: true,
+      });
+      this.events.push({
+        minute: this.time,
+        clockSeconds: this.currentClockSeconds,
+        type: 'foul',
+        teamName: team.name,
+        playerId: player.id,
+        lane,
+        data: {
+          playerName: player.name,
+          lane,
+          negativeSpecialty: true,
+        },
+        specialtyContributions: rec.snapshot(),
+      });
+      return true;
+    }
+
+    // Turnover-type negative events (DRIBBLER, PLAYMAKER, SPEEDSTER, POACHER, AERIAL_THREAT, COMPOSED)
+    const interceptor = this.pickPlayerBySlotWeight(
+      opponent,
+      PUSH_DEFENDER_WEIGHT[MatchEngine.mirrorLane(lane)],
+    );
+    const interceptorP = interceptor?.player as Player | undefined;
+    this.teamCounters[oppSide].interceptions++;
+    rec.record(player, scenarioCode.toLowerCase(), 'attacker', true, 1.0, {
+      kind: 'negative',
+      scenarioCode,
+      isNegative: true,
+      partnerPlayerId: interceptorP?.id,
+    });
+    this.events.push({
+      minute: this.time,
+      clockSeconds: this.currentClockSeconds,
+      type: 'turnover',
+      teamName: opponent.name,
+      playerId: player.id,
+      relatedPlayerId: interceptorP?.id,
+      lane,
+      data: {
+        via: 'negative_specialty',
+        lane,
+        playerName: player.name,
+        defenderName: interceptorP?.name ?? null,
+        tacklerName: interceptorP?.name ?? null,
+        negativeSpecialty: true,
+      },
+      specialtyContributions: rec.snapshot(),
+    });
+    this.freshPossession = true;
+    return true;
+  }
+
+  // ==================== SPECIALTY ATTRIBUTION (RFC 0003 + v3) ====================
+
   private resolveSpecialtyAttribution(
     recorder: SpecialtyAttributionRecorder | undefined,
     eventType: string,
-    shot: { shooter: TacticalPlayer | null } | null,
+    _shot: { shooter: TacticalPlayer | null } | null,
   ): { specialtyContributions?: SpecialtyContribution[] } {
     if (!recorder) return {};
     const raw = recorder.snapshot();
     if (!raw) return {};
-    // D8: promote one entry to primary based on outcome.
+
+    // Preserve explicit primary already chosen by v3 combo/counter/override/negative paths
+    if (raw.some((c) => c.isPrimary)) {
+      return { specialtyContributions: raw };
+    }
+
     let primaryRole: 'shooter' | 'gk' | null = null;
     if (eventType === 'goal') primaryRole = 'shooter';
     else if (eventType === 'save') primaryRole = 'gk';
     if (primaryRole === null) {
-      // No primary for this event class; return the array as-is
-      // (all entries are isPrimary: false).
       return { specialtyContributions: raw };
     }
-    // Find the primary entry. Most events have exactly one
-    // entry with the target role; if multiple (rare, e.g. a
-    // cross-attack where the same shooter fires both
-    // `shot_header` and a forward `shot_normal`), promote the
-    // first and demote the rest by copying.
+
     const firstPrimaryIdx = raw.findIndex((c) => c.role === primaryRole);
     const promoted: SpecialtyContribution[] = raw.map((c, i) => {
       if (c.role !== primaryRole) return c;
-      // First matching role becomes primary; the rest are
-      // explicitly demoted to keep the contract tight
-      // (at-most-one primary per event).
       return { ...c, isPrimary: i === firstPrimaryIdx };
     });
-    // Re-sort so primary is first (the recorder's snapshot
-    // already does this when `isPrimary: true` is set, but
-    // we just patched flags so the order is stale).
     promoted.sort((a, b) => {
       if (a.isPrimary && !b.isPrimary) return -1;
       if (!a.isPrimary && b.isPrimary) return 1;

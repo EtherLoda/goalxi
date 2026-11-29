@@ -407,6 +407,7 @@ export function MatchLiveView({
           awayScore={matchState?.awayScore ?? 0}
           venue={match?.venue ?? null}
           capacity={match?.capacity ?? null}
+          rosterById={rosterByIdForKeys}
           selectedEventId={selectedEventId}
           onSelectEvent={selectEvent}
         />

@@ -36,8 +36,10 @@ import { extractKeyEvents, type EventEntry } from './extract-key-events';
 import { formatMatchMinute, type InjuryWindow } from './match-timeline';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { AppIcon } from '@/components/icons/AppIcon';
+import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { useRailCardOptional } from './rail-card-context';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import type { SpecialtyVisualTone } from '@/lib/specialty-scenarios';
 
 interface MatchKeyEventsProps {
   events: MatchEvent[];
@@ -116,10 +118,18 @@ function runningScores(entries: EventEntry[]): (string | null)[] {
  * "player X is hurt" is already the loudest line in the commentary feed.
  * Exported so the mode contract is testable without a renderer.
  */
+const TONE_PILL_CLASSES: Record<SpecialtyVisualTone, string> = {
+  signature: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200',
+  override: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-100',
+  combo: 'border-violet-400/40 bg-violet-500/15 text-violet-200',
+  counter: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+  negative: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
+};
+
 export function visibleKeyEvents(entries: EventEntry[], detailed: boolean): EventEntry[] {
   return entries.filter((entry) => {
     if (entry.kind === 'injury') return false;
-    if (entry.kind === 'shot') return detailed;
+    if (entry.kind === 'shot') return detailed || Boolean(entry.specialtyChip?.kind);
     return true;
   });
 }
@@ -169,10 +179,11 @@ export function MatchKeyEvents({
   selectedEventId,
   onSelectEvent,
 }: MatchKeyEventsProps) {
+  const locale: 'zh' | 'en' = useLocale() === 'en' ? 'en' : 'zh';
   // Chronological, earliest first — the same order as the commentary feed.
   // The list is intentionally not sliced; the panel scrolls instead.
   const entries = visibleKeyEvents(
-    extractKeyEvents(events, rosterById, homeTeamId, awayTeamId),
+    extractKeyEvents(events, rosterById, homeTeamId, awayTeamId, locale),
     detailed,
   ).sort(
     (a, b) => a.minute - b.minute || a.label.localeCompare(b.label),
@@ -272,22 +283,52 @@ function KeyEventRow({
             that selects the moment, and nesting interactive elements is
             invalid. The name is a mouse affordance to open the player card —
             same as the pitch markers and the commentary names. */}
-        <span
-          onClick={
-            entry.playerId != null && playerCard
-              ? (e) => {
-                  e.stopPropagation();
-                  playerCard.openPlayer(entry.playerId as number);
-                }
-              : undefined
-          }
-          className={`block truncate text-body leading-tight text-on-surface ${
-            entry.playerId != null && playerCard
-              ? 'cursor-pointer hover:text-primary hover:underline hover:decoration-primary/50 hover:underline-offset-2'
-              : ''
-          }`}
-        >
-          {entry.label}
+        <span className="flex items-center gap-1.5 min-w-0">
+          <span
+            onClick={
+              entry.playerId != null && playerCard
+                ? (e) => {
+                    e.stopPropagation();
+                    playerCard.openPlayer(entry.playerId as number);
+                  }
+                : undefined
+            }
+            className={`truncate text-body leading-tight text-on-surface ${
+              entry.playerId != null && playerCard
+                ? 'cursor-pointer hover:text-primary hover:underline hover:decoration-primary/50 hover:underline-offset-2'
+                : ''
+            }`}
+          >
+            {entry.label}
+          </span>
+          {entry.specialtyChip && (
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 rounded border px-1 py-0.5 text-[10px] leading-none font-medium ${
+                TONE_PILL_CLASSES[entry.specialtyChip.tone ?? 'signature']
+              }`}
+              title={`${entry.specialtyChip.label} · ${entry.specialtyChip.tagText}`}
+            >
+              <SpecialtyIcon
+                code={entry.specialtyChip.code}
+                tier={entry.specialtyChip.tier}
+                size="xs"
+                showTooltip={false}
+              />
+              {entry.specialtyChip.kind === 'combo' &&
+                entry.specialtyChip.partnerCode && (
+                  <>
+                    <span className="opacity-60">+</span>
+                    <SpecialtyIcon
+                      code={entry.specialtyChip.partnerCode}
+                      tier={entry.specialtyChip.partnerTier}
+                      size="xs"
+                      showTooltip={false}
+                    />
+                  </>
+                )}
+              <span>{entry.specialtyChip.tagText}</span>
+            </span>
+          )}
         </span>
         {entry.note && (
           <span className="block truncate text-label leading-tight text-muted">{entry.note}</span>

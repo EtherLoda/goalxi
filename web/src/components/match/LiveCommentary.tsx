@@ -75,6 +75,8 @@ export interface LiveCommentaryProps {
    * instead of leaving the reader to hunt for it.
    */
   selectedEventId?: string | null;
+  /** Roster map for resolving specialty actor/partner names when event payload omits them. */
+  rosterById?: Map<string, { name: string }>;
   /** Reports a row click back up so the strip and the list can follow. */
   onSelectEvent?: (eventId: string, minute: number) => void;
 }
@@ -95,6 +97,7 @@ export function LiveCommentary({
   awayScore,
   mode = 'live',
   selectedEventId,
+  rosterById,
   onSelectEvent,
 }: LiveCommentaryProps) {
   const tChrome = useTranslations('matches.live');
@@ -247,6 +250,7 @@ export function LiveCommentary({
                 injuryWindows={injuryWindows}
                 venue={venue}
                 capacity={capacity}
+                rosterById={rosterById}
                 typed={Boolean(e.id) && e.id === typedEventId}
                 isSelected={Boolean(e.id) && e.id === selectedEventId}
                 onSelect={

@@ -1259,6 +1259,7 @@ export class SimulationProcessor extends WorkerHost {
               lane: (e.lane as any) || null,
               isHome,
               data: cleanedData,
+              specialtyContributions: e.specialtyContributions ?? null,
               eventScheduledTime: e.eventScheduledTime,
               // Every row starts fogged. The API's `MatchLiveScheduler`
               // flips `is_revealed` when `eventScheduledTime` passes, which

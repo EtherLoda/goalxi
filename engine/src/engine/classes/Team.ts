@@ -18,7 +18,7 @@ import { ConditionSystem } from '../systems/condition.system';
 import { Player } from '../../types/player.types';
 import { PitchWidth } from '../types/tactics-config';
 import { WIDTH_MODIFIERS } from '../tactics/tactics-presets';
-import { attackLaneMultiplier, defenseLaneMultiplier, gkSaveMultiplier, teamProductEventMultiplier } from '../systems/specialty.system';
+import { getPhysicalBeastLateDecayMultiplier } from '../systems/specialty-v3.config';
 
 export class Team {
   private snapshot: TeamSnapshot | null = null;
@@ -106,7 +106,11 @@ export class Team {
   /**
    * Updates player fitness levels based on minutes played.
    */
-  updateCondition(minutesDelta: number, isHalfTime: boolean = false) {
+  updateCondition(
+    minutesDelta: number,
+    isHalfTime: boolean = false,
+    currentMinute: number = 0,
+  ) {
     for (let i = 0; i < this.players.length; i++) {
       const p = this.players[i];
       if (p.isSentOff) continue;
@@ -114,12 +118,17 @@ export class Team {
       const player = p.player as Player;
       let current = this.playerFitness[i];
 
-      // Decay
+      // Decay (v3: PHYSICAL_BEAST slows fitness decay from minute 60+)
       if (minutesDelta > 0) {
+        const lateDecayMult = getPhysicalBeastLateDecayMultiplier(
+          player,
+          currentMinute,
+        );
         current -=
           ConditionSystem.calculateFitnessDecay(minutesDelta) *
           this.style.fitnessDecay *
-          this.morale.fitnessDecay;
+          this.morale.fitnessDecay *
+          lateDecayMult;
       }
 
       // Recovery
@@ -162,51 +171,21 @@ export class Team {
       const currentFit = this.playerFitness[i];
 
       // Calculate Performance Multiplier
-      let multiplier = ConditionSystem.calculateMultiplier(
+      const multiplier = ConditionSystem.calculateMultiplier(
         currentFit,
         player.currentStamina,
         player.form,
         player.experience,
       );
 
-      // v2 SPEEDSTER / first-light boost (formerly FSTRT) is folded
-      // into the snapshot's per-lane strength via the pace
-      // contribution hook. We don't add an early-minute multiplier
-      // here because (a) it's already in the snapshot, and
-      // (b) the COMPOSED late-game branch is a *shoot-rating* buff
-      // (see simulateKeyMoment), not a lane-strength multiplier —
-      // keeping it out of the lane loop preserves the "decision
-      // quality" scope from the spec.
-
-      // HOIST: `attackLaneMultiplier` / `defenseLaneMultiplier` are
-      // pure functions of `player.coreSpecialty` + `coreSpecialtyTier`
-      // — both are player attributes that don't change during a
-      // match. The legacy code recomputed them 3× per lane × 2
-      // (att/def) = 6 times per player per snapshot (2376 calls /
-      // match on an 11-vs-11 line-up × 18 snapshots), each doing 5
-      // Map.gets + a Math.pow tier scaling. Hoisting them out of
-      // the lane loop reduces that to 2 calls per player per
-      // snapshot (792 calls / match — a 67% reduction) with no
-      // behavior change. See
-      // `docs/specialty-v2-design.md` for the v2 hook design.
-      const attLaneMult = attackLaneMultiplier(player);
-      const defLaneMult = defenseLaneMultiplier(player);
-
       // 打法风格按位置族给本球员的贡献倍率（默认 1.0）。
-      // 与 `injuryPenalty` 不同，这一个不写进 AttributeCalculator 的缓存 ——
-      // 缓存按 (player, positionKey, lane, phase) 建键，而风格是**队伍**属性，
-      // 让缓存看见风格会污染同队其它风格的复用。
       const familyMult =
         this.style.positionFamilyMultipliers?.[
           normalizePositionKey(p.positionKey)
         ] ?? 1;
-      // 合并成一个因子，避免每次都要乘两遍（也避免超长行）。
-      // familyMult 默认 1 ⇒ `multiplier * 1 === multiplier`，结果不变。
       const playerMult = multiplier * familyMult;
 
-      // 一次取出该球员全部 9 个贡献值（见
-      // `AttributeCalculator.getContributionBlock`）。原来是 3 lane × 3 phase
-      // 共 9 次字符串键缓存查找，每 5 分钟每人重来一遍；数值完全相同。
+      // 一次取出该球员全部 9 个贡献值
       const block = AttributeCalculator.getContributionBlock(
         player,
         p.positionKey,
@@ -215,9 +194,8 @@ export class Team {
       for (let li = 0; li < 3; li++) {
         const lane = lanes[li];
         const base = li * 3;
-        laneStrengths[lane].attack += block[base] * playerMult * attLaneMult;
-        laneStrengths[lane].defense +=
-          block[base + 1] * playerMult * defLaneMult;
+        laneStrengths[lane].attack += block[base] * playerMult;
+        laneStrengths[lane].defense += block[base + 1] * playerMult;
         laneStrengths[lane].possession += block[base + 2] * playerMult;
       }
     }
@@ -246,27 +224,6 @@ export class Team {
         if (m.possession !== undefined) {
           laneStrengths[lane].possession *= m.possession;
         }
-      }
-    }
-
-    // v2 SWEEPER_KEEPER aura — boosts the whole team's defense lane
-    // strength. Strength-class team multiplier — every SWEEPER_KEEPER
-    // on the pitch contributes multiplicatively, capped at 1.20
-    // (a single Gold SWEEPER_KEEPER is 1.07; two GKs on the pitch
-    // isn't possible so the cap is generous). After the v2.4
-    // position-aware split, SWEEPER_KEEPER only rolls for GK
-    // candidates, so the practical effect is identical to "the
-    // starting GK's commandDefenseMultiplier" — but going through
-    // the team helper means the SWEEPER_KEEPER hook stays in the
-    // same shape as the other strength-class hooks (push_defense).
-    const cmdMult = teamProductEventMultiplier(
-      this.players,
-      'command_defense',
-      /* cap */ 1.20,
-    );
-    if (cmdMult > 1.0) {
-      for (const lane of lanes) {
-        laneStrengths[lane].defense *= cmdMult;
       }
     }
 
@@ -315,19 +272,8 @@ export class Team {
 
       const rawRating =
         AttributeCalculator.calculateAndCacheGKSaveRating(player);
-      // v2 SAVING_MASTER — multiplies the GK's save rating. 1.0 / 1.10 /
-      // 1.40 for B/S/G. Applied at the snapshot level (rather than
-      // inside calculateAndCacheGKSaveRating) so the raw rating stays
-      // in the cache untransformed, which keeps the AttributeCalculator
-      // pure and testable.
-      const specialtyMult = gkSaveMultiplier(player);
       gkRating = parseFloat(
-        (
-          rawRating *
-          multiplier *
-          specialtyMult *
-          this.morale.conversionMult
-        ).toFixed(2),
+        (rawRating * multiplier * this.morale.conversionMult).toFixed(2),
       );
     }
 
@@ -595,10 +541,6 @@ export class Team {
 
     const player = gk.player as Player;
     const injuryPenalty = (player as any).injuryPenalty ?? 1.0;
-    return (
-      gkSetPieceRating(player.attributes) *
-      injuryPenalty *
-      gkSaveMultiplier(player)
-    );
+    return gkSetPieceRating(player.attributes) * injuryPenalty;
   }
 }

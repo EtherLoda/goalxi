@@ -38,6 +38,7 @@ import { getCompletionInfo, type CompletionInfo } from './match-completion';
 import { playerIdsToHighlight } from './involved-players';
 import { buildChanceBreakdown } from './chance-breakdown';
 import { ChanceDistribution } from './ChanceDistribution';
+import { SpecialtyImpactPanel } from './SpecialtyImpactPanel';
 
 interface TacticalMatchDetailProps {
   matchId: string;
@@ -599,6 +600,7 @@ export function TacticalMatchDetail({
             awayScore={footballScore ? footballScore.away : (match.awayScore ?? 0)}
             venue={match.venue ?? null}
             capacity={match.capacity ?? null}
+            rosterById={rosterByIdForKeys}
             mode="replay"
             selectedEventId={selectedEventId}
             onSelectEvent={selectEvent}
@@ -679,6 +681,19 @@ export function TacticalMatchDetail({
             breakdown={chanceBreakdown}
             homeTeamName={homeName}
             awayTeamName={awayName}
+          />
+
+          <SpecialtyImpactPanel
+            events={events}
+            rosterById={rosterByIdForKeys}
+            homeRoster={homeRoster}
+            awayRoster={awayRoster}
+            homeTeamName={homeName}
+            awayTeamName={awayName}
+            homeTeamId={homeTeamId ?? null}
+            awayTeamId={awayTeamId ?? null}
+            selectedEventId={selectedEventId}
+            onSelectEvent={selectEvent}
           />
         </>
       }

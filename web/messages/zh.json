@@ -906,6 +906,24 @@
       "substitutes": {
         "title": "替补席",
         "used": "已用: {count}"
+      },
+      "specialtyImpact": {
+        "title": "特技影响力",
+        "empty": "本场暂无决定性特技瞬间",
+        "stats": {
+          "proactive": "主动发起",
+          "decisive": "关键改写",
+          "counter": "攻防化解",
+          "negative": "负面失误"
+        },
+        "highlights": "决定性瞬间",
+        "kind": {
+          "signature": "招牌",
+          "override": "关键",
+          "combo": "连携",
+          "counter": "反制",
+          "negative": "失误"
+        }
       }
     },
     "spine": {
@@ -1146,7 +1164,7 @@
       "SPEEDSTER": "闪电疾锋",
       "CROSSER": "传中狂魔",
       "POACHER": "禁区之狐",
-      "COMPOSED": "泰山",
+      "COMPOSED": "大心脏",
       "PHYSICAL_BEAST": "铁人",
       "SAVING_MASTER": "扑救专家",
       "SWEEPER_KEEPER": "出击门将",
@@ -2312,6 +2330,71 @@
     "turnoverOutcome": {
       "counter": "反击",
       "stopped": "进攻终止"
+    },
+    "specialtyName": {
+      "AERIAL_THREAT": "空霸",
+      "DRIBBLER": "盘带大师",
+      "PLAYMAKER": "组织核心",
+      "TACKLER": "抢断专家",
+      "WALL": "铁壁",
+      "SPEEDSTER": "闪电疾锋",
+      "POACHER": "禁区之狐",
+      "COMPOSED": "大心脏",
+      "PHYSICAL_BEAST": "铁人",
+      "CROSSER": "传中狂魔",
+      "SAVING_MASTER": "扑救专家",
+      "SWEEPER_KEEPER": "出击门将"
+    },
+    "specialtyV3": {
+      "SPEED_BURST": "[{specialty}] {player} 突然加速甩开盯防直插腹地！",
+      "SWEEPER_INTERCEPT": "[{specialty}] 门将 {player} 果断弃门出击，在禁区弧顶抢先滑铲化解单刀危机！",
+      "RECOVERY_TACKLE": "[{specialty}] {player} 全速回追生吃身后身位，干净利落将球破坏！",
+      "PINPOINT_CROSS": "[{specialty}] {player} 边路送出一记精准兜弧线制导传中！",
+      "COMBO_PINPOINT_HEADER": "[{specialty}] {player} 与 [{partnerSpecialty}] {partner} 完成制导连线，球精准飞向头球落点！",
+      "KILLER_THROUGH_BALL": "[{specialty}] {player} 眼观六路送出穿透防线的手术刀直塞！",
+      "COMBO_THROUGH_RUN": "[{specialty}] {player} 送出外科手术式直塞，[{partnerSpecialty}] {partner} 反越位前插形成致命杀机！",
+      "LONG_SWITCH_LAUNCH": "[{specialty}] {player} 后场突然送出一脚跨越半场的精准长传打穿防线！",
+      "ANKLE_BREAKER_RUN": "[{specialty}] {player} 连续假动作晃开重心，强行内切撕开空间！",
+      "FOUL_DRAWER": "[{specialty}] {player} 敏锐捕捉防守迟疑强突造犯规，迫使对手染牌！",
+      "AERIAL_BOMBARD": "[{specialty}] {player} 禁区内高高跃起展开高空轰炸！",
+      "AERIAL_MIDFIELD_WIN": "[{specialty}] {player} 中前场制空卡位，头球摆渡制造杀机！",
+      "AERIAL_CLAIM": "[{specialty}] 门将 {player} 腾空而起，在重重包夹中稳稳将高空传中双拳摘下！",
+      "AERIAL_CLEARANCE": "[{specialty}] {player} 抢在进攻队员之前力压制空，一记强力头球将危险解围出禁区！",
+      "HIGH_PRESS_STEAL": "[{specialty}] {player} 高位反抢就地断球，瞬间掀起前场突袭！",
+      "CLEAN_INTERCEPT_COUNTER": "[{specialty}] {player} 精准预判传球线路完成干净抢断，立刻顺势打起反击！",
+      "PHYSICAL_DOMINANCE": "[{specialty}] {player} 依靠绝对身体对抗生生卡住身位将球夺下！",
+      "BULLDOZER_RUN": "[{specialty}] {player} 倚住贴防强硬碾压推进，硬生生挤出射门空间！",
+      "FOX_IN_THE_BOX": "[{specialty}] {player} 门前嗅觉极佳，鬼魅抢点起脚攻门！",
+      "CLINICAL_REBOUND": "[{specialty}] 门前二点球刚弹开，[{specialty}] {player} 闪电般杀到完成即时补射！",
+      "LOCKDOWN_STOP": "[{specialty}] {player} 如城墙般精准卡死内切线路，彻底封锁对手的突破！",
+      "CLUTCH_POISE_PLAY": "[{specialty}] {player} 在密集压迫下毫无慌乱，从容掌控节奏完成致命处理！",
+      "DRIBBLE_BREAKTHROUGH": "极限破局！[{specialty}] {player} 狭小空间强行扣过最后一道防线！",
+      "LAST_DITCH_TACKLE": "绝命救险！[{specialty}] {player} 倒地极限放铲硬生生把球留在身前！",
+      "COMPOSED_RESTRAINT": "[{specialty}] {player} 面临对抗时极其冷静，及时收脚化解了一次本可能吃牌或送点的险情！",
+      "AERIAL_SET_PIECE": "定位球制空！[{specialty}] {player} 高人一头抢到落点甩头攻门！",
+      "AERIAL_FINISH": "空中优势兑现！[{specialty}] {player} 扛开防守把高空机会顶进死角！",
+      "POACHER_CLINICAL_FINISH": "门前冷血终结！[{specialty}] {player} 毫厘之间抓住破绽一击致命！",
+      "BEAST_FINISH": "铁血轰门！[{specialty}] {player} 顶着对手贴身拉拽硬扛着完成射门！",
+      "BEAST_LATE_OVERPOWER": "比赛末段体能见底之际，[{specialty}] {player} 依然满格爆发力压防线完成致命一击！",
+      "CLUTCH_EQUALIZER_OR_WINNER": "大心脏爆发！关键时刻 [{specialty}] {player} 顶住全场压力稳稳送出致命一击！",
+      "CLUTCH_FK": "大心脏主罚！[{specialty}] {player} 站在定位球前沉稳助跑兜出致命弧线！",
+      "CLUTCH_PENALTY": "十二码前屏息凝神，[{specialty}] {player} 极其冷静骗过门将！",
+      "CLUTCH_PENALTY_SAVE": "门线稳如磐石！[{specialty}] {player} 读懂助跑节奏飞身将点球扑出！",
+      "CLUTCH_GK_SAVE": "关键时刻稳住阵脚！[{specialty}] 门将 {player} 在险境中做出价值千金的扑救！",
+      "MIRACLE_SAVE": "极限神扑！[{specialty}] 门将 {player} 舒展身体用指尖把必进之球拒之门外！",
+      "HEROIC_BLOCK": "舍身封堵！[{specialty}] {player} 飞身封住射门角度将球挡出！",
+      "DOUBLE_SAVE_VS_POACHER": "惊天二次反应！[{specialty}] 门将 {player} 刚倒地又瞬间弹起，死死封住近距离补射！",
+      "AERIAL_MISJUDGE": "高空判断失误！[{specialty}] {player} 争顶冒顶，白白交出球权！",
+      "OFFSIDE_TRAP_CAUGHT": "[{specialty}] {player} 启动过早一头扎进越位陷阱，边裁果断举旗！",
+      "HEAVY_TOUCH_SLIP": "场地湿滑脚下发沉，[{specialty}] {player} 停球稍大直接把球权送给对手！",
+      "RISKY_PASS_TURNOVER": "[{specialty}] {player} 一脚过于冒险的穿透球偏离目标，被防线轻松断下！",
+      "OVERDRIBBLE_DISPOSSESSED": "[{specialty}] {player} 陷入重围却有些贪恋脚下动作，变向瞬间被合力断球！",
+      "GREEDY_OFFSIDE": "[{specialty}] {player} 禁区前太渴望抢跑反越位，慢了一步被吹越位在先！",
+      "CLUMSY_HANDBALL_OR_FOUL": "[{specialty}] {player} 禁区边缘封堵动作稍显变形，被裁判吹罚犯规！",
+      "RECKLESS_SLIDE_CARD": "动作大了！[{specialty}] {player} 铲抢慢了半拍直接放倒对手，裁判毫不犹豫掏牌！",
+      "BULLY_FOUL_CHARGE": "对抗用力过猛！[{specialty}] {player} 冲撞动作过大被裁判哨响吹停！",
+      "OVER_NONCHALANT_MISTAKE": "[{specialty}] {player} 处理球略显托大，被对手顺势偷袭断走球权！",
+      "SPECIALTY_MISTAKE": "[{specialty}] {player} 这次主动冒险处理没能奏效，球权拱手相让！"
     }
   },
   "tactics": {

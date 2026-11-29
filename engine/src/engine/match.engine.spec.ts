@@ -2292,12 +2292,13 @@ describe('P1 engine regressions', () => {
       100,
     );
 
-    // Rebound for POACHER applies shot_rebound (1.15) ONLY, not shot_normal (1.05) * 1.15
+    // v3: calculateReboundRating is a pure attribute formula (POACHER acts via
+    // post-shot rebound chain & Track B CRN overrides in shot resolution).
     const poacher = mkPlayer(3, 'CF', 10, {
       coreSpecialty: 'POACHER',
       coreSpecialtyTier: 'SILVER',
     });
-    expect((engine as any).calculateReboundRating(poacher)).toBeCloseTo(115, 5);
+    expect((engine as any).calculateReboundRating(poacher)).toBeCloseTo(100, 5);
 
     // Shooter with poor form (1.0) scores significantly less than full-form (5.99)
     // against an identical GK
@@ -2421,10 +2422,10 @@ describe('P1 engine regressions', () => {
     expect(lowFkData.defenseScore).toBeCloseTo(highFkData.defenseScore, 2);
     expect(strongDefData.defenseScore).toBeGreaterThan(lowFkData.defenseScore);
 
-    // Direct FK: SAVING_MASTER increases GK defenseScore
+    // Direct FK: WALL GK increases defenseScore & triggers MIRACLE_SAVE overrides
     const defNormalGk = mkTeam('NormGK', slots, 600, 10);
     const defMasterGk = mkTeam('MasterGK', slots, 700, 10, {
-      GK: { coreSpecialty: 'SAVING_MASTER', coreSpecialtyTier: 'GOLD' },
+      GK: { coreSpecialty: 'WALL', coreSpecialtyTier: 'GOLD' },
     });
     const eng1 = new MatchEngine(att, defNormalGk);
     (eng1 as any).resolveDirectFreeKick(att, defNormalGk);

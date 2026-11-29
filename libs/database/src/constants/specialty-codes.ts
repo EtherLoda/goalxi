@@ -1,77 +1,76 @@
 /**
- * Core specialty v2 — codes + tier multipliers + primary attribute map.
+ * Core specialty v3 — universal 9-code pool, 6-code GK-compatible subset,
+ * unified 40% tier distribution, and v2 → v3 code migration helper.
  *
- * The full design (engine hooks, tier distribution, generation logic) is
- * documented in `docs/specialty-v2-design.md`. This file is the
- * single source of truth for the *identifiers*; the engine package
- * imports the constants and the generator from here.
+ * The full v3 design (event-driven X-Factor, budget model, counterfactual
+ * overrides, and negative events) is documented in `docs/specialty-v3-design.md`.
  *
- * Three pools:
- *   - `OUTFIELD_SPECIALTIES` (10): active codes rollable by outfield
- *     players only. CB / W / AM / etc. never roll a GK code.
- *   - `GK_SPECIALTIES` (2): active codes rollable by goalkeepers only.
- *     GK never rolls an outfield code.
- *   - `DEPRECATED_SPECIALTIES` (8): kept for legacy data and the
- *     `migrate-specialty-v2.ts` script. UI renders these as "已弃用".
+ * Pools:
+ *   - `ACTIVE_SPECIALTIES` (9): universal active codes rollable by outfield
+ *     players (`AERIAL_THREAT`, `DRIBBLER`, `PLAYMAKER`, `TACKLER`, `WALL`,
+ *     `SPEEDSTER`, `POACHER`, `COMPOSED`, `PHYSICAL_BEAST`).
+ *   - `GK_COMPATIBLE_SPECIALTIES` (6): subset of `ACTIVE_SPECIALTIES` whose
+ *     archetypes map cleanly onto goalkeeper duties (`WALL`, `SPEEDSTER`,
+ *     `AERIAL_THREAT`, `COMPOSED`, `PLAYMAKER`, `PHYSICAL_BEAST`).
+ *   - `RETIRED_V2_SPECIALTIES` (3): `CROSSER`, `SAVING_MASTER`, `SWEEPER_KEEPER`
+ *     retired/merged in v3 and migrated via `migrateSpecialtyCodeV2ToV3`.
+ *   - `DEPRECATED_SPECIALTIES` (11): 8 v1 legacy codes + 3 retired v2 codes.
  *     Generator never produces them.
  *
- * `ACTIVE_SPECIALTIES` is kept as the union of the two active
- * sub-pools for backwards compat with code that hasn't switched to
- * the position-aware path. New generator code must call
- * `getActivePool(isGoalkeeper)` instead of indexing `ACTIVE_SPECIALTIES`
- * directly — direct indexing silently bypasses the GK/outfield
- * separation. See `specialty-generator.ts` for the roll path.
- *
- * Tier distribution is **decoupled from player attributes** — see
- * `specialty-generator.ts` for the 5/15/30/50 random roll. This file
- * only carries the *post-roll* tier multipliers, used by the engine.
+ * Backwards-compat aliases (`OUTFIELD_SPECIALTIES`, `GK_SPECIALTIES`,
+ * `GOALKEEPER_TIER_DISTRIBUTION`, `TIER_MULTIPLIERS`) are kept so downstream
+ * callers compile cleanly during the v3 rollout.
  */
 
 // ────────────────────────────────────────────────────────────────────
-// Active pool — outfield (10 codes)
+// Active pool — 9 universal specialties
 // ────────────────────────────────────────────────────────────────────
 
-export const OUTFIELD_SPECIALTIES = [
+export const ACTIVE_SPECIALTIES = [
   'AERIAL_THREAT',
   'DRIBBLER',
   'PLAYMAKER',
   'TACKLER',
   'WALL',
   'SPEEDSTER',
-  'CROSSER',
   'POACHER',
   'COMPOSED',
   'PHYSICAL_BEAST',
 ] as const;
 
-export type OutfieldCoreSpecialty = (typeof OUTFIELD_SPECIALTIES)[number];
+export type ActiveCoreSpecialty = (typeof ACTIVE_SPECIALTIES)[number];
 
 // ────────────────────────────────────────────────────────────────────
-// Active pool — GK (2 codes)
+// GK-compatible pool — 6 of the 9 universal specialties
 // ────────────────────────────────────────────────────────────────────
 
-export const GK_SPECIALTIES = [
+export const GK_COMPATIBLE_SPECIALTIES = [
+  'WALL',
+  'SPEEDSTER',
+  'AERIAL_THREAT',
+  'COMPOSED',
+  'PLAYMAKER',
+  'PHYSICAL_BEAST',
+] as const;
+
+export type GoalkeeperCoreSpecialty = (typeof GK_COMPATIBLE_SPECIALTIES)[number];
+
+// Backwards-compat pool aliases
+export const OUTFIELD_SPECIALTIES = ACTIVE_SPECIALTIES;
+export type OutfieldCoreSpecialty = ActiveCoreSpecialty;
+export const GK_SPECIALTIES = GK_COMPATIBLE_SPECIALTIES;
+
+// ────────────────────────────────────────────────────────────────────
+// Retired v2 + Deprecated pool (11 codes)
+// ────────────────────────────────────────────────────────────────────
+
+export const RETIRED_V2_SPECIALTIES = [
+  'CROSSER',
   'SAVING_MASTER',
   'SWEEPER_KEEPER',
 ] as const;
 
-export type GoalkeeperCoreSpecialty = (typeof GK_SPECIALTIES)[number];
-
-// ────────────────────────────────────────────────────────────────────
-// Active pool — combined (kept for legacy callers; new code should
-// route through `getActivePool(isGoalkeeper)` instead).
-// ────────────────────────────────────────────────────────────────────
-
-export const ACTIVE_SPECIALTIES = [
-  ...OUTFIELD_SPECIALTIES,
-  ...GK_SPECIALTIES,
-] as const;
-
-export type ActiveCoreSpecialty = (typeof ACTIVE_SPECIALTIES)[number];
-
-// ────────────────────────────────────────────────────────────────────
-// Deprecated pool (8 codes) — read-only after migration
-// ────────────────────────────────────────────────────────────────────
+export type RetiredV2Specialty = (typeof RETIRED_V2_SPECIALTIES)[number];
 
 export const DEPRECATED_SPECIALTIES = [
   'LONG_SHOT',
@@ -82,39 +81,43 @@ export const DEPRECATED_SPECIALTIES = [
   'SET_PIECE_MASTER',
   'REBOUND_KING',
   'TARGET_MAN',
+  ...RETIRED_V2_SPECIALTIES,
 ] as const;
 
 export type DeprecatedCoreSpecialty = (typeof DEPRECATED_SPECIALTIES)[number];
 
-// Combined union (legacy data may carry any of the 20)
+// Combined union (legacy data may carry any historical code)
 export type CoreSpecialtyCode = ActiveCoreSpecialty | DeprecatedCoreSpecialty;
 
 // Runtime sets for O(1) membership checks
 export const ACTIVE_SPECIALTY_SET: ReadonlySet<string> = new Set(ACTIVE_SPECIALTIES);
-export const OUTFIELD_SPECIALTY_SET: ReadonlySet<string> = new Set(OUTFIELD_SPECIALTIES);
-export const GK_SPECIALTY_SET: ReadonlySet<string> = new Set(GK_SPECIALTIES);
+export const GK_COMPATIBLE_SPECIALTY_SET: ReadonlySet<string> = new Set(GK_COMPATIBLE_SPECIALTIES);
+export const OUTFIELD_SPECIALTY_SET: ReadonlySet<string> = ACTIVE_SPECIALTY_SET;
+export const GK_SPECIALTY_SET: ReadonlySet<string> = GK_COMPATIBLE_SPECIALTY_SET;
+export const RETIRED_V2_SPECIALTY_SET: ReadonlySet<string> = new Set(RETIRED_V2_SPECIALTIES);
 export const DEPRECATED_SPECIALTY_SET: ReadonlySet<string> = new Set(DEPRECATED_SPECIALTIES);
 
 /**
  * Return the active specialty pool a player of the given type is
- * allowed to roll from. This is the only sanctioned entry point for
- * generator code — direct `ACTIVE_SPECIALTIES[...]` indexing
- * silently bypasses the GK/outfield separation and is the regression
- * we're guarding against. The `readonly` return type stops callers
- * from mutating the underlying arrays.
+ * allowed to roll from. Outfield players roll from all 9 universal
+ * codes; goalkeepers roll from the 6 GK-compatible universal codes.
  */
 export function getActivePool(
   isGoalkeeper: boolean,
 ): readonly ActiveCoreSpecialty[] {
-  return isGoalkeeper ? GK_SPECIALTIES : OUTFIELD_SPECIALTIES;
+  return isGoalkeeper ? GK_COMPATIBLE_SPECIALTIES : ACTIVE_SPECIALTIES;
 }
 
 /**
- * Type guards. Use these instead of `ACTIVE_SPECIALTY_SET.has(code)`
- * inline so the type-narrowing carries through to the call site.
+ * Type guards. Use these instead of inline Set checks so type-narrowing
+ * carries through to call sites.
  */
 export function isActiveSpecialty(code: string | null | undefined): code is ActiveCoreSpecialty {
   return code != null && ACTIVE_SPECIALTY_SET.has(code);
+}
+
+export function isRetiredV2Specialty(code: string | null | undefined): code is RetiredV2Specialty {
+  return code != null && RETIRED_V2_SPECIALTY_SET.has(code);
 }
 
 export function isDeprecatedSpecialty(
@@ -135,14 +138,9 @@ export const SPECIALTY_TIERS = ['GOLD', 'SILVER', 'BRONZE'] as const;
 export type SpecialtyTier = (typeof SPECIALTY_TIERS)[number];
 
 /**
- * Multiplier applied to a specialty's base effect by tier.
- *   GOLD   = ×1.4
- *   SILVER = ×1.0
- *   BRONZE = ×0.7
- *
- * Picked as "Gold is the headline stat" — a Gold specialty is
- * noticeably stronger than the documented Silver baseline, and Bronze
- * is a noticeable downgrade. See §1.2 of the design doc.
+ * Legacy v2 multiplier applied to a specialty's base effect by tier.
+ * Kept for the v2 bridge until Phase 2 removes `specialty.system.ts`'s
+ * v2 hook table.
  */
 export const TIER_MULTIPLIERS: Record<SpecialtyTier, number> = {
   GOLD: 1.4,
@@ -151,78 +149,92 @@ export const TIER_MULTIPLIERS: Record<SpecialtyTier, number> = {
 };
 
 /**
- * Tier probability distribution at player generation time.
- * 50% of players get NO specialty. Of the 50% that do, tier
- * distribution is 5/15/30 (Gold/Silver/Bronze).
- *
- * This is the **outfield** distribution. Goalkeepers use
- * `GOALKEEPER_TIER_DISTRIBUTION` below — only 10% of GKs have a
- * specialty, because the goalkeeper is the rarest on-pitch slot
- * and a GK with a specialty should feel like a discovery.
- *
- * See §1.2 of the design doc for the rationale ("5% Gold  = 1 in
- * 20 is rare-but-not-vanishing; 50% No spec makes finding one
- * feel like discovery").
+ * v3 dynamic budget & trigger weight per tier.
+ *   GOLD   = 1.35
+ *   SILVER = 1.00
+ *   BRONZE = 0.75
+ */
+export const TIER_TRIGGER_WEIGHTS: Record<SpecialtyTier, number> = {
+  GOLD: 1.35,
+  SILVER: 1.0,
+  BRONZE: 0.75,
+};
+
+/**
+ * v3 negative-event protection multiplier per tier (lower = less prone
+ * to negative specialty events).
+ */
+export const TIER_NEGATIVE_MULTIPLIERS: Record<SpecialtyTier, number> = {
+  GOLD: 0.75,
+  SILVER: 1.0,
+  BRONZE: 1.15,
+};
+
+/**
+ * Unified v3 tier probability distribution at player generation time
+ * (outfield and goalkeeper alike):
+ *   40% have a specialty (4% GOLD / 12% SILVER / 24% BRONZE — 1:3:6)
+ *   60% NO_SPEC
  */
 export const TIER_DISTRIBUTION = {
-  GOLD: 5,
-  SILVER: 15,
-  BRONZE: 30,
-  NO_SPEC: 50,
+  GOLD: 4,
+  SILVER: 12,
+  BRONZE: 24,
+  NO_SPEC: 60,
 } as const;
 
 /**
- * Goalkeeper-specific tier probability distribution. User
- * 2026-08-25 request: GK specialty should be **5× rarer than
- * outfield** (10% have any spec, vs 50% outfield). The conditional
- * split within "has a spec" stays the same 5/15/30 ratio — only
- * the NO_SPEC ceiling changes (50% → 90%).
- *
- * Trade-off vs `TIER_DISTRIBUTION`:
- *   - Has-spec rate: outfield 50% vs GK 10% (5× rarer)
- *   - Tier condition化: outfield Gold 10% / Silver 30% / Bronze 60%
- *     — GK 同样 Gold 10% / Silver 30% / Bronze 60% (ratio 维持)
- *   - Per-code: outfield 5/10 = 0.5% / GK 1/2 = 0.5% (同 — 因为
- *     pool 大小差 5x 抵消 has-spec 5x 差距)
- *   - Gold GK: outfield 2.5% (5% × 1/2) vs GK 0.5% (1% × 1/2) — GK Gold
- *     是 5x rarer, "1 in 200" 极稀, 但仍 not impossible。
+ * Backwards-compat alias — v3 unifies outfield & GK at 40% has-spec.
  */
-export const GOALKEEPER_TIER_DISTRIBUTION = {
-  GOLD: 1,
-  SILVER: 3,
-  BRONZE: 6,
-  NO_SPEC: 90,
-} as const;
+export const GOALKEEPER_TIER_DISTRIBUTION = TIER_DISTRIBUTION;
+
+// ────────────────────────────────────────────────────────────────────
+// v2 → v3 code migration helper
+// ────────────────────────────────────────────────────────────────────
+
+/**
+ * Map a v2 specialty code to its v3 universal equivalent:
+ *   - `SAVING_MASTER`  → `WALL`
+ *   - `SWEEPER_KEEPER` → `SPEEDSTER`
+ *   - `CROSSER`        → `pace > passing ? 'SPEEDSTER' : 'PLAYMAKER'`
+ *   - Any other code (or null/undefined) passes through unchanged (`null` for nullish).
+ */
+export function migrateSpecialtyCodeV2ToV3(
+  code: string | null | undefined,
+  skills?: { pace?: number | null; passing?: number | null },
+): string | null {
+  if (code == null) return null;
+  if (code === 'SAVING_MASTER') return 'WALL';
+  if (code === 'SWEEPER_KEEPER') return 'SPEEDSTER';
+  if (code === 'CROSSER') {
+    const pace = skills?.pace ?? 0;
+    const passing = skills?.passing ?? 0;
+    return pace > passing ? 'SPEEDSTER' : 'PLAYMAKER';
+  }
+  return code;
+}
 
 // ────────────────────────────────────────────────────────────────────
 // Primary attribute map (debug / UI tooltip only — NOT used for tier
-// calculation since v2.2). Kept here so a future "attribute vs tier
-// mismatch" UI indicator has a single source of truth.
+// calculation).
 // ────────────────────────────────────────────────────────────────────
 
-/**
- * For each specialty, the "primary" attribute that conceptually
- * powers it. v2.2+ this is purely informational — the actual tier
- * is a random roll, not derived from this attribute's value.
- *
- * Engine callers should use `SpecialtySystem` instead of reading
- * this map directly.
- */
 export const CORE_SPECIALTY_PRIMARY_ATTRIBUTE: Record<CoreSpecialtyCode, string> = {
-  // Active
+  // Active (9 universal)
   AERIAL_THREAT: 'strength',
   DRIBBLER: 'dribbling',
   PLAYMAKER: 'passing',
   TACKLER: 'defending',
   WALL: 'defending',
   SPEEDSTER: 'pace',
-  CROSSER: 'passing',
   POACHER: 'positioning',
   COMPOSED: 'composure',
   PHYSICAL_BEAST: 'strength',
+  // Retired v2 (migrated to v3 codes)
+  CROSSER: 'passing',
   SAVING_MASTER: 'gk_reflexes',
   SWEEPER_KEEPER: 'positioning',
-  // Deprecated
+  // Legacy v1 deprecated
   LONG_SHOT: 'finishing',
   POSITIONING_MASTER: 'positioning',
   FIRST_TOUCH: 'composure',

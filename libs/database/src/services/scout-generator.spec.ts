@@ -1,5 +1,5 @@
 import { derivePotentialLevel, SENIOR_POTENTIAL_BANDS } from './potential';
-import { PlayerAbility } from '../index';
+import { PlayerAbility, RETIRED_V2_SPECIALTIES } from '../index';
 import {
   GeneratedScoutCandidate,
   ScoutGeneratorOptions,
@@ -191,16 +191,17 @@ describe('scout-generator', () => {
         nullCount++;
         expect(c.abilities).toBeUndefined();
       } else {
-        // Active v2 codes only — never a v1 PlayerAbility like HEADER.
+        // Active v3 codes only — never a v1 PlayerAbility or retired v2 code.
         expect(ABILITY_POOL).not.toContain(c.coreSpecialty as PlayerAbility);
+        expect(RETIRED_V2_SPECIALTIES).not.toContain(c.coreSpecialty as any);
         expect(['GOLD', 'SILVER', 'BRONZE']).toContain(c.coreSpecialtyTier);
         // legacy mirror
         expect(c.abilities).toEqual([c.coreSpecialty as unknown as PlayerAbility]);
       }
     }
-    // 200 samples at 50% no-spec → expect ~100, allow ±20% slack.
-    expect(nullCount).toBeGreaterThan(80);
-    expect(nullCount).toBeLessThan(120);
+    // 200 samples at 60% no-spec → expect ~120, allow ±25 slack.
+    expect(nullCount).toBeGreaterThan(95);
+    expect(nullCount).toBeLessThan(145);
   });
 
   it('a higher-weighted top band yields higher potential levels', () => {

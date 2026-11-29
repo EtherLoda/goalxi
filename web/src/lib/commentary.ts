@@ -7,6 +7,12 @@ import type { MatchEvent } from './api';
 // string (the FE MUST NOT show the raw decimal per D9).
 import { formatSpecialtyBonus } from './specialty-bonus';
 import { getSpecialtyLabel } from './specialties';
+import {
+  getPartnerSpecialty,
+  getPrimarySpecialty,
+  isStandaloneScenario,
+  isV3SpecialtyContribution,
+} from './specialty-scenarios';
 import { injurySeverityOf } from './injury';
 
 type TranslationFunction = (key: string, params?: Record<string, string | number>) => string;
@@ -454,8 +460,11 @@ export function formatGoalCommentary(
   //      truth for the action ("header" / "long shot" / ...)
   //   3. lets the player see both the specialty effect AND
   //      the action narrative, instead of one or the other
-  const primary = event.specialtyContributions?.find((c) => c.isPrimary);
-  if (primary) {
+  // RFC 0003 v2 — Specialty Attribution fallback for historical rows
+  // (no `kind` / `scenarioCode` attached). v3 events render their
+  // de-numerized scenario narrative in `formatEventCommentary`.
+  const primary = getPrimarySpecialty(event);
+  if (primary && !isV3SpecialtyContribution(primary)) {
     const specialtyName = getSpecialtyLabel(primary.specialtyCode, 'zh') ?? primary.specialtyCode;
     const bonus = formatSpecialtyBonus(primary.multiplier, 'zh');
     const tag = bonus
@@ -1329,6 +1338,130 @@ export interface CommentaryContext {
    */
   homeTeamId?: string | null;
   awayTeamId?: string | null;
+  locale?: 'zh' | 'en';
+  rosterById?: Map<string, { name: string }>;
+}
+
+const V3_STANDALONE_TYPES = new Set([
+  'TURNOVER',
+  'FOUL',
+  'YELLOW_CARD',
+  'RED_CARD',
+  'SECOND_YELLOW',
+  'SHOT_OFF_TARGET',
+  'MISS',
+]);
+
+function resolveTranslatedSpecialtyName(
+  code: string,
+  t: TranslationFunction,
+  locale: 'zh' | 'en',
+): string {
+  const key = `specialtyName.${code}`;
+  const resolved = t(key);
+  if (
+    resolved &&
+    resolved !== key &&
+    resolved !== `commentary.${key}`
+  ) {
+    return resolved;
+  }
+  return getSpecialtyLabel(code, locale) || code;
+}
+
+function applyV3SpecialtyCommentary(
+  event: MatchEvent,
+  canonicalType: string,
+  baseText: string,
+  t: TranslationFunction,
+  context?: CommentaryContext,
+): string {
+  const primary = getPrimarySpecialty(event);
+  if (!primary || !isV3SpecialtyContribution(primary)) {
+    return baseText;
+  }
+
+  const locale: 'zh' | 'en' = context?.locale ?? 'zh';
+  const data = event.data as Record<string, any> | undefined;
+  const specialty = resolveTranslatedSpecialtyName(primary.specialtyCode, t, locale);
+
+  let player =
+    primary.playerId != null
+      ? context?.rosterById?.get(String(primary.playerId))?.name
+      : undefined;
+  if (!player) {
+    if (
+      primary.role === 'gk' ||
+      primary.role === 'defender' ||
+      primary.role === 'tackler'
+    ) {
+      player =
+        data?.defenderName ??
+        data?.tacklerName ??
+        data?.gkName ??
+        data?.sequence?.attackPush?.defendingPlayer ??
+        data?.playerName;
+    } else if (primary.role === 'assister') {
+      player =
+        data?.assistName ??
+        data?.sequence?.shot?.assist ??
+        data?.playerName;
+    } else {
+      player =
+        data?.playerName ??
+        data?.sequence?.shot?.shooter ??
+        data?.sequence?.attackPush?.attackingPlayer;
+    }
+  }
+  if (!player) {
+    player = t('fallback.player');
+  }
+
+  const partnerSpec = getPartnerSpecialty(event, primary);
+  const partnerId = partnerSpec?.playerId ?? primary.partnerPlayerId;
+  let partner =
+    partnerId != null
+      ? context?.rosterById?.get(String(partnerId))?.name
+      : undefined;
+  if (!partner) {
+    partner =
+      data?.assistName ??
+      data?.fouledPlayerName ??
+      data?.defenderName ??
+      data?.playerName ??
+      t('fallback.teammate');
+  }
+  const partnerName: string = partner || t('fallback.teammate');
+  const partnerSpecialty = partnerSpec
+    ? resolveTranslatedSpecialtyName(partnerSpec.specialtyCode, t, locale)
+    : '';
+
+  const scenarioKey = primary.scenarioCode
+    ? `specialtyV3.${primary.scenarioCode}`
+    : null;
+  const raw = scenarioKey ? t(scenarioKey) : '';
+  const hasTemplate =
+    Boolean(raw) &&
+    raw !== scenarioKey &&
+    raw !== `commentary.${scenarioKey}`;
+
+  if (hasTemplate) {
+    const line = interpolate(raw, {
+      specialty,
+      player,
+      partner: partnerName,
+      partnerSpecialty,
+    });
+    if (
+      isStandaloneScenario(primary.scenarioCode) &&
+      V3_STANDALONE_TYPES.has(canonicalType)
+    ) {
+      return line;
+    }
+    return `${line} ${baseText}`;
+  }
+
+  return `[${specialty}] ${baseText}`;
 }
 
 export function formatEventCommentary(
@@ -1362,28 +1495,82 @@ export function formatEventCommentary(
 
   switch (type) {
     case 'GOAL':
-      return formatGoalCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatGoalCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'SHOT_ON_TARGET':
     case 'SAVE':
-      return formatShotOnTargetCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatShotOnTargetCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'SHOT_OFF_TARGET':
     case 'MISS':
-      return formatShotOffTargetCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatShotOffTargetCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'FOUL':
-      return formatFoulCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatFoulCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'TURNOVER':
-      return formatTurnoverCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatTurnoverCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'FREE_KICK':
-      return formatFreeKickCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatFreeKickCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'OFFSIDE':
       return formatOffsideCommentary(event, homeTeamName, awayTeamName, t);
     case 'CORNER':
-      return formatCornerCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatCornerCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'YELLOW_CARD':
-      return formatYellowCardCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatYellowCardCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'RED_CARD':
     case 'SECOND_YELLOW':
-      return formatRedCardCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatRedCardCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'SUBSTITUTION':
       return formatSubstitutionCommentary(event, homeTeamName, awayTeamName, t);
     case 'INJURY':
@@ -1393,9 +1580,21 @@ export function formatEventCommentary(
     case 'INTERCEPTION':
       return formatInterceptionCommentary(event, homeTeamName, awayTeamName, t);
     case 'PENALTY':
-      return formatPenaltyCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatPenaltyCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'PENALTY_MISS':
-      return formatPenaltyMissCommentary(event, homeTeamName, awayTeamName, t);
+      return applyV3SpecialtyCommentary(
+        event,
+        type,
+        formatPenaltyMissCommentary(event, homeTeamName, awayTeamName, t),
+        t,
+        context,
+      );
     case 'WEATHER_ANNOUNCEMENT':
       return formatWeatherAnnouncementCommentary(event, t);
     case 'ATTENDANCE_ANNOUNCEMENT':

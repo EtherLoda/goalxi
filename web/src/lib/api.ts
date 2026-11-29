@@ -1297,7 +1297,14 @@ interface MatchEvent {
  * manually because `web/` doesn't import from `@goalxi/database`
  * for types — it goes through the wire format.
  */
-interface SpecialtyContribution {
+export type SpecialtyContributionKind =
+  | "signature"
+  | "combo"
+  | "counter"
+  | "override"
+  | "negative";
+
+export interface SpecialtyContribution {
   playerId: number;
   specialtyCode: string;
   tier: "GOLD" | "SILVER" | "BRONZE";
@@ -1305,6 +1312,11 @@ interface SpecialtyContribution {
   multiplier: number;
   role: string;
   isPrimary: boolean;
+  kind?: SpecialtyContributionKind;
+  scenarioCode?: string;
+  isNegative?: boolean;
+  decisive?: boolean;
+  partnerPlayerId?: number;
 }
 
 interface MatchTeamStats {

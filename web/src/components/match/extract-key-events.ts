@@ -11,10 +11,18 @@
  * compare component identity (`toBe(GoalCenterIcon)`), not rendered
  * markup.
  */
-import type { MatchEvent } from '@/lib/api';
+import type { MatchEvent, SpecialtyContributionKind } from '@/lib/api';
 import { resolveSide, type EventSide } from './match-event-side';
 import { formatSpecialtyBonus } from '@/lib/specialty-bonus';
 import { getSpecialtyLabel } from '@/lib/specialties';
+import {
+  getPartnerSpecialty,
+  getPrimarySpecialty,
+  getSpecialtyScenarioBadge,
+  isV3SpecialtyContribution,
+  resolveSpecialtyTone,
+  type SpecialtyVisualTone,
+} from '@/lib/specialty-scenarios';
 import { resolveMarkerMinute } from './match-timeline';
 import { injurySeverityOf } from '@/lib/injury';
 import { commentaryTooltipKeys } from '@/lib/commentary-tooltip';
@@ -83,7 +91,7 @@ export type EventEntry = {
    * (goals only) without re-deriving the classification from the icon or
    * from an English sublabel — both would be stringly-typed guesswork.
    */
-  kind: 'goal' | 'shot' | 'card' | 'substitution' | 'injury';
+  kind: 'goal' | 'shot' | 'card' | 'substitution' | 'injury' | 'specialty';
   /**
    * Secondary line, only for substitutions: who came off. Every other
    * row stays single-line — a 268px rail has no room for an assist
@@ -91,19 +99,23 @@ export type EventEntry = {
    */
   note?: string;
   /**
-   * RFC 0003 — Specialty Attribution. When the event had a
-   * specialty effect (e.g. an AERIAL_THREAT player's header
-   * goal), the chip carries the player-facing copy: the
-   * specialty display name (e.g. "空霸") + the formatted
-   * percent bonus (e.g. "+14% 效果"). The chip is rendered by
-   * `MatchKeyEvents` next to the player name. `undefined`
-   * for the ~90% of events with no specialty effect.
+   * RFC 0003 / Specialty v3 — Specialty Attribution. For v3 events
+   * (`kind` / `scenarioCode`), carries concise scenario tag + visual tone +
+   * optional combo partner. For legacy v2 rows, keeps formatted % boost.
    */
   specialtyChip?: {
     code: string;
     label: string;
     bonusText: string;
+    tagText: string;
     tier: 'GOLD' | 'SILVER' | 'BRONZE';
+    kind?: SpecialtyContributionKind;
+    scenarioCode?: string;
+    tone?: SpecialtyVisualTone;
+    isNegative?: boolean;
+    decisive?: boolean;
+    partnerCode?: string;
+    partnerTier?: 'GOLD' | 'SILVER' | 'BRONZE';
   };
   /** Always 'home' or 'away' — neutral events (KICKOFF, etc.) aren't goals/cards/subs so
    *  they never reach this list, so the union is tighter than `EventSide`. */
@@ -191,6 +203,7 @@ export function extractKeyEvents(
   rosterById: Map<string, { name: string }>,
   homeTeamId?: string | null,
   awayTeamId?: string | null,
+  locale: 'zh' | 'en' = 'zh',
 ): EventEntry[] {
   const entries: EventEntry[] = [];
 
@@ -225,21 +238,42 @@ export function extractKeyEvents(
     const resolved: EventSide = resolveSide(ev, homeTeamId, awayTeamId);
     const side: 'home' | 'away' = resolved === 'away' ? 'away' : 'home';
 
-    // RFC 0003 — pick the headline (primary) specialty chip for
-    // this event, if any. D8: at most one primary per event; the
-    // engine guarantees index 0 in `specialtyContributions` is
-    // it. If there's no contribution array or it's empty, the
-    // chip stays undefined and no UI surface is shown.
-    const primary = ev.specialtyContributions?.find((c) => c.isPrimary);
-    const specialtyChip = primary
+    // RFC 0003 / Specialty v3 — pick the headline (primary) specialty chip.
+    const primary = getPrimarySpecialty(ev);
+    const specialtyChip: EventEntry['specialtyChip'] = primary
       ? (() => {
-          const bonus = formatSpecialtyBonus(primary.multiplier);
-          if (!bonus) return undefined; // mult was 1.0 somehow
-          const label = getSpecialtyLabel(primary.specialtyCode, 'zh') ?? primary.specialtyCode;
+          const label =
+            getSpecialtyLabel(primary.specialtyCode, locale) ||
+            primary.specialtyCode;
+          if (isV3SpecialtyContribution(primary)) {
+            const tagText = getSpecialtyScenarioBadge(
+              primary.scenarioCode,
+              locale,
+              primary.kind,
+            );
+            const partner = getPartnerSpecialty(ev, primary);
+            return {
+              code: primary.specialtyCode,
+              label,
+              bonusText: tagText,
+              tagText,
+              tier: primary.tier,
+              kind: primary.kind,
+              scenarioCode: primary.scenarioCode,
+              tone: resolveSpecialtyTone(primary),
+              isNegative: Boolean(primary.isNegative || primary.kind === 'negative'),
+              decisive: primary.decisive,
+              partnerCode: partner?.specialtyCode,
+              partnerTier: partner?.tier,
+            };
+          }
+          const bonus = formatSpecialtyBonus(primary.multiplier, locale);
+          if (!bonus) return undefined; // mult was 1.0 somehow on legacy v2
           return {
             code: primary.specialtyCode,
             label,
             bonusText: bonus,
+            tagText: bonus,
             tier: primary.tier,
           };
         })()
@@ -303,6 +337,22 @@ export function extractKeyEvents(
       const shooter = resolveName(ev, 'playerName');
       const isTurnover = typeName === 'turnover';
       const isPenaltyMiss = ev.eventClassId === 7;
+      const isDefensiveHero =
+        Boolean(primary && isV3SpecialtyContribution(primary)) &&
+        (primary?.role === 'gk' ||
+          primary?.role === 'defender' ||
+          primary?.role === 'tackler');
+      const actorPlayerId =
+        isDefensiveHero && primary?.playerId != null
+          ? primary.playerId
+          : (ev.playerId ?? null);
+      const actorLabel = isDefensiveHero && primary
+        ? (rosterById.get(String(primary.playerId))?.name ??
+          (ev.data?.defenderName as string | undefined) ??
+          (ev.data?.tacklerName as string | undefined) ??
+          (ev.data?.gkName as string | undefined) ??
+          shooter)
+        : shooter;
       const shotIcon = ev.outcomeId === 2
         ? eventIcon('SAVE', ev.data)
         : isTurnover
@@ -319,14 +369,15 @@ export function extractKeyEvents(
         minute: resolveMarkerMinute(ev),
         eventId: ev.id ?? null,
         tooltipKeys: commentaryTooltipKeys(ev),
-        playerId: ev.playerId ?? null,
+        playerId: actorPlayerId,
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
         outcomeCode: ev.outcomeCode,
         icon: shotIcon,
-        label: shooter,
+        label: actorLabel,
         kind: 'shot',
         sublabel: shotSublabel,
+        specialtyChip,
         side,
       });
     } else if (category === 'card') {
@@ -345,20 +396,11 @@ export function extractKeyEvents(
         classId: ev.eventClassId,
         outcomeId: ev.outcomeId,
         outcomeCode: ev.outcomeCode,
-        // D-style chunky card glyphs: YellowCardIcon (yellow rect +
-        // navy outline + dark stripe) / RedCardIcon (same shape, red
-        // fill). The two-second-yellow case is rendered as a red card
-        // in the live match (the player walks) so we map it to the
-        // red glyph, not a yellow-on-yellow.
         icon: typeName === 'red_card' || typeName === 'second_yellow' ? RedCardIcon : YellowCardIcon,
         label: player,
         kind: 'card',
         sublabel: cardType,
-        // Cards don't surface specialty chips in v1 (a TACKLER
-        // fouling is the most common case but the engine doesn't
-        // record `foul_rate` reductions per RFC 0003 §4.2). The
-        // field is left undefined — `MatchKeyEvents` skips
-        // undefined chips.
+        specialtyChip,
         side,
       });
     } else if (category === 'substitution') {
@@ -412,6 +454,36 @@ export function extractKeyEvents(
         label: player,
         kind: 'injury',
         sublabel: tier === 'mild' ? 'minor' : tier === 'severe' ? 'severe' : undefined,
+        side,
+      });
+    } else if (
+      specialtyChip &&
+      primary &&
+      isV3SpecialtyContribution(primary) &&
+      (typeName === 'foul' ||
+        typeName === 'turnover' ||
+        typeName === 'free_kick' ||
+        typeName === 'corner')
+    ) {
+      const actorId = primary.playerId ?? ev.playerId ?? null;
+      const actorName =
+        (actorId != null ? rosterById.get(String(actorId))?.name : undefined) ??
+        (ev.data?.defenderName as string | undefined) ??
+        (ev.data?.tacklerName as string | undefined) ??
+        resolveName(ev, 'playerName');
+      entries.push({
+        minute: resolveMarkerMinute(ev),
+        eventId: ev.id ?? null,
+        tooltipKeys: commentaryTooltipKeys(ev),
+        playerId: actorId,
+        classId: ev.eventClassId,
+        outcomeId: ev.outcomeId,
+        outcomeCode: ev.outcomeCode,
+        icon: eventIcon(typeName.toUpperCase(), ev.data),
+        label: actorName,
+        kind: 'specialty',
+        sublabel: specialtyChip.tagText,
+        specialtyChip,
         side,
       });
     }

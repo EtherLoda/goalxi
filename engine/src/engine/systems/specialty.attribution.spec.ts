@@ -87,11 +87,59 @@ describe('SpecialtyAttributionRecorder (RFC 0003)', () => {
             const r = new SpecialtyAttributionRecorder();
             const p = makePlayer({
                 id: 7,
-                coreSpecialty: 'SAVING_MASTER',
+                coreSpecialty: 'WALL',
                 coreSpecialtyTier: 'BRONZE',
             });
             r.record(p, 'gk_save', 'gk', true, 1.069);
             expect(r.snapshot()![0].tier).toBe('BRONZE');
+        });
+
+        it('records v3 event-level contributions even when multiplier === 1.0', () => {
+            const r = new SpecialtyAttributionRecorder();
+            const p = makePlayer({
+                id: 99,
+                coreSpecialty: 'SPEEDSTER',
+                coreSpecialtyTier: 'GOLD',
+            });
+            r.record(p, 'speed_burst', 'shooter', true, 1.0, {
+                kind: 'signature',
+                scenarioCode: 'SPEED_BURST',
+                decisive: true,
+                partnerPlayerId: 12,
+            });
+            const snap = r.snapshot();
+            expect(snap).toHaveLength(1);
+            expect(snap![0]).toEqual({
+                playerId: 99,
+                specialtyCode: 'SPEEDSTER',
+                tier: 'GOLD',
+                effectKey: 'speed_burst',
+                multiplier: 1.0,
+                role: 'shooter',
+                isPrimary: true,
+                kind: 'signature',
+                scenarioCode: 'SPEED_BURST',
+                decisive: true,
+                partnerPlayerId: 12,
+            });
+        });
+
+        it('records negative Track C contributions with isNegative flag', () => {
+            const r = new SpecialtyAttributionRecorder();
+            const p = makePlayer({
+                id: 18,
+                coreSpecialty: 'DRIBBLER',
+                coreSpecialtyTier: 'BRONZE',
+            });
+            r.record(p, 'overdribble_dispossessed', 'attacker', true, 1.0, {
+                kind: 'negative',
+                scenarioCode: 'OVERDRIBBLE_DISPOSSESSED',
+                isNegative: true,
+            });
+            const snap = r.snapshot();
+            expect(snap).toHaveLength(1);
+            expect(snap![0].kind).toBe('negative');
+            expect(snap![0].isNegative).toBe(true);
         });
 
         it('keeps separate entries when the same player fires on multiple hooks', () => {

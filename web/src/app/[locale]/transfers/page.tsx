@@ -102,10 +102,9 @@ export default function TransfersPage() {
 
   const ATTRIBUTES = playerTypeFilter === "gk" ? GK_ATTRIBUTES : OUTFIELD_ATTRIBUTES;
 
-  // v2 specialty filter list — uses the 12 active codes, all of
-  // which have pentagon SVG icons under `/specialties/`. The legacy
-  // v1 codes (HEADER/LPASS/...) are no longer in the filter because
-  // they're deprecated and never produced by the new generator.
+  // v3 specialty filter list — 9 universal active specialties.
+  // Retired v2 codes (CROSSER/SAVING_MASTER/SWEEPER_KEEPER) were migrated
+  // and remain renderable only via Historical MatchEvent / SpecialtyIcon.
   const SPECIALTIES = useMemo(() => [
     { value: "AERIAL_THREAT",  label: t("transfers.specialties.AERIAL_THREAT") },
     { value: "DRIBBLER",       label: t("transfers.specialties.DRIBBLER") },
@@ -113,12 +112,9 @@ export default function TransfersPage() {
     { value: "TACKLER",        label: t("transfers.specialties.TACKLER") },
     { value: "WALL",           label: t("transfers.specialties.WALL") },
     { value: "SPEEDSTER",      label: t("transfers.specialties.SPEEDSTER") },
-    { value: "CROSSER",        label: t("transfers.specialties.CROSSER") },
     { value: "POACHER",        label: t("transfers.specialties.POACHER") },
     { value: "COMPOSED",       label: t("transfers.specialties.COMPOSED") },
     { value: "PHYSICAL_BEAST", label: t("transfers.specialties.PHYSICAL_BEAST") },
-    { value: "SAVING_MASTER",  label: t("transfers.specialties.SAVING_MASTER") },
-    { value: "SWEEPER_KEEPER", label: t("transfers.specialties.SWEEPER_KEEPER") },
   ] as const, [t]);
 
   const EXPIRED_LABEL = t("transfers.expired");
