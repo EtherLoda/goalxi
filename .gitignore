@@ -126,4 +126,7 @@ web/public/event-icons-v2.html
 # MOSS portrait binaries are generated locally, uploaded to Cloudflare R2,
 # and deliberately kept out of git and the web bundle.
 artifacts/staff-portrait-samples/moss/
+# Stadium render pipeline output (raw PNGs, review WebPs, contact sheets). The
+# shipped bitmaps live in web/src/assets/stadium and are tracked.
+artifacts/stadium-samples/
 web/public/staff/
