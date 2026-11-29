@@ -232,9 +232,9 @@ function InlineNodeEl({ node }: { node: InlineNode }) {
         href.endsWith(".md") ||
         (!/^https?:\/\//i.test(href) && !href.startsWith("mailto:"));
       if (isInternal) {
-        // Convert internal `.md` links to FE routes: `00-how-to-read.md`
-        // → `/zh/manual/00-how-to-read` (the current locale).
-        const cleaned = href.replace(/\.md$/, "");
+        // Convert internal `.md` links (with optional numeric/appendix prefix)
+        // to FE routes: `04-player-attributes.md` → `/zh/manual/player-attributes`.
+        const cleaned = href.replace(/\.md$/, "").replace(/^(?:\d+|A\d+)-/, "");
         return (
           <Link
             href={`/${locale}/manual/${cleaned}`}

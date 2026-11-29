@@ -3,8 +3,8 @@ order: 6
 slug: match-basics
 title: 比赛:基本信息
 status: full
-lastUpdated: 2026-10-16
-relatedChapters: [5, 14, 15, 16, 18]
+lastUpdated: 2026-11-29
+relatedChapters: [5, 14, 15, 16, 18, 30, 31]
 relatedEntries: [player-event-types, condition-form-injury, pwi-vs-overall, comparing-two-players]
 ---
 
@@ -41,7 +41,7 @@ relatedEntries: [player-event-types, condition-form-injury, pwi-vs-overall, comp
 
 - **开球时间** — 比赛哪天几点开
 - **场地** — 主场 / 客场(主场在你自己的球场)
-- **天气** — 晴 / 阴 / 雨 / 风 / 雾 / 雪,影响比赛风格(雨雪天气皮球更滑、传球更飘)
+- **天气** — 晴 / 阴 / 雨 / 风 / 雾 / 雪,改变进攻套路倾向并放大或制约场上特技(见[第 31 章:比赛:天气与球场条件](31-weather.md))
 - **现场观众** — 球迷到场人数
 - **主客队** — 谁是主队(列在左)谁是客队(列在右)
 - **双方阵型** — 自动按各自的首发算出来(见 [第 5 章](05-lineup-basics.md))
@@ -293,6 +293,8 @@ relatedEntries: [player-event-types, condition-form-injury, pwi-vs-overall, comp
 | **其他属性**(第 4 章) | form / experience / stamina 在比赛中按 event 加成 |
 | **战术**(第 15 章) | 战术风格 + 战术变化在比赛中生效 |
 | **替补和指示**(第 16 章) | 比赛中手动换人 / 球队指示(若有) |
+| **球员特技**(第 30 章) | 九大特技的场上表现、连线克制与赛后影响力面板 |
+| **天气与球场条件**(第 31 章) | 六种天气改变进攻套路倾向与特技触发风险 |
 | **转会**(第 18 章) | 球员表现影响身价(见 ch 18) |
 | **特殊事件**(第 14 章) | 14 种事件类型 + 触发条件 |
 
@@ -301,6 +303,8 @@ relatedEntries: [player-event-types, condition-form-injury, pwi-vs-overall, comp
 ## 接下来
 
 - [第 5 章:阵容:基本认识](05-lineup-basics.md) — 怎么排首发 + 替补 + 战术预设
+- [第 30 章:球员:特技](30-specialties.md) — 特技怎么左右比赛走势
+- [第 31 章:比赛:天气与球场条件](31-weather.md) — 赛前天气预报与六种天气应对
 - [第 14 章:比赛:定位球和特别事件](14-set-pieces.md) — 14 种事件类型
 - [第 15 章:比赛:战术](15-tactics.md) — 战术风格 + 战术变化的实际效果
 - [第 16 章:比赛:替补和球队指示](16-subs-and-orders.md) — 比赛中手动操作

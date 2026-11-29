@@ -3,8 +3,8 @@ order: 4
 slug: player-attributes
 title: Player Other Attributes
 status: full
-lastUpdated: 2026-09-02
-relatedChapters: [2, 3, 5, 18]
+lastUpdated: 2026-11-29
+relatedChapters: [2, 3, 5, 18, 30]
 relatedEntries: [current-vs-potential-skills, potential-level-meaning, experience-meaning, specialties-meaning, condition-form-injury]
 ---
 
@@ -20,7 +20,7 @@ Skills (chapter 2) and positions (chapter 3) are the player's "hard metrics", bu
 - **stamina** — the player's stamina talent
 - **in-match current energy** — remaining energy during a match (the energy bar)
 - **injury** — fitness status (gates availability)
-- **specialties** — 12 types, in GOLD / SILVER / BRONZE tiers
+- **specialties** — 9 universal specialties, in GOLD / SILVER / BRONZE tiers (see [chapter 30: Player Specialties](30-specialties.md))
 - **age** — age (28+ triggers the skill-decay system, see below)
 
 > **The core idea**: **form, experience, and in-match current energy together determine the player's per-event performance on almost every match event** — goals, assists, tackles, saves, key passes, dribbles... The PWI is only a **pre-match estimate**; what actually happens on the pitch is governed by these three.
@@ -246,7 +246,7 @@ A player has a **current injury** state, **3 buckets**:
 
 **How injuries happen**:
 - Triggered by match events (tackle / sprint / jump / collision / overuse, can happen any match)
-- Probability scales with **age, stamina, and the `PHYSICAL_BEAST` / `AERIAL_THREAT` specialty** (older / low-stamina players are more injury-prone)
+- Probability scales with **age, stamina, and the `PHYSICAL_BEAST` specialty** (older / low-stamina players are more injury-prone; Physical Beasts pick up fewer knocks)
 - **Each player can only be injured once per match** (the engine de-duplicates)
 
 **How to read / use injuries**:
@@ -261,47 +261,13 @@ A player has a **current injury** state, **3 buckets**:
 
 ---
 
-## specialties — 12 types, in GOLD / SILVER / BRONZE tiers
+## specialties — overview
 
-**specialties = the player's "identity tags"**, which trigger bonuses on specific match events. **12 types**, each linked to a class of events.
+**Specialties** are lifelong footballing traits carried by roughly 40% of players (both outfield and goalkeepers), rolled in **GOLD / SILVER / BRONZE** tiers. Instead of locking traits to rigid single positions, GoalXI uses **9 universal specialties** (`Aerial Threat`, `Dribbler`, `Playmaker`, `Tackler`, `Wall`, `Speedster`, `Poacher`, `Composed`, `Physical Beast`) that express differently across lines and in goal.
 
-### 12 specialties (best positions / trigger event)
+Rather than invisible background numbers, specialties create visible signature moments, combos, counters, decisive saves/finishes, and occasional weather-driven mistakes.
 
-| Specialty | Best positions | Trigger event |
-|---|---|---|
-| `AERIAL_THREAT` | CB / CF | headers, aerial duels |
-| `DRIBBLER` | W / AM | 1v1 dribble past |
-| `PLAYMAKER` | AM / CM | through balls, final pass |
-| `TACKLER` | CB / DM | tackles, sliding tackles |
-| `WALL` | CB / DM | defensive blocks |
-| `SPEEDSTER` | W | counter-attack runs |
-| `CROSSER` | W / fullback | flank crosses |
-| `POACHER` | CF | tap-ins, poaching |
-| `COMPOSED` | CF / AM | one-on-one finishes |
-| `PHYSICAL_BEAST` | CB / CF | physical duels |
-| `SAVING_MASTER` | GK | key saves |
-| `SWEEPER_KEEPER` | GK | sweeper actions |
-
-**Tiers**:
-- **GOLD** — biggest bonus
-- **SILVER** — medium bonus
-- **BRONZE** — smallest bonus
-
-**Key facts about specialties**:
-- **~50% of players have no specialty** (the other half are randomly assigned one; GK only ~10%)
-- **Tier is independent of skills** — set at generation, fixed for life
-- **Multiple holders of the same specialty DO stack, they don't just take the strongest** — every matching player on the pitch contributes their tier multiplier, with a depth bonus on top (so 3 Silvers often beat 1 Gold)
-- **Synergy with position / tactics** — a specialty that matches the player's role is a bonus
-
-**Practical implications**:
-- Headline skill + strong specialty = a real core player
-- GOLD specialties command a price premium
-- When scouting for a specific position, look for the **best-fit specialty**:
-  - W: `DRIBBLER` / `SPEEDSTER` / `CROSSER`
-  - CB: `TACKLER` / `AERIAL_THREAT` / `WALL` / `PHYSICAL_BEAST`
-  - AM: `PLAYMAKER` / `DRIBBLER` / `COMPOSED`
-  - CF: `POACHER` / `AERIAL_THREAT` / `COMPOSED` / `PHYSICAL_BEAST`
-  - GK: `SAVING_MASTER` / `SWEEPER_KEEPER`
+> For the full coaching breakdown — including all 9 profiles, the 6 goalkeeper styles, combos/counters, and tactical pairings — see **[Chapter 30: Player Specialties](30-specialties.md)**.
 
 ---
 
@@ -344,7 +310,7 @@ A player has a **current injury** state, **3 buckets**:
 | **stamina** | player talent | sets the per-match **starting energy pool + fatigue resistance** | player card "stamina" label | player card stamina |
 | **in-match current energy** | in-match (transient) | **energy bonus** — full energy = neutral, overdrawn = **sharp drop** | (not persistent) | live-match energy bar |
 | **injury** | fitness status | minor = ability reduced (can play), severe = forced off (can't start) | locks starting XI / injury record event | player card "injury" slot |
-| **specialties** | specialty | bonus on specific events, **multiple holders of the same specialty stack** | player card "specialty" slot | player card "specialty" slot |
+| **specialties** | specialty | 9 universal specialties trigger signature plays, combos, counters & decisive overrides (`Physical Beast` also slows 60'+ decay and cuts injuries), see [chapter 30](30-specialties.md) | player card badge | player card, commentary, Specialty Impact panel |
 | **age** | number | 28+ triggers the background skill-decay (physical fastest, setPieces slowest) | decay-system switch; long-term planning reference | player card "age" slot |
 
 ---
@@ -355,6 +321,7 @@ A player has a **current injury** state, **3 buckets**:
 |---|---|
 | **Skills** (chapter 2) | headline skills + potential + form = PWI; the currentSkills vs potentialSkills gap |
 | **Positions** (chapter 3) | high PWI ≠ good at every position, position weights differ |
+| **Specialties** (chapter 30) | 9 universal specialties (incl. 6 goalkeeper styles), covered in full in their own chapter |
 | **Tier labels** (appendix 3) | experience uses the tier label for display, capped at L20 |
 | **potentialLevel** (this chapter) | **same scale** as the skill tier labels |
 | **Match events** (chapter 6) | form / experience / current energy bonuses apply to almost every match event |
@@ -373,7 +340,7 @@ A player has a **current injury** state, **3 buckets**:
 ❌ **"Assuming age has no effect / 35+ is when decay starts"**: **decay starts at 28+**; 35 is just where peak physical skills hit the floor
 ❌ **"Judging a GK by pace / strength / set pieces"**: **irrelevant**, pace / strength / set pieces don't affect GK performance
 ❌ **"Playing through a minor injury like nothing"**: **ability is reduced**, don't gamble in key matches
-❌ **"Only chasing GOLD specialties"**: **no specialty + high headline > GOLD specialty + low headline** (and multiple Silvers often stack past 1 Gold)
+❌ **"Chasing GOLD specialties over base skills"**: **no specialty + high headline > GOLD specialty + low headline** — and match specialty fit to role, tactics, and weather (see [chapter 30](30-specialties.md))
 ❌ **"Using a rookie like a veteran"**: **0 XP = neutral experience bonus (no boost)**, same skills but a veteran is more reliable on key events
 ❌ **"Ignoring low-stamina players"**: **low stamina = low fatigue resistance → late-match collapse**, be careful in key games
 
@@ -383,6 +350,7 @@ A player has a **current injury** state, **3 buckets**:
 
 - [chapter 2: Player Skills](02-player-skills.md) — how skills grow / drop
 - [chapter 3: Player Positions](03-positions.md) — 14 positions + headline skills
+- [chapter 30: Player Specialties](30-specialties.md) — the 9 universal specialties, 6 GK styles & combos
 - [chapter 5: Lineup Basics](05-lineup-basics.md) — how to use these attributes when building a lineup
 - [chapter 6: Match Basics](06-match-basics.md) — how these attributes play out in a match
 - [chapter 18: Transfer Market](18-transfer.md) — which attributes to look at when buying

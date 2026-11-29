@@ -3,8 +3,8 @@ order: 6
 slug: match-basics
 title: Match Basics
 status: full
-lastUpdated: 2026-10-16
-relatedChapters: [5, 14, 15, 16, 18]
+lastUpdated: 2026-11-29
+relatedChapters: [5, 14, 15, 16, 18, 30, 31]
 relatedEntries: [player-event-types, condition-form-injury, pwi-vs-overall, comparing-two-players]
 ---
 
@@ -41,7 +41,7 @@ Open a match and you'll see these **pre-match details**:
 
 - **Kickoff time** — when the match starts
 - **Venue** — home / away (home is your own ground)
-- **Weather** — sunny / cloudy / rainy / windy / foggy / snowy; affects the match (rain and snow make the ball slippery, passes float more)
+- **Weather** — sunny / cloudy / rainy / windy / foggy / snowy; shifts attacking rhythm and amplifies or challenges player specialties (see [chapter 31: Match: Weather & Pitch Conditions](31-weather.md))
 - **Attendance** — number of fans in the ground
 - **Home / away** — who plays at home (left) and who plays away (right)
 - **Both formations** — auto-derived from each side's starting XI (see [chapter 5](05-lineup-basics.md))
@@ -293,6 +293,8 @@ When the match moves to "completed":
 | **Other attributes** (chapter 4) | form / experience / stamina multiply every in-match event |
 | **Tactics** (chapter 15) | tactical style + tactical events take effect during the match |
 | **Subs and orders** (chapter 16) | in-match manual subs / team orders (if any) |
+| **Player Specialties** (chapter 30) | signature moments, combos, counters & post-match Specialty Impact panel |
+| **Weather & Pitch Conditions** (chapter 31) | six weather conditions shifting attack mix and specialty risk |
 | **Transfers** (chapter 18) | player performance affects market value (see chapter 18) |
 | **Set pieces and special events** (chapter 14) | 14 event types and their triggers |
 
@@ -301,6 +303,8 @@ When the match moves to "completed":
 ## Next
 
 - [chapter 5: Lineup Basics](05-lineup-basics.md) — how to set starting XI + bench + presets
+- [chapter 30: Player Specialties](30-specialties.md) — how specialties shape matchday moments
+- [chapter 31: Match: Weather & Pitch Conditions](31-weather.md) — reading the 2-day forecast and adapting to the sky
 - [chapter 14: Set Pieces and Special Events](14-set-pieces.md) — the 14 event types
 - [chapter 15: Match Tactics](15-tactics.md) — tactical style + tactical events in action
 - [chapter 16: Subs and Team Orders](16-subs-and-orders.md) — in-match manual controls

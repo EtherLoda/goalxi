@@ -3,8 +3,8 @@ order: 4
 slug: player-attributes
 title: 球员:其他属性
 status: full
-lastUpdated: 2026-09-02
-relatedChapters: [2, 3, 5, 18]
+lastUpdated: 2026-11-29
+relatedChapters: [2, 3, 5, 18, 30]
 relatedEntries: [current-vs-potential-skills, potential-level-meaning, experience-meaning, specialties-meaning, condition-form-injury]
 ---
 
@@ -20,7 +20,7 @@ relatedEntries: [current-vs-potential-skills, potential-level-meaning, experienc
 - **stamina** — 球员的体力天赋
 - **比赛中当前体能** — 比赛内剩余体力(看体力条)
 - **injury** — 伤病状态(影响能否上场)
-- **specialties** — 12 种 + GOLD / SILVER / BRONZE 三档强度
+- **specialties** — 9 大通用特技 + GOLD / SILVER / BRONZE 三档(见[第 30 章:球员:特技](30-specialties.md))
 - **age** — 年龄(28+ 起触发技能衰退,详见下文)
 
 > **核心理解**:**form、experience、比赛中当前体能三者,共同决定比赛内每次关键事件(进球、助攻、抢断、扑救、关键传球、过人...)的表现**。PWI 只是**比赛外的预估值**,真正的"场上发挥"看这三个。
@@ -246,7 +246,7 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 
 **伤病怎么产生**:
 - 比赛事件触发(铲断 / 冲刺 / 跳跃 / 碰撞 / 过度使用,每场都可能发生)
-- 触发概率跟**年龄、stamina、PHYSICAL_BEAST / AERIAL_THREAT 特性**有关(老将 / 低 stamina 更容易受伤)
+- 触发概率跟**年龄、stamina、铁人 (`PHYSICAL_BEAST`) 特技**有关(老将 / 低 stamina 更容易受伤,铁人显著更抗伤)
 - **每名球员每场最多触发 1 次**(引擎内部会去重)
 
 **伤病怎么看 / 用**:
@@ -261,47 +261,13 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 
 ---
 
-## specialties — 12 种 + GOLD / SILVER / BRONZE
+## specialties — 球员特技(概览)
 
-**specialties = 球员的"身份标签"**,影响特定比赛事件的加成。**12 种特性**,每种都对应一类事件加成。
+**特技**是大约 40% 球员天生带有的比赛性格与看家绝活,分为**金 (GOLD)、银 (SILVER)、铜 (BRONZE)** 三档(不随训练升降,也不靠位置死卡死——同一个特技在前后场甚至门将身上会自然踢出不同动作)。
 
-### 12 种特性(适合位置 / 触发事件)
+GoalXI 共有 **9 种通用特技**:`空霸`、`盘带大师`、`组织核心`、`抢断专家`、`铁壁`、`闪电疾锋`、`禁区之狐`、`大心脏` 和 `铁人`。它们不只是后台暗改数字,而是会在关键时刻亲自上场造杀机、完成双人连线、做极限扑救或反制,也会在雨雪逆风或体能见底时偶尔失手。
 
-| 特性 | 中文 | 适合位置 | 触发事件 |
-|---|---|---|---|
-| `AERIAL_THREAT` | 空霸 | CB / CF | 头球、争顶 |
-| `DRIBBLER` | 过人王 | W / AM | 1v1 过人 |
-| `PLAYMAKER` | 组织者 | AM / CM | 直塞、最后一传 |
-| `TACKLER` | 抢断王 | CB / DM | 抢断、铲断 |
-| `WALL` | 铁墙 | CB / DM | 防守封堵 |
-| `SPEEDSTER` | 快马 | W | 反击推进 |
-| `CROSSER` | 传中王 | W / LB | 边路传中 |
-| `POACHER` | 机会主义 | CF | 抢点、捡漏 |
-| `COMPOSED` | 冷静 | CF / AM | 单刀处理 |
-| `PHYSICAL_BEAST` | 野兽 | CB / CF | 身体对抗 |
-| `SAVING_MASTER` | 扑救大师 | GK | 关键扑救 |
-| `SWEEPER_KEEPER` | 出击型门将 | GK | 出击封堵 |
-
-**强度档**:
-- **GOLD**(金)— 加成最大
-- **SILVER**(银)— 中等
-- **BRONZE**(铜)— 最小
-
-**特性关键事实**:
-- **~50% 球员没有特性**(另一半随机分配;GK 只 ~10%)
-- **强度跟技能无关** — 是生成时随机定的
-- **多个同特性球员会叠加,不是只取最强** — 场上每个匹配的球员都按他的 tier 给加成,**深度叠加**(所以"广撒网"配 3 个 Silver 经常比 1 个 Gold 强)
-- **跟位置/战术挂钩** — 跟战术搭配的 specialty 是 bonus
-
-**实战意义**:
-- 头牌 + 强特性 = 真核心
-- GOLD 特性值溢价
-- 找特定位置时看**对应位置的最佳特性**:
-  - W 找 `DRIBBLER` / `SPEEDSTER` / `CROSSER`
-  - CB 找 `TACKLER` / `AERIAL_THREAT` / `WALL` / `PHYSICAL_BEAST`
-  - AM 找 `PLAYMAKER` / `DRIBBLER` / `COMPOSED`
-  - CF 找 `POACHER` / `AERIAL_THREAT` / `COMPOSED` / `PHYSICAL_BEAST`
-  - GK 找 `SAVING_MASTER` / `SWEEPER_KEEPER`
+> 特技的详细拆解、**门将六大风格**、**连线与克制**以及老教练的搭配建议已经拆成独立章节——请直接看 **[第 30 章:球员:特技](30-specialties.md)**。
 
 ---
 
@@ -344,7 +310,7 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 | **stamina** | 球员天赋 | 决定每场**起始体力池 + 抗疲劳能力** | 球员卡"stamina"标签 | 球员卡 stamina |
 | **比赛中当前体能** | 比赛内临时 | **体能加成**,满血 = 中性,透支时**急剧下降** | (不持久) | 比赛直播体力条 |
 | **injury** | 伤病状态 | 轻伤 = 能力下降(可上场),重伤 = 强制离场(不可首发) | 锁首发 / 伤病记录事件 | 球员卡"伤病"位置 |
-| **specialties** | 特性 | 特定事件的加成,**多球员同特性会叠加** | 球员卡"特性"位置 | 球员卡"特性"位置 |
+| **specialties** | 特性 | 9 大通用特技触发招牌画面、关键改盘、连线与反制(`铁人`额外抗伤、60'+ 体力掉更慢),详见[第 30 章](30-specialties.md) | 球员卡"特技"徽章 | 球员卡、解说、赛后影响力面板 |
 | **age** | 数值 | 28+ 触发后台技能衰退(物理类最快,setPieces 最慢) | 衰退系统开关;长期规划参考 | 球员卡"年龄"位置 |
 
 ---
@@ -355,6 +321,7 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 |---|---|
 | **技能**(第 2 章) | 头牌技能 + 潜力 + form = PWI;currentSkills vs potentialSkills 双线 |
 | **位置**(第 3 章) | PWI 高 ≠ 适合任意位置,位置权重不同 |
+| **特技**(第 30 章) | 9 大通用特技(含 6 种门将风格),详见独立特技章 |
 | **tier 标签**(附录 3) | experience 用 tier 标签显示,L20 封顶 |
 | **potentialLevel**(本章) | 和技能 tier 标签**同一套刻度** |
 | **比赛事件**(第 6 章) | form / experience / 当前体能 三个加成作用在几乎所有比赛事件上 |
@@ -373,7 +340,7 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 ❌ **以为 age 没影响 / 35+ 才掉技能**:**28+ 就开始衰退**;35 岁只是 peak physical 触底的拐点
 ❌ **GK 看 pace / strength / 定位球**:**没用**,pace / strength / 定位球对 GK 表现没影响
 ❌ **轻伤当没事上**:**能力下降**,关键比赛别赌
-❌ **只追 GOLD 特性**:**没有特性 + 头牌高 > GOLD 特性 + 头牌低**(且多 Silver 叠加常强过 1 Gold)
+❌ **只追 GOLD 特技而忽视基础能力**:**没有特技 + 主技能高 > GOLD 特技 + 主技能低**(且还要看特技与站位、战术、天气是否合拍,见[第 30 章](30-specialties.md))
 ❌ **新秀当老将用**:**0 XP = 经验加成中性(无加成)**,同样技能下老将关键时刻更稳
 ❌ **忽视 stamina 低的球员**:**stamina 低 → 抗疲劳弱 → 比赛末段容易崩**,关键场次慎用
 
@@ -383,6 +350,7 @@ PWI 显示时也考虑 form(form 高时 PWI 显示略高,form 低时略低),但 
 
 - [第 2 章:球员:技能](02-player-skills.md) — 技能怎么涨 / 怎么掉
 - [第 3 章:球员:位置](03-positions.md) — 14 个位置 + 头牌技能
+- [第 30 章:球员:特技](30-specialties.md) — 九大特技、门将六风格与实战连线
 - [第 5 章:阵容:基本认识](05-lineup-basics.md) — 怎么用这些属性排阵容
 - [第 6 章:比赛:基本信息](06-match-basics.md) — 比赛里这些属性怎么用
 - [第 18 章:转会交易](18-transfer.md) — 买人看哪些属性

@@ -1,6 +1,6 @@
 {
-  "version": 20,
-  "lastUpdated": "2026-10-21",
+  "version": 21,
+  "lastUpdated": "2026-11-29",
   "format": {
     "manualRoot": "web/src/data/manual",
     "chapterFilePattern": "{order:02d}-{slug}.md",
@@ -17,6 +17,12 @@
     }
   },
   "changelog": [
+    {
+      "version": 21,
+      "date": "2026-11-29",
+      "zh": "新增第 30 章(球员:特技)与第 31 章(比赛:天气与球场条件),用教练口吻全面重写 Specialty v3 九大特技(含 6 种门将风格、连线/克制与负面瞬间)及六种天气系统;同步更新第 4 章与第 6 章交叉链接",
+      "en": "Added chapter 30 (Player Specialties) and chapter 31 (Match: Weather & Pitch Conditions) in coach-to-coach voice covering Specialty v3 (9 universal traits, 6 GK styles, combos/counters, mistakes) and all 6 weather conditions; updated chapters 4 and 6 cross-links"
+    },
     {
       "version": 20,
       "date": "2026-10-21",
@@ -248,7 +254,8 @@
         3,
         5,
         18,
-        19
+        19,
+        30
       ],
       "relatedEntries": [
         "pwi-vs-overall",
@@ -310,7 +317,9 @@
         14,
         15,
         16,
-        18
+        18,
+        30,
+        31
       ],
       "relatedEntries": [
         "player-event-types",
@@ -470,7 +479,9 @@
         5,
         6,
         14,
-        16
+        16,
+        30,
+        31
       ],
       "relatedEntries": [
         "w-vs-wm",
@@ -702,7 +713,9 @@
       "relatedChapters": [
         5,
         15,
-        16
+        16,
+        30,
+        31
       ],
       "relatedEntries": []
     },
@@ -718,6 +731,57 @@
         "zh": "球队主页与访客",
         "en": "Club Pages and Visitors"
       }
+    },
+    {
+      "order": 30,
+      "slug": "specialties",
+      "title": {
+        "zh": "球员:特技",
+        "en": "Player Specialties"
+      },
+      "file": {
+        "zh": "30-specialties.md",
+        "en": "30-specialties.md"
+      },
+      "status": "full",
+      "hattrickEquivalent": null,
+      "relatedChapters": [
+        2,
+        3,
+        4,
+        14,
+        15,
+        28,
+        31
+      ],
+      "relatedEntries": [
+        "specialties-meaning",
+        "player-event-types"
+      ]
+    },
+    {
+      "order": 31,
+      "slug": "weather",
+      "title": {
+        "zh": "比赛:天气与球场条件",
+        "en": "Match: Weather & Pitch Conditions"
+      },
+      "file": {
+        "zh": "31-weather.md",
+        "en": "31-weather.md"
+      },
+      "status": "full",
+      "hattrickEquivalent": null,
+      "relatedChapters": [
+        6,
+        15,
+        28,
+        30
+      ],
+      "relatedEntries": [
+        "specialties-meaning",
+        "player-event-types"
+      ]
     }
   ],
   "appendices": [
