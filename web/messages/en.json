@@ -1920,309 +1920,309 @@
   },
   "commentary": {
     "goal": {
-      "tpl_0": "GOAL! {player} opens the scoring for {team}!",
-      "tpl_1": "What a strike! {player} finds the back of the net!",
-      "tpl_2": "Brilliant finish! {player} curls it into the corner!",
-      "tpl_3": "Unstoppable! {player} smashes it into the roof of the net!",
+      "tpl_0": "GOAL! {player} strikes true for {team} and ripples the back of the net!",
+      "tpl_1": "Clinical finish! {player} catches it sweetly and gives the keeper zero chance!",
+      "tpl_2": "What composure! {player} steers it cleanly inside the far post!",
+      "tpl_3": "An absolute thunderbolt! {player} hammers it into the roof of the net!",
       "center_with_assist": {
-        "tpl_0": "GOAL! {pusher} drives through the middle, finds {assist} who slides a pass to {shooter} — {shooter} {quality} past the keeper!",
-        "tpl_1": "{pusher} orchestrates through the middle, {assist} threads a needle through the defense, and {shooter} {quality} into the net! {tackler} never stood a chance.",
-        "tpl_2": "Textbook central build-up! {pusher} picks up the ball at the edge of the box, exchanges a one-two with {assist} that splits the defense, and {shooter} {quality} low into the bottom corner! {tackler} slides in too late to stop it.",
-        "tpl_3": "Watch {pusher} at the heart of this move — he drops deep to collect, fakes a switch to the wing, then whips a through-ball into the path of {shooter}! {shooter} rounds the keeper and {quality} into the empty net! {tackler} and the entire back four are left flat-footed as the {team} bench erupts!"
+        "tpl_0": "GOAL! {pusher} surges through the middle and {assist} threads a razor-sharp pass for {shooter} to slot calmly past the keeper!",
+        "tpl_1": "Fluid central play! {pusher} drives at the backline, {assist} slips the ball through the eye of a needle, and {shooter} finishes first time — {tackler} had no answer!",
+        "tpl_2": "Carved straight down the heart! {pusher} trades a slick one-two with {assist} at the edge of the box and {shooter} sweeps a low drive into the bottom corner past a sliding {tackler} — {team} erupt!",
+        "tpl_3": "Pure footballing geometry from {team}! {pusher} checks back onto {assist}'s pass, disguises the through-ball, and {shooter} glides round the keeper to tap home while {tackler} watches in disbelief!"
       },
       "center_no_assist": {
-        "tpl_0": "GOAL! {shooter} beats two men through the middle and {quality} past the keeper!",
-        "tpl_1": "{pusher} picks up the ball centrally, beats two defenders on his own, and {quality} into the net! {tackler} caught ball-watching.",
-        "tpl_2": "{pusher} decides to take on the entire midfield himself — he skips past two challenges, drives into the box, and {shooter} {quality} low past the keeper! {tackler} slides in too late. Solo run, solo goal!",
-        "tpl_3": "Watch {pusher} at the edge of the area — he drops a shoulder to send {tackler} the wrong way, then drives past the second defender into the box! Rather than squaring to a teammate, {shooter} {quality} into the top corner! {tackler} can only stand and watch. A moment of pure individual brilliance that brings the stadium to its feet!"
+        "tpl_0": "GOAL! {shooter} dances straight through midfield and rifles it past the keeper!",
+        "tpl_1": "{pusher} picks it up centrally, beats two challenges on his own, and {shooter} guides it home — {tackler} left rooted to the spot!",
+        "tpl_2": "All down to raw individual brilliance! {pusher} bursts between markers into the box and {shooter} whips a low finish inside the post past a lunging {tackler} for {team}!",
+        "tpl_3": "A moment of solo genius! {pusher} drops a shoulder to sit {tackler} down at the D, opens his body, and {shooter} curls a beauty into the top corner for {team}!"
       },
       "left_with_assist": {
-        "tpl_0": "GOAL! {pusher} drives down the left, crosses to {shooter} who volleys home!",
-        "tpl_1": "{pusher} shifts past {tackler} on the left and centers for {shooter}, who {quality} from close range!",
-        "tpl_2": "{pusher} receives from {assist} on the left flank, fakes out {tackler} with a stepover, then delivers a curling cross! {shooter} ghosts in at the far post and {quality} header into the net!",
-        "tpl_3": "Watch {pusher} on the left touchline — he picks up {assist}'s pass, kills it dead, then sends {tackler} the wrong way with a body feint! The cross that follows is inch-perfect, curling away from the keeper, and {shooter} arrives unmarked to {quality} into the roof of the net! The left flank has been {team}'s weapon all match and this is the payoff!"
+        "tpl_0": "GOAL! {pusher} flies down the left and bends in a crisp cross for {shooter} to volley home!",
+        "tpl_1": "{pusher} ghosts past {tackler} on the left flank and squares it cleanly for {shooter} to bury from close range!",
+        "tpl_2": "{pusher} collects {assist}'s pass out wide, sells {tackler} a sharp stepover, and whips a wicked cross to the far post where {shooter} powers it home for {team}!",
+        "tpl_3": "Razor-sharp down the left channel! {pusher} takes {assist}'s pass in stride, leaves {tackler} trailing, and fizzes a low delivery across goal for {shooter} to sweep in for {team}!"
       },
       "left_no_assist": {
-        "tpl_0": "{pusher} carries all the way down the left, cuts inside, and {quality} into the far corner!",
-        "tpl_1": "{pusher} receives on the left, beats {tackler} one-on-one, and {quality} curls it into the top corner!",
-        "tpl_2": "{pusher} uses raw pace to burn past {tackler} down the left, drives into the box, and {shooter} {quality} low past the keeper! {tackler} slides in too late.",
-        "tpl_3": "Watch {pusher} on the left touchline — he holds off {tackler}'s challenge with his body, then shifts his weight to send the defender sliding past! Into the box now, and rather than squaring to the unmarked runner, {shooter} {quality} a curler into the top corner! {tackler} can only watch. A winger's goal — pure individual brilliance!"
+        "tpl_0": "{pusher} tears down the left flank, cuts inside onto his shooting foot, and bends it into the far corner!",
+        "tpl_1": "Brilliant wing play! {pusher} isolates {tackler} on the left touchline, leaves him behind, and lashes it into the near top corner!",
+        "tpl_2": "Blistering pace down the left! {pusher} burns past {tackler} into the area and {shooter} tucks a crisp low finish inside the near post before cover arrives!",
+        "tpl_3": "A goal out of nothing down the left! {pusher} holds off {tackler}, glides past the second man, and {shooter} bends an unstoppable curler into the top corner for {team}!"
       },
       "right_with_assist": {
-        "tpl_0": "GOAL! {pusher} drives down the right, crosses, and {shooter} heads it in!",
-        "tpl_1": "{pusher} combines with {assist} on the right, crosses low, and {shooter} {quality} at the near post!",
-        "tpl_2": "{pusher} receives from {assist} on the right, fakes out {tackler}, and whips a low cross into the six-yard box! {shooter} arrives unmarked and {quality} into the net!",
-        "tpl_3": "Watch {pusher} on the right — he takes {assist}'s pass in stride, sells {tackler} a dummy with a shoulder drop, then fires a low, hard cross along the six-yard line! {shooter} arrives a step ahead of his marker and {quality} a first-time finish! The right channel is alive for {team}!"
+        "tpl_0": "GOAL! {pusher} bursts down the right, stands up a pinpoint cross, and {shooter} powers the header home!",
+        "tpl_1": "Slick down the right! {pusher} exchanges a neat one-two with {assist} and fizzes it low for {shooter} to finish at the near post!",
+        "tpl_2": "{pusher} latches onto {assist}'s feed on the right flank, drops {tackler} with a feint, and drills a low cross into the six-yard box for {shooter} to sweep home!",
+        "tpl_3": "Flying down the right touchline! {pusher} runs onto {assist}'s pass, fools {tackler} with a sharp cutback, and rolls it on a plate for {shooter} to bury for {team}!"
       },
       "right_no_assist": {
-        "tpl_0": "{pusher} carries down the right, cuts inside, and {quality} into the bottom corner!",
-        "tpl_1": "{pusher} receives on the right, beats {tackler} one-on-one, and {quality} curls it past the keeper!",
-        "tpl_2": "{pusher} uses pace to burn past {tackler} down the right, drives into the box, and {shooter} {quality} low past the keeper!",
-        "tpl_3": "Watch {pusher} on the right touchline — he leaves {tackler} on the floor with a stepover, drives into the box, and {shooter} {quality} a curler into the top corner! A winger's solo run, finished in style!"
+        "tpl_0": "{pusher} drives in off the right wing, shifts onto his left at the edge of the box, and drills it into the bottom corner!",
+        "tpl_1": "{pusher} takes on {tackler} down the right, drops a shoulder to cut inside, and whips an angled strike past the keeper!",
+        "tpl_2": "{pusher} skips clean past {tackler} down the right channel, drives into the box, and {shooter} slots a composed finish past the advancing keeper!",
+        "tpl_3": "Pure wing wizardry on the right! {pusher} leaves {tackler} grasping at air with a rapid stepover, drives inside, and {shooter} curls it into the far corner for {team}!"
       },
       "long_shot": {
-        "tpl_0": "WHAT A STRIKE! {shooter} lets fly from 30 yards and the ball swerves into the top corner!",
-        "tpl_1": "{shooter} picks up the ball 30 yards from goal and hammers a screamer into the top corner! {tackler} had no chance.",
-        "tpl_2": "Watch {shooter} at the edge of the D — he feints a pass to the wing, then unleashes a dipping, swerving right-footer! {tackler} scrambles across but the ball dips under the bar and into the net!",
-        "tpl_3": "Sensational! {shooter} collects from {pusher} at the top of the D, takes one touch to set himself, and curls a swerving left-footer that bends away from {tackler}'s despairing dive! The ball clips the underside of the bar and bounces down — goal-line technology confirms it. The stadium erupts!"
+        "tpl_0": "WHAT A SCREAMER! {shooter} unleashes a rocket from thirty yards that swerves right into the top corner!",
+        "tpl_1": "{shooter} catches it cleanly thirty yards out — zero backlift needed, straight into the postage stamp with the keeper helpless!",
+        "tpl_2": "Pick that out! {shooter} feints to go wide at the top of the D, then unleashes a dipping, swerving drive over the keeper's fingertips and under the bar for {team}!",
+        "tpl_3": "Goal-of-the-season contender! {shooter} tees up {pusher}'s layoff with one touch and bends an outrageous strike off the underside of the bar — {team} erupt!"
       },
       "penalty": {
-        "tpl_0": "Penalty scored! {shooter} sends the keeper the wrong way and {quality} into the corner!",
-        "tpl_1": "{shooter} steps up to the spot, stutters in the run-up, and {quality} into the bottom corner! Ice cold.",
-        "tpl_2": "Watch {shooter} at the spot — he waits for the keeper to commit, then dinks the panenka down the middle! {tackler} dives the wrong way and can only watch the ball ripple the net. Nerve of steel.",
-        "tpl_3": "Huge moment! {shooter} places the ball, takes a long, slow run-up to unsettle {tackler}, then side-foots a perfect penalty into the bottom corner! The keeper guessed right but couldn't get there. {team} take the lead!"
+        "tpl_0": "Ice cold from the spot! {shooter} sends the keeper diving the wrong way and rolls it cleanly into the corner!",
+        "tpl_1": "{shooter} stutters smoothly in his run-up, watches the keeper commit, and tucks it calmly inside the bottom corner for {team}!",
+        "tpl_2": "Audacious nerve! {shooter} pauses just long enough at the spot before dinking a delicate Panenka straight down the middle as {team} celebrate!",
+        "tpl_3": "No doubt about that penalty! Facing huge pressure, {shooter} picks his spot and whips an unstoppable finish inside the side-netting — {team} make twelve yards count!"
       },
       "header": {
-        "tpl_0": "GOAL! {pusher} swings a cross into the box, {shooter} rises highest and powers a header past the keeper!",
-        "tpl_1": "Header, goal! {shooter} meets {pusher}'s delivery from the {lane} and {quality} into the net!",
-        "tpl_2": "Brilliant from {shooter}! {pusher} whips it in from the {lane}, {shooter} times the jump and nods it home!",
-        "tpl_3": "The cross comes in from {pusher} on the {lane} — {shooter} peels off his marker, climbs above the defender, and crashes a header past the keeper! {tackler} never had a chance. Textbook centre-forward's goal."
+        "tpl_0": "GOAL! {pusher} swings in a delicious delivery from the {lane} and {shooter} climbs highest to bullet a header past the keeper!",
+        "tpl_1": "Commanding in the air! {shooter} beats {tackler} to {pusher}'s {lane} cross and crashes a textbook header into the net!",
+        "tpl_2": "Pinpoint aerial raid! {pusher} whips it in from the {lane}, {shooter} times the leap to perfection, and nods it cleanly home!",
+        "tpl_3": "Centre-forward's instinct! {pusher} arcs a cross from the {lane} and {shooter} peels away from {tackler} to steer an unstoppable header home for {team}!"
       },
       "one_on_one": {
-        "tpl_0": "GOAL! Through ball from {pusher} splits the defence and {shooter} is clean through — he slots it past the keeper!",
-        "tpl_1": "One-on-one, goal! {shooter} keeps his head and {quality} past the onrushing keeper!",
-        "tpl_2": "Brilliant pass from {pusher} and {shooter} races through! He holds his nerve and tucks it into the far corner!",
-        "tpl_3": "Counter-attack and {shooter} is away! He rounds the keeper... no, slots it under him with a delicate chip! {tackler} gets a hand to it but can't stop the ball rolling into the net!"
+        "tpl_0": "GOAL! {pusher} splits the backline wide open and {shooter} races through one-on-one to tuck it past the keeper!",
+        "tpl_1": "Cool as you like! Clean through on goal, {shooter} opens his body and lifts a delicate finish over the diving keeper!",
+        "tpl_2": "Lightning-fast counter! {pusher} clips a gorgeous ball over the top, {shooter} races clear, and caresses it past the keeper into the far corner!",
+        "tpl_3": "Caught high up the pitch! {pusher} slips an incisive pass clear of {tackler}, and {shooter} stays composed one-on-one to thread it under the keeper for {team}!"
       },
       "rebound": {
-        "tpl_0": "GOAL! The initial effort is blocked but {shooter} reacts quickest and pokes home the rebound!",
-        "tpl_1": "Rebound goal! {shooter} stays alert in the box and taps in after the keeper parries!",
-        "tpl_2": "The shot is saved, the keeper spills it — {shooter} is there to smash the rebound into the roof of the net!",
-        "tpl_3": "Chaos in the box! The initial effort is blocked, the ball loops back to {shooter} who volleys it into the empty net! {tackler} can only watch. Poacher's instinct."
+        "tpl_0": "GOAL! The initial effort is parried, but {shooter} reacts quickest to pounce and poke home the rebound!",
+        "tpl_1": "Follow-up paid off! The keeper beats out the first strike, only for an alert {shooter} to snap up the loose ball!",
+        "tpl_2": "Pinball in the six-yard box! {pusher}'s fierce strike is spilled by the keeper and {shooter} blasts the rebound straight into the roof of the net!",
+        "tpl_3": "Pure poacher's hunger! {pusher}'s shot is pushed back into danger, {tackler} is a split-second slow to clear, and {shooter} steals in to bury the rebound for {team}!"
       },
       "corner": {
-        "tpl_0": "{taker} swings the corner in and {player} {finish}!",
-        "tpl_1": "{taker} drops the corner into the six-yard box, where {player} {finish}.",
-        "tpl_2": "{taker} bends the corner towards the near post and {player} {finish} before the keeper can react.",
-        "tpl_3": "The corner from {taker} finds {player}, who {finish} and buries it."
+        "tpl_0": "{taker} whips the corner into the near post and {player} attacks it first — {finish}!",
+        "tpl_1": "{taker} drops a dangerous corner straight into the six-yard mixer, where {player} rises and {finish}!",
+        "tpl_2": "{taker} curls the corner right onto the keeper's toes, but {player} steals a march and {finish}!",
+        "tpl_3": "Pinpoint corner from {taker} to the far post — {player} peels off his marker and {finish}!"
       },
       "corner_direct": {
-        "tpl_0": "{taker}'s corner bends straight in! The keeper never moved.",
-        "tpl_1": "{taker} swings the corner in and it curls all the way into the net!",
-        "tpl_2": "{taker}'s corner clips the post on its way in — nobody could have read that.",
-        "tpl_3": "Unbelievable! {taker} scores straight from the corner, keeper and all."
+        "tpl_0": "Olympic goal! {taker}'s corner bends straight inside the far post with the keeper rooted!",
+        "tpl_1": "Sensational curl! {taker} swings the corner straight over everyone's head and into the net!",
+        "tpl_2": "{taker}'s corner kisses the inside of the near post on its way home — pure audacity!",
+        "tpl_3": "Unbelievable! {taker} whips the corner directly into the roof of the net over a stranded keeper!"
       },
       "free_kick_direct": {
-        "tpl_0": "{player}'s free kick clears the wall and dips into the top corner!",
-        "tpl_1": "{player} whips the free kick around the wall and into the bottom corner!",
-        "tpl_2": "{player}'s free kick skims off the wall, then dips in — the keeper is beaten.",
-        "tpl_3": "What a strike! {player} bends the free kick in off the post."
+        "tpl_0": "{player} whips the free kick up and over the wall, dipping viciously into the top corner!",
+        "tpl_1": "Laser precision! {player} bends it round the outside of the wall and inside the bottom corner!",
+        "tpl_2": "{player}'s free kick skims the top of the jumping wall and plunges under the bar — the keeper never stood a chance!",
+        "tpl_3": "Pure dead-ball artistry! {player} bends it clean off the inside of the post and across the line!"
       },
       "free_kick_indirect": {
-        "tpl_0": "{taker} floats the free kick into the box and {player} {finish}!",
-        "tpl_1": "{taker} picks out {player} at the far post, who {finish}!",
-        "tpl_2": "{taker} drives the free kick into the crowd and {player} reacts first — {finish}!",
-        "tpl_3": "A worked free kick: {taker} delivers, {player} {finish}, and it is in!"
+        "tpl_0": "{taker} floats a clever free kick into the channel and {player} steals in — {finish}!",
+        "tpl_1": "Picked out to perfection! {taker} hangs it to the back stick for {player}, who {finish}!",
+        "tpl_2": "{taker} drills the set piece into a crowded box and {player} reacts fastest — {finish}!",
+        "tpl_3": "Rehearsed on the training ground! {taker} clips it across the line and {player} {finish}!"
       }
     },
     "shot_on_target": {
-      "tpl_0": "{player} fires one in — the keeper pulls off a superb save!",
-      "tpl_1": "{player} unleashes a fierce drive, but the keeper is equal to it!",
-      "tpl_2": "The keeper shows great reflexes to palm away {player}'s effort!",
-      "tpl_3": "{player} forces the keeper into action with a powerful shot!",
+      "tpl_0": "{player} lets fly with venom — the keeper throws himself across for a tremendous save!",
+      "tpl_1": "{player} catches it sweetly towards the corner, but the keeper is equal to it at full stretch!",
+      "tpl_2": "Sharp reflexes! The keeper gets a strong wrist behind {player}'s fierce close-range strike!",
+      "tpl_3": "{player} works an opening and blasts goalward, forcing a vital low block from the keeper!",
       "long_shot": {
-        "tpl_0": "{shooter} lets fly from distance — the keeper tips it over the bar!",
-        "tpl_1": "Watch {shooter} at the top of the D — a dipping, swerving effort, but the keeper reads it and tips it wide!",
-        "tpl_2": "{shooter} strikes one out of nowhere and {tackler} tips it over the bar.",
-        "tpl_3": "Fierce effort from {shooter}, heading for the corner — {tackler} palms it away."
+        "tpl_0": "{shooter} lets fly from thirty yards — a stinging effort that the keeper punches away!",
+        "tpl_1": "Dipping, swerving drive from {shooter} at the top of the D, but the keeper tracks it late and tips it wide!",
+        "tpl_2": "Out of nothing, {shooter} unleashes a thunderbolt — the keeper leaps across and nudges it over the bar!",
+        "tpl_3": "Fierce strike from {shooter} arrowing towards the top corner — somehow the keeper gets fingertips to push it round the post!"
       },
       "header": {
-        "tpl_0": "{pusher} swings it in from the {lane}, {shooter} meets it with his head — but the keeper tips it over!",
-        "tpl_1": "Powerful header from {shooter} but the keeper makes a sharp save and palms it away!",
-        "tpl_2": "Free header for {shooter} in the box — the keeper reacts brilliantly to keep it out!",
-        "tpl_3": "The cross from {pusher} finds {shooter} free in the box, his header is goal-bound but {tackler} somehow claws it off the line!"
+        "tpl_0": "{pusher} curls it in from the {lane} and {shooter} powers a header goalward — tipped brilliantly over by the keeper!",
+        "tpl_1": "Towering header from {shooter} inside the box, only for the keeper to claw it off the line with stunning reflexes!",
+        "tpl_2": "Golden chance from {pusher}'s {lane} cross! {shooter} meets it unmarked, yet the keeper springs up to palm it over the bar!",
+        "tpl_3": "{pusher} picks out {shooter} on the six-yard line — he thunders a downward header that the keeper somehow smothers on the bounce!"
       },
       "one_on_one": {
-        "tpl_0": "One-on-one and the keeper saves! {shooter} tries to slot it past but {tackler} stands tall!",
-        "tpl_1": "{shooter} is through on goal but the keeper rushes out and smothers the shot!",
-        "tpl_2": "Clean through on goal, {shooter} tries to round the keeper but {tackler} stays big and blocks it with his legs!",
-        "tpl_3": "Brilliant pass sends {shooter} clean through! He shoots low but {tackler} gets down well and saves with his foot!"
+        "tpl_0": "Denied one-on-one! {shooter} tries to slide it past, but the rushing keeper spreads himself wide and blocks with his legs!",
+        "tpl_1": "{shooter} sprints clear through on goal, only for the keeper to charge off his line and smother the strike cleanly!",
+        "tpl_2": "Big chance! {pusher} sends {shooter} clean through, he looks to dink it over, and the keeper stays tall to swat it away!",
+        "tpl_3": "Inch-perfect through ball from {pusher} puts {shooter} one-on-one — he goes low for the near corner, but the keeper sticks out an outstretched boot to deny him!"
       },
       "rebound": {
-        "tpl_0": "The initial shot is saved but the rebound falls to {shooter} — the keeper gets up quickly to block the follow-up!",
-        "tpl_1": "Two saves in one move! The keeper parries, {shooter} tries to convert the rebound but the keeper recovers brilliantly!",
-        "tpl_2": "Saved first time, blocked second time — {shooter} just can't get it past the keeper from the rebound!",
-        "tpl_3": "The shot comes in, the keeper parries, the rebound falls to {shooter} in the six-yard box — but {tackler} reacts faster and smothers it before he can shoot!"
+        "tpl_0": "First shot parried straight to {shooter} — he snaps at the rebound, but the keeper bounces straight back up to smother it!",
+        "tpl_1": "Incredible double stop! The keeper beats away the initial strike and somehow springs across to deny {shooter} on the follow-up!",
+        "tpl_2": "Scramble in front of goal! {pusher}'s effort drops loose for {shooter}, who pulls the trigger only for {tackler} to throw in a last-second block!",
+        "tpl_3": "Loose ball six yards out! {pusher}'s strike is parried to {shooter}, he swings a leg at the rebound, and {tackler} throws his body in front to clear off the line!"
       }
     },
     "shot_off_target": {
-      "tpl_0": "So close! {player}'s shot drifts just wide of the post!",
-      "tpl_1": "{player} couldn't keep it down — over the bar!",
-      "tpl_2": "agony for {player}! The ball clips the post and goes out!",
+      "tpl_0": "Inches wide! {player} opens his body and curls it agonisingly past the far post!",
+      "tpl_1": "{player} gets right underneath that one — high, wide, and sailing into the stands!",
+      "tpl_2": "Agony for {player}! His low strike kisses the outside of the upright and bounces behind!",
       "long_shot": {
-        "tpl_0": "{shooter} tries his luck from 30 yards but drags it just wide!",
-        "tpl_1": "Watch {shooter} let fly from distance — the keeper watches it whistle past the post!",
-        "tpl_2": "{shooter} lets fly from thirty yards — it keeps rising and lands in the stands. {tackler} can relax.",
-        "tpl_3": "{shooter} hits it first time from distance and it skids just wide of the post!"
+        "tpl_0": "{shooter} chanced his arm from distance, dragging a low drive just past the post!",
+        "tpl_1": "{shooter} steps into one from twenty-five yards — clean strike, whistling a fraction wide of the upright!",
+        "tpl_2": "{shooter} winds up from thirty yards out, leans back slightly, and watches it sail deep into the upper tier!",
+        "tpl_3": "Ambitious hit first time from {shooter} — it skips slickly off the turf and skids inches past the far post!"
       },
       "header": {
-        "tpl_0": "{pusher} whips a cross in, {shooter} rises to meet it but heads over the bar!",
-        "tpl_1": "Free header for {shooter} from {pusher}'s cross — but he puts it over the bar!",
-        "tpl_2": "The cross from {pusher} is perfect, {shooter} gets above his marker but nods it wide!",
-        "tpl_3": "{shooter} meets the cross cleanly but the header is just over the bar — agonising."
+        "tpl_0": "{pusher} swings in an inviting ball from the {lane}, {shooter} wins the header cleanly, but lifts it over the bar!",
+        "tpl_1": "Free header in the area from {pusher}'s delivery! {shooter} arrives completely unmarked and somehow nods over!",
+        "tpl_2": "Superb cross from {pusher} off the {lane} — {shooter} towers above his marker but glances the header just wide of the far stick!",
+        "tpl_3": "{shooter} gets a strong forehead to it in traffic, only to steer it agonisingly over the crossbar!"
       },
       "one_on_one": {
-        "tpl_0": "One-on-one and {shooter} drags it wide! Big miss!",
-        "tpl_1": "Clean through, {shooter} tries to place it but pulls it past the post!",
-        "tpl_2": "Through ball, {shooter} is in on goal — he lifts it over the keeper but it's just over the bar!",
-        "tpl_3": "{shooter} is clean through, tries to round the keeper but over-runs it — ball goes out for a goal kick. Should have scored."
+        "tpl_0": "Big miss! {shooter} springs the offside trap clean through on goal, then drags his finish wide of the post!",
+        "tpl_1": "Clear sight of goal for {shooter}, who tries to pass it inside the far corner and pulls it inches wide!",
+        "tpl_2": "{pusher} threads {shooter} clean through — he tries the delicate chip over the advancing keeper and lifts it onto the roof of the net!",
+        "tpl_3": "{shooter} goes clean through and tries to round the keeper, only for a heavy touch to run it straight out behind — should have scored!"
       },
       "rebound": {
-        "tpl_0": "The rebound falls to {shooter} in the box but he blazes it over from close range!",
-        "tpl_1": "Saved! {shooter} tries to convert the rebound but scoops it over the bar!",
-        "tpl_2": "The ball breaks kindly to {shooter} in the six-yard box but he miscues and sends it wide!",
-        "tpl_3": "Parried by the keeper, falls to {shooter} — but the angle is tight and he drags the rebound wide. Big let-off."
+        "tpl_0": "The rebound sits up nicely for {shooter} in the box, but he leans back and blazes over from close range!",
+        "tpl_1": "Parried straight from {pusher}'s shot to {shooter}, who snatches at the rebound and spoons it over the crossbar!",
+        "tpl_2": "Loose in the six-yard box after {pusher}'s shot! {shooter} tries to turn it home on the stretch and slices it wide!",
+        "tpl_3": "The keeper spills it towards {shooter} at a tight angle, and his snapped follow-up ripples the side-netting — big sigh of relief at the back!"
       },
-      "tpl_3": "{player} lets fly from the edge of the box and it clears the bar; he knows he should have done better."
+      "tpl_3": "{player} finds half a yard on the edge of the area and lets rip, clearing the crossbar — he knows he should have hit the target."
     },
     "save": {
-      "tpl_0": "World-class save! The keeper bails out his team!",
-      "tpl_1": "Absolutely brilliant stop! The keeper is unbeatable today!",
-      "tpl_2": "Can you believe that? An incredible double save!",
-      "tpl_3": "Watch {shooter} fire this one in — {team}'s keeper palms it over the bar! World-class reflexes and the home crowd goes wild."
+      "tpl_0": "Outrageous save! The keeper somehow claws that out from underneath his own crossbar!",
+      "tpl_1": "A brick wall between the sticks today! Nothing is getting past the keeper right now!",
+      "tpl_2": "How has he kept that out?! Reflexes from another planet to deny a certain goal!",
+      "tpl_3": "{shooter} hits a venomous strike bound for the top corner — {team}'s keeper flies across goal to tip it over the bar, earning thunderous applause!"
     },
     "foul": {
-      "tpl_0": "{team} with a heavy challenge — the referee blows his whistle!",
-      "tpl_1": "Foul on {team}! {player} is giving away a free kick.",
-      "tpl_2": "{team} caught pushing in the box — {player} the offender.",
-      "tpl_3": "Whistle! {player} of {team} goes through the back of his man and concedes a set piece."
+      "tpl_0": "Heavy challenge from {team} — the referee reaches for his whistle immediately!",
+      "tpl_1": "Foul by {team}! {player} arrives half a beat late and hands over a cheap free kick.",
+      "tpl_2": "{team} overstep the mark in midfield — {player} catches his man from behind and gets a stern talking-to.",
+      "tpl_3": "Whistle goes! {player} of {team} clips his opponent's heels on the turn and concedes a set piece."
     },
     "turnover": {
-      "tpl_0": "{team} win the ball in midfield — possession changes hands.",
-      "tpl_1": "{tackler} reads it early and cuts it out. {team} go straight onto the front foot!",
-      "tpl_2": "Clean interception by {tackler}! The ball is taken away and {team} turn defence into attack before the opposition can drop back in.",
-      "tpl_3": "{tackler} saw the pass coming and stepped in front of it. {team} do not hesitate — the ball goes forward immediately and the counter is on!"
+      "tpl_0": "{team} press cleanly in midfield and wrestle back possession!",
+      "tpl_1": "{tackler} reads the pass a second early, steps across to pick it off, and gets {team} moving straight away!",
+      "tpl_2": "Crisp interception by {tackler}! Possession flips in a heartbeat as {team} transition forward before the shape can settle!",
+      "tpl_3": "{tackler} anticipates the diagonal pass and nicks it cleanly — {team} waste zero time pushing up the pitch!"
     },
     "free_kick": {
-      "tpl_0": "Free kick to {team} — {player} lines it up.",
-      "tpl_1": "{team} win a set piece. {player} stands over the ball.",
-      "tpl_2": "{foulingTeam} give away a free kick in a dangerous area! {player} stands over the ball, and {team}'s big men are lining up in the box — the tension is palpable!",
-      "tpl_3": "Dangerous free kick for {team} after a clumsy challenge by {foulingTeam}! {player} places the ball down, the wall is set, and {team} have sent three runners into the box to peel off markers. One swing of the boot could change this game!"
+      "tpl_0": "Free kick to {team} in range — {player} whips it over the wall, only for the ball to sail inches over the bar!",
+      "tpl_1": "{team} win a dangerous set piece; {player} floats it into the mixer, where the defence heads it firmly clear.",
+      "tpl_2": "{foulingTeam} concede a free kick right outside the box! {player} bends it round the wall for {team}, forcing a fingertip save over the bar!",
+      "tpl_3": "Prime set-piece territory for {team} after {foulingTeam}'s foul! {player} unleashes a fierce strike straight into the jumping wall and the danger is cleared!"
     },
     "offside": {
-      "tpl_0": "The assistant's flag goes up — {team} caught offside.",
-      "tpl_1": "Clever play by the defense! {team} falls into the offside trap!",
-      "tpl_2": "The flag goes up immediately — a {team} striker moved a beat too early.",
-      "tpl_3": "Good ball through from {team}, but the front man went too soon. Called back."
+      "tpl_0": "The assistant's flag shoots straight up — {team} are caught beyond the last defender.",
+      "tpl_1": "Textbook offside trap! The back four step up in unison and leave {team}'s striker stranded!",
+      "tpl_2": "Whistle blows — a {team} forward went half a stride early, and the flag went up without hesitation.",
+      "tpl_3": "Incisive pass from {team}, but the runner mistimed his burst by a split second — pulled back for offside."
     },
     "corner": {
-      "tpl_0": "{team} earns a corner kick. Let's see what they can create here.",
-      "tpl_1": "{team} with a corner — the big men are queuing up in the box!",
-      "tpl_2": "{team} win a corner on the {lane}! {player} stands over the ball, six players are crammed into the box, and the defenders are jostling for position. This could be a set-piece chance!",
-      "tpl_3": "Corner for {team} on the {lane}! {player} is sizing up the delivery while the box fills up — at least six players from both sides are battling for position. {tackler} has his arms wrapped around his man. A goal here would be devastating!"
+      "tpl_0": "{team} swing a corner straight into the six-yard box, but the defence wins the first header and clears.",
+      "tpl_1": "{team} whip the corner toward the back post, where the keeper charges through traffic to punch it clear!",
+      "tpl_2": "Corner for {team} from the {lane}! {player} curls it into a crowded box, only for a defender to hook it clear under pressure!",
+      "tpl_3": "{team} work the {lane} corner as {player} whips it in, but {tackler} stays glued to his man and powers a clearing header away!"
     },
     "yellow_card": {
-      "tpl_0": "Yellow card! The referee shows a warning to {player}{reason}.",
-      "tpl_1": "{player} is booked for a tactical foul{reason}.",
-      "tpl_2": "{player} again — this time a shirt pull, and the referee reaches for the card{reason}.",
-      "tpl_3": "{player} stops the counter with a foul and takes the booking{reason}."
+      "tpl_0": "Yellow card! The referee makes a note and books {player}{reason}.",
+      "tpl_1": "Cynical check on the break — {player} takes one for the team and sees yellow{reason}.",
+      "tpl_2": "{player} tugs the shirt right in front of the official and goes straight into the book{reason}.",
+      "tpl_3": "A late lunge from {player} leaves the referee no choice — yellow card shown{reason}, and he walks a tightrope now."
     },
     "red_card": {
-      "tpl_0": "RED CARD! {player} is sent off! Their team is in trouble now!",
-      "tpl_1": "No hesitation from the referee — straight red for {player}!",
-      "tpl_2": "Straight red for {player} — the referee did not hesitate, and the mood turns ugly.",
-      "tpl_3": "{player} is off! A red card leaves his side a man short for the rest of the match."
+      "tpl_0": "RED CARD! Straight off! {player} trudges toward the tunnel as his side face an uphill battle!",
+      "tpl_1": "No hesitation whatsoever — the referee brandishes a straight red and {player}'s afternoon is over!",
+      "tpl_2": "Reckless and costly! {player} sees red immediately, swinging the whole mood of the contest!",
+      "tpl_3": "Ten men now! {player} gets his marching orders, forcing his side to dig deep a player short!"
     },
     "substitution": {
-      "tpl_0": "Substitution: {playerIn} replaces {playerOut} — {team} looking to freshen things up.",
-      "tpl_1": "Change for {team} — {playerIn} comes on for {playerOut}.",
-      "tpl_2": "The board goes up: {playerIn} on, {playerOut} off for {team}.",
-      "tpl_3": "{playerIn} replaces {playerOut} as {team} look for a late spark."
+      "tpl_0": "Fresh legs coming on: {playerIn} replaces {playerOut} as {team} tweak their personnel.",
+      "tpl_1": "Tactical switch from the {team} dugout — {playerIn} steps onto the turf for {playerOut}.",
+      "tpl_2": "The fourth official lifts the board: {playerIn} on, {playerOut} off for {team}.",
+      "tpl_3": "{team} turn to the bench, bringing {playerIn} on in place of {playerOut} to shift the rhythm."
     },
     "injury": {
-      "tpl_0": "Concern for {team} as {player} goes down{severity}.",
-      "tpl_1": "{player} looks in pain as he stays down{severity}. Medical staff are coming on.",
-      "tpl_2": "Play is stopped as {player} receives treatment{severity}.",
-      "tpl_3": "{player} is down clutching his leg — the physio and the stretcher are on{severity}."
+      "tpl_0": "Worrying scenes for {team} as {player} stays down on the turf clutching his leg{severity}.",
+      "tpl_1": "Play halts immediately — {player} looks in real discomfort, and the medical staff sprint across{severity}.",
+      "tpl_2": "Concern etched across the dugout as {player} receives prolonged treatment on the pitch{severity}.",
+      "tpl_3": "{player} waves frantically towards the touchline — the physios rush out with the stretcher at the ready{severity}."
     },
     "injury_minor": {
-      "tpl_0": "{player} of {team} takes a knock and hobbles — a quick word from the physio and he is back up{severity}.",
-      "tpl_1": "A clash puts {player} on the turf; {team} get the all-clear that he can continue{severity}.",
-      "tpl_2": "Nothing serious for {player} — {team} watch him shake off the knock and return to his position{severity}.",
-      "tpl_3": "{player} limps for a couple of strides, then signals he is fine — {team} keep the move going{severity}."
+      "tpl_0": "{player} of {team} takes a stinging knock and grimaces, gets a quick spray from the physio, and jogs back on{severity}.",
+      "tpl_1": "A heavy collision sends {player} sprawling, before {team} breathe easy as he tests the ankle and carries on{severity}.",
+      "tpl_2": "{player} catches a sore one in the challenge; {team} watch him shake it off and slot straight back into position{severity}.",
+      "tpl_3": "{player} hobbles for a few paces, flashes a thumbs-up to the {team} bench, and keeps his place on the pitch{severity}."
     },
     "severitySuffix": {
       "mild": " (knock)",
       "severe": " (injury)"
     },
     "clearance": {
-      "tpl_0": "{team} with a crucial clearance under pressure!",
-      "tpl_1": "{team} defender gets there first and boots it to safety!",
-      "tpl_2": "{team} clear it properly this time — the ball ends up in the stands and the crowd applauds the let-off.",
-      "tpl_3": "Scramble in the box! {team} hack it clear before anyone can get a shot away."
+      "tpl_0": "{team} put their laces straight through it and clear the danger under fierce pressure!",
+      "tpl_1": "First to the ball! A {team} defender hooks it clear away from the penalty spot.",
+      "tpl_2": "No-nonsense defending from {team} — row Z sees the ball as the home fans applaud the relief.",
+      "tpl_3": "Heart-in-mouth scramble in the box! {team} finally hack it out into touch to reset their line."
     },
     "interception": {
-      "tpl_0": "{team} reads that beautifully and intercepts the pass!",
-      "tpl_1": "Perfectly timed tackle by {team}! They've won the ball back!",
-      "tpl_2": "{team} win it back high up the pitch and immediately look to go forward.",
-      "tpl_3": "Read like a book — {team} step in front of the pass and snuff the move out."
+      "tpl_0": "{team} sniff out the danger early and step neatly across the passing lane!",
+      "tpl_1": "Spot-on anticipation from {team} — they cut off the pass and reclaim possession cleanly!",
+      "tpl_2": "{team} snap into the press high up the pitch and pinch the ball back immediately.",
+      "tpl_3": "Read like an open book! {team} step in front of the receiver and snuff the move out at birth."
     },
     "penalty": {
-      "tpl_0": "PENALTY! The referee points to the spot — what a chance for {team}!",
-      "tpl_1": "{team} wins a penalty! The entire stadium holds its breath!",
-      "tpl_2": "PENALTY! {foulingTeam}'s {fouler} brings down the attacker in the box! The referee points to the spot and {team} have a chance from 12 yards!",
-      "tpl_3": "Crucial moment! {foulingTeam}'s {fouler} clatters into the {team} attacker in the area and the referee has no hesitation — penalty! {team} players mob the kicker, {foulingTeam} look devastated. The kicker places the ball on the spot as the stadium goes quiet."
+      "tpl_0": "PENALTY! The referee points straight to the spot — golden opportunity for {team}!",
+      "tpl_1": "Whistle inside the area! {team} have won a penalty kick as the stadium holds its breath!",
+      "tpl_2": "Spot-kick! {fouler} of {foulingTeam} brings down the {team} attacker inside the area and the referee points straight to the spot!",
+      "tpl_3": "Huge flashpoint! {foulingTeam}'s {fouler} mistimes a challenge in the box on a {team} forward — {team} roar in celebration while {foulingTeam} plead in vain!"
     },
     "penalty_miss": {
-      "tpl_0": "Oh no! The penalty is missed! {player} couldn't handle the pressure.",
-      "tpl_1": "How did that miss? {player} blazes it over from the spot!",
-      "tpl_2": "Saved! {player} steps up for {team} but {tackler} guesses right and palms it away! A huge let-off for {team}'s opponents.",
-      "tpl_3": "Watch {player} at the spot for {team} — he stutters in the run-up but {tackler} doesn't bite! The keeper dives the right way and pushes it wide! {player} falls to his knees, {team} have blown a huge chance. The visiting end goes absolutely wild!"
+      "tpl_0": "MISSED! The pressure of twelve yards gets the better of {player}!",
+      "tpl_1": "Wide of the mark! {player} steps up and drags it past the upright — groans echo round the ground!",
+      "tpl_2": "SAVED! {player} strikes cleanly for {team}, but {tackler} reads every cue and palms the penalty away in style!",
+      "tpl_3": "Pure drama from twelve yards! {player} stutters for {team}, {tackler} refuses to blink, and {player}'s spot-kick whistles past the post — {tackler} punches the air!"
     },
     "half_time": {
-      "tpl_0": "Half-time! All square at {homeScore}-{awayScore} between {homeTeam} and {awayTeam} — all to play for in the second 45.",
-      "tpl_1": "Half-time! {homeTeam} lead {homeScore}-{awayScore} against {awayTeam} — a solid first-half performance to build on.",
-      "tpl_2": "Half-time! {homeTeam} trail {homeScore}-{awayScore} to {awayTeam} — work to do if they're to get back into this."
+      "tpl_0": "Half-time whistle! Locked at {homeScore}-{awayScore} between {homeTeam} and {awayTeam} — forty-five minutes of intrigue still to come.",
+      "tpl_1": "Half-time! {homeTeam} take a {homeScore}-{awayScore} advantage over {awayTeam} into the dressing room after a composed first period.",
+      "tpl_2": "Half-time! {homeTeam} trail {homeScore}-{awayScore} to {awayTeam} at the break and need a tactical rethink."
     },
     "full_time": {
-      "tpl_0": "Full-time! {homeTeam} edge it {homeScore}-{awayScore} over {awayTeam} — three points in the bag!",
-      "tpl_1": "Full-time! A dominant display from {homeTeam} — {homeScore}-{awayScore} over {awayTeam}. Congratulations!",
-      "tpl_2": "Full-time! {awayTeam} snatch it {homeScore}-{awayScore} against {homeTeam} — heartbreak for the home fans.",
-      "tpl_3": "Full-time! {awayTeam} run out {homeScore}-{awayScore} winners at {homeTeam}'s expense. A day to forget for the hosts.",
-      "tpl_4": "Full-time! It's all square — {homeTeam} {homeScore}-{awayScore} {awayTeam}. A point apiece."
+      "tpl_0": "Full-time whistle! {homeTeam} edge a gripping contest {homeScore}-{awayScore} over {awayTeam} to bank all three points!",
+      "tpl_1": "Full-time! A statement display from {homeTeam}, cruising past {awayTeam} {homeScore}-{awayScore} in front of delighted supporters!",
+      "tpl_2": "Full-time! {awayTeam} dig deep to snatch a {homeScore}-{awayScore} victory away at {homeTeam} — silence falls over the home stands.",
+      "tpl_3": "All over! {awayTeam} storm past {homeTeam} {homeScore}-{awayScore} in a ruthless away performance — a long evening for the hosts.",
+      "tpl_4": "Full-time! Nothing could separate them after ninety minutes — {homeTeam} {homeScore}-{awayScore} {awayTeam}, a fair share of the spoils."
     },
     "kickoff": {
-      "tpl_0": "And we're off! The referee blows the whistle and we're underway!",
-      "tpl_1": "We are under way — both sides looking to make the early running.",
-      "tpl_2": "Kick-off! The stands are loud and the next ninety minutes are live."
+      "tpl_0": "A shrill blast on the whistle and we are underway — let the battle begin!",
+      "tpl_1": "Kick-off! Both sides fly out of the traps looking to stamp their authority early!",
+      "tpl_2": "The ball rolls from the centre spot under a wall of noise — ninety minutes of football await!"
     },
     "second_half_start": {
-      "tpl_0": "Second half kicks off! Still level at {homeScore}-{awayScore} — the next 45 should be lively.",
-      "tpl_1": "Second half underway. {homeTeam} hold a {homeScore}-{awayScore} lead over {awayTeam} — can the visitors respond?",
-      "tpl_2": "Second half underway. {homeTeam} trail {homeScore}-{awayScore} to {awayTeam} — a comeback is needed."
+      "tpl_0": "Second half underway! Level at {homeScore}-{awayScore}, with everything still hanging in the balance!",
+      "tpl_1": "Back underway for the second forty-five! {homeTeam} lead {homeScore}-{awayScore} against {awayTeam} — how do the visitors respond?",
+      "tpl_2": "Second half kicks off! {homeTeam} are {homeScore}-{awayScore} behind {awayTeam} and need an early spark to turn the tide."
     },
     "extra_time_start": {
-      "tpl_0": "Thirty more minutes to decide this. Extra time begins!",
-      "tpl_1": "Still level after ninety — extra time, and the legs are getting heavy.",
-      "tpl_2": "Thirty more minutes to settle it. Both benches are on their feet."
+      "tpl_0": "Ninety minutes couldn't settle it — buckle up for thirty minutes of extra time!",
+      "tpl_1": "Deadlocked after normal time! Heavy legs and iron willpower take centre stage now.",
+      "tpl_2": "Thirty more minutes to find a winner — both touchlines are roaring instructions onto the pitch!"
     },
     "penalty_start": {
-      "tpl_0": "It's time for the ultimate test — penalty shootout! Nerves of steel needed now.",
-      "tpl_1": "A penalty shoot-out: twelve yards between glory and despair.",
-      "tpl_2": "The referee points to the spot — nerves, sweat, and a long walk from the halfway line."
+      "tpl_0": "Twelve yards, two nerves of steel, and nowhere left to hide — a penalty shoot-out will decide it!",
+      "tpl_1": "The cruellest theatre in sport: penalty shoot-out time, where glory and heartbreak sit one kick apart.",
+      "tpl_2": "The referee points to the spot — the long, lonely walk from the halfway line begins!"
     },
     "forfeit": {
-      "tpl_0": "{forfeitingTeam} has forfeited the match. {winner} takes the three points by walkover.",
-      "tpl_1": "Match awarded to {winner}. {forfeitingTeam} failed to show.",
-      "tpl_2": "{forfeitingTeam} never made it onto the pitch; the points go to {winner}."
+      "tpl_0": "{forfeitingTeam} have forfeited the fixture; {winner} are awarded a walkover victory and all three points.",
+      "tpl_1": "Match awarded to {winner} by default after {forfeitingTeam} failed to field a side.",
+      "tpl_2": "No contest on the pitch — {forfeitingTeam} never turned out, handing the points straight to {winner}."
     },
     "weather": {
-      "sunny": "Perfect football weather! Clear skies and sunshine greet the players today.",
-      "cloudy": "Overcast conditions today — clouds blanket the stadium but play continues undeterred.",
-      "rainy": "Rain is falling at the stadium! The ball will be slippery — expect some messy passages of play.",
-      "windy": "A blustery day! Strong winds could affect passing and shooting accuracy.",
-      "foggy": "Thick fog rolling in! Visibility is reduced — both teams need to adapt.",
-      "snowy": "Snow is falling at the stadium! A winter wonderland but challenging for the players."
+      "sunny": "Glorious football conditions today — crisp blue skies, bright sunshine, and a carpet of green turf waiting for quick football!",
+      "cloudy": "A cool overcast blanket hangs above the stadium, ideal tempo weather for ninety minutes of high-intensity pressing.",
+      "rainy": "Rain sweeps across the pitch! Expect a slick surface, zipping passes off the wet grass, and fierce long-range strikes!",
+      "windy": "Swirling gusts sweep through the ground today — swirling crosses and long clearances could play tricks in the air!",
+      "foggy": "A low mist drifts across the touchlines, trimming long-range sightlines and putting keepers on high alert!",
+      "snowy": "Snowflakes swirl above the stadium! Freezing air and heavy footing turn today's match into a true test of grit!"
     },
     "attendance": {
       "line": "{count} fans in attendance.",
       "rich": "{count} fans at {venue} today — {percent}% full, {vibe}.",
       "vibe": {
-        "packed": "packed to the rafters",
-        "full": "a near-capacity crowd making real noise",
-        "busy": "a healthy crowd, most of the stands filled",
-        "quiet": "plenty of empty seats about",
-        "empty": "a sparse, quiet ground"
+        "packed": "packed to the rafters in a wall of deafening noise",
+        "full": "nearly full to capacity with raucous energy echoing round every stand",
+        "busy": "a lively turnout filling most of the stadium bowls",
+        "quiet": "scattered pockets of fans among plenty of empty seats",
+        "empty": "a sparse, hushed ground where every shout carries across the turf"
       }
     },
     "fallback": {
@@ -2232,14 +2232,14 @@
       "keeper": "the keeper"
     },
     "player_introduction": {
-      "tpl_0": "Both teams are out — here are the starting elevens.",
-      "tpl_1": "The teams are on the pitch; the team sheets are in.",
-      "tpl_2": "Both sides line up for kick-off."
+      "tpl_0": "Both XIs emerge from the tunnel and line up along the touchline — here are today's starting line-ups.",
+      "tpl_1": "The stadium announcer reads out the teams as both sides complete final pre-match huddles.",
+      "tpl_2": "Players take their positions across the grass, tension rising ahead of the opening whistle."
     },
     "injury_send_off": {
-      "tpl_0": "No replacement left on the bench — {player} limps off, and they finish the match a man down.",
-      "tpl_1": "{player} cannot carry on and there are no substitutions left — his side finish with ten.",
-      "tpl_2": "The physio shakes his head: {player} is done, and his side must see it out a man short."
+      "tpl_0": "Disaster for the bench — no substitutions remain, so {player} hobbles off leaving his side to finish with ten men!",
+      "tpl_1": "{player} simply cannot carry on and the allocation is spent — they must dig in a player short for the remainder!",
+      "tpl_2": "The physio signals the worst: {player} is done for the day, forcing his team to battle on with ten!"
     },
     "lane": {
       "left": "left wing",
@@ -2286,34 +2286,34 @@
       "interception": "interception"
     },
     "corner_saved": {
-      "tpl_0": "{taker} swings the corner in and the keeper claws away the effort from {player}.",
-      "tpl_1": "{taker} bends it to the far post but {player} is denied by a fine save.",
-      "tpl_2": "{taker} puts in a good corner and {player} gets there — the keeper is out bravely to smother it.",
-      "tpl_3": "Corner to the near post: {player} wins it but the effort is straight at the keeper. {taker} can only shake his head."
+      "tpl_0": "{taker} whips the corner into the mixer and {player} directs an effort goalward, only for the keeper to claw it away!",
+      "tpl_1": "{taker} bends a dangerous delivery to the back stick — {player} catches it cleanly, denied by an acrobatic save!",
+      "tpl_2": "{taker} puts it right onto the penalty spot and {player} wins the header, but the keeper flies through traffic to punch clear!",
+      "tpl_3": "Corner whipped towards the near post — {player} beats his marker to the ball, straight into the keeper's grateful grasp as {taker} sighs."
     },
     "free_kick_direct_saved": {
-      "tpl_0": "{player} goes for goal from the free kick — the keeper gets across to push it away.",
-      "tpl_1": "Direct free kick from {player}, heading for the corner — the keeper tips it over.",
-      "tpl_2": "{player} takes a breath, goes for it — and the keeper throws himself across to keep it out.",
-      "tpl_3": "{player} keeps the free kick low and hard; the keeper gets down to push it round the post."
+      "tpl_0": "{player} bends the free kick up and over the wall — brilliant full-stretch parry by the keeper to push it away!",
+      "tpl_1": "Vicious dip from {player} arrowing for the top corner, tipped over the crossbar by fingertips alone!",
+      "tpl_2": "{player} takes a breath and hammers a thunderbolt past the wall, but the keeper throws himself across to beat it out on the line!",
+      "tpl_3": "{player} keeps the dead ball low and fizzing inside the post — sharp dive down to his left by the keeper to turn it round!"
     },
     "free_kick_indirect_saved": {
-      "tpl_0": "{taker} floats the free kick in and the keeper gathers the effort from {player}.",
-      "tpl_1": "{taker} finds {player} at the far post, but the header is saved.",
-      "tpl_2": "{taker} drops the free kick into the crowd and the keeper blocks {player} from close range.",
-      "tpl_3": "The free kick causes chaos: {player} has two goes at it and both are blocked on the line. {taker} holds his head."
+      "tpl_0": "{taker} floats an inviting free kick into the area and {player} connects cleanly, straight into the keeper's chest!",
+      "tpl_1": "{taker} picks out {player} peeling off at the far post, but his strong header is met by a brave save!",
+      "tpl_2": "{taker} drives the set piece into heavy traffic where {player} pokes a shot goalward, deflected away off the keeper's boot!",
+      "tpl_3": "Chaos from {taker}'s delivery! {player} has two frantic swings in the six-yard box and both are repelled right off the line!"
     },
     "turnover_counter": {
-      "tpl_0": "{tackler} wins it back — {team} break immediately!",
-      "tpl_1": "{tackler} strips the ball in midfield; {team} are straight onto the front foot.",
-      "tpl_2": "{tackler} wins it and {team} break at speed — they are into the final third already.",
-      "tpl_3": "Turnover! {tackler} pokes it away and {team} launch the counter straight down the pitch."
+      "tpl_0": "{tackler} wins possession cleanly and {team} explode straight onto the counter-attack!",
+      "tpl_1": "Snapped up in midfield by {tackler}! {team} immediately surge forward into acres of open grass!",
+      "tpl_2": "{tackler} springs the trap, {team} move it in three crisp touches, and suddenly they are charging into the final third!",
+      "tpl_3": "Sudden switch in momentum! {tackler} pokes it loose and {team} launch a blistering breakaway!"
     },
     "turnover_stopped": {
-      "tpl_0": "{tackler} stops it — {team} lose the ball and the move dies here.",
-      "tpl_1": "The attack is broken up by {tackler}; {team} have to start again.",
-      "tpl_2": "{tackler} shepherds it away smartly and the {team} attack fizzles out.",
-      "tpl_3": "{tackler} takes it off them; {team} have to drop back and start again."
+      "tpl_0": "{tackler} steps cleanly across the ball and {team}'s promising raid fizzles out.",
+      "tpl_1": "The move breaks down cleanly against {tackler}, forcing {team} back to rebuild from scratch.",
+      "tpl_2": "{tackler} shepherds the attacker wide and wins it back cleanly, halting {team}'s momentum.",
+      "tpl_3": "{tackler} shuts the door firmly — {team} have no way through and drop back into defensive shape."
     },
     "finish": {
       "header": "heads it home",
@@ -2346,55 +2346,55 @@
       "SWEEPER_KEEPER": "Sweeper Keeper"
     },
     "specialtyV3": {
-      "SPEED_BURST": "[{specialty}] {player} hits the afterburners and leaves the marker behind!",
-      "SWEEPER_INTERCEPT": "[{specialty}] Keeper {player} charges off the line and sweeps clear at the edge of the box!",
-      "RECOVERY_TACKLE": "[{specialty}] {player} tracks back at full tilt and wins the ball with a clean recovery tackle!",
-      "PINPOINT_CROSS": "[{specialty}] {player} whips in an inch-perfect curled cross from the flank!",
-      "COMBO_PINPOINT_HEADER": "[{specialty}] {player} links up with [{partnerSpecialty}] {partner}, dropping the cross right onto the head!",
-      "KILLER_THROUGH_BALL": "[{specialty}] {player} spots the gap and threads a razor-sharp through ball!",
-      "COMBO_THROUGH_RUN": "[{specialty}] {player} slices the backline open for [{partnerSpecialty}] {partner} to burst clear!",
-      "LONG_SWITCH_LAUNCH": "[{specialty}] {player} launches a laser-guided long switch from deep to unlock the defense!",
-      "ANKLE_BREAKER_RUN": "[{specialty}] {player} drops a sharp shoulder feint and carves open space inside!",
-      "FOUL_DRAWER": "[{specialty}] {player} baits the late challenge on the dribble and wins a cardable foul!",
-      "AERIAL_BOMBARD": "[{specialty}] {player} climbs highest in the box for a towering aerial assault!",
-      "AERIAL_MIDFIELD_WIN": "[{specialty}] {player} dominates the aerial duel in midfield and nods it into danger!",
-      "AERIAL_CLAIM": "[{specialty}] Keeper {player} rises above the crowd and plucks the high cross cleanly out of the air!",
-      "AERIAL_CLEARANCE": "[{specialty}] {player} outleaps the attacker and powers a commanding clearance away from danger!",
-      "HIGH_PRESS_STEAL": "[{specialty}] {player} springs the high press, nicks possession cleanly, and sparks an instant break!",
-      "CLEAN_INTERCEPT_COUNTER": "[{specialty}] {player} reads the passing lane perfectly, intercepts, and springs a counter!",
-      "PHYSICAL_DOMINANCE": "[{specialty}] {player} shields the ball with sheer physical power and muscled possession back!",
-      "BULLDOZER_RUN": "[{specialty}] {player} shrugs off tight marking and bulldozes into shooting range!",
-      "FOX_IN_THE_BOX": "[{specialty}] {player} smells danger in the six-yard box and snaps off a predator finish!",
-      "CLINICAL_REBOUND": "[{specialty}] The loose ball barely settles before [{specialty}] {player} reacts in a flash for the rebound!",
-      "LOCKDOWN_STOP": "[{specialty}] {player} slams the door shut like a brick wall, snuffing out the attack cold!",
-      "CLUTCH_POISE_PLAY": "[{specialty}] {player} stays ice-cold under heavy pressure and picks the killer option!",
-      "DRIBBLE_BREAKTHROUGH": "Breakthrough! [{specialty}] {player} wriggles past the last defender in tight quarters!",
-      "LAST_DITCH_TACKLE": "Last-ditch intervention! [{specialty}] {player} stretches every sinew to shut down the move!",
-      "COMPOSED_RESTRAINT": "[{specialty}] {player} keeps a cool head in the tackle, pulling back just in time to avoid a card or penalty!",
-      "AERIAL_SET_PIECE": "Set-piece air dominance! [{specialty}] {player} meets the delivery at its highest point!",
-      "AERIAL_FINISH": "Aerial supremacy pays off! [{specialty}] {player} powers the decisive header home!",
-      "POACHER_CLINICAL_FINISH": "Stone-cold poaching! [{specialty}] {player} buries the half-chance at the vital moment!",
-      "BEAST_FINISH": "Unstoppable power! [{specialty}] {player} muscles through contact to force the effort on goal!",
-      "BEAST_LATE_OVERPOWER": "Deep into the closing stretch, [{specialty}] {player} outmuscles tired legs for a decisive strike!",
-      "CLUTCH_EQUALIZER_OR_WINNER": "Big-moment nerve! [{specialty}] {player} rises to the occasion when everything is on the line!",
-      "CLUTCH_FK": "Ice in the veins! [{specialty}] {player} steps up and whips a venomous dead-ball strike!",
-      "CLUTCH_PENALTY": "Unflappable from twelve yards! [{specialty}] {player} sends the keeper guessing!",
-      "CLUTCH_PENALTY_SAVE": "Nerves of steel on the line! [{specialty}] {player} reads the spot-kick and denies it!",
-      "CLUTCH_GK_SAVE": "Huge composure in goal! [{specialty}] Keeper {player} stands tall when it matters most!",
-      "MIRACLE_SAVE": "Unbelievable reflexes! [{specialty}] Keeper {player} throws out a palm to tip away a certain goal!",
-      "HEROIC_BLOCK": "Body on the line! [{specialty}] {player} launches in front of the strike to block it clear!",
-      "DOUBLE_SAVE_VS_POACHER": "Stunning double reaction! [{specialty}] Keeper {player} springs back up to stone the follow-up rebound!",
-      "AERIAL_MISJUDGE": "Misread in flight! [{specialty}] {player} mistimes the jump and lets possession slip away!",
-      "OFFSIDE_TRAP_CAUGHT": "[{specialty}] {player} sprints a split-second too early and walks straight into the offside trap!",
-      "HEAVY_TOUCH_SLIP": "A heavy touch on slick turf lets [{specialty}] {player} down, surrendering possession!",
-      "RISKY_PASS_TURNOVER": "[{specialty}] {player} forces an ambitious pass straight into traffic and loses the ball!",
-      "OVERDRIBBLE_DISPOSSESSED": "[{specialty}] {player} takes one touch too many in a crowd and gets dispossessed!",
-      "GREEDY_OFFSIDE": "Too eager on the shoulder! [{specialty}] {player} strays offside chasing the early ball!",
-      "CLUMSY_HANDBALL_OR_FOUL": "[{specialty}] {player} gets tangled up making the challenge and concedes a clumsy foul!",
-      "RECKLESS_SLIDE_CARD": "Over the top! [{specialty}] {player} slides in a beat late and goes straight into the book!",
-      "BULLY_FOUL_CHARGE": "Too physical in the challenge! [{specialty}] {player} barges the opponent over and draws the whistle!",
-      "OVER_NONCHALANT_MISTAKE": "[{specialty}] {player} tries to be too casual on the ball and gets picked clean!",
-      "SPECIALTY_MISTAKE": "[{specialty}] {player} gambles on a high-risk play that backfires, handing the ball over!"
+      "SPEED_BURST": "[{specialty}] {player} flicks on the turbo boosters and leaves the marker choking on turf!",
+      "SWEEPER_INTERCEPT": "[{specialty}] Keeper {player} sprints off his line like an extra centre-back and sweeps danger away at the D!",
+      "RECOVERY_TACKLE": "[{specialty}] {player} eats up the yardage at full sprint and times an immaculate recovery tackle!",
+      "PINPOINT_CROSS": "[{specialty}] {player} whips in an inch-perfect curled cross carved straight onto a plate!",
+      "COMBO_PINPOINT_HEADER": "[{specialty}] {player} hits a guided cross straight onto the forehead of [{partnerSpecialty}] {partner} — telepathic link-up!",
+      "KILLER_THROUGH_BALL": "[{specialty}] {player} spots the seam in a heartbeat and slips a razor-sharp through ball behind the backline!",
+      "COMBO_THROUGH_RUN": "[{specialty}] {player} carves the defence wide open for [{partnerSpecialty}] {partner} to sprint clean through!",
+      "LONG_SWITCH_LAUNCH": "[{specialty}] {player} pings a forty-yard diagonal laser from deep to unlock the entire pitch!",
+      "ANKLE_BREAKER_RUN": "[{specialty}] {player} drops a filthy shoulder feint, twists the marker inside out, and opens up green grass!",
+      "FOUL_DRAWER": "[{specialty}] {player} baits the lunging boot on the dribble and draws a cynical, cardable foul!",
+      "AERIAL_BOMBARD": "[{specialty}] {player} hangs in the air above everyone else to unleash an aerial assault in the box!",
+      "AERIAL_MIDFIELD_WIN": "[{specialty}] {player} bosses the aerial duel in midfield and cushions a clever knock-on into danger!",
+      "AERIAL_CLAIM": "[{specialty}] Keeper {player} towers above the crowded six-yard box and plucks the cross cleanly out of the sky!",
+      "AERIAL_CLEARANCE": "[{specialty}] {player} outjumps the striker and thunders an emphatic header clear of the danger zone!",
+      "HIGH_PRESS_STEAL": "[{specialty}] {player} snaps into a ferocious high press, steals possession high, and sparks instant panic!",
+      "CLEAN_INTERCEPT_COUNTER": "[{specialty}] {player} reads the passing lane like a mind-reader, intercepts cleanly, and springs the counter!",
+      "PHYSICAL_DOMINANCE": "[{specialty}] {player} plants a shoulder, shields the ball effortlessly, and muscles possession straight back!",
+      "BULLDOZER_RUN": "[{specialty}] {player} shrugs off shirts being tugged and bulldozes straight into shooting territory!",
+      "FOX_IN_THE_BOX": "[{specialty}] {player} ghosts into the six-yard pocket right on cue and snaps off an instinctive strike!",
+      "CLINICAL_REBOUND": "[{specialty}] The loose ball barely hits the grass before {player} reacts like lightning to bury the rebound!",
+      "LOCKDOWN_STOP": "[{specialty}] {player} shuts the gate like a brick wall, choking off the inside lane completely!",
+      "CLUTCH_POISE_PLAY": "[{specialty}] Surrounded in tight traffic, {player} stays ice-cold on the ball and picks out the killer pass!",
+      "DRIBBLE_BREAKTHROUGH": "Tight-space magic! [{specialty}] {player} wriggles free past the final defender out of a phone box!",
+      "LAST_DITCH_TACKLE": "Heart-stopping intervention! [{specialty}] {player} stretches every sinew for a goal-saving tackle!",
+      "COMPOSED_RESTRAINT": "[{specialty}] {player} keeps crystal-clear composure in the challenge, pulling back just in time to avoid a card or penalty!",
+      "AERIAL_SET_PIECE": "Aerial supremacy from the set piece! [{specialty}] {player} climbs highest to meet the delivery flush!",
+      "AERIAL_FINISH": "Raw power in the air! [{specialty}] {player} climbs over his marker and buries the decisive header!",
+      "POACHER_CLINICAL_FINISH": "Stone-cold predator in the box! [{specialty}] {player} turns a half-chance into pure gold!",
+      "BEAST_FINISH": "Sheer unstoppable force! [{specialty}] {player} absorbs the body check and still batters a shot goalward!",
+      "BEAST_LATE_OVERPOWER": "Deep in the energy-sapping closing stretch, [{specialty}] {player} powers straight past tiring legs for a huge strike!",
+      "CLUTCH_EQUALIZER_OR_WINNER": "Cometh the hour! [{specialty}] {player} embraces the pressure when everything hangs on one swing of the boot!",
+      "CLUTCH_FK": "Ice water in the veins! [{specialty}] {player} steps up to the dead ball and whips a venomous strike!",
+      "CLUTCH_PENALTY": "Twelve yards, deafening noise — [{specialty}] {player} doesn't even blink and sends the keeper wrong!",
+      "CLUTCH_PENALTY_SAVE": "Brick wall on the goal line! [{specialty}] {player} reads every twitch of the run-up and palms the spot-kick out!",
+      "CLUTCH_GK_SAVE": "Towering presence between the posts! [{specialty}] Keeper {player} produces a massive stop right when it hurts most!",
+      "MIRACLE_SAVE": "Save of the night! [{specialty}] Keeper {player} flies through thin air to tip a certain goal round the post!",
+      "HEROIC_BLOCK": "Putting everything on the line! [{specialty}] {player} throws himself right into the line of fire to block!",
+      "DOUBLE_SAVE_VS_POACHER": "Superhuman double reflex! [{specialty}] Keeper {player} bounces back off the turf to deny the point-blank rebound!",
+      "AERIAL_MISJUDGE": "Misjudged flight in the air! [{specialty}] {player} jumps a beat early under the high ball and surrenders possession!",
+      "OFFSIDE_TRAP_CAUGHT": "[{specialty}] {player} bursts a split-second too eager and walks straight into the offside trap!",
+      "HEAVY_TOUCH_SLIP": "Heavy first touch! [{specialty}] {player} lets the ball squirm away underfoot and hands possession straight back!",
+      "RISKY_PASS_TURNOVER": "[{specialty}] {player} forces a high-risk needle thread straight into congested traffic and turns it over!",
+      "OVERDRIBBLE_DISPOSSESSED": "[{specialty}] {player} takes one touch too many inside a crowd and gets cleanly dispossessed!",
+      "GREEDY_OFFSIDE": "Too eager on the shoulder! [{specialty}] {player} creeps half a step early chasing the through ball — flag up!",
+      "CLUMSY_HANDBALL_OR_FOUL": "[{specialty}] {player} gets his feet tangled mid-challenge and gives away a clumsy free kick!",
+      "RECKLESS_SLIDE_CARD": "Mistimed lunging slide! [{specialty}] {player} arrives a beat late and goes straight into the referee's notebook!",
+      "BULLY_FOUL_CHARGE": "Overcooked the physical battle! [{specialty}] {player} bundles his opponent over and hears the sharp whistle!",
+      "OVER_NONCHALANT_MISTAKE": "[{specialty}] {player} gets caught being a shade too casual in possession and pays the price!",
+      "SPECIALTY_MISTAKE": "[{specialty}] {player} rolls the dice on a high-risk play that misfires, handing possession straight back!"
     }
   },
   "tactics": {

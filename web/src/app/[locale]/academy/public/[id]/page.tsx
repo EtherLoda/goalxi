@@ -180,7 +180,7 @@ export default function AcademyPublicPage() {
                         result === "L" && "border-error/30 bg-error/10 text-error",
                       )}
                     >
-                      {t("fixtures.result" + result)}
+                      {result === "W" ? t("fixtures.resultW") : result === "D" ? t("fixtures.resultD") : t("fixtures.resultL")}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">

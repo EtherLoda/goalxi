@@ -295,7 +295,7 @@ function AcademyMatchesContent() {
                       result === "L" && "border-error/30 bg-error/10 text-error",
                     )}
                   >
-                    {t("fixtures.result" + result)}
+                    {result === "W" ? t("fixtures.resultW") : result === "D" ? t("fixtures.resultD") : t("fixtures.resultL")}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="mb-0.5 flex items-center gap-2 font-label text-[10px] uppercase tracking-widest text-on-surface-variant">
