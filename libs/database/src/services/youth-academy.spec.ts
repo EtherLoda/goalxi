@@ -17,12 +17,14 @@ import {
   computeYouthQuality,
   computeYouthTp,
   exposureFromMinutes,
+  getYouthBaseWeeklyTp,
   pairPoolTeams,
   rollTrainingSkill,
   shouldPurgeYouth,
   simulateYouthMatch,
   trainingPositionGroup,
   trainingWeightsForPosition,
+  youthAgeFactor,
   youthReadiness,
   rollYouthInjury,
 } from './youth-academy';
@@ -133,17 +135,26 @@ describe('computeYouthQuality', () => {
 });
 
 describe('computeYouthTp', () => {
-  it('reproduces the blueprint worked example (16yo, 3-star, L3 coach)', () => {
+  it('uses youth base 40 TP/wk and continuous younger-is-faster age curve (15y0d = 1.0)', () => {
+    expect(getYouthBaseWeeklyTp()).toBe(40);
+    expect(youthAgeFactor(15)).toBe(1.0);
+    expect(youthAgeFactor(15.5)).toBeCloseTo(0.96, 4);
+    expect(youthAgeFactor(16)).toBeCloseTo(0.92, 4);
+    expect(youthAgeFactor(17)).toBeCloseTo(0.84, 4);
+    expect(youthAgeFactor(18)).toBeCloseTo(0.76, 4);
+    expect(youthAgeFactor(19)).toBeCloseTo(0.68, 4);
+    expect(youthAgeFactor(15)).toBeGreaterThan(youthAgeFactor(16));
+    expect(youthAgeFactor(16)).toBeGreaterThan(youthAgeFactor(17));
+
     const { quality } = computeYouthQuality({
       academyRating: 3,
       personality: 'balanced',
       coachLevel: 3,
     });
     const result = computeYouthTp({ age: 16, quality, exposure: 1 });
+    expect(result.base).toBe(40);
     expect(result.ageFactor).toBe(YOUTH_AGE_FACTOR[16]);
-    // 30 x 0.88 x (★3 1.08 x coach 1.12) — the ★3 multiplier moved from
-    // 1.00 to 1.08 in the 2026-11-23 rating rework.
-    const raw = 30 * YOUTH_AGE_FACTOR[16] * 1.08 * 1.12;
+    const raw = 40 * YOUTH_AGE_FACTOR[16] * 1.08 * 1.12;
     expect(result.raw).toBeCloseTo(raw, 2);
     expect(result.tp).toBeCloseTo(Math.min(raw, computeYouthTpCeiling(16)), 2);
   });

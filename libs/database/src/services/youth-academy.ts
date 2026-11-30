@@ -34,26 +34,48 @@ export const YOUTH_PURGE_AGE = 19;
 export const YOUTH_SKILL_MAX = 20;
 
 /**
- * Youth age curve (D9). Slower than the senior curve on purpose: a 16-year-
- * old must not out-train a 16-year-old senior just because he is in the
- * academy. The senior curve clamps at 1.0 for 17 and below; this table
- * peaks at 0.92 at 17 and falls afterwards, because a 19-year-old academy
- * player is a failure case, not a prospect.
+ * Youth base training points per game-year (`440 / 11 = 40` TP/week).
+ * Derived per-year just like senior `BASE_WEEKLY_TRAINING_PER_YEAR` (880/yr =
+ * 80/wk) so low-level youth prospects develop cleanly without out-training
+ * senior players once skills climb.
  */
+export const YOUTH_BASE_WEEKLY_TRAINING_PER_YEAR = 440;
+
+/** Base weekly youth training points (derived: 40 TP/week at 11 weeks/season). */
+export function getYouthBaseWeeklyTp(): number {
+  return YOUTH_BASE_WEEKLY_TRAINING_PER_YEAR / GAME_SETTINGS.SEASON_LENGTH_WEEKS;
+}
+
+/**
+ * Youth age curve: younger players train faster, starting at 1.00 on exact
+ * 15y 0d and decaying linearly by 8% per game-year down to 0.68 at 19y+.
+ *
+ * Integer milestone table retained for reference/inspection:
+ *   15y0d -> 1.00 | 16y0d -> 0.92 | 17y0d -> 0.84 | 18y0d -> 0.76 | 19y0d+ -> 0.68
+ */
+export const YOUTH_AGE_FACTOR_DECAY_PER_YEAR = 0.08;
+export const YOUTH_AGE_FACTOR_FLOOR = 0.68;
+
 export const YOUTH_AGE_FACTOR: Readonly<Record<number, number>> = Object.freeze({
-  14: 0.70,
-  15: 0.80,
-  16: 0.88,
-  17: 0.92,
-  18: 0.85,
-  19: 0.75,
+  14: 1.00,
+  15: 1.00,
+  16: 0.92,
+  17: 0.84,
+  18: 0.76,
+  19: 0.68,
 });
 
+/**
+ * Continuous youth age multiplier: `1.0` at exact age 15.0 (15y 0d) and below,
+ * decreasing linearly by `YOUTH_AGE_FACTOR_DECAY_PER_YEAR` (0.08/year) down to
+ * `YOUTH_AGE_FACTOR_FLOOR` (0.68) at age 19.0+.
+ */
 export function youthAgeFactor(age: number): number {
-  const rounded = Number.isFinite(age) ? Math.floor(age) : YOUTH_INTAKE_MIN_AGE;
-  if (rounded <= 14) return YOUTH_AGE_FACTOR[14];
-  if (rounded >= 19) return YOUTH_AGE_FACTOR[19];
-  return YOUTH_AGE_FACTOR[rounded];
+  const safeAge = Number.isFinite(age) ? age : YOUTH_INTAKE_MIN_AGE;
+  if (safeAge <= YOUTH_INTAKE_MIN_AGE) return 1.0;
+  if (safeAge >= YOUTH_PURGE_AGE) return YOUTH_AGE_FACTOR_FLOOR;
+  const raw = 1.0 - YOUTH_AGE_FACTOR_DECAY_PER_YEAR * (safeAge - YOUTH_INTAKE_MIN_AGE);
+  return Math.round(Math.max(YOUTH_AGE_FACTOR_FLOOR, Math.min(1.0, raw)) * 10000) / 10000;
 }
 
 export type YouthPositionGroup = 'GK' | 'CB' | 'FB' | 'DM' | 'CM' | 'AMW' | 'ST';
@@ -220,13 +242,13 @@ export interface YouthTpCalculation {
 }
 
 /**
- * TP_week = min(30 x youthAgeFactor x quality x exposure, 0.95 x adultTp).
+ * TP_week = min(youthBase x youthAgeFactor(exactAge) x quality x exposure, 0.95 x adultMaxTp).
  *
  * The cap is the anti-exploit clause (D9): no academy, however well
  * funded, may out-train a same-age senior with a full coaching staff.
  */
 export function computeYouthTp(input: YouthTpInput): YouthTpCalculation {
-  const base = 30;
+  const base = getYouthBaseWeeklyTp();
   const ageFactor = youthAgeFactor(input.age);
   const quality = Number.isFinite(input.quality) ? Math.max(0, input.quality) : 0;
   const exposure = clamp(Number.isFinite(input.exposure) ? input.exposure : 0, 0, 1);

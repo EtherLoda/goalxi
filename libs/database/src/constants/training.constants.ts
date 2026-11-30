@@ -11,23 +11,24 @@ import { GAME_SETTINGS } from "./game.constants";
 
 export const TRAINING_SETTINGS = {
   /**
-   * Base training points earned per GAME-YEAR, divided down to the week
-   * the processor actually runs on.
+   * Direct specialized training points earned per GAME-YEAR, divided down to
+   * the week the processor actually runs on.
    *
-   * Calibrated to the senior career arc target: a 17-year-old starting at
-   * all-7 skills, training under a Lv5 specialized coach (coachBonus 1.25,
-   * 10% stamina intensity, 100% match exposure) for 12 game-years (17 → 29),
-   * earns ~8,584 specialized TP — enough to raise 3 primary skills from
-   * 7 → 18 (~4,790 TP avg) and the remaining 5 skills from 7 → 14
-   * (~3,590 TP avg), with a small buffer for first-year decline at age 28.
+   * Calibrated to the senior career arc target with `cost(L) = L² + 20`:
+   * a 17-year-old starting at all-7 skills, training under a Lv5 specialized
+   * coach (coachBonus 1.25, 10-15% stamina intensity, 100% match exposure)
+   * for 12 game-years (17 → 29), earns ~10,083–10,676 specialized TP —
+   * matching the ~10,082–10,375 TP needed to raise 3 primary skills from
+   * 7 → 18 and 5 remaining skills from 7 → 14.
    *
-   * At `SEASON_LENGTH_WEEKS = 11`, `1430 / 11 = 130` TP/week cleanly.
+   * At `SEASON_LENGTH_WEEKS = 11`, `880 / 11 = 80` TP/week directly (with
+   * no hidden 0.5 split multiplier).
    *
    * Holding the PER-YEAR figure constant keeps a player's development arc
    * independent of how long a season takes in wall-clock time — the same
    * reasoning as `DECLINE_BASE_RATE_PER_YEAR`.
    */
-  BASE_WEEKLY_TRAINING_PER_YEAR: 1430,
+  BASE_WEEKLY_TRAINING_PER_YEAR: 880,
 
   /** Base training points earned per week — DERIVED, do not set directly. */
   get BASE_WEEKLY_TRAINING() {
@@ -68,11 +69,11 @@ export function getAgeTrainingFactor(age: number): number {
 
 /**
  * Calculate training cost for upgrading from `level` to `level + 1`
- * Formula: cost = 0.8 * level^2 + 20
+ * Formula: cost = level^2 + 20
  * Higher levels cost more, curve is monotonically increasing
  */
 export function getSkillUpgradeCost(level: number): number {
-  return 0.8 * level * level + 20;
+  return level * level + 20;
 }
 
 /**

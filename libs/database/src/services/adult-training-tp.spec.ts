@@ -31,12 +31,11 @@ describe('computeAdultTpForAge', () => {
     }
   });
 
-  it('equals the senior specialised allowance when the whole pool is specialised', () => {
-    // staminaIntensity 0 and coachBonus 2 collapse the senior split back to
-    // (1 - 0) * 0.5 * 2 = 1, i.e. the full pool. If a future retune breaks
-    // that identity, the youth cap is silently comparing different bases.
+  it('equals the senior specialised allowance at 0% stamina and 1.0 coach bonus', () => {
+    // With the redundant 0.5 split removed, staminaIntensity 0 and coachBonus 1
+    // yield the exact weekly base pool `computeAdultTpForAge(age)`.
     for (const age of [15, 16, 17, 18, 19]) {
-      const specialised = calculateSpecializedTrainingPoints(age, 0, 2, 1);
+      const specialised = calculateSpecializedTrainingPoints(age, 0, 1, 1);
       expect(specialised).toBeCloseTo(computeAdultTpForAge(age), 2);
     }
   });
@@ -51,7 +50,7 @@ describe('computeAdultTpForAge', () => {
   it('caps youth at 95% of the same-age senior specialised ceiling with full coaching', () => {
     expect(YOUTH_TP_CEILING_RATIO).toBe(0.95);
     expect(ADULT_MAX_COACH_BONUS).toBe(1.25);
-    expect(ADULT_SPECIALIZED_SPLIT).toBe(0.5);
+    expect(ADULT_SPECIALIZED_SPLIT).toBe(1.0);
     for (const age of [15, 16, 17, 18, 19]) {
       const fullCoachSpecialised =
         computeAdultTpForAge(age) * ADULT_SPECIALIZED_SPLIT * ADULT_MAX_COACH_BONUS;
@@ -64,10 +63,9 @@ describe('computeAdultTpForAge', () => {
   });
 
   it('leaves ample headroom for an academy at age 16 without clipping', () => {
-    // 16yo at a 5-star academy with a level-3 youth coach and professional
-    // personality reaches ~37.7 TP/week; the senior-derived ceiling (~77.19)
-    // stays well above it so academy upgrades remain meaningful.
-    expect(computeYouthTpCeiling(16)).toBeGreaterThan(38);
-    expect(computeYouthTpCeiling(16)).toBeCloseTo(77.19, 1);
+    // At senior base 80 TP/wk and Lv5 coach (1.25), 95% ceiling = 95.0 TP/wk,
+    // staying well above a 5-star Lv5 academy (~56.4 TP/wk at age 16).
+    expect(computeYouthTpCeiling(16)).toBeGreaterThan(56);
+    expect(computeYouthTpCeiling(16)).toBeCloseTo(95.0, 1);
   });
 });

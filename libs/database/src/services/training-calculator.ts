@@ -5,7 +5,7 @@
  * NEW Training Model:
  * - All players receive stamina recovery: staminaIntensity × 0.5 × fitnessCoachBonus
  * - Only assigned players receive specialized training:
- *   (1 - staminaIntensity) × 0.5 × assignedCoachBonus × BASE × ageFactor
+ *   (1 - staminaIntensity) × assignedCoachBonus × BASE × ageFactor × exposure
  * - Specialized training is bounded to the assigned coach's category.
  *
  * Coach limits:
@@ -100,7 +100,7 @@ export function calculateMatchExposure(recentMatchMinutes: number): number {
 
 /**
  * Calculate specialized training points for an assigned player
- * Formula: (1 - staminaIntensity) × 0.5 × assignedCoachBonus × BASE × ageFactor × exposure
+ * Formula: (1 - staminaIntensity) × assignedCoachBonus × BASE × ageFactor × exposure
  */
 export function calculateSpecializedTrainingPoints(
     age: number,
@@ -112,7 +112,6 @@ export function calculateSpecializedTrainingPoints(
     const basePoints = TRAINING_SETTINGS.BASE_WEEKLY_TRAINING;
 
     const points = (1 - staminaIntensity)
-        * 0.5
         * assignedCoachBonus
         * basePoints
         * ageFactor

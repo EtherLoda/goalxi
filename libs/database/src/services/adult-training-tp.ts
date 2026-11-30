@@ -31,9 +31,9 @@ export function computeAdultTpForAge(age: number): number {
  * same-age senior could bank with a FULL coaching setup (D9).
  *
  * A senior's specialised allowance is:
- *   `(1 - staminaIntensity) * 0.5 * coachBonus * BASE * ageFactor`
+ *   `(1 - staminaIntensity) * coachBonus * BASE * ageFactor`
  * At `staminaIntensity = 0` and max Lv5 coach (`coachBonus = 1.25`), the
- * senior ceiling is `0.5 * 1.25 * computeAdultTpForAge(age)`. Multiplying
+ * senior ceiling is `1.25 * computeAdultTpForAge(age)`. Multiplying
  * by `YOUTH_TP_CEILING_RATIO` (0.95) guarantees no youth academy setup can
  * ever out-train a same-age senior with a full coaching setup.
  */
@@ -49,8 +49,12 @@ export function computeYouthTpCeiling(age: number): number {
   );
 }
 
-/** Share of the senior weekly training pool that reaches specialised training. */
-export const ADULT_SPECIALIZED_SPLIT = 0.5;
+/**
+ * Multiplier linking `BASE_WEEKLY_TRAINING` to specialised training.
+ * Now `1.0` because `BASE_WEEKLY_TRAINING` (80 TP/wk) is already the direct
+ * specialised base with no hidden 0.5 split.
+ */
+export const ADULT_SPECIALIZED_SPLIT = 1.0;
 
 /** Highest coach bonus a senior specialist slot can produce (level 5). */
 export const ADULT_MAX_COACH_BONUS = 1.25;

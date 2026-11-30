@@ -6,6 +6,7 @@ import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { Job } from 'bullmq';
 import { NotificationService, NotificationType } from '../notification/notification.service';
 import {
+  GAME_SETTINGS,
   MatchEntity,
   MatchStatus,
   MatchType,
@@ -510,8 +511,12 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
           coachLevel,
         });
 
+      const exactAge =
+        typeof player.daysAlive === 'number' && Number.isFinite(player.daysAlive)
+          ? player.daysAlive / GAME_SETTINGS.DAYS_PER_YEAR
+          : player.age;
       const tp = computeYouthTp({
-        age: player.age,
+        age: exactAge,
         quality,
         exposure: exposureMinutes / FULL_MATCH_MINUTES,
       });

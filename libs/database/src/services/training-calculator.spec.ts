@@ -95,7 +95,6 @@ describe("TrainingCalculator", () => {
       const expected =
         Math.round(
           (1 - intensity) *
-            0.5 *
             bonus *
             TRAINING_SETTINGS.BASE_WEEKLY_TRAINING *
             getAgeTrainingFactor(age) *
@@ -105,14 +104,15 @@ describe("TrainingCalculator", () => {
     });
 
     it("calibrates 17->29 career TP so an all-7 player under Lv5 coach reaches 3x18 + 5x14", () => {
-      // Career-arc calibration pin: 12 seasons (ages 17..28) with Lv5 coach
-      // (coachBonus = 1.25), 10% stamina intensity, and 100% match exposure
-      // should yield enough TP (~8,380–8,650) for an outfielder starting at
-      // all-7 to reach 3 primary skills at 18 and 5 remaining skills at 14.
+      // Career-arc calibration pin with `cost(L) = L^2 + 20`: 12 seasons
+      // (ages 17..28) with Lv5 coach (coachBonus = 1.25), 10-15% stamina
+      // intensity, and 100% match exposure yields ~10,083-10,676 TP, matching
+      // the ~10,082 TP needed to raise 3 primaries 7->18 and 5 secondaries 7->14.
       const perYear =
         TRAINING_SETTINGS.BASE_WEEKLY_TRAINING *
         GAME_SETTINGS.SEASON_LENGTH_WEEKS;
       expect(perYear).toBe(TRAINING_SETTINGS.BASE_WEEKLY_TRAINING_PER_YEAR);
+      expect(TRAINING_SETTINGS.BASE_WEEKLY_TRAINING).toBe(80);
 
       let careerTp = 0;
       for (let age = 17; age < 29; age++) {
@@ -120,8 +120,8 @@ describe("TrainingCalculator", () => {
           calculateSpecializedTrainingPoints(age + 0.5, 0.1, 1.25, 1.0) *
           GAME_SETTINGS.SEASON_LENGTH_WEEKS;
       }
-      expect(careerTp).toBeGreaterThan(8300);
-      expect(careerTp).toBeLessThan(8900);
+      expect(careerTp).toBeGreaterThan(10000);
+      expect(careerTp).toBeLessThan(11000);
     });
 
     it("derives the weekly base from the per-year one, not a fixed literal", () => {
@@ -143,7 +143,6 @@ describe("TrainingCalculator", () => {
       const points = calculateSpecializedTrainingPoints(23, 0, 1.5);
       // Intensity 0 means the full base is earned.
       const fullBase =
-        0.5 *
         1.5 *
         TRAINING_SETTINGS.BASE_WEEKLY_TRAINING *
         getAgeTrainingFactor(23);
@@ -532,8 +531,8 @@ describe("TrainingCalculator", () => {
 
   describe("estimateWeeksToNextSkillLevel", () => {
     it("rounds up the weeks needed for the next whole level", () => {
-      // passing: 100 cost at level 10 / 1.1 speed = ~90.9 points; 50/week => 2 weeks
-      expect(estimateWeeksToNextSkillLevel(10, 12, 50, "passing")).toBe(2);
+      // passing: (10^2 + 20) = 120 cost at level 10 / 1.1 speed = ~109.09 points; 50/week => 3 weeks
+      expect(estimateWeeksToNextSkillLevel(10, 12, 50, "passing")).toBe(3);
     });
 
     it("shows 1 week when the player is already close to the next integer", () => {
