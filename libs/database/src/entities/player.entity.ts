@@ -103,6 +103,10 @@ export class PlayerEntity extends AbstractEntity {
     @Column({ type: 'varchar', length: 2, nullable: true, comment: 'ISO 3166-1 alpha-2 country code (e.g., CN, US, GB, DE)' })
     nationality?: string;
 
+    /** ISO 3166-1 alpha-2 country code. Currently China-only (`CN`); multi-country ready. */
+    @Column({ name: 'country', type: 'varchar', length: 2, nullable: false, default: 'CN' })
+    country!: string;
+
     /**
      * Absolute game-day on which this player was created (see
      * `utils/game-clock`). Age is derived from `(currentGameDay -

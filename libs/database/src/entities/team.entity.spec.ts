@@ -12,10 +12,12 @@ describe('TeamEntity — §5.1 settings 字段', () => {
         expect(team.foundedYear).toBe(1899);
     });
 
-    it('should accept city value', () => {
+    it('should accept country and province values', () => {
         const team = new TeamEntity();
-        team.city = 'Manchester';
-        expect(team.city).toBe('Manchester');
+        team.country = 'CN';
+        team.province = '广东';
+        expect(team.country).toBe('CN');
+        expect(team.province).toBe('广东');
     });
 
     it('should accept bio value', () => {

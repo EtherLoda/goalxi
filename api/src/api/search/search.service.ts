@@ -1,4 +1,9 @@
-import { LeagueEntity, PlayerEntity, TeamEntity } from '@goalxi/database';
+import {
+  LeagueEntity,
+  PlayerEntity,
+  TeamEntity,
+  parseLeagueCodeQuery,
+} from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -92,18 +97,43 @@ export class SearchService {
 
   async searchLeagues(reqDto: SearchLeaguesReqDto) {
     const limit = reqDto.limit || 10;
+    const parsed = parseLeagueCodeQuery(reqDto.q);
 
-    const leagues = await this.leagueRepo
+    const qb = this.leagueRepo
       .createQueryBuilder('league')
-      .where('LOWER(league.name) LIKE LOWER(:q)', { q: `%${reqDto.q}%` })
       .orderBy('league.tier', 'ASC')
       .addOrderBy('league.tierDivision', 'ASC')
-      .take(limit)
-      .getMany();
+      .take(limit);
+
+    if (parsed) {
+      if (parsed.tierDivision !== undefined) {
+        qb.where(
+          '(league.tier = :tier AND league.tierDivision = :div) OR LOWER(league.name) LIKE LOWER(:q)',
+          {
+            tier: parsed.tier,
+            div: parsed.tierDivision,
+            q: `%${reqDto.q}%`,
+          },
+        );
+      } else {
+        qb.where(
+          'league.tier = :tier OR LOWER(league.name) LIKE LOWER(:q)',
+          {
+            tier: parsed.tier,
+            q: `%${reqDto.q}%`,
+          },
+        );
+      }
+    } else {
+      qb.where('LOWER(league.name) LIKE LOWER(:q)', { q: `%${reqDto.q}%` });
+    }
+
+    const leagues = await qb.getMany();
 
     return leagues.map((league) => ({
       id: league.id,
       name: league.name,
+      country: league.country || 'CN',
       tier: league.tier,
       tierDivision: league.tierDivision,
     }));

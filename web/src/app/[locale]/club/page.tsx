@@ -136,10 +136,16 @@ export default function ClubOverviewPage() {
                             <span>{t("info.title")}</span>
                         </div>
                         <div className="font-body text-sm text-on-surface space-y-1">
-                            {team?.city && (
+                            {(team?.country || team?.nationality) && (
                                 <div>
-                                    <span className="text-on-surface-variant">{t("info.city")}: </span>
-                                    {team.city}
+                                    <span className="text-on-surface-variant">{t("info.country")}: </span>
+                                    {team.country ?? team.nationality}
+                                </div>
+                            )}
+                            {team?.province && (
+                                <div>
+                                    <span className="text-on-surface-variant">{t("info.province")}: </span>
+                                    {team.province}
                                 </div>
                             )}
                             {team?.foundedYear != null && (
@@ -148,7 +154,7 @@ export default function ClubOverviewPage() {
                                     {team.foundedYear}
                                 </div>
                             )}
-                            {!team?.city && team?.foundedYear == null && (
+                            {!team?.province && !team?.country && team?.foundedYear == null && (
                                 <div className="text-on-surface-variant italic">{t("info.empty")}</div>
                             )}
                         </div>

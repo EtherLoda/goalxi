@@ -178,6 +178,10 @@ export interface CreateTeamParams {
   /** ISO 3166-1 alpha-2 country code. Falls back to
    *  `DEFAULT_TEAM_NATIONALITY` when missing. */
   nationality: string;
+  /** ISO 3166-1 alpha-2 country code (defaults to `nationality` / `'CN'`). */
+  country?: string;
+  /** Province / region within the club's country (optional). */
+  province?: string | null;
   /** `true` for a BOT team, `false` for a manager-owned team.
    *  Drives: `isBot` flag, `botLevel`, starting balance,
    *  starting fans. */
@@ -282,8 +286,9 @@ export async function createTeam(
 
   // 3. Generate 16 players (2 GK + 14 outfield), with v2
   //    specialty and OVR in [ovrMin, ovrMax].
+  const teamCountry = params.country ?? params.nationality ?? DEFAULT_TEAM_NATIONALITY;
   const players = await generateTeamSquad(manager, team.id, {
-    nationality: params.nationality,
+    nationality: teamCountry,
     ovrMin,
     ovrMax,
   });
@@ -373,11 +378,17 @@ async function upsertTeam(
     existing.botLevel = params.isBot
       ? (params.botLevel ?? DEFAULT_BOT_LEVEL)
       : DEFAULT_BOT_LEVEL;
+    const country = params.country ?? params.nationality ?? DEFAULT_TEAM_NATIONALITY;
     existing.name = params.name;
-    existing.nationality = params.nationality;
+    existing.nationality = country;
+    existing.country = country;
+    if (params.province !== undefined) {
+      existing.province = params.province;
+    }
     return manager.save(existing);
   }
 
+  const country = params.country ?? params.nationality ?? DEFAULT_TEAM_NATIONALITY;
   const row = manager.create(TeamEntity, {
     name: params.name,
     leagueId: params.leagueId,
@@ -386,7 +397,9 @@ async function upsertTeam(
     botLevel: params.isBot
       ? (params.botLevel ?? DEFAULT_BOT_LEVEL)
       : DEFAULT_BOT_LEVEL,
-    nationality: params.nationality,
+    nationality: country,
+    country,
+    province: params.province ?? null,
     shortCode: params.shortCode,
     benchConfig: null,
     // Mirrors the update path above: a freshly created team with an owner is
@@ -541,13 +554,12 @@ export async function generateTeamSquad(
       isGoalkeeper,
     );
 
-    // 70% squad nationality, 30% random — same mix as the
-    // previous `generateTeamSquad`. Keeps the squad feeling
-    // like a real club without being monochromatic.
-    const playerNationality =
-      Math.random() < 0.7 ? teamNationality : pickRandomNationality();
+    // Currently China-only: every generated player inherits the club's
+    // country (`CN`). Multi-country / foreign intake will branch here
+    // once additional federations open.
+    const playerCountry = teamNationality;
     const { firstName, lastName } =
-      getRandomNameByNationality(playerNationality);
+      getRandomNameByNationality(playerCountry);
 
     // Age biased toward 22-26 prime, with younger rookies
     // (18-20) and a small veteran tail (27-30). Mirrors the
@@ -578,7 +590,8 @@ export async function generateTeamSquad(
       teamId,
       motherClubId: teamId,
       name: `${firstName} ${lastName}`,
-      nationality: playerNationality,
+      nationality: playerCountry,
+      country: playerCountry,
       createdDay,
       joinedTeamDay: today,
       isGoalkeeper,

@@ -1365,6 +1365,12 @@
       "completed": "{completed} / {total} 已赛",
       "season": "S{season} 赛季"
     },
+    "tierTitles": {
+      "1": "超级联赛",
+      "2": "甲级联赛",
+      "3": "乙级联赛",
+      "4": "业余联赛"
+    },
     "history": {
       "title": "联赛历史",
       "subtitle": "历届赛季的最终积分榜。",
@@ -2703,9 +2709,10 @@
       },
       "info": {
         "title": "身份信息",
-        "city": "城市",
+        "country": "国家",
+        "province": "省份",
         "founded": "成立年份",
-        "empty": "前往设置页补充城市和成立年份。"
+        "empty": "前往设置页查看俱乐部身份信息。"
       }
     },
     "stadium": {
@@ -3024,7 +3031,7 @@
         "foundedYear": "成立年份",
         "foundedYearHint": "范围 {min} - {max}。",
         "foundedYearInvalid": "年份必须是范围内的整数。",
-        "city": "城市",
+        "province": "省份",
         "bio": "俱乐部简介",
         "bioHint": "最多 {max} 字符 (已用 {current})",
         "bioTooLong": "简介过长。",
@@ -3042,7 +3049,7 @@
       },
       "lockedFields": {
         "sectionLabel": "注册时设定",
-        "hint": "国家、城市和成立年份在认领球队时设定,之后无法修改。"
+        "hint": "国家、省份和成立年份在认领球队时设定，之后无法修改。"
       },
       "crest": {
         "label": "队徽",

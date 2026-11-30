@@ -155,7 +155,7 @@ export default function TeamPublicPage({ params }: PageProps) {
               ) : (
                 <span>{t('noLeague')}</span>
               )}
-              {team.city ? <span>· {team.city}</span> : null}
+              {team.province ? <span>· {team.province}</span> : null}
               {team.foundedYear ? (
                 <span>
                   · {t('founded')} {team.foundedYear}

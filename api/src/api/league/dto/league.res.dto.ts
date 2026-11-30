@@ -8,6 +8,9 @@ export class LeagueResDto {
   name: string;
 
   @Expose()
+  country: string;
+
+  @Expose()
   tier: number;
 
   @Expose()

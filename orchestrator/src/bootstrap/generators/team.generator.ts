@@ -90,6 +90,81 @@ const L2_CITIES = [
   '三亚',
 ];
 
+const CITY_TO_PROVINCE: Readonly<Record<string, string>> = {
+  北京: '北京',
+  上海: '上海',
+  天津: '天津',
+  重庆: '重庆',
+  广州: '广东',
+  深圳: '广东',
+  珠海: '广东',
+  中山: '广东',
+  东莞: '广东',
+  佛山: '广东',
+  汕头: '广东',
+  惠州: '广东',
+  江门: '广东',
+  湛江: '广东',
+  茂名: '广东',
+  肇庆: '广东',
+  韶关: '广东',
+  成都: '四川',
+  武汉: '湖北',
+  杭州: '浙江',
+  温州: '浙江',
+  绍兴: '浙江',
+  金华: '浙江',
+  嘉兴: '浙江',
+  台州: '浙江',
+  湖州: '浙江',
+  丽水: '浙江',
+  衢州: '浙江',
+  舟山: '浙江',
+  南京: '江苏',
+  苏州: '江苏',
+  徐州: '江苏',
+  扬州: '江苏',
+  南通: '江苏',
+  常州: '江苏',
+  镇江: '江苏',
+  泰州: '江苏',
+  盐城: '江苏',
+  淮安: '江苏',
+  连云港: '江苏',
+  宿迁: '江苏',
+  西安: '陕西',
+  长沙: '湖南',
+  郑州: '河南',
+  济南: '山东',
+  青岛: '山东',
+  烟台: '山东',
+  潍坊: '山东',
+  大连: '辽宁',
+  沈阳: '辽宁',
+  长春: '吉林',
+  哈尔滨: '黑龙江',
+  石家庄: '河北',
+  福州: '福建',
+  厦门: '福建',
+  南昌: '江西',
+  合肥: '安徽',
+  昆明: '云南',
+  太原: '山西',
+  贵阳: '贵州',
+  南宁: '广西',
+  桂林: '广西',
+  柳州: '广西',
+  北海: '广西',
+  海口: '海南',
+  三亚: '海南',
+  兰州: '甘肃',
+  乌鲁木齐: '新疆',
+  呼和浩特: '内蒙古',
+  银川: '宁夏',
+  西宁: '青海',
+  拉萨: '西藏',
+};
+
 const ALL_KNOWN_CITIES_BY_LENGTH: readonly string[] = Array.from(
   new Set([...L1_CITIES, ...L2_CITIES]),
 ).sort((a, b) => b.length - a.length);
@@ -360,7 +435,7 @@ export class TeamGenerator {
     }
 
     this.logger.info(
-      `[TeamGenerator] Created ${teamCount} teams; running post-enrichment (city, foundedYear, jerseyTertiary, eloRating, bio, stadium.name)`,
+      `[TeamGenerator] Created ${teamCount} teams; running post-enrichment (country, province, foundedYear, jerseyTertiary, eloRating, bio, stadium.name)`,
     );
     await this.enrichAllTeams();
   }
@@ -368,13 +443,7 @@ export class TeamGenerator {
   /**
    * Post-pass: fill in the cosmetic columns the
    * shared `createTeam` helper intentionally leaves
-   * at their defaults. Touching this from
-   * `createTeam` directly would pull the
-   * city/elo logic into a function that the
-   * onboarding path also uses; keeping it here
-   * means the enrichment is an init-only concern
-   * (a freshly-claimed BOT gets a manager-set
-   * `city` + `bio` later, not via this path).
+   * at their defaults.
    *
    * Runs as a single batched UPDATE for
    * `team`/`stadium` rather than N round-trips.
@@ -389,17 +458,10 @@ export class TeamGenerator {
     const stadiumRows = await this.stadiumRepo.find();
     const stadiumByTeam = new Map(stadiumRows.map((s) => [s.teamId, s]));
 
-    // Build the per-team enrichment values once. The
-    // previous implementation issued N `teamRepo.update`
-    // + N `stadiumRepo.update` round-trips (2720 for the
-    // 1360-team pyramid) — every row in a separate
-    // transaction. The new code batches each table
-    // into a single `UPDATE … FROM (VALUES …)` per
-    // chunk, dropping the round-trip count to O(teams /
-    // CHUNK_SIZE) and the wall-clock time by ~100x.
     const teamRows: Array<{
       id: string;
-      city: string;
+      country: string;
+      province: string;
       foundedYear: number;
       jerseyColorTertiary: string;
       eloRating: number;
@@ -407,19 +469,18 @@ export class TeamGenerator {
     }> = [];
     const stadiumNameById: Array<{ id: string; name: string }> = [];
     for (const team of teams) {
-      const city = this.extractCity(team.name) ?? '中国';
+      const city = this.extractCity(team.name);
+      const province = this.extractProvince(team.name, city);
+      const country = team.country || team.nationality || 'CN';
       const foundedYear = randomInt(1950, 2010);
       const jerseyTertiary = this.randomJerseyTertiary();
-      // ELO from team OVR: a 50-OVR team is the
-      // "average" 1500; +1 OVR ≈ +20 ELO. Tight
-      // range keeps every matchday predictable
-      // for the engine (no runaway favourites).
       const eloRating = 1500 + Math.round((team.botLevel - 5) * 20);
-      const bio = `${team.name} 是位于${city}的球队，成立于 ${foundedYear} 年。`;
+      const bio = `${team.name} 是位于${province}的球队，成立于 ${foundedYear} 年。`;
 
       teamRows.push({
         id: team.id,
-        city,
+        country,
+        province,
         foundedYear,
         jerseyColorTertiary: jerseyTertiary,
         eloRating,
@@ -430,7 +491,7 @@ export class TeamGenerator {
       if (stadium) {
         stadiumNameById.push({
           id: stadium.id,
-          name: `${city}体育中心`,
+          name: `${city ?? province}体育中心`,
         });
       }
     }
@@ -469,7 +530,8 @@ export class TeamGenerator {
   private async batchUpdateTeams(
     rows: Array<{
       id: string;
-      city: string;
+      country: string;
+      province: string;
       foundedYear: number;
       jerseyColorTertiary: string;
       eloRating: number;
@@ -484,24 +546,13 @@ export class TeamGenerator {
       const params: unknown[] = [];
       let p = 1;
       for (const r of chunk) {
-        // Explicit per-column casts. The pre-fix
-        // code only cast `id::uuid`; the other 5
-        // parameters were untyped, which PG
-        // rejected with `42804 — column "..."
-        // is of type integer but expression is of
-        // type text` for `founded_year` /
-        // `elo_rating` (the int columns). The
-        // VALUES-clause column types are inferred
-        // from the cast on the FIRST tuple's first
-        // parameter, so casting every column up
-        // front avoids the inference problem and
-        // documents the column types inline.
         tuples.push(
-          `($${p++}::uuid, $${p++}::varchar, $${p++}::int, $${p++}::varchar, $${p++}::int, $${p++}::text)`,
+          `($${p++}::uuid, $${p++}::varchar, $${p++}::varchar, $${p++}::int, $${p++}::varchar, $${p++}::int, $${p++}::text)`,
         );
         params.push(
           r.id,
-          r.city,
+          r.country,
+          r.province,
           r.foundedYear,
           r.jerseyColorTertiary,
           r.eloRating,
@@ -510,13 +561,14 @@ export class TeamGenerator {
       }
       const sql = `
         UPDATE team SET
-          city                = v.city,
-          founded_year        = v.founded_year,
+          country               = v.country,
+          province              = v.province,
+          founded_year          = v.founded_year,
           jersey_color_tertiary = v.jersey_color_tertiary,
-          elo_rating          = v.elo_rating,
-          bio                 = v.bio
+          elo_rating            = v.elo_rating,
+          bio                   = v.bio
         FROM (VALUES ${tuples.join(', ')})
-          AS v(id, city, founded_year, jersey_color_tertiary, elo_rating, bio)
+          AS v(id, country, province, founded_year, jersey_color_tertiary, elo_rating, bio)
         WHERE team.id = v.id
       `;
       await this.dataSource.query(sql, params);
@@ -577,6 +629,13 @@ export class TeamGenerator {
     }
     const m = teamName.match(/^([\u4e00-\u9fff]{2,3})/);
     return m ? m[1] : null;
+  }
+
+  private extractProvince(teamName: string, city: string | null): string {
+    if (city && CITY_TO_PROVINCE[city]) {
+      return CITY_TO_PROVINCE[city];
+    }
+    return city ?? '中国';
   }
 
   private randomJerseyTertiary(): string {
@@ -640,15 +699,14 @@ export class TeamGenerator {
       });
       return taken !== null;
     });
+    const country = league.country || 'CN';
     await createTeam(manager, {
       leagueId: league.id,
       name: teamName,
-      nationality: 'CN',
+      nationality: country,
+      country,
       isBot: true,
       botLevel: 5,
-      // Bot teams have no owning user — see the
-      // docstring on `generateAllTeams` and the
-      // matching comment on `CreateTeamParams.userId`.
       userId: null,
       shortCode,
       season: 1,

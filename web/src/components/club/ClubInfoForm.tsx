@@ -142,11 +142,11 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <LockedField
                         label={t("nationality")}
-                        value={nationalityLabel(team.nationality)}
+                        value={nationalityLabel(team.country ?? team.nationality)}
                     />
                     <LockedField
-                        label={t("city")}
-                        value={team.city ?? "—"}
+                        label={t("province")}
+                        value={team.province ?? "—"}
                     />
                     <LockedField
                         label={t("foundedYear")}

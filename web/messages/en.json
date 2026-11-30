@@ -1365,6 +1365,12 @@
       "completed": "{completed} / {total} played",
       "season": "Season {season}"
     },
+    "tierTitles": {
+      "1": "Premier",
+      "2": "Division II",
+      "3": "Division III",
+      "4": "Division IV"
+    },
     "history": {
       "title": "League History",
       "subtitle": "Final standings from past seasons.",
@@ -2703,9 +2709,10 @@
       },
       "info": {
         "title": "Identity",
-        "city": "City",
+        "country": "Country",
+        "province": "Province",
         "founded": "Founded",
-        "empty": "Edit your club details in Settings to add city and founding year."
+        "empty": "View your club identity details in Settings."
       }
     },
     "stadium": {
@@ -3024,7 +3031,7 @@
         "foundedYear": "Founded Year",
         "foundedYearHint": "Between {min} and {max}.",
         "foundedYearInvalid": "Year must be a whole number in range.",
-        "city": "City",
+        "province": "Province",
         "bio": "Club Bio",
         "bioHint": "Up to {max} characters. ({current} used)",
         "bioTooLong": "Bio too long.",
@@ -3042,7 +3049,7 @@
       },
       "lockedFields": {
         "sectionLabel": "Set at registration",
-        "hint": "Country, city, and founding year are set when you claim your team and cannot be changed afterwards."
+        "hint": "Country, province, and founding year are set when you claim your team and cannot be changed afterwards."
       },
       "crest": {
         "label": "Crest",

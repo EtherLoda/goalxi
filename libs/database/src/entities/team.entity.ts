@@ -81,6 +81,14 @@ export class TeamEntity extends AbstractEntity {
     @Column({ type: 'varchar', length: 2, nullable: true, comment: 'ISO 3166-1 alpha-2 country code (e.g., CN, US, GB, DE)' })
     nationality?: string;
 
+    /** ISO 3166-1 alpha-2 country code (e.g., CN). Currently China-only; multi-country ready. */
+    @Column({ name: 'country', type: 'varchar', length: 2, nullable: false, default: 'CN' })
+    country!: string;
+
+    /** Province / state / region within the club's country (replaces legacy `city`). */
+    @Column({ name: 'province', type: 'varchar', length: 64, nullable: true })
+    province: string | null;
+
     @Column({ name: 'logo_url', type: 'varchar', default: '' })
     logoUrl: string;
 
@@ -95,9 +103,6 @@ export class TeamEntity extends AbstractEntity {
 
     @Column({ name: 'founded_year', type: 'int', nullable: true })
     foundedYear: number | null;
-
-    @Column({ name: 'city', type: 'varchar', length: 64, nullable: true })
-    city: string | null;
 
     @Column({ name: 'bio', type: 'text', nullable: true })
     bio: string | null;

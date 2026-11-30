@@ -21,6 +21,12 @@ export class TeamResDto {
   nationality?: string;
 
   @Expose()
+  country: string;
+
+  @Expose()
+  province: string | null;
+
+  @Expose()
   logoUrl: string;
 
   @Expose()
@@ -34,9 +40,6 @@ export class TeamResDto {
 
   @Expose()
   foundedYear: number | null;
-
-  @Expose()
-  city: string | null;
 
   @Expose()
   bio: string | null;

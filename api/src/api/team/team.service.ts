@@ -166,7 +166,8 @@ export class TeamService {
       id: team.id,
       name: team.name,
       shortCode: team.shortCode,
-      city: team.city ?? null,
+      country: team.country || team.nationality || 'CN',
+      province: team.province ?? null,
       foundedYear: team.foundedYear ?? null,
       logoUrl: team.logoUrl,
       jerseyColorPrimary: team.jerseyColorPrimary,
@@ -176,6 +177,7 @@ export class TeamService {
         ? {
             id: league.id,
             name: league.name,
+            country: league.country || 'CN',
             tier: league.tier,
             tierDivision: league.tierDivision,
           }
@@ -288,11 +290,14 @@ export class TeamService {
       return hit !== null;
     });
 
+    const country = reqDto.country || reqDto.nationality || 'CN';
     const team = new TeamEntity({
       userId: reqDto.userId,
       name: reqDto.name,
       shortCode,
-      nationality: reqDto.nationality,
+      nationality: country,
+      country,
+      province: reqDto.province ?? null,
       leagueId: reqDto.leagueId || null,
       logoUrl: reqDto.logoUrl || '',
       jerseyColorPrimary: reqDto.jerseyColorPrimary || '#FF0000',
@@ -303,7 +308,6 @@ export class TeamService {
       // lands in the DB as null. The PATCH endpoint refuses
       // subsequent edits - see `UpdateTeamReqDto` for the rationale.
       foundedYear: reqDto.foundedYear ?? new Date().getFullYear(),
-      city: reqDto.city ?? null,
       bio: reqDto.bio ?? null,
     });
 
@@ -312,7 +316,7 @@ export class TeamService {
     // Initialize team with a starting squad of 18 players.
     // Staff are deliberately NOT created here: a new club must hire
     // its own coaches, including the fitness coach.
-    await this.playerService.generateRandom(18, team.id, team.nationality);
+    await this.playerService.generateRandom(18, team.id, team.country);
 
     const startingSquad = await PlayerEntity.find({
       where: { teamId: team.id },
@@ -538,12 +542,13 @@ export class TeamService {
       name: team.name,
       shortCode: team.shortCode,
       nationality: team.nationality,
+      country: team.country || team.nationality || 'CN',
+      province: team.province ?? null,
       logoUrl: team.logoUrl,
       jerseyColorPrimary: team.jerseyColorPrimary,
       jerseyColorSecondary: team.jerseyColorSecondary,
       jerseyColorTertiary: team.jerseyColorTertiary,
       foundedYear: team.foundedYear,
-      city: team.city,
       bio: team.bio,
       benchConfig: team.benchConfig,
       staminaTrainingIntensity: team.staminaTrainingIntensity,

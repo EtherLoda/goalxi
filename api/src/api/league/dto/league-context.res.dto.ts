@@ -14,6 +14,9 @@ export class LeagueNeighbourDto {
   @Expose()
   name: string;
 
+  @Expose()
+  country?: string;
+
   /** 1 = top flight. */
   @Expose()
   tier: number;

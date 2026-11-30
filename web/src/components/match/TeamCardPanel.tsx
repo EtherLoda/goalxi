@@ -109,7 +109,7 @@ function TeamCardContent({ team }: { team: TeamSummary }) {
             {team.name}
           </Link>
           <div className="mt-0.5 truncate font-label text-kicker uppercase tracking-[0.14em] text-outline">
-            {[team.city, team.league?.name].filter(Boolean).join(' · ') || t('noValue')}
+            {[team.province, team.league?.name].filter(Boolean).join(' · ') || t('noValue')}
           </div>
         </div>
       </div>

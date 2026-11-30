@@ -118,17 +118,18 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     // batch refactor.)
     expect(dataSource.query).toHaveBeenCalledTimes(2);
 
-    // Team update: the bind params are 6-tuples
-    // (id, city, foundedYear, jerseyColorTertiary,
+    // Team update: the bind params are 7-tuples
+    // (id, country, province, foundedYear, jerseyColorTertiary,
     // eloRating, bio) per row.
     const teamParams = firstBindParams(dataSource.query);
     expect(teamParams[0]).toBe('T1');
-    expect(teamParams[1]).toBe('北京');
-    expect(teamParams[2]).toBeGreaterThanOrEqual(1950);
-    expect(teamParams[2]).toBeLessThanOrEqual(2010);
-    expect(teamParams[4]).toBe(1500); // botLevel 5 → mid ELO
-    expect(teamParams[5]).toContain('北京');
-    expect(teamParams[3]).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(teamParams[1]).toBe('CN');
+    expect(teamParams[2]).toBe('北京');
+    expect(teamParams[3]).toBeGreaterThanOrEqual(1950);
+    expect(teamParams[3]).toBeLessThanOrEqual(2010);
+    expect(teamParams[5]).toBe(1500); // botLevel 5 → mid ELO
+    expect(teamParams[6]).toContain('北京');
+    expect(teamParams[4]).toMatch(/^#[0-9A-F]{6}$/i);
 
     // Stadium update: the bind params are 2-tuples
     // (id, name) per row.
@@ -137,11 +138,11 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     expect(stadiumParams[1]).toBe('北京体育中心');
   });
 
-  it('extracts exact city names for Chinese mascot/sponsor suffixes and 4-char cities', async () => {
+  it('maps known cities (including Chinese suffixes and 4-char cities) to exact provinces', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     teamRepo.find.mockResolvedValue([
       { id: 'T1', name: '北京雄狮', leagueId: 'L1', botLevel: 5 },
-      { id: 'T2', name: '上海能源', leagueId: 'L1', botLevel: 5 },
+      { id: 'T2', name: '深圳能源', leagueId: 'L1', botLevel: 5 },
       { id: 'T3', name: '乌鲁木齐FC', leagueId: 'L2', botLevel: 5 },
       { id: 'T4', name: '呼和浩特钢铁', leagueId: 'L2', botLevel: 5 },
       { id: 'T5', name: '石家庄飞鹰', leagueId: 'L2', botLevel: 5 },
@@ -157,23 +158,24 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     await (gen as any).enrichAllTeams();
 
     const teamParams = firstBindParams(dataSource.query);
-    // 6-tuples: (id, city, foundedYear, jerseyColorTertiary, eloRating, bio)
-    expect(teamParams[1]).toBe('北京');
-    expect(teamParams[7]).toBe('上海');
-    expect(teamParams[13]).toBe('乌鲁木齐');
-    expect(teamParams[19]).toBe('呼和浩特');
-    expect(teamParams[25]).toBe('石家庄');
+    // 7-tuples: (id, country, province, foundedYear, jerseyColorTertiary, eloRating, bio)
+    expect(teamParams[1]).toBe('CN');
+    expect(teamParams[2]).toBe('北京');
+    expect(teamParams[9]).toBe('广东');
+    expect(teamParams[16]).toBe('新疆');
+    expect(teamParams[23]).toBe('内蒙古');
+    expect(teamParams[30]).toBe('河北');
 
     const stadiumParams = lastBindParams(dataSource.query);
     // 2-tuples: (id, name)
     expect(stadiumParams[1]).toBe('北京体育中心');
-    expect(stadiumParams[3]).toBe('上海体育中心');
+    expect(stadiumParams[3]).toBe('深圳体育中心');
     expect(stadiumParams[5]).toBe('乌鲁木齐体育中心');
     expect(stadiumParams[7]).toBe('呼和浩特体育中心');
     expect(stadiumParams[9]).toBe('石家庄体育中心');
   });
 
-  it('falls back to "中国" when no city prefix is found', async () => {
+  it('falls back to "中国" when no province/city prefix is found', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     const t = {
       id: 'T2',
@@ -189,7 +191,8 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     // Only the team update; no stadium row to update.
     expect(dataSource.query).toHaveBeenCalledTimes(1);
     const teamParams = firstBindParams(dataSource.query);
-    expect(teamParams[1]).toBe('中国');
+    expect(teamParams[1]).toBe('CN');
+    expect(teamParams[2]).toBe('中国');
   });
 
   it('scales ELO with botLevel', async () => {
@@ -207,7 +210,7 @@ describe('TeamGenerator — post-enrich (batched)', () => {
 
     // 1500 + (7-5)*20 = 1540
     const teamParams = firstBindParams(dataSource.query);
-    expect(teamParams[4]).toBe(1540);
+    expect(teamParams[5]).toBe(1540);
   });
 
   /**

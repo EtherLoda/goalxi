@@ -167,6 +167,7 @@ interface RecentFormRow {
 interface PyramidLeagueNode {
   id: string;
   name: string;
+  country: string;
   tier: number;
   tierDivision: number;
   maxTeams: number;
@@ -397,12 +398,14 @@ export class LeagueService {
   private toNeighbour(league: {
     id: string;
     name: string;
+    country?: string;
     tier: number;
     tierDivision: number;
   }): LeagueNeighbourDto {
     return {
       id: league.id,
       name: league.name,
+      country: league.country || 'CN',
       tier: league.tier,
       tierDivision: league.tierDivision,
     };
@@ -416,6 +419,7 @@ export class LeagueService {
       return leagues.map((l) => ({
         id: l.id,
         name: l.name,
+        country: l.country || 'CN',
         tier: l.tier,
         tierDivision: l.tierDivision,
         maxTeams: l.maxTeams,
@@ -462,6 +466,7 @@ export class LeagueService {
     return plainToInstance(LeagueResDto, {
       id: league.id,
       name: league.name,
+      country: league.country || 'CN',
       tier: league.tier,
       tierDivision: league.tierDivision,
       maxTeams: league.maxTeams,
@@ -1417,6 +1422,7 @@ export class LeagueService {
     return plainToInstance(LeagueResDto, {
       id: league.id,
       name: league.name,
+      country: league.country || 'CN',
       tier: league.tier,
       tierDivision: league.tierDivision,
       maxTeams: league.maxTeams,

@@ -29,6 +29,10 @@ export class TeamSummaryLeagueDto {
   @Expose()
   @ApiProperty()
   tierDivision: number;
+
+  @Expose()
+  @ApiProperty()
+  country: string;
 }
 
 export class TeamSummaryManagerDto {
@@ -151,8 +155,12 @@ export class TeamSummaryResDto {
   shortCode: string;
 
   @Expose()
+  @ApiProperty()
+  country: string;
+
+  @Expose()
   @ApiProperty({ nullable: true })
-  city: string | null;
+  province: string | null;
 
   @Expose()
   @ApiProperty({ nullable: true })

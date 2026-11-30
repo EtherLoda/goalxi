@@ -1050,6 +1050,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
     jest.spyOn(service, 'findOne').mockResolvedValue({
       id: LEAGUE,
       name: 'Top Division',
+      country: 'CN',
       tier: 1,
       tierDivision: 1,
       maxTeams: 16,
@@ -1167,6 +1168,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
     jest.spyOn(service, 'findOne').mockResolvedValue({
       id: LEAGUE,
       name: 'Top Division',
+      country: 'CN',
       tier: 1,
       tierDivision: 1,
       maxTeams: 16,
@@ -1248,6 +1250,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
     jest.spyOn(service, 'findOne').mockResolvedValue({
       id: LEAGUE,
       name: 'Top Division',
+      country: 'CN',
       tier: 1,
       tierDivision: 1,
       maxTeams: 16,

@@ -43,6 +43,10 @@ export class PlayerPublicResDto {
   @Expose()
   nationality?: string;
 
+  @StringField({ minLength: 2, maxLength: 2 })
+  @Expose()
+  country: string;
+
   @NumberField({ int: true })
   @Expose()
   createdDay: number;

@@ -341,7 +341,8 @@ interface Team {
   jerseyColorSecondary: string;
   jerseyColorTertiary?: string;
   foundedYear?: number | null;
-  city?: string | null;
+  country?: string;
+  province?: string | null;
   bio?: string | null;
   logoUrl?: string;
   nationality?: string;
@@ -389,7 +390,8 @@ export interface TeamSummary {
   id: string;
   name: string;
   shortCode: string;
-  city: string | null;
+  country: string;
+  province: string | null;
   foundedYear: number | null;
   logoUrl: string;
   jerseyColorPrimary: string;
@@ -398,6 +400,7 @@ export interface TeamSummary {
   league: {
     id: string;
     name: string;
+    country?: string;
     tier: number;
     tierDivision: number;
   } | null;
@@ -643,6 +646,7 @@ interface CreatePresetPayload {
 interface League {
   id: string;
   name: string;
+  country?: string;
   tier: number;
   tierDivision: number;
   /** Per-league capacity and cut-offs; the standings need them to draw zones. */
@@ -656,6 +660,7 @@ interface League {
 export interface LeagueNeighbour {
   id: string;
   name: string;
+  country?: string;
   tier: number;
   tierDivision: number;
 }
@@ -899,6 +904,7 @@ interface Player {
   teamId: string | null;
   name: string;
   nationality?: string;
+  country?: string;
   /** [RFC 0001] Replaced by `createdDay`. Kept optional for backward compat. */
   birthday?: string;
   /** [RFC 0001] Absolute game-day on which the player was created. */

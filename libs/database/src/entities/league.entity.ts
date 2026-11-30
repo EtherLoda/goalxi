@@ -1,14 +1,20 @@
 import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
-import { Column, DeleteDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, DeleteDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('league')
+@Index('IDX_league_country_tier_division', ['country', 'tier', 'tierDivision'])
 export class LeagueEntity extends AbstractEntity {
     @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_league_id' })
     id!: Uuid;
 
+    /** Canonical league code: `I`, `II.1`..`II.4`, `III.1`..`III.16`, `IV.1`..`IV.64` */
     @Column({ type: 'varchar', nullable: false })
     name!: string;
+
+    /** ISO 3166-1 alpha-2 country code (multi-country pyramid reservation, e.g., CN, GB, ES) */
+    @Column({ name: 'country', type: 'varchar', length: 2, nullable: false, default: 'CN' })
+    country!: string;
 
     /** 1 = 顶级, 2 = 二级, 3 = 三级, 以此类推 */
     @Column({ type: 'int', nullable: false, default: 1 })

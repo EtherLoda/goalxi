@@ -47,6 +47,12 @@ export default function LeagueHeader({
   context,
 }: LeagueHeaderProps) {
   const t = useTranslations();
+  const tier = context?.league.tier;
+  const tierTitle =
+    tier && tier >= 1 && tier <= 4
+      ? t(`league.tierTitles.${tier}` as "league.tierTitles.1")
+      : null;
+  const displayTitle = tierTitle ? `${leagueName} · ${tierTitle}` : leagueName;
 
   return (
     <header className="relative overflow-hidden glass-panel rounded-2xl px-6 py-5">
@@ -63,7 +69,7 @@ export default function LeagueHeader({
         </p>
 
         <h1 className="mt-1.5 font-headline text-2xl md:text-3xl font-black tracking-tight text-on-surface leading-none">
-          {leagueName}
+          {displayTitle}
         </h1>
 
         {/* Band 2 — the pyramid strip. */}

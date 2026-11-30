@@ -16,6 +16,12 @@ export class CreateTeamReqDto {
   @StringFieldOptional({ minLength: 2, maxLength: 2 })
   nationality?: string;
 
+  @StringFieldOptional({ minLength: 2, maxLength: 2 })
+  country?: string;
+
+  @StringFieldOptional({ maxLength: 64 })
+  province?: string;
+
   @UUIDField({ required: false })
   leagueId?: string;
 
@@ -37,9 +43,6 @@ export class CreateTeamReqDto {
     max: new Date().getFullYear(),
   })
   foundedYear?: number;
-
-  @StringFieldOptional({ maxLength: 64 })
-  city?: string;
 
   @StringFieldOptional({ maxLength: 2000 })
   bio?: string;

@@ -45,6 +45,10 @@ export class YouthPlayerEntity extends AbstractEntity {
   @Column({ type: 'varchar', length: 2, nullable: true })
   nationality?: string | null;
 
+  /** ISO 3166-1 alpha-2 country code. Currently China-only (`CN`); multi-country ready. */
+  @Column({ name: 'country', type: 'varchar', length: 2, nullable: false, default: 'CN' })
+  country!: string;
+
   @Column({ type: 'varchar', length: 8, nullable: true })
   position?: string | null;
 

@@ -64,6 +64,7 @@ export * from "./utils/auto-lineup.util";
 export * from "./utils/player-id.util";
 export * from "./utils/short-code.util";
 export * from "./utils/game-clock";
+export * from "./utils/league-code";
 export * from "./utils/schedule-week";
 export * from "./types/common.type";
 export * from "./constants/finance.constants";

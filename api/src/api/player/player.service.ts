@@ -273,10 +273,10 @@ export class PlayerService {
     const players: PlayerResDto[] = [];
 
     for (let i = 0; i < count; i++) {
-      // Use provided nationality or generate random one
-      const playerNationality = nationality || getRandomNationality();
+      // Currently China-only: default to 'CN' unless explicitly specified.
+      const playerCountry = nationality || 'CN';
       const { firstName, lastName } =
-        getRandomNameByNationality(playerNationality);
+        getRandomNameByNationality(playerCountry);
       const isGoalkeeper = Math.random() < 0.1; // 10% chance to be a GK
 
       const [currentSkills, potentialSkills] =
@@ -288,7 +288,8 @@ export class PlayerService {
 
       const player = new PlayerEntity({
         name: `${firstName} ${lastName}`,
-        nationality: playerNationality,
+        nationality: playerCountry,
+        country: playerCountry,
         teamId: teamId || null,
         motherClubId: teamId || null,
         joinedTeamDay: teamId ? currentGameDay() : null,
@@ -462,6 +463,7 @@ export class PlayerService {
       teamName: player.team?.name ?? null,
       name: player.name,
       nationality: player.nationality,
+      country: player.country || player.nationality || 'CN',
       createdDay: player.createdDay,
       isYouth: player.isYouth,
       age: years,
