@@ -5,7 +5,7 @@
  *   1. Does the player have a specialty at all?
  *      (Unified 40% has-spec / 60% no-spec for both outfield and GK)
  *   2. If yes, what tier?
- *      (4% Gold / 12% Silver / 24% Bronze — 1:3:6 ratio)
+ *      (4% Diamond / 12% Gold / 24% Silver — 1:3:6 ratio)
  *   3. If yes, which code?
  *      (Uniform over the position-appropriate pool via `getActivePool`:
  *       9 universal codes for outfield, 6 GK-compatible codes for GK)
@@ -37,21 +37,21 @@ export function rollSpecialty(
 
   // Single roll drives both the "has spec" decision and the tier:
   //   0–60  → no spec (60%)
-  //   60–64 → GOLD    (4%)
-  //   64–76 → SILVER  (12%)
-  //   76–100→ BRONZE  (24%)
+  //   60–64 → DIAMOND (4%)
+  //   64–76 → GOLD    (12%)
+  //   76–100→ SILVER  (24%)
   const r = rand() * 100;
   if (r < dist.NO_SPEC) {
     return null;
   }
 
   let tier: SpecialtyTier;
-  if (r < dist.NO_SPEC + dist.GOLD) {
+  if (r < dist.NO_SPEC + dist.DIAMOND) {
+    tier = 'DIAMOND';
+  } else if (r < dist.NO_SPEC + dist.DIAMOND + dist.GOLD) {
     tier = 'GOLD';
-  } else if (r < dist.NO_SPEC + dist.GOLD + dist.SILVER) {
-    tier = 'SILVER';
   } else {
-    tier = 'BRONZE';
+    tier = 'SILVER';
   }
 
   const pool = getActivePool(isGoalkeeper);
@@ -75,5 +75,5 @@ export function rollSpecialtyOrThrow(
   const fallback: ActiveCoreSpecialty = isGoalkeeper
     ? 'WALL'
     : 'PLAYMAKER';
-  return { code: fallback, tier: 'BRONZE' };
+  return { code: fallback, tier: 'SILVER' };
 }

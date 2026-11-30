@@ -84,9 +84,9 @@ export class PlayerPublicResDto {
   specialty?: string | null;
 
   /**
-   * v2 core specialty — primary path. The 50% of players who have no
-   * specialty (5/15/30/50 distribution) get `coreSpecialty = null`
-   * and `coreSpecialtyTier = 'BRONZE'` (the tier is meaningless
+   * v3 core specialty — primary path. The 60% of players who have no
+   * specialty (4/12/24/60 distribution) get `coreSpecialty = null`
+   * and `coreSpecialtyTier = 'SILVER'` (the tier is meaningless
    * without a code, but we always emit it so the FE can render the
    * tier badge unconditionally).
    */
@@ -96,7 +96,7 @@ export class PlayerPublicResDto {
 
   @StringFieldOptional()
   @Expose()
-  coreSpecialtyTier?: 'GOLD' | 'SILVER' | 'BRONZE';
+  coreSpecialtyTier?: 'DIAMOND' | 'GOLD' | 'SILVER';
 
   @NumberField({ int: true })
   @Expose()

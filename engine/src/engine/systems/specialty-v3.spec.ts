@@ -14,7 +14,7 @@ function mkPlayer(
   id: number,
   pos: string,
   coreSpecialty: string | null = null,
-  tier: 'GOLD' | 'SILVER' | 'BRONZE' = 'SILVER',
+  tier: 'DIAMOND' | 'GOLD' | 'SILVER' = 'GOLD',
 ): Player {
   return {
     id,
@@ -47,13 +47,13 @@ function mkPlayer(
 function mkTeam(
   name: string,
   idBase: number,
-  overrides: Record<number, { code: string | null; tier?: 'GOLD' | 'SILVER' | 'BRONZE' }> = {},
+  overrides: Record<number, { code: string | null; tier?: 'DIAMOND' | 'GOLD' | 'SILVER' }> = {},
 ): Team {
   const slots = ['GK', 'LB', 'CBL', 'CBR', 'RB', 'CML', 'CM', 'CMR', 'CFL', 'CF', 'CFR'];
   const players: TacticalPlayer[] = slots.map((slot, idx) => {
     const ov = overrides[idx];
     return {
-      player: mkPlayer(idBase + idx, slot, ov?.code ?? null, ov?.tier ?? 'SILVER'),
+      player: mkPlayer(idBase + idx, slot, ov?.code ?? null, ov?.tier ?? 'GOLD'),
       positionKey: slot,
       lineupSlotKey: slot,
     };
@@ -123,14 +123,14 @@ describe('Specialty v3 · Budget & Counterfactual CRN', () => {
     expect(budget.getProactivePerMomentProb(zeroW, 45, 20)).toBe(0);
 
     const scarceW = budget.computeEffectiveWeight(
-      mkTeam('A', 100, { 9: { code: 'POACHER', tier: 'SILVER' } }).players,
+      mkTeam('A', 100, { 9: { code: 'POACHER', tier: 'GOLD' } }).players,
       mkTeam('B', 200).players,
     );
     expect(scarceW).toBeCloseTo(1.0, 5);
 
-    const fullSpec: Record<number, { code: string; tier: 'GOLD' }> = {};
-    for (let i = 1; i <= 10; i++) fullSpec[i] = { code: 'SPEEDSTER', tier: 'GOLD' };
-    fullSpec[0] = { code: 'WALL', tier: 'GOLD' };
+    const fullSpec: Record<number, { code: string; tier: 'DIAMOND' }> = {};
+    for (let i = 1; i <= 10; i++) fullSpec[i] = { code: 'SPEEDSTER', tier: 'DIAMOND' };
+    fullSpec[0] = { code: 'WALL', tier: 'DIAMOND' };
     const fullW = budget.computeEffectiveWeight(
       mkTeam('A', 100, fullSpec).players,
       mkTeam('B', 200, fullSpec).players,
@@ -183,20 +183,20 @@ describe('Specialty v3 · MatchEngine integration smoke', () => {
     ];
 
     for (let m = 0; m < 120; m++) {
-      const homeOv: Record<number, { code: string; tier: 'GOLD' }> = {
-        0: { code: gkSpecList[m % gkSpecList.length], tier: 'GOLD' },
+      const homeOv: Record<number, { code: string; tier: 'DIAMOND' }> = {
+        0: { code: gkSpecList[m % gkSpecList.length], tier: 'DIAMOND' },
       };
-      const awayOv: Record<number, { code: string; tier: 'GOLD' }> = {
-        0: { code: gkSpecList[(m + 3) % gkSpecList.length], tier: 'GOLD' },
+      const awayOv: Record<number, { code: string; tier: 'DIAMOND' }> = {
+        0: { code: gkSpecList[(m + 3) % gkSpecList.length], tier: 'DIAMOND' },
       };
       for (let i = 1; i <= 10; i++) {
         homeOv[i] = {
           code: ACTIVE_SPECIALTIES[(m + i) % ACTIVE_SPECIALTIES.length],
-          tier: 'GOLD',
+          tier: 'DIAMOND',
         };
         awayOv[i] = {
           code: ACTIVE_SPECIALTIES[(m + i + 4) % ACTIVE_SPECIALTIES.length],
-          tier: 'GOLD',
+          tier: 'DIAMOND',
         };
       }
       const home = mkTeam('Home', 1000 + m * 30, homeOv);

@@ -22,13 +22,13 @@ import type { Player } from '../../types/player.types';
 function makePlayer(overrides: Partial<{
     id: number;
     coreSpecialty: string | null;
-    coreSpecialtyTier: 'GOLD' | 'SILVER' | 'BRONZE';
+    coreSpecialtyTier: 'DIAMOND' | 'GOLD' | 'SILVER';
 }> = {}): Player {
     return {
         id: overrides.id ?? 1,
         attributes: {
             coreSpecialty: overrides.coreSpecialty ?? null,
-            coreSpecialtyTier: overrides.coreSpecialtyTier ?? 'BRONZE',
+            coreSpecialtyTier: overrides.coreSpecialtyTier ?? 'SILVER',
         },
     } as unknown as Player;
 }
@@ -57,21 +57,21 @@ describe('SpecialtyAttributionRecorder (RFC 0003)', () => {
             expect(r.snapshot()).toBeUndefined();
         });
 
-        it('records a Gold AERIAL_THREAT firing on shot_header', () => {
+        it('records a Diamond AERIAL_THREAT firing on shot_header', () => {
             const r = new SpecialtyAttributionRecorder();
             const p = makePlayer({
                 id: 42,
                 coreSpecialty: 'AERIAL_THREAT',
-                coreSpecialtyTier: 'GOLD',
+                coreSpecialtyTier: 'DIAMOND',
             });
-            // 1.10 base, Gold tier 1.4 → 1.10^1.4 ≈ 1.143
+            // 1.10 base, Diamond tier 1.4 → 1.10^1.4 ≈ 1.143
             r.record(p, 'shot_header', 'shooter', true, 1.143);
             const snap = r.snapshot();
             expect(snap).toHaveLength(1);
             expect(snap![0]).toEqual({
                 playerId: 42,
                 specialtyCode: 'AERIAL_THREAT',
-                tier: 'GOLD',
+                tier: 'DIAMOND',
                 effectKey: 'shot_header',
                 multiplier: 1.143,
                 role: 'shooter',
@@ -79,19 +79,19 @@ describe('SpecialtyAttributionRecorder (RFC 0003)', () => {
             });
         });
 
-        it('records a Bronze player with the actual tier, not defaulting to Silver', () => {
-            // The recorder must NOT default tier to SILVER — the
-            // leaf's `tier ?? 'BRONZE'` is for the math, but the
+        it('records a Silver player with the actual tier, not defaulting to Gold', () => {
+            // The recorder must NOT default tier to GOLD — the
+            // leaf's `tier ?? 'SILVER'` is for the math, but the
             // attribution payload uses whatever the engine
             // actually saw. We pass it through verbatim.
             const r = new SpecialtyAttributionRecorder();
             const p = makePlayer({
                 id: 7,
                 coreSpecialty: 'WALL',
-                coreSpecialtyTier: 'BRONZE',
+                coreSpecialtyTier: 'SILVER',
             });
             r.record(p, 'gk_save', 'gk', true, 1.069);
-            expect(r.snapshot()![0].tier).toBe('BRONZE');
+            expect(r.snapshot()![0].tier).toBe('SILVER');
         });
 
         it('records v3 event-level contributions even when multiplier === 1.0', () => {
@@ -99,7 +99,7 @@ describe('SpecialtyAttributionRecorder (RFC 0003)', () => {
             const p = makePlayer({
                 id: 99,
                 coreSpecialty: 'SPEEDSTER',
-                coreSpecialtyTier: 'GOLD',
+                coreSpecialtyTier: 'DIAMOND',
             });
             r.record(p, 'speed_burst', 'shooter', true, 1.0, {
                 kind: 'signature',
@@ -112,7 +112,7 @@ describe('SpecialtyAttributionRecorder (RFC 0003)', () => {
             expect(snap![0]).toEqual({
                 playerId: 99,
                 specialtyCode: 'SPEEDSTER',
-                tier: 'GOLD',
+                tier: 'DIAMOND',
                 effectKey: 'speed_burst',
                 multiplier: 1.0,
                 role: 'shooter',
@@ -129,7 +129,7 @@ describe('SpecialtyAttributionRecorder (RFC 0003)', () => {
             const p = makePlayer({
                 id: 18,
                 coreSpecialty: 'DRIBBLER',
-                coreSpecialtyTier: 'BRONZE',
+                coreSpecialtyTier: 'SILVER',
             });
             r.record(p, 'overdribble_dispossessed', 'attacker', true, 1.0, {
                 kind: 'negative',

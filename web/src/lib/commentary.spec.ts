@@ -1996,7 +1996,7 @@ describe('Specialty v3 · scenario-driven bilingual commentary', () => {
         {
           playerId: 11,
           specialtyCode: 'DRIBBLER',
-          tier: 'BRONZE',
+          tier: 'SILVER',
           effectKey: 'overdribble_dispossessed',
           multiplier: 1.0,
           role: 'attacker',

@@ -9,7 +9,7 @@ import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { formTier, formToneClass, staminaTier, staminaToneClass } from '@/lib/condition-tone';
-import { getSpecialtyLabel } from '@/lib/specialties';
+import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
 import type { Player } from '@/lib/api';
 
 interface SquadPlayerRowProps {
@@ -97,13 +97,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
           ) : null}
           {player.coreSpecialty ? (
             <span
-              className={`flex h-4 w-4 shrink-0 items-center justify-center ${
-                player.coreSpecialtyTier === 'GOLD'
-                  ? 'text-tertiary'
-                  : player.coreSpecialtyTier === 'SILVER'
-                    ? 'text-on-surface-variant'
-                    : 'text-outline'
-              }`}
+              className={`flex h-4 w-4 shrink-0 items-center justify-center ${getSpecialtyTierTextClass(player.coreSpecialtyTier)}`}
               title={getSpecialtyLabel(player.coreSpecialty, locale === 'en' ? 'en' : 'zh')}
             >
               <SpecialtyIcon

@@ -228,15 +228,15 @@ export class PlayerEntity extends AbstractEntity {
     coreSpecialty?: string | null;
 
     /**
-     * Tier for the core specialty (GOLD / SILVER / BRONZE). Only
+     * Tier for the core specialty (DIAMOND / GOLD / SILVER). Only
      * meaningful when `coreSpecialty` is NOT NULL — but kept NOT NULL
-     * with a BRONZE default so read paths don't have to coalesce.
+     * with a SILVER default so read paths don't have to coalesce.
      *
      * Tier is **independent of player attributes** (random distribution
      * at generation time, not derived from primary-attribute value).
      */
-    @Column({ name: 'core_specialty_tier', type: 'varchar', length: 8, default: 'BRONZE' })
-    coreSpecialtyTier?: 'GOLD' | 'SILVER' | 'BRONZE';
+    @Column({ name: 'core_specialty_tier', type: 'varchar', length: 8, default: 'SILVER' })
+    coreSpecialtyTier?: 'DIAMOND' | 'GOLD' | 'SILVER';
 
     // Legacy single-specialty field — kept for backwards compat with
     // existing UI code paths and the in-flight migration. Once

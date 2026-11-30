@@ -6,7 +6,7 @@ import { type TransferAuction } from "@/lib/api";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { barClassFor } from "@/components/player/skill-display";
-import { getSpecialtyLabel } from "@/lib/specialties";
+import { getSpecialtyLabel, getSpecialtyTierTextClass } from "@/lib/specialties";
 import { StatTile } from "@/components/player/profile/player-profile-primitives";
 import { formToneClass, formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
 import { ExperienceTierLabel } from "@/components/ExperienceTierLabel";
@@ -177,13 +177,7 @@ export default function TransferPlayerCard({
             ) : null}
             {player.coreSpecialty ? (
               <span
-                className={`inline-flex items-center gap-micro font-label text-kicker font-bold ${
-                  player.coreSpecialtyTier === "GOLD"
-                    ? "text-tertiary"
-                    : player.coreSpecialtyTier === "SILVER"
-                      ? "text-on-surface-variant"
-                      : "text-outline"
-                }`}
+                className={`inline-flex items-center gap-micro font-label text-kicker font-bold ${getSpecialtyTierTextClass(player.coreSpecialtyTier)}`}
               >
                 <SpecialtyIcon
                   code={player.coreSpecialty}

@@ -11,7 +11,7 @@ import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 
 type SpecialtyTier = NonNullable<React.ComponentProps<typeof SpecialtyIcon>["tier"]>;
 import { Tooltip } from "@/components/ui/Tooltip";
-import { getSpecialtyLabel } from "@/lib/specialties";
+import { getSpecialtyLabel, getSpecialtyTierTextClass } from "@/lib/specialties";
 import type { AcademyPlayer } from "@/lib/api";
 
 /** How many of the player skills the scout has pinned at all. */
@@ -116,11 +116,7 @@ export function AcademyPlayerRow({
             <span
               className={clsx(
                 "flex h-4 w-4 shrink-0 items-center justify-center",
-                player.specialty.tier === "GOLD"
-                  ? "text-tertiary"
-                  : player.specialty.tier === "SILVER"
-                    ? "text-on-surface-variant"
-                    : "text-outline",
+                getSpecialtyTierTextClass(player.specialty.tier),
               )}
               title={getSpecialtyLabel(player.specialty.code, locale === "en" ? "en" : "zh")}
             >

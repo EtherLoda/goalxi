@@ -50,7 +50,7 @@ export class SpecialtyAttributionRecorder {
     const entry: SpecialtyContribution = {
       playerId: player.id,
       specialtyCode: code,
-      tier: player.attributes.coreSpecialtyTier ?? 'BRONZE',
+      tier: player.attributes.coreSpecialtyTier ?? 'SILVER',
       effectKey,
       multiplier,
       role,

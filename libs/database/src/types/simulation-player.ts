@@ -76,7 +76,7 @@ export interface SimulationPlayerAttributes {
      * `isActiveSpecialty()` before applying tier multipliers.
      */
     coreSpecialty?: string | null;
-    coreSpecialtyTier?: 'GOLD' | 'SILVER' | 'BRONZE';
+    coreSpecialtyTier?: 'DIAMOND' | 'GOLD' | 'SILVER';
 }
 
 export type PlayerAbility =
@@ -167,7 +167,7 @@ export function toSimulationPlayer(entity: PlayerEntity): SimulationPlayer {
     // kept above for backwards compat but new code should read this.
     if (entity.coreSpecialty != null) {
         attributes.coreSpecialty = entity.coreSpecialty;
-        attributes.coreSpecialtyTier = entity.coreSpecialtyTier ?? 'BRONZE';
+        attributes.coreSpecialtyTier = entity.coreSpecialtyTier ?? 'SILVER';
     }
 
     return {
@@ -223,7 +223,7 @@ export function toSimulationYouthPlayer(entity: PlayerEntity): SimulationPlayer 
     // v2 core specialty (same as toSimulationPlayer)
     if (entity.coreSpecialty != null) {
         attributes.coreSpecialty = entity.coreSpecialty;
-        attributes.coreSpecialtyTier = entity.coreSpecialtyTier ?? 'BRONZE';
+        attributes.coreSpecialtyTier = entity.coreSpecialtyTier ?? 'SILVER';
     }
 
     // Youth players use defaults for stamina/form/experience

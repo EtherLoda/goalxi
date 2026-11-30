@@ -246,7 +246,7 @@ The 12 specialties are mostly "decision / attack / defense" bonuses, but a few h
 There is **no dedicated pre-match settings page** for set pieces / special events. What you **can** do is prepare indirectly:
 
 1. **Pick the lineup** — favor players with high `freeKicks` / `penalties` (especially AM / CM) so they become the taker candidates
-2. **Pick the GK** — favor a GK with `SAVING_MASTER` (GOLD > SILVER > BRONZE) for penalty defense
+2. **Pick the GK** — favor a GK with `SAVING_MASTER` (DIAMOND > GOLD > SILVER) for penalty defense
 3. **Specialty mix** — possession-heavy system? Look for `POACHER` / `AERIAL_THREAT` / `COMPOSED`; counter-attack? Look for `SPEEDSTER`
 4. **Bench config** — every same-position slot must have a sub, otherwise a moderate / severe injury is **a direct send-off** (10 men)
 5. **Tactics — defensive line** — drives the **attacking press** vs **counter-exposure** trade-off (no offside effect today, see the "Offside" section above)

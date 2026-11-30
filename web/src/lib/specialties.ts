@@ -50,7 +50,38 @@ export type SpecialtyCode =
   | "REBND"
   | "FSTRT";
 
-export type SpecialtyTier = "GOLD" | "SILVER" | "BRONZE";
+export type SpecialtyTier = "DIAMOND" | "GOLD" | "SILVER";
+
+/**
+ * Text color class per specialty tier, matched to the player rating stars
+ * in `MatchRatingStars.tsx`:
+ *   DIAMOND = sky-400   (#38bdf8, Diamond star primary)
+ *   GOLD    = amber-400 (#fbbf24, Gold star / signalGold)
+ *   SILVER  = slate-300 (#cbd5e1, Silver star neutral)
+ */
+export const SPECIALTY_TIER_TEXT: Record<SpecialtyTier, string> = {
+  DIAMOND: "text-sky-400",
+  GOLD: "text-amber-400",
+  SILVER: "text-slate-300",
+};
+
+export function getSpecialtyTierTextClass(
+  tier: string | null | undefined,
+): string {
+  if (tier === "DIAMOND") return SPECIALTY_TIER_TEXT.DIAMOND;
+  if (tier === "GOLD") return SPECIALTY_TIER_TEXT.GOLD;
+  return SPECIALTY_TIER_TEXT.SILVER;
+}
+
+export function getSpecialtyTierLabel(
+  tier: string | null | undefined,
+  locale: "zh" | "en" = "zh",
+): string {
+  if (tier === "DIAMOND") return locale === "en" ? "Diamond" : "钻";
+  if (tier === "GOLD") return locale === "en" ? "Gold" : "金";
+  if (tier === "SILVER") return locale === "en" ? "Silver" : "银";
+  return tier ?? "";
+}
 
 export interface SpecialtyMeta {
   code: SpecialtyCode;

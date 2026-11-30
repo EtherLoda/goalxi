@@ -33,15 +33,15 @@ Match tempo and total goals are tightly conserved across 90 minutes. Specialties
 
 ---
 
-## 2. Gold, Silver, and Bronze — What Tiers Really Mean
+## 2. Diamond, Gold, and Silver — What Tiers Really Mean
 
-Roughly **40% of players** (outfielders and goalkeepers alike) carry a single lifelong specialty, rolled at generation in **Gold, Silver, or Bronze**. The remaining 60% are clean-slate generalists.
+Roughly **40% of players** (outfielders and goalkeepers alike) carry a single lifelong specialty, rolled at generation in **Diamond, Gold, or Silver** (matching the player rating stars: sky-blue Diamond, amber Gold, slate Silver). The remaining 60% are clean-slate generalists.
 
-One trap traps almost every new manager: worshipping Gold and dismissing Bronze.
+One trap traps almost every new manager: worshipping Diamond and dismissing Silver.
 
 - **Tier is independent of skill ratings**: It does not train upward, and it never fades with age.
-- **Bronze still wins matches**: A Bronze specialist still pulls off the exact same signature plays, combos, and decisive saves — just slightly less frequently than Silver or Gold. Where Gold really shows its class is under pressure and ugly weather: elite veterans keep their footing and hold their nerve better when things turn scrappy.
-- **Base skills come first, always**: A mediocre forward with a shiny Gold badge still ghosts most matches, whereas a top-skilled generalist impacts every minute he plays. Check the skills and form first ([Chapter 2](02-player-skills.md) & [Chapter 4](04-player-attributes.md)), then treat a fitting specialty as the cutting edge.
+- **Silver still wins matches**: A Silver specialist still pulls off the exact same signature plays, combos, and decisive saves — just slightly less frequently than Gold or Diamond. Where Diamond really shows its class is under pressure and ugly weather: elite veterans keep their footing and hold their nerve better when things turn scrappy.
+- **Base skills come first, always**: A mediocre forward with a shiny Diamond badge still ghosts most matches, whereas a top-skilled generalist impacts every minute he plays. Check the skills and form first ([Chapter 2](02-player-skills.md) & [Chapter 4](04-player-attributes.md)), then treat a fitting specialty as the cutting edge.
 
 ---
 
@@ -184,7 +184,7 @@ After kickoff, check three places to judge how your specialists performed:
 
 ## 8. Five Rules From the Touchline
 
-1. **Skills beat shiny badges**: Never drop a stronger, sharper starter just to force a Gold specialty onto the pitch.
+1. **Skills beat shiny badges**: Never drop a stronger, sharper starter just to force a Diamond specialty onto the pitch.
 2. **Play people where their specialty breathes**: A `Poacher` stranded at fullback or a `Wall` forced up top wastes half their gift.
 3. **Avoid one-dimensional traps**: An all-Speedster attack stalls together in deep snow against a low block — keep an `Aerial Threat` or `Composed` finisher in the mix.
 4. **Check the sky 48 hours out**: A quick look at [Weather & Pitch Conditions](31-weather.md) saves you from feeding your flair dribbler to a waterlogged pitch.

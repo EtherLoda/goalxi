@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
-import { getSpecialtyLabel } from '@/lib/specialties';
+import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
 import type { Player } from '@/lib/api';
 import { initialsOf, MetaCell } from './player-profile-primitives';
 
@@ -93,13 +93,7 @@ export function PlayerIdentity({
           </span>
           {player.coreSpecialty ? (
             <span
-              className={`inline-flex items-center gap-micro font-label text-label font-bold ${
-                player.coreSpecialtyTier === 'GOLD'
-                  ? 'text-tertiary'
-                  : player.coreSpecialtyTier === 'SILVER'
-                    ? 'text-on-surface-variant'
-                    : 'text-outline'
-              }`}
+              className={`inline-flex items-center gap-micro font-label text-label font-bold ${getSpecialtyTierTextClass(player.coreSpecialtyTier)}`}
             >
               <SpecialtyIcon code={player.coreSpecialty} tier={player.coreSpecialtyTier} size="md" />
               {getSpecialtyLabel(player.coreSpecialty, lang)}

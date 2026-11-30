@@ -246,7 +246,7 @@ GK 拿 `SAVING_MASTER(扑救大师)` 特性(GOLD 强度最高)→ 扑点球能�
 定位球 / 特别事件**赛前没有专门的设置页**。你**能做的**就是间接准备:
 
 1. **阵容选人** — 找有 `freeKicks` / `penalties` 高分的球员(尤其是 AM / CM),自动成为主罚候选
-2. **GK 选人** — 找有 `SAVING_MASTER` 的 GK(GOLD > SILVER > BRONZE),点球防守加成
+2. **GK 选人** — 找有 `SAVING_MASTER` 的 GK(DIAMOND > GOLD > SILVER),点球防守加成
 3. **特性搭配** — 阵地战多 → 找 `POACHER` / `AERIAL_THREAT` / `COMPOSED`;反击多 → 找 `SPEEDSTER`
 4. **替补配置** — 同位置必须有替补,否则中度 / 重度伤病会**直接送下场**(10 人)
 5. **战术 — 防线高度** — 影响**进攻压迫**和**反击暴露**的 trade-off(目前不影响越位,见上文)

@@ -107,7 +107,7 @@ describe("buildMarketSale", () => {
 
   it("drops the specialty tier when there is no specialty", () => {
     const row = buildMarketSale(
-      input({ player: { ...input().player, coreSpecialty: null, coreSpecialtyTier: "BRONZE" } }),
+      input({ player: { ...input().player, coreSpecialty: null, coreSpecialtyTier: "SILVER" } }),
     );
     expect(row.coreSpecialtyTier).toBeNull();
   });

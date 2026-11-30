@@ -45,7 +45,7 @@ interface CliOptions {
 
 function parseCliArgs(argv: string[]): CliOptions {
   let matches = 1000;
-  let tier: SpecialtyTier = 'SILVER';
+  let tier: SpecialtyTier = 'GOLD';
   let skill = 12;
 
   for (const arg of argv) {
@@ -54,7 +54,7 @@ function parseCliArgs(argv: string[]): CliOptions {
       if (Number.isFinite(n) && n > 0) matches = Math.floor(n);
     } else if (arg.startsWith('--tier=')) {
       const t = arg.slice('--tier='.length).toUpperCase();
-      if (t === 'BRONZE' || t === 'SILVER' || t === 'GOLD') tier = t;
+      if (t === 'SILVER' || t === 'GOLD' || t === 'DIAMOND') tier = t;
     } else if (arg.startsWith('--skill=')) {
       const s = Number(arg.slice('--skill='.length));
       if (Number.isFinite(s) && s > 0) skill = s;

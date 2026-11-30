@@ -134,7 +134,7 @@ export function isKnownSpecialty(code: string | null | undefined): code is CoreS
 // Tier system
 // ────────────────────────────────────────────────────────────────────
 
-export const SPECIALTY_TIERS = ['GOLD', 'SILVER', 'BRONZE'] as const;
+export const SPECIALTY_TIERS = ['DIAMOND', 'GOLD', 'SILVER'] as const;
 export type SpecialtyTier = (typeof SPECIALTY_TIERS)[number];
 
 /**
@@ -143,21 +143,21 @@ export type SpecialtyTier = (typeof SPECIALTY_TIERS)[number];
  * v2 hook table.
  */
 export const TIER_MULTIPLIERS: Record<SpecialtyTier, number> = {
-  GOLD: 1.4,
-  SILVER: 1.0,
-  BRONZE: 0.7,
+  DIAMOND: 1.4,
+  GOLD: 1.0,
+  SILVER: 0.7,
 };
 
 /**
  * v3 dynamic budget & trigger weight per tier.
- *   GOLD   = 1.35
- *   SILVER = 1.00
- *   BRONZE = 0.75
+ *   DIAMOND = 1.35
+ *   GOLD    = 1.00
+ *   SILVER  = 0.75
  */
 export const TIER_TRIGGER_WEIGHTS: Record<SpecialtyTier, number> = {
-  GOLD: 1.35,
-  SILVER: 1.0,
-  BRONZE: 0.75,
+  DIAMOND: 1.35,
+  GOLD: 1.0,
+  SILVER: 0.75,
 };
 
 /**
@@ -165,21 +165,21 @@ export const TIER_TRIGGER_WEIGHTS: Record<SpecialtyTier, number> = {
  * to negative specialty events).
  */
 export const TIER_NEGATIVE_MULTIPLIERS: Record<SpecialtyTier, number> = {
-  GOLD: 0.75,
-  SILVER: 1.0,
-  BRONZE: 1.15,
+  DIAMOND: 0.75,
+  GOLD: 1.0,
+  SILVER: 1.15,
 };
 
 /**
  * Unified v3 tier probability distribution at player generation time
  * (outfield and goalkeeper alike):
- *   40% have a specialty (4% GOLD / 12% SILVER / 24% BRONZE — 1:3:6)
+ *   40% have a specialty (4% DIAMOND / 12% GOLD / 24% SILVER — 1:3:6)
  *   60% NO_SPEC
  */
 export const TIER_DISTRIBUTION = {
-  GOLD: 4,
-  SILVER: 12,
-  BRONZE: 24,
+  DIAMOND: 4,
+  GOLD: 12,
+  SILVER: 24,
   NO_SPEC: 60,
 } as const;
 

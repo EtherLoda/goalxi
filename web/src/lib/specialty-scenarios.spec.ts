@@ -114,7 +114,7 @@ describe('Specialty v3 scenarios & metadata', () => {
       resolveSpecialtyTone({
         playerId: 1,
         specialtyCode: 'DRIBBLER',
-        tier: 'BRONZE',
+        tier: 'SILVER',
         effectKey: 'overdribble',
         multiplier: 1.0,
         role: 'attacker',
@@ -128,7 +128,7 @@ describe('Specialty v3 scenarios & metadata', () => {
       resolveSpecialtyTone({
         playerId: 2,
         specialtyCode: 'PLAYMAKER',
-        tier: 'GOLD',
+        tier: 'DIAMOND',
         effectKey: 'combo',
         multiplier: 1.0,
         role: 'assister',

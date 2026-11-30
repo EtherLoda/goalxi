@@ -9,7 +9,7 @@ import { Player } from '../../types/player.types';
 
 function playerWith(
   coreSpecialty: string | null,
-  tier: 'GOLD' | 'SILVER' | 'BRONZE' = 'SILVER',
+  tier: 'DIAMOND' | 'GOLD' | 'SILVER' = 'GOLD',
 ): Player {
   return {
     id: 1,
@@ -41,20 +41,20 @@ function playerWith(
 describe('Specialty v3 retained physical baselines & v2 aura cleanup tripwire', () => {
   it('PHYSICAL_BEAST reduces injury probability monotonically by tier', () => {
     expect(injuryChanceMultiplier(playerWith(null))).toBe(1.0);
-    expect(injuryChanceMultiplier(playerWith('AERIAL_THREAT', 'GOLD'))).toBe(1.0);
-    expect(getPhysicalBeastInjuryMultiplier(playerWith('PHYSICAL_BEAST', 'BRONZE'))).toBe(0.92);
-    expect(getPhysicalBeastInjuryMultiplier(playerWith('PHYSICAL_BEAST', 'SILVER'))).toBe(0.86);
-    expect(getPhysicalBeastInjuryMultiplier(playerWith('PHYSICAL_BEAST', 'GOLD'))).toBe(0.78);
+    expect(injuryChanceMultiplier(playerWith('AERIAL_THREAT', 'DIAMOND'))).toBe(1.0);
+    expect(getPhysicalBeastInjuryMultiplier(playerWith('PHYSICAL_BEAST', 'SILVER'))).toBe(0.92);
+    expect(getPhysicalBeastInjuryMultiplier(playerWith('PHYSICAL_BEAST', 'GOLD'))).toBe(0.86);
+    expect(getPhysicalBeastInjuryMultiplier(playerWith('PHYSICAL_BEAST', 'DIAMOND'))).toBe(0.78);
   });
 
   it('PHYSICAL_BEAST slows fitness decay from minute 60 onward only', () => {
-    const goldBeast = playerWith('PHYSICAL_BEAST', 'GOLD');
-    expect(getPhysicalBeastLateDecayMultiplier(goldBeast, 30)).toBe(1.0);
-    expect(getPhysicalBeastLateDecayMultiplier(goldBeast, 59)).toBe(1.0);
-    expect(getPhysicalBeastLateDecayMultiplier(goldBeast, 60)).toBe(0.55);
-    expect(getPhysicalBeastLateDecayMultiplier(playerWith('PHYSICAL_BEAST', 'SILVER'), 75)).toBe(0.65);
-    expect(getPhysicalBeastLateDecayMultiplier(playerWith('PHYSICAL_BEAST', 'BRONZE'), 75)).toBe(0.75);
-    expect(getPhysicalBeastLateDecayMultiplier(playerWith('SPEEDSTER', 'GOLD'), 75)).toBe(1.0);
+    const diamondBeast = playerWith('PHYSICAL_BEAST', 'DIAMOND');
+    expect(getPhysicalBeastLateDecayMultiplier(diamondBeast, 30)).toBe(1.0);
+    expect(getPhysicalBeastLateDecayMultiplier(diamondBeast, 59)).toBe(1.0);
+    expect(getPhysicalBeastLateDecayMultiplier(diamondBeast, 60)).toBe(0.55);
+    expect(getPhysicalBeastLateDecayMultiplier(playerWith('PHYSICAL_BEAST', 'GOLD'), 75)).toBe(0.65);
+    expect(getPhysicalBeastLateDecayMultiplier(playerWith('PHYSICAL_BEAST', 'SILVER'), 75)).toBe(0.75);
+    expect(getPhysicalBeastLateDecayMultiplier(playerWith('SPEEDSTER', 'DIAMOND'), 75)).toBe(1.0);
   });
 
   it('v2 pooled/lane aura helpers are completely absent from Team.ts and match.engine.ts', () => {

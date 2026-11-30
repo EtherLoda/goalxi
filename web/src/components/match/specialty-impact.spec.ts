@@ -131,7 +131,7 @@ describe('buildSpecialtyImpact (post-match Specialty Impact summary)', () => {
           {
             playerId: 11,
             specialtyCode: 'SPEEDSTER',
-            tier: 'BRONZE',
+            tier: 'SILVER',
             effectKey: 'heavy_touch_slip',
             multiplier: 1.0,
             role: 'attacker',

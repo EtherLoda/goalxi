@@ -161,7 +161,7 @@ describe('createTeam — v2 specialty distribution', () => {
       for (const p of players) {
         if (p.coreSpecialty !== null) {
           expect(ACTIVE_SPECIALTIES).toContain(p.coreSpecialty);
-          expect(['GOLD', 'SILVER', 'BRONZE']).toContain(
+          expect(['DIAMOND', 'GOLD', 'SILVER']).toContain(
             p.coreSpecialtyTier,
           );
         } else {
@@ -174,7 +174,7 @@ describe('createTeam — v2 specialty distribution', () => {
 
   it('matches the 5/15/30/50 distribution across many generations (2000 players)', async () => {
     const N = 2000;
-    const counts = { GOLD: 0, SILVER: 0, BRONZE: 0, NO_SPEC: 0 };
+    const counts = { DIAMOND: 0, GOLD: 0, SILVER: 0, NO_SPEC: 0 };
 
     // We need 2000 players; the squad is 16 each, so 125
     // teams gives us 2000 players. Use OVR range narrowed
@@ -204,17 +204,17 @@ describe('createTeam — v2 specialty distribution', () => {
     // is ~1.1%. Unified v3 distribution (4/12/24/60) applies
     // equally to outfield and GK players.
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    const diamondPct = counts.DIAMOND / total;
     const goldPct = counts.GOLD / total;
     const silverPct = counts.SILVER / total;
-    const bronzePct = counts.BRONZE / total;
     const noSpecPct = counts.NO_SPEC / total;
 
-    expect(goldPct).toBeGreaterThan(0.015);
-    expect(goldPct).toBeLessThan(0.07);
-    expect(silverPct).toBeGreaterThan(0.09);
-    expect(silverPct).toBeLessThan(0.15);
-    expect(bronzePct).toBeGreaterThan(0.21);
-    expect(bronzePct).toBeLessThan(0.27);
+    expect(diamondPct).toBeGreaterThan(0.015);
+    expect(diamondPct).toBeLessThan(0.07);
+    expect(goldPct).toBeGreaterThan(0.09);
+    expect(goldPct).toBeLessThan(0.15);
+    expect(silverPct).toBeGreaterThan(0.21);
+    expect(silverPct).toBeLessThan(0.27);
     expect(noSpecPct).toBeGreaterThan(0.56);
     expect(noSpecPct).toBeLessThan(0.64);
   });

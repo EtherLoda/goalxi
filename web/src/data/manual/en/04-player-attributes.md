@@ -20,7 +20,7 @@ Skills (chapter 2) and positions (chapter 3) are the player's "hard metrics", bu
 - **stamina** — the player's stamina talent
 - **in-match current energy** — remaining energy during a match (the energy bar)
 - **injury** — fitness status (gates availability)
-- **specialties** — 9 universal specialties, in GOLD / SILVER / BRONZE tiers (see [chapter 30: Player Specialties](30-specialties.md))
+- **specialties** — 9 universal specialties, in DIAMOND / GOLD / SILVER tiers (see [chapter 30: Player Specialties](30-specialties.md))
 - **age** — age (28+ triggers the skill-decay system, see below)
 
 > **The core idea**: **form, experience, and in-match current energy together determine the player's per-event performance on almost every match event** — goals, assists, tackles, saves, key passes, dribbles... The PWI is only a **pre-match estimate**; what actually happens on the pitch is governed by these three.
@@ -263,7 +263,7 @@ A player has a **current injury** state, **3 buckets**:
 
 ## specialties — overview
 
-**Specialties** are lifelong footballing traits carried by roughly 40% of players (both outfield and goalkeepers), rolled in **GOLD / SILVER / BRONZE** tiers. Instead of locking traits to rigid single positions, GoalXI uses **9 universal specialties** (`Aerial Threat`, `Dribbler`, `Playmaker`, `Tackler`, `Wall`, `Speedster`, `Poacher`, `Composed`, `Physical Beast`) that express differently across lines and in goal.
+**Specialties** are lifelong footballing traits carried by roughly 40% of players (both outfield and goalkeepers), rolled in **DIAMOND / GOLD / SILVER** tiers. Instead of locking traits to rigid single positions, GoalXI uses **9 universal specialties** (`Aerial Threat`, `Dribbler`, `Playmaker`, `Tackler`, `Wall`, `Speedster`, `Poacher`, `Composed`, `Physical Beast`) that express differently across lines and in goal.
 
 Rather than invisible background numbers, specialties create visible signature moments, combos, counters, decisive saves/finishes, and occasional weather-driven mistakes.
 

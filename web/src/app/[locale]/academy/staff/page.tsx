@@ -16,7 +16,7 @@ import {
 } from "@/lib/api";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { getSkillTierLabel } from "@/lib/skill-tier";
-import { getSpecialtyLabel } from "@/lib/specialties";
+import { getSpecialtyLabel, getSpecialtyTierLabel } from "@/lib/specialties";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -266,7 +266,7 @@ function ScoutPitchDialog({
       lines.push(
         say("pitchSpecialty", {
           specialty: getSpecialtyLabel(offer.specialty.code, locale),
-          tier: offer.specialty.tier ?? "",
+          tier: getSpecialtyTierLabel(offer.specialty.tier, locale === "en" ? "en" : "zh"),
         }),
       );
     }

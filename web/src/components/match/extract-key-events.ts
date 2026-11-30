@@ -108,14 +108,14 @@ export type EventEntry = {
     label: string;
     bonusText: string;
     tagText: string;
-    tier: 'GOLD' | 'SILVER' | 'BRONZE';
+    tier: 'DIAMOND' | 'GOLD' | 'SILVER';
     kind?: SpecialtyContributionKind;
     scenarioCode?: string;
     tone?: SpecialtyVisualTone;
     isNegative?: boolean;
     decisive?: boolean;
     partnerCode?: string;
-    partnerTier?: 'GOLD' | 'SILVER' | 'BRONZE';
+    partnerTier?: 'DIAMOND' | 'GOLD' | 'SILVER';
   };
   /** Always 'home' or 'away' — neutral events (KICKOFF, etc.) aren't goals/cards/subs so
    *  they never reach this list, so the union is tighter than `EventSide`. */

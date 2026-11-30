@@ -51,7 +51,7 @@ describe('TransferCompareService', () => {
       currentSkills: skills,
       potentialSkills,
       coreSpecialty: null,
-      coreSpecialtyTier: 'BRONZE',
+      coreSpecialtyTier: 'SILVER',
       ...over,
     }) as unknown as PlayerEntity;
 

@@ -1700,9 +1700,9 @@
   },
   "specialty": {
     "tier": {
+      "DIAMOND": "Diamond",
       "GOLD": "Gold",
-      "SILVER": "Silver",
-      "BRONZE": "Bronze"
+      "SILVER": "Silver"
     }
   },
   "training": {

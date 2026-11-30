@@ -469,7 +469,7 @@ export class PlayerService {
       specialty: player.specialty,
       // v2 — primary path.
       coreSpecialty: player.coreSpecialty ?? null,
-      coreSpecialtyTier: player.coreSpecialtyTier ?? 'BRONZE',
+      coreSpecialtyTier: player.coreSpecialtyTier ?? 'SILVER',
       currentSkills: player.currentSkills,
       potentialSkills: player.potentialSkills,
       potentialAbility: player.potentialAbility,

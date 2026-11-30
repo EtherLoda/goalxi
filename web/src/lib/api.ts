@@ -936,10 +936,10 @@ interface Player {
   currentWage: number;
   /** Legacy v1 single-specialty (deprecated; use coreSpecialty). */
   specialty?: string;
-  /** v2 core specialty code. NULL = no specialty (50% of players). */
+  /** v3 core specialty code. NULL = no specialty (60% of players). */
   coreSpecialty?: string | null;
-  /** v2 tier; meaningless if coreSpecialty is NULL but always set. */
-  coreSpecialtyTier?: "GOLD" | "SILVER" | "BRONZE";
+  /** v3 tier (DIAMOND / GOLD / SILVER); meaningless if coreSpecialty is NULL but always set. */
+  coreSpecialtyTier?: "DIAMOND" | "GOLD" | "SILVER";
   // Injury surface — populated by the Medical module.
   currentInjuryValue?: number;
   injuryType?: "muscle" | "ligament" | "joint" | "head" | "other" | null;
@@ -1307,7 +1307,7 @@ export type SpecialtyContributionKind =
 export interface SpecialtyContribution {
   playerId: number;
   specialtyCode: string;
-  tier: "GOLD" | "SILVER" | "BRONZE";
+  tier: "DIAMOND" | "GOLD" | "SILVER";
   effectKey: string;
   multiplier: number;
   role: string;

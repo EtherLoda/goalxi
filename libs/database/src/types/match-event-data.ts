@@ -224,8 +224,8 @@ export interface SpecialtyContribution {
     playerId: number;
     /** `ActiveCoreSpecialty` string, e.g. 'AERIAL_THREAT' | 'DRIBBLER'. */
     specialtyCode: string;
-    /** 'GOLD' | 'SILVER' | 'BRONZE' */
-    tier: 'GOLD' | 'SILVER' | 'BRONZE';
+    /** 'DIAMOND' | 'GOLD' | 'SILVER' */
+    tier: 'DIAMOND' | 'GOLD' | 'SILVER';
     /** `SpecialtyEvent` key — the leaf hook that fired. */
     effectKey: string;
     /**

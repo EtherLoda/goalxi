@@ -194,7 +194,7 @@ describe('scout-generator', () => {
         // Active v3 codes only — never a v1 PlayerAbility or retired v2 code.
         expect(ABILITY_POOL).not.toContain(c.coreSpecialty as PlayerAbility);
         expect(RETIRED_V2_SPECIALTIES).not.toContain(c.coreSpecialty as any);
-        expect(['GOLD', 'SILVER', 'BRONZE']).toContain(c.coreSpecialtyTier);
+        expect(['DIAMOND', 'GOLD', 'SILVER']).toContain(c.coreSpecialtyTier);
         // legacy mirror
         expect(c.abilities).toEqual([c.coreSpecialty as unknown as PlayerAbility]);
       }

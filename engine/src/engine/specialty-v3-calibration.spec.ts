@@ -9,7 +9,7 @@ function makePlayer(
   slot: string,
   skill: number,
   coreSpecialty: string | null = null,
-  coreSpecialtyTier: 'GOLD' | 'SILVER' | 'BRONZE' = 'SILVER',
+  coreSpecialtyTier: 'DIAMOND' | 'GOLD' | 'SILVER' = 'GOLD',
 ): Player {
   return {
     id,
@@ -42,7 +42,7 @@ function makePlayer(
 function makeTeam(
   name: string,
   idOffset: number,
-  specAssignments: Array<{ slotIdx: number; code: string; tier: 'GOLD' | 'SILVER' | 'BRONZE' }> = [],
+  specAssignments: Array<{ slotIdx: number; code: string; tier: 'DIAMOND' | 'GOLD' | 'SILVER' }> = [],
   skill: number = 12,
 ): Team {
   const slots = ['GK', 'LB', 'CBL', 'CBR', 'RB', 'CML', 'CM', 'CMR', 'CFL', 'CF', 'CFR'];
@@ -55,7 +55,7 @@ function makeTeam(
         slot,
         skill,
         assign?.code ?? null,
-        assign?.tier ?? 'SILVER',
+        assign?.tier ?? 'GOLD',
       ),
       positionKey: slot,
       lineupSlotKey: slot,
@@ -172,11 +172,11 @@ describe('Specialty v3 · Monte Carlo Calibration (2,000 matches)', () => {
       BATCH,
       (i) =>
         makeTeam('HomeScarce', 30000 + i * 30, [
-          { slotIdx: 9, code: ACTIVE_SPECIALTIES[i % 9], tier: 'SILVER' },
+          { slotIdx: 9, code: ACTIVE_SPECIALTIES[i % 9], tier: 'GOLD' },
         ]),
       (i) =>
         makeTeam('AwayScarce', 40000 + i * 30, [
-          { slotIdx: 2, code: 'WALL', tier: 'BRONZE' },
+          { slotIdx: 2, code: 'WALL', tier: 'SILVER' },
         ]),
     );
 
@@ -185,17 +185,17 @@ describe('Specialty v3 · Monte Carlo Calibration (2,000 matches)', () => {
       BATCH,
       (i) =>
         makeTeam('HomeTyp', 50000 + i * 30, [
-          { slotIdx: 0, code: 'WALL', tier: 'SILVER' },
-          { slotIdx: 2, code: 'AERIAL_THREAT', tier: 'BRONZE' },
-          { slotIdx: 6, code: 'PLAYMAKER', tier: 'SILVER' },
-          { slotIdx: 9, code: 'SPEEDSTER', tier: 'GOLD' },
+          { slotIdx: 0, code: 'WALL', tier: 'GOLD' },
+          { slotIdx: 2, code: 'AERIAL_THREAT', tier: 'SILVER' },
+          { slotIdx: 6, code: 'PLAYMAKER', tier: 'GOLD' },
+          { slotIdx: 9, code: 'SPEEDSTER', tier: 'DIAMOND' },
         ]),
       (i) =>
         makeTeam('AwayTyp', 60000 + i * 30, [
-          { slotIdx: 0, code: 'COMPOSED', tier: 'BRONZE' },
-          { slotIdx: 3, code: 'TACKLER', tier: 'SILVER' },
-          { slotIdx: 7, code: 'DRIBBLER', tier: 'SILVER' },
-          { slotIdx: 10, code: 'POACHER', tier: 'SILVER' },
+          { slotIdx: 0, code: 'COMPOSED', tier: 'SILVER' },
+          { slotIdx: 3, code: 'TACKLER', tier: 'GOLD' },
+          { slotIdx: 7, code: 'DRIBBLER', tier: 'GOLD' },
+          { slotIdx: 10, code: 'POACHER', tier: 'GOLD' },
         ]),
     );
 
@@ -205,15 +205,15 @@ describe('Specialty v3 · Monte Carlo Calibration (2,000 matches)', () => {
     const midSpecs = ['PLAYMAKER', 'DRIBBLER', 'TACKLER', 'COMPOSED', 'PHYSICAL_BEAST', 'SPEEDSTER'];
     const attSpecs = ['POACHER', 'SPEEDSTER', 'DRIBBLER', 'AERIAL_THREAT', 'COMPOSED', 'PLAYMAKER', 'PHYSICAL_BEAST'];
     const buildFull = (prefix: string, base: number, seed: number) => {
-      const list: Array<{ slotIdx: number; code: string; tier: 'GOLD' | 'SILVER' | 'BRONZE' }> = [
-        { slotIdx: 0, code: gkSpecs[seed % gkSpecs.length], tier: 'SILVER' },
+      const list: Array<{ slotIdx: number; code: string; tier: 'DIAMOND' | 'GOLD' | 'SILVER' }> = [
+        { slotIdx: 0, code: gkSpecs[seed % gkSpecs.length], tier: 'GOLD' },
       ];
       for (let idx = 1; idx <= 10; idx++) {
         const pool = idx <= 4 ? defSpecs : idx <= 7 ? midSpecs : attSpecs;
         list.push({
           slotIdx: idx,
           code: pool[(seed + idx) % pool.length],
-          tier: idx % 5 === 0 ? ('GOLD' as const) : idx % 2 === 0 ? ('SILVER' as const) : ('BRONZE' as const),
+          tier: idx % 5 === 0 ? ('DIAMOND' as const) : idx % 2 === 0 ? ('GOLD' as const) : ('SILVER' as const),
         });
       }
       return makeTeam(prefix, base, list);

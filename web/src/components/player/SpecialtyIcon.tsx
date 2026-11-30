@@ -3,11 +3,16 @@
 import clsx from "clsx";
 import type { ReactElement } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { getSpecialtyFile, getSpecialtyLabel } from "@/lib/specialties";
+import {
+  SPECIALTY_TIER_TEXT,
+  getSpecialtyFile,
+  getSpecialtyLabel,
+  type SpecialtyTier,
+} from "@/lib/specialties";
 
 /**
- * SpecialtyIcon — renders a v2 player specialty as an inline SVG so
- * the per-tier color (GOLD / SILVER / BRONZE) reaches the shapes
+ * SpecialtyIcon — renders a player specialty as an inline SVG so
+ * the per-tier color (DIAMOND / GOLD / SILVER) reaches the shapes
  * via `currentColor`.
  *
  * Why inline SVG and not `<img src="…svg">`?
@@ -21,7 +26,7 @@ import { getSpecialtyFile, getSpecialtyLabel } from "@/lib/specialties";
  *   tier-palette idea.
  *
  *   Inlining the SVG into React puts the icon in the same DOM as
- *   the rest of the page, so `text-amber-300` on the wrapper IS
+ *   the rest of the page, so the tier color class on the wrapper IS
  *   the SVG's `color`, and `currentColor` inside picks it up.
  *
  * No frame.
@@ -31,23 +36,22 @@ import { getSpecialtyFile, getSpecialtyLabel } from "@/lib/specialties";
  *   art. It is gone: the frame ate roughly half of a 16px box, it
  *   made the glyph itself harder to tell apart at list sizes, and
  *   nothing in the app ever asked for it. The glyph is now drawn
- *   bare and the tier colour alone carries gold/silver/bronze.
+ *   bare and the tier colour alone carries diamond/gold/silver.
  *
- * v1 → v2 deltas (kept from the previous file's contract):
+ * v1 → v2/v3 deltas (kept from the previous file's contract):
  *   1. Tier is part of the contract — every specialty has a
- *      Gold/Silver/Bronze tier (or no specialty at all). The
+ *      Diamond/Gold/Silver tier (or no specialty at all). The
  *      `tier` prop drives a per-tier text-color class on the
- *      glyph.
+ *      glyph, matched to the player rating stars.
  *   2. Null / undefined code renders a "—" placeholder
- *      (v1 silently rendered a dot), which is the 50% of players
- *      who have no specialty under the new 5/15/30/50
- *      distribution.
+ *      (v1 silently rendered a dot), which is the 60% of players
+ *      who have no specialty under the 4/12/24/60 distribution.
  *   3. The `noSpec` mode lets the caller force the placeholder
- *      even if a code is present (e.g. when displaying a v1
+ *      even if a code is present (e.g. when displaying a legacy
  *      specialty that's been migrated to NULL).
  */
 type Size = "xs" | "sm" | "md" | "lg" | "xl";
-type Tier = "GOLD" | "SILVER" | "BRONZE";
+type Tier = SpecialtyTier;
 
 const SIZE_CLASS: Record<Size, string> = {
   xs: "w-3 h-3",
@@ -60,27 +64,11 @@ const SIZE_CLASS: Record<Size, string> = {
   xl: "w-9 h-9",
 };
 
-/**
- * Per-tier text-color class for the glyph.
- *
- * Tier colors are picked to read at small sizes against the dark
- * UI background:
- *   GOLD   = amber-300 (warm, premium)
- *   SILVER = slate-300 (cool, neutral)
- *   BRONZE = stone-400 (muted, baseline)
- *
- * `font-medium` tightens the SVG-to-text-color inheritance on
- * some browsers that treat SVG `color` differently from text.
- */
-const TIER_TEXT: Record<Tier, string> = {
-  GOLD: "text-amber-300",
-  SILVER: "text-slate-300",
-  BRONZE: "text-stone-400",
-};
+const TIER_TEXT = SPECIALTY_TIER_TEXT;
 
 type Props = {
   code: string | null | undefined;
-  /** v2 tier; if omitted, defaults to BRONZE (the most common case). */
+  /** Specialty tier; if omitted, defaults to SILVER (the base tier). */
   tier?: Tier;
   size?: Size;
   className?: string;
@@ -328,7 +316,7 @@ const GLYPHS: Record<string, () => ReactElement> = {
 
 export function SpecialtyIcon({
   code,
-  tier = "BRONZE",
+  tier = "SILVER",
   size = "md",
   className,
   title,
@@ -404,7 +392,7 @@ export function SpecialtyIcon({
       className={clsx(
         "group/specialty relative inline-flex items-center",
         // Inherit tier color so the tooltip border + text read in tier.
-        TIER_TEXT[tier],
+        TIER_TEXT[tier] ?? TIER_TEXT.SILVER,
         className,
       )}
     >
@@ -424,7 +412,7 @@ export function SpecialtyIcon({
         </g>
       </svg>
 
-      {/* Hover tooltip — name + tier (金/银/铜). Centered, dark glass
+      {/* Hover tooltip — name + tier (钻/金/银). Centered, dark glass
           background, tier-colored border. Pure CSS via `group/specialty` so
           no JS state is needed; `pointer-events-none` so the tooltip never
           blocks the icon's own hover target. */}

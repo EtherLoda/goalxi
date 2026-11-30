@@ -1700,9 +1700,9 @@
   },
   "specialty": {
     "tier": {
+      "DIAMOND": "钻",
       "GOLD": "金",
-      "SILVER": "银",
-      "BRONZE": "铜"
+      "SILVER": "银"
     }
   },
   "training": {

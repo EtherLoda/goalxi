@@ -223,7 +223,7 @@ describe('MatchKeyEvents · specialty attribution chip (RFC 0003)', () => {
             {
               playerId: 101,
               specialtyCode: 'AERIAL_THREAT',
-              tier: 'BRONZE',
+              tier: 'SILVER',
               effectKey: 'shot_header',
               multiplier: 1.0,
               role: 'shooter',

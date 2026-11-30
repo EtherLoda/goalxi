@@ -7,11 +7,11 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   NULL means the player has no specialty (50% of generated players per the
  *   5/15/30/50 distribution in `specialty-generator.ts`).
  *
- * - `core_specialty_tier` varchar(8) NOT NULL DEFAULT 'BRONZE': the tier
- *   (GOLD / SILVER / BRONZE). Tier is independent of player attributes
- *   (random 5/15/30 distribution) and is only meaningful when
+ * - `core_specialty_tier` varchar(8) NOT NULL DEFAULT 'SILVER': the tier
+ *   (DIAMOND / GOLD / SILVER). Tier is independent of player attributes
+ *   (random 4/12/24 distribution) and is only meaningful when
  *   `core_specialty` is NOT NULL — but we keep it NOT NULL so reads
- *   don't have to coalesce, and we backfill 'BRONZE' as a safe default
+ *   don't have to coalesce, and we backfill 'SILVER' as a safe default
  *   for the (very rare) case where someone writes a tier without a
  *   specialty.
  *
@@ -36,7 +36,7 @@ export class AddCoreSpecialtyFields1730000000000 implements MigrationInterface {
 
     await queryRunner.query(`
       ALTER TABLE "player"
-      ADD COLUMN IF NOT EXISTS "core_specialty_tier" varchar(8) NOT NULL DEFAULT 'BRONZE'
+      ADD COLUMN IF NOT EXISTS "core_specialty_tier" varchar(8) NOT NULL DEFAULT 'SILVER'
     `);
 
     // Partial index on the specialty code for squad/transfers filters that

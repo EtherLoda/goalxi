@@ -43,41 +43,41 @@ describe('rollSpecialty (v3 unified 40% distribution)', () => {
   });
 
   it('tier distribution among specialty-having players is 4/12/24 → 10/30/60 (outfield)', () => {
-    const counts = { GOLD: 0, SILVER: 0, BRONZE: 0 };
+    const counts = { DIAMOND: 0, GOLD: 0, SILVER: 0 };
     const N = 100_000;
     for (let i = 0; i < N; i++) {
       const r = rollSpecialty(seeded(i + 1), false);
       if (r !== null) counts[r.tier]++;
     }
-    const total = counts.GOLD + counts.SILVER + counts.BRONZE;
+    const total = counts.DIAMOND + counts.GOLD + counts.SILVER;
+    const diamondPct = counts.DIAMOND / total;
     const goldPct = counts.GOLD / total;
     const silverPct = counts.SILVER / total;
-    const bronzePct = counts.BRONZE / total;
-    expect(goldPct).toBeGreaterThan(0.085);
-    expect(goldPct).toBeLessThan(0.115);
-    expect(silverPct).toBeGreaterThan(0.285);
-    expect(silverPct).toBeLessThan(0.315);
-    expect(bronzePct).toBeGreaterThan(0.585);
-    expect(bronzePct).toBeLessThan(0.615);
+    expect(diamondPct).toBeGreaterThan(0.085);
+    expect(diamondPct).toBeLessThan(0.115);
+    expect(goldPct).toBeGreaterThan(0.285);
+    expect(goldPct).toBeLessThan(0.315);
+    expect(silverPct).toBeGreaterThan(0.585);
+    expect(silverPct).toBeLessThan(0.615);
   });
 
   it('tier distribution holds in the GK pool (unified 4/12/24/60)', () => {
-    const counts = { GOLD: 0, SILVER: 0, BRONZE: 0 };
+    const counts = { DIAMOND: 0, GOLD: 0, SILVER: 0 };
     const N = 100_000;
     for (let i = 0; i < N; i++) {
       const r = rollSpecialty(seeded(i + 1001), true);
       if (r !== null) counts[r.tier]++;
     }
-    const total = counts.GOLD + counts.SILVER + counts.BRONZE;
+    const total = counts.DIAMOND + counts.GOLD + counts.SILVER;
+    const diamondPct = counts.DIAMOND / total;
     const goldPct = counts.GOLD / total;
     const silverPct = counts.SILVER / total;
-    const bronzePct = counts.BRONZE / total;
-    expect(goldPct).toBeGreaterThan(0.085);
-    expect(goldPct).toBeLessThan(0.115);
-    expect(silverPct).toBeGreaterThan(0.285);
-    expect(silverPct).toBeLessThan(0.315);
-    expect(bronzePct).toBeGreaterThan(0.585);
-    expect(bronzePct).toBeLessThan(0.615);
+    expect(diamondPct).toBeGreaterThan(0.085);
+    expect(diamondPct).toBeLessThan(0.115);
+    expect(goldPct).toBeGreaterThan(0.285);
+    expect(goldPct).toBeLessThan(0.315);
+    expect(silverPct).toBeGreaterThan(0.585);
+    expect(silverPct).toBeLessThan(0.615);
   });
 
   it('v3: both outfield and GK have-spec rate is unified at 40%', () => {
@@ -159,7 +159,7 @@ describe('rollSpecialtyOrThrow', () => {
       expect(r).not.toBeNull();
       expect(r.code).toBeDefined();
       expect(ACTIVE_SPECIALTY_SET.has(r.code)).toBe(true);
-      expect(['GOLD', 'SILVER', 'BRONZE']).toContain(r.tier);
+      expect(['DIAMOND', 'GOLD', 'SILVER']).toContain(r.tier);
     }
   });
 
@@ -169,7 +169,7 @@ describe('rollSpecialtyOrThrow', () => {
       expect(r).not.toBeNull();
       expect(r.code).toBeDefined();
       expect(GK_COMPATIBLE_SPECIALTY_SET.has(r.code)).toBe(true);
-      expect(['GOLD', 'SILVER', 'BRONZE']).toContain(r.tier);
+      expect(['DIAMOND', 'GOLD', 'SILVER']).toContain(r.tier);
     }
   });
 });
@@ -217,10 +217,10 @@ describe('type guards & v3 constants', () => {
   });
 
   it('TIER_TRIGGER_WEIGHTS and TIER_NEGATIVE_MULTIPLIERS follow v3 monotonicity', () => {
+    expect(TIER_TRIGGER_WEIGHTS.DIAMOND).toBeGreaterThan(TIER_TRIGGER_WEIGHTS.GOLD);
     expect(TIER_TRIGGER_WEIGHTS.GOLD).toBeGreaterThan(TIER_TRIGGER_WEIGHTS.SILVER);
-    expect(TIER_TRIGGER_WEIGHTS.SILVER).toBeGreaterThan(TIER_TRIGGER_WEIGHTS.BRONZE);
+    expect(TIER_NEGATIVE_MULTIPLIERS.DIAMOND).toBeLessThan(TIER_NEGATIVE_MULTIPLIERS.GOLD);
     expect(TIER_NEGATIVE_MULTIPLIERS.GOLD).toBeLessThan(TIER_NEGATIVE_MULTIPLIERS.SILVER);
-    expect(TIER_NEGATIVE_MULTIPLIERS.SILVER).toBeLessThan(TIER_NEGATIVE_MULTIPLIERS.BRONZE);
   });
 });
 
@@ -246,11 +246,11 @@ describe('migrateSpecialtyCodeV2ToV3', () => {
 });
 
 describe('TIER_DISTRIBUTION sums to 100', () => {
-  it('Gold + Silver + Bronze + No_spec === 100', () => {
+  it('Diamond + Gold + Silver + No_spec === 100', () => {
     const sum =
+      TIER_DISTRIBUTION.DIAMOND +
       TIER_DISTRIBUTION.GOLD +
       TIER_DISTRIBUTION.SILVER +
-      TIER_DISTRIBUTION.BRONZE +
       TIER_DISTRIBUTION.NO_SPEC;
     expect(sum).toBe(100);
   });

@@ -219,7 +219,7 @@ export function getActiveSpecialty(
 ): ActiveSpecialtyInfo | null {
   const code = player?.attributes?.coreSpecialty;
   if (!isActiveSpecialty(code)) return null;
-  const tier = (player?.attributes?.coreSpecialtyTier ?? 'BRONZE') as SpecialtyTier;
+  const tier = (player?.attributes?.coreSpecialtyTier ?? 'SILVER') as SpecialtyTier;
   return { code, tier };
 }
 
@@ -240,7 +240,7 @@ export function scaleOverrideDelta(
 
 /**
  * Retained physical baseline #1: PHYSICAL_BEAST reduces injury probability
- * globally (`BRONZE 0.92 / SILVER 0.86 / GOLD 0.78`).
+ * globally (`SILVER 0.92 / GOLD 0.86 / DIAMOND 0.78`).
  */
 export function getPhysicalBeastInjuryMultiplier(
   player: Player | undefined | null,
@@ -248,11 +248,11 @@ export function getPhysicalBeastInjuryMultiplier(
   const spec = getActiveSpecialty(player);
   if (!spec || spec.code !== 'PHYSICAL_BEAST') return 1.0;
   switch (spec.tier) {
-    case 'GOLD':
+    case 'DIAMOND':
       return 0.78;
-    case 'SILVER':
+    case 'GOLD':
       return 0.86;
-    case 'BRONZE':
+    case 'SILVER':
     default:
       return 0.92;
   }
@@ -260,7 +260,7 @@ export function getPhysicalBeastInjuryMultiplier(
 
 /**
  * Retained physical baseline #2: PHYSICAL_BEAST decays fitness slower
- * from minute 60 onward (`BRONZE 0.75 / SILVER 0.65 / GOLD 0.55`).
+ * from minute 60 onward (`SILVER 0.75 / GOLD 0.65 / DIAMOND 0.55`).
  */
 export function getPhysicalBeastLateDecayMultiplier(
   player: Player | undefined | null,
@@ -270,11 +270,11 @@ export function getPhysicalBeastLateDecayMultiplier(
   const spec = getActiveSpecialty(player);
   if (!spec || spec.code !== 'PHYSICAL_BEAST') return 1.0;
   switch (spec.tier) {
-    case 'GOLD':
+    case 'DIAMOND':
       return 0.55;
-    case 'SILVER':
+    case 'GOLD':
       return 0.65;
-    case 'BRONZE':
+    case 'SILVER':
     default:
       return 0.75;
   }
@@ -464,7 +464,7 @@ export function getCandidateNegativeRisk(
 
 /**
  * Silver-tier Track B CRN counterfactual deltas (`scaleOverrideDelta` applies
- * `BRONZE 0.75 / SILVER 1.00 / GOLD 1.35`).
+ * `SILVER 0.75 / GOLD 1.00 / DIAMOND 1.35`).
  */
 export const OVERRIDE_DELTAS = {
   AERIAL_HEADER_ATT: 0.14,
