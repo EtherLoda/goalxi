@@ -2642,9 +2642,13 @@ export const api = {
       week: number;
       seasonLengthWeeks: number;
       regularSeasonWeeks: number;
-      /** False before the opening Monday. */
+      /** False before the opening Monday (Pre-Season). */
       started: boolean;
-      /** Opening instant (Monday 00:00 UTC), ISO. */
+      /** Explicit phase: `pre_season` before S1W1 Monday, `live` once started. */
+      phase: "pre_season" | "live";
+      /** Server opening date (UTC midnight ISO), or null on legacy DBs. */
+      openedAt: string | null;
+      /** Season 1 Week 1 opening instant (Monday 00:00 UTC), ISO. */
       startsAt: string;
     }> => {
       return request<{
@@ -2653,6 +2657,8 @@ export const api = {
         seasonLengthWeeks: number;
         regularSeasonWeeks: number;
         started: boolean;
+        phase: "pre_season" | "live";
+        openedAt: string | null;
         startsAt: string;
       }>("/game/current");
     },

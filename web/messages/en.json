@@ -3441,8 +3441,9 @@
     "mailUnread": "{count} unread mail",
     "friends": "Friends",
     "friendsPending": "{count} pending friend requests",
-    "preOpen": "S1 pre-season",
+    "preOpen": "S1 Pre-Season",
     "opensAt": "Kicks off {when}",
+    "preSeasonTooltip": "Pre-Season ({opened} open — {when} kickoff): claim your club, trade on the market, set tactics, and found your academy",
     "opensInDays": "{days}d {hours}h",
     "opensInHours": "{hours}h {minutes}m"
   },

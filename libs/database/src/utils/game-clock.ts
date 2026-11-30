@@ -199,14 +199,32 @@ export function isBeforeGameStart(now: Date, gameStart: Date): boolean {
   return now.getTime() < gameStart.getTime();
 }
 
-/** Clock state for the client: either running, or a countdown to the opening. */
+export type GamePhase = 'pre_season' | 'live';
+
+/**
+ * Clock state for the client:
+ *   - `pre_season`: server is open for sign-ups, squad setup, transfers and
+ *     academy founding while counting down to the opening Monday (`startsAt`).
+ *   - `live`: season 1 has officially kicked off (`now >= gameStart`).
+ */
 export function gameClockStatus(
   now: Date,
   gameStart: Date,
-): { started: boolean; startsAt: string; season: number; week: number } {
+  openDate?: Date | null,
+): {
+  started: boolean;
+  phase: GamePhase;
+  openedAt: string | null;
+  startsAt: string;
+  season: number;
+  week: number;
+} {
   const { season, week } = currentSeasonWeek(now, gameStart);
+  const started = !isBeforeGameStart(now, gameStart);
   return {
-    started: !isBeforeGameStart(now, gameStart),
+    started,
+    phase: started ? 'live' : 'pre_season',
+    openedAt: openDate ? startOfUtcDay(openDate).toISOString() : null,
     startsAt: gameStart.toISOString(),
     season,
     week,

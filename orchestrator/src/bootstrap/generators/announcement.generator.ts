@@ -7,6 +7,7 @@ import {
   AnnouncementType,
   GAME_SETTINGS,
   computeSeasonWeekOneMonday,
+  startOfUtcDay,
 } from '@goalxi/database';
 
 /**
@@ -62,7 +63,7 @@ export class AnnouncementGenerator {
     private readonly announcementRepo: Repository<AnnouncementEntity>,
   ) {}
 
-  async generate(initDate: Date): Promise<void> {
+  async generate(initDate: Date, openDate?: Date): Promise<void> {
     const weekOneMonday = computeSeasonWeekOneMonday(initDate);
     // First match lands on `MATCH_DAY_OFFSETS[0]` of that week (anchor
     // + 1 day at ROUNDS_PER_WEEK=3 — it used to be Wednesday, +2). Show
@@ -72,7 +73,17 @@ export class AnnouncementGenerator {
         GAME_SETTINGS.MATCH_DAY_OFFSETS[0] * 24 * 60 * 60 * 1000,
     );
     const firstMatchDateStr = firstMatch.toISOString().split('T')[0];
-    const nextContent = this.buildBannerContent(firstMatchDateStr);
+    const seasonStartDateStr = weekOneMonday.toISOString().split('T')[0];
+    const normalizedOpen = openDate ? startOfUtcDay(openDate) : null;
+    const preSeasonOpenDateStr =
+      normalizedOpen && normalizedOpen.getTime() < weekOneMonday.getTime()
+        ? normalizedOpen.toISOString().split('T')[0]
+        : null;
+    const nextContent = this.buildBannerContent(
+      firstMatchDateStr,
+      seasonStartDateStr,
+      preSeasonOpenDateStr,
+    );
 
     // 1. Soft-archive any active FEATURE row whose
     //    title doesn't match the current TITLE.
@@ -140,7 +151,11 @@ export class AnnouncementGenerator {
     );
   }
 
-  private buildBannerContent(firstMatchDateStr: string): string {
+  private buildBannerContent(
+    firstMatchDateStr: string,
+    seasonStartDateStr: string,
+    preSeasonOpenDateStr: string | null,
+  ): string {
     // Derived from MATCH_DAY_OFFSETS rather than spelled out. This line
     // is player-facing, and when round 0 moved from Wednesday to Tuesday
     // it went on advertising the wrong matchdays.
@@ -149,16 +164,25 @@ export class AnnouncementGenerator {
       (d) => dayNames[d],
     ).join('、');
 
-    return [
-      '欢迎来到 GoalXI!',
-      '',
-      `第一场比赛将于 ${firstMatchDateStr} ${GAME_SETTINGS.MATCH_KICKOFF_HOUR_UTC}:00 UTC 准时开赛。`,
-      `赛季第一周起点为周一 00:00 UTC,每周${matchdays}各有一场比赛,均为 ${GAME_SETTINGS.MATCH_KICKOFF_HOUR_UTC}:00 UTC 开球。`,
+    const lines = ['欢迎来到 GoalXI!', ''];
+
+    if (preSeasonOpenDateStr) {
+      lines.push(
+        `【季前备战期】${preSeasonOpenDateStr} 至 ${seasonStartDateStr} 00:00 UTC 为赛季 1 季前备战期，期间可自由认领球队、调整阵容战术、组建青训并参与转会市场引援（周常结算将在正式开赛后启动）。`,
+        '',
+      );
+    }
+
+    lines.push(
+      `赛季 1 将于 ${seasonStartDateStr} 00:00 UTC（周一）正式开幕，第一场联赛将于 ${firstMatchDateStr} ${GAME_SETTINGS.MATCH_KICKOFF_HOUR_UTC}:00 UTC 准时开赛。`,
+      `每周${matchdays}各有一场联赛，均为 ${GAME_SETTINGS.MATCH_KICKOFF_HOUR_UTC}:00 UTC 开球。`,
       '',
       '您可以现在选择一支 BOT 球队开始您的执教生涯。',
-      '赛程、天气、青训(暂停)、转会市场均已就绪。',
+      '赛程、天气、青训、转会市场均已就绪。',
       '',
       '祝您执教愉快!',
-    ].join('\n');
+    );
+
+    return lines.join('\n');
   }
 }

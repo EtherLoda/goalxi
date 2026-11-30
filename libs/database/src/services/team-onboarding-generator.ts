@@ -272,9 +272,13 @@ export async function createTeam(
   // 1. Upsert team row.
   const team = await upsertTeam(manager, params);
 
-  // 2. Wipe every manager-controlled child so a re-create
-  //    starts clean. Idempotent on a fresh team.
-  await scrubManagerSpecificData(manager, team.id);
+  // 2. Wipe every manager-controlled child only when reclaiming an
+  //    existing team (`existingTeamId`). A freshly inserted team has
+  //    no prior child rows, so skipping the 14 scrub queries avoids
+  //    ~19,000 redundant round-trips during a 1360-team full init.
+  if (params.existingTeamId) {
+    await scrubManagerSpecificData(manager, team.id);
+  }
 
   // 3. Generate 16 players (2 GK + 14 outfield), with v2
   //    specialty and OVR in [ovrMin, ovrMax].

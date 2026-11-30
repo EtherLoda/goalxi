@@ -137,6 +137,42 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     expect(stadiumParams[1]).toBe('北京体育中心');
   });
 
+  it('extracts exact city names for Chinese mascot/sponsor suffixes and 4-char cities', async () => {
+    const { gen, teamRepo, stadiumRepo, dataSource } = build();
+    teamRepo.find.mockResolvedValue([
+      { id: 'T1', name: '北京雄狮', leagueId: 'L1', botLevel: 5 },
+      { id: 'T2', name: '上海能源', leagueId: 'L1', botLevel: 5 },
+      { id: 'T3', name: '乌鲁木齐FC', leagueId: 'L2', botLevel: 5 },
+      { id: 'T4', name: '呼和浩特钢铁', leagueId: 'L2', botLevel: 5 },
+      { id: 'T5', name: '石家庄飞鹰', leagueId: 'L2', botLevel: 5 },
+    ] as unknown as TeamEntity[]);
+    stadiumRepo.find.mockResolvedValue([
+      { id: 'S1', teamId: 'T1' },
+      { id: 'S2', teamId: 'T2' },
+      { id: 'S3', teamId: 'T3' },
+      { id: 'S4', teamId: 'T4' },
+      { id: 'S5', teamId: 'T5' },
+    ] as StadiumEntity[]);
+
+    await (gen as any).enrichAllTeams();
+
+    const teamParams = firstBindParams(dataSource.query);
+    // 6-tuples: (id, city, foundedYear, jerseyColorTertiary, eloRating, bio)
+    expect(teamParams[1]).toBe('北京');
+    expect(teamParams[7]).toBe('上海');
+    expect(teamParams[13]).toBe('乌鲁木齐');
+    expect(teamParams[19]).toBe('呼和浩特');
+    expect(teamParams[25]).toBe('石家庄');
+
+    const stadiumParams = lastBindParams(dataSource.query);
+    // 2-tuples: (id, name)
+    expect(stadiumParams[1]).toBe('北京体育中心');
+    expect(stadiumParams[3]).toBe('上海体育中心');
+    expect(stadiumParams[5]).toBe('乌鲁木齐体育中心');
+    expect(stadiumParams[7]).toBe('呼和浩特体育中心');
+    expect(stadiumParams[9]).toBe('石家庄体育中心');
+  });
+
   it('falls back to "中国" when no city prefix is found', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     const t = {

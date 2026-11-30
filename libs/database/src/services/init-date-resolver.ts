@@ -4,14 +4,27 @@ import { resolveGameStart, startOfUtcDay } from '../utils/game-clock';
 
 /**
  * Key for the single row in `system_config` that pins the
- * game clock's anchor. Set once by the first `pnpm init:run`
- * and read by every subsequent boot of the settlement / api
+ * season-1 week-1 opening Monday (00:00 UTC). Set once by
+ * `pnpm init:run` (written LAST after all generators succeed)
+ * and read by every subsequent boot of the orchestrator / api
  * services.
  *
  * Stored as `YYYY-MM-DD` (truncated to UTC midnight) so the
  * value is human-readable in `psql` and timezone-agnostic.
  */
 export const SYSTEM_CONFIG_INIT_DATE_KEY = 'init_date';
+
+/**
+ * Key for the single row in `system_config` that records the
+ * server opening date (`YYYY-MM-DD`, UTC midnight) when managers
+ * can begin registering and preparing their clubs.
+ *
+ * Unlike `init_date` (which must be a Monday so the weekly match/cron
+ * grid stays aligned), `open_date` can be ANY day of the week on or
+ * before `init_date`. The window `[open_date, init_date)` is the
+ * Pre-Season (季前备战期).
+ */
+export const SYSTEM_CONFIG_OPEN_DATE_KEY = 'open_date';
 
 /**
  * Resolve the "init date" — the calendar day the game
@@ -47,6 +60,26 @@ export async function resolveInitDate(
     }
   }
   return resolveGameStart(envValue);
+}
+
+/**
+ * Resolve the server opening date (`system_config.open_date`) if present.
+ * Returns `null` on legacy DBs that were initialized before `open_date`
+ * existed (callers treat `null` as "no explicit open date recorded").
+ */
+export async function resolveOpenDate(
+  manager: EntityManager,
+): Promise<Date | null> {
+  const row = await manager.findOne(SystemConfigEntity, {
+    where: { key: SYSTEM_CONFIG_OPEN_DATE_KEY },
+  });
+  if (row) {
+    const parsed = new Date(row.value);
+    if (!isNaN(parsed.getTime())) {
+      return startOfUtcDay(parsed);
+    }
+  }
+  return null;
 }
 
 /**

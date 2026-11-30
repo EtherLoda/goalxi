@@ -67,7 +67,10 @@ export class WeatherGenerator {
    * the first senior matchday (next-Monday 00:00 UTC) is
    * always inside the window.
    */
-  async generateInitialWeather(initDate: Date): Promise<void> {
+  async generateInitialWeather(
+    initDate: Date,
+    days: number = FORECAST_DAYS,
+  ): Promise<void> {
     const start = new Date(
       Date.UTC(
         initDate.getUTCFullYear(),
@@ -79,10 +82,11 @@ export class WeatherGenerator {
         0,
       ),
     );
+    const totalDays = Math.max(FORECAST_DAYS, Math.floor(days));
 
     let created = 0;
     let skipped = 0;
-    for (let i = 0; i < FORECAST_DAYS; i++) {
+    for (let i = 0; i < totalDays; i++) {
       const d = new Date(start.getTime() + i * 24 * 60 * 60 * 1000);
       const dateStr = this.formatDate(d);
       const existing = await this.weatherRepository.findOne({
@@ -102,7 +106,7 @@ export class WeatherGenerator {
     }
 
     this.logger.info(
-      `[WeatherGenerator] Forecast window: created=${created}, skipped=${skipped}, days=${FORECAST_DAYS}`,
+      `[WeatherGenerator] Forecast window: created=${created}, skipped=${skipped}, days=${totalDays}`,
     );
   }
 

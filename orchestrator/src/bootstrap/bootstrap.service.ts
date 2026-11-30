@@ -11,6 +11,7 @@ import {
   SYSTEM_CONFIG_INIT_DATE_KEY,
   SystemConfigEntity,
   resolveInitDate,
+  resolveOpenDate,
 } from '@goalxi/database';
 
 /**
@@ -62,8 +63,8 @@ export class BootstrapService implements OnModuleInit {
     if (!initDateRow) {
       this.logger.warn(
         '[Bootstrap] No system_config.init_date found — the DB has ' +
-          'never been initialized. Run `pnpm --filter settlement ' +
-          'init:run --init-date=YYYY-MM-DD` to set up. ' +
+          'never been initialized. Run `pnpm --filter orchestrator ' +
+          'init:run --season-start=YYYY-MM-DD` to set up. ' +
           'Auto-bootstrap is disabled by design; the init script is ' +
           'the only place that knows the season anchor.',
       );
@@ -74,12 +75,13 @@ export class BootstrapService implements OnModuleInit {
       `[Bootstrap] init_date=${initDateRow.value} — running gap-fill`,
     );
 
-    // Re-resolve the init date from the DB so the schedule
-    // generator's first-match anchor matches what init wrote.
+    // Re-resolve the init date and optional open date from the DB so
+    // the schedule & announcement generators match what init wrote.
     const initDate = await resolveInitDate(
       this.dataSource.manager,
       process.env.GAME_START_DATE,
     );
+    const openDate = await resolveOpenDate(this.dataSource.manager);
 
     // Gap-fill: each generator is idempotent and skips
     // when its data is already present. Re-running is safe.
@@ -92,7 +94,7 @@ export class BootstrapService implements OnModuleInit {
     await this.scheduleGenerator.generateSeason1Schedule(initDate);
     await this.weatherGenerator.generateInitialWeather(initDate);
     await this.tacticsPresetGenerator.generate();
-    await this.announcementGenerator.generate(initDate);
+    await this.announcementGenerator.generate(initDate, openDate ?? undefined);
     // Cup is generated for the CURRENT season — same number
     // the schedule generator uses. For season 2+ the
     // season-transition cron will call this with the new

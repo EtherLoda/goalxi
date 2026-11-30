@@ -114,6 +114,20 @@ describe('AnnouncementGenerator — season-1 banner', () => {
     expect(row.isActive).toBe(true);
     expect(row.priority).toBe(100);
     expect(row.content).toContain('欢迎来到 GoalXI');
+    expect(row.content).not.toContain('青训(暂停)');
+  });
+
+  it('includes pre-season window notice when openDate precedes season-start Monday', async () => {
+    const { gen, announcementRepo } = build();
+    const seasonStart = new Date('2026-09-07T00:00:00Z'); // Monday
+    const openDate = new Date('2026-09-04T00:00:00Z'); // Friday (3-day pre-season)
+    await gen.generate(seasonStart, openDate);
+
+    expect(announcementRepo.__rows).toHaveLength(1);
+    const content = announcementRepo.__rows[0].content as string;
+    expect(content).toContain('【季前备战期】');
+    expect(content).toContain('2026-09-04');
+    expect(content).toContain('2026-09-07');
   });
 
   it('re-run with the same TITLE: backfills missing slug without overwriting a custom slug', async () => {

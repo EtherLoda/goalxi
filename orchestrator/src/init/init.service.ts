@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import {
   LeagueEntity,
   SYSTEM_CONFIG_INIT_DATE_KEY,
+  SYSTEM_CONFIG_OPEN_DATE_KEY,
   TeamEntity,
   startOfUtcDay,
 } from '@goalxi/database';
@@ -13,6 +14,7 @@ import { ScheduleGenerator } from '../bootstrap/generators/schedule.generator';
 import { WeatherGenerator } from '../bootstrap/generators/weather.generator';
 import { TacticsPresetGenerator } from '../bootstrap/generators/tactics-preset.generator';
 import { AnnouncementGenerator } from '../bootstrap/generators/announcement.generator';
+import { CupGenerator } from '../bootstrap/generators/cup.generator';
 import { InitOptions } from './init.types';
 
 /**
@@ -71,6 +73,7 @@ export class InitService {
     private readonly weatherGenerator: WeatherGenerator,
     private readonly tacticsPresetGenerator: TacticsPresetGenerator,
     private readonly announcementGenerator: AnnouncementGenerator,
+    private readonly cupGenerator: CupGenerator,
   ) {}
 
   /**
@@ -80,8 +83,11 @@ export class InitService {
    */
   async run(options: InitOptions): Promise<InitResult> {
     const start = Date.now();
+    const seasonStart = startOfUtcDay(options.initDate);
+    const openDate = startOfUtcDay(options.openDate ?? seasonStart);
     this.logger.info(
-      `[Init] start (initDate=${options.initDate.toISOString().split('T')[0]}, ` +
+      `[Init] start (openDate=${openDate.toISOString().split('T')[0]}, ` +
+        `seasonStart=${seasonStart.toISOString().split('T')[0]}, ` +
         `force=${options.force}, wipeOnly=${options.wipeOnly}, small=${options.small})`,
     );
 
@@ -97,14 +103,11 @@ export class InitService {
       }
     }
 
-    // 2. init_date
-    await this.writeInitDate(options.initDate);
-
-    // 3. leagues
+    // 2. leagues
     await this.leagueGenerator.generatePyramid({ small: options.small });
     this.logger.info('[Init] leagues ensured');
 
-    // 4. teams (includes the post-enrichment pass for
+    // 3. teams (includes the post-enrichment pass for
     //    city, foundedYear, jerseyTertiary, eloRating,
     //    bio, and stadium.name). Bot teams have no
     //    owning user — `team.userId` lands as null
@@ -118,37 +121,43 @@ export class InitService {
     });
     this.logger.info('[Init] teams ensured');
 
-    // 5-8. presets / schedule / weather / announcements
+    // Compute weather window: if there is a pre-season window
+    // (`openDate < seasonStart`), start weather from `openDate` and extend
+    // through the full first matchweek so pre-season UI weather pills and
+    // Week 1 fixtures are both covered.
+    const preSeasonDays = Math.max(
+      0,
+      Math.round((seasonStart.getTime() - openDate.getTime()) / 86_400_000),
+    );
+    const weatherStart = preSeasonDays > 0 ? openDate : seasonStart;
+    const weatherDays = preSeasonDays + 7;
+
+    // 4-8. presets / schedule / weather / announcements / cup
     //     all read from the team + league tables that
-    //     steps 3-4 just populated, and they each write
+    //     steps 2-3 just populated, and they each write
     //     to a disjoint table (`tactics_preset`, `match`,
-    //     `weather`, `announcement`). Run them in
-    //     parallel via Promise.all instead of serially —
-    //     for the full 1360-team pyramid each takes a few
-    //     hundred ms on its own; the serial stack added up
-    //     to ~2s of wall-clock on a `--force` init.
-    //     Parallel: max(time).
-    //
-    //     Each generator's idempotency contract
-    //     (every step is a no-op if its data is
-    //     already present) makes the parallel pass
-    //     safe across re-runs.
+    //     `weather`, `announcement`, `cup*`). Run them in
+    //     parallel via Promise.all instead of serially.
     const [
       presetsResult,
       scheduleResult,
       weatherResult,
       announcementResult,
+      cupResult,
     ] = await Promise.all([
       this.tacticsPresetGenerator.generate().then(() => 'tactics presets'),
       this.scheduleGenerator
-        .generateSeason1Schedule(options.initDate)
+        .generateSeason1Schedule(seasonStart)
         .then(() => 'schedule'),
       this.weatherGenerator
-        .generateInitialWeather(options.initDate)
+        .generateInitialWeather(weatherStart, weatherDays)
         .then(() => 'weather'),
       this.announcementGenerator
-        .generate(options.initDate)
+        .generate(seasonStart, openDate)
         .then(() => 'announcements'),
+      this.cupGenerator
+        .generateCupForSeason(1, seasonStart)
+        .then(() => 'national cup'),
     ]);
     this.logger.info(
       `[Init] parallel pass ensured (${[
@@ -156,8 +165,14 @@ export class InitService {
         scheduleResult,
         weatherResult,
         announcementResult,
+        cupResult,
       ].join(', ')})`,
     );
+
+    // 9. system_config anchors — written LAST so an interrupted or failed
+    //    init never leaves a half-populated DB marked as initialized.
+    await this.writeConfigDate(SYSTEM_CONFIG_OPEN_DATE_KEY, openDate);
+    await this.writeInitDate(seasonStart);
 
     // summary
     const summary = await this.summarize();
@@ -178,7 +193,11 @@ export class InitService {
   // ---------- step implementations ----------
 
   private async writeInitDate(initDate: Date): Promise<void> {
-    const day = startOfUtcDay(initDate);
+    await this.writeConfigDate(SYSTEM_CONFIG_INIT_DATE_KEY, initDate);
+  }
+
+  private async writeConfigDate(key: string, date: Date): Promise<void> {
+    const day = startOfUtcDay(date);
     const iso = day.toISOString().split('T')[0];
     // Upsert via the unique PK on `key`. We do this with a
     // raw query so the no-op (value unchanged) path doesn't
@@ -190,9 +209,9 @@ export class InitService {
          SET "value" = EXCLUDED."value",
              "updated_at" = CURRENT_TIMESTAMP
          WHERE "system_config"."value" IS DISTINCT FROM EXCLUDED."value"`,
-      [SYSTEM_CONFIG_INIT_DATE_KEY, iso],
+      [key, iso],
     );
-    this.logger.info(`[Init] system_config.init_date = ${iso}`);
+    this.logger.info(`[Init] system_config.${key} = ${iso}`);
   }
 
   private async wipeAllData(): Promise<{ tables: number }> {
@@ -207,21 +226,22 @@ export class InitService {
     //
     // Two categories of tables are INTENTIONALLY omitted:
     //
-    //   1. Dictionary / reference data seeded by migrations
-    //      and shared across all environments (dev / staging
-    //      / prod) with stable, hand-assigned ids:
+    //   1. Dictionary / reference / migration-seeded config data
+    //      shared across all environments (dev / staging / prod)
+    //      with stable, hand-assigned ids:
     //        - `event_class_def`       (RFC 0002, SMALLINT PKs)
     //        - `event_outcome_def`     (RFC 0002, SMALLINT PKs)
+    //        - `forum_category`        (seeded once by 1720000000000-CreateForumTables;
+    //                                   init does not re-seed categories, so truncating
+    //                                   it permanently bricks the forum. Instead we
+    //                                   reset its thread_count/post_count counters to 0.)
     //      Truncating them would force a reseed from the
     //      migration on every --force init and risk id drift
     //      between environments.
     //
     //   2. Append-only audit tables that must outlive init
     //      so historical traceability isn't lost on rebuild:
-    //        - `player_history`
-    //      The historical player-event log is informational
-    //      only and a future "reset all game state" path
-    //      should explicitly opt in to clearing it.
+    //        - `player_history` (legacy name pinned by tripwire spec)
     //
     // Both omissions are documented here so a future
     // contributor doesn't "fix" the omission by adding them
@@ -233,6 +253,9 @@ export class InitService {
       'match_event',
       'match_tactics',
       'match_team_stats',
+      'match_snapshot_bundle',
+      'match_names',
+      'player_match_rating',
       'match',
       'cup_bracket_slot',
       'cup_entry',
@@ -242,6 +265,8 @@ export class InitService {
       'staff',
       'season_result',
       'transaction',
+      'transfer_market_sale',
+      'transfer_watch',
       'transfer_transaction',
       'player_event',
       'player_competition_stats',
@@ -255,22 +280,36 @@ export class InitService {
       'league_standing',
       'scout_candidate',
       'stadium_construction',
+      'finance_season_summary',
       'finance',
+      'bankruptcy_event',
       'fan',
       'stadium',
+      'team_academy',
+      'youth_training_log',
+      'youth_offer',
+      'youth_fixture_request',
+      'youth_player',
+      'youth_team',
+      'youth_league',
       'player',
       'team',
       'league',
+      'announcement_read',
       'announcement',
       'weather',
       'system_config',
       'session',
+      'friendship',
+      'mail_message_reference',
+      'mail_message',
+      'mail_thread_participant',
+      'mail_block',
+      'mail_thread',
       'forum_reaction',
       'forum_post',
       'forum_thread',
-      'forum_category',
-      'youth_team',
-      'youth_league',
+      'training_roster_lock',
       'training_update',
       'coach_player_assignment',
       '"user"',
@@ -281,6 +320,11 @@ export class InitService {
     const sql = `TRUNCATE TABLE ${tables.join(', ')} RESTART IDENTITY CASCADE`;
     this.logger.warn(`[Init] executing: ${sql.replace(/\s+/g, ' ')}`);
     await this.dataSource.query(sql);
+    // Keep migration-seeded forum categories intact, but zero out their
+    // cached counters now that all threads and posts have been wiped.
+    await this.dataSource.query(
+      `UPDATE "forum_category" SET "thread_count" = 0, "post_count" = 0`,
+    );
     return { tables: tables.length };
   }
 

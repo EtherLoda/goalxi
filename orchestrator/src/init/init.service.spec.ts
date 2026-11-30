@@ -95,6 +95,40 @@ describe('InitService — wipe-list tripwires', () => {
     // so a future "completeness" pass doesn't add it.
     expect(tableNames).not.toContain('migrations');
   });
+
+  it('preserves migration-seeded forum_category while wiping user-generated forum rows', () => {
+    expect(tableNames).not.toContain('forum_category');
+    expect(tableNames).toEqual(
+      expect.arrayContaining(['forum_thread', 'forum_post', 'forum_reaction']),
+    );
+  });
+
+  it('explicitly wipes FK-less and newly-added game tables (e.g. training_roster_lock, academy, mail, transfer)', () => {
+    expect(tableNames).toEqual(
+      expect.arrayContaining([
+        'training_roster_lock',
+        'team_academy',
+        'youth_player',
+        'youth_offer',
+        'youth_training_log',
+        'youth_fixture_request',
+        'transfer_market_sale',
+        'transfer_watch',
+        'match_snapshot_bundle',
+        'match_names',
+        'player_match_rating',
+        'announcement_read',
+        'bankruptcy_event',
+        'finance_season_summary',
+        'friendship',
+        'mail_thread',
+        'mail_thread_participant',
+        'mail_message',
+        'mail_message_reference',
+        'mail_block',
+      ]),
+    );
+  });
 });
 
 /**
@@ -267,17 +301,18 @@ describe('InitService — parallel pass (5-8)', () => {
       'scheduleGenerator',
       'weatherGenerator',
       'announcementGenerator',
+      'cupGenerator',
     ]) {
-      // The generator reference must appear
-      // somewhere inside the Promise.all block.
-      // We anchor on the Promise.all open bracket
-      // and check that the generator name is found
-      // between it and the matching close — best-
-      // effort via indexOf because the close bracket
-      // is harder to match with regex.
       const paIdx = code.indexOf('Promise.all(');
       const slice = code.slice(paIdx, paIdx + 2000);
       expect(slice).toContain(name);
     }
+  });
+
+  it('writes system_config.init_date AFTER the parallel generator pass completes', () => {
+    const paIdx = code.indexOf('Promise.all(');
+    const writeInitIdx = code.indexOf('await this.writeInitDate(');
+    expect(paIdx).toBeGreaterThan(-1);
+    expect(writeInitIdx).toBeGreaterThan(paIdx);
   });
 });

@@ -3441,8 +3441,9 @@
     "mailUnread": "{count} 封未读邮件",
     "friends": "好友",
     "friendsPending": "{count} 条好友申请",
-    "preOpen": "S1 未开赛",
+    "preOpen": "S1 季前备战期",
     "opensAt": "{when} 开赛",
+    "preSeasonTooltip": "季前备战期（{opened} 开服 — {when} 正式开赛）：期间可认领球队、引援、排阵并组建青训",
     "opensInDays": "{days}天{hours}小时",
     "opensInHours": "{hours}小时{minutes}分"
   },

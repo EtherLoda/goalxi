@@ -240,10 +240,26 @@ describe('pre-open clock (2026-11-23)', () => {
   });
 
   it('reports a countdown status for the client', () => {
-    const status = gameClockStatus(new Date('2026-11-30T00:00:00Z'), opening);
+    const openDate = new Date('2026-12-04T00:00:00Z');
+    const status = gameClockStatus(
+      new Date('2026-12-05T00:00:00Z'),
+      opening,
+      openDate,
+    );
     expect(status.started).toBe(false);
+    expect(status.phase).toBe('pre_season');
+    expect(status.openedAt).toBe('2026-12-04T00:00:00.000Z');
     expect(status.startsAt).toBe('2026-12-07T00:00:00.000Z');
     expect(status.week).toBe(1);
+
+    const liveStatus = gameClockStatus(
+      new Date('2026-12-07T00:00:00Z'),
+      opening,
+      openDate,
+    );
+    expect(liveStatus.started).toBe(true);
+    expect(liveStatus.phase).toBe('live');
+    expect(liveStatus.openedAt).toBe('2026-12-04T00:00:00.000Z');
   });
 });
 

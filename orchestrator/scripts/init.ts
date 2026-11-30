@@ -1,30 +1,38 @@
 /**
  * Init CLI — one-shot database initialization.
  *
- *   pnpm init:run --init-date=YYYY-MM-DD
- *   pnpm init:run --init-date=2026-09-09 --force
+ *   pnpm init:run --open-date=2026-09-04
+ *   pnpm init:run --open-date=2026-09-04 --season-start=2026-09-07
+ *   pnpm init:run --season-start=next-monday --force
+ *   pnpm init:run --season-start=this-monday --small --force
  *   pnpm init:run --wipe-only
- *   pnpm init:run --init-date=2026-09-09 --small
  *
  * Flags:
- *   --init-date   (required, unless --wipe-only)
- *                 ISO date `YYYY-MM-DD`. Stored in
- *                 `system_config.init_date`. Must be a
- *                 Monday: it is the opening (season 1 week 1,
- *                 00:00 UTC). May be in the future (pre-open).
- *   --force       Drop every row from every game table
- *                 and rebuild from scratch. Default is
- *                 idempotent (no-op when data exists).
- *   --wipe-only   Drop every row and exit. The init date
- *                 is not required in this mode.
- *   --small       Build a 1 L1 + 1 L2 = 32-team pyramid
- *                 (local dev). Default is the full 85
- *                 leagues / 1360 teams pyramid.
- *   --help        Print this banner.
+ *   --season-start  Season 1 Week 1 opening Monday (`YYYY-MM-DD`,
+ *                   `next-monday`, or `this-monday`). Stored in
+ *                   `system_config.init_date`. Must be a Monday
+ *                   (00:00 UTC) so matchdays and weekly crons stay
+ *                   aligned.
+ *   --init-date     Legacy alias for `--season-start`.
+ *   --open-date     Server opening date (`YYYY-MM-DD` or `today`).
+ *                   May be ANY day of the week on or before
+ *                   `--season-start`. Stored in `system_config.open_date`.
+ *                   The window `[open-date, season-start)` is the
+ *                   Pre-Season (季前备战期). If only `--open-date` is
+ *                   supplied, `--season-start` defaults to the upcoming
+ *                   Monday.
+ *   --force         Drop every row from every game table and rebuild
+ *                   from scratch. Default is idempotent (refuses when
+ *                   data already exists).
+ *   --wipe-only     Drop every game-state row and exit. No dates are
+ *                   required in this mode.
+ *   --small         Build a 1 L1 + 1 L2 = 32-team pyramid (local dev).
+ *                   Default is the full 85 leagues / 1360 teams pyramid.
+ *   --help          Print this banner.
  *
  * Exit code:
  *   0  success
- *   1  user error (missing --init-date, unparseable date,
+ *   1  user error (missing/invalid dates, non-Monday season start,
  *      init already done without --force)
  *   2  runtime error (DB connection, generator throw)
  */
@@ -42,21 +50,25 @@ import {
   StadiumEntity,
   TeamEntity,
   WeatherEntity,
-  ScoutCandidateEntity,
   TacticsPresetEntity,
   AnnouncementEntity,
+  CupEntity,
+  CupRoundEntity,
+  CupEntryEntity,
+  CupBracketSlotEntity,
   startOfUtcDay,
-  resolveGameStart,
 } from '@goalxi/database';
 import { DatabaseOptions } from '../src/config/database-options';
 import { InitService } from '../src/init/init.service';
 import { InitOptions } from '../src/init/init.types';
+import { resolveInitScheduleDates } from '../src/init/init-cli-dates';
 import { LeagueGenerator } from '../src/bootstrap/generators/league.generator';
 import { TeamGenerator } from '../src/bootstrap/generators/team.generator';
 import { ScheduleGenerator } from '../src/bootstrap/generators/schedule.generator';
 import { WeatherGenerator } from '../src/bootstrap/generators/weather.generator';
 import { TacticsPresetGenerator } from '../src/bootstrap/generators/tactics-preset.generator';
 import { AnnouncementGenerator } from '../src/bootstrap/generators/announcement.generator';
+import { CupGenerator } from '../src/bootstrap/generators/cup.generator';
 
 function printHelp(): void {
   console.log(
@@ -64,23 +76,30 @@ function printHelp(): void {
       'Init CLI — one-shot database initialization.',
       '',
       'Usage:',
-      '  pnpm init:run --init-date=YYYY-MM-DD',
-      '  pnpm init:run --init-date=2026-09-09 --force',
+      '  pnpm init:run --open-date=2026-09-04',
+      '  pnpm init:run --open-date=2026-09-04 --season-start=2026-09-07 --force',
+      '  pnpm init:run --season-start=next-monday --force',
+      '  pnpm init:run --season-start=this-monday --small --force',
+      '  pnpm init:run --init-date=2026-09-07 --force   (legacy alias)',
       '  pnpm init:run --wipe-only',
-      '  pnpm init:run --init-date=2026-09-09 --small',
       '',
       'Flags:',
-      '  --init-date   ISO date YYYY-MM-DD. Required unless --wipe-only.',
-      '  --force       Drop every row and rebuild.',
-      '  --wipe-only   Drop every row and exit.',
-      '  --small       1 L1 + 1 L2 = 32 teams (dev).',
-      '  --help        Print this banner.',
+      '  --season-start  S1W1 opening Monday (YYYY-MM-DD | next-monday | this-monday).',
+      '  --init-date     Legacy alias for --season-start.',
+      '  --open-date     Server opening date (YYYY-MM-DD | today). Any weekday <= season-start.',
+      '                  Window [open-date, season-start) is the Pre-Season (季前备战期).',
+      '  --force         Drop every game-state row and rebuild.',
+      '  --wipe-only     Drop every game-state row and exit (no date flags needed).',
+      '  --small         1 L1 + 1 L2 = 32 teams (dev).',
+      '  --help          Print this banner.',
     ].join('\n'),
   );
 }
 
 interface CliArgs {
+  seasonStart?: string;
   initDate?: string;
+  openDate?: string;
   force: boolean;
   wipeOnly: boolean;
   small: boolean;
@@ -88,13 +107,11 @@ interface CliArgs {
 }
 
 function parseCli(): CliArgs {
-  // `parseArgs` reads from `process.argv` directly;
-  // no argv parameter needed (this is the single CLI
-  // entry point — the function is private to the
-  // module so testability isn't a concern).
   const { values } = parseArgs({
     options: {
+      'season-start': { type: 'string' },
       'init-date': { type: 'string' },
+      'open-date': { type: 'string' },
       force: { type: 'boolean', default: false },
       'wipe-only': { type: 'boolean', default: false },
       small: { type: 'boolean', default: false },
@@ -104,24 +121,14 @@ function parseCli(): CliArgs {
     strict: true,
   });
   return {
+    seasonStart: values['season-start'],
     initDate: values['init-date'],
+    openDate: values['open-date'],
     force: Boolean(values.force),
     wipeOnly: Boolean(values['wipe-only']),
     small: Boolean(values.small),
     help: Boolean(values.help),
   };
-}
-
-function resolveInitDate(raw: string | undefined): Date | null {
-  if (!raw || raw.trim().length === 0) {
-    return null;
-  }
-  // Accept both `YYYY-MM-DD` and full ISO timestamps.
-  const parsed = new Date(raw);
-  if (isNaN(parsed.getTime())) {
-    return null;
-  }
-  return startOfUtcDay(parsed);
 }
 
 async function hasExistingInit(dataSource: DataSource): Promise<boolean> {
@@ -145,9 +152,6 @@ async function hasExistingInit(dataSource: DataSource): Promise<boolean> {
 
 // Plain console-logging shim matching the
 // `PinoLoggerService` shape the InitService expects.
-// The CLI runs outside the Nest DI container so we
-// can't pull the real logger; a 4-method shim is
-// enough for the init flow's debug output.
 const consoleLogger = {
   info: (m: string) => console.log(m),
   warn: (m: string) => console.warn(m),
@@ -155,26 +159,8 @@ const consoleLogger = {
   debug: () => undefined,
 };
 
-/**
- * Type alias for the logger shape every generator's
- * constructor wants. Aliased so the `asLogger<T>`
- * helper has a single concrete target — we don't
- * need to import `PinoLoggerService` 9 times in the
- * generator block.
- */
 type LOGGER_TYPE = PinoLoggerService;
 
-/**
- * The generator constructors want `@Inject(LOGGER_SERVICE)
- * logger: PinoLoggerService` (a class with 10+
- * methods). The CLI's 4-method shim is structurally a
- * subset but TS can't see that. One `as unknown as T`
- * hop at this single helper is cleaner than 10
- * per-call-site eslint-disable comments — the
- * alternative is making every generator accept a
- * `MinimalLogger` interface, which is a much bigger
- * refactor for no runtime benefit.
- */
 function asLogger<T>(logger: typeof consoleLogger): T {
   return logger as unknown as T;
 }
@@ -186,39 +172,42 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  const initDate = resolveInitDate(args.initDate);
-  if (!args.wipeOnly && !initDate) {
-    console.error(
-      '[init] --init-date is required (YYYY-MM-DD). ' +
-        'Use --wipe-only if you only want to drop data.',
-    );
-    return 1;
-  }
-  // 2026-11-23: --init-date is the OPENING Monday (season 1, week 1, 00:00
-  // UTC = 08:00 Beijing). It may be in the future: until then the game is
-  // "pre-open" — sign-up, squads, tactics, academy founding and transfers
-  // work; weekly settlement waits.
-  if (initDate && initDate.getUTCDay() !== 1) {
-    console.error(
-      `[init] --init-date=${args.initDate} is not a Monday. ` +
-        'The opening must be a Monday (00:00 UTC). Pick the previous or next Monday.',
-    );
-    return 1;
-  }
-  if (initDate) {
-    const opens = initDate.getTime() > Date.now();
-    console.log(
-      `[init] season 1 opens ${initDate.toISOString()} ` +
-        `(${new Date(initDate.getTime() + 8 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')} Beijing)` +
-        (opens ? ' — pre-open until then' : ' — already open'),
-    );
-  }
+  let resolvedSeasonStart: Date;
+  let resolvedOpenDate: Date;
 
-  // Use the env-fallback resolver when the date is missing
-  // (wipe-only path). We never call this for the rebuild
-  // path because the date is required there.
-  const resolvedInitDate =
-    initDate ?? resolveGameStart(process.env.GAME_START_DATE);
+  if (args.wipeOnly) {
+    // Wipe-only exits immediately after TRUNCATE; never validate or read
+    // GAME_START_DATE so a stale env var can never block wiping the DB.
+    const today = startOfUtcDay(new Date());
+    resolvedSeasonStart = today;
+    resolvedOpenDate = today;
+  } else {
+    const resolved = resolveInitScheduleDates({
+      seasonStartRaw: args.seasonStart,
+      initDateRaw: args.initDate,
+      openDateRaw: args.openDate,
+    });
+    if (!resolved.ok) {
+      console.error(`[init] ${resolved.error}`);
+      return 1;
+    }
+    resolvedSeasonStart = resolved.seasonStart;
+    resolvedOpenDate = resolved.openDate;
+
+    const opensInFuture = resolvedSeasonStart.getTime() > Date.now();
+    const beijingStart = new Date(resolvedSeasonStart.getTime() + 8 * 3600_000)
+      .toISOString()
+      .slice(0, 16)
+      .replace('T', ' ');
+    console.log(
+      `[init] server open: ${resolvedOpenDate.toISOString().slice(0, 10)} | ` +
+        `S1W1 kickoff anchor: ${resolvedSeasonStart.toISOString()} (${beijingStart} Beijing)` +
+        (resolved.preSeasonDays > 0
+          ? ` — Pre-Season window: ${resolved.preSeasonDays} day(s)`
+          : '') +
+        (opensInFuture ? ' [pre-season active]' : ' [live]'),
+    );
+  }
 
   console.log(
     `[init] connecting to ${process.env.DATABASE_HOST ?? 'localhost'}:${process.env.DATABASE_PORT ?? '5432'}/${process.env.DATABASE_NAME ?? '<db>'}...`,
@@ -262,12 +251,6 @@ async function main(): Promise<number> {
       ds.getRepository(MatchEntity),
       ds.getRepository(LeagueEntity),
       ds.getRepository(TeamEntity),
-      // Pre-loaded stadium map drives the
-      // `stadium_id` stamp on every match row
-      // (see `ScheduleGenerator.generateSeason1Schedule`).
-      // Added in `79ee912` (P0 — stadium id on
-      // every match) so the FE's `/matches/:id`
-      // venue field is non-null on a fresh init.
       ds.getRepository(StadiumEntity),
     );
     const weatherGen = new WeatherGenerator(
@@ -284,6 +267,15 @@ async function main(): Promise<number> {
       asLogger<LOGGER_TYPE>(consoleLogger),
       ds.getRepository(AnnouncementEntity),
     );
+    const cupGen = new CupGenerator(
+      asLogger<LOGGER_TYPE>(consoleLogger),
+      ds.getRepository(CupEntity),
+      ds.getRepository(CupRoundEntity),
+      ds.getRepository(CupEntryEntity),
+      ds.getRepository(CupBracketSlotEntity),
+      ds.getRepository(TeamEntity),
+      ds.getRepository(LeagueEntity),
+    );
 
     const svc = new InitService(
       asLogger<LOGGER_TYPE>(consoleLogger),
@@ -294,10 +286,12 @@ async function main(): Promise<number> {
       weatherGen,
       presetGen,
       announcementGen,
+      cupGen,
     );
 
     const options: InitOptions = {
-      initDate: resolvedInitDate,
+      initDate: resolvedSeasonStart,
+      openDate: resolvedOpenDate,
       force: args.force,
       wipeOnly: args.wipeOnly,
       small: args.small,

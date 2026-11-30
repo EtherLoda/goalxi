@@ -90,6 +90,10 @@ const L2_CITIES = [
   '三亚',
 ];
 
+const ALL_KNOWN_CITIES_BY_LENGTH: readonly string[] = Array.from(
+  new Set([...L1_CITIES, ...L2_CITIES]),
+).sort((a, b) => b.length - a.length);
+
 const SUFFIXES = ['FC', 'United', 'Club', 'City', 'Athletic'];
 
 /**
@@ -344,12 +348,13 @@ export class TeamGenerator {
     // tracks every name the pyramid has consumed so
     // a collision is impossible across leagues.
     const usedNames = new Set<string>();
+    const usedShortCodes = new Set<string>();
 
     let teamCount = 0;
     for (const league of targetLeagues) {
       const pool = pickNamesForLeague(league.tier, league.maxTeams, usedNames);
       for (let i = 0; i < league.maxTeams; i++) {
-        await this.createBotTeam(league, pool[i]);
+        await this.createBotTeam(league, pool[i], usedShortCodes);
         teamCount++;
       }
     }
@@ -556,18 +561,20 @@ export class TeamGenerator {
 
   /**
    * Parse the city prefix from a team name like
-   * "北京FC" → "北京". Falls back to the first
-   * run of 2-3 Han characters; "上海United" → "上海",
-   * "北京Athletic" → "北京". If nothing looks like a
-   * city, returns null and the caller defaults to
-   * "中国".
+   * "北京FC" → "北京", "北京雄狮" → "北京", "乌鲁木齐FC" → "乌鲁木齐".
+   * Matches known L1/L2 cities longest-first so 4-character cities
+   * (`乌鲁木齐`, `呼和浩特`) are not truncated and 2-character cities
+   * followed by Chinese mascot/sponsor suffixes (`北京雄狮`, `上海能源`)
+   * do not greedily swallow the first character of the suffix.
+   * Falls back to leading 2-3 Han characters for custom/test names,
+   * and returns null if nothing matches (caller defaults to "中国").
    */
   private extractCity(teamName: string): string | null {
-    // First 2 or 3 Chinese characters at the start
-    // of the name form the city. The non-Chinese
-    // suffix (FC / United / Club / City / Athletic)
-    // always follows; we strip from the first
-    // non-Chinese char.
+    for (const city of ALL_KNOWN_CITIES_BY_LENGTH) {
+      if (teamName.startsWith(city)) {
+        return city;
+      }
+    }
     const m = teamName.match(/^([\u4e00-\u9fff]{2,3})/);
     return m ? m[1] : null;
   }
@@ -617,9 +624,17 @@ export class TeamGenerator {
   private async createBotTeam(
     league: LeagueEntity,
     teamName: string,
+    usedShortCodes?: Set<string>,
   ): Promise<void> {
     const manager = this.dataSource.manager;
     const shortCode = await generateUniqueShortCode(async (code) => {
+      if (usedShortCodes) {
+        if (usedShortCodes.has(code)) {
+          return true;
+        }
+        usedShortCodes.add(code);
+        return false;
+      }
       const taken = await manager.findOne(TeamEntity, {
         where: { shortCode: code },
       });

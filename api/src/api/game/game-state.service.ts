@@ -1,7 +1,9 @@
 import {
   gameClockStatus,
   GAME_SETTINGS,
+  GamePhase,
   resolveInitDate,
+  resolveOpenDate,
 } from '@goalxi/database';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -37,6 +39,7 @@ import { DataSource } from 'typeorm';
 @Injectable()
 export class GameStateService implements OnModuleInit {
   private gameStart!: Date;
+  private openDate: Date | null = null;
 
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
@@ -45,6 +48,7 @@ export class GameStateService implements OnModuleInit {
       this.dataSource.manager,
       process.env.GAME_START_DATE,
     );
+    this.openDate = await resolveOpenDate(this.dataSource.manager);
   }
 
   getCurrentSeasonWeek(): {
@@ -52,9 +56,13 @@ export class GameStateService implements OnModuleInit {
     week: number;
     seasonLengthWeeks: number;
     regularSeasonWeeks: number;
-    /** False before the opening Monday; the client shows a countdown. */
+    /** False before the opening Monday; the client shows a Pre-Season countdown. */
     started: boolean;
-    /** Opening instant (Monday 00:00 UTC), ISO. */
+    /** Explicit lifecycle phase: `pre_season` before S1W1 Monday, `live` once kicked off. */
+    phase: GamePhase;
+    /** Server opening date (UTC midnight ISO), or null if unset on legacy DBs. */
+    openedAt: string | null;
+    /** Season 1 Week 1 opening instant (Monday 00:00 UTC), ISO. */
     startsAt: string;
   } {
     // `onModuleInit` populates `gameStart` before any
@@ -70,7 +78,8 @@ export class GameStateService implements OnModuleInit {
       );
     }
 
-    const { season, week, started, startsAt } = gameClockStatus(new Date(), this.gameStart);
+    const { season, week, started, phase, openedAt, startsAt } =
+      gameClockStatus(new Date(), this.gameStart, this.openDate);
 
     // The season SHAPE travels with the season NUMBER. Two callers render
     // "MW{week}/{total}" and both previously hardcoded 16 in the frontend,
@@ -90,6 +99,8 @@ export class GameStateService implements OnModuleInit {
       seasonLengthWeeks: GAME_SETTINGS.SEASON_LENGTH_WEEKS,
       regularSeasonWeeks: GAME_SETTINGS.REGULAR_SEASON_WEEKS,
       started,
+      phase,
+      openedAt,
       startsAt,
     };
   }

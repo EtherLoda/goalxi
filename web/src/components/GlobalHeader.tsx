@@ -21,9 +21,13 @@ interface GameState {
   seasonLengthWeeks: number;
   /** League-only weeks — kept for callers that exclude the playoff week. */
   regularSeasonWeeks: number;
-  /** False before the opening Monday (pre-open countdown). */
+  /** False before the opening Monday (Pre-Season countdown). */
   started?: boolean;
-  /** Opening instant, ISO (Monday 00:00 UTC). */
+  /** Explicit phase (`pre_season` | `live`). */
+  phase?: "pre_season" | "live";
+  /** Server opening instant, ISO (UTC midnight). */
+  openedAt?: string | null;
+  /** Season 1 Week 1 opening instant, ISO (Monday 00:00 UTC). */
   startsAt?: string;
 }
 
@@ -223,8 +227,12 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
       <div className="flex items-center gap-4">
         <HeaderClock label={t("beijingTime")} locale={locale} />
 
-        {gameState && gameState.started === false && gameState.startsAt ? (
-          <OpeningCountdown startsAt={gameState.startsAt} locale={locale} />
+        {gameState && (gameState.phase === "pre_season" || gameState.started === false) && gameState.startsAt ? (
+          <OpeningCountdown
+            startsAt={gameState.startsAt}
+            openedAt={gameState.openedAt}
+            locale={locale}
+          />
         ) : gameState && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-white/5">
             <span className="font-label text-[10px] font-black uppercase tracking-widest text-primary">
@@ -303,7 +311,15 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
  * minute and reloads the page once the opening passes so every view picks
  * up the live season.
  */
-function OpeningCountdown({ startsAt, locale }: { startsAt: string; locale: string }) {
+function OpeningCountdown({
+  startsAt,
+  openedAt,
+  locale,
+}: {
+  startsAt: string;
+  openedAt?: string | null;
+  locale: string;
+}) {
   const t = useTranslations("header");
   const timeZone = useTimezone();
   const [now, setNow] = useState(() => Date.now());
@@ -327,11 +343,17 @@ function OpeningCountdown({ startsAt, locale }: { startsAt: string; locale: stri
     days > 0
       ? t("opensInDays", { days, hours })
       : t("opensInHours", { hours, minutes });
+  const tooltip = openedAt
+    ? t("preSeasonTooltip", {
+        opened: formatDatetime(openedAt, { locale, timeZone }),
+        when,
+      })
+    : t("opensAt", { when });
 
   return (
     <div
       className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30"
-      title={t("opensAt", { when })}
+      title={tooltip}
     >
       <span className="font-label text-[10px] font-black uppercase tracking-widest text-primary">
         {t("preOpen")}

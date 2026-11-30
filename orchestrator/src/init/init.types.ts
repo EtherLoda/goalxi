@@ -9,19 +9,28 @@
  */
 export interface InitOptions {
   /**
-   * Calendar day the init is "anchored" to. Stored in
-   * `system_config.init_date` and used to compute the first
-   * match instant (next-Monday 00:00 UTC). Required — the
-   * CLI rejects a missing value rather than silently
-   * defaulting to today.
+   * Season 1 Week 1 opening Monday (00:00 UTC). Stored in
+   * `system_config.init_date` and used as the canonical weekly
+   * anchor for match schedules, cup rounds, and weekly crons.
+   * Must be a Monday (unless `wipeOnly` is true).
    */
   initDate: Date;
 
   /**
+   * Server opening date (UTC midnight) when managers can begin
+   * registering and preparing their clubs. May be ANY day of the
+   * week on or before `initDate`. Stored in `system_config.open_date`.
+   *
+   * When `openDate < initDate`, the window `[openDate, initDate)` is
+   * the Pre-Season (季前备战期). Defaults to `initDate` when omitted.
+   */
+  openDate?: Date;
+
+  /**
    * `--force`: drop every row from every game table and
    * rebuild from scratch. Idempotent without it (the
-   * existing data is preserved). Wipe uses DELETE (with
-   * CASCADE for FKs) — schema is left intact.
+   * existing data is preserved). Wipe uses TRUNCATE (with
+   * RESTART IDENTITY CASCADE) — schema is left intact.
    */
   force: boolean;
 
