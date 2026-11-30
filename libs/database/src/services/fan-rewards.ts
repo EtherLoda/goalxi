@@ -1,45 +1,61 @@
 import { FanEntity } from '../entities/fan.entity';
+import {
+  PROMOTED_SEASON_EXPECTATION,
+  RELEGATED_SEASON_EXPECTATION,
+  resolveNextSeasonExpectation,
+} from './fan-expectation';
 
 /**
- * Tier-step rewards applied to a team's `FanEntity` at the moment the
- * team's `leagueId` changes.
+ * Tier-step rewards and season rollover rules applied to a team's `FanEntity`.
  *
- * Two pure functions, one per direction. Both mutate the passed
- * `fan` in place and return it (for chaining). The caller is
- * responsible for `await fanRepo.save(fan)` afterwards.
+ * Pure functions — mutate the passed `fan` in place and return it (for chaining).
+ * The caller is responsible for `await fanRepo.save(fan)` afterwards.
  *
  * ## Why pure (no DB, no service)?
  *
- * - Called from `PromotionRelegationService.swapTeamLeague` (Settlement),
+ * - Called from `PromotionRelegationService.swapTeamLeague` (Orchestrator),
  *   which is the single funnel for every `team.leagueId` mutation
- *   (direct promote/relegate + playoff-result swap). The pre-existing
- *   `FanService.weeklyUpdate` in the API also re-uses these to keep
- *   behaviour in lock-step — without sharing, the two code paths would
- *   drift the moment someone retunes the multipliers.
+ *   (direct promote/relegate + playoff-result swap).
+ * - `applySeasonStayExpectation` is called by `SeasonTransitionService` for
+ *   clubs staying in the same tier across a season boundary.
  * - Keeps the math testable without standing up a Nest container.
- *
- * ## Numbers
- *
- * Mirrors what `FanService.weeklyUpdate` always intended to do (and
- * what the original RFC called for). The multipliers are intentionally
- * simple — a 10% fan count swing matches the +1 / −1 league-tier
- * change well, and a ±20 emotion step is large enough to be felt but
- * small enough to leave headroom for the weekly tick to move things
- * further. See the spec (`fan-rewards.spec.ts`) for boundary cases.
  */
 
-/** Promotion (tier up) — fans +10%, fanEmotion +20, recentForm cleared. */
+/** Promotion (tier up) — fans +10%, fanEmotion +20, recentForm cleared, expectation resets to Survival (2). */
 export function applyPromotionReward(fan: FanEntity): FanEntity {
   fan.totalFans = Math.floor(fan.totalFans * 1.1);
   fan.fanEmotion = Math.min(100, fan.fanEmotion + 20);
   fan.recentForm = '';
+  fan.seasonsInTier = 1;
+  fan.seasonExpectation = PROMOTED_SEASON_EXPECTATION;
   return fan;
 }
 
-/** Relegation (tier down) — fans −10%, fanEmotion −20, recentForm cleared. */
+/** Relegation (tier down) — fans −10%, fanEmotion −20, recentForm cleared, expectation jumps to Title or Bust (7). */
 export function applyRelegationReward(fan: FanEntity): FanEntity {
   fan.totalFans = Math.floor(fan.totalFans * 0.9);
   fan.fanEmotion = Math.max(0, fan.fanEmotion - 20);
   fan.recentForm = '';
+  fan.seasonsInTier = 1;
+  fan.seasonExpectation = RELEGATED_SEASON_EXPECTATION;
+  return fan;
+}
+
+/**
+ * Season boundary rollover for a club that stayed in the same tier.
+ * Increments `seasonsInTier` and updates `seasonExpectation` (1..7) based
+ * on tenure, last season's final standing, and smooth cooling from prior peaks.
+ */
+export function applySeasonStayExpectation(
+  fan: FanEntity,
+  lastSeasonPosition?: number | null,
+): FanEntity {
+  const nextSeasonsInTier = Math.max(1, (fan.seasonsInTier || 1) + 1);
+  fan.seasonsInTier = nextSeasonsInTier;
+  fan.seasonExpectation = resolveNextSeasonExpectation({
+    currentExpectation: fan.seasonExpectation ?? 1,
+    nextSeasonsInTier,
+    lastSeasonPosition,
+  });
   return fan;
 }

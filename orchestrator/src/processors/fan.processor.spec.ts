@@ -1,4 +1,4 @@
-import { FanEntity, TeamEntity } from '@goalxi/database';
+import { FanEntity, LeagueStandingEntity, TeamEntity } from '@goalxi/database';
 import { LOGGER_SERVICE } from '@goalxi/logger';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -13,6 +13,7 @@ describe('FanProcessor', () => {
   let processor: FanProcessor;
   let fanRepo: { findOne: jest.Mock; save: jest.Mock };
   let teamRepo: { find: jest.Mock };
+  let standingRepo: { find: jest.Mock };
   let notificationService: { create: jest.Mock };
 
   beforeEach(async () => {
@@ -21,6 +22,7 @@ describe('FanProcessor', () => {
       save: jest.fn(async (f) => f),
     };
     teamRepo = { find: jest.fn().mockResolvedValue([]) };
+    standingRepo = { find: jest.fn().mockResolvedValue([]) };
     notificationService = {
       create: jest.fn().mockResolvedValue({ id: 'n-1' }),
     };
@@ -34,6 +36,10 @@ describe('FanProcessor', () => {
         },
         { provide: getRepositoryToken(FanEntity), useValue: fanRepo },
         { provide: getRepositoryToken(TeamEntity), useValue: teamRepo },
+        {
+          provide: getRepositoryToken(LeagueStandingEntity),
+          useValue: standingRepo,
+        },
         { provide: NotificationService, useValue: notificationService },
       ],
     }).compile();
@@ -145,5 +151,41 @@ describe('FanProcessor', () => {
     const res = await processor.process({ data: { season: 1, week: 5 } } as Job);
     expect(res.fansUpdated).toBe(2);
     expect(notificationService.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('evaluates current league standing against 7-tier seasonExpectation', async () => {
+    teamRepo.find.mockResolvedValue([
+      { id: 't-relegated', userId: 'u-1', isBot: false, league: { tier: 2 } },
+      { id: 't-promoted', userId: 'u-2', isBot: false, league: { tier: 2 } },
+    ]);
+    standingRepo.find.mockResolvedValue([
+      { teamId: 't-relegated', position: 9, played: 6 },
+      { teamId: 't-promoted', position: 9, played: 6 },
+    ]);
+
+    const relegatedFan = {
+      teamId: 't-relegated',
+      totalFans: 130_000,
+      lastWeeklyChange: 0,
+      fanEmotion: 50,
+      seasonExpectation: 7,
+      seasonsInTier: 1,
+    };
+    const promotedFan = {
+      teamId: 't-promoted',
+      totalFans: 130_000,
+      lastWeeklyChange: 0,
+      fanEmotion: 50,
+      seasonExpectation: 2,
+      seasonsInTier: 1,
+    };
+    fanRepo.findOne
+      .mockResolvedValueOnce(relegatedFan)
+      .mockResolvedValueOnce(promotedFan);
+
+    await processor.process({ data: { season: 2, week: 3 } } as Job);
+
+    expect(relegatedFan.lastWeeklyChange).toBeLessThan(0);
+    expect(promotedFan.lastWeeklyChange).toBeGreaterThan(0);
   });
 });

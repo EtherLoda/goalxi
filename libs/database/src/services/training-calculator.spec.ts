@@ -104,21 +104,24 @@ describe("TrainingCalculator", () => {
       expect(points).toBe(expected);
     });
 
-    it("holds the per-GAME-YEAR total near the 16-week calibration", () => {
-      // The property that matters when BASE_WEEKLY_TRAINING is derived
-      // from SEASON_LENGTH_WEEKS: per WEEK it moves, but the per-YEAR
-      // total a player earns does not.
-      //
-      // It is 330, not the original 320: the weekly figure is rounded to a
-      // clean 30 for readability, costing 3.1% more training per year. That
-      // is a deliberate buff, so the assertion is a band rather than an
-      // equality — an exact match here would reject the rounding.
+    it("calibrates 17->29 career TP so an all-7 player under Lv5 coach reaches 3x18 + 5x14", () => {
+      // Career-arc calibration pin: 12 seasons (ages 17..28) with Lv5 coach
+      // (coachBonus = 1.25), 10% stamina intensity, and 100% match exposure
+      // should yield enough TP (~8,380–8,650) for an outfielder starting at
+      // all-7 to reach 3 primary skills at 18 and 5 remaining skills at 14.
       const perYear =
         TRAINING_SETTINGS.BASE_WEEKLY_TRAINING *
         GAME_SETTINGS.SEASON_LENGTH_WEEKS;
       expect(perYear).toBe(TRAINING_SETTINGS.BASE_WEEKLY_TRAINING_PER_YEAR);
-      expect(perYear).toBeGreaterThan(20 * 16);
-      expect(perYear).toBeLessThan(20 * 16 * 1.05);
+
+      let careerTp = 0;
+      for (let age = 17; age < 29; age++) {
+        careerTp +=
+          calculateSpecializedTrainingPoints(age + 0.5, 0.1, 1.25, 1.0) *
+          GAME_SETTINGS.SEASON_LENGTH_WEEKS;
+      }
+      expect(careerTp).toBeGreaterThan(8300);
+      expect(careerTp).toBeLessThan(8900);
     });
 
     it("derives the weekly base from the per-year one, not a fixed literal", () => {

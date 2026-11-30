@@ -858,6 +858,8 @@ export async function generateTeamFan(
     totalFans: isBot ? BOT_STARTING_FANS : MANAGER_STARTING_FANS,
     fanEmotion: 50,
     recentForm: "",
+    seasonExpectation: 1,
+    seasonsInTier: 1,
   });
   return manager.save(row);
 }

@@ -814,4 +814,71 @@ describe('SeasonTransitionService', () => {
       expect(result).toBe(false);
     });
   });
+
+  describe('updateStaySeasonExpectations', () => {
+    it('updates staying human clubs only and skips promoted/relegated and BOT clubs', async () => {
+      const fanStay = {
+        teamId: 'team-stay',
+        seasonsInTier: 1,
+        seasonExpectation: 1,
+      };
+      const fanChamp = {
+        teamId: 'team-champ',
+        seasonsInTier: 3,
+        seasonExpectation: 3,
+      };
+      const fanMoved = {
+        teamId: 'team-moved',
+        seasonsInTier: 1,
+        seasonExpectation: 2,
+      };
+
+      const standingRepo = {
+        find: jest.fn().mockResolvedValue([
+          {
+            teamId: 'team-stay',
+            leagueId: 'L4-1',
+            position: 11,
+            team: { id: 'team-stay', isBot: false, leagueId: 'L4-1' },
+          },
+          {
+            teamId: 'team-champ',
+            leagueId: 'L1',
+            position: 1,
+            team: { id: 'team-champ', isBot: false, leagueId: 'L1' },
+          },
+          {
+            teamId: 'team-moved',
+            leagueId: 'L4-1',
+            position: 1,
+            team: { id: 'team-moved', isBot: false, leagueId: 'L3-1' }, // promoted!
+          },
+          {
+            teamId: 'team-bot',
+            leagueId: 'L4-1',
+            position: 8,
+            team: { id: 'team-bot', isBot: true, leagueId: 'L4-1' },
+          },
+        ]),
+      };
+      const fanRepo = {
+        find: jest.fn().mockResolvedValue([fanStay, fanChamp]),
+        save: jest.fn().mockImplementation(async (rows) => rows),
+      };
+
+      (service as any).standingRepository = standingRepo;
+      (service as any).fanRepository = fanRepo;
+
+      await (service as any).updateStaySeasonExpectations(1);
+
+      expect(fanRepo.save).toHaveBeenCalledTimes(1);
+      expect(fanStay.seasonsInTier).toBe(2);
+      expect(fanStay.seasonExpectation).toBe(2);
+      expect(fanChamp.seasonsInTier).toBe(4);
+      expect(fanChamp.seasonExpectation).toBe(7);
+      // Promoted club was not touched by stay rollover
+      expect(fanMoved.seasonsInTier).toBe(1);
+      expect(fanMoved.seasonExpectation).toBe(2);
+    });
+  });
 });

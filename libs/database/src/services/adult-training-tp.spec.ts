@@ -1,5 +1,6 @@
 import {
   ADULT_MAX_COACH_BONUS,
+  ADULT_SPECIALIZED_SPLIT,
   computeAdultTpForAge,
   computeYouthTpCeiling,
   YOUTH_TP_CEILING_RATIO,
@@ -47,25 +48,26 @@ describe('computeAdultTpForAge', () => {
     );
   });
 
-  it('caps youth at 95% of the same-age senior pool with full coaching', () => {
+  it('caps youth at 95% of the same-age senior specialised ceiling with full coaching', () => {
     expect(YOUTH_TP_CEILING_RATIO).toBe(0.95);
     expect(ADULT_MAX_COACH_BONUS).toBe(1.25);
+    expect(ADULT_SPECIALIZED_SPLIT).toBe(0.5);
     for (const age of [15, 16, 17, 18, 19]) {
-      const fullCoachPool = computeAdultTpForAge(age) * ADULT_MAX_COACH_BONUS;
-      expect(computeYouthTpCeiling(age)).toBeLessThan(fullCoachPool);
+      const fullCoachSpecialised =
+        computeAdultTpForAge(age) * ADULT_SPECIALIZED_SPLIT * ADULT_MAX_COACH_BONUS;
+      expect(computeYouthTpCeiling(age)).toBeLessThan(fullCoachSpecialised);
       expect(computeYouthTpCeiling(age)).toBeCloseTo(
-        fullCoachPool * YOUTH_TP_CEILING_RATIO,
+        fullCoachSpecialised * YOUTH_TP_CEILING_RATIO,
         1,
       );
     }
   });
 
-  it('leaves headroom for a mid-tier academy at age 16', () => {
-    // Design worked example (blueprint 4.1; facility removed 2026-11-18):
-    // 16yo at a 3-star academy with a level-3 youth coach reaches 29.57
-    // TP/week. A cap of 28.5 would silently clip it and make the coach
-    // upgrade worthless.
-    expect(computeYouthTpCeiling(16)).toBeGreaterThan(29.57);
-    expect(computeYouthTpCeiling(16)).toBeCloseTo(35.63, 1);
+  it('leaves ample headroom for an academy at age 16 without clipping', () => {
+    // 16yo at a 5-star academy with a level-3 youth coach and professional
+    // personality reaches ~37.7 TP/week; the senior-derived ceiling (~77.19)
+    // stays well above it so academy upgrades remain meaningful.
+    expect(computeYouthTpCeiling(16)).toBeGreaterThan(38);
+    expect(computeYouthTpCeiling(16)).toBeCloseTo(77.19, 1);
   });
 });

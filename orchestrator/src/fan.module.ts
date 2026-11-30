@@ -5,6 +5,7 @@ import {
   FanEntity,
   TeamEntity,
   LeagueEntity,
+  LeagueStandingEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { NotificationModule } from './notification/notification.module';
@@ -16,7 +17,12 @@ import { FanProcessor } from './processors/fan.processor';
       name: 'fan-settlement',
       defaultJobOptions: DEFAULT_JOB_OPTIONS,
     }),
-    TypeOrmModule.forFeature([FanEntity, TeamEntity, LeagueEntity]),
+    TypeOrmModule.forFeature([
+      FanEntity,
+      TeamEntity,
+      LeagueEntity,
+      LeagueStandingEntity,
+    ]),
     NotificationModule,
   ],
   providers: [FanProcessor],

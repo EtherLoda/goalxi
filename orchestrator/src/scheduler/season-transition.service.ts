@@ -3,12 +3,15 @@ import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  FanEntity,
+  LeagueStandingEntity,
   MatchEntity,
   MatchStatus,
   MatchType,
   MORALE_NEUTRAL,
   TeamEntity,
   GAME_SETTINGS,
+  applySeasonStayExpectation,
   currentSeasonWeek,
   resolveGameStart,
   isBeforeGameStart,
@@ -67,6 +70,12 @@ export class SeasonTransitionService {
     @Optional()
     @InjectRepository(TeamEntity)
     private readonly teamRepository?: Repository<TeamEntity>,
+    @Optional()
+    @InjectRepository(FanEntity)
+    private readonly fanRepository?: Repository<FanEntity>,
+    @Optional()
+    @InjectRepository(LeagueStandingEntity)
+    private readonly standingRepository?: Repository<LeagueStandingEntity>,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
@@ -350,6 +359,9 @@ export class SeasonTransitionService {
           .execute();
       }
 
+      // 7. 留在同级别的俱乐部刷新球迷「赛季期待」（升降级球队已在 swapTeamLeague 中分别重置为 2 档 / 7 档）
+      await this.updateStaySeasonExpectations(previousSeason);
+
       this.logger.info(
         `[SeasonTransition] Season ${newSeason} setup completed!`,
       );
@@ -545,5 +557,61 @@ export class SeasonTransitionService {
     });
 
     return completedPlayoffs >= totalPlayoffs;
+  }
+
+  /**
+   * Update `seasonsInTier` and 7-tier `seasonExpectation` for clubs that
+   * stayed in the same league from `previousSeason` into the new season.
+   *
+   * Promoted and relegated clubs had their `team.leagueId` changed by
+   * `PromotionRelegationService.swapTeamLeague` (which already called
+   * `applyPromotionReward` / `applyRelegationReward` to reset `seasonsInTier`
+   * to 1 and set expectation to 2 or 7), so checking
+   * `standing.leagueId === team.leagueId` cleanly isolates staying clubs.
+   */
+  private async updateStaySeasonExpectations(
+    previousSeason: number,
+  ): Promise<void> {
+    if (!this.fanRepository || !this.standingRepository) {
+      return;
+    }
+
+    const prevStandings = await this.standingRepository.find({
+      where: { season: previousSeason },
+      relations: ['team'],
+    });
+    if (prevStandings.length === 0) {
+      return;
+    }
+
+    const stayingStandings = prevStandings.filter(
+      (s) => s.team && !s.team.isBot && s.team.leagueId === s.leagueId,
+    );
+    if (stayingStandings.length === 0) {
+      return;
+    }
+
+    const teamIds = stayingStandings.map((s) => s.teamId);
+    const fans = await this.fanRepository.find({
+      where: { teamId: In(teamIds) },
+    });
+    const fanByTeamId = new Map<string, FanEntity>(
+      fans.map((f) => [f.teamId, f]),
+    );
+
+    const updatedFans: FanEntity[] = [];
+    for (const standing of stayingStandings) {
+      const fan = fanByTeamId.get(standing.teamId);
+      if (!fan) continue;
+      applySeasonStayExpectation(fan, standing.position);
+      updatedFans.push(fan);
+    }
+
+    if (updatedFans.length > 0) {
+      await this.fanRepository.save(updatedFans);
+      this.logger.info(
+        `[SeasonTransition] Updated season expectations for ${updatedFans.length} staying human club(s)`,
+      );
+    }
   }
 }

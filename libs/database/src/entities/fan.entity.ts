@@ -19,10 +19,10 @@ import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
  * `5: 100_000` here.
  */
 export const FAN_HIDDEN_CAP = {
-    1: 300_000,   // L1: 基准10万 × 2.0 = 30万
-    2: 200_000,   // L2: 基准10万 × 1.6 = 16万 → 20万（四舍五入）
-    3: 150_000,   // L3: 基准10万 × 1.3 = 13万 → 15万（四舍五入）
-    4: 110_000,   // L4: 基准10万 × 1.1 = 11万
+    1: 220_000,   // L1
+    2: 180_000,   // L2
+    3: 150_000,   // L3
+    4: 120_000,   // L4
 } as const;
 
 /** 球迷情绪档次名称 */
@@ -83,6 +83,14 @@ export class FanEntity extends AbstractEntity {
     /** 最近5场结果 */
     @Column({ name: 'recent_form', type: 'varchar', length: 10, default: '' })
     recentForm!: string;
+
+    /** 赛季期待档位 (1-7)：1=重建起步 … 7=志在夺冠 */
+    @Column({ name: 'season_expectation', type: 'int', default: 1 })
+    seasonExpectation!: number;
+
+    /** 在当前联赛级别连续驻留的赛季数 (1+) */
+    @Column({ name: 'seasons_in_tier', type: 'int', default: 1 })
+    seasonsInTier!: number;
 
     constructor(data?: Partial<FanEntity>) {
         super();

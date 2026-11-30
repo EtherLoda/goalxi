@@ -43,13 +43,20 @@ export function calculateMatchAttendance(
     return 0;
   }
 
-  // Home conversion rate: small-club core fans (low ratio) show up at
-  // ~50%, large saturated fan bases drop to the original 20% floor.
-  // `ratio` is clamped to [0, 1] to defend against fan-base overshoot
-  // (e.g. a tier-down reward inflating totalFans past the cap).
+  // Home conversion rate — strictly monotonic concave curve:
+  //   homeConv(r) = 0.20 + 0.35 / (1 + 2.5 * r), where r = homeFans / homeCap >= 0.
+  //
+  // Why hyperbolic instead of the legacy linear `0.5 - 0.3 * r`:
+  //   `r * (0.5 - 0.3 * r)` peaked at r = 5/6 (83.3%) and DECREASED as a
+  //   club gained fans from 83.3% to 100% of cap (e.g. 250k fans drew more
+  //   home attendance than 300k fans). With `r * (a + b / (1 + c * r))`,
+  //   the derivative `a + b / (1 + c * r)^2` is strictly positive for every
+  //   r >= 0: gaining fans ALWAYS increases home attendance, while small
+  //   clubs still enjoy ~50-55% core-fan turnout and saturated clubs taper
+  //   smoothly to ~30% (and asymptotically 20% above cap).
   const homeCap = getFanCap(tier);
-  const ratio = Math.min(Math.max(homeFans / homeCap, 0), 1);
-  const homeConv = 0.5 - 0.3 * ratio;
+  const ratio = Math.max(homeFans / homeCap, 0);
+  const homeConv = 0.2 + 0.35 / (1 + 2.5 * ratio);
 
   const homeRate = 0.6 + (homeMorale / 100) * 0.4;
   const homeFansAttendance = Math.floor(homeFans * homeConv * homeRate);

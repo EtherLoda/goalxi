@@ -14,22 +14,20 @@ export const TRAINING_SETTINGS = {
    * Base training points earned per GAME-YEAR, divided down to the week
    * the processor actually runs on.
    *
-   * Originally `20` per week across the 16-week seasons this was tuned
-   * for — 320 per game-year — which at 11 weeks/season derives to
-   * 29.0909. Rounded to a clean **30/week**, which means the per-year
-   * figure is **330**, not 320.
+   * Calibrated to the senior career arc target: a 17-year-old starting at
+   * all-7 skills, training under a Lv5 specialized coach (coachBonus 1.25,
+   * 10% stamina intensity, 100% match exposure) for 12 game-years (17 → 29),
+   * earns ~8,584 specialized TP — enough to raise 3 primary skills from
+   * 7 → 18 (~4,790 TP avg) and the remaining 5 skills from 7 → 14
+   * (~3,590 TP avg), with a small buffer for first-year decline at age 28.
    *
-   * The rounding is deliberate and costs 3.1% more training per game-year
-   * than the 16-week original. Set this back to 320 if that is not wanted;
-   * do not "fix" the weekly getter to 30 instead, which would break the
-   * link to `SEASON_LENGTH_WEEKS` and leave the arc coupled to whatever
-   * season length happened to be current.
+   * At `SEASON_LENGTH_WEEKS = 11`, `1430 / 11 = 130` TP/week cleanly.
    *
-   * Holding the PER-YEAR figure constant is what keeps a player's
-   * development arc independent of how long a season takes in wall-clock
-   * time — the same reasoning as `DECLINE_BASE_RATE_PER_YEAR`.
+   * Holding the PER-YEAR figure constant keeps a player's development arc
+   * independent of how long a season takes in wall-clock time — the same
+   * reasoning as `DECLINE_BASE_RATE_PER_YEAR`.
    */
-  BASE_WEEKLY_TRAINING_PER_YEAR: 330,
+  BASE_WEEKLY_TRAINING_PER_YEAR: 1430,
 
   /** Base training points earned per week — DERIVED, do not set directly. */
   get BASE_WEEKLY_TRAINING() {

@@ -1,10 +1,23 @@
 import {
   calculateFanEmotionDelta,
   FanEntity,
+  getSeasonExpectationTier,
+  INITIAL_SEASON_EXPECTATION,
+  SeasonExpectationCode,
+  SeasonExpectationLevel,
 } from '@goalxi/database';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+
+export interface FanWithExpectationDto extends FanEntity {
+  seasonExpectationTier: {
+    level: SeasonExpectationLevel;
+    code: SeasonExpectationCode;
+    zh: string;
+    en: string;
+  };
+}
 
 @Injectable()
 export class FanService {
@@ -16,10 +29,22 @@ export class FanService {
   ) {}
 
   /**
-   * 获取球队球迷
+   * 获取球队球迷（附带 7 档赛季期待展示元信息，不暴露内部目标排名常量）
    */
-  async getByTeamId(teamId: string): Promise<FanEntity | null> {
-    return this.fanRepository.findOne({ where: { teamId } });
+  async getByTeamId(teamId: string): Promise<FanWithExpectationDto | null> {
+    const fan = await this.fanRepository.findOne({ where: { teamId } });
+    if (!fan) return null;
+    const tier = getSeasonExpectationTier(
+      fan.seasonExpectation ?? INITIAL_SEASON_EXPECTATION,
+    );
+    return Object.assign(fan, {
+      seasonExpectationTier: {
+        level: tier.level,
+        code: tier.code,
+        zh: tier.zh,
+        en: tier.en,
+      },
+    });
   }
 
   /**
@@ -36,6 +61,8 @@ export class FanService {
       totalFans: 10000, // 初始 10000 球迷
       fanEmotion: 50,
       recentForm: '',
+      seasonExpectation: INITIAL_SEASON_EXPECTATION,
+      seasonsInTier: 1,
     });
 
     await this.fanRepository.save(fan);

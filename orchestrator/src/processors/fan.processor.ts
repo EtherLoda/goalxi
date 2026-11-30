@@ -6,47 +6,16 @@ import { Repository } from 'typeorm';
 import { Job } from 'bullmq';
 import {
   FanEntity,
+  LeagueStandingEntity,
   TeamEntity,
-  FAN_HIDDEN_CAP,
+  getFanCap,
+  calculateWeeklyFanChange as computeWeeklyFanChange,
   calculateWeeklyFanEmotionReversion,
 } from '@goalxi/database';
 import {
   NotificationService,
   NotificationType,
 } from '../notification/notification.service';
-
-/**
- * Bilinear fan growth model.
- *
- * Two axes:
- *   - `ratio` = currentFans / cap, clamped to [0, 1]
- *   - `e`     = fanEmotion / 100, clamped to [0, 1]
- *
- * Four corner values (units: weekly fan change):
- *   - low-ratio  × high-emotion  = +1750  (small club, happy fans)
- *   - low-ratio  × low-emotion   = +650   (small club, angry fans)
- *   - high-ratio × high-emotion  = +200   (top club, happy fans)
- *   - high-ratio × low-emotion   = −750   (top club, angry fans)
- *
- * The function is the standard bilinear blend of the two axis edges:
- *   netChange = lowBase(ratio=0) * (1 - ratio) + highBase(ratio=1) * ratio
- *   where lowBase / highBase themselves are linear in `e`.
- *
- * Properties this preserves:
- *   - Small clubs always grow (even with angry fans — small clubs have
- *     "growth protection" because both the market cap and the absolute
- *     loss base are small).
- *   - Top clubs are extremely sensitive to emotion: a single emotion
- *     swing can move them from +200 to −750. A 95%-full club with
- *     0 emotion loses ≈ 700/week — about 0.7%/week, i.e. 36%/year.
- *   - There is no recent-form input; the fan emotion field is itself
- *     a roll-up of recent results, so adding `recentForm` back as a
- *     second channel would double-count.
- */
-const LOW_HIGH = 1750;
-const LOW_LOW = 650;
-const HIGH_HIGH = 200;
-const HIGH_LOW = -750;
 
 @Injectable()
 @Processor('fan-settlement')
@@ -60,26 +29,32 @@ export class FanProcessor extends WorkerHost {
     private teamRepo: Repository<TeamEntity>,
     @Optional()
     private readonly notificationService?: NotificationService,
+    @Optional()
+    @InjectRepository(LeagueStandingEntity)
+    private readonly standingRepo?: Repository<LeagueStandingEntity>,
   ) {
     super();
   }
 
   /**
-   * Pure function — exported as a static so the spec can call it
-   * directly without spinning up a Nest container.
+   * Pure helper delegating to `@goalxi/database`'s 7-tier season-expectation
+   * weekly fan growth calculator. Exported as a static so unit specs can test
+   * it directly without spinning up a Nest container.
    */
   static calculateWeeklyFanChange(
     currentFans: number,
     cap: number,
     fanEmotion: number,
+    seasonExpectation: number = 4,
+    leaguePosition: number | null = null,
   ): number {
-    const ratio = Math.min(Math.max(currentFans / cap, 0), 1);
-    const e = Math.min(Math.max(fanEmotion / 100, 0), 1);
-
-    const lowBase = LOW_LOW + (LOW_HIGH - LOW_LOW) * e;
-    const highBase = HIGH_LOW + (HIGH_HIGH - HIGH_LOW) * e;
-
-    return lowBase * (1 - ratio) + highBase * ratio;
+    return computeWeeklyFanChange({
+      currentFans,
+      cap,
+      fanEmotion,
+      seasonExpectation,
+      leaguePosition,
+    });
   }
 
   async process(job: Job<any, any, string>): Promise<any> {
@@ -93,6 +68,22 @@ export class FanProcessor extends WorkerHost {
         relations: ['league'],
       });
 
+      // Batch-load current-season standings (played > 0) so we can evaluate
+      // league position against each club's 7-tier season expectation in O(1).
+      const positionByTeamId = new Map<string, number>();
+      const season = job.data?.season;
+      if (this.standingRepo && typeof season === 'number' && season >= 1) {
+        const standings = await this.standingRepo.find({
+          where: { season },
+          select: ['teamId', 'position', 'played'],
+        });
+        for (const s of standings) {
+          if (s.played > 0 && s.position >= 1) {
+            positionByTeamId.set(s.teamId, s.position);
+          }
+        }
+      }
+
       let totalFansUpdated = 0;
 
       for (const team of teams) {
@@ -100,16 +91,15 @@ export class FanProcessor extends WorkerHost {
         if (!fan) continue;
 
         const tier = team.league?.tier || 4;
-        const cap =
-          FAN_HIDDEN_CAP[tier as keyof typeof FAN_HIDDEN_CAP] || 100_000;
+        const cap = getFanCap(tier);
+        const leaguePosition = positionByTeamId.get(team.id) ?? null;
 
-        // Calculate weekly change via the static bilinear helper so
-        // the same logic is reachable from the unit spec without
-        // instantiating the full processor.
         const change = FanProcessor.calculateWeeklyFanChange(
           fan.totalFans,
           cap,
           fan.fanEmotion,
+          fan.seasonExpectation ?? 1,
+          leaguePosition,
         );
         const prevTotal = fan.totalFans;
         const nextTotal = Math.max(1000, prevTotal + Math.round(change));

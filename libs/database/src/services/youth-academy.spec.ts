@@ -1,7 +1,12 @@
 import { GK_KEYS, OUTFIELD_KEYS } from '../constants/youth-keys.constants';
 import type { YouthSkillKey } from '../constants/youth-keys.constants';
 import type { PlayerSkills } from '../entities/player.entity';
-import { computeYouthTpCeiling } from './adult-training-tp';
+import {
+  ADULT_MAX_COACH_BONUS,
+  ADULT_SPECIALIZED_SPLIT,
+  computeAdultTpForAge,
+  computeYouthTpCeiling,
+} from './adult-training-tp';
 import { getSkillLevel } from './training-calculator';
 import {
   ACADEMY_RATING_MULTIPLIER,
@@ -145,10 +150,12 @@ describe('computeYouthTp', () => {
 
   it('never exceeds 95% of a same-age senior with full coaching, however rich the academy', () => {
     for (const age of [15, 16, 17, 18, 19]) {
-      const result = computeYouthTp({ age, quality: 3.5, exposure: 1 });
+      const result = computeYouthTp({ age, quality: 5, exposure: 1 });
       expect(result.capped).toBe(true);
       expect(result.tp).toBe(computeYouthTpCeiling(age));
-      expect(result.tp).toBeLessThan(30 * 1.25);
+      expect(result.tp).toBeLessThan(
+        computeAdultTpForAge(age) * ADULT_SPECIALIZED_SPLIT * ADULT_MAX_COACH_BONUS,
+      );
     }
   });
 

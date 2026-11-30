@@ -1,4 +1,12 @@
-import { applyPromotionReward, applyRelegationReward } from './fan-rewards';
+import {
+  applyPromotionReward,
+  applyRelegationReward,
+  applySeasonStayExpectation,
+} from './fan-rewards';
+import {
+  PROMOTED_SEASON_EXPECTATION,
+  RELEGATED_SEASON_EXPECTATION,
+} from './fan-expectation';
 import { FanEntity } from '../entities/fan.entity';
 
 const makeFan = (overrides: Partial<FanEntity> = {}): FanEntity =>
@@ -6,6 +14,8 @@ const makeFan = (overrides: Partial<FanEntity> = {}): FanEntity =>
     totalFans: 10_000,
     fanEmotion: 50,
     recentForm: 'WWDL',
+    seasonExpectation: 3,
+    seasonsInTier: 3,
     ...overrides,
   }) as FanEntity;
 
@@ -47,6 +57,13 @@ describe('fan-rewards', () => {
       const ret = applyPromotionReward(fan);
       expect(ret).toBe(fan);
     });
+
+    it('resets seasonsInTier to 1 and seasonExpectation to Survival (2)', () => {
+      const fan = makeFan({ seasonsInTier: 5, seasonExpectation: 6 });
+      applyPromotionReward(fan);
+      expect(fan.seasonsInTier).toBe(1);
+      expect(fan.seasonExpectation).toBe(PROMOTED_SEASON_EXPECTATION);
+    });
   });
 
   describe('applyRelegationReward', () => {
@@ -85,6 +102,33 @@ describe('fan-rewards', () => {
       const fan = makeFan();
       const ret = applyRelegationReward(fan);
       expect(ret).toBe(fan);
+    });
+
+    it('resets seasonsInTier to 1 and jumps seasonExpectation to Title or Bust (7)', () => {
+      const fan = makeFan({ seasonsInTier: 4, seasonExpectation: 4 });
+      applyRelegationReward(fan);
+      expect(fan.seasonsInTier).toBe(1);
+      expect(fan.seasonExpectation).toBe(RELEGATED_SEASON_EXPECTATION);
+    });
+  });
+
+  describe('applySeasonStayExpectation', () => {
+    it('increments seasonsInTier and climbs expectation over tenure', () => {
+      const fan = makeFan({ seasonsInTier: 1, seasonExpectation: 1 });
+      applySeasonStayExpectation(fan, 12);
+      expect(fan.seasonsInTier).toBe(2);
+      expect(fan.seasonExpectation).toBe(2);
+
+      applySeasonStayExpectation(fan, 10);
+      expect(fan.seasonsInTier).toBe(3);
+      expect(fan.seasonExpectation).toBe(3);
+    });
+
+    it('sets expectation to 7 when staying after winning the title', () => {
+      const fan = makeFan({ seasonsInTier: 2, seasonExpectation: 2 });
+      applySeasonStayExpectation(fan, 1);
+      expect(fan.seasonsInTier).toBe(3);
+      expect(fan.seasonExpectation).toBe(7);
     });
   });
 
