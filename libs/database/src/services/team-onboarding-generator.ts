@@ -591,9 +591,16 @@ export async function generateTeamSquad(
       potentialSkills:
         potentialSkills as unknown as PlayerEntity["potentialSkills"],
       potentialAbility,
-      // Experience ages with the player. Raw rookies start
-      // low; prime-age pros have accumulated a few seasons.
-      experience: 0.5 + Math.random() * 2.5 + Math.max(0, age - 20) * 0.4,
+      // Cumulative XP ages with the player (L1=10, L5=70, L10=190).
+      // Rookies (18-20) start around L1-L2; prime-age pros (22-26) L3-L7;
+      // veterans (27-30) L6-L10.
+      experience:
+        Math.round(
+          (10 +
+            Math.random() * 20 +
+            Math.max(0, age - 18) * (8 + Math.random() * 6)) *
+            10,
+        ) / 10,
       form: 3,
       stamina: 3,
       matchMinutes: 0,

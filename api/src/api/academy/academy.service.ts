@@ -42,6 +42,7 @@ import {
   getSkillLevel,
   resolveGameStart,
   resolveInitDate,
+  rollYouthCandidateExperience,
   fogAwareness,
   fogCurrentKnown,
   fogPotentialKnown,
@@ -772,6 +773,7 @@ export class AcademyService implements OnModuleInit {
       coreSpecialty: youth.coreSpecialty ?? null,
       coreSpecialtyTier: (youth.coreSpecialtyTier ?? null) as PlayerEntity['coreSpecialtyTier'],
       currentWage: YOUTH_PROMOTION_DEFAULT_WAGE,
+      experience: youth.experience ?? 0,
       revealLevel: 0,
       revealedSkills: [],
       potentialRevealed: true,
@@ -1128,6 +1130,7 @@ export class AcademyService implements OnModuleInit {
       coreSpecialtyTier: raw.coreSpecialtyTier ?? null,
       potentialAbility,
       createdDay,
+      experience: rollYouthCandidateExperience(),
       // A scout call hands over four numbers: the current level of two skills
       // and the ceiling of two others, so the pitch always has something to say
       // about right now and something to say about the future. Everything else

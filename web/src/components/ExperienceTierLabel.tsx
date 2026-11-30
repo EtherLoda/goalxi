@@ -1,7 +1,11 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { getSkillTierLabel, type SkillTierLocale } from "@/lib/skill-tier";
+import {
+    getExperienceLevel,
+    getSkillTierLabel,
+    type SkillTierLocale,
+} from "@/lib/skill-tier";
 
 interface Props {
     value: number | null | undefined;
@@ -28,9 +32,10 @@ export function ExperienceTierLabel({ value, className, fallback = "—", showTi
     if (safe === null) {
         return <span className={className} title={showTitle ? "no data" : undefined}>{fallback}</span>;
     }
-    const label = getSkillTierLabel(safe, locale);
+    const level = getExperienceLevel(safe);
+    const label = getSkillTierLabel(level, locale);
     return (
-        <span className={className} title={showTitle ? safe + " XP" : undefined}>
+        <span className={className} title={showTitle ? `${Math.round(safe)} XP` : undefined}>
             {label}
         </span>
     );

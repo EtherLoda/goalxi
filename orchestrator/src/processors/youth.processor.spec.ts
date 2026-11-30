@@ -109,6 +109,7 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     potentialAbility: 70,
     currentSkills: skillsAt(8),
     potentialSkills: skillsAt(18),
+    experience: 12,
     youthFog: { skills: {}, fullMatches: 0 },
   }));
 
@@ -182,6 +183,12 @@ describe('YouthSettlementProcessor', () => {
     for (const row of benched) {
       expect(row.tpGranted).toBe(0);
       expect(row.breakdown.reason).toBe('not-in-slot');
+    }
+
+    // All 5 players started the 90-minute youth match and earned +0.1 XP each.
+    const savedPlayers = harness.repos.get(YouthPlayerEntity)!.rows;
+    for (const p of savedPlayers) {
+      expect(p.experience).toBeCloseTo(12.1, 3);
     }
   });
 

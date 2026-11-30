@@ -17,6 +17,7 @@ import {
   YouthPlayerEntity,
   YouthTrainingLogEntity,
   calculatePlayerPWI,
+  calculateYouthMatchExperience,
   computeYouthQuality,
   computeYouthTp,
   currentSeasonWeek,
@@ -487,7 +488,18 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       }
       player.youthFog = fog;
 
+      // Youth match experience: 0.1 XP per full 90-minute match, granted to
+      // every starter regardless of training-slot assignment.
+      if (exposureMinutes > 0) {
+        const youthXp = calculateYouthMatchExperience(exposureMinutes);
+        player.experience =
+          Math.round(((player.experience ?? 0) + youthXp) * 1000) / 1000;
+      }
+
       if (slotIndex < 0) {
+        if (exposureMinutes > 0) {
+          await manager.getRepository(YouthPlayerEntity).save(player);
+        }
         rows.push(
           logRepo.create({
             playerId: player.id,

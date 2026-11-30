@@ -98,6 +98,14 @@ export class YouthPlayerEntity extends AbstractEntity {
   @Column({ name: 'created_day', type: 'int', default: 0 })
   createdDay!: number;
 
+  /**
+   * Cumulative match experience (XP). Youth candidates enter between L1–L2
+   * (10..34 XP), earn 0.1 XP per full 90-minute youth match, and carry this
+   * total into the senior squad upon promotion.
+   */
+  @Column({ type: 'double precision', default: 0 })
+  experience!: number;
+
   get daysAlive(): number {
     return currentGameDay() - this.createdDay;
   }

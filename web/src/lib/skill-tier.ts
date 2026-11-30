@@ -58,6 +58,26 @@ export const SKILL_TIERS: readonly SkillTier[] = [
 ];
 
 /**
+ * Convert cumulative match experience (XP) into the discrete experience level
+ * (0, 1, 2, ...). Mirrors `libs/database/src/services/experience-calculator.ts`:
+ *   cost(L) = 10 + 2L  ->  L1=10, L2=22, L5=70, L10=190, L15=360, L20=580.
+ */
+export function getExperienceLevel(totalExperience: number): number {
+    if (!Number.isFinite(totalExperience) || totalExperience <= 0) {
+        return 0;
+    }
+    let level = 0;
+    let remaining = totalExperience;
+    while (true) {
+        const cost = 10 + 2 * level;
+        if (remaining < cost) break;
+        remaining -= cost;
+        level += 1;
+    }
+    return level;
+}
+
+/**
  * Look up the strength label for a given numeric level.
  * Clamps out-of-range values: level < 0 -> tier 0, level > 20 -> tier 20.
  * Non-integer values are floored.
