@@ -18,6 +18,14 @@ export class PlayerPublicResDto {
   @Expose()
   teamId?: string | null;
 
+  @UUIDFieldOptional()
+  @Expose()
+  motherClubId?: string | null;
+
+  @BooleanField()
+  @Expose()
+  isMotherClub: boolean;
+
   /**
    * Club name resolved from the `team` relation. Only endpoints that join
    * the relation populate it (currently `GET /players/:id`); list endpoints

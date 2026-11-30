@@ -154,7 +154,9 @@ export class PlayerService {
       name: reqDto.name,
       nationality: reqDto.nationality,
       teamId: reqDto.teamId,
+      motherClubId: reqDto.teamId ?? null,
       createdDay: reqDto.createdDay,
+      joinedTeamDay: reqDto.teamId ? currentGameDay() : null,
       isGoalkeeper: reqDto.isGoalkeeper,
       currentSkills,
       potentialSkills,
@@ -178,6 +180,7 @@ export class PlayerService {
         await this.assertSquadCapacity(reqDto.teamId);
       }
       player.teamId = reqDto.teamId;
+      player.joinedTeamDay = reqDto.teamId ? currentGameDay() : null;
     }
     if (reqDto.createdDay !== undefined) player.createdDay = reqDto.createdDay;
     if (reqDto.isGoalkeeper !== undefined)
@@ -287,6 +290,8 @@ export class PlayerService {
         name: `${firstName} ${lastName}`,
         nationality: playerNationality,
         teamId: teamId || null,
+        motherClubId: teamId || null,
+        joinedTeamDay: teamId ? currentGameDay() : null,
         isGoalkeeper,
         currentSkills,
         potentialSkills,
@@ -448,6 +453,12 @@ export class PlayerService {
     return plainToInstance(DtoClass, {
       id: player.id,
       teamId: player.teamId,
+      motherClubId: player.motherClubId ?? null,
+      isMotherClub: Boolean(
+        player.motherClubId &&
+          player.teamId &&
+          player.motherClubId === player.teamId,
+      ),
       teamName: player.team?.name ?? null,
       name: player.name,
       nationality: player.nationality,

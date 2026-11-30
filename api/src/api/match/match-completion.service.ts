@@ -99,7 +99,7 @@ export class MatchCompletionService {
 
     const match = await this.matchRepository.findOne({
       where: { id: matchId },
-      relations: ['homeTeam', 'awayTeam', 'league'],
+      relations: ['homeTeam', 'homeTeam.league', 'awayTeam', 'league'],
     });
 
     if (!match) {
@@ -870,7 +870,9 @@ export class MatchCompletionService {
       return;
     }
 
-    const tier = match.league?.tier || 4;
+    // Cup matches carry `leagueId = null`, so fall back to the home team's
+    // own league tier instead of hard-dropping to L4 pricing.
+    const tier = match.league?.tier ?? match.homeTeam?.league?.tier ?? 4;
 
     if (this.isCompetitiveSeniorMatch(match)) {
       let homeExpected = expectedScores?.homeExpected;
@@ -926,8 +928,15 @@ export class MatchCompletionService {
       );
     }
 
-    // Calculate and record stadium revenue
-    await this.calculateStadiumRevenue(match, tier);
+    // Ticket revenue only applies to competitive senior fixtures (no youth,
+    // no friendlies, and no home forfeits — prevents free gate farming).
+    if (
+      !match.isYouth &&
+      match.type !== MatchType.FRIENDLY &&
+      !match.homeForfeit
+    ) {
+      await this.calculateStadiumRevenue(match, tier);
+    }
   }
 
   /**

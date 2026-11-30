@@ -8,6 +8,7 @@ import {
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
+  TeamAcademyEntity,
   TeamEntity,
   TransactionEntity,
   TransactionType,
@@ -450,11 +451,19 @@ export class FinanceService {
       });
     }
 
-    expenseRows.push({
-      amount: FINANCE_CONSTANTS.YOUTH_TEAM_COST,
-      type: TransactionType.YOUTH_TEAM,
-      description: 'Weekly youth team operation',
-    });
+    // Only charge weekly youth academy operating cost when the club actually
+    // has a founded academy — clubs that have not opened (or have closed) an
+    // academy should not be billed for a nonexistent youth team.
+    const academy = await manager
+      .getRepository(TeamAcademyEntity)
+      .findOne({ where: { teamId } });
+    if (academy) {
+      expenseRows.push({
+        amount: FINANCE_CONSTANTS.YOUTH_TEAM_COST,
+        type: TransactionType.YOUTH_TEAM,
+        description: 'Weekly youth team operation',
+      });
+    }
 
     const stadium = await manager
       .getRepository(StadiumEntity)

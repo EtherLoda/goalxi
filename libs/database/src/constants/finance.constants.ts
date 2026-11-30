@@ -14,21 +14,16 @@ export enum TransactionType {
 }
 
 export const FINANCE_CONSTANTS = {
-  // 赞助商基础值（周）
-  SPONSORSHIP_BASE: { 1: 100000, 2: 70000, 3: 50000, 4: 40000, 5: 30000 },
+  // 赞助商基础值（周）— 收窄 L1/L4 倍差（1.8×），防止顶级联赛仅靠被动收入永续霸榜
+  SPONSORSHIP_BASE: { 1: 90000, 2: 75000, 3: 60000, 4: 50000, 5: 35000 },
   // 员工工资（周）
   STAFF_WAGE: { 1: 2000, 2: 4000, 3: 8000, 4: 15000, 5: 25000 },
-  // 球场维护费（周/每座位）
-  STADIUM_MAINTENANCE_PER_SEAT: 2,
-  // 青训运营（周）。原 50000 太高 — 16 周一赛季 80 万青训费,
-  // 对一支刚升级、没有青年产出的小球队是纯亏。改 25000 后
-  // L4 新球队 5 周内可转正,赛季末仍能保 400k+ 余额。
-  // 历史变更: 50000 → 25000 (调整经济 scale 校准)
+  // 球场维护费（周/每座位）— 11周/季 = £66/座/季，空座真正形成成本压力
+  STADIUM_MAINTENANCE_PER_SEAT: 6,
+  // 青训运营（周）— 仅在球队拥有激活青训学院时按周扣除
   YOUTH_TEAM_COST: 25000,
-  // 单座票面均价(每场比赛 × 联赛倍率)。原本在 stadium.service 与
-  // match-completion.service 各硬编码 20,容易漏改;统一在这里后,
-  // 调票价只要改这一处。
-  TICKET_PRICE: 20,
+  // 单座票面均价（每场比赛 × 联赛倍率）— 对齐 11 周 / 15 主场节奏
+  TICKET_PRICE: 10,
 } as const;
 
 /**
@@ -54,84 +49,85 @@ export const FINANCE_BALANCE_FLOOR = -1_000_000;
  * Position 1=冠军, 2=亚军, 3-4=3-4名, 5-8=5-8名
  */
 export const PRIZE_MONEY: { [tier: number]: { [position: number]: number } } = {
-  // L1
+  // L1 (calibrated for 11-week season; meaningful honour/boost without funding permanent L1 hegemony)
   1: {
-    1: 6000000,
-    2: 3600000,
-    3: 2000000,
-    4: 2000000,
-    5: 1000000,
-    6: 1000000,
-    7: 1000000,
-    8: 1000000,
+    1: 3500000,
+    2: 2200000,
+    3: 1200000,
+    4: 1200000,
+    5: 600000,
+    6: 600000,
+    7: 600000,
+    8: 600000,
   },
   // L2
   2: {
-    1: 4000000,
-    2: 2400000,
-    3: 1300000,
-    4: 1300000,
-    5: 640000,
-    6: 640000,
-    7: 640000,
-    8: 640000,
+    1: 2200000,
+    2: 1400000,
+    3: 750000,
+    4: 750000,
+    5: 380000,
+    6: 380000,
+    7: 380000,
+    8: 380000,
   },
   // L3
   3: {
-    1: 2400000,
-    2: 1440000,
-    3: 800000,
-    4: 800000,
-    5: 400000,
-    6: 400000,
-    7: 400000,
-    8: 400000,
+    1: 1400000,
+    2: 850000,
+    3: 480000,
+    4: 480000,
+    5: 240000,
+    6: 240000,
+    7: 240000,
+    8: 240000,
   },
   // L4
   4: {
-    1: 1600000,
-    2: 960000,
-    3: 520000,
-    4: 520000,
-    5: 260000,
-    6: 260000,
-    7: 260000,
-    8: 260000,
+    1: 900000,
+    2: 550000,
+    3: 300000,
+    4: 300000,
+    5: 150000,
+    6: 150000,
+    7: 150000,
+    8: 150000,
   },
   // L5+
   5: {
-    1: 1200000,
-    2: 720000,
-    3: 400000,
-    4: 400000,
-    5: 200000,
-    6: 200000,
-    7: 200000,
-    8: 200000,
+    1: 600000,
+    2: 360000,
+    3: 200000,
+    4: 200000,
+    5: 100000,
+    6: 100000,
+    7: 100000,
+    8: 100000,
   },
 };
 
 /**
- * Skill wage weights based on position-fit.util.ts analysis
- * Higher weight = skill contributes more to weekly wage
+ * Skill wage weights — tightened so 4.75-power scaling keeps all outfield
+ * positions within ~1.25× of each other at equal peak training levels
+ * (instead of the legacy 3×–4.2× winger/GK vs CB distortion).
  */
 export const SKILL_WAGE_WEIGHT: Record<string, number> = {
   // Outfield skills
-  finishing: 1.3,
-  defending: 1.0,
-  dribbling: 1.2,
+  finishing: 1.12,
+  defending: 1.05,
+  dribbling: 1.08,
   passing: 1.05,
-  positioning: 0.7,
-  pace: 1.15,
-  strength: 0.9,
-  composure: 0.6,
+  positioning: 0.92,
+  pace: 1.08,
+  strength: 1.0,
+  composure: 0.85,
 };
 
 export const GK_SKILL_WAGE_WEIGHT: Record<string, number> = {
-  // Goalkeeper skills (independent scale)
-  gk_reflexes: 1.4,
-  gk_handling: 1.25,
-  gk_aerial: 1.3,
+  // Goalkeeper skills (aligned with outfield peak wages)
+  gk_reflexes: 1.14,
+  gk_handling: 1.1,
+  gk_aerial: 1.1,
   gk_positioning: 1.0,
 };
 
@@ -153,19 +149,14 @@ export function floorWageToHundreds(wage: number): number {
  * Calculate player weekly wage based on weighted skills
  *
  * Formula: wage = (sum of (base + k * (skill * skillWageWeight)^n) for each skill >= 6) * (1 + bonus%)
- * where n = 4.75, k = 0.025, base = 180
+ * where n = 4.75, k = 0.032, base = 180
  * Set piece skills (freeKicks, penalties) do not contribute to base calculation,
  * but provide 0.5% bonus per level above 6
  *
  * Minimum wage: 2000
  *
- * Reference values:
- * - Outfield all 18: ~250,000
- * - Outfield all 17: ~190,800
- * - Outfield all 16: ~143,400
- * - GK all 18: ~170,900
- * - GK all 17: ~132,400
- * - GK all 16: ~101,600
+ * Reference values (at 29yo peak target: 3 primary skills 18, remaining 14):
+ * - CB: ~143,700 · CM: ~152,800 · ST: ~162,000 · Winger: ~177,700 · GK: ~183,000
  */
 export function calculatePlayerWage(
   skillValues: number[],
@@ -195,7 +186,7 @@ export function calculatePlayerWage(
   }
 
   const n = 4.75;
-  const k = 0.025;
+  const k = 0.032;
   const base = 180;
 
   // Calculate base wage from regular skills

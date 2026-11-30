@@ -49,6 +49,7 @@ describe('FinanceService — weekly settlement', () => {
   let fanRepo: { findOne: jest.Mock };
   let staffRepo: { find: jest.Mock };
   let stadiumRepo: { findOne: jest.Mock };
+  let academyRepo: { findOne: jest.Mock };
   let playerRepo: { find: jest.Mock };
   let manager: { getRepository: jest.Mock };
 
@@ -76,6 +77,7 @@ describe('FinanceService — weekly settlement', () => {
     fanRepo = { findOne: jest.fn().mockResolvedValue({ totalFans: 10_000 }) };
     staffRepo = { find: jest.fn().mockResolvedValue([]) };
     stadiumRepo = { findOne: jest.fn().mockResolvedValue(null) };
+    academyRepo = { findOne: jest.fn().mockResolvedValue({ id: 'acad-1', teamId: 'team-1' }) };
     playerRepo = {
       find: jest.fn().mockResolvedValue([{ currentWage: 10_000 }]),
     };
@@ -95,6 +97,8 @@ describe('FinanceService — weekly settlement', () => {
             return staffRepo;
           case 'StadiumEntity':
             return stadiumRepo;
+          case 'TeamAcademyEntity':
+            return academyRepo;
           case 'PlayerEntity':
             return playerRepo;
           default:
@@ -157,19 +161,18 @@ describe('FinanceService — weekly settlement', () => {
     );
   });
 
-  it('credits sponsorship and charges the full expense block', async () => {
+  it('credits sponsorship and charges the full expense block when academy is active', async () => {
     finance.balance = 1_000_000;
 
     await settle();
 
-    // Tier 4 base 40,000 × 2 × √(10,000 / 10,000) = 80,000 sponsorship.
-    // Players 10,000 + youth 25,000 are within the 2,080,000 headroom,
-    // so both are charged in full.
-    expect(finance.balance).toBe(1_045_000);
+    // Tier 4 base 50,000 × 2 × √(10,000 / 10,000) = 100,000 sponsorship.
+    // Players 10,000 + youth 25,000 are within headroom, so both are charged.
+    expect(finance.balance).toBe(1_065_000);
     expect(ledgerRows()).toEqual([
       expect.objectContaining({
         type: TransactionType.SPONSORSHIP,
-        amount: 80_000,
+        amount: 100_000,
         season: 1,
         week: 7,
       }),
@@ -186,16 +189,30 @@ describe('FinanceService — weekly settlement', () => {
     ]);
   });
 
+  it('skips youth team operating cost when the club has no founded academy', async () => {
+    finance.balance = 1_000_000;
+    academyRepo.findOne.mockResolvedValueOnce(null);
+
+    await settle();
+
+    // +100,000 sponsorship - 10,000 wages = +90,000 (no -25,000 youth charge)
+    expect(finance.balance).toBe(1_090_000);
+    expect(ledgerRows().map((r: any) => r.type)).toEqual([
+      TransactionType.SPONSORSHIP,
+      TransactionType.WAGES,
+    ]);
+  });
+
   it('caps expenses at the debt floor instead of failing the week', async () => {
     // 1,000,000 below zero in debt is impossible (the floor is -1,000,000),
     // but a club can be pinned one step above it.
     finance.balance = -999_000;
-    playerRepo.find.mockResolvedValue([{ currentWage: 100_000 }]);
+    playerRepo.find.mockResolvedValue([{ currentWage: 120_000 }]);
 
     await settle();
 
-    // -999,000 + 80,000 sponsorship = -919,000; headroom to the floor is
-    // 81,000. Wages are charged first and truncated; youth is skipped.
+    // -999,000 + 100,000 sponsorship = -899,000; headroom to the floor is
+    // 101,000. Wages are charged first and truncated; youth is skipped.
     expect(finance.balance).toBe(-1_000_000);
 
     const rows = ledgerRows();
@@ -205,7 +222,7 @@ describe('FinanceService — weekly settlement', () => {
     ]);
     expect(rows[1]).toEqual(
       expect.objectContaining({
-        amount: -81_000,
+        amount: -101_000,
         description: expect.stringContaining('(capped at debt floor)'),
       }),
     );

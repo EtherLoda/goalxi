@@ -159,6 +159,27 @@ export class PlayerEntity extends AbstractEntity {
     @Column({ name: 'sell_on_expires_season', type: 'int', nullable: true })
     sellOnExpiresSeason?: number | null;
 
+    /**
+     * Absolute game-day (`currentGameDay()`) when this player joined his
+     * current club. Used to compute club tenure for the transfer agent
+     * commission rate (15% at day 0 down to fixed 5% at 3+ seasons).
+     */
+    @Column({ name: 'joined_team_day', type: 'int', nullable: true })
+    joinedTeamDay?: number | null;
+
+    /**
+     * Club where this player originated (initial founding squad or youth
+     * academy promotion). Immutable across transfers; selling a player from
+     * his mother club always qualifies for the 5% floor agent commission.
+     */
+    @Column({ name: 'mother_club_id', type: 'uuid', nullable: true })
+    motherClubId?: string | null;
+
+    /** True when the player currently belongs to his mother club. */
+    get isMotherClub(): boolean {
+        return Boolean(this.motherClubId && this.teamId && this.motherClubId === this.teamId);
+    }
+
     @Column({ name: 'youth_league_id', type: 'uuid', nullable: true })
     youthLeagueId?: string | null;
 

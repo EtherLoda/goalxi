@@ -46,8 +46,8 @@ export class StadiumEntity extends AbstractEntity {
     }
 }
 
-/** 每座位建造费用 */
-export const STADIUM_COST_PER_SEAT = 50;
+/** 每座位建造费用（与 11 周/季票价校准，满座约 1.5–2.5 赛季回本） */
+export const STADIUM_COST_PER_SEAT = 200;
 
 /** 拆除返还比例 */
 export const STADIUM_DEMOLISH_REFUND_RATE = 0.3;

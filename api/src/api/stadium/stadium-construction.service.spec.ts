@@ -243,8 +243,9 @@ describe('StadiumConstructionService', () => {
       constructionRepo.findOne.mockResolvedValueOnce(null); // no existing
       constructionRepo.save.mockResolvedValue(mockConstruction());
 
+      const startingBalance = 5_000 * STADIUM_COST_PER_SEAT + 500_000;
       const financeRepo = {
-        findOne: jest.fn().mockResolvedValue({ balance: 300_000 }),
+        findOne: jest.fn().mockResolvedValue({ balance: startingBalance }),
         save: jest.fn(),
       };
       const transactionRepo = {
@@ -279,7 +280,7 @@ describe('StadiumConstructionService', () => {
       expect(financeRepo.findOne).toHaveBeenCalled();
       expect(financeRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          balance: 300_000 - 5_000 * STADIUM_COST_PER_SEAT,
+          balance: startingBalance - 5_000 * STADIUM_COST_PER_SEAT,
         }),
       );
       expect(transactionRepo.save).toHaveBeenCalledWith(

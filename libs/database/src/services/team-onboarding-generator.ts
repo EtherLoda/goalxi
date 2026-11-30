@@ -572,9 +572,11 @@ export async function generateTeamSquad(
 
     const player = manager.create(PlayerEntity, {
       teamId,
+      motherClubId: teamId,
       name: `${firstName} ${lastName}`,
       nationality: playerNationality,
       createdDay,
+      joinedTeamDay: today,
       isGoalkeeper,
       isYouth: false,
       youthLeagueId: null,

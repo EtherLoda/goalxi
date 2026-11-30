@@ -116,12 +116,12 @@ describe('StadiumService — §5.3 summary & rename', () => {
 
       const summary = await service.getSummary('team-1');
 
-      // Tier 2 → ×1.6 on the base price, the same multiplier
+      // Tier 2 → ×1.25 on the base price (10 → 13), the same multiplier
       // `match-completion.service` uses when it settles TICKET_INCOME.
       const price = Math.round(
         FINANCE_CONSTANTS.TICKET_PRICE * getTicketMultiplier(2),
       );
-      expect(price).toBe(32);
+      expect(price).toBe(13);
       expect(summary).toMatchObject({
         teamId: 'team-1',
         name: 'Home Stadium',
@@ -159,8 +159,11 @@ describe('StadiumService — §5.3 summary & rename', () => {
 
       const summary = await service.getSummary('team-1');
 
+      const expectedPrice = Math.round(
+        FINANCE_CONSTANTS.TICKET_PRICE * getTicketMultiplier(2),
+      );
       expect(summary?.currentSeasonAvgAttendance).toBe(8500);
-      expect(summary?.estMatchdayRevenue).toBe(8500 * 32);
+      expect(summary?.estMatchdayRevenue).toBe(8500 * expectedPrice);
       // Fill rate comes from the most recent match, which DID record one.
       expect(summary?.lastHomeFillRate).toBeCloseTo(0.8, 5);
     });

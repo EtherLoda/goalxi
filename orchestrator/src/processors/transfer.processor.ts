@@ -9,9 +9,11 @@ import {
   AuctionStatus,
   buildMarketSale,
   calculatePlayerPWI,
+  calculateTransferAgentFee,
   currentGameDay,
   FRAUD_WINDOW_DAYS,
   isReciprocalTrade,
+  isSellingFromMotherClub,
   TransferMarketSaleEntity,
   FinanceEntity,
   MatchEntity,
@@ -20,6 +22,7 @@ import {
   PlayerEventEntity,
   PlayerEventType,
   PlayerTransactionEntity,
+  resolvePlayerDaysHeld,
   scheduleSeasonWeek,
   sellOnCut,
   TeamEntity,
@@ -230,6 +233,8 @@ export class TransferProcessor extends WorkerHost {
         buyerUserId?: string;
         sellerUserId?: string;
         playerName?: string;
+        agentFee?: number;
+        agentFeeRate?: number;
       } = {};
       await this.dataSource.transaction(async (manager) => {
         const auctionRepo = manager.getRepository(AuctionEntity);
@@ -341,10 +346,8 @@ export class TransferProcessor extends WorkerHost {
         });
         await transactionRepo.save(sellerTransaction);
 
-        // 4. Sell-on clause (RFC 0002 M3). The academy that produced the
-        // player keeps a slice of his next fee for three seasons. The cut
-        // comes out of the seller's proceeds, so the buyer's bill and the
-        // total money in the world are unchanged.
+        // 4. Load player for PWI snapshot, tenure-based agent commission,
+        // and RFC 0002 M3 sell-on clause.
         const player = await playerRepo.findOne({
           where: { id: playerId },
         });
@@ -352,9 +355,45 @@ export class TransferProcessor extends WorkerHost {
           throw new Error(`Player ${playerId} not found`);
         }
         // PWI at the moment of sale, for the player's transfer history.
+        const saleGameDay = currentGameDay();
         const pwiAtSale = calculatePlayerPWI(player).pwi;
-        const ageDaysAtSale = Math.max(0, currentGameDay() - player.createdDay);
+        const ageDaysAtSale = Math.max(0, saleGameDay - player.createdDay);
 
+        // 4a. Tenure-based transfer agent commission (macro money sink).
+        // Deducted from the seller's proceeds and removed from circulation
+        // (not transferred to any club):
+        //   - Mother-club player (initial squad or academy graduate): fixed 5%.
+        //   - Signed player: 15% on day 0 tapering linearly to fixed 5% at
+        //     >= 3 seasons (3 * DAYS_PER_YEAR = 231 days).
+        const daysHeld = resolvePlayerDaysHeld(player, saleGameDay);
+        const isMotherClub = isSellingFromMotherClub(player, sellerTeamId);
+        const { fee: agentFee, rate: agentFeeRate } = calculateTransferAgentFee(
+          amount,
+          daysHeld,
+          isMotherClub,
+        );
+        if (agentFee > 0) {
+          sellerFinance.balance -= agentFee;
+          await financeRepo.save(sellerFinance);
+          const feeDetail = isMotherClub
+            ? `${(agentFeeRate * 100).toFixed(1)}%, mother club`
+            : `${(agentFeeRate * 100).toFixed(1)}%, ${daysHeld}d held`;
+          await transactionRepo.save(
+            manager.create(TransactionEntity, {
+              teamId: sellerTeamId as Uuid,
+              amount: -agentFee,
+              type: TransactionType.TRANSFER_OUT,
+              season,
+              week: settlementWeek,
+              description: `Transfer agent commission (${feeDetail}) for player ${playerId}`,
+              relatedId: transactionId,
+            }),
+          );
+        }
+
+        // 4b. Sell-on clause (RFC 0002 M3). The academy that produced the
+        // player keeps a slice of his next fee for three seasons. The cut
+        // comes out of the seller's proceeds.
         const clauseTeamId = player.sellOnTeamId;
         const clausePct = player.sellOnPct ?? 0;
         const clauseExpires = player.sellOnExpiresSeason ?? 0;
@@ -406,6 +445,7 @@ export class TransferProcessor extends WorkerHost {
         player.sellOnPct = null;
         player.sellOnExpiresSeason = null;
         player.teamId = buyerTeamId;
+        player.joinedTeamDay = saleGameDay;
         player.onTransfer = false;
         // Position label and shirt number belong to the selling club
         // (2026-11-24); the buyer starts blank and assigns their own.
@@ -615,6 +655,8 @@ export class TransferProcessor extends WorkerHost {
           buyerUserId,
           sellerUserId,
           playerName,
+          agentFee,
+          agentFeeRate,
         });
       });
 
@@ -623,7 +665,13 @@ export class TransferProcessor extends WorkerHost {
       // service can't roll back a settled transfer. Both
       // notifications are best-effort — a failure on either
       // is logged but does not throw.
-      const { buyerUserId, sellerUserId, playerName } = settledContext;
+      const {
+        buyerUserId,
+        sellerUserId,
+        playerName,
+        agentFee,
+        agentFeeRate,
+      } = settledContext;
 
       if (buyerUserId) {
         try {
@@ -658,6 +706,9 @@ export class TransferProcessor extends WorkerHost {
               playerId,
               playerName,
               amount,
+              agentFee,
+              agentFeeRate,
+              netAmount: amount - (agentFee ?? 0),
               fromTeamId: sellerTeamId,
               toTeamId: buyerTeamId,
             },

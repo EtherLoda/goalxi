@@ -34,4 +34,22 @@ describe('calculatePlayerWage', () => {
       expect(wage).toBeGreaterThanOrEqual(2000);
     }
   });
+
+  it('keeps peak positional wages (3x18 + rest 14) balanced within 1.35x across CB, CM, ST, Winger and GK', () => {
+    const calc = (entries: Record<string, number>) =>
+      calculatePlayerWage(Object.values(entries), Object.keys(entries));
+
+    const cb = calc({ defending: 18, strength: 18, positioning: 18, pace: 14, composure: 14, passing: 14, finishing: 14, dribbling: 14 });
+    const cm = calc({ passing: 18, dribbling: 18, positioning: 18, composure: 14, defending: 14, strength: 14, finishing: 14, pace: 14 });
+    const st = calc({ finishing: 18, pace: 18, positioning: 18, dribbling: 14, strength: 14, composure: 14, passing: 14, defending: 14 });
+    const winger = calc({ pace: 18, dribbling: 18, finishing: 18, passing: 14, strength: 14, positioning: 14, defending: 14, composure: 14 });
+    const gk = calc({ gk_reflexes: 18, gk_handling: 18, gk_aerial: 18, gk_positioning: 14, composure: 14, pace: 14, strength: 14 });
+
+    const all = [cb, cm, st, winger, gk];
+    const min = Math.min(...all);
+    const max = Math.max(...all);
+    expect(max / min).toBeLessThan(1.35);
+    expect(min).toBeGreaterThan(130_000);
+    expect(max).toBeLessThan(200_000);
+  });
 });

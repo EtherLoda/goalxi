@@ -82,29 +82,29 @@ export class PlayerWageProcessor extends WorkerHost {
     keys.push('pace', 'strength');
 
     // Technical skills: GK has different structure than outfield
-    if ('reflexes' in currentSkills.technical) {
-      values.push(
-        currentSkills.technical.reflexes,
-        currentSkills.technical.handling,
-        currentSkills.technical.aerial,
-      );
+    const technical = currentSkills.technical;
+    const isGoalkeeper = 'reflexes' in technical;
+    if ('reflexes' in technical) {
+      values.push(technical.reflexes, technical.handling, technical.aerial);
       keys.push('gk_reflexes', 'gk_handling', 'gk_aerial');
     } else {
       values.push(
-        currentSkills.technical.finishing,
-        currentSkills.technical.passing,
-        currentSkills.technical.dribbling,
-        currentSkills.technical.defending,
+        technical.finishing,
+        technical.passing,
+        technical.dribbling,
+        technical.defending,
       );
       keys.push('finishing', 'passing', 'dribbling', 'defending');
     }
 
-    // Mental skills (same for all players)
+    // Mental skills: map GK positioning to `gk_positioning` so
+    // `GK_SKILL_WAGE_WEIGHT.gk_positioning` is honoured instead of
+    // silently falling through to outfield `positioning`.
     values.push(
       currentSkills.mental.positioning,
       currentSkills.mental.composure,
     );
-    keys.push('positioning', 'composure');
+    keys.push(isGoalkeeper ? 'gk_positioning' : 'positioning', 'composure');
 
     // Set pieces (same for all players)
     values.push(

@@ -751,11 +751,18 @@ export class AcademyService implements OnModuleInit {
     }
     const { season, week } = this.seasonWeek();
     // The youth row becomes a senior row: same id, new table, senior shape.
+    // Preserve academy tenure so homegrown players don't suffer day-0 flipping
+    // tax if promoted and sold after training in the academy.
+    const joinedTeamDay = youth.createdAt
+      ? currentGameDay(youth.createdAt)
+      : currentGameDay();
     const senior = this.playerRepo.create({
       teamId: team.id,
+      motherClubId: team.id,
       name: youth.name,
       nationality: youth.nationality ?? team.nationality ?? null,
       createdDay: youth.createdDay,
+      joinedTeamDay,
       isYouth: false,
       isGoalkeeper: youth.isGoalkeeper,
       position: youth.position ?? null,

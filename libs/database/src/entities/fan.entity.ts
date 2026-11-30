@@ -34,12 +34,12 @@ export const FAN_EMOTION_TIER_NAMES = {
     4: { en: 'On Fire', zh: '狂热' },
 } as const;
 
-/** 联赛票价系数 */
+/** 联赛票价系数（收窄至 1.0–1.4×，防止 L1 门票收入过度压倒低级别） */
 export const TICKET_PRICE_MULTIPLIER = {
-    1: 2.0,   // L1
-    2: 1.6,   // L2
-    3: 1.3,   // L3
-    4: 1.1,   // L4
+    1: 1.4,   // L1
+    2: 1.25,  // L2
+    3: 1.12,  // L3
+    4: 1.0,   // L4
 } as const;
 
 /** 获取票价系数（超过L4的都返回1.0） */
