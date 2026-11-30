@@ -18,31 +18,34 @@ import {
   OutfieldTechnical,
   OutfieldMental,
 } from "../entities/player.entity";
+import { SKILL_TRAINING_SPEED } from "../constants/training.constants";
 
 // =====================
 // SKILL WEIGHT MAP
 // =====================
-// 权重 = 基准 / 训练速度，归一化到 passing = 1.0
-// 训练速度越慢，权重越高
+// 权重 = 1.25 / 训练速度（保留两位小数），直接派生自 SKILL_TRAINING_SPEED
+// 训练速度越慢，权重越高，避免 PWI 与训练速度再次漂移。
+const weightFromSpeed = (speedKey: string): number =>
+  Math.round((1.25 / (SKILL_TRAINING_SPEED[speedKey] ?? 1.0)) * 100) / 100;
 
 const SKILL_WEIGHT_MAP: Record<string, number> = {
   // Outfield skills
-  finishing: 1.47,
-  defending: 1.39,
-  dribbling: 1.25,
-  passing: 1.14,
-  positioning: 1.0,
-  pace: 1.42,
-  strength: 1.39,
-  composure: 0.96,
+  finishing: weightFromSpeed("finishing"), // 1.42
+  defending: weightFromSpeed("defending"), // 1.39
+  dribbling: weightFromSpeed("dribbling"), // 1.32
+  passing: weightFromSpeed("passing"), // 1.36
+  positioning: weightFromSpeed("positioning"), // 1.14
+  pace: weightFromSpeed("pace"), // 1.39
+  strength: weightFromSpeed("strength"), // 1.14
+  composure: weightFromSpeed("composure"), // 1.04
   // GK skills
-  gk_reflexes: 1.56,
-  gk_handling: 1.47,
-  gk_aerial: 1.52,
-  gk_positioning: 1.0,
-  // Set pieces - 选修技能，极快训练，权重极低
-  freeKicks: 0.25,
-  penalties: 0.25,
+  gk_reflexes: weightFromSpeed("reflexes"), // 1.47
+  gk_handling: weightFromSpeed("handling"), // 1.36
+  gk_aerial: weightFromSpeed("aerial"), // 1.09
+  gk_positioning: weightFromSpeed("positioning"), // 1.14
+  // Set pieces - 选修技能，较快训练，权重较低
+  freeKicks: weightFromSpeed("freeKicks"), // 0.42
+  penalties: weightFromSpeed("penalties"), // 0.42
 };
 
 // GK base rating multiplier (GK skills are generally more impactful)

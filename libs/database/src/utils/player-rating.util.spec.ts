@@ -66,6 +66,18 @@ describe('getSkillWeight', () => {
     expect(getSkillWeight('gk_reflexes')).toBeGreaterThan(
       getSkillWeight('gk_positioning'),
     );
+    expect(getSkillWeight('gk_handling')).toBeGreaterThan(
+      getSkillWeight('gk_aerial'),
+    );
+  });
+
+  it('keeps PWI weights aligned inversely with SKILL_TRAINING_SPEED', () => {
+    expect(getSkillWeight('finishing')).toBeCloseTo(1.42, 2);
+    expect(getSkillWeight('passing')).toBeCloseTo(1.36, 2);
+    expect(getSkillWeight('strength')).toBeCloseTo(1.14, 2);
+    expect(getSkillWeight('composure')).toBeCloseTo(1.04, 2);
+    expect(getSkillWeight('gk_reflexes')).toBeCloseTo(1.47, 2);
+    expect(getSkillWeight('gk_aerial')).toBeCloseTo(1.09, 2);
   });
 
   it('falls back to 1.0 for an unknown key rather than NaN', () => {

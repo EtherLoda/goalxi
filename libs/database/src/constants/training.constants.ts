@@ -130,38 +130,34 @@ export function getCategoryCoachRole(category: string): string {
 }
 
 /**
- * Skill training speed multipliers
- * Based on how difficult each skill is to improve
- * Range: 0.8 - 1.2 (1.0 is baseline)
+ * Skill training speed multipliers — aligned with actual match-engine impact
+ * across lane weights, push/shot duels, and GK save coefficients.
+ * Range for regular skills: 0.85 - 1.20 (1.0 is baseline; set pieces 3.0).
  *
- * Mental skills train faster (1.15-1.20)
- * Physical skills train slower (0.80-0.85)
- * Technical skills are moderate (0.85-1.00)
+ * Core match-deciding skills train slower (0.85-0.95):
+ *   reflexes (0.85), finishing (0.88), defending/pace (0.90),
+ *   passing/handling (0.92), dribbling (0.95).
+ * Secondary / narrower-trigger skills train faster (1.10-1.20):
+ *   strength/positioning (1.10), aerial (1.15), composure (1.20).
  */
 export const SKILL_TRAINING_SPEED: Record<string, number> = {
   // Outfield skills
-  finishing: 0.85,
+  finishing: 0.88,
   defending: 0.9,
-  dribbling: 1.0,
-  passing: 1.1,
-  pace: 0.88,
-  strength: 0.9,
-  // Mental skills train faster (1.20-1.30) — `positioning` and
-  // `composure` are shared between outfield and GK mental category,
-  // so the same key serves both player types.
-  positioning: 1.25,
-  composure: 1.3,
-  // GK-only skills — the keys here MUST match the runtime skill
-  // names returned by `getPlayerSkillKeys(true)` and the FIELD_MAP
-  // in `simulation-player.ts`. Earlier this map used a `gk_` prefix
-  // (e.g. `gk_reflexes`) which never matched, so every GK training
-  // silently fell back to the 1.0 default. Keep them prefix-free.
-  reflexes: 0.8,
-  handling: 0.85,
-  aerial: 0.82,
-  // Set piece skills (5x speed -选修技能，快速训练）
-  freeKicks: 5.0,
-  penalties: 5.0,
+  dribbling: 0.95,
+  passing: 0.92,
+  pace: 0.9,
+  strength: 1.1,
+  // Mental skills (shared between outfield and GK)
+  positioning: 1.1,
+  composure: 1.2,
+  // GK-only skills — prefix-free to match `getPlayerSkillKeys(true)`
+  reflexes: 0.85,
+  handling: 0.92,
+  aerial: 1.15,
+  // Set piece skills (3x speed - 选修技能，较快训练)
+  freeKicks: 3.0,
+  penalties: 3.0,
 };
 
 /**

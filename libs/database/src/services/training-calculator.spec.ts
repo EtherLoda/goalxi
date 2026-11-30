@@ -501,27 +501,27 @@ describe("TrainingCalculator", () => {
     // the prefix mismatch.
     it("returns the designed speed for every GK-only skill", () => {
       // The three GK-only skills must hit the dedicated multipliers
-      // (0.80/0.85/0.82) — NOT the 1.0 fallback.
-      expect(getSkillTrainingSpeed("reflexes")).toBeCloseTo(0.8, 5);
-      expect(getSkillTrainingSpeed("handling")).toBeCloseTo(0.85, 5);
-      expect(getSkillTrainingSpeed("aerial")).toBeCloseTo(0.82, 5);
+      // (0.85/0.92/1.15) — NOT the 1.0 fallback.
+      expect(getSkillTrainingSpeed("reflexes")).toBeCloseTo(0.85, 5);
+      expect(getSkillTrainingSpeed("handling")).toBeCloseTo(0.92, 5);
+      expect(getSkillTrainingSpeed("aerial")).toBeCloseTo(1.15, 5);
     });
 
     it("returns the designed speed for every outfield skill", () => {
-      expect(getSkillTrainingSpeed("pace")).toBeCloseTo(0.88, 5);
-      expect(getSkillTrainingSpeed("strength")).toBeCloseTo(0.9, 5);
-      expect(getSkillTrainingSpeed("finishing")).toBeCloseTo(0.85, 5);
+      expect(getSkillTrainingSpeed("pace")).toBeCloseTo(0.9, 5);
+      expect(getSkillTrainingSpeed("strength")).toBeCloseTo(1.1, 5);
+      expect(getSkillTrainingSpeed("finishing")).toBeCloseTo(0.88, 5);
       expect(getSkillTrainingSpeed("defending")).toBeCloseTo(0.9, 5);
-      expect(getSkillTrainingSpeed("dribbling")).toBeCloseTo(1.0, 5);
-      expect(getSkillTrainingSpeed("passing")).toBeCloseTo(1.1, 5);
+      expect(getSkillTrainingSpeed("dribbling")).toBeCloseTo(0.95, 5);
+      expect(getSkillTrainingSpeed("passing")).toBeCloseTo(0.92, 5);
       // mental skills (shared between GK and outfield)
-      expect(getSkillTrainingSpeed("positioning")).toBeCloseTo(1.25, 5);
-      expect(getSkillTrainingSpeed("composure")).toBeCloseTo(1.3, 5);
+      expect(getSkillTrainingSpeed("positioning")).toBeCloseTo(1.1, 5);
+      expect(getSkillTrainingSpeed("composure")).toBeCloseTo(1.2, 5);
     });
 
-    it("boosts set-piece skills by 5x to make them trainable in a season", () => {
-      expect(getSkillTrainingSpeed("freeKicks")).toBe(5.0);
-      expect(getSkillTrainingSpeed("penalties")).toBe(5.0);
+    it("boosts set-piece skills by 3x to make them trainable as optional skills", () => {
+      expect(getSkillTrainingSpeed("freeKicks")).toBe(3.0);
+      expect(getSkillTrainingSpeed("penalties")).toBe(3.0);
     });
 
     it("returns 1.0 for unknown skill keys (safe fallback)", () => {
@@ -531,7 +531,7 @@ describe("TrainingCalculator", () => {
 
   describe("estimateWeeksToNextSkillLevel", () => {
     it("rounds up the weeks needed for the next whole level", () => {
-      // passing: (10^2 + 20) = 120 cost at level 10 / 1.1 speed = ~109.09 points; 50/week => 3 weeks
+      // passing: (10^2 + 20) = 120 cost at level 10 / 0.92 speed = ~130.43 points; 50/week => 3 weeks
       expect(estimateWeeksToNextSkillLevel(10, 12, 50, "passing")).toBe(3);
     });
 
