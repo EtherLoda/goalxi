@@ -358,6 +358,18 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     [state.lock.isLocked, dispatch],
   );
 
+  const handleSetPieceTakerChange = useCallback(
+    (role: "freeKick" | "penalty", playerId: number | null) => {
+      if (state.lock.isLocked) return;
+      dispatch({ type: "SET_SET_PIECE_TAKER", role, playerId });
+    },
+    [state.lock.isLocked, dispatch],
+  );
+
+  const handleInvalidSetPieceDrop = useCallback((reason: string) => {
+    showToast("warning", reason, "");
+  }, []);
+
   // ---------------------------------------------------------------------
   // Event handlers
   // ---------------------------------------------------------------------
@@ -778,6 +790,10 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           onMatchAttitudeChange={handleMatchAttitudeChange}
           teamTactic={state.draft.teamTactic}
           onTeamTacticChange={handleTeamTacticChange}
+          freeKickTakerId={state.draft.freeKickTakerId}
+          penaltyTakerId={state.draft.penaltyTakerId}
+          onSetPieceTakerChange={handleSetPieceTakerChange}
+          onInvalidSetPieceDrop={handleInvalidSetPieceDrop}
           events={state.draft.events}
           starters={startersList}
           benchPlayers={benchPlayersList}

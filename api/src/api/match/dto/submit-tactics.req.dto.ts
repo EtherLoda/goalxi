@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
@@ -86,4 +87,12 @@ export class SubmitTacticsReqDto {
   @IsEnum(MatchAttitude)
   @IsOptional()
   matchAttitude?: MatchAttitude;
+
+  @IsInt()
+  @IsOptional()
+  freeKickTakerId?: number | null;
+
+  @IsInt()
+  @IsOptional()
+  penaltyTakerId?: number | null;
 }

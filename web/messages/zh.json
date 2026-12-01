@@ -2580,6 +2580,23 @@
         }
       }
     },
+    "setPieceTakers": {
+      "title": "定位球与点球手",
+      "subtitle": "拖入场上非替补球员指定，留空自动选最优",
+      "freeKick": "定位球手",
+      "freeKickRole": "任意球 / 角球",
+      "penalty": "点球手",
+      "penaltyRole": "点球主罚",
+      "autoTag": "默认最优",
+      "manualTag": "手动指定",
+      "dropHint": "拖入场上非门将首发",
+      "emptyLineup": "请先排入场上球员",
+      "resetAria": "恢复默认最优",
+      "skillFk": "任意球 {value}",
+      "skillPen": "点球 {value}",
+      "onlyOnPitchOutfield": "只能拖入场上首发非门将球员",
+      "autoFallbackHint": "主罚手被换下或罚下时，自动切换为当前场上最优人选。"
+    },
     "events": {
       "title": "战术变化",
       "subtitle": "安排换人 / 变阵",

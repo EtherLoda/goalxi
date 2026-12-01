@@ -33,4 +33,6 @@ export class TacticsResDto {
    */
   teamTactic!: TeamTacticCode | null;
   matchAttitude?: MatchAttitude;
+  freeKickTakerId!: number | null;
+  penaltyTakerId!: number | null;
 }

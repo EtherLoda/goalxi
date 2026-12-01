@@ -593,6 +593,8 @@ interface SubmitTacticsPayload {
    * wants after the player picks 不选战术.
    */
   teamTactic: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: TacticsSubstitution[];
   instructions: TacticsInstructions;
   presetId: string | null;
@@ -609,6 +611,8 @@ interface Tactics {
   matchAttitude?: MatchAttitudeValue;
   /** `null` = no team tactic (the engine stays neutral), not "unset". */
   teamTactic: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: TacticsSubstitution[] | null;
   instructions: TacticsInstructions | null;
   submittedAt: string;
@@ -629,6 +633,8 @@ interface Preset {
   lineup: Record<string, number>;
   /** `null` = the preset also stores "no team tactic". */
   teamTactic: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: TacticsSubstitution[] | null;
   instructions: TacticsInstructions | null;
   createdAt: string;
@@ -641,6 +647,8 @@ interface CreatePresetPayload {
   lineup: Record<string, number>;
   isDefault: boolean;
   teamTactic?: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: TacticsSubstitution[] | null;
   instructions: TacticsInstructions | null;
 }

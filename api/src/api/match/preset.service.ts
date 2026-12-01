@@ -101,6 +101,7 @@ export class PresetService {
       );
     }
 
+    const normalisedLineup = this.normaliseLineup(dto.lineup);
     const preset = this.presetRepository.create({
       teamId,
       name: dto.name,
@@ -109,7 +110,7 @@ export class PresetService {
       // are placeholders after the `TacticsPresetLineupToInt` migration and
       // don't hold valid player refs anymore.
       lineup: {} as Record<string, never>,
-      lineupV2: this.normaliseLineup(dto.lineup),
+      lineupV2: normalisedLineup,
       instructions: dto.instructions || null,
       substitutions: null,
       substitutionsV2: this.normaliseSubstitutions(dto.substitutions),
@@ -119,6 +120,14 @@ export class PresetService {
       pitchWidth: dto.pitchWidth || 'balanced',
       defensiveLine: dto.defensiveLine || 'mid',
       teamTactic: dto.teamTactic ?? null,
+      freeKickTakerId: this.normaliseSetPieceTaker(
+        dto.freeKickTakerId,
+        normalisedLineup,
+      ),
+      penaltyTakerId: this.normaliseSetPieceTaker(
+        dto.penaltyTakerId,
+        normalisedLineup,
+      ),
       isDefault: dto.isDefault || false,
     } as Partial<TacticsPresetEntity>);
 
@@ -206,13 +215,36 @@ export class PresetService {
     if (dto.pitchWidth) preset.pitchWidth = dto.pitchWidth;
     if (dto.defensiveLine) preset.defensiveLine = dto.defensiveLine;
     if (dto.teamTactic !== undefined) preset.teamTactic = dto.teamTactic;
+    const effectiveLineup = preset.lineupV2 ?? this.normaliseLineup(dto.lineup);
+    if (dto.freeKickTakerId !== undefined) {
+      preset.freeKickTakerId = this.normaliseSetPieceTaker(
+        dto.freeKickTakerId,
+        effectiveLineup,
+      );
+    } else {
+      preset.freeKickTakerId = this.normaliseSetPieceTaker(
+        preset.freeKickTakerId,
+        effectiveLineup,
+      );
+    }
+    if (dto.penaltyTakerId !== undefined) {
+      preset.penaltyTakerId = this.normaliseSetPieceTaker(
+        dto.penaltyTakerId,
+        effectiveLineup,
+      );
+    } else {
+      preset.penaltyTakerId = this.normaliseSetPieceTaker(
+        preset.penaltyTakerId,
+        effectiveLineup,
+      );
+    }
 
     // Validate against the RESULTING preset, not the request: either half of
     // the pair can change independently (add a tactic without touching the
     // lineup, or reshuffle the lineup of a preset that already has one).
     this.assertTacticSatisfied(
       isTeamTacticCode(preset.teamTactic) ? preset.teamTactic : null,
-      preset.lineupV2 ?? this.normaliseLineup(dto.lineup),
+      effectiveLineup,
     );
 
     const updatedPreset = await this.presetRepository.save(preset);
@@ -275,6 +307,8 @@ export class PresetService {
       teamTactic: isTeamTacticCode(preset.teamTactic)
         ? preset.teamTactic
         : null,
+      freeKickTakerId: preset.freeKickTakerId ?? null,
+      penaltyTakerId: preset.penaltyTakerId ?? null,
       createdAt: preset.createdAt,
       updatedAt: preset.updatedAt,
     };
@@ -323,6 +357,21 @@ export class PresetService {
       if (Number.isFinite(id)) out[slot] = id;
     }
     return out;
+  }
+
+  private normaliseSetPieceTaker(
+    rawId: number | null | undefined,
+    lineupV2: Record<string, number>,
+  ): number | null {
+    if (rawId === null || rawId === undefined) return null;
+    const id = Number(rawId);
+    if (!Number.isInteger(id)) return null;
+    for (const [slot, pid] of Object.entries(lineupV2)) {
+      if (slot !== 'GK' && !slot.startsWith('BENCH_') && pid === id) {
+        return id;
+      }
+    }
+    return null;
   }
 
   private normaliseSubstitutions(

@@ -584,6 +584,8 @@ export class MatchService {
     let pitchWidth = dto.pitchWidth;
     let defensiveLine = dto.defensiveLine;
     let teamTactic: TeamTacticCode | null | undefined = dto.teamTactic;
+    let freeKickTakerId: number | null | undefined = dto.freeKickTakerId;
+    let penaltyTakerId: number | null | undefined = dto.penaltyTakerId;
 
     if (dto.presetId) {
       const preset = await this.presetRepository.findOne({
@@ -614,6 +616,14 @@ export class MatchService {
           : isTeamTacticCode(preset.teamTactic)
             ? preset.teamTactic
             : null;
+      freeKickTakerId =
+        dto.freeKickTakerId !== undefined
+          ? dto.freeKickTakerId
+          : (preset.freeKickTakerId ?? null);
+      penaltyTakerId =
+        dto.penaltyTakerId !== undefined
+          ? dto.penaltyTakerId
+          : (preset.penaltyTakerId ?? null);
     }
 
     // Validate lineup
@@ -647,6 +657,14 @@ export class MatchService {
     // round-trip with the current `Player.id` being an int.
     const lineupV2 = this.normaliseLineup(lineup);
     const substitutionsV2 = this.normaliseSubstitutions(substitutions);
+    const resolvedFreeKickTakerId =
+      freeKickTakerId !== undefined
+        ? this.normaliseSetPieceTaker(freeKickTakerId, lineupV2)
+        : undefined;
+    const resolvedPenaltyTakerId =
+      penaltyTakerId !== undefined
+        ? this.normaliseSetPieceTaker(penaltyTakerId, lineupV2)
+        : undefined;
 
     // Team-tactic gate. This is a HARD requirement: a tactic is either
     // deployable or it isn't — there is no half-strength version and no
@@ -697,6 +715,22 @@ export class MatchService {
       if (requestedAttitude !== undefined) {
         tactics.matchAttitude = requestedAttitude;
       }
+      if (resolvedFreeKickTakerId !== undefined) {
+        tactics.freeKickTakerId = resolvedFreeKickTakerId;
+      } else {
+        tactics.freeKickTakerId = this.normaliseSetPieceTaker(
+          tactics.freeKickTakerId,
+          lineupV2,
+        );
+      }
+      if (resolvedPenaltyTakerId !== undefined) {
+        tactics.penaltyTakerId = resolvedPenaltyTakerId;
+      } else {
+        tactics.penaltyTakerId = this.normaliseSetPieceTaker(
+          tactics.penaltyTakerId,
+          lineupV2,
+        );
+      }
     } else {
       // Create new
       tactics = this.tacticsRepository.create({
@@ -714,6 +748,8 @@ export class MatchService {
         defensiveLine: defensiveLine || 'mid',
         teamTactic: requestedTactic ?? null,
         matchAttitude: requestedAttitude ?? MatchAttitude.NORMAL,
+        freeKickTakerId: resolvedFreeKickTakerId ?? null,
+        penaltyTakerId: resolvedPenaltyTakerId ?? null,
       });
     }
 
@@ -999,6 +1035,8 @@ export class MatchService {
       pitchWidth: (tactics.pitchWidth || 'balanced') as any,
       defensiveLine: (tactics.defensiveLine || 'mid') as any,
       teamTactic: (tactics.teamTactic as TeamTacticCode) ?? null,
+      freeKickTakerId: tactics.freeKickTakerId ?? null,
+      penaltyTakerId: tactics.penaltyTakerId ?? null,
       ...(includeAttitude
         ? {
             matchAttitude: isMatchAttitude(tactics.matchAttitude)
@@ -1007,5 +1045,24 @@ export class MatchService {
           }
         : {}),
     };
+  }
+
+  /**
+   * Ensure a designated set-piece taker is an active non-GK starter in `lineupV2`.
+   * Otherwise returns `null` so the engine falls back to auto-best.
+   */
+  private normaliseSetPieceTaker(
+    rawId: number | null | undefined,
+    lineupV2: Record<string, number>,
+  ): number | null {
+    if (rawId === null || rawId === undefined) return null;
+    const id = Number(rawId);
+    if (!Number.isInteger(id)) return null;
+    for (const [slot, pid] of Object.entries(lineupV2)) {
+      if (slot !== 'GK' && !slot.startsWith('BENCH_') && pid === id) {
+        return id;
+      }
+    }
+    return null;
   }
 }

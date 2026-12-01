@@ -45,6 +45,8 @@ export interface HydratePayload {
   matchAttitude?: MatchAttitudeValue;
   /** `null` is "no tactic", the state every pre-feature row is in. */
   teamTactic?: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
   instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
   presetId: string | null;
@@ -57,6 +59,8 @@ export interface PresetPayload {
   formation: string;
   lineup: Record<string, number>;
   teamTactic?: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
   instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
 }
@@ -76,6 +80,7 @@ export type Action =
   | { type: 'SET_DIMENSION'; key: 'pitchWidth' | 'defensiveLine'; value: PitchWidthValue | DefensiveLineValue }
   | { type: 'SET_MATCH_ATTITUDE'; attitude: MatchAttitudeValue }
   | { type: 'SET_TEAM_TACTIC'; tactic: TeamTacticCodeValue | null }
+  | { type: 'SET_SET_PIECE_TAKER'; role: 'freeKick' | 'penalty'; playerId: number | null }
   | { type: 'SET_PRESET'; id: string | null }
   | { type: 'TICK_LOCK'; now: number; scheduledAt: string }
   | { type: 'SUBMIT_START' }
@@ -182,6 +187,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
           defensiveLine: payload.defensiveLine,
           matchAttitude: payload.matchAttitude ?? 'normal',
           teamTactic: payload.teamTactic ?? null,
+          freeKickTakerId: sanitizeOnPitchOutfieldTaker(payload.freeKickTakerId, lineup),
+          penaltyTakerId: sanitizeOnPitchOutfieldTaker(payload.penaltyTakerId, lineup),
           activePresetId: payload.presetId,
           isDirty: false,
         },
@@ -207,7 +214,15 @@ export function reducer(state: EditorState, action: Action): EditorState {
       }
       const lineup = { ...state.draft.lineup };
       delete lineup[slot as PitchSlot];
-      return markDirty({ ...state, draft: { ...state.draft, lineup } });
+      return markDirty({
+        ...state,
+        draft: {
+          ...state.draft,
+          lineup,
+          freeKickTakerId: sanitizeOnPitchOutfieldTaker(state.draft.freeKickTakerId, lineup),
+          penaltyTakerId: sanitizeOnPitchOutfieldTaker(state.draft.penaltyTakerId, lineup),
+        },
+      });
     }
 
     case 'ADD_EVENT': {
@@ -254,6 +269,16 @@ export function reducer(state: EditorState, action: Action): EditorState {
       if (state.draft.teamTactic === action.tactic) return state;
       const draft = { ...state.draft, teamTactic: action.tactic };
       return markDirty({ ...state, draft });
+    }
+
+    case 'SET_SET_PIECE_TAKER': {
+      const key = action.role === 'freeKick' ? 'freeKickTakerId' : 'penaltyTakerId';
+      const nextId =
+        action.playerId === null
+          ? null
+          : sanitizeOnPitchOutfieldTaker(action.playerId, state.draft.lineup);
+      if (state.draft[key] === nextId) return state;
+      return markDirty({ ...state, draft: { ...state.draft, [key]: nextId } });
     }
 
     case 'SET_PRESET': {
@@ -331,6 +356,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
           defensiveLine: state.draft.defensiveLine,
           matchAttitude: state.draft.matchAttitude,
           teamTactic: action.preset.teamTactic ?? null,
+          freeKickTakerId: sanitizeOnPitchOutfieldTaker(action.preset.freeKickTakerId, lineup),
+          penaltyTakerId: sanitizeOnPitchOutfieldTaker(action.preset.penaltyTakerId, lineup),
           activePresetId: action.preset.id,
           isDirty: false,
         },
@@ -398,7 +425,27 @@ function movePlayer(
     bench[to as BenchSlot] = playerId;
   }
 
-  return markDirty({ ...state, draft: { ...state.draft, lineup, bench } });
+  return markDirty({
+    ...state,
+    draft: {
+      ...state.draft,
+      lineup,
+      bench,
+      freeKickTakerId: sanitizeOnPitchOutfieldTaker(state.draft.freeKickTakerId, lineup),
+      penaltyTakerId: sanitizeOnPitchOutfieldTaker(state.draft.penaltyTakerId, lineup),
+    },
+  });
+}
+
+function sanitizeOnPitchOutfieldTaker(
+  takerId: number | null | undefined,
+  lineup: LineupMap,
+): number | null {
+  if (takerId == null) return null;
+  for (const [slot, id] of Object.entries(lineup) as [PitchSlot, number | null | undefined][]) {
+    if (slot !== 'GK' && id === takerId) return takerId;
+  }
+  return null;
 }
 
 function markDirty(state: EditorState): EditorState {

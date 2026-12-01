@@ -17,6 +17,8 @@ export class PresetResDto {
   defensiveLine!: DefensiveLine;
   /** `null` = this preset carries no team tactic (a real choice, not a gap). */
   teamTactic!: TeamTacticCode | null;
+  freeKickTakerId!: number | null;
+  penaltyTakerId!: number | null;
   createdAt!: Date;
   updatedAt!: Date;
 }

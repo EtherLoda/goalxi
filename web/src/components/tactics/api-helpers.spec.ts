@@ -264,7 +264,30 @@ describe('hydratePreset', () => {
     const result = hydratePreset(preset);
     // `teamTactic` is a real field of the hydrated payload: a preset row
     // that predates it must hydrate as "no tactic", not as `undefined`.
-    expect(result).toEqual({ ...preset, teamTactic: null });
+    expect(result).toEqual({
+      ...preset,
+      teamTactic: null,
+      freeKickTakerId: null,
+      penaltyTakerId: null,
+    });
+  });
+
+  it('preserves designated freeKickTakerId and penaltyTakerId', () => {
+    const preset = {
+      id: 'p2',
+      name: 'Set-Piece 4-4-2',
+      isDefault: false,
+      formation: '4-4-2',
+      lineup: { GK: ID_GK, CBL: ID_CB_1 },
+      teamTactic: null,
+      freeKickTakerId: ID_CB_1,
+      penaltyTakerId: ID_CB_1,
+      substitutions: null,
+      instructions: null,
+    };
+    const result = hydratePreset(preset);
+    expect(result.freeKickTakerId).toBe(ID_CB_1);
+    expect(result.penaltyTakerId).toBe(ID_CB_1);
   });
 });
 

@@ -822,6 +822,12 @@ export class SimulationProcessor extends WorkerHost {
       );
     }
 
+    // Designated set-piece takers (null = auto-select best on-pitch outfielder)
+    tA.freeKickTakerId = homeTactics.freeKickTakerId ?? null;
+    tA.penaltyTakerId = homeTactics.penaltyTakerId ?? null;
+    tB.freeKickTakerId = awayTactics.freeKickTakerId ?? null;
+    tB.penaltyTakerId = awayTactics.penaltyTakerId ?? null;
+
     // Normalize weather string for MatchEngine
     const normalizedWeather = weather || 'cloudy';
 

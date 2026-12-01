@@ -31,6 +31,8 @@ export interface SubmitTacticsPayload {
    * deliberate state rather than a stale one.
    */
   teamTactic: TeamTacticCodeValue | null;
+  freeKickTakerId: number | null;
+  penaltyTakerId: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }>;
   instructions: { moves: Array<{ minute: number; player: number; position: string; condition?: string }> };
   presetId: string | null;
@@ -42,6 +44,8 @@ export interface CreatePresetPayload {
   lineup: Record<string, number>;
   isDefault: boolean;
   teamTactic?: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
   instructions: { moves: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
 }
@@ -138,6 +142,8 @@ export function serializeTactics(
     defensiveLine: draft.defensiveLine,
     matchAttitude: draft.matchAttitude,
     teamTactic: draft.teamTactic,
+    freeKickTakerId: draft.freeKickTakerId,
+    penaltyTakerId: draft.penaltyTakerId,
     substitutions,
     instructions: { moves },
     presetId: draft.activePresetId,
@@ -155,6 +161,8 @@ export function serializePreset(
     formation: computeFormation(draft.lineup),
     lineup: flattenLineup(draft),
     isDefault,
+    ...(draft.freeKickTakerId != null ? { freeKickTakerId: draft.freeKickTakerId } : {}),
+    ...(draft.penaltyTakerId != null ? { penaltyTakerId: draft.penaltyTakerId } : {}),
     substitutions: substitutions.length > 0 ? substitutions : null,
     instructions: moves.length > 0 ? { moves } : null,
   };
@@ -266,6 +274,8 @@ export function hydrateTactics(
         defensiveLine: 'low' | 'mid' | 'high';
         matchAttitude?: MatchAttitudeValue;
         teamTactic?: TeamTacticCodeValue | null;
+        freeKickTakerId?: number | null;
+        penaltyTakerId?: number | null;
         substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
         instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
         presetId: string | null;
@@ -279,6 +289,8 @@ export function hydrateTactics(
       defensiveLine: 'mid',
       matchAttitude: 'normal',
       teamTactic: null,
+      freeKickTakerId: null,
+      penaltyTakerId: null,
       substitutions: null,
       instructions: null,
       presetId: null,
@@ -318,6 +330,8 @@ export function hydrateTactics(
     defensiveLine: tactics.defensiveLine,
     matchAttitude: tactics.matchAttitude ?? 'normal',
     teamTactic: tactics.teamTactic ?? null,
+    freeKickTakerId: tactics.freeKickTakerId ?? null,
+    penaltyTakerId: tactics.penaltyTakerId ?? null,
     substitutions,
     instructions: moves.length > 0 ? { moves } : null,
     presetId: tactics.presetId,
@@ -331,6 +345,8 @@ export function hydratePreset(preset: {
   formation: string;
   lineup: Record<string, number>;
   teamTactic?: TeamTacticCodeValue | null;
+  freeKickTakerId?: number | null;
+  penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
   instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
 }): PresetPayload {
@@ -361,6 +377,8 @@ export function hydratePreset(preset: {
     formation: preset.formation,
     lineup,
     teamTactic: preset.teamTactic ?? null,
+    freeKickTakerId: preset.freeKickTakerId ?? null,
+    penaltyTakerId: preset.penaltyTakerId ?? null,
     substitutions: preset.substitutions,
     instructions: moves.length > 0 ? { moves } : null,
   };

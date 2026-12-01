@@ -2580,6 +2580,23 @@
         }
       }
     },
+    "setPieceTakers": {
+      "title": "Set-Piece Takers",
+      "subtitle": "Drag an on-pitch starter, or leave auto-best",
+      "freeKick": "Free Kicks",
+      "freeKickRole": "FK & Corners",
+      "penalty": "Penalties",
+      "penaltyRole": "Penalty Kick",
+      "autoTag": "Auto Best",
+      "manualTag": "Assigned",
+      "dropHint": "Drag an on-pitch outfielder",
+      "emptyLineup": "Place starters on pitch first",
+      "resetAria": "Reset to auto best",
+      "skillFk": "FK {value}",
+      "skillPen": "PEN {value}",
+      "onlyOnPitchOutfield": "Only on-pitch outfield starters can be assigned",
+      "autoFallbackHint": "Automatically switches to the best remaining player on the pitch if subbed or sent off."
+    },
     "events": {
       "title": "Tactical Changes",
       "subtitle": "Schedule subs & moves",

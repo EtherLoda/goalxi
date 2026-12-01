@@ -115,6 +115,20 @@ export class MatchTacticsEntity extends BaseEntity {
     @Column({ name: 'match_attitude', type: 'varchar', length: 16, default: 'normal' })
     matchAttitude!: string;
 
+    /**
+     * Optional designated free-kick / corner taker (int player.id).
+     * `null` means auto-select the best eligible on-pitch outfield player.
+     */
+    @Column({ name: 'free_kick_taker_id', type: 'int', nullable: true })
+    freeKickTakerId?: number | null;
+
+    /**
+     * Optional designated penalty taker (int player.id).
+     * `null` means auto-select the best eligible on-pitch outfield player.
+     */
+    @Column({ name: 'penalty_taker_id', type: 'int', nullable: true })
+    penaltyTakerId?: number | null;
+
     @Column({ name: 'submitted_at', type: 'timestamp' })
     submittedAt!: Date;
 

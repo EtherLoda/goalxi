@@ -417,6 +417,10 @@ export interface TacticsDraft {
    * is NULL, so the UI must render it as 不选战术 rather than blank.
    */
   teamTactic: TeamTacticCodeValue | null;
+  /** Optional designated free-kick / corner taker; `null` = auto-best on pitch. */
+  freeKickTakerId: number | null;
+  /** Optional designated penalty taker; `null` = auto-best on pitch. */
+  penaltyTakerId: number | null;
   activePresetId: string | null;
   isDirty: boolean;
 }
@@ -460,6 +464,8 @@ export function createEmptyDraft(): TacticsDraft {
     defensiveLine: 'mid',
     matchAttitude: 'normal',
     teamTactic: null,
+    freeKickTakerId: null,
+    penaltyTakerId: null,
     activePresetId: null,
     isDirty: false,
   };

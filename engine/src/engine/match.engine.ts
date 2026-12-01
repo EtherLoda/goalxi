@@ -1964,8 +1964,8 @@ export class MatchEngine {
     let awayPKScore = 0;
     let round = 1;
 
-    const homeKickers = this.homeTeam.players.filter((p) => !p.isSentOff);
-    const awayKickers = this.awayTeam.players.filter((p) => !p.isSentOff);
+    const homeKickers = this.homeTeam.getOrderedPenaltyShootoutKickers();
+    const awayKickers = this.awayTeam.getOrderedPenaltyShootoutKickers();
     const homeGK = this.homeTeam.getGoalkeeper();
     const awayGK = this.awayTeam.getGoalkeeper();
 

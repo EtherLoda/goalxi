@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
@@ -78,4 +79,12 @@ export class CreatePresetReqDto {
   @IsEnum(TeamTacticCode)
   @IsOptional()
   teamTactic?: TeamTacticCode | null;
+
+  @IsInt()
+  @IsOptional()
+  freeKickTakerId?: number | null;
+
+  @IsInt()
+  @IsOptional()
+  penaltyTakerId?: number | null;
 }

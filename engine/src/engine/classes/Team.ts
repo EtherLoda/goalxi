@@ -76,6 +76,18 @@ export class Team {
    */
   public morale: MoraleModifiers = { ...NEUTRAL_MORALE_MODIFIERS };
 
+  /**
+   * Optional manually designated free-kick / corner taker (`player.id`).
+   * `null` falls back to the best eligible on-pitch outfield player.
+   */
+  public freeKickTakerId: number | null = null;
+
+  /**
+   * Optional manually designated penalty taker (`player.id`).
+   * `null` falls back to the best eligible on-pitch outfield player.
+   */
+  public penaltyTakerId: number | null = null;
+
   constructor(
     public name: string,
     public players: TacticalPlayer[],
@@ -479,7 +491,9 @@ export class Team {
   }
 
   /**
-   * Get the best set-piece taker for a specific type
+   * Get the designated set-piece taker if still on the pitch and eligible;
+   * otherwise fall back to the strongest eligible on-pitch outfield player
+   * using the actual resolution weights (no position bias).
    */
   getBestSetPieceTaker(
     type: 'corner' | 'free_kick' | 'penalty',
@@ -489,23 +503,25 @@ export class Team {
     );
     if (candidates.length === 0) return undefined;
 
+    const designatedId =
+      type === 'penalty' ? this.penaltyTakerId : this.freeKickTakerId;
+    if (designatedId != null) {
+      const designated = candidates.find(
+        (p) => (p.player as Player).id === designatedId,
+      );
+      if (designated) return designated;
+    }
+
     let bestPlayer = candidates[0];
     let bestScore = -Infinity;
 
     for (const p of candidates) {
       const player = p.player as Player;
-
-      let score = 0;
-      if (type === 'penalty') {
-        score = (player.attributes.penalties ?? 10) * 2;
-      } else {
-        score = (player.attributes.freeKicks ?? 10) * 2;
-      }
-
-      // AM/CM position bonus
-      if (p.positionKey.includes('AM') || p.positionKey.includes('CM')) {
-        score *= 1.3;
-      }
+      const composure = player.attributes.composure ?? 10;
+      const score =
+        type === 'penalty'
+          ? (player.attributes.penalties ?? 10) * 1.2 + composure * 0.5
+          : (player.attributes.freeKicks ?? 10) * 1.0 + composure * 0.5;
 
       if (score > bestScore) {
         bestScore = score;
@@ -514,6 +530,43 @@ export class Team {
     }
 
     return bestPlayer;
+  }
+
+  /**
+   * Order eligible on-pitch players for a penalty shootout:
+   *   1. Designated penalty taker first (if on pitch, not sent off, non-GK)
+   *   2. Remaining outfielders descending by `penalties * 0.7 + composure * 0.3`
+   *   3. Goalkeeper last
+   */
+  getOrderedPenaltyShootoutKickers(): TacticalPlayer[] {
+    const eligible = this.players.filter((p) => !p.isSentOff);
+    const outfield: TacticalPlayer[] = [];
+    const keepers: TacticalPlayer[] = [];
+    for (const p of eligible) {
+      if (p.positionKey.includes('GK')) {
+        keepers.push(p);
+      } else {
+        outfield.push(p);
+      }
+    }
+
+    const score = (p: TacticalPlayer): number => {
+      const attrs = (p.player as Player).attributes;
+      return (attrs.penalties ?? 10) * 0.7 + (attrs.composure ?? 10) * 0.3;
+    };
+
+    outfield.sort((a, b) => {
+      const aDesignated =
+        this.penaltyTakerId != null &&
+        (a.player as Player).id === this.penaltyTakerId;
+      const bDesignated =
+        this.penaltyTakerId != null &&
+        (b.player as Player).id === this.penaltyTakerId;
+      if (aDesignated !== bDesignated) return aDesignated ? -1 : 1;
+      return score(b) - score(a);
+    });
+
+    return [...outfield, ...keepers];
   }
 
   /**

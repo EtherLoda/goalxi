@@ -8,6 +8,7 @@ import { PlayerRoster, type RosterDensity } from "../roster/PlayerRoster";
 import { PitchField } from "../pitch/PitchField";
 import { BenchStrip } from "../bench/BenchStrip";
 import { DimensionsPanel } from "../dimensions/DimensionsPanel";
+import { SetPieceTakersPanel } from "../events/SetPieceTakersPanel";
 import { TacticalEventsPanel } from "../events/TacticalEventsPanel";
 import { TeamTacticPicker } from "../team-tactic/TeamTacticPicker";
 import { useTeamTactics } from "../team-tactic/use-team-tactics";
@@ -46,6 +47,14 @@ interface EditorWorkspaceProps {
   // Team tactic
   teamTactic: TeamTacticCodeValue | null;
   onTeamTacticChange: (tactic: TeamTacticCodeValue | null) => void;
+  // Set-piece takers
+  freeKickTakerId: number | null;
+  penaltyTakerId: number | null;
+  onSetPieceTakerChange: (
+    role: "freeKick" | "penalty",
+    playerId: number | null,
+  ) => void;
+  onInvalidSetPieceDrop?: (reason: string) => void;
   // Events
   events: TacticalEvent[];
   starters: Player[];
@@ -126,6 +135,10 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     onMatchAttitudeChange,
     teamTactic,
     onTeamTacticChange,
+    freeKickTakerId,
+    penaltyTakerId,
+    onSetPieceTakerChange,
+    onInvalidSetPieceDrop,
     events,
     starters,
     benchPlayers,
@@ -230,18 +243,29 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
   );
 
   const instructionsPanel = (
-    <TacticalEventsPanel
-      events={events}
-      starters={starters}
-      benchPlayers={benchPlayers}
-      pitchPlayers={pitchPlayers}
-      disabled={isLocked}
-      onAddSub={onAddSub}
-      onAddMove={onAddMove}
-      onUpdate={onUpdateEvent}
-      onRemove={onRemoveEvent}
-      collapsible={false}
-    />
+    <div className="flex flex-col gap-gutter">
+      <SetPieceTakersPanel
+        lineup={lineup}
+        playersById={playersById}
+        freeKickTakerId={freeKickTakerId}
+        penaltyTakerId={penaltyTakerId}
+        disabled={isLocked}
+        onAssign={onSetPieceTakerChange}
+        onInvalidDrop={onInvalidSetPieceDrop}
+      />
+      <TacticalEventsPanel
+        events={events}
+        starters={starters}
+        benchPlayers={benchPlayers}
+        pitchPlayers={pitchPlayers}
+        disabled={isLocked}
+        onAddSub={onAddSub}
+        onAddMove={onAddMove}
+        onUpdate={onUpdateEvent}
+        onRemove={onRemoveEvent}
+        collapsible={false}
+      />
+    </div>
   );
 
   const roster = (

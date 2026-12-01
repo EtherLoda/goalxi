@@ -96,6 +96,12 @@ export class TacticsPresetEntity extends BaseEntity {
     @Column({ name: 'team_tactic', type: 'varchar', length: 20, nullable: true })
     teamTactic?: string | null;
 
+    @Column({ name: 'free_kick_taker_id', type: 'int', nullable: true })
+    freeKickTakerId?: number | null;
+
+    @Column({ name: 'penalty_taker_id', type: 'int', nullable: true })
+    penaltyTakerId?: number | null;
+
     @CreateDateColumn({ name: 'created_at' })
     createdAt!: Date;
 
