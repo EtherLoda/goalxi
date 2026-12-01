@@ -108,11 +108,11 @@ export const SHOT_DUEL_CURVE = {
 } as const;
 
 /**
- * 定位球（非点球）共享曲线：不设强制上下界，通过较缓的 sensitivity/convexity
- * 让角球/任意球在真实比值域（r ∈ [0.5, 3.0]）自然落在约 14%–54% 区间。
+ * 定位球（非点球）共享曲线：归一化攻守权重后（均势 r=1.0），sensitivity=1.05
+ * 让定位球专家与非专精球员拉开明显差距（如直接任意球 5→18 级从 ~17% 提到 ~34%）。
  */
 export const SET_PIECE_DUEL_CURVE = {
-  sensitivity: 0.6,
+  sensitivity: 1.05,
   convexity: 0.8,
 } as const;
 
@@ -179,19 +179,19 @@ export const DUEL_PROFILES = {
     sensitivity: 1.8,
     convexity: 1.5,
   },
-  /** 角球：baseline=0.20 + `SET_PIECE_DUEL_CURVE`。 */
+  /** 角球：baseline=0.18 + `SET_PIECE_DUEL_CURVE`。 */
   corner: {
-    baseline: 0.2,
+    baseline: 0.18,
     ...SET_PIECE_DUEL_CURVE,
   },
-  /** 间接任意球：baseline=0.24 + `SET_PIECE_DUEL_CURVE`。 */
+  /** 间接任意球：baseline=0.21 + `SET_PIECE_DUEL_CURVE`。 */
   indirectFreeKick: {
-    baseline: 0.24,
+    baseline: 0.21,
     ...SET_PIECE_DUEL_CURVE,
   },
-  /** 直接任意球：baseline=0.36 + `SET_PIECE_DUEL_CURVE`。 */
+  /** 直接任意球：baseline=0.24 + `SET_PIECE_DUEL_CURVE`。 */
   directFreeKick: {
-    baseline: 0.36,
+    baseline: 0.24,
     ...SET_PIECE_DUEL_CURVE,
   },
   /**
@@ -1977,14 +1977,18 @@ export class MatchEngine {
       const attrs = player.attributes;
       if (isGK) {
         return (
-          ((attrs.gk_reflexes ?? 10) * 0.5 +
-            (attrs.gk_handling ?? 10) * 0.3 +
-            (attrs.composure ?? 10) * 0.2) *
+          ((attrs.gk_reflexes ?? 10) * 0.45 +
+            (attrs.gk_handling ?? 10) * 0.15 +
+            (attrs.positioning ?? 10) * 0.15 +
+            (attrs.composure ?? 10) * 0.15 +
+            (attrs.gk_aerial ?? 10) * 0.1) *
           multiplier
         );
       } else {
         return (
-          ((attrs.penalties ?? 10) * 0.7 + (attrs.composure ?? 10) * 0.3) *
+          ((attrs.penalties ?? 10) * 0.55 +
+            (attrs.finishing ?? 10) * 0.25 +
+            (attrs.composure ?? 10) * 0.2) *
           multiplier
         );
       }
@@ -3623,33 +3627,30 @@ export class MatchEngine {
   }
 
   /**
-   * Determine and resolve set piece from foul
-   * Using 'center' lane as proxy for attacking/penalty area
+   * Determine and resolve set piece from foul.
+   * Both central and wide lanes can produce direct or indirect free kicks,
+   * with zone-appropriate probabilities:
+   *   - center: 6% penalty, 9% direct FK (edge of box), 3% indirect FK (total 18%)
+   *   - flank:  7.5% indirect FK (crossing delivery), 2.5% direct FK (total 10%)
    */
   private resolveSetPieceFromFoul(foulingTeam: Team, victimTeam: Team): void {
     const roll = Math.random();
+    const isCenterLane = this.currentLane === 'center';
 
-    // Determine set piece type based on position
-    // 'center' lane is used as proxy for penalty area/attacking zone
-    const isInPenaltyArea = this.currentLane === 'center';
-
-    if (isInPenaltyArea) {
-      // In attacking zone - could be penalty or indirect FK
-      // 6% penalty + 12% indirect FK → 剩下 82% 是简单犯规
+    if (isCenterLane) {
       if (roll < 0.06) {
-        // 6% chance to be a penalty in the box
         this.resolvePenalty(foulingTeam, victimTeam);
+      } else if (roll < 0.15) {
+        this.resolveDirectFreeKick(victimTeam, foulingTeam);
       } else if (roll < 0.18) {
-        // 12% chance to be an indirect free kick
         this.resolveIndirectFreeKick(victimTeam, foulingTeam);
       }
-      // 82% chance nothing happens (simple foul)
     } else {
-      // Not in attacking zone - 7.5% chance to be direct free kick
       if (roll < 0.075) {
+        this.resolveIndirectFreeKick(victimTeam, foulingTeam);
+      } else if (roll < 0.1) {
         this.resolveDirectFreeKick(victimTeam, foulingTeam);
       }
-      // 92.5% chance nothing happens (simple foul)
     }
   }
 
@@ -5101,16 +5102,15 @@ export class MatchEngine {
    * Resolve a corner kick.
    *
    * 公式：duelProbability(attackScore, defenseScore, DUEL_PROFILES.corner)
-   * - Attack = avgFK×0.7 + kickerFK×0.5
-   * - Defense = opponentAvgFK×0.6 + GKRating×0.2
-   * - 对等双方时 P = baseline = 0.20（由 DUEL_PROFILES.corner 统一管理）
+   * - Attack = avgBoxAttack × 0.55 + kickerFK × 0.45（权重和 1.0）
+   * - Defense = opponentAvgDef × 0.70 + gkAerialRating × 0.30（权重和 1.0）
+   * - 对等双方时 r = 1.0，P = baseline = 0.18（由 DUEL_PROFILES.corner 统一管理）
    */
   private resolveCorner(attackingTeam: Team, defendingTeam: Team): void {
     const avgBoxAttack = attackingTeam.getAvgSetPieceAttack();
     const kicker = attackingTeam.getBestSetPieceTaker('corner');
     const opponentAvgDef = defendingTeam.getAvgSetPieceDefense();
-    const gk = defendingTeam.getGoalkeeper();
-    const gkRating = defendingTeam.getGoalkeeperSetPieceRating();
+    const gkRating = defendingTeam.getGoalkeeperAerialSetPieceRating();
 
     if (!kicker) return;
 
@@ -5119,10 +5119,15 @@ export class MatchEngine {
     const defCond =
       defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
 
+    const kickerAttrs = (kicker.player as Player).attributes;
+    const kickerDelivery =
+      (kickerAttrs.freeKicks ?? 10) * 0.7 +
+      (kickerAttrs.passing ?? 10) * 0.2 +
+      (kickerAttrs.composure ?? 10) * 0.1;
+
     const baseAttackScore =
-      (avgBoxAttack * 0.7 + (kicker.player as Player).attributes.freeKicks * 0.5) *
-      attCond;
-    const baseDefenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
+      (avgBoxAttack * 0.55 + kickerDelivery * 0.45) * attCond;
+    const baseDefenseScore = (opponentAvgDef * 0.7 + gkRating * 0.3) * defCond;
 
     // v3 Track B CRN for AERIAL_THREAT on attacking & defending sides
     const attAerial = findComboPartner(
@@ -5235,7 +5240,7 @@ export class MatchEngine {
     const avgBoxAttack = attackingTeam.getAvgSetPieceAttack();
     const kicker = attackingTeam.getBestSetPieceTaker('free_kick');
     const opponentAvgDef = defendingTeam.getAvgSetPieceDefense();
-    const gkRating = defendingTeam.getGoalkeeperSetPieceRating();
+    const gkRating = defendingTeam.getGoalkeeperAerialSetPieceRating();
 
     if (!kicker) return;
 
@@ -5244,10 +5249,15 @@ export class MatchEngine {
     const defCond =
       defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
 
+    const kickerAttrs = (kicker.player as Player).attributes;
+    const kickerDelivery =
+      (kickerAttrs.freeKicks ?? 10) * 0.7 +
+      (kickerAttrs.passing ?? 10) * 0.2 +
+      (kickerAttrs.composure ?? 10) * 0.1;
+
     const baseAttackScore =
-      (avgBoxAttack * 0.6 + (kicker.player as Player).attributes.freeKicks * 0.6) *
-      attCond;
-    const baseDefenseScore = (opponentAvgDef * 0.6 + gkRating * 0.2) * defCond;
+      (avgBoxAttack * 0.5 + kickerDelivery * 0.5) * attCond;
+    const baseDefenseScore = (opponentAvgDef * 0.7 + gkRating * 0.3) * defCond;
 
     const attAerial = findComboPartner(
       attackingTeam,
@@ -5368,17 +5378,20 @@ export class MatchEngine {
       attackingTeam.getPlayerConditionMultiplier(kickerP) *
       attackingTeam.morale.conversionMult;
     const baseAttackScore =
-      ((kickerP.attributes.freeKicks ?? 10) * 1.0 +
-        (kickerP.attributes.composure ?? 10) * 0.5) *
+      ((kickerP.attributes.freeKicks ?? 10) * 0.55 +
+        (kickerP.attributes.finishing ?? 10) * 0.25 +
+        (kickerP.attributes.composure ?? 10) * 0.2) *
       fkAttCond;
 
     const fkDefCond =
       defendingTeam.getPlayerConditionMultiplier(gkP) *
       defendingTeam.morale.conversionMult;
     const baseDefenseScore =
-      ((gkP.attributes.gk_reflexes ?? 10) * 0.6 +
-        (gkP.attributes.gk_handling ?? 10) * 0.4 +
-        (gkP.attributes.composure ?? 10) * 0.4) *
+      ((gkP.attributes.gk_reflexes ?? 10) * 0.35 +
+        (gkP.attributes.positioning ?? 10) * 0.25 +
+        (gkP.attributes.gk_handling ?? 10) * 0.15 +
+        (gkP.attributes.gk_aerial ?? 10) * 0.15 +
+        (gkP.attributes.composure ?? 10) * 0.1) *
       fkDefCond;
 
     const kSpec = getActiveSpecialty(kickerP);
@@ -5494,8 +5507,9 @@ export class MatchEngine {
       attackingTeam.morale.conversionMult;
 
     const baseAttackScore =
-      ((kickerP.attributes.penalties ?? 10) * 1.2 +
-        (kickerP.attributes.composure ?? 10) * 0.5) *
+      ((kickerP.attributes.penalties ?? 10) * 0.55 +
+        (kickerP.attributes.finishing ?? 10) * 0.25 +
+        (kickerP.attributes.composure ?? 10) * 0.2) *
       kickerPenCond;
 
     const gkPenCond =
@@ -5503,9 +5517,11 @@ export class MatchEngine {
       ((gkP as any).injuryPenalty ?? 1.0) *
       foulingTeam.morale.conversionMult;
     const baseDefenseScore =
-      ((gkP.attributes.gk_reflexes ?? 10) * 0.8 +
-        (gkP.attributes.gk_handling ?? 10) * 0.6 +
-        (gkP.attributes.composure ?? 10) * 0.4) *
+      ((gkP.attributes.gk_reflexes ?? 10) * 0.45 +
+        (gkP.attributes.gk_handling ?? 10) * 0.15 +
+        (gkP.attributes.positioning ?? 10) * 0.15 +
+        (gkP.attributes.composure ?? 10) * 0.15 +
+        (gkP.attributes.gk_aerial ?? 10) * 0.1) *
       gkPenCond;
 
     const kSpec = getActiveSpecialty(kickerP);

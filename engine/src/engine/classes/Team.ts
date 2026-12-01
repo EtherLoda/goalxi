@@ -517,11 +517,17 @@ export class Team {
 
     for (const p of candidates) {
       const player = p.player as Player;
-      const composure = player.attributes.composure ?? 10;
+      const attrs = player.attributes;
+      const composure = attrs.composure ?? 10;
+      const finishing = attrs.finishing ?? 10;
+      const passing = attrs.passing ?? 10;
       const score =
         type === 'penalty'
-          ? (player.attributes.penalties ?? 10) * 1.2 + composure * 0.5
-          : (player.attributes.freeKicks ?? 10) * 1.0 + composure * 0.5;
+          ? (attrs.penalties ?? 10) * 0.55 + finishing * 0.25 + composure * 0.2
+          : (attrs.freeKicks ?? 10) * 0.6 +
+            finishing * 0.15 +
+            passing * 0.15 +
+            composure * 0.1;
 
       if (score > bestScore) {
         bestScore = score;
@@ -552,7 +558,11 @@ export class Team {
 
     const score = (p: TacticalPlayer): number => {
       const attrs = (p.player as Player).attributes;
-      return (attrs.penalties ?? 10) * 0.7 + (attrs.composure ?? 10) * 0.3;
+      return (
+        (attrs.penalties ?? 10) * 0.55 +
+        (attrs.finishing ?? 10) * 0.25 +
+        (attrs.composure ?? 10) * 0.2
+      );
     };
 
     outfield.sort((a, b) => {
@@ -595,5 +605,25 @@ export class Team {
     const player = gk.player as Player;
     const injuryPenalty = (player as any).injuryPenalty ?? 1.0;
     return gkSetPieceRating(player.attributes) * injuryPenalty;
+  }
+
+  /**
+   * Goalkeeper's aerial / box-command rating for corners and indirect free
+   * kicks (0-20 scale, all 5 core GK attributes, weights sum to 1.0).
+   */
+  getGoalkeeperAerialSetPieceRating(): number {
+    const gk = this.getGoalkeeper();
+    if (!gk) return 10;
+
+    const player = gk.player as Player;
+    const attrs = player.attributes;
+    const injuryPenalty = (player as any).injuryPenalty ?? 1.0;
+    const raw =
+      (attrs.gk_aerial ?? 10) * 0.4 +
+      (attrs.gk_handling ?? 10) * 0.2 +
+      (attrs.gk_reflexes ?? 10) * 0.15 +
+      (attrs.positioning ?? 10) * 0.15 +
+      (attrs.composure ?? 10) * 0.1;
+    return raw * injuryPenalty;
   }
 }

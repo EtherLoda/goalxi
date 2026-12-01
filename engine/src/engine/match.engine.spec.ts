@@ -2371,7 +2371,7 @@ describe('P1 engine regressions', () => {
     expect(longResults.has('save') || longResults.has('blocked')).toBe(true);
   });
 
-  it('P1-4: corner defense uses defending/positioning/strength (not freeKicks), direct FK uses SAVING_MASTER, target pick is non-deterministic, and equal-skill ratio stays 1.50', () => {
+  it('P1-4: corner defense uses defending/positioning/strength (not freeKicks), direct FK uses WALL, target pick is non-deterministic, and equal-skill ratio is normalised to 1.00', () => {
     const slots = [
       'GK',
       'LB',
@@ -2413,8 +2413,8 @@ describe('P1 engine regressions', () => {
     };
 
     const equalData = getCornerPayload(mkTeam('Eq', slots, 500, 10));
-    // Equal-skill 10 vs 10 (with form=5, exp=10 identical on both sides) keeps 1.50 ratio (12 / 8)
-    expect(equalData.attackScore / equalData.defenseScore).toBeCloseTo(1.5, 2);
+    // Equal-skill 10 vs 10 (with form=5, exp=10 identical on both sides) yields normalised 1.00 ratio
+    expect(equalData.attackScore / equalData.defenseScore).toBeCloseTo(1.0, 2);
 
     const lowFkData = getCornerPayload(defLowFk);
     const highFkData = getCornerPayload(defHighFk);

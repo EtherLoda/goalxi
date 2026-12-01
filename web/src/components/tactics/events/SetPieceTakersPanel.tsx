@@ -32,19 +32,28 @@ interface OnPitchCandidate {
   slot: PitchSlot;
   freeKicks: number;
   penalties: number;
+  finishing: number;
+  passing: number;
   composure: number;
 }
 
 function readSetPieceSkills(player: Player): {
   freeKicks: number;
   penalties: number;
+  finishing: number;
+  passing: number;
   composure: number;
 } {
   const sp = player.currentSkills?.setPieces;
+  const tech = player.currentSkills?.technical as
+    | { finishing?: number; passing?: number }
+    | undefined;
   const mental = player.currentSkills?.mental;
   return {
     freeKicks: Math.round((sp?.freeKicks ?? 10) * 10) / 10,
     penalties: Math.round((sp?.penalties ?? 10) * 10) / 10,
+    finishing: Math.round((tech?.finishing ?? 10) * 10) / 10,
+    passing: Math.round((tech?.passing ?? 10) * 10) / 10,
     composure: Math.round((mental?.composure ?? 10) * 10) / 10,
   };
 }
@@ -59,8 +68,11 @@ function pickBestCandidate(
   for (const c of candidates) {
     const score =
       role === "penalty"
-        ? c.penalties * 1.2 + c.composure * 0.5
-        : c.freeKicks * 1.0 + c.composure * 0.5;
+        ? c.penalties * 0.55 + c.finishing * 0.25 + c.composure * 0.2
+        : c.freeKicks * 0.6 +
+          c.finishing * 0.15 +
+          c.passing * 0.15 +
+          c.composure * 0.1;
     if (score > bestScore) {
       bestScore = score;
       best = c;

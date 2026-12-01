@@ -176,7 +176,7 @@ describe('duel profiles — 方案 C 不变量与保序回归', () => {
     }
   });
 
-  it('定位球常规域自然收敛：r ∈ [0.5, 3.0] 保持在 13%–60% 之间（不设强制边界）', () => {
+  it('定位球常规域自然收敛：r ∈ [0.5, 3.0] 保持在 8%–65% 之间（不设强制边界）', () => {
     const setPieceProfiles = [
       DUEL_PROFILES.corner,
       DUEL_PROFILES.indirectFreeKick,
@@ -186,10 +186,10 @@ describe('duel profiles — 方案 C 不变量与保序回归', () => {
     for (const profile of setPieceProfiles) {
       for (const ratio of [0.5, 0.8, 1.0, 1.5, 2.0, 2.5, 3.0]) {
         const p = duelProbability(100 * ratio, 100, profile);
-        expect(p).toBeGreaterThanOrEqual(0.13);
-        expect(p).toBeLessThan(0.6);
+        expect(p).toBeGreaterThanOrEqual(0.08);
+        expect(p).toBeLessThan(0.65);
       }
-      expect(duelProbability(75, 100, profile)).toBeGreaterThanOrEqual(0.17);
+      expect(duelProbability(75, 100, profile)).toBeGreaterThanOrEqual(0.13);
     }
   });
 

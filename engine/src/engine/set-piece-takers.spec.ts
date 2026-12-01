@@ -1,4 +1,5 @@
 import { Team } from './classes/Team';
+import { MatchEngine } from './match.engine';
 import { TacticalPlayer } from './types/simulation.types';
 import { Player } from '../types/player.types';
 
@@ -14,6 +15,8 @@ function makePlayer(
     currentStamina: 3,
     form: 3,
     experience: 30,
+    exactAge: [22, 0],
+    overall: 50,
     attributes: {
       pace: 10,
       strength: 10,
@@ -119,5 +122,60 @@ describe('Team set-piece taker selection & fallback', () => {
       .getOrderedPenaltyShootoutKickers()
       .map((p) => (p.player as Player).id);
     expect(order).toEqual([3, 4, 2, 1]);
+  });
+
+  it('weights GK aerial command heavily for corner/indirect FK defense', () => {
+    const lowAerial = new Team('Low', [
+      makePlayer(1, 'GK', { composure: 10 }),
+    ]);
+    (lowAerial.players[0].player as Player).attributes.gk_aerial = 4;
+
+    const highAerial = new Team('High', [
+      makePlayer(1, 'GK', { composure: 10 }),
+    ]);
+    (highAerial.players[0].player as Player).attributes.gk_aerial = 18;
+
+    expect(highAerial.getGoalkeeperAerialSetPieceRating()).toBeCloseTo(
+      lowAerial.getGoalkeeperAerialSetPieceRating() + 14 * 0.4,
+      5,
+    );
+  });
+
+  it('routes both center and flank fouls to direct & indirect free kicks with zone-specific odds', () => {
+    const makeSquad = (name: string, baseId: number) =>
+      new Team(name, [
+        makePlayer(baseId, 'GK', {}),
+        makePlayer(baseId + 1, 'CB', {}),
+        makePlayer(baseId + 2, 'CM', {}),
+        makePlayer(baseId + 3, 'CF', {}),
+      ]);
+
+    const sampleLane = (lane: 'center' | 'left', n = 2000) => {
+      const att = makeSquad('Att', 10);
+      const def = makeSquad('Def', 20);
+      const engine = new MatchEngine(att, def);
+      (engine as any).currentLane = lane;
+      for (let i = 0; i < n; i++) {
+        (engine as any).resolveSetPieceFromFoul(def, att);
+      }
+      const events = (engine as any).events as Array<{ data?: { setPieceType?: string } }>;
+      const counts = { penalty: 0, direct: 0, indirect: 0 };
+      for (const e of events) {
+        if (e.data?.setPieceType === 'penalty') counts.penalty++;
+        if (e.data?.setPieceType === 'direct_free_kick') counts.direct++;
+        if (e.data?.setPieceType === 'indirect_free_kick') counts.indirect++;
+      }
+      return counts;
+    };
+
+    const center = sampleLane('center');
+    expect(center.penalty).toBeGreaterThan(60);
+    expect(center.direct).toBeGreaterThan(center.indirect);
+    expect(center.indirect).toBeGreaterThan(25);
+
+    const flank = sampleLane('left');
+    expect(flank.penalty).toBe(0);
+    expect(flank.indirect).toBeGreaterThan(flank.direct);
+    expect(flank.direct).toBeGreaterThan(20);
   });
 });
