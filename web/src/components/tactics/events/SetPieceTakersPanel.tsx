@@ -10,8 +10,9 @@
  * as `engine/src/engine/classes/Team.ts:getBestSetPieceTaker`.
  */
 import React, { useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { Player } from "@/lib/api";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import type { LineupMap, PitchSlot } from "../types";
@@ -81,14 +82,6 @@ function pickBestCandidate(
   return best;
 }
 
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
-    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  }
-  return name.trim().slice(0, 2);
-}
-
 interface TakerDropSlotProps {
   role: "freeKick" | "penalty";
   title: string;
@@ -120,6 +113,7 @@ function TakerDropSlot({
   onDropPlayer,
   onReset,
 }: TakerDropSlotProps) {
+  const locale = useLocale();
   const [isOver, setIsOver] = useState(false);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -196,14 +190,14 @@ function TakerDropSlot({
             }`}
             aria-hidden
           >
-            {initialsOf(candidate.player.name)}
+            {playerInitials(candidate.player.name, candidate.player.latinName)}
           </span>
           <div className="min-w-0 flex-1">
             <div
               className="truncate font-body text-label font-semibold text-on-surface"
-              title={candidate.player.name}
+              title={displayPlayerName(candidate.player, locale)}
             >
-              {candidate.player.name}
+              {displayPlayerName(candidate.player, locale)}
             </div>
             <div className="flex items-center gap-1.5 text-kicker text-outline tabular-nums">
               <span className="font-label font-bold uppercase">

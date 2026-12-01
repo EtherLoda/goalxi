@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
+import { useLocale } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { MatchRatingStars } from '@/components/player/MatchRatingStars';
 import type { Player } from '@/lib/api';
+import { displayPlayerName, playerInitials } from '@/lib/player-name';
 import { positionShortLabel } from '../tactics/shared/position-legend';
 import type { PitchSlot } from '../tactics/types';
 
@@ -50,16 +52,6 @@ interface MatchPlayerMarkerProps {
 const DRAG_MIME = 'application/x-goalxi-player';
 const AVATAR_SIZE = 46;
 
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((s) => s[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
-
 /** Condition band, matching the club-colour semantics used elsewhere. */
 function conditionTone(fitness: number): string {
   if (fitness >= 0.9) return '#22c55e';
@@ -85,6 +77,8 @@ export function MatchPlayerMarker({
   snapshotFitness,
   snapshotStarRating,
 }: MatchPlayerMarkerProps) {
+  const locale = useLocale();
+  const shownName = displayPlayerName(player, locale);
   const fitness =
     snapshotFitness !== undefined
       ? Math.max(0, Math.min(1, snapshotFitness))
@@ -163,7 +157,7 @@ export function MatchPlayerMarker({
             color: isGkSlot ? 'rgba(168,85,247,0.95)' : 'rgba(226,232,240,0.92)',
           }}
         >
-          {initials(player.name)}
+          {playerInitials(player.name, player.latinName)}
         </div>
 
         {onRemove && (
@@ -203,7 +197,7 @@ export function MatchPlayerMarker({
             isHighlighted ? 'text-primary' : 'text-on-surface/90'
           }`}
         >
-          {player.name}
+          {shownName}
         </span>
         {mode === 'rating' && <MatchRatingStars rating={snapshotStarRating ?? null} variant="pitch" />}
       </div>

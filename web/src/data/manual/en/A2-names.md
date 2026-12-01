@@ -53,7 +53,8 @@ GoalXI has **3 categories of names**: players / teams / stadiums. **Each has dif
 
 ### Name format
 
-**`{firstName} {lastName}`** — 2 tokens, space-separated. Each nationality has its own `firstNames` / `lastNames` arrays (~20-30 firsts + 30+ lasts per pool).
+- **China (`CN`)**: uses a structured Han + verified Pinyin database (`cn-name-database.ts`) with **145 population-weighted surnames** (including 8 rare compound surnames) and curated single/double given-name pools (~25% single-character / ~75% two-character names, e.g. `张伟豪` / `Zhang Weihao`, `武磊` / `Wu Lei`, `欧阳致远` / `Ouyang Zhiyuan`). Both `name` (Han) and `latinName` (Pinyin) are persisted so the Chinese UI shows Han characters, the English UI shows Pinyin, and 2-letter player avatars always use Pinyin initials (`ZW`, `WL`, `OZ`).
+- **Other 13 nationalities**: 55+ first names × 60+ last names per pool (3,500+ combinations), formatted `{firstName} {lastName}` (except `KR`, which uses `{lastName} {firstName}`, e.g. `Kim Min-jun`).
 
 ### Player nationality = team nationality (70% probability)
 

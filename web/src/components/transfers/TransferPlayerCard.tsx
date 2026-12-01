@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { type TransferAuction } from "@/lib/api";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { barClassFor } from "@/components/player/skill-display";
@@ -91,11 +92,7 @@ export default function TransferPlayerCard({
   const router = useRouter();
   const { setViewTeam } = useGameStore();
   const player = transfer.player;
-  const initials = player.name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2);
+  const initials = playerInitials(player.name, player.latinName);
   const timeLeft = formatTimeRemaining(transfer.expiresAt);
   const isExpired = timeLeft === t("transfers.expired");
   const skills = player.currentSkills;
@@ -138,7 +135,7 @@ export default function TransferPlayerCard({
                 isSelected ? "text-primary" : "text-on-surface"
               }`}
             >
-              {player.name}
+              {displayPlayerName(player, locale)}
             </Link>
             <PlayerInjuryIcon player={player} />
             <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-label text-kicker font-bold tabular-nums text-outline">

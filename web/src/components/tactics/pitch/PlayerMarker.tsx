@@ -2,8 +2,10 @@
 
 import { AppIcon } from "@/components/icons/AppIcon";
 import React, { useMemo } from 'react';
+import { useLocale } from 'next-intl';
 import { MatchRatingStars } from '@/components/player/MatchRatingStars';
 import type { Player } from '@/lib/api';
+import { playerInitials, playerShortName } from '@/lib/player-name';
 import { calculateFullStaminaSlotRating } from '@/lib/position-rating';
 import { positionShortLabel } from '../shared/position-legend';
 import { isPitchSlot, type PitchSlot } from '../types';
@@ -37,16 +39,6 @@ interface PlayerMarkerProps {
 }
 
 const DRAG_MIME = 'application/x-goalxi-player';
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((s) => s[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
 
 function clamp01to5(value: number): number {
   return Math.max(0, Math.min(5, Math.round(value)));
@@ -100,6 +92,8 @@ export function PlayerMarker({
   snapshotFitness,
   snapshotStarRating,
 }: PlayerMarkerProps) {
+  const locale = useLocale();
+  const shortName = playerShortName(player.name, player.latinName, locale);
   const isLiveMatch = snapshotFitness !== undefined || snapshotStarRating !== undefined;
   const onPitch = isPitchSlot(slot);
   const slotRating = useMemo(
@@ -177,7 +171,7 @@ export function PlayerMarker({
               : 'bg-primary/15 border-2 border-primary text-primary'
           } ${ringClass}`}
         >
-          {initials(player.name)}
+          {playerInitials(player.name, player.latinName)}
           {onRemove && (
             <button
               type="button"
@@ -202,7 +196,7 @@ export function PlayerMarker({
         {onPitch ? (
           <>
             <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[76px]">
-              {player.name.split(' ').pop()}
+              {shortName}
             </span>
             <MatchRatingStars rating={slotRating} variant="pitch" />
           </>
@@ -212,7 +206,7 @@ export function PlayerMarker({
               {positionShortLabel(slot)}
             </span>
             <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[64px]">
-              {player.name.split(' ').pop()}
+              {shortName}
             </span>
             <span className="font-headline font-black text-kicker text-primary">{player.overall}</span>
           </>

@@ -28,9 +28,10 @@
 
 import { AppIcon } from "@/components/icons/AppIcon";
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { clsx } from 'clsx';
 import type { MatchEvent, Player } from '@/lib/api';
+import { displayPlayerName, playerShortName } from '@/lib/player-name';
 import { BENCH_SLOTS } from '../tactics/types';
 import type { BenchSlot } from '../tactics/types';
 import { formatMatchMinute, useInjuryWindows } from './match-timeline';
@@ -122,6 +123,7 @@ interface SeatCardProps {
 }
 
 function SeatCard({ label, isGk, player }: SeatCardProps) {
+  const locale = useLocale();
   return (
     <div
       className={clsx(
@@ -140,9 +142,9 @@ function SeatCard({ label, isGk, player }: SeatCardProps) {
       {player ? (
         <span
           className="font-headline font-black text-kicker text-on-surface truncate w-full text-center"
-          title={player.name}
+          title={displayPlayerName(player, locale)}
         >
-          {player.name.split(' ').pop()}
+          {playerShortName(player.name, player.latinName, locale)}
         </span>
       ) : (
         <span className="font-headline text-kicker text-on-surface-variant/30">—</span>

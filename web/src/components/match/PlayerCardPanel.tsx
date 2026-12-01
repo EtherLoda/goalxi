@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { PlayerStatTiles } from '@/components/player/profile/PlayerStatTiles';
 import { initialsOf } from '@/components/player/profile/player-profile-primitives';
+import { displayPlayerName } from '@/lib/player-name';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import { api, type Player } from '@/lib/api';
@@ -109,14 +110,14 @@ export function PlayerCardContent({ player }: { player: Player }) {
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] font-headline text-title font-black text-on-surface"
           style={{ background: 'linear-gradient(135deg, #00e47926, #00e4790a)' }}
         >
-          {initialsOf(player.name)}
+          {initialsOf(player.name, player.latinName)}
         </div>
         <div className="min-w-0 flex-1">
           <Link
             href={`/${locale}/players/${player.id}`}
             className="block truncate font-headline text-title font-bold text-on-surface transition-colors hover:text-primary"
           >
-            {player.name}
+            {displayPlayerName(player, locale)}
           </Link>
           {player.position && (
             <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.14em] text-outline">

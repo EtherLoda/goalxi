@@ -6,6 +6,8 @@ import { SpecialtyTier } from '../constants/specialty-codes';
 
 export interface ScoutCandidatePlayerData {
     name: string;
+    /** Romanized / Pinyin name when `name` is non-Latin (e.g. "Zhang Weihao"). */
+    latinName?: string | null;
     createdDay: number;
     nationality: string;
     isGoalkeeper: boolean;

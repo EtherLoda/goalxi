@@ -12,6 +12,7 @@ import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 type SpecialtyTier = NonNullable<React.ComponentProps<typeof SpecialtyIcon>["tier"]>;
 import { Tooltip } from "@/components/ui/Tooltip";
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from "@/lib/specialties";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import type { AcademyPlayer } from "@/lib/api";
 
 /** How many of the player skills the scout has pinned at all. */
@@ -27,15 +28,6 @@ export function AwarenessPips({
       {awareness}/{total}
     </span>
   );
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 /**
@@ -76,7 +68,7 @@ export function AcademyPlayerRow({
       )}
     >
       <div className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-headline text-label font-bold transition-colors", selected ? "bg-primary/20 text-primary" : "bg-surface-container-high text-on-surface-variant group-hover:text-on-surface")}>
-        {initialsOf(player.name)}
+        {playerInitials(player.name, player.latinName)}
       </div>
       <div className="min-w-0 flex-1">
         {/* Inline, not `block`: a block link fills the row, so a click
@@ -88,7 +80,7 @@ export function AcademyPlayerRow({
             onClick={(event) => event.stopPropagation()}
             className="truncate font-headline text-title font-semibold text-on-surface transition-colors hover:text-primary hover:underline"
           >
-            {player.name}
+            {displayPlayerName(player, locale)}
           </Link>
           {/* Same marker set and order as the senior SquadPlayerRow:
               injury, goalkeeper, specialty. */}

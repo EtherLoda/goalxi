@@ -100,6 +100,14 @@ export class PlayerEntity extends AbstractEntity {
     @Column()
     name!: string;
 
+    /**
+     * Romanized / Pinyin name for non-Latin scripts (e.g. "Zhang Weihao" for
+     * "张伟豪"). Used for 2-letter avatar initials, EN locale display, and
+     * Pinyin search. Null for Latin-script players and legacy rows.
+     */
+    @Column({ name: 'latin_name', type: 'varchar', length: 80, nullable: true })
+    latinName?: string | null;
+
     @Column({ type: 'varchar', length: 2, nullable: true, comment: 'ISO 3166-1 alpha-2 country code (e.g., CN, US, GB, DE)' })
     nationality?: string;
 

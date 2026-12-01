@@ -12,6 +12,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Player } from '@/lib/api';
+import { playerInitials } from '@/lib/player-name';
 
 export interface PlayerSelectProps {
   value: number;
@@ -218,7 +219,7 @@ export function PlayerSelect({
                         : 'bg-primary/15 text-primary border border-primary/30'
                     }`}
                   >
-                    {p.name.split(' ').map((s) => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
+                    {playerInitials(p.name, p.latinName)}
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-bold truncate">{p.name}</div>

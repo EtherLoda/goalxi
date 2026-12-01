@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
+import { displayPlayerName } from '@/lib/player-name';
 import type { Player } from '@/lib/api';
 import { initialsOf, MetaCell } from './player-profile-primitives';
 
@@ -45,7 +46,11 @@ export function PlayerIdentity({
   const t = useTranslations();
   const lang: 'en' | 'zh' = locale === 'en' ? 'en' : 'zh';
   const accent = accentColor ?? '#00e479';
-  const initials = useMemo(() => initialsOf(player.name), [player.name]);
+  const shownName = displayPlayerName(player, locale);
+  const initials = useMemo(
+    () => initialsOf(player.name, player.latinName),
+    [player.name, player.latinName],
+  );
   // PWI is derived server-side, so any payload that forgets to compute it
   // arrives with 0/undefined. Print an em dash instead of a confident zero:
   // a real PWI can never be 0 (it is a power curve over skills >= 1).
@@ -72,10 +77,10 @@ export function PlayerIdentity({
               href={nameHref}
               className={`${nameClass} transition-colors duration-quick hover:text-primary`}
             >
-              {player.name}
+              {shownName}
             </Link>
           ) : (
-            <h1 className={nameClass}>{player.name}</h1>
+            <h1 className={nameClass}>{shownName}</h1>
           )}
           {player.shirtNumber != null ? (
             <span className="font-headline text-2xl font-black leading-none tabular-nums text-on-surface-variant">

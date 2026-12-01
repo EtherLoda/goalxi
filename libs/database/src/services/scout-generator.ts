@@ -1,5 +1,9 @@
 import { currentGameDay } from "../utils/game-clock";
 import { GAME_SETTINGS } from "../constants/game.constants";
+import {
+  GenerateNameOptions,
+  resolveGeneratedPlayerName,
+} from "../constants/name-database";
 import { PlayerAbility, ScoutCandidatePlayerData } from "../index";
 import { rollSpecialty } from "./specialty-generator";
 import {
@@ -79,9 +83,14 @@ export interface ScoutGeneratorOptions {
   ageRange?: [number, number];
   /** Nationality pool + name provider, used to seed playerData.name. */
   pickRandomNationality: () => string;
-  getRandomNameByNationality: (nationality: string) => {
+  getRandomNameByNationality: (
+    nationality: string,
+    options?: GenerateNameOptions,
+  ) => {
     firstName: string;
     lastName: string;
+    fullName?: string;
+    latinName?: string | null;
   };
 }
 
@@ -133,11 +142,12 @@ export function generateScoutCandidate(
 
   const isGoalkeeper = rand() < (options.goalkeeperChance ?? 0.1);
   const nationality = options.pickRandomNationality();
-  const { firstName, lastName } =
-    options.getRandomNameByNationality(nationality);
   const ageRange = options.ageRange ?? [15, 16];
   const ageYears =
     ageRange[0] + Math.floor(rand() * (ageRange[1] - ageRange[0] + 1));
+  const resolvedName = resolveGeneratedPlayerName(
+    options.getRandomNameByNationality(nationality, { random: rand }),
+  );
   // Game-world age in days: age in years × DAYS_PER_YEAR + jitter within
   // the year. Jitter keeps two same-age candidates from sharing a birthday,
   // which would make their age-derived wage step-ups coincide exactly.
@@ -324,7 +334,8 @@ export function generateScoutCandidate(
   );
 
   return {
-    name: `${firstName} ${lastName}`,
+    name: resolvedName.name,
+    latinName: resolvedName.latinName,
     createdDay,
     nationality,
     isGoalkeeper,

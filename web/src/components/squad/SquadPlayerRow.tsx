@@ -10,6 +10,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { formTier, formToneClass, staminaTier, staminaToneClass } from '@/lib/condition-tone';
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
+import { displayPlayerName, playerInitials } from '@/lib/player-name';
 import type { Player } from '@/lib/api';
 
 interface SquadPlayerRowProps {
@@ -18,16 +19,6 @@ interface SquadPlayerRowProps {
   locale: string;
   onSelect: (player: Player) => void;
   statusSlot?: ReactNode;
-}
-
-
-function initialsOf(name: string): string {
-  return name
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 }
 
 /**
@@ -67,7 +58,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
             : 'bg-surface-container-high text-on-surface-variant group-hover:text-on-surface'
         }`}
       >
-        {initialsOf(player.name)}
+        {playerInitials(player.name, player.latinName)}
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col">
@@ -77,7 +68,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
             onClick={(event) => event.stopPropagation()}
             className="truncate text-title font-semibold text-on-surface transition-colors duration-quick hover:text-primary hover:underline"
           >
-            {player.name}
+            {displayPlayerName(player, locale)}
           </Link>
           {player.shirtNumber != null ? (
             <span className="shrink-0 font-headline text-label font-bold tabular-nums text-on-surface-variant">

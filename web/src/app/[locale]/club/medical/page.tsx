@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
 import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
+import { playerInitials } from "@/lib/player-name";
 
 const INJURY_TYPE_ICONS: Record<string, MaterialIconName> = {
   muscle: "fitness_center",
@@ -842,12 +843,7 @@ function StaffPortrait({
 }
 
 function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+  return playerInitials(name);
 }
 
 function SkeletonBlock() {

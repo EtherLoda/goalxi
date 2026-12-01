@@ -70,7 +70,10 @@ export class SearchService {
     const query = this.playerRepo
       .createQueryBuilder('player')
       .leftJoinAndSelect('player.team', 'team')
-      .where('LOWER(player.name) LIKE LOWER(:q)', { q: `%${reqDto.q}%` })
+      .where(
+        '(LOWER(player.name) LIKE LOWER(:q) OR LOWER(player.latinName) LIKE LOWER(:q))',
+        { q: `%${reqDto.q}%` },
+      )
       .orderBy('player.name', 'ASC')
       .take(limit);
 
@@ -88,6 +91,7 @@ export class SearchService {
     return {
       id: player.id,
       name: player.name,
+      latinName: player.latinName ?? null,
       teamId: player.teamId,
       teamName: player.team?.name,
       leagueId: player.team?.leagueId,

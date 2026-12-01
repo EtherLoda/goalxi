@@ -18,8 +18,18 @@ export interface LinkedSegment {
   readonly playerId?: number;
 }
 
-/** Minimum name length worth linking — avoids linking initials or "Li". */
-const MIN_NAME_LENGTH = 3;
+/** Minimum name length worth linking — 2 for Han names (e.g. "武磊"), 3 for Latin (avoids "Li"). */
+const MIN_LATIN_NAME_LENGTH = 3;
+const MIN_HAN_NAME_LENGTH = 2;
+const HAN_CHAR = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+function isLinkableName(raw: string): boolean {
+  const trimmed = raw.trim();
+  const minLen = HAN_CHAR.test(trimmed)
+    ? MIN_HAN_NAME_LENGTH
+    : MIN_LATIN_NAME_LENGTH;
+  return trimmed.length >= minLen;
+}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -57,7 +67,7 @@ export function splitLinkedNames(text: string, names: readonly LinkedName[]): Li
   const usable = names
     .filter(
       (n) =>
-        n.name.trim().length >= MIN_NAME_LENGTH &&
+        isLinkableName(n.name) &&
         Number.isInteger(n.playerId) &&
         n.playerId > 0,
     )

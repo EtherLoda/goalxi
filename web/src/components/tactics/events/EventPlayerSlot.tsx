@@ -16,7 +16,9 @@
  */
 import { AppIcon } from "@/components/icons/AppIcon";
 import React, { useState } from "react";
+import { useLocale } from "next-intl";
 import type { Player } from "@/lib/api";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { PLAYER_DRAG_MIME } from "../shared/usePlayerDrag";
 
 interface EventPlayerSlotProps {
@@ -48,13 +50,6 @@ const TONE = {
   },
 } as const;
 
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2)
-    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  return name.trim().slice(0, 2);
-}
-
 export function EventPlayerSlot({
   label,
   player,
@@ -66,6 +61,7 @@ export function EventPlayerSlot({
   clearAriaLabel,
   testId,
 }: EventPlayerSlotProps) {
+  const locale = useLocale();
   const [isOver, setIsOver] = useState(false);
   const palette = TONE[tone];
 
@@ -111,13 +107,13 @@ export function EventPlayerSlot({
             className={`flex h-9 w-9 items-center justify-center rounded-full font-label text-label font-bold ${palette.avatar}`}
             aria-hidden
           >
-            {initialsOf(player.name)}
+            {playerInitials(player.name, player.latinName)}
           </span>
           <span
             className="max-w-full truncate font-body text-label text-on-surface"
-            title={player.name}
+            title={displayPlayerName(player, locale)}
           >
-            {player.name}
+            {displayPlayerName(player, locale)}
           </span>
           <span
             className={`font-label text-kicker font-bold uppercase tracking-widest ${palette.chip}`}

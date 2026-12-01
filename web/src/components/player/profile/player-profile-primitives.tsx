@@ -16,14 +16,10 @@ import { AppIcon, type MaterialIconName } from '@/components/icons/AppIcon';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { SkillCategoryKey } from '@/components/player/skill-groups';
+import { playerInitials } from '@/lib/player-name';
 
-export function initialsOf(name: string): string {
-  return name
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+export function initialsOf(name: string, latinName?: string | null): string {
+  return playerInitials(name, latinName);
 }
 
 /** One "label above value" cell used in the identity meta strip. */

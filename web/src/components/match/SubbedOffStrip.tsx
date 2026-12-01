@@ -2,26 +2,18 @@
 
 import React from 'react';
 import { AppIcon } from '@/components/icons/AppIcon';
+import { playerInitials } from '@/lib/player-name';
 
 export interface SubbedOffPlayer {
   key: string;
   name: string;
+  latinName?: string | null;
   minute: number;
   isHome: boolean;
 }
 
 interface SubbedOffStripProps {
   players: readonly SubbedOffPlayer[];
-}
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((s) => s[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
 }
 
 /**
@@ -49,7 +41,7 @@ export function SubbedOffStrip({ players }: SubbedOffStripProps) {
       {players.map((p) => (
         <div key={p.key} className="flex shrink-0 items-center gap-1.5">
           <span className="relative flex h-6 w-6 items-center justify-center rounded-full border border-red-400/40 bg-red-500/10 font-headline text-[9px] font-bold text-red-300/90">
-            {initials(p.name)}
+            {playerInitials(p.name, p.latinName)}
             <AppIcon
               name="swap_vert"
               className="absolute -bottom-1 -right-1 rounded-full bg-ink-750 text-[9px] text-red-400"

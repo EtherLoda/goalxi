@@ -17,15 +17,7 @@ import {
   SectionTitle,
 } from "@/components/academy/AcademyUi";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-
-function initialsOf(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 
 /**
  * Another club's academy, read-only. Shows names, ages and positions — never
@@ -136,10 +128,10 @@ export default function AcademyPublicPage() {
                   className="flex items-center gap-3 rounded-xl bg-surface-container/60 px-3 py-2.5"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-high font-headline text-[13px] font-black text-on-surface-variant">
-                    {initialsOf(player.name)}
+                    {playerInitials(player.name, player.latinName)}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-headline text-body font-semibold text-on-surface">{player.name}</div>
+                    <div className="truncate font-headline text-body font-semibold text-on-surface">{displayPlayerName(player, locale)}</div>
                     <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.08em] text-on-surface-variant/75">
                       {tCommon("ageFormat", { y: player.age, d: player.ageDays })}
                     </div>

@@ -116,6 +116,7 @@ export interface AcademySkillDto {
 export interface AcademyPlayerDto {
   id: number;
   name: string;
+  latinName: string | null;
   age: number;
   /** Days past the last birthday (0..76), so the roster can show 15y 23d. */
   ageDays: number;
@@ -564,6 +565,7 @@ export class AcademyService implements OnModuleInit {
       .map((p) => ({
         id: p.id,
         name: p.name,
+        latinName: p.latinName ?? null,
         age: p.age,
         ageDays: p.daysAlive - p.age * GAME_SETTINGS.DAYS_PER_YEAR,
         position: p.position ?? null,
@@ -758,6 +760,7 @@ export class AcademyService implements OnModuleInit {
       teamId: team.id,
       motherClubId: team.id,
       name: youth.name,
+      latinName: youth.latinName ?? null,
       nationality: youth.nationality ?? team.nationality ?? 'CN',
       country: youth.country || team.country || 'CN',
       createdDay: youth.createdDay,
@@ -1082,10 +1085,12 @@ export class AcademyService implements OnModuleInit {
     // Re-roll the name (not the player) on a clash. A small name pool can
     // run dry, so after a few tries accept the duplicate rather than loop.
     let name = raw.name;
+    let latinName: string | null = raw.latinName ?? null;
     const taken = options.takenNames;
     for (let attempt = 0; taken?.has(name) && attempt < 12; attempt += 1) {
       const next = getRandomNameByNationality(nationality);
-      name = next.firstName + ' ' + next.lastName;
+      name = next.fullName;
+      latinName = next.latinName;
     }
     taken?.add(name);
     const potentialAbility = calculatePotentialAbility(
@@ -1095,6 +1100,7 @@ export class AcademyService implements OnModuleInit {
     return this.youthRepo.create({
       academyId: null,
       name,
+      latinName,
       nationality,
       country: nationality || 'CN',
       isGoalkeeper: raw.isGoalkeeper,
@@ -1175,6 +1181,7 @@ export class AcademyService implements OnModuleInit {
       id: row.id,
       playerId: player.id,
       name: player.name,
+      latinName: player.latinName ?? null,
       age: player.age,
       ageDays: player.daysAlive - player.age * GAME_SETTINGS.DAYS_PER_YEAR,
       position: player.position ?? null,
@@ -1544,6 +1551,7 @@ export class AcademyService implements OnModuleInit {
     return {
       id: player.id,
       name: player.name,
+      latinName: player.latinName ?? null,
       age: player.age,
       ageDays: player.daysAlive - player.age * GAME_SETTINGS.DAYS_PER_YEAR,
       position: player.position ?? null,

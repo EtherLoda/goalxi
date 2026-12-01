@@ -42,6 +42,13 @@ export class YouthPlayerEntity extends AbstractEntity {
   @Column({ type: 'varchar', length: 80 })
   name!: string;
 
+  /**
+   * Romanized / Pinyin name for non-Latin scripts (e.g. "Zhang Weihao").
+   * Carried over to `player.latin_name` upon senior promotion.
+   */
+  @Column({ name: 'latin_name', type: 'varchar', length: 80, nullable: true })
+  latinName?: string | null;
+
   @Column({ type: 'varchar', length: 2, nullable: true })
   nationality?: string | null;
 

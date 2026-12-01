@@ -39,6 +39,11 @@ export class PlayerPublicResDto {
   @Expose()
   name: string;
 
+  /** Romanized / Pinyin name for non-Latin players (e.g. "Zhang Weihao"). */
+  @StringFieldOptional({ maxLength: 80 })
+  @Expose()
+  latinName?: string | null;
+
   @StringFieldOptional({ minLength: 2, maxLength: 2 })
   @Expose()
   nationality?: string;

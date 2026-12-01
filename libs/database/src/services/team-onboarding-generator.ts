@@ -646,6 +646,7 @@ export async function generateTeamSquad(
   const today = currentGameDay();
   const daysPerYear = GAME_SETTINGS.DAYS_PER_YEAR;
   const players: PlayerEntity[] = [];
+  const takenNames = new Set<string>();
   const roles = assignStarterRoles(positions);
 
   for (let i = 0; i < positions.length; i++) {
@@ -673,8 +674,15 @@ export async function generateTeamSquad(
     // country (`CN`). Multi-country / foreign intake will branch here
     // once additional federations open.
     const playerCountry = teamNationality;
-    const { firstName, lastName } =
-      getRandomNameByNationality(playerCountry);
+    let generatedName = getRandomNameByNationality(playerCountry);
+    for (
+      let attempt = 0;
+      takenNames.has(generatedName.fullName) && attempt < 12;
+      attempt++
+    ) {
+      generatedName = getRandomNameByNationality(playerCountry);
+    }
+    takenNames.add(generatedName.fullName);
 
     // v2 specialty — single roll decides both presence and
     // tier. v2.4+ is position-aware: GK rolls from the 2-code
@@ -689,7 +697,8 @@ export async function generateTeamSquad(
     const player = manager.create(PlayerEntity, {
       teamId,
       motherClubId: teamId,
-      name: `${firstName} ${lastName}`,
+      name: generatedName.fullName,
+      latinName: generatedName.latinName,
       nationality: playerCountry,
       country: playerCountry,
       createdDay,

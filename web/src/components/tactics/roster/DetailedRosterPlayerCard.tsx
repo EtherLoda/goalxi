@@ -15,6 +15,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import React, { useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Player } from "@/lib/api";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { SkillBar } from "@/components/player/PlayerStatsCard";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import {
@@ -35,16 +36,6 @@ interface DetailedRosterPlayerCardProps {
   onSelect?: () => void;
   onDragStart?: (e: React.DragEvent) => void;
   onDragEnd?: (e: React.DragEvent) => void;
-}
-
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((s) => s[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 export function DetailedRosterPlayerCard({
@@ -100,11 +91,11 @@ export function DetailedRosterPlayerCard({
               : "bg-primary/15 border border-primary/40 text-primary"
           }`}
         >
-          {initials(player.name)}
+          {playerInitials(player.name, player.latinName)}
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-headline font-bold text-sm text-on-surface truncate">
-            {player.name}
+            {displayPlayerName(player, locale)}
           </div>
           <div className="flex min-w-0 items-center gap-1.5 font-label text-kicker tracking-widest uppercase text-outline">
             <span className="truncate">{player.position}</span>

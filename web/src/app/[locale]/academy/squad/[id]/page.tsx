@@ -13,6 +13,7 @@ import {
 import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import { MetaCell, StatTile } from "@/components/player/profile/player-profile-primitives";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { Tooltip } from "@/components/ui/Tooltip";
 
 
@@ -133,12 +134,8 @@ export default function AcademyDossierPage() {
     );
   }
 
-  const initials = detail.name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = playerInitials(detail.name, detail.latinName);
+  const shownName = displayPlayerName(detail, locale);
 
   const lastTp = detail.history[0];
   /** Mirrors the API rule: promotion opens at 17y 0d. */
@@ -162,7 +159,7 @@ export default function AcademyDossierPage() {
               <div className="flex min-w-0 flex-1 flex-col gap-tight">
                 <div className="flex flex-wrap items-center gap-tight">
                   <h1 className="font-headline text-2xl font-black leading-none tracking-tight text-on-surface">
-                    {detail.name}
+                    {shownName}
                   </h1>
                   <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-label text-kicker font-bold tabular-nums tracking-[0.04em] text-outline">
                     #{detail.id}

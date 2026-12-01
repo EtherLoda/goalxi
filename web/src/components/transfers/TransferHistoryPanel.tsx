@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { api, type TransferTransaction } from "@/lib/api";
+import { playerInitials } from "@/lib/player-name";
 import { TeamViewLink } from "@/components/transfers/TeamViewLink";
 
 interface TransferHistoryPanelProps {
@@ -358,12 +359,7 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
 }
 
 function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+  return playerInitials(name);
 }
 
 function SummaryTile({

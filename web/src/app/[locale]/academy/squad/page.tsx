@@ -18,6 +18,7 @@ import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/Acad
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { MetaCell } from "@/components/player/profile/player-profile-primitives";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 
 type SortKey = "age" | "awareness" | "slot";
 
@@ -28,15 +29,6 @@ function HeaderStat({ label, value }: { label: string; value: React.ReactNode })
       <span className="font-label text-kicker uppercase tracking-[0.12em] text-outline">{label}</span>
     </div>
   );
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 function SquadPage() {
@@ -220,12 +212,12 @@ function SquadPageInner() {
             <div className="flex flex-col gap-section">
               <div className="flex flex-col gap-gutter sm:flex-row">
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 font-headline text-2xl font-black text-primary">
-                  {initialsOf(selected.name)}
+                  {playerInitials(selected.name, selected.latinName)}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate font-headline text-2xl font-black leading-none tracking-tight text-on-surface">
-                      {selected.name}
+                      {displayPlayerName(selected, locale)}
                     </h2>
                     <span className="rounded-full border border-outline-variant/25 px-2 py-0.5 font-label text-kicker tabular-nums text-outline">
                       {"#" + String(selected.id).padStart(8, "0")}

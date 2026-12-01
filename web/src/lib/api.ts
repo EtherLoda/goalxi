@@ -14,6 +14,7 @@ export interface AcademySkill {
 export interface AcademyPlayer {
   id: number;
   name: string;
+  latinName?: string | null;
   age: number;
   /** Days past the last birthday (0..76), so the list can print 15y 23d. */
   ageDays: number;
@@ -88,7 +89,7 @@ export interface AcademyPublicView {
     season: { promotions: number; wins: number };
   } | null;
   team?: { id: string; name: string; logoUrl: string | null } | null;
-  roster?: { id: number; name: string; age: number; ageDays: number; position: string | null }[];
+  roster?: { id: number; name: string; latinName?: string | null; age: number; ageDays: number; position: string | null }[];
   recent?: AcademyFixtureResult[];
 }
 
@@ -173,6 +174,7 @@ export interface AcademyOffer {
   id: string;
   playerId: number;
   name: string;
+  latinName?: string | null;
   age: number;
   /** Exact age in days, used by the scout pitch copy. */
   ageDays: number;
@@ -913,6 +915,8 @@ interface Player {
   id: number;
   teamId: string | null;
   name: string;
+  /** Romanized / Pinyin name for non-Latin players (e.g. "Zhang Weihao"). */
+  latinName?: string | null;
   nationality?: string;
   country?: string;
   /** [RFC 0001] Replaced by `createdDay`. Kept optional for backward compat. */

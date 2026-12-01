@@ -54,4 +54,15 @@ describe('splitLinkedNames', () => {
     const segments = splitLinkedNames('A.B 传球给 A.B', [{ name: 'A.B', playerId: 9 }]);
     expect(segments.filter((s) => s.playerId === 9)).toHaveLength(2);
   });
+
+  it('links two-character and three-character Chinese Han names', () => {
+    const segments = splitLinkedNames('武磊接到张伟豪的直塞推射破门！', [
+      { name: '武磊', playerId: 11 },
+      { name: '张伟豪', playerId: 12 },
+    ]);
+    expect(segments.filter((s) => s.playerId != null)).toEqual([
+      { text: '武磊', playerId: 11 },
+      { text: '张伟豪', playerId: 12 },
+    ]);
+  });
 });

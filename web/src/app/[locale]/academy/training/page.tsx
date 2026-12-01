@@ -18,17 +18,13 @@ import { AcademyLoading, Toast } from "@/components/academy/AcademyUi";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { SKILL_LEVELS } from "@/lib/scout-narrative";
+import { playerInitials } from "@/lib/player-name";
 
 const SLOT_COUNT = 3;
 const FULL_MATCH = 90;
 
-function initialsOf(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+function initialsOf(name: string, latinName?: string | null): string {
+  return playerInitials(name, latinName);
 }
 
 
@@ -288,7 +284,7 @@ function TrainingInner() {
                           changed ? "bg-primary/20 text-primary" : "bg-surface-container text-on-surface",
                         )}
                       >
-                        {initialsOf(player.name)}
+                        {initialsOf(player.name, player.latinName)}
                       </span>
                       <span className="mt-1 w-full truncate text-[11px] font-semibold text-on-surface">{player.name}</span>
                       <span className="mt-0.5 font-label text-[9px] uppercase tracking-[0.08em] text-on-surface-variant/70">
