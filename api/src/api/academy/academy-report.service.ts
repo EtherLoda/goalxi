@@ -112,7 +112,6 @@ export class AcademyReportService implements OnModuleInit {
         match,
         training,
         reveals,
-        intakeBoom: academy.seasonIntakeBonus > 0,
         rating: academy.rating,
       });
 

@@ -91,13 +91,10 @@ const STARTER_SQUAD_LAYOUT = [
 /** Ordinary quality: the scouts find mean-12 ceilings, the founding eleven get 8. */
 const STARTER_SQUAD_GAUSSIAN_MEAN = 8;
 const STARTER_SQUAD_GAUSSIAN_STDDEV = 1.8;
-/** A bumper year guarantees at least this ceiling on every call. */
-/**
- * Bumper-year floor on the 0-20 potential level. Was PA 75 on the old
- * formula (the top of HIGH_PRO); level 15 keeps it at roughly the top
- * sixth of intake under plan C.
- */
-const INTAKE_BOOM_MIN_POTENTIAL_LEVEL = 15;
+/** Hard ceiling on any single initial current skill for 15-16yo youth candidates. */
+const YOUTH_CANDIDATE_CURRENT_MAX = 7;
+/** Tighter gaussian jitter around `potential * ratio` for youth current skills. */
+const YOUTH_CANDIDATE_CURRENT_STDDEV = 0.8;
 
 const OUTFIELD_KEYS = [
   'pace', 'strength', 'finishing', 'passing', 'dribbling',
@@ -357,7 +354,7 @@ export class AcademyService implements OnModuleInit {
         ratingFloor: ratingProgress(academy.ratingPoints).floor,
         ratingNext: ratingProgress(academy.ratingPoints).next,
         capacity: academy.capacity,
-        intakeBoom: academy.seasonIntakeBonus > 0,
+        intakeBoom: false,
         season: {
           promotions: academy.seasonPromotions,
           starterApps: academy.seasonStarterApps,
@@ -887,11 +884,8 @@ export class AcademyService implements OnModuleInit {
     }
     academy.scoutCallsUsed += 1;
     await this.academyRepo.save(academy);
-    // A bumper year is a guarantee on every call, not extra bodies: the
-    // flag says "this crop has a real ceiling", which is what the manager sees.
-    const floor = academy.seasonIntakeBonus > 0 ? INTAKE_BOOM_MIN_POTENTIAL_LEVEL : undefined;
     const takenNames = await this.academyNames(team, academy);
-    await this.addCandidate(team, this.buildCandidate(team, floor, takenNames));
+    await this.addCandidate(team, this.buildCandidateOnce(team, { takenNames }));
     return this.scoutingSnapshot(team, academy);
   }
 
@@ -997,31 +991,6 @@ export class AcademyService implements OnModuleInit {
   }
 
   /**
-   * 15-16 year-old candidate, materialised but not yet attached.
-   * `minPotential` (0-20 level) re-rolls until the ceiling is high enough
-   * (bumper years).
-   */
-  private buildCandidate(
-    team: TeamEntity,
-    minPotential?: number,
-    takenNames?: Set<string>,
-  ): YouthPlayerEntity {
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      // Roll against a copy: a rejected candidate must not reserve its name.
-      const scratch = takenNames ? new Set(takenNames) : undefined;
-      const candidate = this.buildCandidateOnce(team, { takenNames: scratch });
-      if (
-        !minPotential ||
-        derivePotentialLevel(candidate.potentialSkills as never) >= minPotential
-      ) {
-        takenNames?.add(candidate.name);
-        return candidate;
-      }
-    }
-    return this.buildCandidateOnce(team, { takenNames });
-  }
-
-  /**
    * Names already in use by this club's youth: the roster plus any
    * candidate the scout is still holding. Used to keep a fresh candidate
    * from sharing a name with a boy already in the building.
@@ -1075,7 +1044,10 @@ export class AcademyService implements OnModuleInit {
       gaussianMean: options.gaussianMean ?? 12,
       gaussianStdDev: options.gaussianStdDev ?? 2.5,
       impactCoefficients: SCOUT_IMPACT_COEFFICIENTS,
-      currentRatio: [0.35, 0.65],
+      currentRatio: [0.25, 0.45],
+      currentStdDev: YOUTH_CANDIDATE_CURRENT_STDDEV,
+      currentMax: YOUTH_CANDIDATE_CURRENT_MAX,
+      excludeSetPiecesFromReveal: true,
       abilityPool: SCOUT_ABILITY_POOL,
       abilityChance: SCOUT_ABILITY_CHANCE,
       revealedSkillCount: 4,
@@ -1186,7 +1158,7 @@ export class AcademyService implements OnModuleInit {
       callsUsed: recruited ? callsTotal : Math.min(used, callsTotal),
       callsLeft: recruited ? 0 : Math.max(0, callsTotal - used),
       recruitedThisWeek: recruited,
-      boom: academy.seasonIntakeBonus > 0,
+      boom: false,
       candidates: live
         .map((row) => {
           const player = byId.get(row.playerId);

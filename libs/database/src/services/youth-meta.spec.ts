@@ -134,7 +134,7 @@ describe('weekly report', () => {
     expect(body).toContain('Hill United 2-1');
     expect(body).toContain('Wei Chen（passing +12.5 TP）');
     expect(body).toContain('新揭示：2 项');
-    expect(body).toContain('例行招生');
+    expect(body).not.toContain('招生大年');
   });
 
   it('writes an English report', () => {
@@ -143,12 +143,11 @@ describe('weekly report', () => {
       language: 'en',
       match: null,
       training: [],
-      intakeBoom: true,
     });
     expect(subject).toContain('Academy report');
     expect(body).toContain('Rating: 3 stars');
     expect(body).toContain('none scheduled this week');
     expect(body).toContain('no player in a slot');
-    expect(body).toContain('bumper year');
+    expect(body).not.toContain('bumper year');
   });
 });

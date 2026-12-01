@@ -99,7 +99,6 @@ export * from "./services/transfer-agent-fee";
 export * from "./services/skill-tier";
 export * from "./services/injury-recovery-calculator";
 export * from "./services/scout-generator";
-export * from "./services/senior-scout-generator";
 export * from "./services/fan-rewards";
 export * from "./services/fan-expectation";
 export * from "./services/attendance-calculator";

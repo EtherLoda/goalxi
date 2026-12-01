@@ -54,6 +54,12 @@ export interface ScoutGeneratorOptions {
   paRange?: [number, number];
   /** Current-skill ratio applied to potential. Default: [0.5, 0.8]. */
   currentRatio?: [number, number];
+  /** Std-dev applied around `potential * ratio` when generating current skills. Default: 1.5. */
+  currentStdDev?: number;
+  /** Optional hard ceiling for any single initial current skill (e.g. 8 for 15-16yo youth). */
+  currentMax?: number;
+  /** Exclude set pieces (freeKicks, penalties) from initial revealed skills. Default: true. */
+  excludeSetPiecesFromReveal?: boolean;
   /** Pool of abilities the candidate may carry. */
   abilityPool: PlayerAbility[];
   /** Probability [0,1] of receiving one ability from the pool. */
@@ -94,6 +100,14 @@ export interface GeneratedScoutCandidate extends Omit<
 
 const SKILL_VALUE_MIN = 1;
 const SKILL_VALUE_MAX = 20;
+const SET_PIECE_KEYS = new Set(["freeKicks", "penalties"]);
+/**
+ * Probability that a generated candidate rolls high set-piece potential
+ * (~11% for outfield, ~1% for GK → ~10% overall) so genuine free-kick and
+ * penalty specialists (potential 14-20) still emerge without flooding the pool.
+ */
+const OUTFIELD_SET_PIECE_SPECIALIST_CHANCE = 0.11;
+const GK_SET_PIECE_SPECIALIST_CHANCE = 0.01;
 
 /**
  * Days per game-year — `GAME_SETTINGS.DAYS_PER_YEAR`.
@@ -179,7 +193,45 @@ export function generateScoutCandidate(
     const stdDev = band
       ? POTENTIAL_BAND_STDDEV
       : (options.gaussianStdDev ?? 2);
+
+    // ~10% of candidates overall roll high set-piece potential (14-20):
+    // either freeKicks, penalties, or both, while the remaining ~90% keep
+    // modest set-piece ceilings.
+    const spSpecialistChance = isGoalkeeper
+      ? GK_SET_PIECE_SPECIALIST_CHANCE
+      : OUTFIELD_SET_PIECE_SPECIALIST_CHANCE;
+    const isSetPieceSpecialist = rand() < spSpecialistChance;
+    const spFocusRoll = isSetPieceSpecialist ? rand() : -1;
+    const highFreeKicks = isSetPieceSpecialist && spFocusRoll < 0.7; // 30% FK-only + 40% both
+    const highPenalties = isSetPieceSpecialist && spFocusRoll >= 0.3; // 30% PEN-only + 40% both
+
     for (const k of keys) {
+      if (SET_PIECE_KEYS.has(k)) {
+        const isHighSp =
+          (k === "freeKicks" && highFreeKicks) ||
+          (k === "penalties" && highPenalties);
+        if (isHighSp) {
+          potential[k] = round2(
+            clamp(gaussianRandom(16.0, 1.8, rand), 14, SKILL_VALUE_MAX),
+          );
+        } else if (isSetPieceSpecialist) {
+          potential[k] = round2(
+            clamp(gaussianRandom(10.0, 2.0, rand), 6, 15),
+          );
+        } else {
+          const spMean = isGoalkeeper ? 4.5 : 6.5;
+          const spStdDev = isGoalkeeper ? 1.5 : 2.0;
+          const spMax = isGoalkeeper ? 9 : 13;
+          potential[k] = round2(
+            clamp(
+              gaussianRandom(spMean, spStdDev, rand),
+              SKILL_VALUE_MIN,
+              spMax,
+            ),
+          );
+        }
+        continue;
+      }
       let m: number;
       if (impact.low.includes(k)) m = mean * coeffs.low;
       else if (impact.high.includes(k)) m = mean;
@@ -192,18 +244,23 @@ export function generateScoutCandidate(
         ),
       );
     }
-    // Current skills: 50-80% of potential (gaussian), capped at potential.
-    // Both values are rounded to 2dp so the invariant `current ≤ potential`
-    // survives JSON serialization (where 12.7586 would become 12.76).
+    // Current skills: ratio of potential (gaussian), capped at potential and
+    // optional `currentMax`. Both values are rounded to 2dp so the invariant
+    // `current ≤ potential` survives JSON serialization.
     const ratio = options.currentRatio ?? [0.5, 0.8];
+    const currentStdDev = options.currentStdDev ?? 1.5;
     for (const k of keys) {
       const ratioPick = ratio[0] + rand() * (ratio[1] - ratio[0]);
       const meanCurrent = potential[k] * ratioPick;
+      const cap =
+        options.currentMax !== undefined
+          ? Math.min(potential[k], options.currentMax)
+          : potential[k];
       current[k] = round2(
         clamp(
-          gaussianRandom(meanCurrent, 1.5, rand),
+          gaussianRandom(meanCurrent, currentStdDev, rand),
           SKILL_VALUE_MIN,
-          potential[k],
+          cap,
         ),
       );
     }
@@ -229,9 +286,14 @@ export function generateScoutCandidate(
     }
   }
 
-  // 4 revealed skills: 2 + 2
+  // 4 revealed skills: 2 + 2 (exclude set pieces by default so scout reports
+  // surface core outfield / GK attributes instead of freeKicks / penalties).
   const revealedCount = options.revealedSkillCount ?? 4;
-  const revealedSkills = pickRevealedSkills(keys, revealedCount, rand);
+  const revealPool =
+    (options.excludeSetPiecesFromReveal ?? true)
+      ? keys.filter((k) => !SET_PIECE_KEYS.has(k))
+      : keys;
+  const revealedSkills = pickRevealedSkills(revealPool, revealedCount, rand);
 
   // v2 specialty — single roll decides (a) whether the candidate has
   // any specialty (50% No) and (b) which code + tier. Tier is
@@ -348,7 +410,12 @@ function pickRevealedSkills(
   count: number,
   rand: () => number,
 ): string[] {
-  const shuffled = [...keys].sort(() => rand() - 0.5);
+  // Unbiased Fisher-Yates shuffle
+  const shuffled = [...keys];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
   return shuffled.slice(0, count);
 }
 

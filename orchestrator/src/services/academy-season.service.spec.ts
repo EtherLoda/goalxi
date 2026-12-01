@@ -3,19 +3,15 @@ jest.mock('@goalxi/database', () => {
   return {
     ...actual,
     currentSeasonWeek: jest.fn(),
-    rollIntakeBoom: jest.fn(),
   };
 });
 
 import {
-  TeamAcademyEntity,
   currentSeasonWeek,
-  rollIntakeBoom,
 } from '@goalxi/database';
 import { AcademySeasonService } from './academy-season.service';
 
 const currentSeasonWeekMock = currentSeasonWeek as jest.Mock;
-const rollIntakeBoomMock = rollIntakeBoom as jest.Mock;
 
 function academyRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -63,7 +59,6 @@ function build(row: ReturnType<typeof academyRow>) {
 describe('AcademySeasonService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    rollIntakeBoomMock.mockReturnValue(false);
   });
 
   it('does nothing outside the first week of a season', async () => {
@@ -105,12 +100,11 @@ describe('AcademySeasonService', () => {
     expect(row.seasonPromotions).toBe(9);
   });
 
-  it('rolls the bumper-intake flag at the season boundary', async () => {
+  it('keeps seasonIntakeBonus cleared at 0 on season boundary (bumper year retired)', async () => {
     currentSeasonWeekMock.mockReturnValue({ season: 4, week: 1 });
-    rollIntakeBoomMock.mockReturnValue(true);
-    const row = academyRow();
+    const row = academyRow({ seasonIntakeBonus: 1 });
     const { service } = build(row);
     await service.rolloverSeason();
-    expect(row.seasonIntakeBonus).toBe(1);
+    expect(row.seasonIntakeBonus).toBe(0);
   });
 });

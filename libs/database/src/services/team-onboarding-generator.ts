@@ -937,11 +937,21 @@ function generateStarterPlayerSkills(
     skillCeiling,
   );
 
-  // Set pieces are independent and kept modest on starter squads.
+  // Set pieces are independent: ~10% of outfield starters roll specialist
+  // set-piece potential (13-16) so new clubs can field a real dead-ball taker,
+  // while the rest stay modest.
+  const isSpSpecialist = !isGoalkeeper && Math.random() < 0.1;
+  const spFocus = isSpSpecialist ? Math.random() : -1;
   const spMean = isGoalkeeper ? 4.5 : 6.5;
   const spMax = isGoalkeeper ? 9 : 12;
-  potential.freeKicks = round2(clampSkill(gaussianRandom(spMean, 1.8), 1, spMax));
-  potential.penalties = round2(clampSkill(gaussianRandom(spMean, 1.8), 1, spMax));
+  potential.freeKicks =
+    isSpSpecialist && spFocus < 0.7
+      ? round2(clampSkill(gaussianRandom(14.5, 1.2), 13, 16))
+      : round2(clampSkill(gaussianRandom(spMean, 1.8), 1, spMax));
+  potential.penalties =
+    isSpSpecialist && spFocus >= 0.3
+      ? round2(clampSkill(gaussianRandom(14.5, 1.2), 13, 16))
+      : round2(clampSkill(gaussianRandom(spMean, 1.8), 1, spMax));
 
   // Derive current skills from potential × age-tier development ratio.
   const [devMin, devMax] = roleCfg.devRatioRange;

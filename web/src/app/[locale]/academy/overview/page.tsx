@@ -151,9 +151,6 @@ function OverviewInner() {
         href: base + "/squad",
       });
     }
-    if (academy.intakeBoom) {
-      list.push({ key: "boom", icon: "auto_awesome", tone: "primary", text: t("overview.todoBoom"), href: base + "/staff" });
-    }
     return list;
   }, [overview, academy, counts, players, t, base]);
 

@@ -183,7 +183,8 @@ export interface AcademyWeeklyReportInput {
   match: WeeklyReportMatch | null;
   training: WeeklyReportTraining[];
   reveals: number;
-  intakeBoom: boolean;
+  /** Retired bumper-year flag (kept optional for call-site compatibility). */
+  intakeBoom?: boolean;
   rating: number;
 }
 
@@ -217,7 +218,6 @@ export function buildAcademyWeeklyReport(input: AcademyWeeklyReportInput): {
       );
     }
     lines.push('新揭示：' + input.reveals + ' 项');
-    lines.push(input.intakeBoom ? '本周招生：招生大年，值得认真看。' : '本周招生：例行招生。');
     return { subject: '青训周报 · S' + input.season + ' W' + input.week, body: lines.join('\n') };
   }
   lines.push('Academy report · S' + input.season + ' W' + input.week);
@@ -238,6 +238,5 @@ export function buildAcademyWeeklyReport(input: AcademyWeeklyReportInput): {
     );
   }
   lines.push('New reveals: ' + input.reveals);
-  lines.push(input.intakeBoom ? 'Intake: bumper year — worth a close look.' : 'Intake: a normal year.');
   return { subject: 'Academy report · S' + input.season + ' W' + input.week, body: lines.join('\n') };
 }

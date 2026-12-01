@@ -7,7 +7,6 @@ import {
   TeamAcademyEntity,
   currentSeasonWeek,
   resolveGameStart,
-  rollIntakeBoom,
   isBeforeGameStart,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
@@ -60,7 +59,7 @@ export class AcademySeasonService {
         academy.seasonPromotions = 0;
         academy.seasonStarterApps = 0;
         academy.seasonYouthWins = 0;
-        academy.seasonIntakeBonus = rollIntakeBoom() ? 1 : 0;
+        academy.seasonIntakeBonus = 0;
         academy.lastRolledSeason = season;
         await academyRepo.save(academy);
         return true;

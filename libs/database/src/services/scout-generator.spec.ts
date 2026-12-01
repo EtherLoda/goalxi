@@ -259,4 +259,32 @@ describe('generateScoutCandidate with potentialBands (plan C)', () => {
     expect(share(16)).toBeGreaterThan(0.03);
     expect(share(16)).toBeLessThan(0.12);
   });
+
+  it('respects currentMax=7, excludes set pieces from reveal, and gives ~10% high set-piece potential', () => {
+    let highSetPiecePot = 0;
+    const N = 2000;
+    for (let i = 0; i < N; i++) {
+      const c = generateScoutCandidate(
+        baseOptions({
+          potentialBands: SENIOR_POTENTIAL_BANDS,
+          currentRatio: [0.25, 0.45],
+          currentStdDev: 0.8,
+          currentMax: 7,
+          excludeSetPiecesFromReveal: true,
+          random: seeded(i + 100),
+        }),
+      );
+      for (const { current, potential } of allSkills(c)) {
+        expect(current).toBeLessThanOrEqual(7);
+        expect(current).toBeLessThanOrEqual(potential);
+      }
+      expect(c.revealedSkills).not.toContain('freeKicks');
+      expect(c.revealedSkills).not.toContain('penalties');
+      const sp = c.potentialSkills.setPieces;
+      if (sp.freeKicks >= 14 || sp.penalties >= 14) highSetPiecePot++;
+    }
+    const rate = highSetPiecePot / N;
+    expect(rate).toBeGreaterThan(0.07);
+    expect(rate).toBeLessThan(0.14);
+  });
 });
