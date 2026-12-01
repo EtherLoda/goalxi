@@ -88,6 +88,39 @@ describe('OnboardingProcessor', () => {
     expect(typeof result.durationMs).toBe('number');
   });
 
+  it('forwards v3 club profile fields (province, bio, country) to OnboardingAssigner.claim', async () => {
+    const { processor, dataSource } = makeProcessor();
+    const claimSpy = jest.spyOn(OnboardingAssigner, 'claim').mockResolvedValue({
+      team: { id: 'team-2' } as TeamEntity,
+      reused: false,
+      appliedName: 'Shanghai FC',
+    });
+    jest.spyOn(OnboardingAssigner, 'markProcessing').mockResolvedValue();
+
+    const result = await processor.process(
+      makeJob({
+        v: 3,
+        userId: 'u-2',
+        teamName: 'Shanghai FC',
+        country: 'CN',
+        province: '上海',
+        bio: 'Founded in 2026',
+      }),
+    );
+
+    expect(claimSpy).toHaveBeenCalledWith(dataSource, 'u-2', {
+      teamName: 'Shanghai FC',
+      country: 'CN',
+      province: '上海',
+      bio: 'Founded in 2026',
+    });
+    expect(result).toMatchObject({
+      userId: 'u-2',
+      teamId: 'team-2',
+      reused: false,
+    });
+  });
+
   it('surfaces "no BOT available" as UnrecoverableError so BullMQ stops retrying', async () => {
     const { processor } = makeProcessor();
     jest.spyOn(OnboardingAssigner, 'markProcessing').mockResolvedValue();

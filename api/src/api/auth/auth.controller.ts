@@ -1,6 +1,6 @@
 import { CurrentUser } from '@/decorators/current-user.decorator';
 import { ApiAuth, ApiPublic } from '@/decorators/http.decorators';
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -35,8 +35,20 @@ export class AuthController {
     return await this.authService.signIn(userLogin);
   }
 
+  @ApiPublic({
+    summary: 'Check whether a username or optional email is available',
+  })
+  @Get('check-availability')
+  @Throttle({ short: { limit: 20, ttl: 60_000, blockDuration: 60_000 } })
+  async checkAvailability(
+    @Query('username') username?: string,
+    @Query('email') email?: string,
+  ): Promise<{ usernameAvailable: boolean; emailAvailable: boolean }> {
+    return await this.authService.checkAvailability({ username, email });
+  }
+
   @ApiPublic()
-    @Post('email/register')
+  @Post('email/register')
   @Throttle({
     // 5/min stops form spam; the `long` window is repurposed as a daily
     // signup quota (20/24h) so a scripted bot cannot create accounts all day

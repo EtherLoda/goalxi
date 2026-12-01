@@ -2,6 +2,7 @@ import { OffsetPaginatedDto } from '@/common/dto/offset-pagination/paginated.dto
 import { paginate } from '@/utils/offset-pagination';
 import {
   calculatePlayerPWI,
+  calculatePlayerWageFromSkills,
   calculatePotentialAbility,
   currentGameDay,
   PlayerTransactionEntity,
@@ -161,6 +162,10 @@ export class PlayerService {
       currentSkills,
       potentialSkills,
       potentialAbility: reqDto.potentialAbility,
+      currentWage: calculatePlayerWageFromSkills(
+        currentSkills,
+        reqDto.isGoalkeeper || false,
+      ),
     });
 
     await player.save();
@@ -297,6 +302,7 @@ export class PlayerService {
         currentSkills,
         potentialSkills,
         potentialAbility,
+        currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper),
       });
 
       await player.save();

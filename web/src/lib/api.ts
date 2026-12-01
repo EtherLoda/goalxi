@@ -291,7 +291,7 @@ interface OnboardingState {
 interface User {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   nickname: string;
   bio: string | null;
   avatar: string;
@@ -341,6 +341,7 @@ interface Team {
   jerseyColorSecondary: string;
   jerseyColorTertiary?: string;
   foundedYear?: number | null;
+  managerSince?: string | null;
   country?: string;
   province?: string | null;
   bio?: string | null;
@@ -393,6 +394,7 @@ export interface TeamSummary {
   country: string;
   province: string | null;
   foundedYear: number | null;
+  managerSince?: string | null;
   logoUrl: string;
   jerseyColorPrimary: string;
   jerseyColorSecondary: string;
@@ -1787,33 +1789,49 @@ export interface MailPermissionResponse {
   reason: MailPermissionReason;
 }
 
+export interface RegisterPayload {
+  username: string;
+  password: string;
+  email?: string;
+  teamName: string;
+  country?: string;
+  province?: string;
+  bio?: string;
+  preferredLanguage?: string;
+}
+
+export interface AvailabilityResponse {
+  usernameAvailable: boolean;
+  emailAvailable: boolean;
+}
+
 export const api = {
   auth: {
-    login: async (email: string, password: string): Promise<LoginResponse> => {
+    login: async (account: string, password: string): Promise<LoginResponse> => {
       const data = await request<LoginResponse>("/auth/email/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ account, password }),
       });
       setToken(data.accessToken);
       return data;
     },
 
-    register: async (
-      username: string,
-      email: string,
-      password: string,
-      teamName: string,
-    ): Promise<RegisterResponse> => {
-      // `teamName` rides the BullMQ job payload directly; the
-      // orchestrator worker stamps it onto the new team row
-      // during claim, so by the time the user lands on
-      // `/dashboard` the club already has the name they
-      // typed at register. The backend falls back to
-      // `DEFAULT_TEAM_NAME` if missing, but the form makes
-      // the field required so a real client always sends it.
+    checkAvailability: async (params: {
+      username?: string;
+      email?: string;
+    }): Promise<AvailabilityResponse> => {
+      const qs = new URLSearchParams();
+      if (params.username?.trim()) qs.set("username", params.username.trim());
+      if (params.email?.trim()) qs.set("email", params.email.trim());
+      return request<AvailabilityResponse>(
+        `/auth/check-availability?${qs.toString()}`,
+      );
+    },
+
+    register: async (payload: RegisterPayload): Promise<RegisterResponse> => {
       return request<RegisterResponse>("/auth/email/register", {
         method: "POST",
-        body: JSON.stringify({ username, email, password, teamName }),
+        body: JSON.stringify(payload),
       });
     },
 

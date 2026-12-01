@@ -8,6 +8,7 @@ import { TeamCrest } from '@/components/match/TeamCrest';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { api, type TeamSummary, type VisitList } from '@/lib/api';
+import { formatFoundedDate } from '@/lib/format-datetime';
 import { getMoraleTierInfo } from '@/lib/morale';
 import { useGameStore } from '@/stores/gameStore';
 import { VisitTracker } from '@/components/visits/VisitTracker';
@@ -156,11 +157,18 @@ export default function TeamPublicPage({ params }: PageProps) {
                 <span>{t('noLeague')}</span>
               )}
               {team.province ? <span>· {team.province}</span> : null}
-              {team.foundedYear ? (
-                <span>
-                  · {t('founded')} {team.foundedYear}
-                </span>
-              ) : null}
+              {(() => {
+                const founded = formatFoundedDate(
+                  team.managerSince,
+                  team.foundedYear,
+                  { locale },
+                );
+                return founded ? (
+                  <span>
+                    · {t('founded')} {founded}
+                  </span>
+                ) : null;
+              })()}
             </div>
           </div>
 

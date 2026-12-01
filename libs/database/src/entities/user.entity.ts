@@ -89,9 +89,12 @@ export class UserEntity extends AbstractEntity {
   })
   username: string;
 
-  @Column()
-  @Index('UQ_user_email', { where: '"deleted_at" IS NULL', unique: true })
-  email!: string;
+  @Column({ nullable: true })
+  @Index('UQ_user_email', {
+    where: '"deleted_at" IS NULL AND "email" IS NOT NULL',
+    unique: true,
+  })
+  email?: string | null;
 
   @Column()
   password!: string;

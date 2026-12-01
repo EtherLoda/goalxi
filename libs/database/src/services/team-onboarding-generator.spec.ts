@@ -1,5 +1,11 @@
 import {
   createTeam,
+  calculatePlayerWageFromSkills,
+  derivePotentialLevel,
+  currentGameDay,
+  GAME_SETTINGS,
+  STARTER_POTENTIAL_LEVEL_CAP,
+  STARTER_CORE_PROSPECT_COUNT,
   TEAM_SQUAD_SIZE,
   TEAM_POSITION_DISTRIBUTION,
   DEFAULT_OVR_MIN,
@@ -737,5 +743,132 @@ describe('createTeam — OVR range', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
     expect(helperCode).toMatch(/userId\s*:\s*string\s*\|\s*null/);
+  });
+
+  it('sets every generated player currentWage strictly from calculatePlayerWageFromSkills', async () => {
+    const manager = noopEntityManager();
+    await createTeam(manager, {
+      leagueId: sampleLeague.id,
+      name: 'Wage Check FC',
+      nationality: 'CN',
+      isBot: false,
+      userId: 'user-wage-check',
+    });
+    const players = manager.__created.filter(
+      (r: any) => 'isGoalkeeper' in r && 'coreSpecialty' in r,
+    );
+    expect(players).toHaveLength(TEAM_SQUAD_SIZE);
+    for (const p of players) {
+      expect(p.currentWage).toBe(
+        calculatePlayerWageFromSkills(p.currentSkills, p.isGoalkeeper),
+      );
+    }
+  });
+
+  it('applies primary boosts to CB players (does not fall through on CB vs CD key)', async () => {
+    let cbPrimaryTotal = 0;
+    let cbTertiaryTotal = 0;
+    let cbPotPrimaryTotal = 0;
+    let cbPotTertiaryTotal = 0;
+    const runs = 20;
+    for (let i = 0; i < runs; i++) {
+      const manager = noopEntityManager();
+      await createTeam(manager, {
+        leagueId: sampleLeague.id,
+        name: `CB Check ${i}`,
+        nationality: 'CN',
+        isBot: true,
+        userId: null,
+      });
+      const players = manager.__created.filter(
+        (r: any) => 'isGoalkeeper' in r && 'coreSpecialty' in r,
+      );
+      // Indices 2 and 3 are the two CBs per TEAM_POSITION_DISTRIBUTION (GK:2, CB:2, ...)
+      for (const cb of [players[2], players[3]]) {
+        const s = cb.currentSkills;
+        const p = cb.potentialSkills;
+        cbPrimaryTotal +=
+          s.technical.defending + s.physical.strength + s.mental.positioning;
+        cbTertiaryTotal +=
+          s.technical.finishing + s.technical.passing + s.technical.dribbling;
+        cbPotPrimaryTotal +=
+          p.technical.defending + p.physical.strength + p.mental.positioning;
+        cbPotTertiaryTotal +=
+          p.technical.finishing + p.technical.passing + p.technical.dribbling;
+      }
+    }
+    // Primary CB skills must substantially exceed low-impact attacking skills.
+    expect(cbPrimaryTotal).toBeGreaterThan(cbTertiaryTotal * 1.35);
+    expect(cbPotPrimaryTotal).toBeGreaterThan(cbPotTertiaryTotal * 1.35);
+  });
+
+  it('caps every starter player at potential level 14 and guarantees 3 young core prospects (13-14)', async () => {
+    const today = currentGameDay();
+    const teams = 40;
+    let youngGapSum = 0;
+    let youngCount = 0;
+    let vetGapSum = 0;
+    let vetCount = 0;
+
+    const top4Mean = (skills: any) => {
+      const vals: number[] = [];
+      for (const g of ['physical', 'technical', 'mental']) {
+        for (const v of Object.values(skills[g] || {})) {
+          if (typeof v === 'number') vals.push(v);
+        }
+      }
+      vals.sort((a, b) => b - a);
+      return vals.slice(0, 4).reduce((s, x) => s + x, 0) / 4;
+    };
+
+    for (let t = 0; t < teams; t++) {
+      const manager = noopEntityManager();
+      const { players } = await createTeam(manager, {
+        leagueId: sampleLeague.id,
+        name: `Pyramid FC ${t}`,
+        nationality: 'CN',
+        isBot: false,
+        userId: `user-${t}`,
+      });
+
+      let coreProspects = 0;
+      for (const p of players) {
+        const potLevel = derivePotentialLevel(p.potentialSkills);
+        expect(potLevel).toBeLessThanOrEqual(STARTER_POTENTIAL_LEVEL_CAP);
+
+        // current <= potential for every skill leaf
+        for (const g of ['physical', 'technical', 'mental', 'setPieces'] as const) {
+          const curGroup = (p.currentSkills as any)[g] || {};
+          const potGroup = (p.potentialSkills as any)[g] || {};
+          for (const [k, v] of Object.entries(curGroup)) {
+            if (typeof v === 'number' && typeof potGroup[k] === 'number') {
+              expect(v).toBeLessThanOrEqual(potGroup[k]);
+            }
+          }
+        }
+
+        const age = Math.floor(
+          (today - p.createdDay) / GAME_SETTINGS.DAYS_PER_YEAR,
+        );
+        if (age <= 20 && potLevel >= 13 && potLevel <= STARTER_POTENTIAL_LEVEL_CAP) {
+          coreProspects++;
+        }
+
+        const gap = top4Mean(p.potentialSkills) - top4Mean(p.currentSkills);
+        if (age <= 20) {
+          youngGapSum += gap;
+          youngCount++;
+        } else if (age >= 26) {
+          vetGapSum += gap;
+          vetCount++;
+        }
+      }
+
+      expect(coreProspects).toBeGreaterThanOrEqual(STARTER_CORE_PROSPECT_COUNT);
+    }
+
+    // Young prospects must have substantially more growth runway than veterans.
+    expect(youngGapSum / youngCount).toBeGreaterThan(4.5);
+    expect(vetGapSum / vetCount).toBeLessThan(2.0);
   });
 });

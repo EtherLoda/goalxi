@@ -4,6 +4,7 @@ import {
   calculateTeamPowerRating,
   DEFAULT_ROSTER_POWER,
   getMoraleDisplayLevel,
+  OnboardingTeamProfile,
   StadiumEntity,
   TeamEntity,
   UserEntity,
@@ -28,9 +29,12 @@ import { OnboardingStateResDto } from './dto/onboarding-state.res.dto';
  * welcome message) can roll out without a queue flush.
  */
 export interface AssignTeamJobPayload {
-  v: 1 | 2;
+  v: 1 | 2 | 3;
   userId: string;
   teamName?: string | null;
+  country?: string | null;
+  province?: string | null;
+  bio?: string | null;
 }
 
 /**
@@ -166,8 +170,17 @@ export class OnboardingService {
    */
   async enqueueAssignTeam(
     userId: string,
-    teamName?: string | null,
+    teamNameOrProfile?: string | OnboardingTeamProfile | null,
   ): Promise<void> {
+    const profile: OnboardingTeamProfile =
+      typeof teamNameOrProfile === 'string'
+        ? { teamName: teamNameOrProfile }
+        : (teamNameOrProfile ?? {});
+    const teamName = profile.teamName ?? null;
+    const country = profile.country ?? null;
+    const province = profile.province ?? null;
+    const bio = profile.bio ?? null;
+
     const user = await this.userRepo.findOne({
       where: { id: userId as Uuid },
       select: ['id', 'bankruptcyUntil'],
@@ -180,37 +193,20 @@ export class OnboardingService {
       });
     }
 
-    // We deliberately do NOT pass a custom `jobId` to
-    // `Queue.add`. The previous version used
-    // `assign-team-{userId}` as a dedup key, but that collided
-    // with BullMQ's jobId semantics: a failed job's hash is
-    // still in Redis (BullMQ preserves it for inspection), so
-    // a manual retry would either (a) merge into the failed
-    // record and never create a new run, or (b) error out on
-    // the second `add`. Letting BullMQ pick a fresh id per
-    // `add()` is the simplest correct behaviour: every retry
-    // is a brand-new run, and the worker's
-    // `OnboardingAssigner.claim` is already idempotent (it
-    // short-circuits if the user already owns a team).
-    //
-    // Bumped to `v: 2` to carry `teamName` to the worker.
-    // Legacy v1 jobs (no field) are accepted by the worker
-    // and fall back to the default name.
+    // Bumped to `v: 3` to carry `country`, `province`, and `bio` alongside
+    // `teamName` to the worker. Legacy v1/v2 jobs remain accepted by the worker.
     await this.onboardingQueue.add(
       'assign-team',
-      { v: 2, userId, teamName: teamName ?? null },
+      { v: 3, userId, teamName, country, province, bio },
       {
         attempts: 3,
         backoff: { type: 'exponential', delay: 1500 },
-        // Reasonable cap so a broken worker can't pin a job
-        // for 24h. With attempts: 3 and 1.5s base, total
-        // ~10s of retry, which is way below this cap.
         removeOnComplete: { age: 3600, count: 1000 },
         removeOnFail: { age: 86400 },
       },
     );
     this.logger.log(
-      `[Onboarding] enqueueAssignTeam userId=${userId} teamName=${teamName ?? '<default>'} (fresh job id per add)`,
+      `[Onboarding] enqueueAssignTeam userId=${userId} teamName=${teamName ?? '<default>'} province=${province ?? '<default>'} (fresh job id per add)`,
     );
   }
 }

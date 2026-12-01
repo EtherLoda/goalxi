@@ -12,7 +12,7 @@ export default function LoginPage() {
   const t = useTranslations();
   const locale = useLocale();
   const { login } = useAuth();
-  const [email, setEmail] = useState("");
+  const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
@@ -24,7 +24,7 @@ export default function LoginPage() {
     setNotification(null);
     setIsLoading(true);
     try {
-      await login(email, password);
+      await login(account.trim(), password);
     } catch (err) {
       setNotification({ type: 'error', message: err instanceof Error ? err.message : "Login failed" });
     } finally {
@@ -124,7 +124,7 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-10">
-          <Link href="/en" className="inline-block">
+          <Link href={`/${locale}`} className="inline-block">
             <span className="font-headline font-black text-2xl tracking-tighter text-primary uppercase">
               GoalXi
             </span>
@@ -142,17 +142,18 @@ export default function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email */}
+            {/* Account (username or email) */}
             <div>
               <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">
-                {t("auth.login.email")}
+                {t("auth.login.account")}
               </label>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                autoComplete="username"
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
                 className="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 font-body text-sm text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary focus:outline-none transition-colors"
-                placeholder="manager@goalxi.com"
+                placeholder={t("auth.login.accountPlaceholder")}
                 required
               />
             </div>
@@ -213,7 +214,7 @@ export default function LoginPage() {
               disabled={isLoading}
               className="w-full py-3.5 bg-primary text-on-primary font-headline font-bold text-sm uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? "Signing in..." : t("auth.login.submit")}
+              {isLoading ? t("auth.login.submitting") : t("auth.login.submit")}
             </button>
           </form>
 

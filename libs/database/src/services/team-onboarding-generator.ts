@@ -11,9 +11,13 @@ import {
 import { getRandomNameByNationality } from "../constants/name-database";
 import { currentGameDay } from "../utils/game-clock";
 import { GAME_SETTINGS } from "../constants/game.constants";
-import { floorWageToHundreds } from "../constants/finance.constants";
+import { calculatePlayerWageFromSkills } from "../constants/finance.constants";
+import { SCOUT_POSITION_SKILL_IMPACT } from "../constants/scout-config";
 import { rollSpecialty } from "./specialty-generator";
-import { calculatePotentialAbility } from "./potential";
+import {
+  calculatePotentialAbility,
+  derivePotentialLevel,
+} from "./potential";
 import { MORALE_NEUTRAL } from "./morale-calculator";
 import { calculateRosterPower } from "./team-power-calculator";
 import type { Uuid } from "../types/common.type";
@@ -76,6 +80,96 @@ export const TEAM_POSITION_DISTRIBUTION: Record<string, number> = {
  */
 export const DEFAULT_OVR_MIN = 25;
 export const DEFAULT_OVR_MAX = 40;
+
+/**
+ * Hard ceiling on player-facing potential level (0-20 scale) for any freshly
+ * generated starter squad player. Keeps 15-20 tier prospects exclusive to
+ * scouting, youth academy, and the transfer market, preventing reroll farming.
+ */
+export const STARTER_POTENTIAL_LEVEL_CAP = 14;
+
+/**
+ * Guaranteed number of young cornerstone prospects (age 18-20, potential level
+ * 13-14) in every standard 16-player starter squad, distributed across lines.
+ */
+export const STARTER_CORE_PROSPECT_COUNT = 3;
+
+/**
+ * Archetype tier for each slot in a starter squad.
+ *
+ * A standard 16-player squad is built with a deliberate age/potential pyramid:
+ *   - 3 CORE_PROSPECT (18-20yo, pot 13-14, dev 48-58%) — guaranteed cornerstones
+ *   - 3 PROSPECT      (18-20yo, pot 11-13, dev 50-60%) — fills the 6 coach slots
+ *   - 6 PRIME         (22-25yo, pot 10-12, dev 68-80%) — serviceable starters
+ *   - 4 VETERAN       (26-29yo, pot  9-11, dev 85-95%) — immediate impact, near cap
+ */
+export type StarterSquadRole =
+  | "CORE_PROSPECT"
+  | "PROSPECT"
+  | "PRIME"
+  | "VETERAN";
+
+interface StarterRoleConfig {
+  readonly ageRange: readonly [number, number];
+  readonly potentialWeights: ReadonlyArray<readonly [number, number]>;
+  readonly minPotentialLevel: number;
+  readonly maxPotentialLevel: number;
+  readonly devRatioRange: readonly [number, number];
+  readonly minPrimaryHeadroom: number;
+}
+
+const STARTER_ROLE_CONFIG: Record<StarterSquadRole, StarterRoleConfig> = {
+  CORE_PROSPECT: {
+    ageRange: [18, 20],
+    potentialWeights: [
+      [13, 50],
+      [14, 50],
+    ],
+    minPotentialLevel: 13,
+    maxPotentialLevel: STARTER_POTENTIAL_LEVEL_CAP,
+    devRatioRange: [0.48, 0.58],
+    minPrimaryHeadroom: 3.5,
+  },
+  PROSPECT: {
+    ageRange: [18, 20],
+    potentialWeights: [
+      [11, 30],
+      [12, 45],
+      [13, 25],
+    ],
+    minPotentialLevel: 11,
+    maxPotentialLevel: STARTER_POTENTIAL_LEVEL_CAP,
+    devRatioRange: [0.5, 0.6],
+    minPrimaryHeadroom: 3.0,
+  },
+  PRIME: {
+    ageRange: [22, 25],
+    potentialWeights: [
+      [10, 25],
+      [11, 45],
+      [12, 25],
+      [13, 5],
+    ],
+    minPotentialLevel: 9,
+    maxPotentialLevel: STARTER_POTENTIAL_LEVEL_CAP,
+    devRatioRange: [0.68, 0.8],
+    minPrimaryHeadroom: 0,
+  },
+  VETERAN: {
+    ageRange: [26, 29],
+    potentialWeights: [
+      [9, 30],
+      [10, 45],
+      [11, 25],
+    ],
+    minPotentialLevel: 8,
+    maxPotentialLevel: 12,
+    devRatioRange: [0.85, 0.95],
+    minPrimaryHeadroom: 0,
+  },
+};
+
+const STARTER_SKILL_POTENTIAL_MAX = 16;
 
 /**
  * Age band (inclusive) for a freshly generated player. 18..30
@@ -182,6 +276,8 @@ export interface CreateTeamParams {
   country?: string;
   /** Province / region within the club's country (optional). */
   province?: string | null;
+  /** Club bio / description supplied at registration (optional). */
+  bio?: string | null;
   /** `true` for a BOT team, `false` for a manager-owned team.
    *  Drives: `isBot` flag, `botLevel`, starting balance,
    *  starting fans. */
@@ -370,10 +466,11 @@ async function upsertTeam(
       );
     }
     existing.userId = params.userId;
+    const now = new Date();
     // A manager taking charge is the one event the league feed can date, and
     // this is the only place a team changes hands. Re-stamped on every claim
     // so a re-assignment reads as a fresh arrival.
-    existing.managerSince = params.userId ? new Date() : null;
+    existing.managerSince = params.userId ? now : null;
     existing.isBot = params.isBot;
     existing.botLevel = params.isBot
       ? (params.botLevel ?? DEFAULT_BOT_LEVEL)
@@ -384,6 +481,17 @@ async function upsertTeam(
     existing.country = country;
     if (params.province !== undefined) {
       existing.province = params.province;
+    }
+    if (params.bio !== undefined) {
+      existing.bio = params.bio;
+    } else if (!params.isBot) {
+      // Clear any previous BOT or prior-owner bio when a new manager claims.
+      existing.bio = null;
+    }
+    if (!params.isBot) {
+      // Fresh manager clubs stamp the current founding year instead of
+      // inheriting the BOT's historical year.
+      existing.foundedYear = now.getFullYear();
     }
     return manager.save(existing);
   }
@@ -400,6 +508,7 @@ async function upsertTeam(
     nationality: country,
     country,
     province: params.province ?? null,
+    bio: params.bio ?? null,
     shortCode: params.shortCode,
     benchConfig: null,
     // Mirrors the update path above: a freshly created team with an owner is
@@ -537,18 +646,24 @@ export async function generateTeamSquad(
   const today = currentGameDay();
   const daysPerYear = GAME_SETTINGS.DAYS_PER_YEAR;
   const players: PlayerEntity[] = [];
+  const roles = assignStarterRoles(positions);
 
-  for (const position of positions) {
-    const targetOvr = randomInt(options.ovrMin, options.ovrMax);
-    const { currentSkills, potentialSkills } = generateSkillsForPosition(
-      position,
-      targetOvr,
-    );
+  for (let i = 0; i < positions.length; i++) {
+    const position = positions[i];
+    const role = roles[i];
+    const roleCfg = STARTER_ROLE_CONFIG[role];
     const isGoalkeeper = position === "GK";
-    // `isGoalkeeper` was NOT passed before the formula was consolidated.
-    // The private mirror of this function hard-coded `maxRaw = 140`, so a
-    // keeper's ceiling (120) was divided by 140 and no generated keeper
-    // could exceed PA 86.
+
+    const age = randomInt(roleCfg.ageRange[0], roleCfg.ageRange[1]);
+    const daysAliveInYear = Math.floor(Math.random() * daysPerYear);
+    const createdDay = today - age * daysPerYear - daysAliveInYear;
+
+    const { currentSkills, potentialSkills } = generateStarterPlayerSkills(
+      position,
+      roleCfg,
+      options.ovrMin,
+      options.ovrMax,
+    );
     const potentialAbility = calculatePotentialAbility(
       potentialSkills,
       isGoalkeeper,
@@ -560,21 +675,6 @@ export async function generateTeamSquad(
     const playerCountry = teamNationality;
     const { firstName, lastName } =
       getRandomNameByNationality(playerCountry);
-
-    // Age biased toward 22-26 prime, with younger rookies
-    // (18-20) and a small veteran tail (27-30). Mirrors the
-    // original `generateTeamSquad` distribution so a
-    // bot-built team and a manager-claimed team have the
-    // same age shape.
-    const ageRoll = Math.random();
-    const age =
-      ageRoll < 0.25
-        ? DEFAULT_PLAYER_AGE_MIN + Math.floor(Math.random() * 3) // 18..20
-        : ageRoll < 0.85
-          ? 22 + Math.floor(Math.random() * 5) // 22..26
-          : 27 + Math.floor(Math.random() * 4); // 27..30
-    const daysAliveInYear = Math.floor(Math.random() * daysPerYear);
-    const createdDay = today - age * daysPerYear - daysAliveInYear;
 
     // v2 specialty — single roll decides both presence and
     // tier. v2.4+ is position-aware: GK rolls from the 2-code
@@ -621,9 +721,7 @@ export async function generateTeamSquad(
       form: 3,
       stamina: 3,
       matchMinutes: 0,
-      currentWage: floorWageToHundreds(
-        1500 + Math.floor(Math.random() * 2500) + age * 80,
-      ),
+      currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper),
       // v2 — primary path.
       coreSpecialty,
       coreSpecialtyTier,
@@ -670,179 +768,323 @@ function pickRandomNationality(): string {
 }
 
 /**
- * Generate a player's current + potential skills for the
- * given position and target OVR. Adapted from the previous
- * scheduler `TeamGeneratorService.generateSkills` so a
- * freshly-generated squad's skill shape matches what the
- * engine expects from a v1-era import.
+ * Assign an age/potential tier to every squad slot.
  *
- * Algorithm:
- *   1. `skillBase = clamp(round(ovr / 5), 1, 20)` — turns a
- *      25-40 OVR target into a 5-8 skill base, then position
- *      templates add ±3 to primary / 0 to secondary / -3 to
- *      tertiary, plus a ±1 variance from the template.
- *   2. Potential = current + 1..4 per attribute (so a young
- *      player has real growth runway; a prime-age one has
- *      less but still some).
+ * Guarantees `STARTER_CORE_PROSPECT_COUNT` (3) young cornerstone prospects
+ * spread across defence/GK, midfield, and attack when those lines exist,
+ * followed by a balanced mix of regular prospects, prime starters, and
+ * veterans (for a standard 16-player squad: 3 core + 3 prospect + 6 prime + 4 veteran).
  */
-function generateSkillsForPosition(
+function assignStarterRoles(positions: string[]): StarterSquadRole[] {
+  const n = positions.length;
+  const roles = new Array<StarterSquadRole>(n);
+  const assigned = new Set<number>();
+
+  const DEFENCE_LINE = new Set(["GK", "CB", "CD", "LB", "RB"]);
+  const MIDFIELD_LINE = new Set(["CM", "DM", "AM"]);
+  const ATTACK_LINE = new Set(["LW", "RW", "CF", "ST"]);
+
+  const targetCore = Math.min(STARTER_CORE_PROSPECT_COUNT, n);
+  const lineGroups = [DEFENCE_LINE, MIDFIELD_LINE, ATTACK_LINE];
+
+  // Pick up to one guaranteed cornerstone per line so all three aren't stacked
+  // in the same position group.
+  for (const line of lineGroups) {
+    if (assigned.size >= targetCore) break;
+    const candidates: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (!assigned.has(i) && line.has(positions[i])) {
+        candidates.push(i);
+      }
+    }
+    if (candidates.length > 0) {
+      const pickIdx = candidates[Math.floor(Math.random() * candidates.length)];
+      roles[pickIdx] = "CORE_PROSPECT";
+      assigned.add(pickIdx);
+    }
+  }
+
+  // Remaining unassigned indices, shuffled so veterans/primes/prospects land
+  // at different positions across teams.
+  const remaining: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (!assigned.has(i)) remaining.push(i);
+  }
+  for (let i = remaining.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+  }
+
+  // Fill any remaining core slots if a custom distribution lacked a line.
+  while (assigned.size < targetCore && remaining.length > 0) {
+    const idx = remaining.pop()!;
+    roles[idx] = "CORE_PROSPECT";
+    assigned.add(idx);
+  }
+
+  // Distribute remaining slots (~23% prospect, ~46% prime, ~31% veteran;
+  // for 13 remaining slots this yields exactly 3 PROSPECT, 6 PRIME, 4 VETERAN).
+  const remCount = remaining.length;
+  const prospectCount = Math.round(remCount * (3 / 13));
+  const veteranCount = Math.round(remCount * (4 / 13));
+  const primeCount = Math.max(0, remCount - prospectCount - veteranCount);
+
+  let cursor = 0;
+  for (let k = 0; k < prospectCount && cursor < remCount; k++) {
+    roles[remaining[cursor++]] = "PROSPECT";
+  }
+  for (let k = 0; k < primeCount && cursor < remCount; k++) {
+    roles[remaining[cursor++]] = "PRIME";
+  }
+  while (cursor < remCount) {
+    roles[remaining[cursor++]] = "VETERAN";
+  }
+
+  return roles;
+}
+
+/**
+ * Potential-first starter skill generator:
+ *   1. Draw a target potential level from the slot's role distribution
+ *      (hard-capped at `STARTER_POTENTIAL_LEVEL_CAP = 14`).
+ *   2. Seed per-skill potentials using the canonical `SCOUT_POSITION_SKILL_IMPACT`
+ *      high/medium/low buckets with gaussian variance, then calibrate top-4
+ *      potential so `derivePotentialLevel` lands inside `[minPotentialLevel, maxPotentialLevel]`.
+ *   3. Derive current skills from `potential * devRatio(role)` so young players
+ *      have 4-7 points of primary growth runway while veterans arrive near peak.
+ */
+function generateStarterPlayerSkills(
   position: string,
-  targetOvr: number,
+  roleCfg: StarterRoleConfig,
+  ovrMin: number,
+  ovrMax: number,
 ): {
   currentSkills: PlayerEntity["currentSkills"];
   potentialSkills: PlayerEntity["potentialSkills"];
 } {
-  const skillBase = Math.max(1, Math.min(20, Math.round(targetOvr / 5)));
-  const v = () => Math.floor(Math.random() * 3) - 1; // -1, 0, +1
-  const skill = (base: number, boost: number) =>
-    Math.max(1, Math.min(20, base + boost + v()));
+  const isGoalkeeper = position === "GK";
+  const normalizedPos = position === "CD" ? "CB" : position;
+  const impact =
+    SCOUT_POSITION_SKILL_IMPACT[normalizedPos] ??
+    SCOUT_POSITION_SKILL_IMPACT.CM;
 
-  const current = generatePositionSkills(position, skillBase, skill);
-  const potential = bumpSkills(current, /* growth */ 2);
+  const nonSetPieceKeys = isGoalkeeper
+    ? [
+        "pace",
+        "strength",
+        "reflexes",
+        "handling",
+        "aerial",
+        "positioning",
+        "composure",
+      ]
+    : [
+        "pace",
+        "strength",
+        "finishing",
+        "passing",
+        "dribbling",
+        "defending",
+        "positioning",
+        "composure",
+      ];
 
-  return {
-    currentSkills: wrapPlayerSkills(current),
-    potentialSkills: wrapPlayerSkills(potential),
-  };
-}
+  // Respect explicit high-OVR overrides from dev seed scripts (e.g. L1 test
+  // bots passing 60..75), while keeping default starter squads (25..40) on the
+  // exact calibrated curve capped at level 14.
+  const defaultMid = (DEFAULT_OVR_MIN + DEFAULT_OVR_MAX) / 2;
+  const requestedMid = (ovrMin + ovrMax) / 2;
+  const ovrDeltaLevels =
+    ovrMin > DEFAULT_OVR_MAX ? Math.round((requestedMid - defaultMid) / 5) : 0;
 
-/**
- * Build a position-shaped skill object. Mirrors the
- * scheduler's template — primary attributes get +3, secondary
- * get 0, tertiary get -3, with a ±1 variance. For GK the
- * `position` is a small fixed template; for outfield we lean
- * on a single "outfield" template.
- */
-function generatePositionSkills(
-  position: string,
-  base: number,
-  skill: (base: number, boost: number) => number,
-): Record<string, Record<string, number>> {
-  if (position === "GK") {
+  const baseTargetLevel = pickWeightedLevel(roleCfg.potentialWeights);
+  const maxAllowedLevel = Math.min(
+    20,
+    roleCfg.maxPotentialLevel + Math.max(0, ovrDeltaLevels),
+  );
+  const minAllowedLevel = Math.min(
+    maxAllowedLevel,
+    roleCfg.minPotentialLevel + Math.max(0, ovrDeltaLevels),
+  );
+  const skillCeiling = Math.min(
+    20,
+    STARTER_SKILL_POTENTIAL_MAX + Math.max(0, ovrDeltaLevels),
+  );
+
+  const highMean = Math.min(skillCeiling - 0.5, baseTargetLevel + 0.45 + Math.max(0, ovrDeltaLevels));
+  const mediumMean = highMean * 0.85;
+  const lowMean = highMean * 0.62;
+
+  const potential: Record<string, number> = {};
+  for (const k of nonSetPieceKeys) {
+    let raw: number;
+    if (impact.high.includes(k)) {
+      raw = gaussianRandom(highMean, 1.0);
+    } else if (impact.low.includes(k)) {
+      raw = gaussianRandom(lowMean, 1.1);
+    } else {
+      raw = gaussianRandom(mediumMean, 1.1);
+    }
+    potential[k] = round2(clampSkill(raw, 2, skillCeiling));
+  }
+
+  // Calibrate top-4 non-set-piece potential skills into [minAllowedLevel, maxAllowedLevel].
+  calibrateStarterPotential(
+    potential,
+    nonSetPieceKeys,
+    minAllowedLevel,
+    maxAllowedLevel,
+    skillCeiling,
+  );
+
+  // Set pieces are independent and kept modest on starter squads.
+  const spMean = isGoalkeeper ? 4.5 : 6.5;
+  const spMax = isGoalkeeper ? 9 : 12;
+  potential.freeKicks = round2(clampSkill(gaussianRandom(spMean, 1.8), 1, spMax));
+  potential.penalties = round2(clampSkill(gaussianRandom(spMean, 1.8), 1, spMax));
+
+  // Derive current skills from potential × age-tier development ratio.
+  const [devMin, devMax] = roleCfg.devRatioRange;
+  const playerDevRatio = devMin + Math.random() * (devMax - devMin);
+  const current: Record<string, number> = {};
+
+  for (const k of nonSetPieceKeys) {
+    const skillDev = playerDevRatio + (Math.random() * 0.12 - 0.06);
+    let cur = clampSkill(potential[k] * skillDev, 1, potential[k]);
+
+    // Ensure young prospects keep meaningful primary-skill runway.
+    if (
+      roleCfg.minPrimaryHeadroom > 0 &&
+      impact.high.includes(k) &&
+      potential[k] >= roleCfg.minPrimaryHeadroom + 2
+    ) {
+      cur = Math.min(cur, potential[k] - roleCfg.minPrimaryHeadroom);
+    }
+    current[k] = round2(clampSkill(cur, 1, potential[k]));
+  }
+
+  for (const k of ["freeKicks", "penalties"] as const) {
+    const spDev = 0.45 + Math.random() * 0.3;
+    current[k] = round2(clampSkill(potential[k] * spDev, 1, potential[k]));
+  }
+
+  const potentialSkills = buildStructuredSkills(potential, isGoalkeeper);
+  const currentSkills = buildStructuredSkills(current, isGoalkeeper);
+
+  // Belt-and-braces invariant check: guarantee cap on standard squads.
+  if (ovrDeltaLevels === 0 && derivePotentialLevel(potentialSkills) > STARTER_POTENTIAL_LEVEL_CAP) {
+    calibrateStarterPotential(
+      potential,
+      nonSetPieceKeys,
+      minAllowedLevel,
+      STARTER_POTENTIAL_LEVEL_CAP,
+      skillCeiling,
+    );
+    for (const k of nonSetPieceKeys) {
+      if (current[k] > potential[k]) current[k] = potential[k];
+    }
     return {
-      physical: {
-        pace: skill(base, -3),
-        strength: skill(base, -1),
-      },
-      technical: {
-        reflexes: skill(base, 3),
-        handling: skill(base, 3),
-        aerial: skill(base, -2),
-        positioning: skill(base, 0),
-      },
-      mental: {
-        positioning: skill(base, 0),
-        composure: skill(base, 1),
-      },
-      setPieces: {
-        freeKicks: skill(base, -4),
-        penalties: skill(base, -4),
-      },
+      currentSkills: buildStructuredSkills(current, isGoalkeeper),
+      potentialSkills: buildStructuredSkills(potential, isGoalkeeper),
     };
   }
 
-  // Outfield: tier by the position archetype so the squad
-  // doesn't read as 16 generic players.
-  const arch = positionArchetype(position);
-  return {
-    physical: {
-      pace: skill(base, arch.boost("pace")),
-      strength: skill(base, arch.boost("strength")),
-    },
-    technical: {
-      finishing: skill(base, arch.boost("finishing")),
-      passing: skill(base, arch.boost("passing")),
-      dribbling: skill(base, arch.boost("dribbling")),
-      defending: skill(base, arch.boost("defending")),
-    },
-    mental: {
-      positioning: skill(base, arch.boost("positioning")),
-      composure: skill(base, arch.boost("composure")),
-    },
-    setPieces: {
-      freeKicks: skill(base, -3),
-      penalties: skill(base, -3),
-    },
-  };
+  return { currentSkills, potentialSkills };
 }
 
-/**
- * Position archetype resolver. Each position declares its
- * primary / secondary / tertiary attributes; the skill
- * builder reads those to apply the +3 / 0 / -3 boost.
- *
- * Kept as a function (not a static map at module top) so a
- * future hot-patch (e.g. per-league archetype variance) can
- * read env / config without a refactor.
- */
-function positionArchetype(position: string): {
-  boost: (attr: string) => number;
-} {
-  const PRIMARY: Record<string, string[]> = {
-    CD: ["defending", "strength", "positioning"],
-    LB: ["pace", "defending", "positioning"],
-    RB: ["pace", "defending", "positioning"],
-    DM: ["defending", "positioning", "strength"],
-    CM: ["passing", "composure", "positioning"],
-    AM: ["passing", "dribbling", "composure"],
-    LW: ["pace", "dribbling", "finishing"],
-    RW: ["pace", "dribbling", "finishing"],
-    CF: ["finishing", "positioning", "composure"],
+function calibrateStarterPotential(
+  potential: Record<string, number>,
+  keys: readonly string[],
+  minLevel: number,
+  maxLevel: number,
+  skillCeiling: number,
+): void {
+  const top4Avg = () => {
+    const sorted = keys.map((k) => potential[k]).sort((a, b) => b - a);
+    const top = sorted.slice(0, 4);
+    return top.reduce((s, v) => s + v, 0) / top.length;
   };
-  const SECONDARY: Record<string, string[]> = {
-    CD: ["pace", "composure"],
-    LB: ["passing", "composure", "strength"],
-    RB: ["passing", "composure", "strength"],
-    DM: ["passing", "composure"],
-    CM: ["dribbling", "defending", "pace"],
-    AM: ["finishing", "pace", "positioning"],
-    LW: ["passing", "composure"],
-    RW: ["passing", "composure"],
-    CF: ["pace", "dribbling", "strength"],
-  };
-  const primary = PRIMARY[position] ?? [];
-  const secondary = SECONDARY[position] ?? [];
-  return {
-    boost: (attr: string) => {
-      if (primary.includes(attr)) return 3;
-      if (secondary.includes(attr)) return 0;
-      return -3;
-    },
-  };
-}
 
-/**
- * Per-attribute bump from current → potential. Adds 1..4 per
- * attribute (uniform) so a young player has real growth
- * runway. Bounded by the [1, 20] skill clamp applied at read
- * time — no need to re-clamp here.
- */
-function bumpSkills(
-  current: Record<string, Record<string, number>>,
-  growth: number,
-): Record<string, Record<string, number>> {
-  const out: Record<string, Record<string, number>> = {};
-  for (const [bucket, attrs] of Object.entries(current)) {
-    const bumped: Record<string, number> = {};
-    for (const [k, v] of Object.entries(attrs)) {
-      bumped[k] = v + Math.floor(Math.random() * growth) + 1;
+  for (let iter = 0; iter < 10; iter++) {
+    const avg = top4Avg();
+    const level = Math.floor(avg);
+    if (level >= minLevel && level <= maxLevel) {
+      return;
     }
-    out[bucket] = bumped;
+    const desired =
+      level > maxLevel
+        ? maxLevel + 0.35 + Math.random() * 0.5
+        : minLevel + 0.25 + Math.random() * 0.55;
+    const scale = avg > 0 ? desired / avg : 1;
+    for (const k of keys) {
+      potential[k] = round2(clampSkill(potential[k] * scale, 1, skillCeiling));
+    }
   }
-  return out;
+
+  // Final micro-nudge fallback against rounding boundaries.
+  for (let step = 0; step < 40; step++) {
+    const avg = top4Avg();
+    const level = Math.floor(avg);
+    if (level >= minLevel && level <= maxLevel) return;
+    const sortedKeys = [...keys].sort((a, b) => potential[b] - potential[a]);
+    const delta = level > maxLevel ? -0.1 : 0.1;
+    for (const k of sortedKeys.slice(0, 4)) {
+      potential[k] = round2(clampSkill(potential[k] + delta, 1, skillCeiling));
+    }
+  }
 }
 
-/**
- * Wrap a `{ physical, technical, mental, setPieces }` object
- * in the `PlayerSkills` shape the entity expects. The cast
- * is the same escape hatch the original `generateRandomSkills`
- * used — `PlayerSkills` is a closed union and TS can't
- * narrow it from a dynamically-keyed map.
- */
-function wrapPlayerSkills(
-  raw: Record<string, Record<string, number>>,
+function buildStructuredSkills(
+  flat: Record<string, number>,
+  isGoalkeeper: boolean,
 ): PlayerEntity["currentSkills"] {
-  return raw as unknown as PlayerEntity["currentSkills"];
+  const technical = isGoalkeeper
+    ? {
+        reflexes: flat.reflexes,
+        handling: flat.handling,
+        aerial: flat.aerial,
+      }
+    : {
+        finishing: flat.finishing,
+        passing: flat.passing,
+        dribbling: flat.dribbling,
+        defending: flat.defending,
+      };
+  return {
+    physical: { pace: flat.pace, strength: flat.strength },
+    technical,
+    mental: { positioning: flat.positioning, composure: flat.composure },
+    setPieces: { freeKicks: flat.freeKicks, penalties: flat.penalties },
+  } as unknown as PlayerEntity["currentSkills"];
+}
+
+function pickWeightedLevel(
+  weights: ReadonlyArray<readonly [number, number]>,
+): number {
+  const total = weights.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [level, w] of weights) {
+    r -= w;
+    if (r < 0) return level;
+  }
+  return weights[weights.length - 1][0];
+}
+
+function gaussianRandom(mean: number, stdDev: number): number {
+  let u = 0;
+  let v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  return mean + z * stdDev;
+}
+
+function clampSkill(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 // ============================================================

@@ -1,3 +1,9 @@
+import type {
+  GKTechnical,
+  OutfieldTechnical,
+  PlayerSkills,
+} from "../entities/player.entity";
+
 export enum TransactionType {
   // 收入
   TICKET_INCOME = "TICKET_INCOME",
@@ -202,4 +208,77 @@ export function calculatePlayerWage(
   const finalWage = total * multiplier;
 
   return Math.max(2000, floorWageToHundreds(finalWage));
+}
+
+/**
+ * Extract `(values, keys)` pairs from a structured `PlayerSkills` JSONB payload
+ * for `calculatePlayerWage`. Single source of truth shared by squad generation,
+ * academy promotion, manual player creation, and birthday wage recalculation.
+ */
+export function extractPlayerWageSkills(
+  currentSkills: Partial<PlayerSkills> | null | undefined,
+  isGoalkeeper?: boolean,
+): { values: number[]; keys: string[] } {
+  const values: number[] = [];
+  const keys: string[] = [];
+
+  if (!currentSkills) {
+    return { values, keys };
+  }
+
+  const physical = currentSkills.physical;
+  if (physical) {
+    values.push(physical.pace ?? 0, physical.strength ?? 0);
+    keys.push("pace", "strength");
+  }
+
+  const technical = currentSkills.technical as
+    | (Partial<OutfieldTechnical> & Partial<GKTechnical>)
+    | undefined;
+  const gk =
+    isGoalkeeper ?? (technical !== undefined && "reflexes" in technical);
+
+  if (technical) {
+    if (gk) {
+      values.push(
+        technical.reflexes ?? 0,
+        technical.handling ?? 0,
+        technical.aerial ?? 0,
+      );
+      keys.push("gk_reflexes", "gk_handling", "gk_aerial");
+    } else {
+      values.push(
+        technical.finishing ?? 0,
+        technical.passing ?? 0,
+        technical.dribbling ?? 0,
+        technical.defending ?? 0,
+      );
+      keys.push("finishing", "passing", "dribbling", "defending");
+    }
+  }
+
+  const mental = currentSkills.mental;
+  if (mental) {
+    values.push(mental.positioning ?? 0, mental.composure ?? 0);
+    keys.push(gk ? "gk_positioning" : "positioning", "composure");
+  }
+
+  const setPieces = currentSkills.setPieces;
+  if (setPieces) {
+    values.push(setPieces.freeKicks ?? 0, setPieces.penalties ?? 0);
+    keys.push("freeKicks", "penalties");
+  }
+
+  return { values, keys };
+}
+
+/**
+ * Calculate player weekly wage directly from a `PlayerSkills` object.
+ */
+export function calculatePlayerWageFromSkills(
+  currentSkills: Partial<PlayerSkills> | null | undefined,
+  isGoalkeeper?: boolean,
+): number {
+  const { values, keys } = extractPlayerWageSkills(currentSkills, isGoalkeeper);
+  return calculatePlayerWage(values, keys);
 }

@@ -27,6 +27,13 @@ export const PHASE1_FILL_THRESHOLD = 0.5;
  * in a manual-retry path) can log the outcome without needing
  * to know about the worker class.
  */
+export interface OnboardingTeamProfile {
+  teamName?: string | null;
+  country?: string | null;
+  province?: string | null;
+  bio?: string | null;
+}
+
 export interface OnboardingClaimResult {
   team: TeamEntity;
   /** True when a fresh claim was made; false when an existing
@@ -124,9 +131,20 @@ export class OnboardingAssigner {
   static async claim(
     dataSource: DataSource,
     userId: Uuid,
-    teamName?: string | null,
+    teamNameOrProfile?: string | OnboardingTeamProfile | null,
   ): Promise<OnboardingClaimResult> {
-    const appliedName = (teamName?.trim() || '').slice(0, 50) || DEFAULT_TEAM_NAME;
+    const profile: OnboardingTeamProfile =
+      typeof teamNameOrProfile === 'string'
+        ? { teamName: teamNameOrProfile }
+        : (teamNameOrProfile ?? {});
+    const appliedName =
+      (profile.teamName?.trim() || '').slice(0, 50) || DEFAULT_TEAM_NAME;
+    const appliedCountry = profile.country?.trim().toUpperCase() || undefined;
+    const appliedProvince = profile.province?.trim() || undefined;
+    const appliedBio =
+      profile.bio !== undefined && profile.bio !== null
+        ? profile.bio.trim().slice(0, 2000) || null
+        : null;
 
     // Idempotency: reuse an existing ownership without touching it.
     // Done outside the transaction to keep the hot path cheap.
@@ -283,7 +301,10 @@ export class OnboardingAssigner {
       const created = await createTeam(manager, {
         leagueId: fresh.leagueId as Uuid,
         name: appliedName,
-        nationality: fresh.nationality,
+        nationality: appliedCountry ?? fresh.country ?? fresh.nationality,
+        country: appliedCountry ?? fresh.country ?? fresh.nationality,
+        province: appliedProvince !== undefined ? appliedProvince : fresh.province,
+        bio: appliedBio,
         isBot: false,
         userId,
         existingTeamId: fresh.id,

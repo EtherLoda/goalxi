@@ -21,7 +21,7 @@ import { Cache } from 'cache-manager';
 import { plainToInstance } from 'class-transformer';
 import crypto from 'crypto';
 import ms from 'ms';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { CacheKey } from '../../constants/cache.constant';
 import { ErrorCode } from '../../constants/error-code.constant';
 import { ValidationException } from '../../exceptions/validation.exception';
@@ -71,25 +71,37 @@ export class AuthService {
   ) {}
 
   /**
-   * Sign in user
-   * @param dto LoginReqDto
-   * @returns LoginResDto
+   * Sign in user with either username or email + password.
+   * Accepts `dto.account` (preferred) or legacy `dto.email`.
    */
   async signIn(dto: LoginReqDto): Promise<LoginResDto> {
-    const { email, password } = dto;
-    this.logger.log(`[Auth] signIn attempt email=${email}`);
+    const identifier = (dto.account ?? dto.email ?? '').trim();
+    const { password } = dto;
+    this.logger.log(`[Auth] signIn attempt account=${identifier}`);
 
+    if (!identifier) {
+      throw new UnauthorizedException('Invalid account or password');
+    }
+
+    const normalized = identifier.toLowerCase();
     const user = await this.userRepository.findOne({
-      where: { email },
-      select: ['id', 'email', 'password', 'role'],
+      where: [
+        {
+          username: Raw((alias) => `LOWER(${alias}) = :account`, {
+            account: normalized,
+          }),
+        },
+        { email: normalized },
+      ],
+      select: ['id', 'username', 'email', 'password', 'role'],
     });
 
     const isPasswordValid =
       user && (await verifyPassword(password, user.password));
 
     if (!isPasswordValid) {
-      this.logger.warn(`[Auth] signIn failed email=${email}`);
-      throw new UnauthorizedException('Invalid email or password');
+      this.logger.warn(`[Auth] signIn failed account=${identifier}`);
+      throw new UnauthorizedException('Invalid account or password');
     }
 
     const hash = crypto
@@ -120,88 +132,88 @@ export class AuthService {
     });
   }
 
+  /**
+   * Pre-check username / optional email availability for Step 1 of the
+   * registration wizard so users know about conflicts before filling club info.
+   */
+  async checkAvailability(params: {
+    username?: string;
+    email?: string;
+  }): Promise<{ usernameAvailable: boolean; emailAvailable: boolean }> {
+    const username = params.username?.trim();
+    const email = params.email?.trim().toLowerCase();
+
+    const [usernameExists, emailExists] = await Promise.all([
+      username
+        ? UserEntity.exists({
+            where: {
+              username: Raw((alias) => `LOWER(${alias}) = :username`, {
+                username: username.toLowerCase(),
+              }),
+            },
+          })
+        : false,
+      email ? UserEntity.exists({ where: { email } }) : false,
+    ]);
+
+    return {
+      usernameAvailable: !usernameExists,
+      emailAvailable: !emailExists,
+    };
+  }
+
   async register(dto: RegisterReqDto): Promise<RegisterResDto> {
-    this.logger.log(`[Auth] register attempt email=${dto.email}`);
+    const username = dto.username.trim();
+    const email = dto.email?.trim().toLowerCase() || null;
 
-    // Check if the user already exists
-    const isExistUser = await UserEntity.exists({
-      where: { email: dto.email },
+    this.logger.log(
+      `[Auth] register attempt username=${username} hasEmail=${Boolean(email)}`,
+    );
+
+    // Check username uniqueness first (case-insensitive)
+    const isUsernameTaken = await UserEntity.exists({
+      where: {
+        username: Raw((alias) => `LOWER(${alias}) = :username`, {
+          username: username.toLowerCase(),
+        }),
+      },
     });
-
-    if (isExistUser) {
-      this.logger.warn(`[Auth] register conflict email=${dto.email}`);
-      throw new ValidationException(ErrorCode.E003);
+    if (isUsernameTaken) {
+      this.logger.warn(`[Auth] register conflict username=${username}`);
+      throw new ValidationException(ErrorCode.E001, 'Username already exists');
     }
 
-    // Register user
+    // Check optional email uniqueness only when supplied
+    if (email) {
+      const isEmailTaken = await UserEntity.exists({
+        where: { email },
+      });
+      if (isEmailTaken) {
+        this.logger.warn(`[Auth] register conflict email=${email}`);
+        throw new ValidationException(ErrorCode.E003, 'Email already exists');
+      }
+    }
+
+    // Register user (email verification is intentionally skipped)
     const user = new UserEntity({
-      username: dto.username,
-      email: dto.email,
+      username,
+      email,
       password: dto.password,
-      // `preferredLanguage` is the locale the user registered
-      // from (web register page reads it from the `[locale]`
-      // URL segment). Captured here so subsequent logins can
-      // route the user back to the right language without
-      // them having to flip the navbar switcher every time.
-      // Falls back to the column default (`'en'`) for the
-      // rare case the client omits the field — see
-      // `UserEntity.preferredLanguage` for the contract.
       preferredLanguage: dto.preferredLanguage,
     });
 
     await user.save();
 
-    // Send email verification
-    const token = await this.createVerificationToken({ id: user.id });
-    const tokenExpiresIn = this.configService.getOrThrow(
-      'auth.confirmEmailExpires',
-      {
-        infer: true,
-      },
-    );
-    await this.cacheManager.set(
-      createCacheKey(CacheKey.EMAIL_VERIFICATION, user.id),
-      token,
-      ms(tokenExpiresIn),
-    );
-    // Local-dev opt-out: set `MAIL_ENABLED=false` in api/.env to
-    // skip enqueuing the verification email entirely. The token
-    // is still cached so a future "send anyway" call from
-    // AuthService.resendVerification can pick it up. Production
-    // defaults to enabled — only the dev box flips this off
-    // (typically because MailHog / a real SMTP relay isn't
-    // running, and the user doesn't need email verification to
-    // log in locally).
-    if (process.env.MAIL_ENABLED !== 'false') {
-      await this.emailQueueService.addEmailVerification(dto.email, token);
-    } else {
-      this.logger.log(
-        `[Auth] register skipped email verification email=${dto.email} (MAIL_ENABLED=false)`,
-      );
-    }
-
-    // Kick off the team-claim worker. The job lands in the
-    // `onboarding-assignment` queue, picked up by the
-    // settlement microservice, which runs the league-pick
-    // algorithm and the BOT-claim transaction. By the time
-    // the user lands on `/dashboard` (or the `/onboarding`
-    // loading screen) the worker is most likely already done.
-    //
-    // We intentionally do NOT wait for the worker here. The
-    // register path is the hot path; making the user wait
-    // for a synchronous claim would couple the API SLA to
-    // settlement throughput. Instead, the response carries
-    // `status: 'teamless'` + `team: null` and the frontend
-    // polls `GET /onboarding/state` until it sees ACTIVE.
-    //
-    // A failure to enqueue (Redis blip) is logged but does
-    // NOT roll back the user — the user can always hit
-    // `POST /onboarding/claim` to re-enqueue manually. The
-    // user-supplied `teamName` rides the job payload so the
-    // claim can stamp it directly onto the new team — no
-    // separate "name your club" step on `/onboarding/select`.
+    // Enqueue the async BOT-claim worker carrying the manager's club setup
+    // (teamName, country, province, bio). A failure to enqueue is logged and
+    // does NOT roll back the user — they can retry via `POST /onboarding/claim`.
     try {
-      await this.onboardingService.enqueueAssignTeam(user.id, dto.teamName);
+      await this.onboardingService.enqueueAssignTeam(user.id, {
+        teamName: dto.teamName,
+        country: dto.country ?? 'CN',
+        province: dto.province ?? null,
+        bio: dto.bio ?? null,
+      });
     } catch (err) {
       this.logger.error(
         `[Auth] register failed to enqueue onboarding job userId=${user.id}: ${
@@ -395,22 +407,6 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException();
     }
-  }
-
-  private async createVerificationToken(data: { id: string }): Promise<string> {
-    return await this.jwtService.signAsync(
-      {
-        id: data.id,
-      },
-      {
-        secret: this.configService.getOrThrow('auth.confirmEmailSecret', {
-          infer: true,
-        }),
-        expiresIn: this.configService.getOrThrow('auth.confirmEmailExpires', {
-          infer: true,
-        }),
-      },
-    );
   }
 
   /**

@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { TeamCrest } from "@/components/match/TeamCrest";
 import { api, type Team, type StadiumSummary } from "@/lib/api";
+import { formatFoundedDate } from "@/lib/format-datetime";
 import { getMoraleTierInfo } from "@/lib/morale";
 import { useCurrentTeamId } from "@/stores/gameStore";
 
@@ -148,13 +149,20 @@ export default function ClubOverviewPage() {
                                     {team.province}
                                 </div>
                             )}
-                            {team?.foundedYear != null && (
-                                <div>
-                                    <span className="text-on-surface-variant">{t("info.founded")}: </span>
-                                    {team.foundedYear}
-                                </div>
-                            )}
-                            {!team?.province && !team?.country && team?.foundedYear == null && (
+                            {(() => {
+                                const founded = formatFoundedDate(
+                                    team?.managerSince,
+                                    team?.foundedYear,
+                                    { locale },
+                                );
+                                return founded ? (
+                                    <div>
+                                        <span className="text-on-surface-variant">{t("info.founded")}: </span>
+                                        {founded}
+                                    </div>
+                                ) : null;
+                            })()}
+                            {!team?.province && !team?.country && !team?.managerSince && team?.foundedYear == null && (
                                 <div className="text-on-surface-variant italic">{t("info.empty")}</div>
                             )}
                         </div>

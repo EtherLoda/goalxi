@@ -6,9 +6,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, FindOptionsWhere } from 'typeorm';
 import {
   PlayerEntity,
-  PlayerSkills,
   TeamEntity,
-  calculatePlayerWage,
+  calculatePlayerWageFromSkills,
 } from '@goalxi/database';
 
 interface BirthdayWageJobData {
@@ -53,10 +52,11 @@ export class PlayerWageProcessor extends WorkerHost {
       return;
     }
 
-    // Extract skills with keys for weighted calculation
-    const { values, keys } = this.extractSkillsWithKeys(player.currentSkills);
     const oldWage = player.currentWage;
-    const newWage = calculatePlayerWage(values, keys);
+    const newWage = calculatePlayerWageFromSkills(
+      player.currentSkills,
+      player.isGoalkeeper,
+    );
 
     if (oldWage !== newWage) {
       player.currentWage = newWage;
@@ -65,54 +65,5 @@ export class PlayerWageProcessor extends WorkerHost {
         `[PlayerWageProcessor] Player ${player.name} birthday wage update: ${oldWage} -> ${newWage}`,
       );
     }
-  }
-
-  /**
-   * Extract skills with keys from PlayerSkills object for weighted wage calculation
-   */
-  private extractSkillsWithKeys(currentSkills: PlayerSkills): {
-    values: number[];
-    keys: string[];
-  } {
-    const values: number[] = [];
-    const keys: string[] = [];
-
-    // Physical skills (same for all outfield players)
-    values.push(currentSkills.physical.pace, currentSkills.physical.strength);
-    keys.push('pace', 'strength');
-
-    // Technical skills: GK has different structure than outfield
-    const technical = currentSkills.technical;
-    const isGoalkeeper = 'reflexes' in technical;
-    if ('reflexes' in technical) {
-      values.push(technical.reflexes, technical.handling, technical.aerial);
-      keys.push('gk_reflexes', 'gk_handling', 'gk_aerial');
-    } else {
-      values.push(
-        technical.finishing,
-        technical.passing,
-        technical.dribbling,
-        technical.defending,
-      );
-      keys.push('finishing', 'passing', 'dribbling', 'defending');
-    }
-
-    // Mental skills: map GK positioning to `gk_positioning` so
-    // `GK_SKILL_WAGE_WEIGHT.gk_positioning` is honoured instead of
-    // silently falling through to outfield `positioning`.
-    values.push(
-      currentSkills.mental.positioning,
-      currentSkills.mental.composure,
-    );
-    keys.push(isGoalkeeper ? 'gk_positioning' : 'positioning', 'composure');
-
-    // Set pieces (same for all players)
-    values.push(
-      currentSkills.setPieces.freeKicks,
-      currentSkills.setPieces.penalties,
-    );
-    keys.push('freeKicks', 'penalties');
-
-    return { values, keys };
   }
 }

@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { api, type OnboardingState } from "@/lib/api";
+import { flushPendingCrest } from "@/lib/pending-crest";
 import { useAuth } from "@/contexts/AuthContext";
 import StadiumBackdrop from "@/components/auth/StadiumBackdrop";
 
@@ -54,6 +55,11 @@ export default function OnboardingSelectPage() {
       setState(data);
       setError(null);
       if (data.hasTeam && data.team) {
+        // If the manager cropped an optional club crest during Step 2 of
+        // `/auth/register`, upload it now that the team row exists. Failures
+        // are non-fatal — the manager can always re-upload from team settings.
+        await flushPendingCrest((file) => api.teams.uploadLogo(file));
+
         // Worker finished — push the fresh state into
         // AuthContext BEFORE we route away. The pathname
         // guard in `AuthProvider` reads `onboarding.hasTeam`

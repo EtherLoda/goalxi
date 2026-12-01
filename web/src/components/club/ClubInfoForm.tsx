@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { api, type Team } from "@/lib/api";
-import JerseyColorPicker from "@/components/settings/JerseyColorPicker";
+import { formatFoundedDate } from "@/lib/format-datetime";
 import CrestField from "@/components/team/CrestField";
 
 interface ClubInfoFormProps {
@@ -14,9 +14,6 @@ interface ClubInfoFormProps {
 interface FormState {
     name: string;
     bio: string;
-    jerseyColorPrimary: string;
-    jerseyColorSecondary: string;
-    jerseyColorTertiary: string;
 }
 
 const NATIONALITIES: Array<{ code: string; label: string }> = [
@@ -35,15 +32,11 @@ const NATIONALITIES: Array<{ code: string; label: string }> = [
 ];
 
 const MAX_BIO = 2000;
-const HEX_RE = /^#[0-9A-F]{6}$/i;
 
 function stateFromTeam(team: Team): FormState {
     return {
         name: team.name,
         bio: team.bio ?? "",
-        jerseyColorPrimary: team.jerseyColorPrimary ?? "#FF0000",
-        jerseyColorSecondary: team.jerseyColorSecondary ?? "#FFFFFF",
-        jerseyColorTertiary: team.jerseyColorTertiary ?? "#000000",
     };
 }
 
@@ -56,6 +49,7 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
     const t = useTranslations("settings.team.fields");
     const tLocked = useTranslations("settings.team.lockedFields");
     const tCommon = useTranslations();
+    const locale = useLocale();
 
     const [state, setState] = useState<FormState>(() => stateFromTeam(team));
     const [isSaving, setIsSaving] = useState(false);
@@ -67,19 +61,16 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
         setState(stateFromTeam(team));
     }, [team]);
 
-    const jerseyColorsValid =
-        HEX_RE.test(state.jerseyColorPrimary) &&
-        HEX_RE.test(state.jerseyColorSecondary) &&
-        HEX_RE.test(state.jerseyColorTertiary);
-
     const bioValid = state.bio.length <= MAX_BIO;
 
     const canSubmit =
-        state.name.length >= 2 &&
-        state.name.length <= 32 &&
-        jerseyColorsValid &&
+        state.name.trim().length >= 2 &&
+        state.name.trim().length <= 50 &&
         bioValid &&
         !isSaving;
+
+    const foundedDisplay =
+        formatFoundedDate(team.managerSince, team.foundedYear, { locale }) ?? "—";
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -87,16 +78,9 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
         setSuccess(false);
         setIsSaving(true);
         try {
-            // Only the editable subset is sent. `nationality`,
-            // `city`, and `foundedYear` are deliberately not in
-            // the type — they were stamped at registration and
-            // are read-only here.
             const updated = await api.teams.update(team.id, {
-                name: state.name,
+                name: state.name.trim(),
                 bio: state.bio || null,
-                jerseyColorPrimary: state.jerseyColorPrimary,
-                jerseyColorSecondary: state.jerseyColorSecondary,
-                jerseyColorTertiary: state.jerseyColorTertiary,
             });
             setSuccess(true);
             onSaved?.(updated);
@@ -117,7 +101,7 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
                     value={state.name}
                     onChange={(e) => setState((s) => ({ ...s, name: e.target.value }))}
                     minLength={2}
-                    maxLength={32}
+                    maxLength={50}
                     required
                     className={inputClass}
                 />
@@ -130,11 +114,7 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
                 <CrestField team={team} onSaved={onSaved ?? (() => {})} />
             </Field>
 
-            {/* Locked identity: nationality / city / founded year.
-                These were set at registration and never editable
-                afterwards. The form renders them as read-only so
-                the user knows what they are without being tempted
-                to try to change them. */}
+            {/* Locked identity: country / province / founded date. */}
             <section className="rounded-lg border border-outline-variant/20 bg-surface-container/40 p-4 space-y-3">
                 <p className="font-label text-[10px] font-black uppercase tracking-widest text-on-surface-variant">
                     {tLocked("sectionLabel")}
@@ -150,33 +130,13 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
                     />
                     <LockedField
                         label={t("foundedYear")}
-                        value={
-                            team.foundedYear != null
-                                ? String(team.foundedYear)
-                                : "—"
-                        }
+                        value={foundedDisplay}
                     />
                 </div>
                 <p className="text-xs text-on-surface-variant">
                     {tLocked("hint")}
                 </p>
             </section>
-
-            {/* Jersey colors — picker owns its own contrast check. */}
-            <JerseyColorPicker
-                primary={state.jerseyColorPrimary}
-                secondary={state.jerseyColorSecondary}
-                tertiary={state.jerseyColorTertiary}
-                onChange={(c) =>
-                    setState((s) => ({
-                        ...s,
-                        jerseyColorPrimary: c.primary,
-                        jerseyColorSecondary: c.secondary,
-                        jerseyColorTertiary: c.tertiary,
-                    }))
-                }
-                disabled={isSaving}
-            />
 
             {/* Bio — editable */}
             <Field

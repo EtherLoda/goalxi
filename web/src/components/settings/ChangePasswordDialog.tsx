@@ -10,7 +10,9 @@ interface ChangePasswordDialogProps {
     onSuccess?: () => void;
 }
 
-const MIN_NEW = 8;
+const MIN_NEW = 6;
+const MAX_NEW = 64;
+const PASSWORD_POLICY_RE = /^(?=.*[A-Za-z])(?=.*\d)[\x21-\x7E]{6,64}$/;
 
 /**
  * Modal that collects the current + new password, runs client-side
@@ -38,7 +40,8 @@ export default function ChangePasswordDialog({
 
     const validationError = (() => {
         if (!current) return t("currentRequired");
-        if (next.length < MIN_NEW) return t("tooShort");
+        if (next.length < MIN_NEW || next.length > MAX_NEW) return t("tooShort");
+        if (!PASSWORD_POLICY_RE.test(next)) return t("invalidFormat");
         if (next !== confirm) return t("mismatch");
         return null;
     })();

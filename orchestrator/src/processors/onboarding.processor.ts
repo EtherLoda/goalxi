@@ -24,9 +24,12 @@ import {
  * coupling". If you change one, change both.
  */
 export interface AssignTeamJobPayload {
-  v: 1 | 2;
+  v: 1 | 2 | 3;
   userId: string;
   teamName?: string | null;
+  country?: string | null;
+  province?: string | null;
+  bio?: string | null;
 }
 
 export interface OnboardingAssignmentResult {
@@ -85,11 +88,12 @@ export class OnboardingProcessor extends WorkerHost {
   ): Promise<OnboardingAssignmentResult> {
     const start = Date.now();
     const payload = job.data;
-    // Accept both v1 (legacy) and v2 (current) payloads. v1
-    // jobs don't carry `teamName`; the assigner falls back
-    // to `DEFAULT_TEAM_NAME` so we don't have to drain the
-    // queue after the bump.
-    if (!payload || (payload.v !== 1 && payload.v !== 2) || !payload.userId) {
+    // Accept v1 (legacy), v2 (teamName), and v3 (teamName + country/province/bio).
+    if (
+      !payload ||
+      (payload.v !== 1 && payload.v !== 2 && payload.v !== 3) ||
+      !payload.userId
+    ) {
       // Malformed payload — refuse to retry, this won't fix
       // itself and the producer is the only place that can
       // emit this shape.
@@ -98,9 +102,9 @@ export class OnboardingProcessor extends WorkerHost {
       );
     }
 
-    const { userId, teamName } = payload;
+    const { userId, teamName, country, province, bio } = payload;
     this.logger.log(
-      `[Onboarding] processing assign-team userId=${userId} teamName=${teamName ?? '<default>'} jobId=${job.id} attempt=${job.attemptsMade + 1}`,
+      `[Onboarding] processing assign-team userId=${userId} teamName=${teamName ?? '<default>'} province=${province ?? '<default>'} jobId=${job.id} attempt=${job.attemptsMade + 1}`,
     );
 
     let team: TeamEntity;
@@ -117,20 +121,21 @@ export class OnboardingProcessor extends WorkerHost {
       // The assigner runs the whole sequence in a single
       // transaction; the worker just awaits the result. See
       // `OnboardingAssigner.claim` for the per-step rationale.
-      //
-      // We pass `teamName` only when the caller supplied one —
-      // the assigner falls back to `DEFAULT_TEAM_NAME` for
-      // undefined, and the worker's own contract is "if the
-      // producer wants a name, it's in the payload; otherwise
-      // we don't pretend". This keeps the call shape
-      // observable for tests (2-arg call when no teamName).
-      const claim = teamName
-        ? await OnboardingAssigner.claim(
-            this.dataSource,
-            userId as Uuid,
+      const hasProfileFields = Boolean(country || province || bio);
+      const claim = hasProfileFields
+        ? await OnboardingAssigner.claim(this.dataSource, userId as Uuid, {
             teamName,
-          )
-        : await OnboardingAssigner.claim(this.dataSource, userId as Uuid);
+            country,
+            province,
+            bio,
+          })
+        : teamName
+          ? await OnboardingAssigner.claim(
+              this.dataSource,
+              userId as Uuid,
+              teamName,
+            )
+          : await OnboardingAssigner.claim(this.dataSource, userId as Uuid);
       team = claim.team;
       reused = claim.reused;
       appliedName = claim.appliedName;

@@ -42,6 +42,10 @@ export class TeamResDto {
   foundedYear: number | null;
 
   @Expose()
+  @Type(() => Date)
+  managerSince: Date | null;
+
+  @Expose()
   bio: string | null;
 
   @Expose()

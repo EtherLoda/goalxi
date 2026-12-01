@@ -185,10 +185,13 @@ export function StringFieldOptional(
 }
 
 export function PasswordField(
-  options: Omit<ApiPropertyOptions, 'type' | 'minLength'> &
+  options: Omit<ApiPropertyOptions, 'type' | 'minLength' | 'maxLength'> &
     IStringFieldOptions = {},
 ): PropertyDecorator {
-  const decorators = [StringField({ ...options, minLength: 6 }), IsPassword()];
+  const decorators = [
+    StringField({ minLength: 6, maxLength: 64, ...options }),
+    IsPassword(),
+  ];
 
   if (options.nullable) {
     decorators.push(IsNullable());

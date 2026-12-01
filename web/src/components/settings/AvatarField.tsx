@@ -69,7 +69,7 @@ export default function AvatarField({ user, onSaved, onError }: AvatarFieldProps
 
       <div className="flex flex-wrap items-center gap-5">
         <UserAvatar
-          name={user.nickname || user.email}
+          name={user.nickname || user.username || user.email || ''}
           avatar={user.avatar}
           size={80}
         />

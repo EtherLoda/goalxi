@@ -16,9 +16,9 @@ export class UserResDto {
   @Expose()
   username: string;
 
-  @StringField()
+  @StringFieldOptional({ nullable: true })
   @Expose()
-  email: string;
+  email?: string | null;
 
   @StringFieldOptional()
   @Expose()

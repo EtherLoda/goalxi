@@ -63,6 +63,25 @@ export function formatDate(value: Date | string, opts: FormatOptions): string {
     }).format(d);
 }
 
+/**
+ * Format a club's founding date as an exact calendar date (`managerSince`, i.e.
+ * when the manager registered/claimed the club). Falls back to `foundedYear`
+ * for BOT clubs (which have `managerSince === null`).
+ */
+export function formatFoundedDate(
+    managerSince: Date | string | null | undefined,
+    foundedYear: number | null | undefined,
+    opts: FormatOptions,
+): string | null {
+    if (managerSince) {
+        return formatDate(managerSince, opts);
+    }
+    if (foundedYear != null) {
+        return String(foundedYear);
+    }
+    return null;
+}
+
 /** Time only. */
 export function formatTime(value: Date | string, opts: FormatOptions): string {
     const d = typeof value === "string" ? new Date(value) : value;

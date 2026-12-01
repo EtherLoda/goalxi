@@ -127,7 +127,7 @@ describe('UserController', () => {
         createUserReqDto = plainToInstance(CreateUserReqDto, {
           username: 'john',
           email: 'mail@example.com',
-          password: 'password',
+          password: 'password1',
           bio: 'bio',
         });
       });
@@ -176,7 +176,8 @@ describe('UserController', () => {
         const errors = await validate(createUserReqDto);
         expect(errors.length).toEqual(1);
         expect(errors[0].constraints).toEqual({
-          isPassword: 'password is invalid',
+          isPassword:
+            'password must contain both letters and numbers (no spaces)',
         });
       });
 

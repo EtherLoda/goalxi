@@ -39,16 +39,13 @@ export class UserService {
     const { username, email, password, bio } = dto;
 
     // check uniqueness of username/email
-    const user = await this.userRepository.findOne({
-      where: [
-        {
-          username,
-        },
-        {
-          email,
-        },
-      ],
-    });
+    const where: Array<Partial<Pick<UserEntity, 'username' | 'email'>>> = [
+      { username },
+    ];
+    if (email) {
+      where.push({ email });
+    }
+    const user = await this.userRepository.findOne({ where });
 
     if (user) {
       throw new ValidationException(ErrorCode.E001);

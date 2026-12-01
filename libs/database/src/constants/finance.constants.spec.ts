@@ -1,4 +1,8 @@
-import { calculatePlayerWage, floorWageToHundreds } from './finance.constants';
+import {
+  calculatePlayerWage,
+  calculatePlayerWageFromSkills,
+  floorWageToHundreds,
+} from './finance.constants';
 
 const OUTFIELD_KEYS = [
   'pace',
@@ -51,5 +55,63 @@ describe('calculatePlayerWage', () => {
     expect(max / min).toBeLessThan(1.35);
     expect(min).toBeGreaterThan(130_000);
     expect(max).toBeLessThan(200_000);
+  });
+});
+
+describe('calculatePlayerWageFromSkills', () => {
+  it('returns minimum wage 2000 for low-skill outfield players', () => {
+    const wage = calculatePlayerWageFromSkills(
+      {
+        physical: { pace: 3, strength: 4 },
+        technical: { passing: 5, defending: 3, dribbling: 3, finishing: 4 },
+        mental: { composure: 3, positioning: 5 },
+        setPieces: { freeKicks: 5, penalties: 3 },
+      },
+      false,
+    );
+    expect(wage).toBe(2000);
+  });
+
+  it('computes skill-proportional wage for stronger outfield players', () => {
+    const wage = calculatePlayerWageFromSkills(
+      {
+        physical: { pace: 11, strength: 9 },
+        technical: { passing: 7, defending: 10, dribbling: 4, finishing: 6 },
+        mental: { composure: 8, positioning: 12 },
+        setPieces: { freeKicks: 6, penalties: 4 },
+      },
+      false,
+    );
+    expect(wage).toBe(12500);
+  });
+
+  it('uses GK weights including gk_positioning for goalkeepers', () => {
+    const skills = {
+      physical: { pace: 6, strength: 8 },
+      technical: { reflexes: 14, handling: 13, aerial: 12 },
+      mental: { composure: 10, positioning: 14 },
+      setPieces: { freeKicks: 3, penalties: 3 },
+    };
+    const expected = calculatePlayerWage(
+      [6, 8, 14, 13, 12, 14, 10, 3, 3],
+      [
+        'pace',
+        'strength',
+        'gk_reflexes',
+        'gk_handling',
+        'gk_aerial',
+        'gk_positioning',
+        'composure',
+        'freeKicks',
+        'penalties',
+      ],
+    );
+    expect(calculatePlayerWageFromSkills(skills, true)).toBe(expected);
+    expect(calculatePlayerWageFromSkills(skills)).toBe(expected);
+  });
+
+  it('falls back to 2000 for null or empty skills', () => {
+    expect(calculatePlayerWageFromSkills(null, false)).toBe(2000);
+    expect(calculatePlayerWageFromSkills({}, false)).toBe(2000);
   });
 });

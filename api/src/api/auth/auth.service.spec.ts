@@ -43,6 +43,14 @@ describe('AuthService', () => {
     debug: jest.Mock;
     info: jest.Mock;
   };
+  let emailQueueService: {
+    addEmailVerification: jest.Mock;
+    addPasswordResetEmail: jest.Mock;
+  };
+  let onboardingService: {
+    enqueueAssignTeam: jest.Mock;
+    getOnboardingState: jest.Mock;
+  };
   let sessionDeleteSpy: jest.SpyInstance;
 
   const futureExp = Math.floor(Date.now() / 1000) + 60 * 60; // +1h
@@ -94,6 +102,16 @@ describe('AuthService', () => {
       info: jest.fn(),
     };
 
+    emailQueueService = {
+      addEmailVerification: jest.fn().mockResolvedValue(undefined),
+      addPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+    };
+
+    onboardingService = {
+      enqueueAssignTeam: jest.fn().mockResolvedValue(undefined),
+      getOnboardingState: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -114,34 +132,16 @@ describe('AuthService', () => {
           useValue: userRepositoryValue,
         },
         {
-          // P1-#13: AuthService now enqueues via the typed
-          // EmailQueueService instead of injecting the raw queue.
-          // The spec only needs a stub — the email flow itself
-          // has its own spec. `addPasswordResetEmail` was added
-          // alongside the forgot/verify/reset endpoints.
           provide: EmailQueueService,
-          useValue: {
-            addEmailVerification: jest.fn().mockResolvedValue(undefined),
-            addPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
-          },
+          useValue: emailQueueService,
         },
         {
           provide: CACHE_MANAGER,
           useValue: cacheManager,
         },
         {
-          // Mock for the onboarding queue producer —
-          // `AuthService.register` now enqueues an
-          // `assign-team` job instead of doing the work
-          // synchronously. The spec doesn't care whether the
-          // job was actually enqueued (we have a separate
-          // OnboardingService spec for that), it just needs
-          // the dependency to resolve.
           provide: OnboardingService,
-          useValue: {
-            enqueueAssignTeam: jest.fn().mockResolvedValue(undefined),
-            getOnboardingState: jest.fn(),
-          },
+          useValue: onboardingService,
         },
       ],
     }).compile();
@@ -163,6 +163,162 @@ describe('AuthService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('register (account + optional email + club profile, no verification)', () => {
+    let userExistsSpy: jest.SpyInstance;
+    let userSaveSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      userExistsSpy = jest.spyOn(UserEntity, 'exists');
+      userSaveSpy = jest
+        .spyOn(UserEntity.prototype, 'save')
+        .mockImplementation(async function (this: UserEntity) {
+          this.id = 'new-user-id' as any;
+          return this;
+        });
+    });
+
+    afterEach(() => {
+      userExistsSpy.mockRestore();
+      userSaveSpy.mockRestore();
+    });
+
+    it('creates user without email, skips email verification, and enqueues club profile', async () => {
+      userExistsSpy.mockResolvedValueOnce(false);
+
+      const res = await service.register({
+        username: 'manager01',
+        password: 'Password1!',
+        teamName: 'Beijing United',
+        country: 'CN',
+        province: '北京',
+        bio: 'Our new club',
+        preferredLanguage: 'zh',
+      });
+
+      expect(userExistsSpy).toHaveBeenCalledTimes(1);
+      expect(userExistsSpy).toHaveBeenCalledWith({
+        where: { username: expect.anything() },
+      });
+      expect(emailQueueService.addEmailVerification).not.toHaveBeenCalled();
+      expect(cacheManager.set).not.toHaveBeenCalled();
+      expect(onboardingService.enqueueAssignTeam).toHaveBeenCalledWith(
+        'new-user-id',
+        {
+          teamName: 'Beijing United',
+          country: 'CN',
+          province: '北京',
+          bio: 'Our new club',
+        },
+      );
+      expect(res.userId).toBe('new-user-id');
+    });
+
+    it('rejects duplicate username', async () => {
+      userExistsSpy.mockResolvedValueOnce(true);
+
+      await expect(
+        service.register({
+          username: 'taken',
+          password: 'Password1!',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(userSaveSpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicate optional email when supplied', async () => {
+      userExistsSpy
+        .mockResolvedValueOnce(false) // username free
+        .mockResolvedValueOnce(true); // email taken
+
+      await expect(
+        service.register({
+          username: 'freeuser',
+          email: 'taken@goalxi.com',
+          password: 'Password1!',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(userSaveSpy).not.toHaveBeenCalled();
+    });
+
+    it('checks username and optional email availability', async () => {
+      userExistsSpy
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true);
+
+      const res = await service.checkAvailability({
+        username: 'freeuser',
+        email: 'Used@GoalXI.com',
+      });
+      expect(res).toEqual({
+        usernameAvailable: true,
+        emailAvailable: false,
+      });
+    });
+  });
+
+  describe('signIn (username or email)', () => {
+    let sessionSaveSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jwtServiceValue.signAsync.mockResolvedValue('jwt-token');
+      sessionSaveSpy = jest
+        .spyOn(SessionEntity.prototype, 'save')
+        .mockImplementation(async function (this: SessionEntity) {
+          this.id = 'sess-123' as any;
+          return this;
+        });
+    });
+
+    afterEach(() => {
+      sessionSaveSpy.mockRestore();
+    });
+
+    it('authenticates by username via `account` field', async () => {
+      userRepositoryValue.findOne.mockResolvedValueOnce({
+        id: 'u-1',
+        username: 'boss',
+        email: null,
+        password: 'hashed:Password1!',
+        role: 'user',
+      });
+
+      const res = await service.signIn({
+        account: 'boss',
+        password: 'Password1!',
+      });
+
+      expect(userRepositoryValue.findOne).toHaveBeenCalledWith({
+        where: [{ username: expect.anything() }, { email: 'boss' }],
+        select: ['id', 'username', 'email', 'password', 'role'],
+      });
+      expect(res.userId).toBe('u-1');
+    });
+
+    it('still supports legacy `email` field for login', async () => {
+      userRepositoryValue.findOne.mockResolvedValueOnce({
+        id: 'u-2',
+        username: 'boss2',
+        email: 'boss2@goalxi.com',
+        password: 'hashed:Password1!',
+        role: 'user',
+      });
+
+      const res = await service.signIn({
+        email: 'Boss2@GoalXI.com',
+        password: 'Password1!',
+      });
+
+      expect(userRepositoryValue.findOne).toHaveBeenCalledWith({
+        where: [
+          { username: expect.anything() },
+          { email: 'boss2@goalxi.com' },
+        ],
+        select: ['id', 'username', 'email', 'password', 'role'],
+      });
+      expect(res.userId).toBe('u-2');
+    });
   });
 
   describe('logout (regression for #14)', () => {

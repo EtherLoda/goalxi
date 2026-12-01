@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { api, type User, type Team, type OnboardingState } from '@/lib/api';
+import { flushPendingCrest } from '@/lib/pending-crest';
 import { useGameStore } from '@/stores/gameStore';
 import { routing } from '@/i18n/routing';
 
@@ -18,7 +19,7 @@ interface AuthContextType {
   team: Team | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (account: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   /**
    * Re-fetch `/users/me` and swap the result into context. Use
@@ -376,8 +377,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [logout]);
 
-  const login = async (email: string, password: string) => {
-    const { userId } = await api.auth.login(email, password);
+  const login = async (account: string, password: string) => {
+    const { userId } = await api.auth.login(account, password);
     // Read the fresh user/onboarding from the return value —
     // the closure-local `user`/`onboarding` are the previous
     // render's snapshots and would race the `setUser` call
@@ -396,6 +397,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // value can't 404 the redirect.
     const locale = pickRedirectLocale(userData);
     if (onboardingState.hasTeam && onboardingState.team) {
+      // Fast-worker path: the claim job already finished before login
+      // returned, so `/onboarding/select` will be skipped. Flush any crest
+      // picked during registration right here and refresh context so the
+      // dashboard immediately renders the uploaded badge.
+      const uploadedCrest = await flushPendingCrest((file) =>
+        api.teams.uploadLogo(file),
+      );
+      if (uploadedCrest) {
+        await refreshOnboarding();
+      }
       const teamId = onboardingState.team.id;
       router.push(`/${locale}/dashboard?team=${teamId}`);
     } else {

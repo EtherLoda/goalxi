@@ -167,6 +167,11 @@ export class TeamSummaryResDto {
   foundedYear: number | null;
 
   @Expose()
+  @ApiProperty({ nullable: true })
+  @Type(() => Date)
+  managerSince: Date | null;
+
+  @Expose()
   @ApiProperty()
   logoUrl: string;
 
