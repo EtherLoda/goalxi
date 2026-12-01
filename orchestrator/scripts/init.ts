@@ -52,23 +52,22 @@ import {
   WeatherEntity,
   TacticsPresetEntity,
   AnnouncementEntity,
-  CupEntity,
-  CupRoundEntity,
-  CupEntryEntity,
-  CupBracketSlotEntity,
   startOfUtcDay,
 } from '@goalxi/database';
 import { DatabaseOptions } from '../src/config/database-options';
 import { InitService } from '../src/init/init.service';
 import { InitOptions } from '../src/init/init.types';
 import { resolveInitScheduleDates } from '../src/init/init-cli-dates';
+import {
+  createOraInitReporter,
+  formatDuration,
+} from '../src/init/init-cli-reporter';
 import { LeagueGenerator } from '../src/bootstrap/generators/league.generator';
 import { TeamGenerator } from '../src/bootstrap/generators/team.generator';
 import { ScheduleGenerator } from '../src/bootstrap/generators/schedule.generator';
 import { WeatherGenerator } from '../src/bootstrap/generators/weather.generator';
 import { TacticsPresetGenerator } from '../src/bootstrap/generators/tactics-preset.generator';
 import { AnnouncementGenerator } from '../src/bootstrap/generators/announcement.generator';
-import { CupGenerator } from '../src/bootstrap/generators/cup.generator';
 
 function printHelp(): void {
   console.log(
@@ -139,10 +138,6 @@ async function hasExistingInit(dataSource: DataSource): Promise<boolean> {
   if (row) {
     return true;
   }
-  // Fallback: if any league already exists, the DB has
-  // been initialized under an older scheme. Treat as
-  // "already initialized" so a bare `pnpm init:run`
-  // without --force refuses to no-op silently.
   const leagueCount = await dataSource
     .getRepository(LeagueEntity)
     .createQueryBuilder('l')
@@ -150,18 +145,18 @@ async function hasExistingInit(dataSource: DataSource): Promise<boolean> {
   return leagueCount > 0;
 }
 
-// Plain console-logging shim matching the
-// `PinoLoggerService` shape the InitService expects.
-const consoleLogger = {
-  info: (m: string) => console.log(m),
-  warn: (m: string) => console.warn(m),
+// Quiet logger shim for the CLI: normal progress is rendered cleanly by `ora`,
+// so raw info/warn/debug lines don't tear the spinner output.
+const quietLogger = {
+  info: () => undefined,
+  warn: () => undefined,
   error: (m: string) => console.error(m),
   debug: () => undefined,
 };
 
 type LOGGER_TYPE = PinoLoggerService;
 
-function asLogger<T>(logger: typeof consoleLogger): T {
+function asLogger<T>(logger: typeof quietLogger): T {
   return logger as unknown as T;
 }
 
@@ -174,6 +169,7 @@ async function main(): Promise<number> {
 
   let resolvedSeasonStart: Date;
   let resolvedOpenDate: Date;
+  let preSeasonDays = 0;
 
   if (args.wipeOnly) {
     // Wipe-only exits immediately after TRUNCATE; never validate or read
@@ -188,57 +184,81 @@ async function main(): Promise<number> {
       openDateRaw: args.openDate,
     });
     if (!resolved.ok) {
-      console.error(`[init] ${resolved.error}`);
+      console.error(`✖ ${resolved.error}`);
       return 1;
     }
     resolvedSeasonStart = resolved.seasonStart;
     resolvedOpenDate = resolved.openDate;
+    preSeasonDays = resolved.preSeasonDays;
+  }
 
-    const opensInFuture = resolvedSeasonStart.getTime() > Date.now();
+  const dbHost = process.env.DATABASE_HOST ?? 'localhost';
+  const dbPort = process.env.DATABASE_PORT ?? '5432';
+  const dbName = process.env.DATABASE_NAME ?? 'goalxi';
+
+  console.log('');
+  console.log('⚽ GoalXI Game Initialization');
+  console.log('────────────────────────────────────────────────────────');
+  console.log(`  数据库   : ${dbHost}:${dbPort}/${dbName}`);
+  if (args.wipeOnly) {
+    console.log('  模式     : 仅清空游戏数据 (--wipe-only)');
+  } else {
+    const modeLabel = args.small
+      ? '开发精简模式 (2 联赛 / 32 球队)'
+      : '完整金字塔模式 (85 联赛 / 1,360 球队)';
     const beijingStart = new Date(resolvedSeasonStart.getTime() + 8 * 3600_000)
       .toISOString()
       .slice(0, 16)
       .replace('T', ' ');
+    const statusTag =
+      resolvedSeasonStart.getTime() > Date.now() ? '季前备战中' : '已开赛';
+    console.log(`  模式     : ${modeLabel}${args.force ? ' · --force 重建' : ''}`);
     console.log(
-      `[init] server open: ${resolvedOpenDate.toISOString().slice(0, 10)} | ` +
-        `S1W1 kickoff anchor: ${resolvedSeasonStart.toISOString()} (${beijingStart} Beijing)` +
-        (resolved.preSeasonDays > 0
-          ? ` — Pre-Season window: ${resolved.preSeasonDays} day(s)`
-          : '') +
-        (opensInFuture ? ' [pre-season active]' : ' [live]'),
+      `  开服日期 : ${resolvedOpenDate.toISOString().slice(0, 10)} (UTC 00:00)`,
     );
+    console.log(
+      `  S1W1开赛 : ${resolvedSeasonStart.toISOString().slice(0, 10)} 00:00 UTC (${beijingStart} 北京时间) [${statusTag}]`,
+    );
+    if (preSeasonDays > 0) {
+      console.log(`  季前窗口 : ${preSeasonDays} 天季前备战期`);
+    }
   }
+  console.log('────────────────────────────────────────────────────────');
 
-  console.log(
-    `[init] connecting to ${process.env.DATABASE_HOST ?? 'localhost'}:${process.env.DATABASE_PORT ?? '5432'}/${process.env.DATABASE_NAME ?? '<db>'}...`,
-  );
+  const reporter = createOraInitReporter();
   const dataSource = new DataSource(DatabaseOptions.build());
-  await dataSource.initialize();
 
-  console.log('[init] connected');
+  reporter.stepStart('db', `连接数据库 ${dbHost}:${dbPort}/${dbName}...`);
+  try {
+    await dataSource.initialize();
+    reporter.stepSucceed('db', `连接数据库 — ${dbHost}:${dbPort}/${dbName}`);
+  } catch (err) {
+    reporter.stepFail('db', `连接数据库失败 — ${dbHost}:${dbPort}/${dbName}`);
+    console.error(err);
+    return 2;
+  }
 
   try {
     if (!args.force && !args.wipeOnly) {
+      reporter.stepStart('check', '检查数据库初始化状态...');
       const already = await hasExistingInit(dataSource);
       if (already) {
-        console.error(
-          '[init] DB already initialized. Re-run with --force to wipe + rebuild.',
+        reporter.stepFail(
+          'check',
+          '数据库已初始化，请加 --force 参数清空并重建',
         );
         return 1;
       }
+      reporter.stepSucceed('check', '检查数据库状态 — 空库，可安全初始化');
     }
 
-    // Hand-roll the InitService collaborators from the
-    // raw DataSource. The CLI runs outside the Nest DI
-    // container, so we instantiate each generator with
-    // its repository + the console logger.
     const ds = dataSource;
     const leagueGen = new LeagueGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds.getRepository(LeagueEntity),
     );
     const teamGen = new TeamGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds.getRepository(TeamEntity),
       ds.getRepository(PlayerEntity),
       ds.getRepository(StaffEntity),
@@ -247,38 +267,29 @@ async function main(): Promise<number> {
       ds,
     );
     const scheduleGen = new ScheduleGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds.getRepository(MatchEntity),
       ds.getRepository(LeagueEntity),
       ds.getRepository(TeamEntity),
       ds.getRepository(StadiumEntity),
     );
     const weatherGen = new WeatherGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds.getRepository(WeatherEntity),
     );
     const presetGen = new TacticsPresetGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds.getRepository(TacticsPresetEntity),
       ds.getRepository(TeamEntity),
       ds.getRepository(PlayerEntity),
     );
     const announcementGen = new AnnouncementGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds.getRepository(AnnouncementEntity),
-    );
-    const cupGen = new CupGenerator(
-      asLogger<LOGGER_TYPE>(consoleLogger),
-      ds.getRepository(CupEntity),
-      ds.getRepository(CupRoundEntity),
-      ds.getRepository(CupEntryEntity),
-      ds.getRepository(CupBracketSlotEntity),
-      ds.getRepository(TeamEntity),
-      ds.getRepository(LeagueEntity),
     );
 
     const svc = new InitService(
-      asLogger<LOGGER_TYPE>(consoleLogger),
+      asLogger<LOGGER_TYPE>(quietLogger),
       ds,
       leagueGen,
       teamGen,
@@ -286,7 +297,6 @@ async function main(): Promise<number> {
       weatherGen,
       presetGen,
       announcementGen,
-      cupGen,
     );
 
     const options: InitOptions = {
@@ -295,18 +305,24 @@ async function main(): Promise<number> {
       force: args.force,
       wipeOnly: args.wipeOnly,
       small: args.small,
+      reporter,
     };
     const result = await svc.run(options);
 
-    console.log(
-      `[init] ✅ done in ${result.elapsedMs}ms` +
-        (result.leagues !== undefined
-          ? ` — ${result.leagues} leagues, ${result.teams} teams, ${result.matches} matches`
-          : ''),
-    );
+    console.log('────────────────────────────────────────────────────────');
+    if (result.wiped) {
+      console.log(`✅ 清库完成，总耗时 ${formatDuration(result.elapsedMs)}`);
+    } else {
+      console.log(
+        `✅ 初始化全部完成，总耗时 ${formatDuration(result.elapsedMs)} — ` +
+          `${result.leagues ?? 0} 联赛 · ${(result.teams ?? 0).toLocaleString()} 球队 · ${(result.matches ?? 0).toLocaleString()} 场比赛`,
+      );
+    }
+    console.log('');
     return 0;
   } catch (err) {
-    console.error('[init] ❌ failed:', err);
+    reporter.stopIfSpinning();
+    console.error('\n❌ 初始化失败:', err);
     return 2;
   } finally {
     await dataSource.destroy();
@@ -316,7 +332,7 @@ async function main(): Promise<number> {
 main().then(
   (code) => process.exit(code),
   (err) => {
-    console.error('[init] ❌ uncaught:', err);
+    console.error('\n❌ 未捕获异常:', err);
     process.exit(2);
   },
 );

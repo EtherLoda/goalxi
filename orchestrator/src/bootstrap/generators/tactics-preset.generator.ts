@@ -61,7 +61,9 @@ export class TacticsPresetGenerator {
     private readonly playerRepo: Repository<PlayerEntity>,
   ) {}
 
-  async generate(): Promise<void> {
+  async generate(options?: {
+    onProgress?: (current: number, total: number) => void;
+  }): Promise<void> {
     const teams = await this.teamRepo.find();
     if (teams.length === 0) {
       this.logger.info('[TacticsPresetGenerator] no teams, skipping');
@@ -83,6 +85,7 @@ export class TacticsPresetGenerator {
       this.logger.info(
         `[TacticsPresetGenerator] all ${teams.length} team(s) already have a default preset, skipping`,
       );
+      options?.onProgress?.(teams.length, teams.length);
       return;
     }
 
@@ -91,21 +94,26 @@ export class TacticsPresetGenerator {
     // to load in a single query, so we batch by team
     // id and rely on the team index on `player.teamId`.
     const created: TacticsPresetEntity[] = [];
+    let processed = 0;
+    options?.onProgress?.(0, toCreate.length);
     for (const team of toCreate) {
       const players = await this.playerRepo.find({
         where: { teamId: team.id },
       });
       const preset = this.buildPreset(team, players);
       created.push(preset);
+      processed++;
       // Save in batches of 50 to keep the
       // parameterised INSERT size manageable.
       if (created.length >= 50) {
         await this.presetRepo.save(created.splice(0, created.length));
+        options?.onProgress?.(processed, toCreate.length);
       }
     }
     if (created.length > 0) {
       await this.presetRepo.save(created);
     }
+    options?.onProgress?.(toCreate.length, toCreate.length);
 
     this.logger.info(
       `[TacticsPresetGenerator] created ${toCreate.length} default preset(s) for ${toCreate.length} new team(s)`,

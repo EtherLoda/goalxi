@@ -39,7 +39,6 @@ import { InjuryRecoveryService } from './injury-recovery.service';
 import { MoraleDailyService } from './morale-daily.service';
 import { WeeklySettlementService } from './weekly-settlement.service';
 import { MatchSchedulerService } from './match-scheduler.service';
-import { CupSchedulerService } from './cup-scheduler.service';
 
 import { SeasonSchedulerService } from './season-scheduler.service';
 
@@ -166,7 +165,7 @@ import { NotificationModule } from '../notification/notification.module';
     MoraleDailyService,
     WeeklySettlementService,
     MatchSchedulerService,
-    CupSchedulerService,
+    // CupSchedulerService intentionally omitted while cup competition is disabled.
 
     SeasonSchedulerService,
 
@@ -196,7 +195,7 @@ import { NotificationModule } from '../notification/notification.module';
     MoraleDailyService,
     WeeklySettlementService,
     MatchSchedulerService,
-    CupSchedulerService,
+    // CupSchedulerService intentionally omitted while cup competition is disabled.
 
     SeasonSchedulerService,
 

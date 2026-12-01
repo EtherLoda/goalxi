@@ -133,7 +133,6 @@ export function buildSidebarNavGroups({
     { labelKey: "squad", href: `/${locale}/teams/squad?team=${teamIdParam}`, icon: "groups" },
     { labelKey: "matches", href: `/${locale}/matches?team=${teamIdParam}`, icon: "calendar_month" },
     ...(leagueItem ? [leagueItem] : []),
-    { labelKey: "cup", href: `/${locale}/cup`, icon: "workspace_premium" },
     { labelKey: "training", href: `/${locale}/training?team=${teamIdParam}`, icon: "fitness_center" },
     { labelKey: "staff", href: `/${locale}/staff?team=${teamIdParam}`, icon: "groups" },
     { labelKey: "medical", href: `/${locale}/club/medical?team=${teamIdParam}`, icon: "medical_services" },

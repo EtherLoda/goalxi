@@ -96,7 +96,12 @@ export class ScheduleGenerator {
    * 30 rounds per league (16 teams × double round-robin) ×
    * 85 leagues = 20,400 matches for the full pyramid.
    */
-  async generateSeason1Schedule(initDate: Date): Promise<void> {
+  async generateSeason1Schedule(
+    initDate: Date,
+    options?: {
+      onProgress?: (current: number, total: number, detail?: string) => void;
+    },
+  ): Promise<void> {
     // RFC 0002: the bootstrap only ever emits senior fixtures; youth rows
     // (created later by the weekly tick) must not make this guard skip.
     const count = await this.matchRepo.count({
@@ -116,19 +121,6 @@ export class ScheduleGenerator {
         `first kickoff=${this.matchStart(0, weekOneMonday).toISOString()})...`,
     );
 
-    // Pre-fetch every stadium ONCE. The round-robin generates
-    // 20,400 matches for the full 85-league pyramid; looking
-    // up the venue per-match would be 20,400 PK lookups.
-    // One `SELECT id, team_id` over the stadium table is
-    // a single round-trip and the result is small
-    // (≤ team count rows). The map is then used by both
-    // legs of every round-robin to stamp `match.stadium_id`
-    // so the FE's `/matches/:id` venue column is non-null
-    // on a freshly-initialised DB (previously it was
-    // silently null because this generator never set the
-    // column, and only the historical backfill in
-    // migration 1721000000001-AddMatchStadiumId patched
-    // existing rows — fresh init rows were left null).
     const stadiumRows = await this.stadiumRepo.find({
       select: ['id', 'teamId'],
     });
@@ -143,6 +135,7 @@ export class ScheduleGenerator {
       weekOneMonday,
       season: 1,
       stadiumIdByTeam,
+      onProgress: options?.onProgress,
     });
 
     this.logger.info(
@@ -156,10 +149,14 @@ export class ScheduleGenerator {
     weekOneMonday: Date;
     season: number;
     stadiumIdByTeam: Map<string, string>;
+    onProgress?: (current: number, total: number, detail?: string) => void;
   }): Promise<number> {
     const leagues = await this.leagueRepo.find();
     let total = 0;
+    let leagueIdx = 0;
+    options.onProgress?.(0, leagues.length);
     for (const league of leagues) {
+      leagueIdx++;
       const teams = await this.teamRepo.find({
         where: { leagueId: league.id },
       });
@@ -169,30 +166,10 @@ export class ScheduleGenerator {
         this.logger.warn(
           `[ScheduleGenerator] League "${league.name}" has only ${teamIds.length} teams, skipping`,
         );
+        options.onProgress?.(leagueIdx, leagues.length, league.name);
         continue;
       }
 
-      // Upper bound, and it is load-bearing. The double round-robin is
-      // `2 * (N - 1)` rounds, and a round's week is
-      // `floor(round / ROUNDS_PER_WEEK) + 1`. The last round therefore
-      // lands on week `floor((2N - 3) / 3) + 1`.
-      //
-      // The season is `SEASON_LENGTH_WEEKS` weeks, but the final one is
-      // the promotion/relegation playoff week, so league fixtures may only
-      // reach week `SEASON_LENGTH_WEEKS - 1` (10). That caps N at 16 — exactly, with
-      // no slack, since 30 rounds is precisely 10 x 3:
-      //
-      //   N = 16  30 rounds  last round week 10  ok
-      //   N = 17  32 rounds  last round week 11  collides with playoffs
-      //   N = 18  34 rounds  last round week 12  past the end of the season
-      //
-      // Both failure modes are silent: the league fixtures simply share a
-      // matchweek with the playoffs, or carry a `week` no season
-      // transition ever fires for.
-      //
-      // This is not new with the 11-week season — the 16-week shape
-      // collided at N = 17 as well (32 rounds → week 16) — but there is
-      // less headroom now. The production pyramid tops out at 16.
       const regularSeasonWeeks = GAME_SETTINGS.SEASON_LENGTH_WEEKS - 1;
       const requiredRounds = 2 * (teamIds.length - 1);
       const lastRoundWeek =
@@ -218,6 +195,7 @@ export class ScheduleGenerator {
       });
       await this.matchRepo.save(matches);
       total += matches.length;
+      options.onProgress?.(leagueIdx, leagues.length, league.name);
     }
     return total;
   }

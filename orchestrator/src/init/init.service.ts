@@ -14,7 +14,6 @@ import { ScheduleGenerator } from '../bootstrap/generators/schedule.generator';
 import { WeatherGenerator } from '../bootstrap/generators/weather.generator';
 import { TacticsPresetGenerator } from '../bootstrap/generators/tactics-preset.generator';
 import { AnnouncementGenerator } from '../bootstrap/generators/announcement.generator';
-import { CupGenerator } from '../bootstrap/generators/cup.generator';
 import { InitOptions } from './init.types';
 
 /**
@@ -73,7 +72,6 @@ export class InitService {
     private readonly weatherGenerator: WeatherGenerator,
     private readonly tacticsPresetGenerator: TacticsPresetGenerator,
     private readonly announcementGenerator: AnnouncementGenerator,
-    private readonly cupGenerator: CupGenerator,
   ) {}
 
   /**
@@ -83,17 +81,41 @@ export class InitService {
    */
   async run(options: InitOptions): Promise<InitResult> {
     const start = Date.now();
+    const reporter = options.reporter;
     const seasonStart = startOfUtcDay(options.initDate);
     const openDate = startOfUtcDay(options.openDate ?? seasonStart);
+    const openIso = openDate.toISOString().split('T')[0];
+    const seasonIso = seasonStart.toISOString().split('T')[0];
     this.logger.info(
-      `[Init] start (openDate=${openDate.toISOString().split('T')[0]}, ` +
-        `seasonStart=${seasonStart.toISOString().split('T')[0]}, ` +
+      `[Init] start (openDate=${openIso}, seasonStart=${seasonIso}, ` +
         `force=${options.force}, wipeOnly=${options.wipeOnly}, small=${options.small})`,
     );
 
+    const runStep = async <T>(
+      id: string,
+      startLabel: string,
+      fn: () => Promise<T>,
+      succeedLabel: (value: T) => string,
+    ): Promise<T> => {
+      reporter?.stepStart(id, startLabel);
+      try {
+        const value = await fn();
+        reporter?.stepSucceed(id, succeedLabel(value));
+        return value;
+      } catch (err) {
+        reporter?.stepFail(id, `${startLabel} 失败`);
+        throw err;
+      }
+    };
+
     // 1. wipe
     if (options.force || options.wipeOnly) {
-      const wiped = await this.wipeAllData();
+      const wiped = await runStep(
+        'wipe',
+        '清空旧游戏数据表...',
+        () => this.wipeAllData(),
+        (w) => `清空旧游戏数据 — 已清空 ${w.tables} 张表（保留论坛版块与字典表）`,
+      );
       this.logger.warn(`[Init] wiped ${wiped.tables} table(s)`);
       if (options.wipeOnly) {
         return {
@@ -104,21 +126,34 @@ export class InitService {
     }
 
     // 2. leagues
-    await this.leagueGenerator.generatePyramid({ small: options.small });
+    await runStep(
+      'leagues',
+      options.small
+        ? '生成联赛金字塔（开发模式: I + II.1）...'
+        : '生成联赛金字塔（CN: I ~ IV.64）...',
+      () => this.leagueGenerator.generatePyramid({ small: options.small }),
+      () =>
+        options.small
+          ? '生成联赛金字塔 — 2 个联赛（I, II.1）'
+          : '生成联赛金字塔 — 85 个联赛（I ~ IV.64）',
+    );
     this.logger.info('[Init] leagues ensured');
 
-    // 3. teams (includes the post-enrichment pass for
-    //    city, foundedYear, jerseyTertiary, eloRating,
-    //    bio, and stadium.name). Bot teams have no
-    //    owning user — `team.userId` lands as null
-    //    for every row, no fake `bot_manager` user is
-    //    created. The onboarding claim flow is the
-    //    only path that flips a team to a real
-    //    owner. See `CreateTeamParams.userId` for the
-    //    rationale.
-    await this.teamGenerator.generateAllTeams({
-      small: options.small,
-    });
+    // 3. teams (includes squad + finance + fan + stadium + standing + post-enrichment)
+    const expectedTeams = options.small ? 32 : 1360;
+    await runStep(
+      'teams',
+      `创建球队与球员（0/${expectedTeams} 队）...`,
+      () =>
+        this.teamGenerator.generateAllTeams({
+          small: options.small,
+          onProgress: (current, total, detail) => {
+            reporter?.stepProgress('teams', current, total, detail);
+          },
+        }),
+      () =>
+        `创建球队与球员 — ${expectedTeams.toLocaleString()} 支球队 / ${(expectedTeams * 16).toLocaleString()} 名球员（含球场、财务、球迷、积分榜、省份与 ELO）`,
+    );
     this.logger.info('[Init] teams ensured');
 
     // Compute weather window: if there is a pre-season window
@@ -132,47 +167,100 @@ export class InitService {
     const weatherStart = preSeasonDays > 0 ? openDate : seasonStart;
     const weatherDays = preSeasonDays + 7;
 
-    // 4-8. presets / schedule / weather / announcements / cup
+    // 4-7. presets / schedule / weather / announcements
     //     all read from the team + league tables that
     //     steps 2-3 just populated, and they each write
     //     to a disjoint table (`tactics_preset`, `match`,
-    //     `weather`, `announcement`, `cup*`). Run them in
+    //     `weather`, `announcement`). Run them in
     //     parallel via Promise.all instead of serially.
+    //     Cup generation is intentionally disabled for now.
+    const parallelState = {
+      presets: `0/${expectedTeams}`,
+      schedule: `0/${options.small ? 2 : 85}`,
+      weather: '生成中',
+      announcements: '生成中',
+    };
+    const updateParallelText = () => {
+      reporter?.stepText?.(
+        'parallel',
+        `并行生成配套数据 — 阵型 ${parallelState.presets} · 赛程 ${parallelState.schedule} · 天气 ${parallelState.weather} · 公告 ${parallelState.announcements}`,
+      );
+    };
+
     const [
       presetsResult,
       scheduleResult,
       weatherResult,
       announcementResult,
-      cupResult,
-    ] = await Promise.all([
-      this.tacticsPresetGenerator.generate().then(() => 'tactics presets'),
-      this.scheduleGenerator
-        .generateSeason1Schedule(seasonStart)
-        .then(() => 'schedule'),
-      this.weatherGenerator
-        .generateInitialWeather(weatherStart, weatherDays)
-        .then(() => 'weather'),
-      this.announcementGenerator
-        .generate(seasonStart, openDate)
-        .then(() => 'announcements'),
-      this.cupGenerator
-        .generateCupForSeason(1, seasonStart)
-        .then(() => 'national cup'),
-    ]);
+    ] = await runStep(
+      'parallel',
+      '并行生成默认阵型、赛季赛程、天气预报与开服公告...',
+      () =>
+        Promise.all([
+          this.tacticsPresetGenerator
+            .generate({
+              onProgress: (current, total) => {
+                parallelState.presets =
+                  current >= total ? '✓' : `${current}/${total}`;
+                updateParallelText();
+              },
+            })
+            .then(() => {
+              parallelState.presets = '✓';
+              updateParallelText();
+              return 'tactics presets';
+            }),
+          this.scheduleGenerator
+            .generateSeason1Schedule(seasonStart, {
+              onProgress: (current, total) => {
+                parallelState.schedule =
+                  current >= total ? '✓' : `${current}/${total} 联赛`;
+                updateParallelText();
+              },
+            })
+            .then(() => {
+              parallelState.schedule = '✓';
+              updateParallelText();
+              return 'schedule';
+            }),
+          this.weatherGenerator
+            .generateInitialWeather(weatherStart, weatherDays)
+            .then(() => {
+              parallelState.weather = '✓';
+              updateParallelText();
+              return 'weather';
+            }),
+          this.announcementGenerator
+            .generate(seasonStart, openDate)
+            .then(() => {
+              parallelState.announcements = '✓';
+              updateParallelText();
+              return 'announcements';
+            }),
+        ]),
+      () =>
+        `生成配套数据 — 默认阵型 ✓ · S1 联赛赛程 ✓ · ${weatherDays} 天天气预报 ✓ · 开服公告 ✓`,
+    );
     this.logger.info(
       `[Init] parallel pass ensured (${[
         presetsResult,
         scheduleResult,
         weatherResult,
         announcementResult,
-        cupResult,
       ].join(', ')})`,
     );
 
-    // 9. system_config anchors — written LAST so an interrupted or failed
+    // 8. system_config anchors — written LAST so an interrupted or failed
     //    init never leaves a half-populated DB marked as initialized.
-    await this.writeConfigDate(SYSTEM_CONFIG_OPEN_DATE_KEY, openDate);
-    await this.writeInitDate(seasonStart);
+    await runStep(
+      'config',
+      '写入系统时间锚点 (open_date / init_date)...',
+      async () => {
+        await this.writeConfigDate(SYSTEM_CONFIG_OPEN_DATE_KEY, openDate);
+        await this.writeInitDate(seasonStart);
+      },
+      () => `写入系统时间锚点 — open_date=${openIso}, init_date=${seasonIso}`,
+    );
 
     // summary
     const summary = await this.summarize();

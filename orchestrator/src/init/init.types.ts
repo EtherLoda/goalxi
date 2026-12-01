@@ -7,6 +7,24 @@
  * tests can call `InitService.run` directly without spawning
  * a subprocess.
  */
+/**
+ * Optional progress reporter consumed by `InitService.run()`.
+ * The CLI (`scripts/init.ts`) wires this to an `ora`-backed terminal UI with
+ * spinners and progress bars; tests and programmatic callers can omit it.
+ */
+export interface InitProgressReporter {
+  stepStart(id: string, label: string): void;
+  stepProgress(
+    id: string,
+    current: number,
+    total: number,
+    detail?: string,
+  ): void;
+  stepText?(id: string, text: string): void;
+  stepSucceed(id: string, label: string): void;
+  stepFail(id: string, label: string): void;
+}
+
 export interface InitOptions {
   /**
    * Season 1 Week 1 opening Monday (00:00 UTC). Stored in
@@ -49,4 +67,7 @@ export interface InitOptions {
    * minutes). The full pyramid is the production default.
    */
   small: boolean;
+
+  /** Optional terminal/UI progress reporter (used by the CLI). */
+  reporter?: InitProgressReporter;
 }

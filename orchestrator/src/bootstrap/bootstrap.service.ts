@@ -6,7 +6,6 @@ import { ScheduleGenerator } from './generators/schedule.generator';
 import { WeatherGenerator } from './generators/weather.generator';
 import { TacticsPresetGenerator } from './generators/tactics-preset.generator';
 import { AnnouncementGenerator } from './generators/announcement.generator';
-import { CupGenerator } from './generators/cup.generator';
 import {
   SYSTEM_CONFIG_INIT_DATE_KEY,
   SystemConfigEntity,
@@ -52,7 +51,6 @@ export class BootstrapService implements OnModuleInit {
     private readonly weatherGenerator: WeatherGenerator,
     private readonly tacticsPresetGenerator: TacticsPresetGenerator,
     private readonly announcementGenerator: AnnouncementGenerator,
-    private readonly cupGenerator: CupGenerator,
   ) {}
 
   async onModuleInit() {
@@ -95,14 +93,7 @@ export class BootstrapService implements OnModuleInit {
     await this.weatherGenerator.generateInitialWeather(initDate);
     await this.tacticsPresetGenerator.generate();
     await this.announcementGenerator.generate(initDate, openDate ?? undefined);
-    // Cup is generated for the CURRENT season — same number
-    // the schedule generator uses. For season 2+ the
-    // season-transition cron will call this with the new
-    // season number (TBD; MVP is season 1 only).
-    // Pass `initDate` so the cup rounds get concrete
-    // `scheduledAt` values anchored to the same season-1
-    // week-1 Monday the league schedule uses.
-    await this.cupGenerator.generateCupForSeason(1, initDate);
+    // Cup generation is intentionally disabled for now.
     this.logger.info(
       `[Bootstrap] gap-fill complete in ${Date.now() - start}ms (no-op if all data already present)`,
     );

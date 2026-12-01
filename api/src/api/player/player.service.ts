@@ -15,6 +15,7 @@ import {
   PlayerEntity,
   PlayerSkills,
   PROMOTION_REVEAL_THRESHOLD,
+  rollInitialCondition,
   StaffEntity,
   StaffRole,
 } from '@goalxi/database';
@@ -302,6 +303,8 @@ export class PlayerService {
         currentSkills,
         potentialSkills,
         potentialAbility,
+        form: rollInitialCondition(),
+        stamina: rollInitialCondition(),
         currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper),
       });
 

@@ -727,8 +727,8 @@ export async function generateTeamSquad(
             Math.max(0, age - 18) * (8 + Math.random() * 6)) *
             10,
         ) / 10,
-      form: 3,
-      stamina: 3,
+      form: rollInitialCondition(),
+      stamina: rollInitialCondition(),
       matchMinutes: 0,
       currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper),
       // v2 — primary path.
@@ -744,6 +744,18 @@ export async function generateTeamSquad(
   }
 
   return players;
+}
+
+/**
+ * Symmetric triangular distribution on `[1.50, 5.50]` with exact mean `3.50`
+ * (std dev ≈ 0.82, 2 decimal places). Used for freshly generated players'
+ * initial `form` and `stamina` so every starting squad has natural highs
+ * and lows instead of flat 3.0 values, while staying strictly inside
+ * `[FORM_MIN, FORM_MAX]` and `[STAMINA_MIN, STAMINA_MAX]`.
+ */
+export function rollInitialCondition(random: () => number = Math.random): number {
+  const value = 1.5 + (random() + random()) * 2.0;
+  return Math.round(value * 100) / 100;
 }
 
 /**

@@ -37,7 +37,6 @@ describe("sidebar-nav", () => {
       "squad",
       "matches",
       "league",
-      "cup",
       "training",
       "staff",
       "medical",

@@ -246,6 +246,8 @@ const NAME_STYLES: ReadonlyArray<{
  */
 export interface GenerateAllTeamsOptions {
   small?: boolean;
+  /** Optional progress callback fired after each team is created and during enrichment. */
+  onProgress?: (current: number, total: number, detail?: string) => void;
 }
 
 /**
@@ -424,18 +426,33 @@ export class TeamGenerator {
     // a collision is impossible across leagues.
     const usedNames = new Set<string>();
     const usedShortCodes = new Set<string>();
+    const totalTeams = targetLeagues.reduce(
+      (sum, league) => sum + league.maxTeams,
+      0,
+    );
 
     let teamCount = 0;
+    options.onProgress?.(0, totalTeams);
     for (const league of targetLeagues) {
       const pool = pickNamesForLeague(league.tier, league.maxTeams, usedNames);
       for (let i = 0; i < league.maxTeams; i++) {
         await this.createBotTeam(league, pool[i], usedShortCodes);
         teamCount++;
+        options.onProgress?.(
+          teamCount,
+          totalTeams,
+          `${league.name} · ${pool[i]}`,
+        );
       }
     }
 
     this.logger.info(
       `[TeamGenerator] Created ${teamCount} teams; running post-enrichment (country, province, foundedYear, jerseyTertiary, eloRating, bio, stadium.name)`,
+    );
+    options.onProgress?.(
+      totalTeams,
+      totalTeams,
+      '批量写入省份 / 球场 / ELO / 简介...',
     );
     await this.enrichAllTeams();
   }

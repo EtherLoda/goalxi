@@ -15,7 +15,6 @@ import { TransferModule } from './transfer.module';
 import { BootstrapModule } from './bootstrap/bootstrap.module';
 import { StadiumConstructionModule } from './stadium-construction.module';
 import { SeniorDeclineModule } from './senior-decline.module';
-import { CupModule } from './cup.module';
 import { YouthModule } from './youth.module';
 import { CronLockModule } from './common/cron-lock/cron-lock.service';
 
@@ -60,7 +59,7 @@ const isDevelopmentFromEnv = () =>
     BootstrapModule,
     StadiumConstructionModule,
     SeniorDeclineModule,
-    CupModule,
+    // CupModule is intentionally disabled for now (cup competition deferred).
     // RFC 0002: the youth academy Thursday tick. Queues
     // `weekly-youth-<season>-week<n>` alongside the other settlements.
     YouthModule,

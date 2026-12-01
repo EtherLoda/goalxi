@@ -301,12 +301,12 @@ describe('InitService — parallel pass (5-8)', () => {
       'scheduleGenerator',
       'weatherGenerator',
       'announcementGenerator',
-      'cupGenerator',
     ]) {
       const paIdx = code.indexOf('Promise.all(');
       const slice = code.slice(paIdx, paIdx + 2000);
       expect(slice).toContain(name);
     }
+    expect(code).not.toContain('cupGenerator');
   });
 
   it('writes system_config.init_date AFTER the parallel generator pass completes', () => {
