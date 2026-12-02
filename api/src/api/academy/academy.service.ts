@@ -463,9 +463,41 @@ export class AcademyService implements OnModuleInit {
       order: { season: 'DESC', week: 'DESC', slotIndex: 'ASC' },
       take: span * YOUTH_SLOT_COUNT,
     });
-    const ids = [...new Set(logs.map((row) => row.playerId))];
+    const latestLog = await this.logRepo.findOne({
+      where: { teamId: team.id },
+      order: { season: 'DESC', week: 'DESC' },
+      select: ['season', 'week'],
+    });
+    const latestWeekLogs = latestLog
+      ? await this.logRepo.find({
+          where: { teamId: team.id, season: latestLog.season, week: latestLog.week },
+          order: { slotIndex: 'ASC', playerId: 'ASC' },
+        })
+      : [];
+    const noteworthyLatest = latestWeekLogs
+      .filter((row) => {
+        if (row.slotIndex !== null) return true;
+        const b = row.breakdown ?? null;
+        return (
+          (b?.revealedDetails?.length ?? 0) > 0 ||
+          (b?.revealed?.length ?? 0) > 0
+        );
+      })
+      .sort((a, b) => {
+        if (a.slotIndex !== null && b.slotIndex !== null) return a.slotIndex - b.slotIndex;
+        if (a.slotIndex !== null) return -1;
+        if (b.slotIndex !== null) return 1;
+        return a.playerId - b.playerId;
+      });
+
+    const ids = [
+      ...new Set([
+        ...logs.map((row) => row.playerId),
+        ...noteworthyLatest.map((row) => row.playerId),
+      ]),
+    ];
     const people = ids.length
-      ? await this.youthRepo.find({ where: { id: In(ids) }, select: ['id', 'name', 'position'] })
+      ? await this.youthRepo.find({ where: { id: In(ids) } })
       : [];
     const byId = new Map(people.map((p) => [p.id, p]));
     const groups = new Map<string, { season: number; week: number; rows: unknown[] }>();
@@ -487,6 +519,71 @@ export class AcademyService implements OnModuleInit {
         reason: b?.reason ?? null,
       });
     }
+
+    const latestUpdate = latestLog && noteworthyLatest.length > 0
+      ? {
+          season: latestLog.season,
+          week: latestLog.week,
+          entries: noteworthyLatest.map((row) => {
+            const player = byId.get(row.playerId) ?? null;
+            const fog = player ? this.fogOf(player) : null;
+            const b = row.breakdown ?? null;
+            const rawReveals =
+              b?.revealedDetails && b.revealedDetails.length > 0
+                ? b.revealedDetails
+                : (b?.revealed ?? []).map((skill) => ({
+                    skill,
+                    side: 'current' as const,
+                  }));
+            const reveals = rawReveals.map((item) => {
+              let level: number | null = null;
+              if (player && fog) {
+                if (item.side === 'current' && fogCurrentKnown(fog, item.skill) >= 1) {
+                  level = Math.floor(getSkillLevel(player.currentSkills, item.skill));
+                } else if (item.side === 'potential' && fogPotentialKnown(fog, item.skill) >= 1) {
+                  level = Math.floor(getSkillLevel(player.potentialSkills, item.skill));
+                }
+              }
+              return { skill: item.skill, side: item.side, level };
+            });
+
+            const trainedCurrentKnown = Boolean(
+              player && fog && row.skillKey && fogCurrentKnown(fog, row.skillKey) >= 1,
+            );
+            const trainedPotentialKnown = Boolean(
+              player && fog && row.skillKey && fogPotentialKnown(fog, row.skillKey) >= 1,
+            );
+            const trainedCurrentLevel =
+              trainedCurrentKnown && player && row.skillKey
+                ? Math.floor(getSkillLevel(player.currentSkills, row.skillKey))
+                : null;
+            const trainedPotentialLevel =
+              trainedPotentialKnown && player && row.skillKey
+                ? Math.floor(getSkillLevel(player.potentialSkills, row.skillKey))
+                : null;
+            const leveledUp =
+              typeof b?.skillFrom === 'number' &&
+              typeof b?.skillTo === 'number' &&
+              Math.floor(b.skillTo) > Math.floor(b.skillFrom);
+
+            return {
+              playerId: row.playerId,
+              playerName: player?.name ?? null,
+              latinName: player?.latinName ?? null,
+              position: player?.position ?? null,
+              inSlot: row.slotIndex !== null,
+              slotIndex: row.slotIndex,
+              skillKey: row.skillKey,
+              exposureMinutes: row.exposureMinutes,
+              leveledUp,
+              trainedCurrentLevel,
+              trainedPotentialLevel,
+              reveals,
+            };
+          }),
+        }
+      : null;
+
     return {
       season,
       week,
@@ -494,6 +591,7 @@ export class AcademyService implements OnModuleInit {
       slots: academy.slotPlayerIds ?? [],
       trainingFocus: normalizeYouthTrainingFocus(academy.trainingFocus),
       coach: academy.coachStaffId ? await this.staffSummary(academy.coachStaffId) : null,
+      latestUpdate,
       history: [...groups.values()],
     };
   }

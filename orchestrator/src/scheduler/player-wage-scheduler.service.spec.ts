@@ -268,10 +268,10 @@ describe('PlayerWageSchedulerService (regression for #A — jobId dedup)', () =>
 
     await service.processBirthdayWageUpdates();
 
-    expect(qb.leftJoin).toHaveBeenCalledWith(
-      'team',
-      'team.id = player.team_id',
-    );
+    // Must join the `player.team` relation with alias `team`; passing
+    // `leftJoin('team', 'team.id = player.team_id')` makes TypeORM treat
+    // the condition string as the SQL alias and breaks `team.*` in WHERE.
+    expect(qb.leftJoin).toHaveBeenCalledWith('player.team', 'team');
     const predicates = qb.andWhere.mock.calls.map((c) => String(c[0]));
     expect(predicates).toContain('player.is_youth = false');
     expect(predicates.some((p) => p.includes('is_bot = false'))).toBe(true);

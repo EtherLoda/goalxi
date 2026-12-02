@@ -71,6 +71,33 @@ export interface AcademyTrainingSlotRow {
 
 export type YouthTrainingFocus = "physical" | "attacking" | "defending" | "goalkeeper";
 
+export interface AcademyTrainingRevealItem {
+  skill: string;
+  side: "current" | "potential";
+  level: number | null;
+}
+
+export interface AcademyTrainingUpdateEntry {
+  playerId: number;
+  playerName: string | null;
+  latinName: string | null;
+  position: string | null;
+  inSlot: boolean;
+  slotIndex: number | null;
+  skillKey: string | null;
+  exposureMinutes: number;
+  leveledUp: boolean;
+  trainedCurrentLevel: number | null;
+  trainedPotentialLevel: number | null;
+  reveals: AcademyTrainingRevealItem[];
+}
+
+export interface AcademyLatestTrainingUpdate {
+  season: number;
+  week: number;
+  entries: AcademyTrainingUpdateEntry[];
+}
+
 export interface AcademyTrainingState {
   season: number;
   week: number;
@@ -78,6 +105,7 @@ export interface AcademyTrainingState {
   slots: number[];
   trainingFocus: YouthTrainingFocus;
   coach: AcademyStaff | null;
+  latestUpdate: AcademyLatestTrainingUpdate | null;
   history: { season: number; week: number; rows: AcademyTrainingSlotRow[] }[];
 }
 

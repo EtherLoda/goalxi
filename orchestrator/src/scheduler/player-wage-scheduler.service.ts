@@ -116,7 +116,7 @@ export class PlayerWageSchedulerService {
     // processor's own pass-through.
     const rows = await this.playerRepo
       .createQueryBuilder('player')
-      .leftJoin('team', 'team.id = player.team_id')
+      .leftJoin('player.team', 'team')
       .where(
         'MOD(:today - player.created_day, :yearDays) BETWEEN 0 AND :catchup',
         {

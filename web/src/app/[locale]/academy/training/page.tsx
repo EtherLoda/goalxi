@@ -9,21 +9,19 @@ import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNot
 import {
   api,
   type AcademyPlayer,
-  type AcademyTrainingSlotRow,
   type AcademyTrainingState,
   type YouthTrainingFocus,
 } from "@/lib/api";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
 import { AcademyLoading, Toast } from "@/components/academy/AcademyUi";
+import { buildCoachTrainingNote } from "@/components/academy/coach-training-note";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
-import { SKILL_LEVELS } from "@/lib/scout-narrative";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
-import { playerInitials } from "@/lib/player-name";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 
 const SLOT_COUNT = 3;
-const FULL_MATCH = 90;
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 const TRAINING_FOCUSES: readonly YouthTrainingFocus[] = [
   "physical",
@@ -71,6 +69,8 @@ function TrainingInner() {
   const [isDragOverCard, setIsDragOverCard] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [activeNotePlayerId, setActiveNotePlayerId] = useState<number | null>(null);
+  const [readNoteIds, setReadNoteIds] = useState<Set<number>>(() => new Set());
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const toDraft = (slots: number[]) =>
@@ -268,9 +268,20 @@ function TrainingInner() {
     coach?.portraitKey && STAFF_PORTRAIT_BASE_URL
       ? `${STAFF_PORTRAIT_BASE_URL}/360/${coach.portraitKey}.webp`
       : null;
-  const language = locale === "zh" ? "zh" : "en";
-  const levelLabel = (v: number | null) =>
-    v === null ? "?" : (SKILL_LEVELS[Math.floor(v)]?.[language] ?? String(Math.floor(v)));
+  const language: "zh" | "en" = locale === "zh" ? "zh" : "en";
+  const latestUpdate = state?.latestUpdate ?? null;
+  const activeNoteEntry =
+    latestUpdate?.entries.find((entry) => entry.playerId === activeNotePlayerId) ?? null;
+
+  const openNote = (playerId: number) => {
+    setActiveNotePlayerId((current) => (current === playerId ? null : playerId));
+    setReadNoteIds((prev) => {
+      if (prev.has(playerId)) return prev;
+      const next = new Set(prev);
+      next.add(playerId);
+      return next;
+    });
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5 p-4 md:p-6">
@@ -571,64 +582,136 @@ function TrainingInner() {
             </div>
           </GlassPanel>
 
-          {/* History */}
+          {/* Latest week coach report: name chips only; click to read coach commentary */}
           <GlassPanel size="sm" className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-0.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent">
                   <AppIcon name="trending_up" className="text-lg" />
                 </span>
                 <div>
-                  <h2 className="font-headline text-title font-bold text-on-surface">{t("training.historyTitle")}</h2>
-                  <p className="text-label text-on-surface-variant">{t("training.historyHint")}</p>
+                  <h2 className="font-headline text-title font-bold text-on-surface">
+                    {t("training.latestTitle")}
+                  </h2>
+                  <p className="text-label text-on-surface-variant">
+                    {t("training.latestHint")}
+                  </p>
                 </div>
               </div>
-              {state ? (
-                <span className="rounded bg-surface-container-high px-1.5 py-0.5 font-label text-[10px] tabular-nums text-on-surface-variant">
-                  {t("training.weeksTrained")} {state.history.length}
+              {latestUpdate ? (
+                <span className="rounded bg-surface-container-high px-2 py-0.5 font-label text-[10px] font-bold uppercase tracking-wider text-primary/85">
+                  {t("training.week", {
+                    season: latestUpdate.season,
+                    week: latestUpdate.week,
+                  })}
                 </span>
               ) : null}
             </div>
 
             <div className="mt-3">
               {loading ? (
-                <div className="h-40 animate-pulse rounded-xl bg-surface-container-low" />
-              ) : !state || state.history.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/25 bg-surface-container-low/40 px-6 py-12 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
-                    <AppIcon name="history" className="text-xl" />
+                <div className="h-24 animate-pulse rounded-xl bg-surface-container-low" />
+              ) : !latestUpdate || latestUpdate.entries.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/25 bg-surface-container-low/40 px-6 py-8 text-center">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
+                    <AppIcon name="history" className="text-lg" />
                   </span>
-                  <p className="font-headline text-sm text-on-surface-variant">{t("player.noHistory")}</p>
+                  <p className="font-headline text-sm text-on-surface-variant">
+                    {t("training.noLatestUpdate")}
+                  </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <div className="min-w-[540px] space-y-3">
-                    {state.history.map((group) => (
-                      <div key={group.season + ":" + group.week} className="rounded-xl bg-surface-container-lowest/50">
-                        <div className="border-b border-white/[0.06] px-3 py-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary/80">
-                          {t("training.week", { season: group.season, week: group.week })}
-                        </div>
-                        <div className="grid grid-cols-[40px_minmax(0,1.25fr)_minmax(0,0.9fr)_84px_56px_minmax(0,0.95fr)] gap-2.5 px-3 pb-1 pt-2 font-label text-[9px] uppercase tracking-[0.12em] text-outline">
-                          <span>{t("slot")}</span>
-                          <span>{t("training.player")}</span>
-                          <span>{t("training.skill")}</span>
-                          <span>{t("training.minutes")}</span>
-                          <span className="text-right">{t("training.tp")}</span>
-                          <span className="text-right">{t("training.change")}</span>
-                        </div>
-                        {group.rows.map((row) => (
-                          <HistoryRow
-                            key={row.playerId + ":" + row.slotIndex}
-                            row={row}
-                            t={t}
-                            skillName={row.skillKey ? tSkills(row.skillKey) : "—"}
-                            levelLabel={levelLabel}
-                          />
-                        ))}
-                      </div>
-                    ))}
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {latestUpdate.entries.map((entry) => {
+                      const active = activeNotePlayerId === entry.playerId;
+                      const unread = !readNoteIds.has(entry.playerId);
+                      const label = entry.playerName
+                        ? displayPlayerName(
+                            { name: entry.playerName, latinName: entry.latinName },
+                            language,
+                          )
+                        : t("training.left");
+
+                      return (
+                        <button
+                          key={entry.playerId}
+                          type="button"
+                          onClick={() => openNote(entry.playerId)}
+                          aria-expanded={active}
+                          className={clsx(
+                            "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 font-headline text-sm font-bold transition-colors",
+                            active
+                              ? "border-primary/60 bg-primary/15 text-primary"
+                              : "border-white/[0.08] bg-surface-container-lowest/60 text-on-surface hover:border-primary/35 hover:bg-surface-container-low/80",
+                          )}
+                        >
+                          <span>{label}</span>
+                          {unread ? (
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-primary"
+                            />
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
+
+                  {activeNoteEntry ? (
+                    <div className="mt-3 flex items-start gap-3 rounded-xl border border-primary/20 bg-surface-container-lowest/75 p-4">
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-primary/25 bg-primary/10">
+                        {coach && coachPortraitUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={coachPortraitUrl}
+                            srcSet={
+                              `${STAFF_PORTRAIT_BASE_URL}/96/${coach.portraitKey}.webp 96w, ` +
+                              `${STAFF_PORTRAIT_BASE_URL}/360/${coach.portraitKey}.webp 360w`
+                            }
+                            sizes="44px"
+                            alt={coach.name}
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-primary">
+                            <AppIcon name="school" className="text-lg" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-headline text-xs font-bold text-on-surface">
+                            {coach ? coach.name : t("training.assistantNote")}
+                          </span>
+                          {coach ? (
+                            <span className="rounded bg-primary/10 px-1.5 py-0.5 font-label text-[9px] font-bold text-primary">
+                              {t("training.coachCard")}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1.5 font-body text-sm leading-relaxed text-on-surface/95">
+                          {buildCoachTrainingNote({
+                            season: latestUpdate.season,
+                            week: latestUpdate.week,
+                            entry: activeNoteEntry,
+                            displayName: activeNoteEntry.playerName
+                              ? displayPlayerName(
+                                  {
+                                    name: activeNoteEntry.playerName,
+                                    latinName: activeNoteEntry.latinName,
+                                  },
+                                  language,
+                                )
+                              : t("training.left"),
+                            skillName: (key) => tSkills(key),
+                            locale: language,
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+                </>
               )}
             </div>
           </GlassPanel>
@@ -636,71 +719,6 @@ function TrainingInner() {
       </div>
 
       {toast ? <Toast kind={toast.kind} text={toast.text} /> : null}
-    </div>
-  );
-}
-
-function HistoryRow({
-  row,
-  t,
-  skillName,
-  levelLabel,
-}: {
-  row: AcademyTrainingSlotRow;
-  t: ReturnType<typeof useTranslations>;
-  skillName: string;
-  levelLabel: (v: number | null) => string;
-}) {
-  const pct = Math.min(100, Math.round((row.exposureMinutes / FULL_MATCH) * 100));
-  const tone = pct >= 80 ? "bg-accent" : pct >= 50 ? "bg-signal-lime" : "bg-signal-amber";
-  const leveled =
-    row.skillFrom !== null && row.skillTo !== null && Math.floor(row.skillTo) > Math.floor(row.skillFrom);
-  return (
-    <div className="grid grid-cols-[40px_minmax(0,1.25fr)_minmax(0,0.9fr)_84px_56px_minmax(0,0.95fr)] items-center gap-2.5 border-t border-white/[0.04] px-3 py-2.5">
-      <span className="font-label text-[10px] tabular-nums text-outline">#{row.slotIndex + 1}</span>
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-container text-[9px] font-bold text-on-surface-variant">
-          {row.playerName ? initialsOf(row.playerName) : "—"}
-        </span>
-        <span className={clsx("min-w-0 truncate text-[11px] font-semibold", row.playerName ? "text-on-surface" : "text-outline")}>
-          {row.playerName ?? t("training.left")}
-        </span>
-        {row.position ? (
-          <span className="shrink-0 font-label text-[9px] uppercase text-on-surface-variant/60">{row.position}</span>
-        ) : null}
-      </div>
-      <span className="min-w-0 truncate text-[10px] text-on-surface-variant">{skillName}</span>
-      <span className="flex items-center gap-1.5" title={row.exposureMinutes + " / 90 min"}>
-        {row.exposureMinutes > 0 ? (
-          <>
-            <span className="block h-1.5 w-10 overflow-hidden rounded-full bg-white/10">
-              <span className={clsx("block h-full rounded-full", tone)} style={{ width: pct + "%" }} />
-            </span>
-            <span className="text-[10px] tabular-nums text-on-surface-variant">{row.exposureMinutes}&apos;</span>
-          </>
-        ) : (
-          <span className="text-[10px] text-signal-amber">{t("training.noMatch")}</span>
-        )}
-      </span>
-      <span className="text-right text-[11px] font-bold tabular-nums text-on-surface">
-        {row.tp > 0 ? "+" + row.tp.toFixed(1) : "0"}
-        {row.capped ? (
-          <span className="ml-1 rounded bg-signal-amber/15 px-1 py-px font-label text-[8px] text-signal-amber">
-            {t("training.capped")}
-          </span>
-        ) : null}
-      </span>
-      <span className="flex justify-end">
-        {leveled ? (
-          <span className="inline-flex items-center gap-1 rounded-md border border-accent/25 bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
-            <span className="tabular-nums">{levelLabel(row.skillFrom)}</span>
-            <span className="text-positive-soft">↑</span>
-            <span className="tabular-nums">{levelLabel(row.skillTo)}</span>
-          </span>
-        ) : (
-          <span className="text-[10px] text-outline">—</span>
-        )}
-      </span>
     </div>
   );
 }
