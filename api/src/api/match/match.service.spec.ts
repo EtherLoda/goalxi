@@ -255,7 +255,7 @@ describe('MatchService', () => {
       expect(result.formation).toBe('4-4-2');
     });
 
-    it('rejects suspended players in a competitive senior match', async () => {
+    it('allows submitting tactics with a currently suspended player so managers can plan future matches', async () => {
       const matchId = 'match-id';
       const teamId = 'team-id';
       const dto: SubmitTacticsReqDto = {
@@ -298,10 +298,14 @@ describe('MatchService', () => {
         { id: 1010, isGoalkeeper: false, name: 'P10', suspendedMatches: 0 },
         { id: 1011, isGoalkeeper: false, name: 'P11', suspendedMatches: 0 },
       ]);
+      mockTacticsRepository.findOne.mockResolvedValue(null);
+      mockTacticsRepository.create.mockImplementation((v: any) => v);
+      mockTacticsRepository.save.mockImplementation((v: any) =>
+        Promise.resolve({ id: 'tactics-suspended-1', ...v }),
+      );
 
-      await expect(
-        service.submitTactics(matchId, teamId, dto),
-      ).rejects.toThrow(BadRequestException);
+      const result = await service.submitTactics(matchId, teamId, dto);
+      expect(result.formation).toBe('4-4-2');
     });
 
     // ── Team tactic (five global tactics) ──────────────────────────────

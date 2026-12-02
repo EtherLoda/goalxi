@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import type { Player } from "@/lib/api";
 import { PlayerRoster, type RosterDensity } from "../roster/PlayerRoster";
+import { LaneStrengthPreview } from "../pitch/LaneStrengthPreview";
 import { PitchField } from "../pitch/PitchField";
 import { BenchStrip } from "../bench/BenchStrip";
 import { DimensionsPanel } from "../dimensions/DimensionsPanel";
@@ -270,18 +271,25 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     </div>
   );
 
-  const roster = (
-    <PlayerRoster
-      players={players}
-      assignedPlayerIds={assignedPlayerIds}
-      enforceSuspensions={!attitudeRestricted}
-      density={density}
-      onDensityChange={onDensityChange}
-      selectedPlayerId={selectedPlayerId}
-      onSelectPlayer={handleSelectPlayer}
-      onDragStart={onRosterDragStart}
-      onDragEnd={onDragEnd}
-    />
+  const lineupRail = (
+    <div className="flex flex-col gap-gutter lg:max-h-[calc(100vh-2rem)]">
+      <LaneStrengthPreview
+        lineup={lineup}
+        playersById={playersById}
+        pitchWidth={pitchWidth}
+        teamTactic={teamTactic}
+      />
+      <PlayerRoster
+        players={players}
+        assignedPlayerIds={assignedPlayerIds}
+        density={density}
+        onDensityChange={onDensityChange}
+        selectedPlayerId={selectedPlayerId}
+        onSelectPlayer={handleSelectPlayer}
+        onDragStart={onRosterDragStart}
+        onDragEnd={onDragEnd}
+      />
+    </div>
   );
 
   const reviewColumn = (
@@ -295,7 +303,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     tab === "load"
       ? loadPanel
       : tab === "lineup"
-        ? roster
+        ? lineupRail
         : tab === "instructions"
           ? instructionsPanel
           : reviewColumn;

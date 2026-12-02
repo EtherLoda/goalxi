@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AppIcon, type MaterialIconName } from '@/components/icons/AppIcon';
+import { PositionChip } from '@/components/player/PositionChip';
 import { api, type Player } from '@/lib/api';
 import {
   POSITION_GROUPS,
-  POSITION_GROUP_TONE,
   SHIRT_NUMBER_MAX,
-  positionGroupOf,
 } from '@/lib/player-labels';
+
+export { PositionChip };
 
 /* ------------------------------------------------------------------ */
 /* Shell                                                               */
@@ -325,20 +326,6 @@ export function ShirtNumberModal({
 /* ------------------------------------------------------------------ */
 /* Position                                                            */
 /* ------------------------------------------------------------------ */
-
-export function PositionChip({ code, size = 'md' }: { code: string; size?: 'sm' | 'md' }) {
-  const group = positionGroupOf(code);
-  const tone = group ? POSITION_GROUP_TONE[group] : 'border-white/10 bg-white/5 text-on-surface-variant';
-  return (
-    <span
-      className={`inline-flex items-center justify-center rounded-md border font-headline font-black tracking-wide ${tone} ${
-        size === 'sm' ? 'h-5 min-w-[30px] px-1 text-[10px]' : 'h-7 min-w-[40px] px-1.5 text-xs'
-      }`}
-    >
-      {code}
-    </span>
-  );
-}
 
 export function PositionModal({
   open,

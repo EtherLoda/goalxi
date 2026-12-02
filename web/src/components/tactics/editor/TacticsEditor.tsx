@@ -261,14 +261,6 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
-      if (isCompetitiveSenior && (player.suspendedMatches ?? 0) > 0) {
-        showToast(
-          "error",
-          t("validation.playerSuspended" as never, { player: player.name } as never),
-          "",
-        );
-        return;
-      }
       if (toSlot === "GK" && !player.isGoalkeeper) {
         showToast("error", t("validation.gkOnlyInGk"), "");
         return;
@@ -279,7 +271,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       }
       dispatch({ type: "ASSIGN_PITCH", from: fromSlot, to: toSlot, playerId });
     },
-    [state.lock.isLocked, playersById, isCompetitiveSenior, dispatch, t],
+    [state.lock.isLocked, playersById, dispatch, t],
   );
 
   const handleBenchDrop = useCallback(
@@ -287,14 +279,6 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
-      if (isCompetitiveSenior && (player.suspendedMatches ?? 0) > 0) {
-        showToast(
-          "error",
-          t("validation.playerSuspended" as never, { player: player.name } as never),
-          "",
-        );
-        return;
-      }
       if (toSlot === "BENCH_GK" && !player.isGoalkeeper) {
         showToast("error", t("validation.benchGkOnly"), "");
         return;
@@ -305,7 +289,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       }
       dispatch({ type: "ASSIGN_BENCH", from: fromSlot, to: toSlot, playerId });
     },
-    [state.lock.isLocked, playersById, isCompetitiveSenior, dispatch, t],
+    [state.lock.isLocked, playersById, dispatch, t],
   );
 
   // ---------------------------------------------------------------------
@@ -630,13 +614,8 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     [players, starterIds],
   );
   const benchPlayersList = useMemo(
-    () =>
-      players.filter(
-        (p) =>
-          benchOnlyIds.has(p.id) &&
-          !(isCompetitiveSenior && (p.suspendedMatches ?? 0) > 0),
-      ),
-    [players, benchOnlyIds, isCompetitiveSenior],
+    () => players.filter((p) => benchOnlyIds.has(p.id)),
+    [players, benchOnlyIds],
   );
   const pitchPlayers = startersList;
 

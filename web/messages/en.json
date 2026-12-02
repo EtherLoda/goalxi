@@ -2761,6 +2761,31 @@
         "wings": "Both flanks get stronger in all three phases; the middle gets weaker."
       },
       "shortfall": "Lineup does not meet it yet — {detail}"
+    },
+    "lanePreview": {
+      "title": "Strength Preview",
+      "basis": "Form · 100% Fit",
+      "lanes": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right"
+      },
+      "phases": {
+        "attack": "ATK",
+        "possession": "POS",
+        "defense": "DEF"
+      },
+      "shareShort": {
+        "left": "L",
+        "center": "C",
+        "right": "R"
+      },
+      "infoAria": "View 3x3 strength grid guide",
+      "modalTitle": "3×3 Strength Grid Guide",
+      "modalSubtitle": "Each tile maps directly to one of the 9 pitch zones, shaded light to deep from attack to defense.",
+      "rowDesc": "Columns map left to right (Left / Center / Right). Rows run top to bottom: Attack (light green), Possession (mid green), and Defense (deep green).",
+      "basisDesc": "Ratings reflect your starters’ current form, experience, and injury status at 100% stamina on a 0–20 scale, including active pitch width and team tactic modifiers. The green outline marks your peak zone.",
+      "close": "Got it"
     }
   },
   "club": {

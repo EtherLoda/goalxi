@@ -11,7 +11,12 @@
  */
 
 import type { Player } from '@/lib/api';
-import type { PitchSlot } from '@/components/tactics/types';
+import type {
+  LineupMap,
+  PitchSlot,
+  PitchWidthValue,
+  TeamTacticCodeValue,
+} from '@/components/tactics/types';
 
 type SkillKey =
   | 'pace'
@@ -480,4 +485,142 @@ export function calculateFullStaminaSlotRating(player: Player, slot: PitchSlot):
 
   const fit = outfieldPositionFit(attrs, OUTFIELD_MATRIX_BY_SLOT[slot]);
   return contributionToStars(fit * multiplier);
+}
+
+// ============================================================================
+// Team-level 3-lane strength preview (current form, 100% stamina)
+// ============================================================================
+
+export type LaneKey = 'left' | 'center' | 'right';
+export type PhaseKey = 'attack' | 'possession' | 'defense';
+
+export interface LaneStrengthSnapshot {
+  attack: number;
+  possession: number;
+  defense: number;
+}
+
+export interface TeamLaneStrengths {
+  left: LaneStrengthSnapshot;
+  center: LaneStrengthSnapshot;
+  right: LaneStrengthSnapshot;
+}
+
+/** Mirrors `engine/src/engine/tactics/tactics-presets.ts` WIDTH_MODIFIERS. */
+const WIDTH_MODIFIERS: Record<PitchWidthValue, Record<LaneKey, number>> = {
+  narrow: { left: 0.9, center: 1.1, right: 0.9 },
+  balanced: { left: 1.0, center: 1.0, right: 1.0 },
+  wide: { left: 1.07, center: 0.87, right: 1.07 },
+};
+
+type LanePhaseMultipliers = Record<LaneKey, Record<PhaseKey, number>>;
+
+const ALL_LANES = (attack: number, possession: number, defense: number): LanePhaseMultipliers => ({
+  left: { attack, possession, defense },
+  center: { attack, possession, defense },
+  right: { attack, possession, defense },
+});
+
+/** Mirrors `engine/src/engine/tactics/team-tactics.ts` TACTIC_STYLES.lanePhaseMultipliers. */
+const TEAM_TACTIC_LANE_PHASE_MODIFIERS: Record<TeamTacticCodeValue, LanePhaseMultipliers> = {
+  possession: ALL_LANES(0.95, 1.08, 0.95),
+  high_press: ALL_LANES(1.05, 1.05, 0.96),
+  counter: ALL_LANES(1.0, 0.95, 1.06),
+  central: {
+    left: { attack: 0.94, possession: 0.94, defense: 1.02 },
+    center: { attack: 1.08, possession: 1.08, defense: 0.97 },
+    right: { attack: 0.94, possession: 0.94, defense: 1.02 },
+  },
+  wings: {
+    left: { attack: 1.07, possession: 1.05, defense: 1.03 },
+    center: { attack: 0.9, possession: 0.93, defense: 0.96 },
+    right: { attack: 1.07, possession: 1.05, defense: 1.03 },
+  },
+};
+
+const LANES: readonly LaneKey[] = ['left', 'center', 'right'];
+const PHASES: readonly PhaseKey[] = ['attack', 'possession', 'defense'];
+
+function calculateRawPhaseContribution(
+  attrs: Record<SkillKey, number>,
+  weights: SkillWeights,
+  injuryPenalty: number,
+): number {
+  let totalScore = 0;
+  for (const [key, weight] of Object.entries(weights)) {
+    if (typeof weight === 'number') {
+      totalScore += (attrs[key as SkillKey] ?? 0) * weight * injuryPenalty;
+    }
+  }
+  return Math.round(totalScore * 100) / 100;
+}
+
+/**
+ * Compute the lineup's 3-lane (left / center / right) × 3-phase (attack /
+ * possession / defense) ratings on the engine's 0–20 display scale, using each
+ * starter's current form & experience at 100% stamina (`fitnessFactor = 1.0`),
+ * plus active pitch width and team tactic multipliers.
+ *
+ * Mirrors `Team.updateSnapshot()` + `MatchEngine.formatLanes()` (`/100`,
+ * rounded to 1 decimal place).
+ */
+export function calculateFullStaminaLaneStrengths(
+  lineup: LineupMap,
+  playersById: Map<number, Player>,
+  options: {
+    pitchWidth?: PitchWidthValue;
+    teamTactic?: TeamTacticCodeValue | null;
+  } = {},
+): TeamLaneStrengths {
+  const raw: TeamLaneStrengths = {
+    left: { attack: 0, possession: 0, defense: 0 },
+    center: { attack: 0, possession: 0, defense: 0 },
+    right: { attack: 0, possession: 0, defense: 0 },
+  };
+
+  for (const [slotKey, playerId] of Object.entries(lineup) as [PitchSlot, number | null | undefined][]) {
+    if (!playerId || slotKey === 'GK') continue;
+    const player = playersById.get(playerId);
+    if (!player) continue;
+    const matrix = OUTFIELD_MATRIX_BY_SLOT[slotKey];
+    if (!matrix) continue;
+
+    const attrs = extractSkillMap(player);
+    const injuryPenalty = !player.injuryState ? 1.0 : player.injuryState === 'minor' ? 0.95 : 0;
+    const playerMult = fullStaminaMultiplier(player.form, player.experience);
+
+    for (const lane of LANES) {
+      const laneWeights = matrix[lane];
+      for (const phase of PHASES) {
+        const contribution = calculateRawPhaseContribution(
+          attrs,
+          laneWeights[phase],
+          injuryPenalty,
+        );
+        raw[lane][phase] += contribution * playerMult;
+      }
+    }
+  }
+
+  const widthMults = WIDTH_MODIFIERS[options.pitchWidth ?? 'balanced'];
+  const tacticMults = options.teamTactic
+    ? TEAM_TACTIC_LANE_PHASE_MODIFIERS[options.teamTactic]
+    : null;
+
+  const result: TeamLaneStrengths = {
+    left: { attack: 0, possession: 0, defense: 0 },
+    center: { attack: 0, possession: 0, defense: 0 },
+    right: { attack: 0, possession: 0, defense: 0 },
+  };
+
+  for (const lane of LANES) {
+    const wm = widthMults[lane];
+    const tm = tacticMults?.[lane];
+    for (const phase of PHASES) {
+      const scaled = raw[lane][phase] * wm * (tm ? tm[phase] : 1);
+      result[lane][phase] = Math.round((scaled / 100) * 10) / 10;
+    }
+  }
+
+  return result;
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useRef } from "react";
+import React from "react";
 import { useLocale } from "next-intl";
 import type { Player } from "@/lib/api";
 import { FormDots, StaminaBattery } from "@/components/player/ConditionMeters";
 import { PlayerCardBadges } from "@/components/player/PlayerCardBadges";
 import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
+import { PositionChip } from "@/components/player/PositionChip";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import { conditionLabel } from "@/lib/condition-tone";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
@@ -40,15 +41,16 @@ export function RosterPlayerCard({
   onDragEnd,
 }: RosterPlayerCardProps) {
   const locale = useLocale();
-  const avatarRef = useRef<HTMLDivElement>(null);
+  const initials = playerInitials(player.name, player.latinName);
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
     onEnd: onDragEnd,
-    dragImageRef: avatarRef,
+    preview: { initials, isGoalkeeper: player.isGoalkeeper },
   });
 
   const formLabel = conditionLabel(player.form, locale);
   const staminaLabel = conditionLabel(player.stamina, locale);
+  const positionCode = player.isGoalkeeper ? "GK" : (player.position ?? null);
 
   // Selection uses the same neutral ring as the pitch marker — primary is the
   // "you can drop here" colour, so borrowing it for "this is selected" would
@@ -86,18 +88,25 @@ export function RosterPlayerCard({
       data-testid={`roster-player-${player.id}`}
     >
       <div
-        ref={avatarRef}
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-headline text-[10px] font-extrabold leading-none ${
           player.isGoalkeeper
             ? "border border-tertiary/40 bg-tertiary/15 text-tertiary"
             : "border border-primary/40 bg-primary/15 text-primary"
         }`}
       >
-        {playerInitials(player.name, player.latinName)}
+        {initials}
       </div>
-      <span className="min-w-0 flex-1 truncate font-body text-sm text-on-surface">
-        {displayPlayerName(player, locale)}
-      </span>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span className="truncate font-body text-sm text-on-surface">
+          {displayPlayerName(player, locale)}
+        </span>
+        {player.shirtNumber != null ? (
+          <span className="shrink-0 font-headline text-[11px] font-bold tabular-nums text-on-surface-variant">
+            #{player.shirtNumber}
+          </span>
+        ) : null}
+        {positionCode ? <PositionChip code={positionCode} size="xs" /> : null}
+      </div>
       {/* Only rendered when the player actually has one — a column of "—"
           placeholders would cost the same width and say nothing. The tooltip
           opens downward because this list scrolls. */}

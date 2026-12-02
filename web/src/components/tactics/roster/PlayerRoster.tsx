@@ -22,8 +22,6 @@ export type RosterDensity = "compact" | "detailed";
 interface PlayerRosterProps {
   players: Player[];
   assignedPlayerIds: Set<number>;
-  /** When true (official senior matches), suspended players cannot be picked. */
-  enforceSuspensions?: boolean;
   density?: RosterDensity;
   onDensityChange?: (density: RosterDensity) => void;
   /**
@@ -39,7 +37,6 @@ interface PlayerRosterProps {
 export function PlayerRoster({
   players,
   assignedPlayerIds,
-  enforceSuspensions = true,
   density = "compact",
   onDensityChange,
   selectedPlayerId = null,
@@ -59,14 +56,10 @@ export function PlayerRoster({
   // starters reappeared at the bottom of the rail in whatever order the group
   // happened to be in. Assigned rows are still marked (dimmed), just not moved.
   const ordered = sortSquad(players, sort);
-  const isSuspended = (p: Player) =>
-    enforceSuspensions && (p.suspendedMatches ?? 0) > 0;
   const onPitchCount = players.filter((p) =>
     assignedPlayerIds.has(p.id),
   ).length;
-  const availableCount = players.filter(
-    (p) => !assignedPlayerIds.has(p.id) && !isSuspended(p),
-  ).length;
+  const availableCount = players.length - onPitchCount;
   const isDetailed = density === "detailed";
   // A skill sort prints that skill's value on every row — otherwise "why is
   // this player above that one?" is invisible in a name-only row.
@@ -109,7 +102,7 @@ export function PlayerRoster({
   return (
     <GlassPanel
       size="md"
-      className="flex max-h-[calc(100vh-9.5rem)] flex-col overflow-hidden"
+      className="flex max-h-[60vh] min-h-0 flex-1 flex-col overflow-hidden lg:max-h-none"
     >
       <div className="flex items-center justify-between mb-3 gap-2">
         <KickerLabel>{t("title")}</KickerLabel>
@@ -155,20 +148,14 @@ export function PlayerRoster({
         )}
         {ordered.map((p) => {
           const isAssigned = assignedPlayerIds.has(p.id);
-          const suspended = isSuspended(p);
           return isDetailed ? (
             <DetailedRosterPlayerCard
               key={p.id}
               player={p}
               isAssigned={isAssigned}
-              disabled={suspended}
-              isSelected={!suspended && selectedPlayerId === p.id}
-              onSelect={() => {
-                if (!suspended) onSelectPlayer?.(p.id);
-              }}
-              onDragStart={() => {
-                if (!suspended) onDragStart(p.id);
-              }}
+              isSelected={selectedPlayerId === p.id}
+              onSelect={() => onSelectPlayer?.(p.id)}
+              onDragStart={() => onDragStart(p.id)}
               onDragEnd={onDragEnd}
             />
           ) : (
@@ -176,19 +163,14 @@ export function PlayerRoster({
               key={p.id}
               player={p}
               isAssigned={isAssigned}
-              disabled={suspended}
-              isSelected={!suspended && selectedPlayerId === p.id}
-              onSelect={() => {
-                if (!suspended) onSelectPlayer?.(p.id);
-              }}
+              isSelected={selectedPlayerId === p.id}
+              onSelect={() => onSelectPlayer?.(p.id)}
               metric={
                 activeSkill
                   ? { label: metricLabel, value: skillValue(p, activeSkill) }
                   : undefined
               }
-              onDragStart={() => {
-                if (!suspended) onDragStart(p.id);
-              }}
+              onDragStart={() => onDragStart(p.id)}
               onDragEnd={onDragEnd}
             />
           );

@@ -2761,6 +2761,31 @@
         "wings": "两个边路进攻、控球、防守都升，中路都降。"
       },
       "shortfall": "阵容还不满足 —— {detail}"
+    },
+    "lanePreview": {
+      "title": "战力预览",
+      "basis": "当前状态 · 满体能",
+      "lanes": {
+        "left": "左路",
+        "center": "中路",
+        "right": "右路"
+      },
+      "phases": {
+        "attack": "进攻",
+        "possession": "控球",
+        "defense": "防守"
+      },
+      "shareShort": {
+        "left": "左",
+        "center": "中",
+        "right": "右"
+      },
+      "infoAria": "查看战力说明",
+      "modalTitle": "战力说明",
+      "modalSubtitle": "九个方块与球场九大区域一一对应，颜色由浅到深代表攻防层级。",
+      "rowDesc": "横向三列对应左路、中路、右路；纵向三排自上而下依次为进攻（浅绿）、控球（中绿）、防守（深绿）。",
+      "basisDesc": "数值按首发球员当前状态、经验及伤病情况在满体能下实时计算，并已计入球场宽度与球队战术修正；绿框高亮当前最高区域。",
+      "close": "知道了"
     }
   },
   "club": {

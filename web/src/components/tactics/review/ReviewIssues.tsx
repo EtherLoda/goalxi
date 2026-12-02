@@ -98,6 +98,32 @@ export function ReviewIssues({
         </ul>
       )}
 
+      {validation.warnings && validation.warnings.length > 0 ? (
+        <ul className="flex flex-col gap-1.5">
+          {validation.warnings.map((warn, index) => (
+            <li
+              key={`warn-${warn.key}-${index}`}
+              className="flex items-start gap-2 rounded-xl border border-tertiary/30 bg-tertiary/10 px-3 py-2"
+            >
+              <AppIcon
+                name="error"
+                className="mt-0.5 shrink-0 text-base text-tertiary"
+              />
+              <span className="min-w-0 flex-1 font-body text-label leading-relaxed text-on-surface">
+                {tVal(warn.key, warn.params)}
+              </span>
+              <button
+                type="button"
+                onClick={() => onGoTo("lineup")}
+                className="shrink-0 rounded-lg px-2 py-0.5 font-label text-kicker uppercase tracking-widest text-tertiary transition hover:bg-tertiary/15"
+              >
+                {t("adjust")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
         <button
           type="button"

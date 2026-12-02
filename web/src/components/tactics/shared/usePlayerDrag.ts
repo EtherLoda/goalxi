@@ -15,11 +15,76 @@ import type { PositionKey } from '../types';
 
 export const PLAYER_DRAG_MIME = 'application/x-goalxi-player';
 
+export interface PlayerDragPreview {
+  initials: string;
+  isGoalkeeper?: boolean;
+}
+
+const DRAG_GHOST_SIZE = 52;
+
+/**
+ * Renders a unified 52px circular pitch-avatar ghost for native HTML5 drag,
+ * matching `PlayerMarker` regardless of whether the drag started from the
+ * compact roster, detailed roster, pitch, or bench.
+ */
+function attachPlayerDragImage(
+  e: DragEvent<HTMLElement>,
+  preview: PlayerDragPreview,
+): void {
+  if (typeof document === 'undefined' || !document.body) return;
+  const ghost = document.createElement('div');
+  ghost.textContent = preview.initials;
+  const isGk = Boolean(preview.isGoalkeeper);
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    top: '-1000px',
+    left: '-1000px',
+    width: `${DRAG_GHOST_SIZE}px`,
+    height: `${DRAG_GHOST_SIZE}px`,
+    boxSizing: 'border-box',
+    borderRadius: '9999px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontFamily: 'var(--font-headline, system-ui, sans-serif)',
+    fontSize: '16px',
+    fontWeight: '800',
+    lineHeight: '1',
+    letterSpacing: '0.025em',
+    textTransform: 'uppercase',
+    border: isGk ? '2px solid #e9c349' : '2px solid #00e479',
+    backgroundColor: isGk ? '#2b2611' : '#0d2b20',
+    color: isGk ? '#e9c349' : '#00e479',
+    pointerEvents: 'none',
+    zIndex: '-1',
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  document.body.appendChild(ghost);
+  try {
+    e.dataTransfer.setDragImage(ghost, DRAG_GHOST_SIZE / 2, DRAG_GHOST_SIZE / 2);
+  } catch {
+    // Some browsers (older Safari, certain test environments) throw
+    // on setDragImage. Fall back to the default preview silently.
+  }
+
+  const cleanup = () => ghost.remove();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(cleanup);
+  } else {
+    setTimeout(cleanup, 0);
+  }
+}
+
 export interface UsePlayerDragOptions {
   /** Called after the drag-data has been set (parent tracks drag state). */
   onStart?: (e: DragEvent<HTMLElement>) => void;
   /** Called when the drag ends (success or cancel). */
   onEnd?: () => void;
+  /**
+   * Unified circular avatar ghost shown while dragging. When supplied, takes
+   * precedence over `dragImageRef` so every drag source shares one preview.
+   */
+  preview?: PlayerDragPreview;
   /**
    * Optional ref to the element to use as the native drag image. When
    * supplied, the browser shows only this element (e.g. the avatar)
@@ -43,23 +108,27 @@ export function usePlayerDrag(
   playerId: number,
   options: UsePlayerDragOptions = {},
 ): UsePlayerDragResult {
-  const { onStart, onEnd, dragImageRef, dragImageOffset } = options;
+  const { onStart, onEnd, preview, dragImageRef, dragImageOffset } = options;
   return {
     onDragStart: (e) => {
       e.dataTransfer.setData(PLAYER_DRAG_MIME, String(playerId));
       e.dataTransfer.effectAllowed = 'move';
-      // Use the avatar (or whatever `dragImageRef` points to) as the
-      // browser's native drag preview instead of the full card.
-      const img = dragImageRef?.current;
-      if (img) {
-        const rect = img.getBoundingClientRect();
-        const offsetX = dragImageOffset?.x ?? rect.width / 2;
-        const offsetY = dragImageOffset?.y ?? rect.height / 2;
-        try {
-          e.dataTransfer.setDragImage(img, offsetX, offsetY);
-        } catch {
-          // Some browsers (older Safari, certain test environments) throw
-          // on setDragImage. Fall back to the default preview silently.
+      if (preview) {
+        attachPlayerDragImage(e, preview);
+      } else {
+        // Use the avatar (or whatever `dragImageRef` points to) as the
+        // browser's native drag preview instead of the full card.
+        const img = dragImageRef?.current;
+        if (img) {
+          const rect = img.getBoundingClientRect();
+          const offsetX = dragImageOffset?.x ?? rect.width / 2;
+          const offsetY = dragImageOffset?.y ?? rect.height / 2;
+          try {
+            e.dataTransfer.setDragImage(img, offsetX, offsetY);
+          } catch {
+            // Some browsers (older Safari, certain test environments) throw
+            // on setDragImage. Fall back to the default preview silently.
+          }
         }
       }
       onStart?.(e);

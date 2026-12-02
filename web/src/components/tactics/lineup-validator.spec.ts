@@ -703,7 +703,7 @@ describe("findSlotOfPlayer", () => {
 });
 
 describe("validateLineup — suspensions", () => {
-  it("blocks suspended players in competitive senior matches", () => {
+  it("surfaces currently suspended players as non-blocking warnings so future tactics can still be saved", () => {
     const playersById = makePlayersById();
     playersById.set(OUT_IDS.bob, {
       id: OUT_IDS.bob,
@@ -715,14 +715,15 @@ describe("validateLineup — suspensions", () => {
     const res = validateLineup(
       baseCtx({ playersById, isCompetitiveSenior: true }),
     );
-    expect(res.isValid).toBe(false);
-    expect(res.errors).toContainEqual({
+    expect(res.isValid).toBe(true);
+    expect(res.errors).toEqual([]);
+    expect(res.warnings).toContainEqual({
       key: "playerSuspended",
       params: { player: "Bob" },
     });
   });
 
-  it("allows suspended players in friendly matches", () => {
+  it("does not warn for suspended players in friendly matches", () => {
     const playersById = makePlayersById();
     playersById.set(OUT_IDS.bob, {
       id: OUT_IDS.bob,
@@ -736,5 +737,6 @@ describe("validateLineup — suspensions", () => {
     );
     expect(res.isValid).toBe(true);
     expect(res.errors).toEqual([]);
+    expect(res.warnings).toEqual([]);
   });
 });

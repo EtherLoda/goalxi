@@ -11,13 +11,14 @@
  * PWI/STA/FRM/EXP gauges and the `condition`/`experience` fields to keep
  * each row scannable when 17+ players are listed.
  */
-import React, { useRef } from "react";
+import React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Player } from "@/lib/api";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { FormDots, StaminaBattery } from "@/components/player/ConditionMeters";
 import { SkillBar } from "@/components/player/PlayerStatsCard";
 import { PlayerCardBadges } from "@/components/player/PlayerCardBadges";
+import { PositionChip } from "@/components/player/PositionChip";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import {
   CATEGORY_BARS,
@@ -54,12 +55,13 @@ export function DetailedRosterPlayerCard({
   const locale = useLocale();
   const safeLocale: "en" | "zh" = locale === "zh" ? "zh" : "en";
   const tCommon = useTranslations("common");
-  const avatarRef = useRef<HTMLDivElement>(null);
+  const initials = playerInitials(player.name, player.latinName);
+  const positionCode = player.isGoalkeeper ? "GK" : (player.position ?? null);
 
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
     onEnd: onDragEnd ? () => onDragEnd({} as React.DragEvent) : undefined,
-    dragImageRef: avatarRef,
+    preview: { initials, isGoalkeeper: player.isGoalkeeper },
   });
 
   return (
@@ -93,23 +95,31 @@ export function DetailedRosterPlayerCard({
       {/* Header — avatar, name, position, overall, stamina/form bars */}
       <div className="flex items-center gap-2.5">
         <div
-          ref={avatarRef}
           className={`w-9 h-9 rounded-lg flex items-center justify-center font-headline font-extrabold text-kicker shrink-0 ${
             player.isGoalkeeper
               ? "bg-tertiary/15 border border-tertiary/40 text-tertiary"
               : "bg-primary/15 border border-primary/40 text-primary"
           }`}
         >
-          {playerInitials(player.name, player.latinName)}
+          {initials}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 font-headline font-bold text-sm text-on-surface">
             <span className="truncate">{displayPlayerName(player, locale)}</span>
+            {player.shirtNumber != null ? (
+              <span className="shrink-0 font-headline text-label font-bold tabular-nums text-on-surface-variant">
+                #{player.shirtNumber}
+              </span>
+            ) : null}
             <PlayerCardBadges player={player} tooltipSide="bottom" />
           </div>
-          <div className="flex min-w-0 items-center gap-1.5 font-label text-kicker tracking-widest uppercase text-outline">
-            <span className="truncate">{player.position}</span>
-            <span aria-hidden>·</span>
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 font-label text-kicker tracking-widest uppercase text-outline">
+            {positionCode ? (
+              <>
+                <PositionChip code={positionCode} size="xs" />
+                <span aria-hidden>·</span>
+              </>
+            ) : null}
             {/* Age to the day: two 27-year-olds are months apart in development,
                 and the season turns over in weeks, so the day count matters
                 here more than the year does. */}

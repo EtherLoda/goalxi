@@ -71,6 +71,8 @@ export interface ValidationError {
 export interface ValidationResult {
   isValid: boolean;
   errors: ValidationError[];
+  /** Non-blocking notices (e.g. currently suspended players when planning future matches). */
+  warnings?: ValidationError[];
 }
 
 // ============================================================================
@@ -79,6 +81,7 @@ export interface ValidationResult {
 
 export function validateLineup(ctx: ValidationContext): ValidationResult {
   const errors: ValidationError[] = [];
+  const warnings: ValidationError[] = [];
   const { draft, teamPlayerIds, playersById } = ctx;
 
   // -- 1. Pitch slot keys must be valid (defensive — types prevent this in TS,
@@ -130,7 +133,9 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
     }
   }
 
-  // -- 4b. Suspended players cannot play in competitive senior matches
+  // -- 4b. Suspended players: surface as a non-blocking warning because
+  //    managers may configure tactics for future matches after the ban expires.
+  //    Actual match-day eligibility is enforced at kickoff by the engine.
   if (ctx.isCompetitiveSenior !== false) {
     const reportedSuspended = new Set<number>();
     for (const { playerId } of allAssigned) {
@@ -138,7 +143,7 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
       const player = playersById.get(playerId);
       if (player && (player.suspendedMatches ?? 0) > 0) {
         reportedSuspended.add(playerId);
-        errors.push({
+        warnings.push({
           key: "playerSuspended",
           params: { player: player.name },
         });
@@ -287,6 +292,7 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
   return {
     isValid: errors.length === 0,
     errors,
+    warnings,
   };
 }
 

@@ -1,103 +1,139 @@
 import type { Player } from '@/lib/api';
-import { calculateFullStaminaSlotRating } from './position-rating';
+import { calculateFullStaminaLaneStrengths } from './position-rating';
 
-function makePlayer(overrides: Partial<Player> = {}): Player {
+function makePlayer(overrides: Partial<Player> & { id: number }): Player {
   return {
-    id: 1,
-    teamId: 't-1',
-    name: 'Test Player',
-    age: 22,
+    name: `Player ${overrides.id}`,
+    age: 24,
     ageDays: 10,
     isYouth: false,
     isGoalkeeper: false,
-    overall: 820,
-    pwi: 820,
-    pwiDisplay: '820',
+    overall: 1000,
+    pwi: 1000,
+    pwiDisplay: '1,000',
     onTransfer: false,
-    potentialAbility: 50,
-    potentialLevel: 10,
-    experience: 1,
-    form: 4,
-    stamina: 4,
-    currentWage: 1000,
-    currentInjuryValue: 0,
-    injuryType: null,
-    injuryState: null,
-    injuredAt: null,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
     currentSkills: {
-      physical: { pace: 4, strength: 10 },
-      technical: { passing: 5, defending: 9, dribbling: 4, finishing: 2 },
-      mental: { composure: 5, positioning: 9 },
-      setPieces: { freeKicks: 2, penalties: 4 },
+      physical: { pace: 10, strength: 10 },
+      technical: { finishing: 10, passing: 10, dribbling: 10, defending: 10 },
+      mental: { positioning: 10, composure: 10 },
+      setPieces: { freeKicks: 10, penalties: 10 },
     },
-    potentialSkills: {
-      physical: { pace: 6, strength: 11 },
-      technical: { passing: 6, defending: 11, dribbling: 6, finishing: 4 },
-      mental: { composure: 7, positioning: 10 },
-      setPieces: { freeKicks: 4, penalties: 6 },
-    },
+    potentialSkills: {},
+    potentialAbility: 1200,
+    potentialLevel: 12,
+    stamina: 3, // deliberately low stamina — preview must use 100% stamina
+    form: 5,
+    experience: 50,
     ...overrides,
   } as Player;
 }
 
-describe('calculateFullStaminaSlotRating', () => {
-  it('matches engine minute-0 (100% stamina) star rating for an outfield defender', () => {
-    const wenZhao = makePlayer({ id: 100000523, name: 'Wen Zhao' });
-    // CB fit = 37, native form 4 (1..8+ -> 0.55..1.00, >=8 is 100%) / exp 1 multiplier = 0.864 => contribution 31.968 => 6.25
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CB')).toBe(6.25);
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CBL')).toBe(6.25);
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CBR')).toBe(6.25);
+describe('calculateFullStaminaLaneStrengths', () => {
+  it('returns all zeros for an empty lineup or GK-only lineup', () => {
+    const gk = makePlayer({ id: 1, isGoalkeeper: true });
+    const map = new Map<number, Player>([[1, gk]]);
 
-    // Out of position as CF or GK drops noticeably
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CF')).toBeLessThan(6.25);
-    expect(calculateFullStaminaSlotRating(wenZhao, 'GK')).toBeLessThan(3);
+    const empty = calculateFullStaminaLaneStrengths({}, map);
+    const gkOnly = calculateFullStaminaLaneStrengths({ GK: 1 }, map);
+
+    for (const res of [empty, gkOnly]) {
+      expect(res).toEqual({
+        left: { attack: 0, possession: 0, defense: 0 },
+        center: { attack: 0, possession: 0, defense: 0 },
+        right: { attack: 0, possession: 0, defense: 0 },
+      });
+    }
   });
 
-  it('ignores current stamina because tactics preview always assumes 100% stamina', () => {
-    const lowStamina = makePlayer({ stamina: 1 });
-    const highStamina = makePlayer({ stamina: 8 });
-    expect(calculateFullStaminaSlotRating(lowStamina, 'CB')).toBe(
-      calculateFullStaminaSlotRating(highStamina, 'CB'),
-    );
+  it('mirrors left and right lanes identically for symmetric wing placements', () => {
+    const p1 = makePlayer({ id: 1 });
+    const p2 = makePlayer({ id: 2 });
+    const map = new Map<number, Player>([
+      [1, p1],
+      [2, p2],
+    ]);
+
+    const leftOnly = calculateFullStaminaLaneStrengths({ LW: 1, LB: 2 }, map);
+    const rightOnly = calculateFullStaminaLaneStrengths({ RW: 1, RB: 2 }, map);
+
+    expect(leftOnly.left).toEqual(rightOnly.right);
+    expect(leftOnly.right).toEqual(rightOnly.left);
+    expect(leftOnly.center).toEqual(rightOnly.center);
+    expect(leftOnly.left.attack).toBeGreaterThan(leftOnly.right.attack);
   });
 
-  it('folds multi-slot families identically to engine SLOT_KEY_NORMALIZER', () => {
-    const player = makePlayer();
-    expect(calculateFullStaminaSlotRating(player, 'CML')).toBe(
-      calculateFullStaminaSlotRating(player, 'CM'),
-    );
-    expect(calculateFullStaminaSlotRating(player, 'CMR')).toBe(
-      calculateFullStaminaSlotRating(player, 'CM'),
-    );
-    expect(calculateFullStaminaSlotRating(player, 'CFL')).toBe(
-      calculateFullStaminaSlotRating(player, 'CF'),
-    );
-    expect(calculateFullStaminaSlotRating(player, 'CFR')).toBe(
-      calculateFullStaminaSlotRating(player, 'CF'),
-    );
+  it('ignores current stamina and scales with current form', () => {
+    const lowForm = makePlayer({ id: 1, form: 2, stamina: 8 });
+    const highForm = makePlayer({ id: 2, form: 8, stamina: 1 });
+    const map = new Map<number, Player>([
+      [1, lowForm],
+      [2, highForm],
+    ]);
+
+    const lowRes = calculateFullStaminaLaneStrengths({ CM: 1 }, map);
+    const highRes = calculateFullStaminaLaneStrengths({ CM: 2 }, map);
+
+    expect(highRes.center.possession).toBeGreaterThan(lowRes.center.possession);
+    expect(highRes.center.attack).toBeGreaterThan(lowRes.center.attack);
   });
 
-  it('computes goalkeeper slot rating using GK skills and minor injury penalty', () => {
-    const keeper = makePlayer({
-      isGoalkeeper: true,
-      form: 8,
-      experience: 100,
-      currentSkills: {
-        physical: { pace: 5, strength: 5 },
-        technical: { reflexes: 15, handling: 14, aerial: 12 },
-        mental: { positioning: 13, composure: 11 },
-        setPieces: { freeKicks: 1, penalties: 1 },
-      },
+  it('applies pitchWidth and teamTactic lane multipliers', () => {
+    const players = Array.from({ length: 10 }, (_, idx) => makePlayer({ id: idx + 1 }));
+    const map = new Map<number, Player>(players.map((p) => [p.id, p]));
+    const lineup = {
+      LB: 1,
+      CBL: 2,
+      CBR: 3,
+      RB: 4,
+      LM: 5,
+      CML: 6,
+      CMR: 7,
+      RM: 8,
+      CFL: 9,
+      CFR: 10,
+    };
+
+    const balanced = calculateFullStaminaLaneStrengths(lineup, map, {
+      pitchWidth: 'balanced',
+      teamTactic: null,
     });
-    const healthy = calculateFullStaminaSlotRating(keeper, 'GK');
-    expect(healthy).toBeGreaterThan(14);
-
-    const minorInjured = makePlayer({
-      ...keeper,
-      injuryState: 'minor',
+    const wide = calculateFullStaminaLaneStrengths(lineup, map, {
+      pitchWidth: 'wide',
+      teamTactic: null,
     });
-    expect(calculateFullStaminaSlotRating(minorInjured, 'GK')).toBeLessThan(healthy);
+    const narrow = calculateFullStaminaLaneStrengths(lineup, map, {
+      pitchWidth: 'narrow',
+      teamTactic: null,
+    });
+    const wingsTactic = calculateFullStaminaLaneStrengths(lineup, map, {
+      pitchWidth: 'balanced',
+      teamTactic: 'wings',
+    });
+
+    expect(wide.left.attack).toBeGreaterThan(balanced.left.attack);
+    expect(wide.center.attack).toBeLessThan(balanced.center.attack);
+    expect(narrow.center.possession).toBeGreaterThan(balanced.center.possession);
+    expect(narrow.left.defense).toBeLessThan(balanced.left.defense);
+    expect(wingsTactic.left.attack).toBeGreaterThan(balanced.left.attack);
+    expect(wingsTactic.center.attack).toBeLessThan(balanced.center.attack);
+  });
+
+  it('applies injury penalties (minor = 0.95, severe = 0)', () => {
+    const healthy = makePlayer({ id: 1 });
+    const minor = makePlayer({ id: 2, injuryState: 'minor' });
+    const severe = makePlayer({ id: 3, injuryState: 'severe' });
+    const map = new Map<number, Player>([
+      [1, healthy],
+      [2, minor],
+      [3, severe],
+    ]);
+
+    const h = calculateFullStaminaLaneStrengths({ CF: 1 }, map);
+    const m = calculateFullStaminaLaneStrengths({ CF: 2 }, map);
+    const s = calculateFullStaminaLaneStrengths({ CF: 3 }, map);
+
+    expect(m.center.attack).toBeLessThan(h.center.attack);
+    expect(m.center.attack).toBeGreaterThan(0);
+    expect(s.center.attack).toBe(0);
   });
 });

@@ -11,6 +11,7 @@ import { conditionLabel } from '@/lib/condition-tone';
 import { playerInitials, playerShortName } from '@/lib/player-name';
 import { calculateFullStaminaSlotRating } from '@/lib/position-rating';
 import { positionShortLabel } from '../shared/position-legend';
+import { usePlayerDrag } from '../shared/usePlayerDrag';
 import { isPitchSlot, type PitchSlot } from '../types';
 import { MatchPlayerMarker } from '../../match/MatchPlayerMarker';
 
@@ -41,8 +42,6 @@ interface PlayerMarkerProps {
   snapshotStarRating?: number;
 }
 
-const DRAG_MIME = 'application/x-goalxi-player';
-
 /**
  * Pitch-positioned player card. Round avatar + label below, with a
  * hover-revealed vertical 4-dot form meter on the left and a vertical
@@ -69,12 +68,18 @@ export function PlayerMarker({
 }: PlayerMarkerProps) {
   const locale = useLocale();
   const shortName = playerShortName(player.name, player.latinName, locale);
+  const initials = playerInitials(player.name, player.latinName);
   const isLiveMatch = snapshotFitness !== undefined || snapshotStarRating !== undefined;
   const onPitch = isPitchSlot(slot);
   const slotRating = useMemo(
     () => (!isLiveMatch && onPitch ? calculateFullStaminaSlotRating(player, slot) : null),
     [isLiveMatch, onPitch, player, slot],
   );
+  const drag = usePlayerDrag(player.id, {
+    onStart: onDragStart,
+    onEnd: onDragEnd ? () => onDragEnd({} as React.DragEvent) : undefined,
+    preview: { initials, isGoalkeeper: player.isGoalkeeper },
+  });
 
   // Live match view — delegate to dedicated component
   if (isLiveMatch) {
@@ -97,12 +102,6 @@ export function PlayerMarker({
   }
 
   // Editor / tactics view — hover-revealed form dots & stamina battery
-  const handleDragStart = (e: React.DragEvent) => {
-    e.dataTransfer.setData(DRAG_MIME, String(player.id));
-    e.dataTransfer.effectAllowed = 'move';
-    onDragStart?.(e);
-  };
-
   const formLabel = conditionLabel(player.form, locale);
   const staminaLabel = conditionLabel(player.stamina, locale);
 
@@ -127,8 +126,8 @@ export function PlayerMarker({
         isDragging ? 'opacity-30' : ''
       }`}
       draggable
-      onDragStart={handleDragStart}
-      onDragEnd={onDragEnd}
+      onDragStart={drag.onDragStart}
+      onDragEnd={drag.onDragEnd}
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -154,7 +153,7 @@ export function PlayerMarker({
               : 'bg-primary/15 border-2 border-primary text-primary'
           } ${ringClass}`}
         >
-          {playerInitials(player.name, player.latinName)}
+          {initials}
           {onRemove && (
             <button
               type="button"
@@ -191,7 +190,7 @@ export function PlayerMarker({
         </div>
       </div>
 
-      {/* Bottom: on pitch show name + 100%-stamina slot stars; bench keeps slot + name + overall */}
+      {/* Bottom: on pitch show name + 100%-stamina slot stars; bench shows slot + name */}
       <div className="flex flex-col items-center leading-none">
         {onPitch ? (
           <>
@@ -208,7 +207,6 @@ export function PlayerMarker({
             <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[64px]">
               {shortName}
             </span>
-            <span className="font-headline font-black text-kicker text-primary">{player.overall}</span>
           </>
         )}
       </div>

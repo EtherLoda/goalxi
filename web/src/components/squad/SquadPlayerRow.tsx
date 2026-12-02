@@ -7,6 +7,7 @@ import { AppIcon } from '@/components/icons/AppIcon';
 import { GoalkeeperIcon } from '@/components/squad/GoalkeeperIcon';
 import { PlayerCardBadges } from '@/components/player/PlayerCardBadges';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
+import { PositionChip } from '@/components/player/PositionChip';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { conditionLabel, formToneClass, staminaToneClass } from '@/lib/condition-tone';
@@ -75,6 +76,9 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
             <span className="shrink-0 font-headline text-label font-bold tabular-nums text-on-surface-variant">
               #{player.shirtNumber}
             </span>
+          ) : null}
+          {isGk || player.position ? (
+            <PositionChip code={isGk ? 'GK' : player.position!} size="xs" />
           ) : null}
           <PlayerInjuryIcon player={player} />
           <PlayerCardBadges player={player} tooltipSide="bottom" />
