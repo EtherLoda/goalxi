@@ -239,6 +239,8 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const recent = useRecentLineups(teamId, matchId, tab === "load");
   const drag = useEditorDrag();
   const resetDrag = drag.reset;
+  const getDraggingFrom = drag.getDraggingFrom;
+  const endDrag = drag.end;
 
   /**
    * Switching view must clear the drag state first: the pitch (which owns
@@ -258,6 +260,8 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // ---------------------------------------------------------------------
   const handlePitchDrop = useCallback(
     (toSlot: PitchSlot, playerId: number, fromSlot: PositionKey | null) => {
+      const resolvedFrom = fromSlot ?? getDraggingFrom();
+      endDrag();
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
@@ -269,13 +273,20 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         showToast("error", t("validation.outfieldersNotInGk"), "");
         return;
       }
-      dispatch({ type: "ASSIGN_PITCH", from: fromSlot, to: toSlot, playerId });
+      dispatch({
+        type: "ASSIGN_PITCH",
+        from: resolvedFrom,
+        to: toSlot,
+        playerId,
+      });
     },
-    [state.lock.isLocked, playersById, dispatch, t],
+    [state.lock.isLocked, playersById, getDraggingFrom, endDrag, dispatch, t],
   );
 
   const handleBenchDrop = useCallback(
     (toSlot: BenchSlot, playerId: number, fromSlot: PositionKey | null) => {
+      const resolvedFrom = fromSlot ?? getDraggingFrom();
+      endDrag();
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
@@ -287,9 +298,14 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         showToast("error", t("validation.benchGkOnly"), "");
         return;
       }
-      dispatch({ type: "ASSIGN_BENCH", from: fromSlot, to: toSlot, playerId });
+      dispatch({
+        type: "ASSIGN_BENCH",
+        from: resolvedFrom,
+        to: toSlot,
+        playerId,
+      });
     },
-    [state.lock.isLocked, playersById, dispatch, t],
+    [state.lock.isLocked, playersById, getDraggingFrom, endDrag, dispatch, t],
   );
 
   // ---------------------------------------------------------------------

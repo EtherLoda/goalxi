@@ -78,6 +78,7 @@ export function PlayerMarker({
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
     onEnd: onDragEnd ? () => onDragEnd({} as React.DragEvent) : undefined,
+    sourceSlot: slot,
     preview: { initials, isGoalkeeper: player.isGoalkeeper },
   });
 

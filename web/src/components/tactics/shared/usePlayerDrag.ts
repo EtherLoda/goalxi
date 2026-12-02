@@ -7,13 +7,15 @@
  * dropped, so any card that wants to participate in drag-and-drop must
  * call this hook.
  *
- * Used by `roster/RosterPlayerCard.tsx` and the new detailed card.
+ * Used by `roster/RosterPlayerCard.tsx`, `roster/DetailedRosterPlayerCard.tsx`,
+ * and `pitch/PlayerMarker.tsx` (pitch + bench).
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { RefObject, DragEvent } from 'react';
 import type { PositionKey } from '../types';
 
 export const PLAYER_DRAG_MIME = 'application/x-goalxi-player';
+export const PLAYER_DRAG_SOURCE_MIME = 'application/x-goalxi-source';
 
 export interface PlayerDragPreview {
   initials: string;
@@ -26,6 +28,10 @@ const DRAG_GHOST_SIZE = 52;
  * Renders a unified 52px circular pitch-avatar ghost for native HTML5 drag,
  * matching `PlayerMarker` regardless of whether the drag started from the
  * compact roster, detailed roster, pitch, or bench.
+ *
+ * Uses `position: absolute; left: -9999px; top: 0` (NOT `position: fixed`
+ * off-viewport, which Chromium clips to an empty drag bitmap) and cleans up
+ * via `setTimeout(..., 0)` so the browser finishes snapshotting the node.
  */
 function attachPlayerDragImage(
   e: DragEvent<HTMLElement>,
@@ -36,9 +42,9 @@ function attachPlayerDragImage(
   ghost.textContent = preview.initials;
   const isGk = Boolean(preview.isGoalkeeper);
   Object.assign(ghost.style, {
-    position: 'fixed',
-    top: '-1000px',
-    left: '-1000px',
+    position: 'absolute',
+    top: '0px',
+    left: '-9999px',
     width: `${DRAG_GHOST_SIZE}px`,
     height: `${DRAG_GHOST_SIZE}px`,
     boxSizing: 'border-box',
@@ -56,7 +62,7 @@ function attachPlayerDragImage(
     backgroundColor: isGk ? '#2b2611' : '#0d2b20',
     color: isGk ? '#e9c349' : '#00e479',
     pointerEvents: 'none',
-    zIndex: '-1',
+    zIndex: '9999',
   } satisfies Partial<CSSStyleDeclaration>);
 
   document.body.appendChild(ghost);
@@ -67,12 +73,9 @@ function attachPlayerDragImage(
     // on setDragImage. Fall back to the default preview silently.
   }
 
-  const cleanup = () => ghost.remove();
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(cleanup);
-  } else {
-    setTimeout(cleanup, 0);
-  }
+  setTimeout(() => {
+    ghost.remove();
+  }, 0);
 }
 
 export interface UsePlayerDragOptions {
@@ -80,6 +83,8 @@ export interface UsePlayerDragOptions {
   onStart?: (e: DragEvent<HTMLElement>) => void;
   /** Called when the drag ends (success or cancel). */
   onEnd?: () => void;
+  /** Source pitch/bench slot when dragging from a slot (null for roster). */
+  sourceSlot?: PositionKey | null;
   /**
    * Unified circular avatar ghost shown while dragging. When supplied, takes
    * precedence over `dragImageRef` so every drag source shares one preview.
@@ -108,16 +113,20 @@ export function usePlayerDrag(
   playerId: number,
   options: UsePlayerDragOptions = {},
 ): UsePlayerDragResult {
-  const { onStart, onEnd, preview, dragImageRef, dragImageOffset } = options;
+  const { onStart, onEnd, sourceSlot, preview, dragImageRef, dragImageOffset } = options;
   return {
     onDragStart: (e) => {
       e.dataTransfer.setData(PLAYER_DRAG_MIME, String(playerId));
+      // Also set `text/plain` so browsers/WebViews that require a standard
+      // MIME payload to initiate a native drag session always allow the drag.
+      e.dataTransfer.setData('text/plain', String(playerId));
+      if (sourceSlot) {
+        e.dataTransfer.setData(PLAYER_DRAG_SOURCE_MIME, sourceSlot);
+      }
       e.dataTransfer.effectAllowed = 'move';
       if (preview) {
         attachPlayerDragImage(e, preview);
       } else {
-        // Use the avatar (or whatever `dragImageRef` points to) as the
-        // browser's native drag preview instead of the full card.
         const img = dragImageRef?.current;
         if (img) {
           const rect = img.getBoundingClientRect();
@@ -146,8 +155,8 @@ export function usePlayerDrag(
 export interface EditorDragState {
   /** True between dragstart and dragend, whichever card started it. */
   isDragging: boolean;
-  /** Slot the drag started from, or null when it started on the roster. */
-  draggingFrom: PositionKey | null;
+  /** Synchronous getter for the source slot (null when dragged from roster). */
+  getDraggingFrom: () => PositionKey | null;
   startFromSlot: (slot: PositionKey) => void;
   startFromRoster: (playerId: number) => void;
   end: () => void;
@@ -158,38 +167,60 @@ export interface EditorDragState {
 /**
  * Holds the drag state for the whole editor.
  *
- * This deliberately lives above `PitchField` rather than inside it: the
- * pitch unmounts when the player switches tab, and a drag that is still in
- * flight at that moment would otherwise leave `isDragging` stuck true, so
- * every card on the next tab would render dimmed with no drag in progress.
- *
- * Rule for callers: **call `reset()` whenever the view changes** (tab or
- * step), before or with the navigation. `end()` is for a genuine dragend;
- * `reset()` is the belt-and-braces clear for a view change, where no
- * dragend event will ever arrive for the component that just unmounted.
+ * Important Chromium quirk: mutating React state synchronously inside
+ * `dragstart` (which re-renders the dragged element or its ancestors before
+ * Blink commits the native drag session) can immediately abort the drag.
+ * Therefore `draggingFromRef` is updated synchronously so drops always see the
+ * exact source slot, while the visual `isDragging` state update is deferred to
+ * the next animation frame (and cancelled if `end`/`reset` fires first).
  */
 export function useEditorDrag(): EditorDragState {
   const [isDragging, setIsDragging] = useState(false);
-  const [draggingFrom, setDraggingFrom] = useState<PositionKey | null>(null);
+  const draggingFromRef = useRef<PositionKey | null>(null);
+  const rafRef = useRef<number | null>(null);
 
-  const startFromSlot = useCallback((slot: PositionKey) => {
-    setIsDragging(true);
-    setDraggingFrom(slot);
+  const scheduleDraggingOn = useCallback(() => {
+    if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        setIsDragging(true);
+      });
+    } else {
+      setIsDragging(true);
+    }
   }, []);
+
+  const startFromSlot = useCallback(
+    (slot: PositionKey) => {
+      draggingFromRef.current = slot;
+      scheduleDraggingOn();
+    },
+    [scheduleDraggingOn],
+  );
 
   const startFromRoster = useCallback(() => {
-    setIsDragging(true);
-    setDraggingFrom(null);
-  }, []);
+    draggingFromRef.current = null;
+    scheduleDraggingOn();
+  }, [scheduleDraggingOn]);
 
   const reset = useCallback(() => {
+    if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    draggingFromRef.current = null;
     setIsDragging(false);
-    setDraggingFrom(null);
   }, []);
+
+  const getDraggingFrom = useCallback(() => draggingFromRef.current, []);
 
   return {
     isDragging,
-    draggingFrom,
+    getDraggingFrom,
     startFromSlot,
     startFromRoster,
     end: reset,

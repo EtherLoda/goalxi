@@ -376,7 +376,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const result: ValidationResult = validateLineup(action.ctx);
       if (
         result.isValid === state.validation.isValid &&
-        sameErrorKeys(result.errors, state.validation.errors)
+        sameErrorKeys(result.errors, state.validation.errors) &&
+        sameErrorKeys(result.warnings ?? [], state.validation.warnings ?? [])
       ) {
         return state;
       }
@@ -398,8 +399,18 @@ function movePlayer(
   playerId: number,
   destination: Destination,
 ): EditorState {
+  if (from && from === to) return state;
+
   const lineup = { ...state.draft.lineup };
   const bench = { ...state.draft.bench };
+
+  // Capture whoever currently occupies the destination slot so slot-to-slot
+  // drags (pitch ↔ pitch, bench ↔ bench, pitch ↔ bench) swap cleanly instead
+  // of discarding the displaced player.
+  const displacedId =
+    destination === 'pitch'
+      ? (lineup[to as PitchSlot] ?? null)
+      : (bench[to as BenchSlot] ?? null);
 
   // Remove from source
   if (from) {
@@ -418,11 +429,20 @@ function movePlayer(
     if (id === playerId && slot !== to) delete bench[slot];
   }
 
-  // Place at destination
+  // Place dragged player at destination
   if (destination === 'pitch') {
     lineup[to as PitchSlot] = playerId;
   } else {
     bench[to as BenchSlot] = playerId;
+  }
+
+  // Move displaced occupant into the source slot when dragging between two slots
+  if (from && displacedId != null && displacedId !== playerId) {
+    if (from.startsWith('BENCH_')) {
+      bench[from as BenchSlot] = displacedId;
+    } else {
+      lineup[from as PitchSlot] = displacedId;
+    }
   }
 
   return markDirty({

@@ -113,9 +113,6 @@ export function PitchField({
 }: PitchFieldProps) {
   const t = useTranslations("tactics.pitch");
   const [dragOverSlot, setDragOverSlot] = useState<PitchSlot | null>(null);
-  const [draggingFromSlot, setDraggingFromSlot] = useState<PitchSlot | null>(
-    null,
-  );
   // Keyboard model, mirroring drag-and-drop without a pointer:
   //   Enter on a filled slot  -> pick it up
   //   arrows                  -> move focus to the neighbouring slot
@@ -188,12 +185,10 @@ export function PitchField({
 
   const handleSlotDrop = useCallback(
     (slot: PitchSlot) => (playerId: number) => {
-      const fromSlot = draggingFromSlot;
       setDragOverSlot(null);
-      setDraggingFromSlot(null);
-      onDrop(slot, playerId, fromSlot);
+      onDrop(slot, playerId, null);
     },
-    [draggingFromSlot, onDrop],
+    [onDrop],
   );
 
   return (
@@ -383,11 +378,9 @@ export function PitchField({
                 onDrop={handleSlotDrop(slot)}
                 onRemove={() => onRemove(slot)}
                 onDragStart={() => {
-                  setDraggingFromSlot(slot);
                   onDragStart(slot);
                 }}
                 onDragEnd={() => {
-                  setDraggingFromSlot(null);
                   setDragOverSlot(null);
                   onDragEnd();
                 }}

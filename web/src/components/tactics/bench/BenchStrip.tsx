@@ -39,7 +39,6 @@ export function BenchStrip({
 }: BenchStripProps) {
   const t = useTranslations('tactics.bench');
   const [dragOverSlot, setDragOverSlot] = useState<BenchSlot | null>(null);
-  const [draggingFromSlot, setDraggingFromSlot] = useState<BenchSlot | null>(null);
 
   return (
     // No outer margin: the pitch column is a `gap-gutter` flex column, so
@@ -65,8 +64,7 @@ export function BenchStrip({
                 e.preventDefault();
                 const droppedId = e.dataTransfer.getData(DRAG_MIME);
                 if (droppedId) {
-                  onDrop(slot, Number(droppedId), draggingFromSlot);
-                  setDraggingFromSlot(null);
+                  onDrop(slot, Number(droppedId), null);
                   setDragOverSlot(null);
                 }
               }}
@@ -79,17 +77,14 @@ export function BenchStrip({
                 isDragOver={dragOverSlot === slot}
                 isDragging={isDragging}
                 onDrop={(droppedPlayerId) => {
-                  onDrop(slot, droppedPlayerId, draggingFromSlot);
-                  setDraggingFromSlot(null);
+                  onDrop(slot, droppedPlayerId, null);
                   setDragOverSlot(null);
                 }}
                 onRemove={() => onRemove(slot)}
                 onDragStart={() => {
-                  setDraggingFromSlot(slot);
                   onDragStart(slot);
                 }}
                 onDragEnd={() => {
-                  setDraggingFromSlot(null);
                   setDragOverSlot(null);
                   onDragEnd();
                 }}

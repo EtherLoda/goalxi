@@ -218,6 +218,48 @@ describe('reducer — ASSIGN_PITCH / ASSIGN_BENCH', () => {
     expect(next.draft.bench.BENCH_CB).toBeUndefined();
     expect(next.draft.bench.BENCH_FB).toBe(ID_CB_1);
   });
+
+  it('swaps players when dragging between two occupied pitch slots', () => {
+    let state = freshState();
+    state = reducer(state, { type: 'ASSIGN_PITCH', from: null, to: 'CBL', playerId: ID_CB_1 });
+    state = reducer(state, { type: 'ASSIGN_PITCH', from: null, to: 'CB', playerId: ID_CB_2 });
+    const next = reducer(state, { type: 'ASSIGN_PITCH', from: 'CBL', to: 'CB', playerId: ID_CB_1 });
+    expect(next.draft.lineup.CB).toBe(ID_CB_1);
+    expect(next.draft.lineup.CBL).toBe(ID_CB_2);
+  });
+
+  it('swaps players when dragging between two occupied bench slots', () => {
+    let state = freshState();
+    state = reducer(state, { type: 'ASSIGN_BENCH', from: null, to: 'BENCH_CB', playerId: ID_BENCH_1 });
+    state = reducer(state, { type: 'ASSIGN_BENCH', from: null, to: 'BENCH_FB', playerId: ID_CB_1 });
+    const next = reducer(state, { type: 'ASSIGN_BENCH', from: 'BENCH_CB', to: 'BENCH_FB', playerId: ID_BENCH_1 });
+    expect(next.draft.bench.BENCH_FB).toBe(ID_BENCH_1);
+    expect(next.draft.bench.BENCH_CB).toBe(ID_CB_1);
+  });
+
+  it('swaps players when dragging between a pitch slot and an occupied bench slot', () => {
+    let state = freshState();
+    state = reducer(state, { type: 'ASSIGN_PITCH', from: null, to: 'CBL', playerId: ID_CB_1 });
+    state = reducer(state, { type: 'ASSIGN_BENCH', from: null, to: 'BENCH_CB', playerId: ID_BENCH_1 });
+
+    const benchToPitch = reducer(state, {
+      type: 'ASSIGN_PITCH',
+      from: 'BENCH_CB',
+      to: 'CBL',
+      playerId: ID_BENCH_1,
+    });
+    expect(benchToPitch.draft.lineup.CBL).toBe(ID_BENCH_1);
+    expect(benchToPitch.draft.bench.BENCH_CB).toBe(ID_CB_1);
+
+    const pitchToBench = reducer(benchToPitch, {
+      type: 'ASSIGN_BENCH',
+      from: 'CBL',
+      to: 'BENCH_CB',
+      playerId: ID_BENCH_1,
+    });
+    expect(pitchToBench.draft.lineup.CBL).toBe(ID_CB_1);
+    expect(pitchToBench.draft.bench.BENCH_CB).toBe(ID_BENCH_1);
+  });
 });
 
 // ============================================================================
