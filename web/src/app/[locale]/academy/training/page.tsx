@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
@@ -11,6 +11,7 @@ import {
   type AcademyPlayer,
   type AcademyTrainingSlotRow,
   type AcademyTrainingState,
+  type YouthTrainingFocus,
 } from "@/lib/api";
 import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
@@ -18,15 +19,28 @@ import { AcademyLoading, Toast } from "@/components/academy/AcademyUi";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { SKILL_LEVELS } from "@/lib/scout-narrative";
+import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { playerInitials } from "@/lib/player-name";
 
 const SLOT_COUNT = 3;
 const FULL_MATCH = 90;
+const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
+const TRAINING_FOCUSES: readonly YouthTrainingFocus[] = [
+  "physical",
+  "attacking",
+  "defending",
+  "goalkeeper",
+];
+
+function isEligibleForFocus(player: AcademyPlayer, focus: YouthTrainingFocus): boolean {
+  if (focus === "goalkeeper") return player.isGoalkeeper;
+  if (focus === "attacking") return !player.isGoalkeeper;
+  return true;
+}
 
 function initialsOf(name: string, latinName?: string | null): string {
   return playerInitials(name, latinName);
 }
-
 
 function sameSet(a: number[], b: number[]) {
   return a.length === b.length && a.every((id) => b.includes(id));
@@ -51,7 +65,10 @@ function TrainingInner() {
   const [players, setPlayers] = useState<AcademyPlayer[]>([]);
   /** Draft slot list; index = slot number, null = empty. */
   const [draft, setDraft] = useState<(number | null)[]>([null, null, null]);
+  const [focusDraft, setFocusDraft] = useState<YouthTrainingFocus>("physical");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [dragPlayerId, setDragPlayerId] = useState<number | null>(null);
+  const [isDragOverCard, setIsDragOverCard] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -70,6 +87,7 @@ function TrainingInner() {
     setState(board);
     setPlayers(roster);
     setDraft(toDraft(board.slots));
+    setFocusDraft(board.trainingFocus ?? "physical");
   }, []);
 
   useEffect(() => {
@@ -88,7 +106,7 @@ function TrainingInner() {
     return () => {
       cancelled = true;
     };
-  }, [isOwnTeam, load]);
+  }, [isOwnTeam, load, t]);
 
   useEffect(() => {
     if (!toast) return;
@@ -97,8 +115,15 @@ function TrainingInner() {
   }, [toast]);
 
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
+  const trainingFocus: YouthTrainingFocus = focusDraft;
   const draftIds = draft.filter((id): id is number => id !== null);
-  const dirty = state ? !sameSet(draftIds, state.slots) : false;
+  const hasIncompatibleSlot = draftIds.some((id) => {
+    const p = byId.get(id);
+    return p ? !isEligibleForFocus(p, focusDraft) : false;
+  });
+  const dirty = state
+    ? focusDraft !== (state.trainingFocus ?? "physical") || !sameSet(draftIds, state.slots)
+    : false;
 
   // Slotted players first, then by age (closest to ageing out on top).
   const sorted = useMemo(() => {
@@ -111,35 +136,22 @@ function TrainingInner() {
     });
   }, [players, draft]);
 
-  const putInSlot = (slot: number) => {
-    if (selectedId === null) {
-      setToast({ kind: "error", text: t("training.pickPlayer") });
-      return;
-    }
-    setDraft((prev) => {
-      const next = prev.map((id) => (id === selectedId ? null : id));
-      next[slot] = selectedId;
-      return next;
+  const checkEligible = (id: number): boolean => {
+    const player = byId.get(id);
+    if (!player) return false;
+    if (isEligibleForFocus(player, trainingFocus)) return true;
+    setToast({
+      kind: "error",
+      text:
+        trainingFocus === "goalkeeper"
+          ? t("training.focusGkOnly")
+          : t("training.focusOutfieldOnly"),
     });
-    setSelectedId(null);
-  };
-
-  const toggleSelected = (id: number) => {
-    // Clicking a slotted player removes him; clicking a free one fills the first empty slot.
-    const at = draft.indexOf(id);
-    if (at >= 0) {
-      setSelectedId(id);
-      return;
-    }
-    const empty = draft.indexOf(null);
-    if (empty >= 0 && selectedId === id) {
-      putInSlotWith(empty, id);
-      return;
-    }
-    setSelectedId(id);
+    return false;
   };
 
   const putInSlotWith = (slot: number, id: number) => {
+    if (!checkEligible(id)) return;
     setDraft((prev) => {
       const next = prev.map((x) => (x === id ? null : x));
       next[slot] = id;
@@ -148,15 +160,96 @@ function TrainingInner() {
     setSelectedId(null);
   };
 
+  const putInSlot = (slot: number) => {
+    if (selectedId === null) {
+      setToast({ kind: "error", text: t("training.pickPlayer") });
+      return;
+    }
+    putInSlotWith(slot, selectedId);
+  };
+
+  const toggleSelected = (id: number) => {
+    const at = draft.indexOf(id);
+    if (at >= 0) {
+      setSelectedId(id);
+      return;
+    }
+    if (!checkEligible(id)) return;
+    const empty = draft.indexOf(null);
+    if (empty >= 0 && selectedId === id) {
+      putInSlotWith(empty, id);
+      return;
+    }
+    setSelectedId(id);
+  };
+
   const removeFromSlot = (slot: number) =>
     setDraft((prev) => prev.map((id, i) => (i === slot ? null : id)));
 
+  const changeFocus = (nextFocus: YouthTrainingFocus) => {
+    if (nextFocus === focusDraft) return;
+    setFocusDraft(nextFocus);
+    setSelectedId(null);
+  };
+
+  const handleDragStart = (event: DragEvent<HTMLDivElement>, id: number) => {
+    setDragPlayerId(id);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(id));
+  };
+
+  const handleDragEnd = () => {
+    setDragPlayerId(null);
+    setIsDragOverCard(false);
+  };
+
+  const handleDropOnSlot = (event: DragEvent<HTMLElement>, slot: number) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const raw = event.dataTransfer.getData("text/plain");
+    const parsed = Number(raw);
+    const id = Number.isInteger(parsed) && parsed > 0 ? parsed : dragPlayerId;
+    setIsDragOverCard(false);
+    setDragPlayerId(null);
+    if (id !== null && byId.has(id)) {
+      putInSlotWith(slot, id);
+    }
+  };
+
+  const handleDropOnCard = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const raw = event.dataTransfer.getData("text/plain");
+    const parsed = Number(raw);
+    const id = Number.isInteger(parsed) && parsed > 0 ? parsed : dragPlayerId;
+    setIsDragOverCard(false);
+    setDragPlayerId(null);
+    if (id === null || !byId.has(id)) return;
+    if (draft.includes(id)) return;
+    const empty = draft.indexOf(null);
+    if (empty >= 0) {
+      putInSlotWith(empty, id);
+    }
+  };
+
   const save = async () => {
+    if (hasIncompatibleSlot) {
+      setToast({
+        kind: "error",
+        text:
+          focusDraft === "goalkeeper"
+            ? t("training.focusGkOnly")
+            : t("training.focusOutfieldOnly"),
+      });
+      return;
+    }
     setBusy(true);
     try {
-      const res = await api.academy.setSlots(draftIds);
-      setState((prev) => (prev ? { ...prev, slots: res.slots } : prev));
+      const res = await api.academy.setSlots(draftIds, focusDraft);
+      setState((prev) =>
+        prev ? { ...prev, slots: res.slots, trainingFocus: res.trainingFocus } : prev,
+      );
       setDraft(toDraft(res.slots));
+      setFocusDraft(res.trainingFocus);
       setToast({ kind: "success", text: t("saved") });
     } catch (err) {
       setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.save") });
@@ -171,14 +264,17 @@ function TrainingInner() {
   if (!loading && hasAcademy === false) return <AcademyFoundPanel onFounded={load} />;
 
   const coach = state?.coach ?? null;
+  const coachPortraitUrl =
+    coach?.portraitKey && STAFF_PORTRAIT_BASE_URL
+      ? `${STAFF_PORTRAIT_BASE_URL}/360/${coach.portraitKey}.webp`
+      : null;
   const language = locale === "zh" ? "zh" : "en";
   const levelLabel = (v: number | null) =>
     v === null ? "?" : (SKILL_LEVELS[Math.floor(v)]?.[language] ?? String(Math.floor(v)));
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-4 md:p-6">
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5 p-4 md:p-6">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* Roster */}
         <GlassPanel size="sm" className="flex h-[420px] flex-col lg:sticky lg:top-4 lg:h-[620px]">
           <div className="mb-tight flex items-baseline gap-2 px-1">
@@ -191,8 +287,28 @@ function TrainingInner() {
             ) : (
               sorted.map((player) => {
                 const at = draft.indexOf(player.id);
+                const eligible = isEligibleForFocus(player, trainingFocus);
                 return (
-                  <div key={player.id} className="relative">
+                  <div
+                    key={player.id}
+                    draggable={at < 0 && eligible}
+                    onDragStart={(event) => {
+                      if (at >= 0 || !eligible) {
+                        event.preventDefault();
+                        return;
+                      }
+                      handleDragStart(event, player.id);
+                    }}
+                    onDragEnd={handleDragEnd}
+                    className={clsx(
+                      "relative transition-opacity",
+                      !eligible
+                        ? "opacity-45"
+                        : at >= 0
+                          ? "opacity-80"
+                          : "cursor-grab active:cursor-grabbing",
+                    )}
+                  >
                     <AcademyPlayerRow
                       player={player}
                       selected={player.id === selectedId}
@@ -211,20 +327,31 @@ function TrainingInner() {
         </GlassPanel>
 
         <div className="flex min-w-0 flex-col gap-5">
-          {/* Slots + coach */}
-          <GlassPanel>
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          {/* Coach + 3 slots (modeled after senior training coach card, max 1 youth coach) */}
+          <GlassPanel size="sm" className="overflow-visible">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
               <div>
-                <KickerLabel>{t("slots")}</KickerLabel>
+                <div className="flex items-center gap-2">
+                  <KickerLabel>{t("slots")}</KickerLabel>
+                  <span className="rounded bg-surface-container-high px-1.5 py-0.5 font-label text-[10px] tabular-nums text-on-surface-variant">
+                    {coach ? "1/1" : "0/1"}
+                  </span>
+                </div>
                 <p className="mt-1 text-label text-on-surface-variant">{t("slotsHint")}</p>
               </div>
               <div className="flex items-center gap-2">
                 {dirty ? (
                   <>
-                    <span className="font-label text-[10px] text-signal-amber">{t("training.dirty")}</span>
+                    <span className="rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-1 font-label text-[10px] text-signal-amber">
+                      {t("training.dirty")}
+                    </span>
                     <button
                       type="button"
-                      onClick={() => state && setDraft(toDraft(state.slots))}
+                      onClick={() => {
+                        if (!state) return;
+                        setDraft(toDraft(state.slots));
+                        setFocusDraft(state.trainingFocus ?? "physical");
+                      }}
                       className="rounded-lg border border-white/10 px-3 py-1.5 font-label text-[11px] font-bold uppercase tracking-wider text-on-surface-variant transition-colors hover:text-on-surface"
                     >
                       {t("training.reset")}
@@ -242,104 +369,205 @@ function TrainingInner() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
-              <div className="grid grid-cols-3 gap-3">
-                {draft.map((id, slot) => {
-                  const player = id !== null ? byId.get(id) : undefined;
-                  const changed = state ? state.slots[slot] !== (id ?? undefined) : false;
-                  if (!player) {
-                    return (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => putInSlot(slot)}
-                        className="flex min-h-[148px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
-                      >
-                        <AppIcon name="add" className="text-lg" />
-                        <span className="font-label text-[9px] uppercase tracking-[0.12em]">
-                          {t("training.slotN", { n: slot + 1 })}
-                        </span>
-                        <span className="px-1 text-[9px] leading-tight">
-                          {selectedId !== null ? t("training.assignSelected") : t("training.emptySlot")}
-                        </span>
-                      </button>
-                    );
-                  }
-                  return (
-                    <div
-                      key={slot}
-                      onClick={() => selectedId !== null && selectedId !== player.id && putInSlot(slot)}
-                      className={clsx(
-                        "group relative flex min-h-[148px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors",
-                        changed ? "border-primary/40 bg-primary/10" : "border-white/[0.06] bg-surface-container-lowest/70",
-                        selectedId !== null && selectedId !== player.id && "cursor-pointer hover:border-accent/35",
-                      )}
-                    >
-                      <span className="font-label text-[9px] uppercase tracking-[0.12em] text-outline">
-                        {t("training.slotN", { n: slot + 1 })}
-                      </span>
-                      <span
-                        className={clsx(
-                          "mt-1.5 flex h-14 w-14 items-center justify-center rounded-lg font-headline text-title font-bold",
-                          changed ? "bg-primary/20 text-primary" : "bg-surface-container text-on-surface",
-                        )}
-                      >
-                        {initialsOf(player.name, player.latinName)}
-                      </span>
-                      <span className="mt-1 w-full truncate text-[11px] font-semibold text-on-surface">{player.name}</span>
-                      <span className="mt-0.5 font-label text-[9px] uppercase tracking-[0.08em] text-on-surface-variant/70">
-                        {(player.position ?? "—") + " · " + player.age}
-                      </span>
-                      {player.lastTraining?.skillKey ? (
-                        <span className="mt-1.5 rounded bg-accent/10 px-1.5 py-0.5 font-label text-[9px] text-accent">
-                          {tSkills(player.lastTraining.skillKey)} +{player.lastTraining.tp.toFixed(1)}
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          removeFromSlot(slot);
-                        }}
-                        className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-error/30 bg-surface-container text-error opacity-0 transition-opacity group-hover:opacity-100"
-                        aria-label={t("training.remove")}
-                      >
-                        <AppIcon name="close" className="text-[10px]" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (!isDragOverCard) setIsDragOverCard(true);
+              }}
+              onDragLeave={() => setIsDragOverCard(false)}
+              onDrop={handleDropOnCard}
+              className={clsx(
+                "relative grid grid-cols-1 overflow-hidden rounded-2xl border bg-surface-container-low/55 transition-all md:grid-cols-[152px_minmax(0,1fr)]",
+                isDragOverCard
+                  ? "border-primary/60 ring-2 ring-primary/20"
+                  : "border-white/[0.06] hover:border-white/[0.12]",
+              )}
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-primary opacity-80" />
 
-              {/* Coach card */}
+              {/* Full-height left coach column: flush portrait on top, name + level below */}
               {coach ? (
-                <div className="flex flex-col justify-center rounded-xl border border-white/[0.06] bg-surface-container/60 p-4">
-                  <KickerLabel>{t("training.coachCard")}</KickerLabel>
-                  <div className="mt-2 flex items-center gap-2.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/12 font-headline text-[13px] font-black text-primary">
-                      {initialsOf(coach.name)}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate font-headline text-body font-bold text-on-surface">{coach.name}</div>
-                      <div className="font-label text-kicker uppercase tracking-[0.12em] text-outline">
-                        {t("coachLevel", { level: coach.level })}
-                      </div>
+                <div className="flex flex-col border-b border-white/[0.06] bg-surface-container-lowest/60 md:border-b-0 md:border-r">
+                  <div className="relative min-h-[168px] w-full flex-1 overflow-hidden bg-surface-container">
+                    {coachPortraitUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={coachPortraitUrl}
+                        srcSet={
+                          `${STAFF_PORTRAIT_BASE_URL}/96/${coach.portraitKey}.webp 96w, ` +
+                          `${STAFF_PORTRAIT_BASE_URL}/360/${coach.portraitKey}.webp 360w`
+                        }
+                        sizes="152px"
+                        alt={coach.name}
+                        className="absolute inset-0 h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center font-headline text-2xl font-black text-primary">
+                        {initialsOf(coach.name)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="shrink-0 border-t border-white/[0.06] bg-surface-container-lowest/90 px-3 py-2 text-center">
+                    <h3 className="truncate font-headline text-xs font-bold text-on-surface">
+                      {coach.name}
+                    </h3>
+                    <div className={clsx("mt-0.5 font-label text-[11px] font-black tracking-wide", coachLevelColorClass(coach.level))}>
+                      {coachLevelLabel(coach.level)}
                     </div>
                   </div>
-                  <p className="mt-3 text-[10px] text-on-surface-variant/70">{t("training.coachEffect")}</p>
                 </div>
               ) : (
                 <Link
                   href={"/" + locale + "/academy/staff"}
-                  className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-outline-variant/20 bg-surface-container-lowest/25 p-4 text-center transition-colors hover:border-accent/30 hover:bg-accent/[0.03]"
+                  className="flex min-h-[180px] flex-col items-center justify-center gap-2 border-b border-dashed border-outline-variant/25 bg-surface-container-lowest/35 p-4 text-center transition-colors hover:bg-accent/[0.03] md:border-b-0 md:border-r"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-surface-container text-on-surface-variant">
-                    <AppIcon name="person" className="text-lg" />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.06] bg-surface-container text-on-surface-variant">
+                    <AppIcon name="school" className="text-xl" />
                   </span>
-                  <span className="font-headline text-body font-bold text-on-surface">{t("training.goStaff")}</span>
-                  <span className="text-[10px] text-on-surface-variant/65">{t("training.noCoachHint")}</span>
+                  <span className="font-headline text-xs font-bold text-on-surface">
+                    {t("training.goStaff")}
+                  </span>
+                  <span className="text-[10px] leading-snug text-on-surface-variant/70">
+                    {t("training.noCoachHint")}
+                  </span>
                 </Link>
               )}
+
+              {/* Right area: 4-category focus selector (independent of coach) + 3 training slots */}
+              <div className="flex min-w-0 flex-col p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.06] bg-surface-container-lowest/70 p-1">
+                    {TRAINING_FOCUSES.map((focus) => {
+                      const active = trainingFocus === focus;
+                      return (
+                        <button
+                          key={focus}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => changeFocus(focus)}
+                          aria-pressed={active}
+                          className={clsx(
+                            "rounded-md px-2.5 py-1 font-label text-[10px] font-bold transition-colors disabled:opacity-50",
+                            active
+                              ? "bg-primary text-on-primary"
+                              : "text-on-surface-variant hover:text-on-surface",
+                          )}
+                        >
+                          {t(`training.focuses.${focus}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="shrink-0 font-label text-[10px] tabular-nums text-on-surface-variant">
+                    {draftIds.length}/{SLOT_COUNT}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-white/[0.05] bg-surface-container-lowest/55 px-2.5 py-1.5">
+                  <span className="shrink-0 font-label text-[9px] font-bold uppercase tracking-[0.12em] text-outline">
+                    {t("training.focusLabel")}
+                  </span>
+                  <span className="truncate text-[11px] font-medium text-on-surface-variant">
+                    {t(`training.focusSkills.${trainingFocus}`)}
+                  </span>
+                </div>
+
+                {/* 3 training slots */}
+                <div className="mt-3 grid flex-1 grid-cols-3 gap-2">
+                  {draft.map((id, slot) => {
+                    const player = id !== null ? byId.get(id) : undefined;
+                    const changed = state ? state.slots[slot] !== (id ?? undefined) : false;
+                    if (!player) {
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => putInSlot(slot)}
+                          onDragOver={(event) => {
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = "move";
+                          }}
+                          onDrop={(event) => handleDropOnSlot(event, slot)}
+                          className="flex min-h-[144px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
+                        >
+                          <AppIcon name="add" className="text-lg" />
+                          <span className="font-label text-[9px] uppercase tracking-[0.12em]">
+                            {t("training.slotN", { n: slot + 1 })}
+                          </span>
+                          <span className="px-1 text-[9px] leading-tight">
+                            {selectedId !== null ? t("training.assignSelected") : t("training.emptySlot")}
+                          </span>
+                        </button>
+                      );
+                    }
+                    const incompatible = !isEligibleForFocus(player, trainingFocus);
+                    return (
+                      <div
+                        key={slot}
+                        onClick={() => selectedId !== null && selectedId !== player.id && putInSlot(slot)}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                        }}
+                        onDrop={(event) => handleDropOnSlot(event, slot)}
+                        className={clsx(
+                          "group relative flex min-h-[144px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors",
+                          incompatible
+                            ? "border-error/45 bg-error/10"
+                            : changed
+                              ? "border-primary/40 bg-primary/10"
+                              : "border-white/[0.06] bg-surface-container-lowest/70",
+                          selectedId !== null && selectedId !== player.id && "cursor-pointer hover:border-accent/35",
+                        )}
+                      >
+                        <span className="font-label text-[9px] uppercase tracking-[0.12em] text-outline">
+                          {t("training.slotN", { n: slot + 1 })}
+                        </span>
+                        <span
+                          className={clsx(
+                            "mt-1.5 flex h-14 w-14 items-center justify-center rounded-lg font-headline text-title font-bold",
+                            incompatible
+                              ? "bg-error/20 text-error"
+                              : changed
+                                ? "bg-primary/20 text-primary"
+                                : "bg-surface-container text-on-surface",
+                          )}
+                        >
+                          {initialsOf(player.name, player.latinName)}
+                        </span>
+                        <span className="mt-1 w-full truncate text-[11px] font-semibold text-on-surface">{player.name}</span>
+                        <span className="mt-0.5 font-label text-[9px] uppercase tracking-[0.08em] text-on-surface-variant/70">
+                          {(player.position ?? "—") + " · " + player.age}
+                        </span>
+                        {incompatible ? (
+                          <span className="mt-1.5 rounded bg-error/20 px-1.5 py-0.5 font-label text-[9px] font-semibold text-error">
+                            {t("training.focusIncompatible")}
+                          </span>
+                        ) : player.lastTraining?.skillKey ? (
+                          <span className="mt-1.5 rounded bg-accent/10 px-1.5 py-0.5 font-label text-[9px] text-accent">
+                            {tSkills(player.lastTraining.skillKey)} +{player.lastTraining.tp.toFixed(1)}
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            removeFromSlot(slot);
+                          }}
+                          className={clsx(
+                            "absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-error/30 bg-surface-container text-error transition-opacity",
+                            incompatible ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                          )}
+                          aria-label={t("training.remove")}
+                        >
+                          <AppIcon name="close" className="text-[10px]" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </GlassPanel>
 
@@ -374,13 +602,13 @@ function TrainingInner() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <div className="min-w-[600px] space-y-3">
+                  <div className="min-w-[540px] space-y-3">
                     {state.history.map((group) => (
                       <div key={group.season + ":" + group.week} className="rounded-xl bg-surface-container-lowest/50">
                         <div className="border-b border-white/[0.06] px-3 py-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary/80">
                           {t("training.week", { season: group.season, week: group.week })}
                         </div>
-                        <div className="grid grid-cols-[48px_minmax(0,1.3fr)_minmax(0,1fr)_96px_64px_minmax(0,1fr)] gap-3 px-3 pb-1 pt-2 font-label text-[9px] uppercase tracking-[0.12em] text-outline">
+                        <div className="grid grid-cols-[40px_minmax(0,1.25fr)_minmax(0,0.9fr)_84px_56px_minmax(0,0.95fr)] gap-2.5 px-3 pb-1 pt-2 font-label text-[9px] uppercase tracking-[0.12em] text-outline">
                           <span>{t("slot")}</span>
                           <span>{t("training.player")}</span>
                           <span>{t("training.skill")}</span>
@@ -428,7 +656,7 @@ function HistoryRow({
   const leveled =
     row.skillFrom !== null && row.skillTo !== null && Math.floor(row.skillTo) > Math.floor(row.skillFrom);
   return (
-    <div className="grid grid-cols-[48px_minmax(0,1.3fr)_minmax(0,1fr)_96px_64px_minmax(0,1fr)] items-center gap-3 border-t border-white/[0.04] px-3 py-2.5">
+    <div className="grid grid-cols-[40px_minmax(0,1.25fr)_minmax(0,0.9fr)_84px_56px_minmax(0,0.95fr)] items-center gap-2.5 border-t border-white/[0.04] px-3 py-2.5">
       <span className="font-label text-[10px] tabular-nums text-outline">#{row.slotIndex + 1}</span>
       <div className="flex min-w-0 items-center gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-container text-[9px] font-bold text-on-surface-variant">
@@ -445,7 +673,7 @@ function HistoryRow({
       <span className="flex items-center gap-1.5" title={row.exposureMinutes + " / 90 min"}>
         {row.exposureMinutes > 0 ? (
           <>
-            <span className="block h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
+            <span className="block h-1.5 w-10 overflow-hidden rounded-full bg-white/10">
               <span className={clsx("block h-full rounded-full", tone)} style={{ width: pct + "%" }} />
             </span>
             <span className="text-[10px] tabular-nums text-on-surface-variant">{row.exposureMinutes}&apos;</span>

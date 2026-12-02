@@ -331,6 +331,9 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
 
       if (trainingAllowed) {
         for (const assignment of myAssignments) {
+          const categorySkills = SKILL_CATEGORY_MAP[assignment.trainingCategory] ?? [];
+          const resolvedTrainedSkill =
+            assignment.trainedSkill ?? categorySkills[0] ?? null;
           const result = applySpecializedTraining(
             player.id,
             player.fractionalAge,
@@ -342,11 +345,11 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
             // lockstep with `computeWeeklyTrainingPoints`.
             1 + assignment.coachLevel * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL,
             1, // 1 week
-            assignment.trainedSkill,
+            resolvedTrainedSkill,
             // Never let a coach train outside their category. A
             // STRENGTH_COACH can only touch pace/strength; a technical
             // coach only finishing/passing/dribbling/defending, etc.
-            SKILL_CATEGORY_MAP[assignment.trainingCategory] ?? [],
+            categorySkills,
             exposure,
           );
           totalPointsSpent += result.totalPointsSpent;

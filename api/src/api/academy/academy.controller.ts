@@ -120,17 +120,26 @@ export class AcademyController {
     return this.academyService.training(userId);
   }
 
-  /** Replace the three training slots (order does not matter). */
+  /** Replace the three training slots and optionally update the training focus together. */
   @Patch('slots')
   slots(
     @CurrentUser('id') userId: Uuid,
-    @Body() body: { playerIds?: number[] },
+    @Body() body: { playerIds?: number[]; trainingFocus?: string },
   ) {
     const ids = body?.playerIds;
     if (!Array.isArray(ids) || ids.some((id) => !Number.isInteger(id))) {
       throw new BadRequestException('playerIds must be an array of integer ids');
     }
-    return this.academyService.setSlots(userId, ids);
+    return this.academyService.setSlots(userId, ids, body?.trainingFocus);
+  }
+
+  /** Set the academy-wide weekly training focus category. */
+  @Patch('training-focus')
+  setTrainingFocus(
+    @CurrentUser('id') userId: Uuid,
+    @Body() body: { trainingFocus?: string },
+  ) {
+    return this.academyService.setTrainingFocus(userId, body?.trainingFocus);
   }
 
   /** This week's fixture state: request, incoming invites, last results. */

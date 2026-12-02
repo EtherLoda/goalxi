@@ -220,6 +220,31 @@ describe('StaffsService hiring limits', () => {
     ).rejects.toThrow('Invalid trained skill');
     expect(staffRepo.find).not.toHaveBeenCalled();
   });
+
+  it('requires a valid trained skill when hiring a specialized senior coach', async () => {
+    await expect(
+      service.hire(
+        'team-1',
+        StaffRole.PSYCHOLOGY_COACH,
+        StaffLevel.LEVEL_2,
+        'user-1',
+      ),
+    ).rejects.toThrow('must specify a valid trained skill');
+    expect(staffRepo.find).not.toHaveBeenCalled();
+  });
+
+  it('rejects clearing a specialized coach trained skill to null/random', async () => {
+    staffRepo.findOne.mockResolvedValue({
+      id: 'staff-psych-1',
+      teamId: 'team-1',
+      role: StaffRole.PSYCHOLOGY_COACH,
+      trainedSkill: 'composure',
+      isActive: true,
+    });
+    await expect(
+      service.updateTrainedSkill('staff-psych-1', null),
+    ).rejects.toThrow('Invalid trained skill');
+  });
 });
 
 describe('StaffsService goalkeeper assignment', () => {

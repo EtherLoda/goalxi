@@ -15,6 +15,7 @@ import {
 import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
 import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
 import { playerInitials } from "@/lib/player-name";
+import StaminaIntensitySlider from "@/components/club/StaminaIntensitySlider";
 
 const INJURY_TYPE_ICONS: Record<string, MaterialIconName> = {
   muscle: "fitness_center",
@@ -56,6 +57,7 @@ function MedicalPageContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [intensityDraft, setIntensityDraft] = useState(0.1);
+  const [isDraggingIntensity, setIsDraggingIntensity] = useState(false);
   const [isSavingIntensity, setIsSavingIntensity] = useState(false);
   const [intensityNotice, setIntensityNotice] = useState<{
     type: "success" | "error";
@@ -111,7 +113,6 @@ function MedicalPageContent() {
     0,
     Math.min(1, team?.staminaTrainingIntensity ?? 0.1),
   );
-  const intensityPct = Math.round(intensity * 100);
   const intensityDraftPct = Math.round(intensityDraft * 100);
   const cooldownUntil = team?.trainingIntensityLastChangedAt
     ? new Date(team.trainingIntensityLastChangedAt).getTime() +
@@ -189,45 +190,6 @@ function MedicalPageContent() {
 
   return (
     <div className="px-6 py-8 lg:px-10 lg:py-10 max-w-[1280px] mx-auto">
-      <header className="relative mb-7 overflow-hidden rounded-3xl border border-outline-variant/10 bg-surface-container-low px-6 py-7 lg:px-8">
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-[radial-gradient(ellipse_at_70%_35%,rgba(74,222,128,0.10),transparent_58%),radial-gradient(ellipse_at_92%_78%,rgba(248,113,113,0.08),transparent_52%)]" />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-primary/75 mb-3">
-              <AppIcon name="medical_services" className="text-base" />
-              <span>{t("eyebrow")}</span>
-            </div>
-            <h1 className="font-headline text-4xl font-black uppercase tracking-tight text-on-surface">
-              {t("title")}
-            </h1>
-            <p className="font-body text-sm text-on-surface-variant mt-2 max-w-2xl">
-              {t("subtitle")}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusPill
-              icon="local_hospital"
-              label={t("status.injured")}
-              value={String(injured.length)}
-              tone="error"
-            />
-            <StatusPill
-              icon="healing"
-              label={t("status.doctorBonus")}
-              value={doctor ? `+${doctorBonus}%` : t("status.none")}
-              tone="primary"
-            />
-            <StatusPill
-              icon="fitness_center"
-              label={t("status.intensity")}
-              value={`${intensityPct}%`}
-              tone="gold"
-            />
-          </div>
-        </div>
-      </header>
-
       {error && (
         <div className="mb-6 px-4 py-3 rounded-lg border border-error/30 bg-error/10 text-error text-sm">
           {error}
@@ -431,62 +393,27 @@ function MedicalPageContent() {
             ) : (
               <div className="mt-4 rounded-xl border border-outline-variant/10 bg-surface-container/40 p-4">
                 <div className="flex flex-col items-center gap-5 sm:flex-row">
-                  <IntensityRing percent={intensityDraftPct} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <div className="font-headline text-xs font-black uppercase tracking-[0.18em] text-on-surface-variant">
-                        {t("fitness.intensity")}
+                  <IntensityRing
+                    percent={intensityDraftPct}
+                    isDragging={isDraggingIntensity}
+                  />
+                  <div className="w-full min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <div className="font-headline text-xs font-black uppercase tracking-[0.18em] text-on-surface-variant">
+                          {t("fitness.intensity")}
+                        </div>
+                        {intensityDirty && (
+                          <span className="rounded-full border border-signal-gold/30 bg-signal-gold/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-signal-gold">
+                            {t("fitness.unsaved")}
+                          </span>
+                        )}
                       </div>
-                      {intensityDirty && (
-                        <span className="rounded-full border border-signal-gold/30 bg-signal-gold/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-signal-gold">
-                          {t("fitness.unsaved")}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 font-body text-sm text-on-surface">
-                      {t("fitness.intensityHint", {
-                        n: 100 - intensityDraftPct,
-                      })}
-                    </p>
-                    <div className="relative mt-4 h-4">
-                      <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-gradient-to-r from-primary/30 via-signal-gold/60 to-primary" />
-                      <div
-                        className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-container-low bg-on-surface shadow-[0_0_0_3px_rgba(255,255,255,0.06)]"
-                        style={{ left: `${intensityDraftPct}%` }}
-                      />
-                      <input
-                        type="range"
-                        min="0.1"
-                        max="1"
-                        step="0.01"
-                        value={intensityDraft}
-                        onChange={(e) =>
-                          setIntensityDraft(parseFloat(e.target.value))
-                        }
-                        disabled={cooldownActive || isSavingIntensity}
-                        aria-label={t("fitness.intensity")}
-                        className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent opacity-0 disabled:cursor-not-allowed"
-                      />
-                    </div>
-                    <div className="mt-1.5 flex justify-between text-[9px] font-bold uppercase tracking-widest text-on-surface-variant/70">
-                      <span>{t("fitness.skills")}</span>
-                      <span>{t("fitness.balance")}</span>
-                      <span>{t("fitness.stamina")}</span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] text-on-surface-variant">
-                        {t("fitness.lastAdjusted")}:{" "}
-                        {team?.trainingIntensityLastChangedAt
-                          ? new Date(
-                              team.trainingIntensityLastChangedAt,
-                            ).toLocaleDateString(locale)
-                          : t("fitness.neverAdjusted")}
-                      </span>
                       <button
                         type="button"
                         onClick={handleSaveIntensity}
                         disabled={!canSaveIntensity}
-                        className="rounded-full bg-primary px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-on-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-on-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {cooldownActive
                           ? t("fitness.weeklyLockedShort")
@@ -494,6 +421,27 @@ function MedicalPageContent() {
                             ? t("fitness.saving")
                             : t("fitness.save")}
                       </button>
+                    </div>
+                    <p className="mt-1 font-body text-sm text-on-surface">
+                      {t("fitness.intensityHint", {
+                        n: 100 - intensityDraftPct,
+                      })}
+                    </p>
+                    <StaminaIntensitySlider
+                      value={intensityDraft}
+                      onChange={setIntensityDraft}
+                      onDraggingChange={setIsDraggingIntensity}
+                      disabled={cooldownActive || isSavingIntensity}
+                      ariaLabel={t("fitness.intensity")}
+                      className="mt-3.5"
+                    />
+                    <div className="mt-3 text-[10px] text-on-surface-variant">
+                      {t("fitness.lastAdjusted")}:{" "}
+                      {team?.trainingIntensityLastChangedAt
+                        ? new Date(
+                            team.trainingIntensityLastChangedAt,
+                          ).toLocaleDateString(locale)
+                        : t("fitness.neverAdjusted")}
                     </div>
                     {cooldownActive && (
                       <p className="mt-2 text-[10px] leading-relaxed text-signal-gold/85">
@@ -586,33 +534,6 @@ function MedicalPageContent() {
   );
 }
 
-interface StatusPillProps {
-  icon: MaterialIconName;
-  label: string;
-  value: string;
-  tone: "error" | "primary" | "gold";
-}
-
-function StatusPill({ icon, label, value, tone }: StatusPillProps) {
-  const toneClass = {
-    error: "text-error border-error/20 bg-error/10",
-    primary: "text-primary border-primary/20 bg-primary/10",
-    gold: "text-amber-300 border-signal-gold/20 bg-signal-gold/10",
-  }[tone];
-
-  return (
-    <div
-      className={`flex items-center gap-2.5 rounded-full border px-3.5 py-2 ${toneClass}`}
-    >
-      <AppIcon name={icon} className="text-base" />
-      <span className="text-[9px] font-black uppercase tracking-widest opacity-70">
-        {label}
-      </span>
-      <span className="font-headline text-sm font-black">{value}</span>
-    </div>
-  );
-}
-
 interface PanelHeaderProps {
   icon: MaterialIconName;
   title: string;
@@ -666,7 +587,13 @@ function MiniStat({
   );
 }
 
-function IntensityRing({ percent }: { percent: number }) {
+function IntensityRing({
+  percent,
+  isDragging = false,
+}: {
+  percent: number;
+  isDragging?: boolean;
+}) {
   const t = useTranslations("medical");
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
@@ -696,7 +623,11 @@ function IntensityRing({ percent }: { percent: number }) {
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={`${(circumference * percent) / 100} ${circumference}`}
-          className="text-primary transition-[stroke-dasharray] duration-500"
+          className={`text-primary ${
+            isDragging
+              ? "transition-none"
+              : "transition-[stroke-dasharray] duration-200 ease-out"
+          }`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

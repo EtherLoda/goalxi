@@ -28,6 +28,14 @@ const NO_EFFECT_ROLES = new Set([
   "finance_director",
 ]);
 
+const ROLE_TRAINED_SKILLS: Record<string, readonly string[]> = {
+  strength_coach: ["pace", "strength"],
+  technical_coach: ["finishing", "passing", "dribbling", "defending"],
+  psychology_coach: ["positioning", "composure"],
+  set_piece_coach: ["freeKicks", "penalties"],
+  goalkeeper_coach: ["reflexes", "handling", "aerial"],
+};
+
 const ROLE_INDEX = new Map<string, number>(
   ROLE_ORDER.map((role, index) => [role.value, index]),
 );
@@ -46,6 +54,7 @@ function formatMoney(value: number): string {
 
 function StaffPageContent() {
   const t = useTranslations("staff");
+  const tSkills = useTranslations("squad.skills");
   const { team, isLoading: authLoading } = useAuth();
   const { isOwnTeam } = useOwnTeamAccess();
 
@@ -60,6 +69,7 @@ function StaffPageContent() {
 
   const [showHireModal, setShowHireModal] = useState(false);
   const [selectedRole, setSelectedRole] = useState("technical_coach");
+  const [selectedTrainedSkill, setSelectedTrainedSkill] = useState<string>("finishing");
   const [selectedLevel, setSelectedLevel] = useState(1);
   const [isHiring, setIsHiring] = useState(false);
 
@@ -118,20 +128,31 @@ function StaffPageContent() {
     [staff],
   );
 
+  const selectHireRole = (roleValue: string) => {
+    setSelectedRole(roleValue);
+    const skills = ROLE_TRAINED_SKILLS[roleValue];
+    setSelectedTrainedSkill(skills?.[0] ?? "");
+  };
+
   const openHireModal = () => {
     const firstAvailable = ROLE_ORDER.find(
       (role) => !activeRoles.has(role.value),
     );
     if (!firstAvailable) return;
-    setSelectedRole(firstAvailable.value);
+    selectHireRole(firstAvailable.value);
     setSelectedLevel(1);
     setShowHireModal(true);
   };
 
+  const roleSkills = ROLE_TRAINED_SKILLS[selectedRole] ?? null;
+
   const handleHire = async () => {
     setIsHiring(true);
     try {
-      await api.staff.hire(selectedRole, selectedLevel);
+      const skillToHire = roleSkills
+        ? selectedTrainedSkill || roleSkills[0]
+        : undefined;
+      await api.staff.hire(selectedRole, selectedLevel, skillToHire);
       setShowHireModal(false);
       setNotification({ type: "success", message: t("hireSuccess") });
       await load();
@@ -189,9 +210,8 @@ function StaffPageContent() {
 
   if (authLoading || (isLoading && !cost)) {
     return (
-      <div className="mx-auto max-w-6xl px-6 py-10">
-        <div className="h-10 w-48 animate-pulse rounded-lg bg-surface-container" />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {Array.from({ length: 5 }).map((_, index) => (
             <div
               key={index}
@@ -220,20 +240,6 @@ function StaffPageContent() {
           <span>{notification.message}</span>
         </div>
       )}
-
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 font-label text-[10px] font-black uppercase tracking-[0.24em] text-primary/70">
-            Club operations
-          </p>
-          <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">
-            {t("title")}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
-            {t("subtitle", { max: maxStaff })}
-          </p>
-        </div>
-      </header>
 
       {loadError && (
         <div className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
@@ -326,6 +332,16 @@ function StaffPageContent() {
                     {t(`roles.${member.role}`)}
                   </p>
 
+                  {ROLE_TRAINED_SKILLS[member.role] && (
+                    <span className="mt-2 w-fit rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      {t("trainedSkill")}:{" "}
+                      {tSkills(
+                        member.trainedSkill ??
+                          ROLE_TRAINED_SKILLS[member.role][0],
+                      )}
+                    </span>
+                  )}
+
                   {noEffect && (
                     <span className="mt-2 w-fit rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-0.5 text-[10px] font-semibold text-signal-amber">
                       {t("noEffectBadge")}
@@ -416,7 +432,7 @@ function StaffPageContent() {
                     key={role.value}
                     type="button"
                     disabled={hired}
-                    onClick={() => setSelectedRole(role.value)}
+                    onClick={() => selectHireRole(role.value)}
                     className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                       hired
                         ? "cursor-not-allowed border-outline-variant/10 bg-surface-container/40 opacity-45"
@@ -452,6 +468,30 @@ function StaffPageContent() {
               })}
             </div>
 
+            {roleSkills && (
+              <div className="mt-5">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                  {t("trainedSkill")}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {roleSkills.map((skill) => (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => setSelectedTrainedSkill(skill)}
+                      className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+                        selectedTrainedSkill === skill
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-outline-variant/15 bg-surface-container-low text-on-surface-variant hover:border-primary/40 hover:text-on-surface"
+                      }`}
+                    >
+                      {tSkills(skill)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="mt-5">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                 {t("level")}
@@ -462,18 +502,14 @@ function StaffPageContent() {
                     key={level}
                     type="button"
                     onClick={() => setSelectedLevel(level)}
-                    className={`rounded-xl border p-2 text-center transition-colors ${
+                    className={`rounded-xl border px-2 py-3 text-center transition-colors ${
                       selectedLevel === level
                         ? "border-primary bg-primary/10"
                         : "border-outline-variant/15 bg-surface-container-low hover:border-primary/40"
                     }`}
                   >
-                    <AppIcon
-                      name="star"
-                      className={`mx-auto text-lg ${coachLevelColorClass(level)}`}
-                    />
                     <span
-                      className={`mt-1 block text-sm font-bold ${coachLevelColorClass(level)}`}
+                      className={`block font-headline text-base font-black ${coachLevelColorClass(level)}`}
                     >
                       {coachLevelLabel(level)}
                     </span>

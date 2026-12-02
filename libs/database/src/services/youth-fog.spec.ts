@@ -1,7 +1,5 @@
 import {
-  YOUTH_MATCHES_PER_MENTAL_REVEAL,
-  YOUTH_TRAINING_HITS_PER_REVEAL,
-  applyFullMatchFog,
+  YOUTH_TRAINING_SPILLOVER_CHANCE,
   applyTrainingFog,
   emptyYouthFog,
   fogAwareness,
@@ -12,8 +10,10 @@ import {
   pickFogTarget,
   revealCurrent,
   revealPotential,
+  revealRandomFogTarget,
   revealSkill,
   revealedSkillKeys,
+  unrevealedFogTargets,
 } from './youth-fog';
 
 describe('youth fog', () => {
@@ -58,58 +58,78 @@ describe('youth fog', () => {
     expect(revealPotential(pot.state, 'pace').state).toBe(pot.state);
   });
 
-  it('reveals the current level once the training threshold is reached', () => {
-    let fog = emptyYouthFog();
-    for (let i = 1; i < YOUTH_TRAINING_HITS_PER_REVEAL; i += 1) {
-      const step = applyTrainingFog(fog, 'passing');
-      expect(step.revealed).toBe(false);
-      fog = step.state;
-      expect(fogKnown(fog, 'passing')).toBe(0);
-      expect(fog.skills.passing.hits).toBe(i);
-    }
-    const done = applyTrainingFog(fog, 'passing');
-    expect(done.revealed).toBe(true);
-    expect(fogCurrentKnown(done.state, 'passing')).toBe(1);
-    // Watching him train says nothing about his ceiling.
-    expect(fogPotentialKnown(done.state, 'passing')).toBe(0);
-    expect(done.state.skills.passing.hits).toBe(0);
+  it('reveals potential when trained skill current is already known', () => {
+    const fog = revealCurrent(emptyYouthFog(), 'passing').state;
+    const step = applyTrainingFog(fog, 'passing', ['passing', 'pace'], () => 0.99);
+    expect(step.revealed).toEqual({ skill: 'passing', side: 'potential' });
+    expect(fogCurrentKnown(step.state, 'passing')).toBe(1);
+    expect(fogPotentialKnown(step.state, 'passing')).toBe(1);
   });
 
-  it('stops counting hits once the current level is known', () => {
-    let fog = emptyYouthFog();
-    for (let i = 0; i < 12; i += 1) fog = applyTrainingFog(fog, 'pace').state;
-    expect(fogCurrentKnown(fog, 'pace')).toBe(1);
-    const again = applyTrainingFog(fog, 'pace');
-    expect(again.revealed).toBe(false);
-    expect(again.state).toBe(fog);
-    expect(fog.skills.pace.hits).toBe(0);
+  it('reveals current when trained skill potential is already known', () => {
+    const fog = revealPotential(emptyYouthFog(), 'passing').state;
+    const step = applyTrainingFog(fog, 'passing', ['passing', 'pace'], () => 0.99);
+    expect(step.revealed).toEqual({ skill: 'passing', side: 'current' });
+    expect(fogCurrentKnown(step.state, 'passing')).toBe(1);
+    expect(fogPotentialKnown(step.state, 'passing')).toBe(1);
+  });
+
+  it('randomly reveals current or potential when neither side is known', () => {
+    const fog = emptyYouthFog();
+    const cur = applyTrainingFog(fog, 'finishing', ['finishing', 'pace'], () => 0.2);
+    expect(cur.revealed).toEqual({ skill: 'finishing', side: 'current' });
+    expect(fogCurrentKnown(cur.state, 'finishing')).toBe(1);
+    expect(fogPotentialKnown(cur.state, 'finishing')).toBe(0);
+
+    const pot = applyTrainingFog(fog, 'finishing', ['finishing', 'pace'], () => 0.7);
+    expect(pot.revealed).toEqual({ skill: 'finishing', side: 'potential' });
+    expect(fogCurrentKnown(pot.state, 'finishing')).toBe(0);
+    expect(fogPotentialKnown(pot.state, 'finishing')).toBe(1);
+  });
+
+  it('spills over with 1/4 chance when trained skill is already fully revealed', () => {
+    const fog = revealSkill(emptyYouthFog(), 'passing').state;
+
+    // Miss: random >= 0.25 -> no spillover
+    const miss = applyTrainingFog(fog, 'passing', ['passing', 'pace'], () => YOUTH_TRAINING_SPILLOVER_CHANCE);
+    expect(miss.revealed).toBeNull();
+    expect(miss.state).toBe(fog);
+
+    // Hit: first roll < 0.25 triggers spillover, second roll picks among unrevealed targets
+    const rolls = [0.1, 0.75];
+    let idx = 0;
+    const hit = applyTrainingFog(fog, 'passing', ['passing', 'pace'], () => rolls[idx++] ?? 0);
+    expect(hit.revealed).toEqual({ skill: 'pace', side: 'potential' });
+    expect(fogPotentialKnown(hit.state, 'pace')).toBe(1);
+    expect(fogCurrentKnown(hit.state, 'pace')).toBe(0);
+  });
+
+  it('returns null spillover when all skills are already fully revealed', () => {
+    let fog = revealSkill(emptyYouthFog(), 'passing').state;
+    fog = revealSkill(fog, 'pace').state;
+    const step = applyTrainingFog(fog, 'passing', ['passing', 'pace'], () => 0.05);
+    expect(step.revealed).toBeNull();
+    expect(step.state).toBe(fog);
   });
 
   it('ignores a missing skill key', () => {
     const fog = emptyYouthFog();
-    expect(applyTrainingFog(fog, null).state).toBe(fog);
+    const step = applyTrainingFog(fog, null);
+    expect(step.revealed).toBeNull();
+    expect(step.state).toBe(fog);
   });
 
-  it('reveals the mental pair every N full matches', () => {
-    let fog = emptyYouthFog();
-    for (let i = 1; i < YOUTH_MATCHES_PER_MENTAL_REVEAL; i += 1) {
-      const step = applyFullMatchFog(fog);
-      expect(step.revealed).toEqual([]);
-      fog = step.state;
-    }
-    const step = applyFullMatchFog(fog);
-    expect(step.revealed).toEqual(['positioning', 'composure']);
-    expect(fogCurrentKnown(step.state, 'positioning')).toBe(1);
-    expect(fogCurrentKnown(step.state, 'composure')).toBe(1);
-  });
+  it('revealRandomFogTarget only picks unrevealed (skill, side) entries', () => {
+    let fog = revealSkill(emptyYouthFog(), 'pace').state;
+    fog = revealCurrent(fog, 'strength').state;
+    expect(unrevealedFogTargets(fog, ['pace', 'strength'])).toEqual([
+      { skill: 'strength', side: 'potential' },
+    ]);
 
-  it('does not re-report a mental skill that is already known', () => {
-    let fog = revealSkill(emptyYouthFog(), 'positioning').state;
-    for (let i = 0; i < YOUTH_MATCHES_PER_MENTAL_REVEAL; i += 1) {
-      fog = applyFullMatchFog(fog).state;
-    }
-    expect(fogCurrentKnown(fog, 'positioning')).toBe(1);
-    expect(fogCurrentKnown(fog, 'composure')).toBe(1);
+    const res = revealRandomFogTarget(fog, ['pace', 'strength'], () => 0);
+    expect(res.revealed).toEqual({ skill: 'strength', side: 'potential' });
+    expect(fogPotentialKnown(res.state, 'strength')).toBe(1);
+    expect(revealRandomFogTarget(res.state, ['pace', 'strength']).revealed).toBeNull();
   });
 
   it('revealSkill reveals both numbers and then reports no movement', () => {

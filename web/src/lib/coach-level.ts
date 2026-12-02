@@ -1,46 +1,37 @@
 /**
- * coach-level.ts — coach/staff level (1-5) → S/A/B/C/D label + colour.
+ * coach-level.ts — coach/staff level (1-5) → Lv1-Lv5 label + colour.
  *
- * Replaces the old `Lv.{level}` display in the Training page hire/upgrade
- * modals and the Medical page's doctor card. The underlying API contract
- * still uses the integer 1-5 (`StaffLevel` enum in libs/database), so the
- * mapping happens purely on display — no BE change.
- *
- * Mapping (engine level → player-facing grade, high → low):
- *   5 → S (top tier, orange)
- *   4 → A (high tier, purple)
- *   3 → B (mid tier, blue)
- *   2 → C (junior, green)
- *   1 → D (entry, on-surface)
+ * Senior staff span Lv1-Lv5; academy staff span Lv1-Lv3. The underlying API
+ * contract uses integers 1-5 (`StaffLevel` enum in libs/database), so this
+ * module handles display formatting and tier colours consistently across
+ * staff, academy staff, training, and medical pages.
  *
  * Pure module — no React / no i18n — so unit tests can pin every
  * boundary case (level out of range, 0, negative).
  */
-export type CoachGrade = 'S' | 'A' | 'B' | 'C' | 'D';
+export type CoachLevelLabel = 'Lv1' | 'Lv2' | 'Lv3' | 'Lv4' | 'Lv5';
+export type CoachGrade = CoachLevelLabel;
 
-const LEVEL_TO_GRADE: Readonly<Record<number, CoachGrade>> = Object.freeze({
-  1: 'D',
-  2: 'C',
-  3: 'B',
-  4: 'A',
-  5: 'S',
+const LEVEL_TO_LABEL: Readonly<Record<number, CoachLevelLabel>> = Object.freeze({
+  1: 'Lv1',
+  2: 'Lv2',
+  3: 'Lv3',
+  4: 'Lv4',
+  5: 'Lv5',
 });
 
-/** Tailwind text-colour classes — kept in sync with the previous inline
- *  `levelColors` array that lived in training/page.tsx. The order matches
- *  LEVEL_TO_GRADE so the same colour follows the same grade across pages. */
-const GRADE_COLOR_CLASS: Readonly<Record<CoachGrade, string>> = Object.freeze({
-  S: 'text-orange-400',
-  A: 'text-purple-400',
-  B: 'text-blue-400',
-  C: 'text-green-400',
-  D: 'text-on-surface',
+const LEVEL_COLOR_CLASS: Readonly<Record<CoachLevelLabel, string>> = Object.freeze({
+  Lv5: 'text-orange-400',
+  Lv4: 'text-purple-400',
+  Lv3: 'text-blue-400',
+  Lv2: 'text-green-400',
+  Lv1: 'text-on-surface',
 });
 
-export function coachLevelLabel(level: number): CoachGrade {
-  return LEVEL_TO_GRADE[level] ?? 'D';
+export function coachLevelLabel(level: number): CoachLevelLabel {
+  return LEVEL_TO_LABEL[level] ?? 'Lv1';
 }
 
 export function coachLevelColorClass(level: number): string {
-  return GRADE_COLOR_CLASS[coachLevelLabel(level)];
+  return LEVEL_COLOR_CLASS[coachLevelLabel(level)];
 }

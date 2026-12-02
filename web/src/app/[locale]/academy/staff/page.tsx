@@ -348,7 +348,6 @@ function AcademyStaffContent() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [hiring, setHiring] = useState<AcademyRole | null>(null);
-  const [rolesOpen, setRolesOpen] = useState(false);
   const [pickedLevel, setPickedLevel] = useState(1);
   const [fireTarget, setFireTarget] = useState<{ role: AcademyRole; staff: AcademyStaff } | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -394,15 +393,6 @@ function AcademyStaffContent() {
     const timer = window.setTimeout(() => setNotice(null), 3200);
     return () => window.clearTimeout(timer);
   }, [notice]);
-
-  useEffect(() => {
-    if (!rolesOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setRolesOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [rolesOpen]);
 
   const openHire = (role: AcademyRole) => {
     const current = state?.[role] ?? null;
@@ -497,10 +487,8 @@ function AcademyStaffContent() {
 
   if (loading && !overview) {
     return (
-      <div className="mx-auto max-w-6xl px-6 py-10">
-        <div className="h-3 w-32 animate-pulse rounded bg-surface-container" />
-        <div className="mt-3 h-10 w-48 animate-pulse rounded-lg bg-surface-container" />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="h-64 animate-pulse rounded-2xl bg-surface-container-low" />
           <div className="h-64 animate-pulse rounded-2xl bg-surface-container-low" />
         </div>
@@ -523,27 +511,6 @@ function AcademyStaffContent() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
-      {/* Title strip, same as the senior /staff page */}
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-headline text-4xl font-bold tracking-tight text-on-surface">
-              {t("staff.title")}
-            </h1>
-            <button
-              type="button"
-              onClick={() => setRolesOpen(true)}
-              aria-label={t("staff.rolesTitle")}
-              title={t("staff.rolesTitle")}
-              className="mt-1 flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-white/5 hover:text-primary"
-            >
-              <AppIcon name="info" className="text-xl" />
-            </button>
-          </div>
-          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">{t("staff.subtitle")}</p>
-        </div>
-      </header>
-
       {/* Three cards, centred. Each card is one track of the senior page's
           5-column grid (max-w-6xl content / 5 tracks, gap-4), so width and —
           via aspect-[4/5] — height match a senior staff card exactly. */}
@@ -576,60 +543,6 @@ function AcademyStaffContent() {
           />
       </div>
 
-      {rolesOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
-          onClick={() => setRolesOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="academy-roles-title"
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-outline-variant/15 bg-surface-container-high p-6 shadow-2xl"
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <h2 id="academy-roles-title" className="font-headline text-xl font-bold text-on-surface">
-                {t("staff.rolesTitle")}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setRolesOpen(false)}
-                aria-label={t("cancel")}
-                className="rounded-lg p-1 text-on-surface-variant hover:text-on-surface"
-              >
-                <AppIcon name="close" />
-              </button>
-            </div>
-          <ul className="space-y-2.5">
-            <li className="rounded-xl border-l-2 border-l-primary bg-surface-container/60 px-3 py-2.5">
-              <div className="flex items-center gap-2 font-headline text-body font-bold text-on-surface">
-                <AppIcon name={ROLE_ICONS.coach} className="text-[16px] text-primary" />
-                {t("staff.coach")}
-              </div>
-              <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("staff.coachHint")}</p>
-            </li>
-            <li className="rounded-xl border-l-2 border-l-secondary bg-surface-container/60 px-3 py-2.5">
-              <div className="flex items-center gap-2 font-headline text-body font-bold text-on-surface">
-                <AppIcon name={ROLE_ICONS.scout} className="text-[16px] text-secondary" />
-                {t("staff.scout")}
-              </div>
-              <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("staff.scoutHint")}</p>
-            </li>
-            <li className="rounded-xl border-l-2 border-l-tertiary bg-surface-container/60 px-3 py-2.5">
-              <div className="flex items-center gap-2 font-headline text-body font-bold text-on-surface">
-                <AppIcon name={ROLE_ICONS.analyst} className="text-[16px] text-tertiary" />
-                {t("staff.analyst")}
-              </div>
-              <p className="mt-1 text-label leading-relaxed text-on-surface-variant">{t("staff.analystHint")}</p>
-            </li>
-          </ul>
-          <p className="mt-4 border-t border-white/5 pt-3 text-[11px] leading-relaxed text-outline">{t("staff.capHint")}</p>
-            <p className="mt-4 border-t border-white/5 pt-3 text-[11px] leading-relaxed text-outline">{t("staff.capHint")}</p>
-          </div>
-        </div>
-      ) : null}
-
       {hiring ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setHiring(null)}>
           <div
@@ -661,15 +574,14 @@ function AcademyStaffContent() {
                     className={
                       "flex flex-col items-center gap-1 rounded-xl border px-3 py-3 transition " +
                       (pickedLevel === level
-                        ? "border-primary/60 bg-primary/10 text-primary"
-                        : "border-outline-variant/20 text-on-surface-variant hover:border-primary/30")
+                        ? "border-primary/60 bg-primary/10"
+                        : "border-outline-variant/20 hover:border-primary/30")
                     }
                   >
-                    <span className="flex items-center gap-1 font-headline text-lg font-black">
-                      {level}
-                      <AppIcon name="star" className="text-[12px]" />
+                    <span className={"font-headline text-lg font-black " + coachLevelColorClass(level)}>
+                      {coachLevelLabel(level)}
                     </span>
-                    <span className="font-label text-[10px] uppercase tracking-wider">
+                    <span className="font-label text-[10px] uppercase tracking-wider text-on-surface-variant">
                       {formatMoney(cost?.salaryByLevel?.[level] ?? SALARY_FALLBACK[level] ?? 0)}
                     </span>
                   </button>

@@ -297,7 +297,7 @@
       "slot": "Slot",
       "empty": "None",
       "pickHint": "Tap the circle to put a player into a slot",
-      "saveSlots": "Save slots",
+      "saveSlots": "Update training",
       "saved": "Slots saved",
       "roster": "Roster",
       "emptyRoster": "No players in the academy yet",
@@ -640,7 +640,25 @@
         "left": "Left",
         "capped": "Capped",
         "noMatch": "Did not play",
-        "weeksTrained": "Weeks settled"
+        "weeksTrained": "Weeks settled",
+        "focusLabel": "Training focus",
+        "focusSaved": "Training focus updated",
+        "focusGkOnly": "Goalkeeper training only accepts goalkeepers",
+        "focusOutfieldOnly": "Goalkeepers cannot join attacking training",
+        "focusIncompatible": "Incompatible",
+        "focusDefendingGkHint": "Goalkeepers train positioning & composure only",
+        "focuses": {
+          "physical": "Physical",
+          "attacking": "Attacking",
+          "defending": "Defending & Mental",
+          "goalkeeper": "Goalkeeper"
+        },
+        "focusSkills": {
+          "physical": "Pace / Strength",
+          "attacking": "Finishing / Passing / Dribbling",
+          "defending": "Defending / Positioning / Composure (GK: Positioning / Composure)",
+          "goalkeeper": "Reflexes / Handling / Aerial (GK only)"
+        }
       },
       "levelShort": "Lv{level}",
       "errors": {
@@ -1879,6 +1897,7 @@
     "full": "Staff full",
     "hireTitle": "Hire staff",
     "role": "Role",
+    "trainedSkill": "Trained skill",
     "level": "Level",
     "weeklySalary": "Weekly salary",
     "hire": "Hire",

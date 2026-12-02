@@ -26,8 +26,12 @@ import {
   YouthOfferStatus,
   YouthTrainingLogEntity,
   YOUTH_SLOT_COUNT,
+  YOUTH_TRAINING_FOCUSES,
   YOUTH_PHYSICAL_KEYS,
   YOUTH_SELL_ON_PCT,
+  canYouthPlayerTrainFocus,
+  isYouthTrainingFocus,
+  normalizeYouthTrainingFocus,
   calculatePlayerWageFromSkills,
   ratingProgress,
   applyRatingDelta,
@@ -373,6 +377,7 @@ export class AcademyService implements OnModuleInit {
           observationMax: obs.max,
         }))),
         slots: academy.slotPlayerIds ?? [],
+        trainingFocus: normalizeYouthTrainingFocus(academy.trainingFocus),
         foundedWeek: academy.foundedWeek,
       },
       season,
@@ -487,6 +492,7 @@ export class AcademyService implements OnModuleInit {
       week,
       slotCount: YOUTH_SLOT_COUNT,
       slots: academy.slotPlayerIds ?? [],
+      trainingFocus: normalizeYouthTrainingFocus(academy.trainingFocus),
       coach: academy.coachStaffId ? await this.staffSummary(academy.coachStaffId) : null,
       history: [...groups.values()],
     };
@@ -597,9 +603,18 @@ export class AcademyService implements OnModuleInit {
     };
   }
 
-  async setSlots(userId: Uuid, playerIds: number[]) {
+  async setSlots(userId: Uuid, playerIds: number[], rawFocus?: unknown) {
     const team = await this.ownedTeam(userId);
     const academy = await this.requireAcademy(team);
+    let focus = normalizeYouthTrainingFocus(academy.trainingFocus);
+    if (rawFocus !== undefined) {
+      if (!isYouthTrainingFocus(rawFocus)) {
+        throw new BadRequestException(
+          'trainingFocus must be one of: ' + YOUTH_TRAINING_FOCUSES.join(', '),
+        );
+      }
+      focus = rawFocus;
+    }
     const unique = [...new Set(playerIds)];
     if (unique.length > YOUTH_SLOT_COUNT) {
       throw new BadRequestException(
@@ -607,16 +622,54 @@ export class AcademyService implements OnModuleInit {
       );
     }
     if (unique.length > 0) {
-      const owned = await this.youthRepo.count({
+      const owned = await this.youthRepo.find({
         where: { id: In(unique), academyId: academy.id },
+        select: ['id', 'isGoalkeeper'],
       });
-      if (owned !== unique.length) {
+      if (owned.length !== unique.length) {
         throw new BadRequestException('A slot player must be a youth player of your club');
       }
+      for (const player of owned) {
+        if (!canYouthPlayerTrainFocus(focus, player.isGoalkeeper)) {
+          if (focus === 'goalkeeper') {
+            throw new BadRequestException('Only goalkeepers can join goalkeeper training');
+          }
+          throw new BadRequestException('Goalkeepers cannot join attacking training');
+        }
+      }
     }
+    academy.trainingFocus = focus;
     academy.slotPlayerIds = unique;
     await this.academyRepo.save(academy);
-    return { slots: unique };
+    return { slots: unique, trainingFocus: focus };
+  }
+
+  async setTrainingFocus(userId: Uuid, rawFocus: unknown) {
+    if (!isYouthTrainingFocus(rawFocus)) {
+      throw new BadRequestException(
+        'trainingFocus must be one of: ' + YOUTH_TRAINING_FOCUSES.join(', '),
+      );
+    }
+    const team = await this.ownedTeam(userId);
+    const academy = await this.requireAcademy(team);
+    const currentSlots = academy.slotPlayerIds ?? [];
+    let nextSlots = currentSlots;
+    if (currentSlots.length > 0) {
+      const slottedPlayers = await this.youthRepo.find({
+        where: { id: In(currentSlots), academyId: academy.id },
+        select: ['id', 'isGoalkeeper'],
+      });
+      const allowedIds = new Set(
+        slottedPlayers
+          .filter((player) => canYouthPlayerTrainFocus(rawFocus, player.isGoalkeeper))
+          .map((player) => player.id),
+      );
+      nextSlots = currentSlots.filter((id) => allowedIds.has(id));
+    }
+    academy.trainingFocus = rawFocus;
+    academy.slotPlayerIds = nextSlots;
+    await this.academyRepo.save(academy);
+    return { trainingFocus: rawFocus, slots: nextSlots };
   }
 
   async fixtures(userId: Uuid) {

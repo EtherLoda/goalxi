@@ -2,6 +2,7 @@ import { Entity, Column, PrimaryGeneratedColumn, Index, ManyToOne, JoinColumn } 
 import { AbstractEntity } from './abstract.entity';
 import { PlayerEntity } from './player.entity';
 import { TeamEntity } from './team.entity';
+import type { YouthFogReveal } from '../services/youth-fog';
 
 /**
  * Persisted `computeYouthTp` breakdown. Written verbatim to
@@ -36,8 +37,10 @@ export interface YouthTpBreakdown {
     skillFrom?: number;
     skillTo?: number;
     spent?: number;
-    /** Fog confidence steps this week's training earned (M3 report input). */
+    /** Fog skill keys revealed this week (M3 report input). */
     revealed?: string[];
+    /** Per-side fog reveals (`current` vs `potential`) recorded this week. */
+    revealedDetails?: YouthFogReveal[];
     /** Set instead of the multipliers when the player sat outside a slot. */
     reason?: string;
 }

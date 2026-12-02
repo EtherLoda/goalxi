@@ -78,6 +78,84 @@ export function youthAgeFactor(age: number): number {
   return Math.round(Math.max(YOUTH_AGE_FACTOR_FLOOR, Math.min(1.0, raw)) * 10000) / 10000;
 }
 
+export const YOUTH_TRAINING_FOCUSES = [
+  'physical',
+  'attacking',
+  'defending',
+  'goalkeeper',
+] as const;
+
+export type YouthTrainingFocus = (typeof YOUTH_TRAINING_FOCUSES)[number];
+
+export const DEFAULT_YOUTH_TRAINING_FOCUS: YouthTrainingFocus = 'physical';
+
+const YOUTH_FOCUS_SKILLS: Readonly<
+  Record<YouthTrainingFocus, { outfield: readonly YouthSkillKey[]; gk: readonly YouthSkillKey[] }>
+> = Object.freeze({
+  physical: {
+    outfield: ['pace', 'strength'],
+    gk: ['pace', 'strength'],
+  },
+  attacking: {
+    outfield: ['finishing', 'passing', 'dribbling'],
+    gk: [],
+  },
+  defending: {
+    outfield: ['defending', 'positioning', 'composure'],
+    gk: ['positioning', 'composure'],
+  },
+  goalkeeper: {
+    outfield: [],
+    gk: ['reflexes', 'handling', 'aerial'],
+  },
+});
+
+export function isYouthTrainingFocus(value: unknown): value is YouthTrainingFocus {
+  return (
+    typeof value === 'string' &&
+    (YOUTH_TRAINING_FOCUSES as readonly string[]).includes(value)
+  );
+}
+
+export function normalizeYouthTrainingFocus(value: unknown): YouthTrainingFocus {
+  return isYouthTrainingFocus(value) ? value : DEFAULT_YOUTH_TRAINING_FOCUS;
+}
+
+/**
+ * Skill pool trained under a given youth academy focus category:
+ * - physical: pace, strength (outfield + GK)
+ * - attacking: finishing, passing, dribbling (outfield only)
+ * - defending: defending, positioning, composure (outfield) / positioning, composure (GK)
+ * - goalkeeper: reflexes, handling, aerial (GK only)
+ */
+export function youthTrainingFocusSkills(
+  focus: YouthTrainingFocus,
+  isGoalkeeper: boolean,
+): readonly YouthSkillKey[] {
+  const bucket = YOUTH_FOCUS_SKILLS[focus] ?? YOUTH_FOCUS_SKILLS[DEFAULT_YOUTH_TRAINING_FOCUS];
+  return isGoalkeeper ? bucket.gk : bucket.outfield;
+}
+
+export function canYouthPlayerTrainFocus(
+  focus: YouthTrainingFocus,
+  isGoalkeeper: boolean,
+): boolean {
+  return youthTrainingFocusSkills(focus, isGoalkeeper).length > 0;
+}
+
+export function rollFocusTrainingSkill(
+  focus: YouthTrainingFocus,
+  isGoalkeeper: boolean,
+  random: () => number = Math.random,
+): YouthSkillKey {
+  const pool = youthTrainingFocusSkills(focus, isGoalkeeper);
+  if (pool.length === 0) {
+    return rollTrainingSkill(isGoalkeeper ? 'GK' : null, random);
+  }
+  const index = Math.floor(Math.max(0, Math.min(0.9999999, random())) * pool.length);
+  return pool[index];
+}
+
 export type YouthPositionGroup = 'GK' | 'CB' | 'FB' | 'DM' | 'CM' | 'AMW' | 'ST';
 
 const POSITION_GROUP_MAP: Readonly<Record<string, YouthPositionGroup>> = Object.freeze({

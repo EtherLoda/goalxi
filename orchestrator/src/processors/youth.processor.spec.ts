@@ -97,6 +97,7 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     capacity: 16,
     coachStaffId: null,
     slotPlayerIds: [1, 2, 3],
+    trainingFocus: 'physical',
   } as unknown as TeamAcademyEntity;
 
   const ages = options.playerAges ?? [16, 16, 16, 15, 16];
@@ -177,18 +178,30 @@ describe('YouthSettlementProcessor', () => {
       expect(row.skillKey).toBeTruthy();
       expect(row.breakdown.cap).toBeGreaterThan(0);
       expect(row.exposureMinutes).toBe(90);
+      expect(row.breakdown.revealed).toEqual([row.skillKey]);
+      expect(row.breakdown.revealedDetails).toHaveLength(1);
+      expect(row.breakdown.revealedDetails[0].skill).toBe(row.skillKey);
+      expect(['current', 'potential']).toContain(row.breakdown.revealedDetails[0].side);
     }
 
     const benched = logs.filter((row) => row.slotIndex === null);
+    expect(benched).toHaveLength(2);
     for (const row of benched) {
       expect(row.tpGranted).toBe(0);
       expect(row.breakdown.reason).toBe('not-in-slot');
     }
+    const benchedWithReveal = benched.filter((row) => (row.breakdown.revealed?.length ?? 0) > 0);
+    expect(benchedWithReveal).toHaveLength(1);
+    expect(benchedWithReveal[0].breakdown.revealed).toHaveLength(1);
+    expect(benchedWithReveal[0].breakdown.revealedDetails).toHaveLength(1);
+    expect(['current', 'potential']).toContain(benchedWithReveal[0].breakdown.revealedDetails[0].side);
 
-    // All 5 players started the 90-minute youth match and earned +0.1 XP each.
+    // All 5 players started the 90-minute youth match and earned +0.1 XP each,
+    // and full-match mental fog tracking is no longer incremented.
     const savedPlayers = harness.repos.get(YouthPlayerEntity)!.rows;
     for (const p of savedPlayers) {
       expect(p.experience).toBeCloseTo(12.1, 3);
+      expect(p.youthFog.fullMatches ?? 0).toBe(0);
     }
   });
 

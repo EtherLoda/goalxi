@@ -183,15 +183,19 @@ export class StaffsService implements OnModuleInit {
       );
     }
 
-    // Validate trainedSkill if provided
-    if (trainedSkill) {
-      const category = getTrainingCategoryForRole(role);
-      const validSkills = category ? SKILL_CATEGORY_MAP[category] || [] : [];
-      if (!validSkills.includes(trainedSkill)) {
+    // Senior specialized coaches must always specify a valid trained skill (no random mode).
+    const category = getTrainingCategoryForRole(role);
+    const validSkills = category ? SKILL_CATEGORY_MAP[category] || [] : [];
+    if (category) {
+      if (!trainedSkill || !validSkills.includes(trainedSkill)) {
         throw new BadRequestException(
-          `Invalid trained skill "${trainedSkill}" for role ${role}. Valid skills: ${validSkills.join(', ')}`,
+          `Specialized coach (${role}) must specify a valid trained skill. Valid skills: ${validSkills.join(', ')}`,
         );
       }
+    } else if (trainedSkill) {
+      throw new BadRequestException(
+        `Invalid trained skill "${trainedSkill}" for role ${role}. Valid skills: `,
+      );
     }
 
     const activeStaff = await this.staffRepo.find({
@@ -402,18 +406,21 @@ export class StaffsService implements OnModuleInit {
     trainedSkill: string | null,
   ): Promise<StaffEntity> {
     const staff = await this.findOne(staffId);
+    const category = getTrainingCategoryForRole(staff.role);
+    const validSkills = category ? SKILL_CATEGORY_MAP[category] || [] : [];
 
-    if (trainedSkill) {
-      const category = getTrainingCategoryForRole(staff.role);
-      const validSkills = category ? SKILL_CATEGORY_MAP[category] || [] : [];
-      if (!validSkills.includes(trainedSkill)) {
-        throw new BadRequestException(
-          `Invalid trained skill "${trainedSkill}" for role ${staff.role}. Valid skills: ${validSkills.join(', ')}`,
-        );
-      }
+    if (!category) {
+      throw new BadRequestException(
+        `Role ${staff.role} does not support trained skills`,
+      );
+    }
+    if (!trainedSkill || !validSkills.includes(trainedSkill)) {
+      throw new BadRequestException(
+        `Invalid trained skill "${trainedSkill ?? ''}" for role ${staff.role}. Valid skills: ${validSkills.join(', ')}`,
+      );
     }
 
-    staff.trainedSkill = trainedSkill || undefined;
+    staff.trainedSkill = trainedSkill;
     return this.staffRepo.save(staff);
   }
 

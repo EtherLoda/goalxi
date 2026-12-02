@@ -200,7 +200,7 @@ export interface SetAutoRenewDto {
 }
 
 export interface UpdateTrainedSkillDto {
-  trainedSkill: string | null;
+  trainedSkill: string;
 }
 
 export interface StaffDto {

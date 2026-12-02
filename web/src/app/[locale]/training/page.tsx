@@ -346,7 +346,7 @@ function TrainingPageContent() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [editingTrainedSkillCoachId, setEditingTrainedSkillCoachId] = useState<string | null>(null);
-  const [newTrainedSkill, setNewTrainedSkill] = useState<string | null>(null);
+  const [newTrainedSkill, setNewTrainedSkill] = useState<string>("");
   const [isUpdatingSkill, setIsUpdatingSkill] = useState(false);
 
   const [draggedPlayer, setDraggedPlayer] = useState<{ playerId: number; playerName: string; isGoalkeeper: boolean } | null>(null);
@@ -707,13 +707,15 @@ function TrainingPageContent() {
     setPendingRemovals(new Map());
   };
 
-  const handleUpdateTrainedSkill = async (coachId: string) => {
+  const handleUpdateTrainedSkill = async (coachId: string, coachRole: string) => {
+    const skillToSave = newTrainedSkill || COACH_SKILLS[coachRole]?.[0]?.value;
+    if (!skillToSave) return;
     setIsUpdatingSkill(true);
     try {
-      const updatedStaff = await api.staff.updateTrainedSkill(coachId, newTrainedSkill);
+      const updatedStaff = await api.staff.updateTrainedSkill(coachId, skillToSave);
       setStaffList((prev) => prev.map((member) => (member.id === coachId ? updatedStaff : member)));
       setEditingTrainedSkillCoachId(null);
-      setNewTrainedSkill(null);
+      setNewTrainedSkill("");
       setNotification({ type: "success", message: t("training.updateSkillSuccess") });
     } catch (error) {
       console.error("Failed to update trained skill:", error);
@@ -1024,11 +1026,10 @@ function TrainingPageContent() {
                           {editingTrainedSkillCoachId === coach.id ? (
                             <>
                               <select
-                                value={newTrainedSkill ?? ""}
-                                onChange={(event) => setNewTrainedSkill(event.target.value || null)}
+                                value={newTrainedSkill || COACH_SKILLS[coach.role]?.[0]?.value || ""}
+                                onChange={(event) => setNewTrainedSkill(event.target.value)}
                                 className="min-w-0 flex-1 rounded border border-outline-variant/30 bg-surface-container-low px-2 py-1 text-[11px] text-on-surface"
                               >
-                                <option value="">{locale === "zh" ? "随机" : "Random"}</option>
                                 {COACH_SKILLS[coach.role]?.map((skill) => (
                                   <option key={skill.value} value={skill.value}>
                                     {locale === "zh" ? skill.label : skill.labelEn}
@@ -1036,7 +1037,7 @@ function TrainingPageContent() {
                                 ))}
                               </select>
                               <button
-                                onClick={() => handleUpdateTrainedSkill(coach.id)}
+                                onClick={() => handleUpdateTrainedSkill(coach.id, coach.role)}
                                 disabled={isUpdatingSkill}
                                 className="inline-flex h-[26px] w-14 items-center justify-center rounded bg-primary text-[11px] font-bold text-on-primary disabled:opacity-50"
                               >
@@ -1045,7 +1046,7 @@ function TrainingPageContent() {
                               <button
                                 onClick={() => {
                                   setEditingTrainedSkillCoachId(null);
-                                  setNewTrainedSkill(null);
+                                  setNewTrainedSkill("");
                                 }}
                                 className="inline-flex h-[26px] w-14 items-center justify-center rounded bg-surface-container text-[11px] text-on-surface"
                               >
@@ -1054,13 +1055,18 @@ function TrainingPageContent() {
                             </>
                           ) : (
                             <>
-                              <span className={`truncate text-[11px] font-semibold ${coach.trainedSkill ? theme.text : "text-on-surface-variant"}`}>
-                                {coach.trainedSkill ? getSkillLabel(coach.trainedSkill, locale) : locale === "zh" ? "随机" : "Random"}
+                              <span className={`truncate text-[11px] font-semibold ${theme.text}`}>
+                                {getSkillLabel(
+                                  coach.trainedSkill || COACH_SKILLS[coach.role]?.[0]?.value || "",
+                                  locale,
+                                )}
                               </span>
                               <button
                                 onClick={() => {
                                   setEditingTrainedSkillCoachId(coach.id);
-                                  setNewTrainedSkill(coach.trainedSkill ?? null);
+                                  setNewTrainedSkill(
+                                    coach.trainedSkill || COACH_SKILLS[coach.role]?.[0]?.value || "",
+                                  );
                                 }}
                                 className="rounded p-1 text-on-surface-variant transition-colors hover:bg-white/5 hover:text-on-surface"
                                 aria-label={t("training.changeLevel")}

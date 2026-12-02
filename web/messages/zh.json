@@ -297,7 +297,7 @@
       "slot": "名额",
       "empty": "暂无",
       "pickHint": "点击左侧圆钮把球员放进名额",
-      "saveSlots": "保存名额",
+      "saveSlots": "更改训练",
       "saved": "名额已保存",
       "roster": "学员名单",
       "emptyRoster": "学院里还没有球员",
@@ -640,7 +640,25 @@
         "left": "已离队",
         "capped": "封顶",
         "noMatch": "未上场",
-        "weeksTrained": "已结算周"
+        "weeksTrained": "已结算周",
+        "focusLabel": "训练大类",
+        "focusSaved": "训练大类已切换",
+        "focusGkOnly": "门将专项只能放入门将",
+        "focusOutfieldOnly": "进攻技术不能放入门将",
+        "focusIncompatible": "不匹配当前大类",
+        "focusDefendingGkHint": "门将参与防守意识时仅训练跑位与冷静",
+        "focuses": {
+          "physical": "身体",
+          "attacking": "进攻技术",
+          "defending": "防守意识",
+          "goalkeeper": "门将专项"
+        },
+        "focusSkills": {
+          "physical": "速度 / 力量",
+          "attacking": "射门 / 传球 / 盘带",
+          "defending": "防守 / 跑位 / 冷静（门将仅跑位 / 冷静）",
+          "goalkeeper": "反应 / 手型 / 防空（仅门将）"
+        }
       },
       "levelShort": "Lv{level}",
       "errors": {
@@ -1816,9 +1834,9 @@
     "skillsFull": "技能",
     "contractExpiry": "合同到期",
     "autoRenew": "自动续约",
-    "changeLevel": "更换星级",
+    "changeLevel": "更换等级",
     "upgradeFitnessCoach": "更换体能教练",
-    "changeFitnessCoachLevel": "更换体能教练星级",
+    "changeFitnessCoachLevel": "更换体能教练等级",
     "upgradeSuccess": "教练更换成功",
     "upgradeFailed": "更换教练失败",
     "confirmUpgrade": "确认更换",
@@ -1879,6 +1897,7 @@
     "full": "职员已满",
     "hireTitle": "聘用职员",
     "role": "岗位",
+    "trainedSkill": "训练技能",
     "level": "等级",
     "weeklySalary": "周薪",
     "hire": "聘用",

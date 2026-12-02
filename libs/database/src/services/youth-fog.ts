@@ -1,38 +1,33 @@
 import { OUTFIELD_KEYS, GK_KEYS } from '../constants/youth-keys.constants';
 
 /**
- * RFC 0002 section 6.1 - the fog is a per-skill reveal, not a global flag.
- * A youth starts blank; the channels below reveal individual skills:
+ * Youth fog model — per-skill reveal with independent `current` and `potential`
+ * sides. A youth starts blank; the channels below reveal individual sides:
  *
- *   training   -> the current level of the skill that was trained (every N hits)
- *   matches    -> the current level of the mental pair (every N full matches)
- *   observation-> pay a point to look at one current level now
- *   review     -> pay two points for one potential level
- *   scouting   -> a call hands over two current levels and two potential levels
- *   promotion  -> everything (the payoff of graduating)
+ *   training (slotted) -> the trained skill always reveals its missing side
+ *                         (current -> potential, potential -> current, neither ->
+ *                         50/50 random); if both sides are already known, 1/4
+ *                         chance to reveal one random unrevealed side on another
+ *                         skill.
+ *   training (benched) -> one random non-slotted youth per week reveals one
+ *                         random unrevealed side (current or potential).
+ *   observation        -> pay 1 point for one current level now.
+ *   review             -> pay 2 points for one potential level + tier badge.
+ *   scouting           -> a call hands over two current levels and two potential levels.
+ *   promotion          -> everything (the payoff of graduating).
  *
- * Current and potential are tracked separately since 2026-11-18: a scout
- * may have seen the boy play (current) without knowing what he could become,
- * or the other way round. The UI shows a solid bar for a known current level
- * and a hollow bar for a known potential level, so the two must not share a
- * flag. Rows written before the split stored a single `known` and are
- * normalised to `current + potential` on read.
- *
- * Storage: one jsonb column on `youth_player` (youth_fog). Senior players
- * never carry fog - their `revealLevel` is 0 and the column stays empty.
+ * Storage: one jsonb column on `youth_player` (youth_fog). Legacy `known`,
+ * `hits`, and `fullMatches` fields remain safely readable by `normalizeYouthFog`.
  */
 
 /** Physical pair revealed by a fitness test (blueprint 4.7). */
 export const YOUTH_PHYSICAL_KEYS = ['pace', 'strength'] as const;
 
-/** Mental pair narrowed by playing full matches (blueprint 4.7). */
+/** Mental pair (retained for reference/constants). */
 export const YOUTH_MENTAL_KEYS = ['positioning', 'composure'] as const;
 
-/** Training hits needed to reveal one skill. */
-export const YOUTH_TRAINING_HITS_PER_REVEAL = 3;
-
-/** Full 90-minute matches needed to reveal the mental pair. */
-export const YOUTH_MATCHES_PER_MENTAL_REVEAL = 3;
+/** Chance to spill over to another unrevealed skill when the trained skill is fully known. */
+export const YOUTH_TRAINING_SPILLOVER_CHANCE = 0.25;
 
 /** Observation points granted per week (blueprint 6.1: 3/week). */
 export const YOUTH_OBSERVATION_POINTS_PER_WEEK = 3;
@@ -43,18 +38,25 @@ export const YOUTH_OBSERVE_COST = 1;
 /** Cost of a video review - reveals one potential level and the tier. */
 export const YOUTH_REVIEW_COST = 2;
 
+export type YouthFogSide = 'current' | 'potential';
+
+export interface YouthFogReveal {
+  skill: string;
+  side: YouthFogSide;
+}
+
 export interface YouthSkillFog {
   /** 1 = the current level is known. */
   current: number;
   /** 1 = the potential level is known. */
   potential: number;
-  /** Training hits accumulated toward revealing the current level. */
+  /** Legacy counter kept for backwards-compatible jsonb normalization. */
   hits: number;
 }
 
 export interface YouthFogState {
   skills: Record<string, YouthSkillFog>;
-  /** Full 90-minute matches played, drives the mental reveal. */
+  /** Legacy counter kept for backwards-compatible jsonb normalization. */
   fullMatches: number;
 }
 
@@ -76,8 +78,7 @@ function flag(value: unknown): number {
  * Accept whatever the jsonb column holds (including null / legacy rows that
  * only have `revealedSkills` or a single `known`) and return a well-formed
  * state. A legacy `known` revealed both numbers, so it maps onto both flags;
- * a skill listed in `revealedSkills` is treated the same way, so the RFC 0001
- * rows keep their meaning until the tick rewrites them.
+ * a skill listed in `revealedSkills` is treated the same way.
  */
 export function normalizeYouthFog(
   raw: unknown,
@@ -171,60 +172,82 @@ export function revealSkill(
   return setFlags(fog, key, { current: 1, potential: 1 });
 }
 
-function bump(fog: YouthFogState, key: string): { state: YouthFogState; changed: boolean } {
-  const entry = fog.skills[key] ?? { current: 0, potential: 0, hits: 0 };
-  if (entry.current >= 1) return { state: fog, changed: false };
-  const hits = entry.hits + 1;
-  const revealed = hits >= YOUTH_TRAINING_HITS_PER_REVEAL;
-  const next: YouthFogState = {
-    ...fog,
-    skills: {
-      ...fog.skills,
-      [key]: {
-        current: revealed ? 1 : 0,
-        potential: entry.potential,
-        hits: revealed ? 0 : hits,
-      },
-    },
+function revealSide(
+  fog: YouthFogState,
+  skill: string,
+  side: YouthFogSide,
+): { state: YouthFogState; revealed: YouthFogReveal | null } {
+  const result = side === 'current' ? revealCurrent(fog, skill) : revealPotential(fog, skill);
+  return {
+    state: result.state,
+    revealed: result.revealed ? { skill, side } : null,
   };
-  return { state: next, changed: revealed };
+}
+
+/** List every still-hidden (skill, side) entry across `keys`. */
+export function unrevealedFogTargets(
+  fog: YouthFogState,
+  keys: readonly string[],
+): YouthFogReveal[] {
+  const targets: YouthFogReveal[] = [];
+  for (const skill of keys) {
+    if (fogCurrentKnown(fog, skill) < 1) {
+      targets.push({ skill, side: 'current' });
+    }
+    if (fogPotentialKnown(fog, skill) < 1) {
+      targets.push({ skill, side: 'potential' });
+    }
+  }
+  return targets;
+}
+
+/** Reveal one random still-hidden (skill, current|potential) entry across `keys`. */
+export function revealRandomFogTarget(
+  fog: YouthFogState,
+  keys: readonly string[],
+  random: () => number = Math.random,
+): { state: YouthFogState; revealed: YouthFogReveal | null } {
+  const candidates = unrevealedFogTargets(fog, keys);
+  if (candidates.length === 0) return { state: fog, revealed: null };
+  const picked = candidates[Math.floor(random() * candidates.length) % candidates.length];
+  return revealSide(fog, picked.skill, picked.side);
 }
 
 /**
- * Training channel: every YOUTH_TRAINING_HITS_PER_REVEAL hits on the same
- * skill reveal its current level. Deterministic - the player watches it
- * happen, which is the point (P2: information as output).
+ * Training channel for a slotted youth:
+ * - Current known, potential hidden -> reveal potential of `skillKey`.
+ * - Potential known, current hidden -> reveal current of `skillKey`.
+ * - Neither known -> randomly reveal current or potential of `skillKey` (50/50).
+ * - Both already known -> 1/4 chance to reveal one random unrevealed
+ *   (skill, current|potential) across `keys`.
  */
 export function applyTrainingFog(
   fog: YouthFogState,
   skillKey: string | null | undefined,
-): { state: YouthFogState; revealed: boolean } {
-  if (!skillKey) return { state: fog, revealed: false };
-  const result = bump(fog, skillKey);
-  return { state: result.state, revealed: result.changed };
-}
+  keys?: readonly string[],
+  random: () => number = Math.random,
+): { state: YouthFogState; revealed: YouthFogReveal | null } {
+  if (!skillKey) return { state: fog, revealed: null };
 
-/**
- * Match channel: a full 90 minutes counts as one appearance. Every
- * YOUTH_MATCHES_PER_MENTAL_REVEAL appearances reveal the current level of
- * both mental skills.
- */
-export function applyFullMatchFog(
-  fog: YouthFogState,
-  mentalKeys: readonly string[] = YOUTH_MENTAL_KEYS,
-): { state: YouthFogState; revealed: string[] } {
-  const fullMatches = fog.fullMatches + 1;
-  let next: YouthFogState = { ...fog, fullMatches };
-  if (fullMatches % YOUTH_MATCHES_PER_MENTAL_REVEAL !== 0) {
-    return { state: next, revealed: [] };
+  const hasCurrent = fogCurrentKnown(fog, skillKey) >= 1;
+  const hasPotential = fogPotentialKnown(fog, skillKey) >= 1;
+
+  if (hasCurrent && !hasPotential) {
+    return revealSide(fog, skillKey, 'potential');
   }
-  const revealed: string[] = [];
-  for (const key of mentalKeys) {
-    if (fogCurrentKnown(next, key) >= 1) continue;
-    next = revealCurrent(next, key).state;
-    revealed.push(key);
+  if (!hasCurrent && hasPotential) {
+    return revealSide(fog, skillKey, 'current');
   }
-  return { state: next, revealed };
+  if (!hasCurrent && !hasPotential) {
+    const side: YouthFogSide = random() < 0.5 ? 'current' : 'potential';
+    return revealSide(fog, skillKey, side);
+  }
+
+  // Both sides of the trained skill are already known: 1/4 spillover chance.
+  if (random() >= YOUTH_TRAINING_SPILLOVER_CHANCE) {
+    return { state: fog, revealed: null };
+  }
+  return revealRandomFogTarget(fog, keys ?? allKeys(), random);
 }
 
 /**
@@ -235,7 +258,7 @@ export function pickFogTarget(
   fog: YouthFogState,
   keys: readonly string[],
   random: () => number = Math.random,
-  kind: 'current' | 'potential' = 'current',
+  kind: YouthFogSide = 'current',
 ): string | null {
   const isKnown = kind === 'potential' ? fogPotentialKnown : fogCurrentKnown;
   const candidates = keys.filter((key) => isKnown(fog, key) < 1);

@@ -69,11 +69,14 @@ export interface AcademyTrainingSlotRow {
   reason: string | null;
 }
 
+export type YouthTrainingFocus = "physical" | "attacking" | "defending" | "goalkeeper";
+
 export interface AcademyTrainingState {
   season: number;
   week: number;
   slotCount: number;
   slots: number[];
+  trainingFocus: YouthTrainingFocus;
   coach: AcademyStaff | null;
   history: { season: number; week: number; rows: AcademyTrainingSlotRow[] }[];
 }
@@ -2814,7 +2817,7 @@ export const api = {
     },
     updateTrainedSkill: async (
       staffId: string,
-      trainedSkill: string | null,
+      trainedSkill: string,
     ): Promise<Staff> => {
       return request<Staff>(`/staffs/${staffId}/trained-skill`, {
         method: "PATCH",
@@ -3073,10 +3076,23 @@ export const api = {
     training: async (): Promise<AcademyTrainingState> => {
       return request<AcademyTrainingState>("/academy/training");
     },
-    setSlots: async (playerIds: number[]): Promise<{ slots: number[] }> => {
-      return request<{ slots: number[] }>("/academy/slots", {
+    setSlots: async (
+      playerIds: number[],
+      trainingFocus?: YouthTrainingFocus,
+    ): Promise<{ slots: number[]; trainingFocus: YouthTrainingFocus }> => {
+      return request<{ slots: number[]; trainingFocus: YouthTrainingFocus }>("/academy/slots", {
         method: "PATCH",
-        body: JSON.stringify({ playerIds }),
+        body: JSON.stringify(
+          trainingFocus ? { playerIds, trainingFocus } : { playerIds },
+        ),
+      });
+    },
+    setTrainingFocus: async (
+      trainingFocus: YouthTrainingFocus,
+    ): Promise<{ trainingFocus: YouthTrainingFocus; slots: number[] }> => {
+      return request<{ trainingFocus: YouthTrainingFocus; slots: number[] }>("/academy/training-focus", {
+        method: "PATCH",
+        body: JSON.stringify({ trainingFocus }),
       });
     },
     fixtures: async (): Promise<AcademyFixturesState> => {

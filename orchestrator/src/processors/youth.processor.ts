@@ -23,7 +23,8 @@ import {
   currentSeasonWeek,
   resolveGameStart,
   resolveInitDate,
-  rollTrainingSkill,
+  rollFocusTrainingSkill,
+  normalizeYouthTrainingFocus,
   applyYouthTp,
   shouldPurgeYouth,
   pairPoolTeams,
@@ -31,10 +32,10 @@ import {
   YouthPersonality,
   OUTFIELD_KEYS,
   GK_KEYS,
-  applyFullMatchFog,
   applyTrainingFog,
   normalizeYouthFog,
-  revealedSkillKeys,
+  revealRandomFogTarget,
+  unrevealedFogTargets,
   rollYouthInjury,
   weeklyRatingDelta,
   applyRatingDelta,
@@ -468,25 +469,32 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     const coachLevel = Number((coach as any)?.level ?? 0);
 
     const slotIds = (academy.slotPlayerIds ?? []).slice(0, 3);
+    const trainingFocus = normalizeYouthTrainingFocus(academy.trainingFocus);
     const squadById = new Map(side.squad.map((player) => [player.id, player]));
     const logRepo = manager.getRepository(YouthTrainingLogEntity);
     const rows: YouthTrainingLogEntity[] = [];
     let trained = 0;
+
+    // Pick one random non-slotted healthy player who still has at least one
+    // hidden (skill, current|potential) entry to receive a bonus reveal.
+    const nonSlottedCandidates = side.squad.filter((player) => {
+      if (slotIds.includes(player.id)) return false;
+      if ((player.injuryWeeks ?? 0) > 0) return false;
+      const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
+      return unrevealedFogTargets(normalizeYouthFog(player.youthFog), keys).length > 0;
+    });
+    const bonusRevealPlayerId =
+      nonSlottedCandidates.length > 0
+        ? nonSlottedCandidates[Math.floor(Math.random() * nonSlottedCandidates.length)].id
+        : null;
 
     for (const player of side.squad) {
       const slotIndex = slotIds.indexOf(player.id);
       const exposureMinutes = side.starters.includes(player.id)
         ? FULL_MATCH_MINUTES
         : 0;
-
-      // Fog channels (RFC 0002 section 6.1): the weekly observation budget
-      // is refilled for every youth, a full 90 narrows the mental pair, and
-      // the trained skill accumulates hits (3 hits = one confidence step).
-      let fog = normalizeYouthFog(player.youthFog);
-      if (exposureMinutes >= FULL_MATCH_MINUTES) {
-        fog = applyFullMatchFog(fog).state;
-      }
-      player.youthFog = fog;
+      const skillKeys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
+      const fog = normalizeYouthFog(player.youthFog);
 
       // Youth match experience: 0.1 XP per full 90-minute match, granted to
       // every starter regardless of training-slot assignment.
@@ -497,7 +505,14 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       }
 
       if (slotIndex < 0) {
-        if (exposureMinutes > 0) {
+        const bonusReveal =
+          player.id === bonusRevealPlayerId
+            ? revealRandomFogTarget(fog, skillKeys)
+            : null;
+        if (bonusReveal?.revealed) {
+          player.youthFog = bonusReveal.state;
+        }
+        if (exposureMinutes > 0 || bonusReveal?.revealed) {
           await manager.getRepository(YouthPlayerEntity).save(player);
         }
         rows.push(
@@ -510,7 +525,15 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
             skillKey: null,
             exposureMinutes,
             tpGranted: 0,
-            breakdown: { reason: 'not-in-slot' },
+            breakdown: {
+              reason: 'not-in-slot',
+              ...(bonusReveal?.revealed
+                ? {
+                    revealed: [bonusReveal.revealed.skill],
+                    revealedDetails: [bonusReveal.revealed],
+                  }
+                : {}),
+            },
           }),
         );
         continue;
@@ -533,16 +556,11 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
         exposure: exposureMinutes / FULL_MATCH_MINUTES,
       });
 
-      // position is now a free-text manager label (2026-11-24). Keepers
-      // always train on the GK table; an outfield label that happens to be a
-      // known slot code (ST, CB...) still steers the draw, anything else
-      // falls back to the CM table.
-      const skillKey = rollTrainingSkill(
-        player.isGoalkeeper ? 'GK' : player.position,
-      );
+      // Roll one skill from the academy's chosen weekly training focus category.
+      const skillKey = rollFocusTrainingSkill(trainingFocus, player.isGoalkeeper);
       const gain = applyYouthTp(player.currentSkills, player.potentialSkills, skillKey, tp.tp);
 
-      const trainingFog = applyTrainingFog(fog, skillKey);
+      const trainingFog = applyTrainingFog(fog, skillKey, skillKeys);
       player.youthFog = trainingFog.state;
 
       if (tp.tp > 0) trained += 1;
@@ -571,9 +589,8 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
             skillFrom: gain.from,
             skillTo: gain.to,
             spent: gain.spent,
-            // M3: the report counts confidence steps earned this week; the
-            // tick is the only place that knows the before/after fog state.
-            revealed: trainingFog.revealed ? [skillKey] : [],
+            revealed: trainingFog.revealed ? [trainingFog.revealed.skill] : [],
+            revealedDetails: trainingFog.revealed ? [trainingFog.revealed] : [],
           },
         }),
       );
