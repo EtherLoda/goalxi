@@ -158,16 +158,16 @@ function expFactor(exp: number | undefined): number {
     return 1 + 0.03 + (0.22 * clamped) / (clamped + 100);
 }
 
-/** Matches `ConditionSystem.statusCurve` (1..5.99 -> 0.40..1.00). */
+/** Matches `ConditionSystem.statusCurve` (1..8+ -> 0.55..1.00; >= 8.0 is 100%). */
 function formStatusCurve(form: number | undefined): number {
     const f =
         typeof form === 'number' && Number.isFinite(form)
-            ? clamp(form, 1.0, 5.99)
-            : 3.0;
-    const span = 5.99 - 1.0;
+            ? clamp(form, 1.0, 8.0)
+            : 4.5;
+    const span = 8.0 - 1.0;
     const pct =
-        (1 - Math.exp(-0.45 * (f - 1.0))) / (1 - Math.exp(-0.45 * span));
-    return 0.4 + 0.6 * pct;
+        (1 - Math.exp(-0.25 * (f - 1.0))) / (1 - Math.exp(-0.25 * span));
+    return 0.55 + 0.45 * pct;
 }
 
 /** Mild form weight (0.94..1.00) so random form dips do not misclassify top squads as minnows. */

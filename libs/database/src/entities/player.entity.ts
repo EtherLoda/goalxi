@@ -290,7 +290,7 @@ export class PlayerEntity extends AbstractEntity {
     @Column({ type: 'float', default: 0.0 })
     experience!: number;
 
-    @Column({ type: 'float', default: 3.0 })
+    @Column({ type: 'float', default: 4.5 })
     form!: number;
 
     /**
@@ -325,7 +325,7 @@ export class PlayerEntity extends AbstractEntity {
     @Column({ name: 'form_last_changed_week', type: 'int', default: 0 })
     formLastChangedWeek!: number;
 
-    @Column({ type: 'float', default: 3.0 })
+    @Column({ type: 'float', default: 4.5 })
     stamina!: number;
 
     @Column({ name: 'current_wage', type: 'int', default: 2000 })

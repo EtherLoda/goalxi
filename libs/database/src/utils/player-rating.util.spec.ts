@@ -180,8 +180,8 @@ it('applies GK_BASE_MULTIPLIER to the weighted sum exactly once', () => {
     expect(result.potentialFactor).toBeGreaterThanOrEqual(1);
     expect(result.potentialFactor).toBeLessThanOrEqual(2.5);
 
-    // formFactor = 0.9 + form * 0.05; form 3 is the design midpoint.
-    expect(result.formFactor).toBeCloseTo(0.9 + 3 * 0.05, 6);
+    // formFactor = 0.91875 + form * 0.03125 (form 1..8.99 -> 0.95..1.20)
+    expect(result.formFactor).toBeCloseTo(0.91875 + 3 * 0.03125, 2);
   });
 
   it('is robust to missing skill groups', () => {

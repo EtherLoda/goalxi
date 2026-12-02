@@ -101,7 +101,7 @@ export class Team {
       const p = players[i];
       const player = p.player as Player;
       this.playerToIdx.set(player.id, i);
-      this.playerFitness[i] = player.currentStamina || 3.0;
+      this.playerFitness[i] = player.currentStamina ?? 4.5;
       p.entryMinute = 0;
       p.teamName = this.name;
     }
@@ -117,12 +117,19 @@ export class Team {
 
   /**
    * Updates player fitness levels based on minutes played.
+   *
+   * `recovery` accepts either a legacy boolean (`true` = 1.0 full half-time
+   * break, `false` = 0) or a numeric scale factor (`0.4` for the 5-minute
+   * pre-ET break, `0.15` for the 1-minute ET swap-ends break).
    */
   updateCondition(
     minutesDelta: number,
-    isHalfTime: boolean = false,
+    recovery: boolean | number = false,
     currentMinute: number = 0,
   ) {
+    const recoveryScale =
+      typeof recovery === 'number' ? recovery : recovery ? 1.0 : 0;
+
     for (let i = 0; i < this.players.length; i++) {
       const p = this.players[i];
       if (p.isSentOff) continue;
@@ -130,32 +137,35 @@ export class Team {
       const player = p.player as Player;
       let current = this.playerFitness[i];
 
-      // Decay (v3: PHYSICAL_BEAST slows fitness decay from minute 60+)
+      // Decay (v3: PHYSICAL_BEAST slows fitness decay from minute 60+;
+      // goalkeepers expend significantly less stamina than outfield players)
       if (minutesDelta > 0) {
         const lateDecayMult = getPhysicalBeastLateDecayMultiplier(
           player,
           currentMinute,
         );
+        const positionDecayMult = p.positionKey === 'GK' ? 0.4 : 1.0;
         current -=
           ConditionSystem.calculateFitnessDecay(minutesDelta) *
           this.style.fitnessDecay *
           this.morale.fitnessDecay *
-          lateDecayMult;
+          lateDecayMult *
+          positionDecayMult;
       }
 
-      // Recovery
-      if (isHalfTime) {
-        current += ConditionSystem.calculateRecovery(player.currentStamina);
+      // Break recovery (half-time / pre-ET / ET swap-ends)
+      if (recoveryScale > 0) {
+        current +=
+          ConditionSystem.calculateRecovery(player.currentStamina ?? 0) *
+          recoveryScale;
       }
 
-      // In-match cap is 6.0 — the DB-side `STAMINA_MAX` is 5.99
+      // In-match cap is 9.0 — the DB-side `STAMINA_MAX` is 8.99
       // (see libs/database/src/services/stamina-calculator.ts), so a
-      // player at full 5.99 can recover up to 6.0 in one half-time
+      // player at full 8.99 can recover up to 9.0 in one half-time
       // break. The 0.0 floor matches `STAMINA_MIN` and preserves
-      // monotonicity of `ConditionSystem`'s fitness factor (which
-      // naturally floors at exp(-0.8) ≈ 0.449 at current === 0,
-      // never going degenerate).
-      if (current > 6.0) current = 6.0;
+      // monotonicity of `ConditionSystem`'s fitness factor.
+      if (current > 9.0) current = 9.0;
       if (current < 0.0) current = 0.0;
 
       this.playerFitness[i] = current;
@@ -325,7 +335,7 @@ export class Team {
       this.playerToIdx.delete(outId);
       this.playerToIdx.set(newPlayer.id, index);
 
-      this.playerFitness[index] = newPlayer.currentStamina || 3.0;
+      this.playerFitness[index] = newPlayer.currentStamina ?? 4.5;
       inTacticalPlayer.entryMinute = 0;
       inTacticalPlayer.isSentOff = false;
       inTacticalPlayer.yellowCards = 0;
@@ -389,7 +399,7 @@ export class Team {
    */
   getPlayerConditionMultiplier(player: Player): number {
     const currentFit =
-      this.getPlayerEnergy(player.id) ?? player.currentStamina ?? 3.0;
+      this.getPlayerEnergy(player.id) ?? player.currentStamina ?? 4.5;
     const cond = ConditionSystem.calculateMultiplier(
       currentFit,
       player.currentStamina,

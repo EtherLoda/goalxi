@@ -65,8 +65,8 @@ const GK_BASE_MULTIPLIER = 1.65;
 // but the actual constant produces 1.05 — the constants below are
 // the source of truth.)
 
-const FORM_FACTOR_BASE = 0.9; // form=0 时的系数
-const FORM_FACTOR_PER_POINT = 0.05; // 每点form增加0.05
+const FORM_FACTOR_BASE = 0.91875; // form=0 时的基线，使 form 1..8.99 映射到 0.95..1.20
+const FORM_FACTOR_PER_POINT = 0.03125; // 每点 form 增加 0.03125 (0.25 / 8)
 
 // =====================
 // TYPES

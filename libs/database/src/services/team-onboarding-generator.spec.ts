@@ -127,22 +127,22 @@ describe('createTeam — contract', () => {
     // 40 * 16 = 640 players
     expect(forms.length).toBe(640);
     for (const v of [...forms, ...staminas]) {
-      expect(v).toBeGreaterThanOrEqual(1.5);
-      expect(v).toBeLessThanOrEqual(5.5);
+      expect(v).toBeGreaterThanOrEqual(2.5);
+      expect(v).toBeLessThanOrEqual(7.5);
     }
     // Natural spread — not flat
     expect(new Set(forms).size).toBeGreaterThan(30);
     expect(new Set(staminas).size).toBeGreaterThan(30);
-    expect(Math.min(...forms)).toBeLessThan(2.5);
-    expect(Math.max(...forms)).toBeGreaterThan(4.5);
-    expect(Math.min(...staminas)).toBeLessThan(2.5);
-    expect(Math.max(...staminas)).toBeGreaterThan(4.5);
+    expect(Math.min(...forms)).toBeLessThan(3.5);
+    expect(Math.max(...forms)).toBeGreaterThan(6.5);
+    expect(Math.min(...staminas)).toBeLessThan(3.5);
+    expect(Math.max(...staminas)).toBeGreaterThan(6.5);
 
     const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
-    expect(avg(forms)).toBeGreaterThan(3.3);
-    expect(avg(forms)).toBeLessThan(3.7);
-    expect(avg(staminas)).toBeGreaterThan(3.3);
-    expect(avg(staminas)).toBeLessThan(3.7);
+    expect(avg(forms)).toBeGreaterThan(4.7);
+    expect(avg(forms)).toBeLessThan(5.3);
+    expect(avg(staminas)).toBeGreaterThan(4.7);
+    expect(avg(staminas)).toBeLessThan(5.3);
   });
 
   it('emits exactly the position distribution (2+2+1+1+4+1+1+1+1+2)', async () => {

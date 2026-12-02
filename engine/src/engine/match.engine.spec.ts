@@ -1325,8 +1325,8 @@ describe('MatchEngine', () => {
           gk_handling: 50,
           gk_aerial: 50,
         },
-        currentStamina: 3,
-        form: 5, // Max form
+        currentStamina: 4.5,
+        form: 8.5, // Near-max form on native 1-8.99 scale
         experience: 10,
       });
 
@@ -2300,7 +2300,7 @@ describe('P1 engine regressions', () => {
     });
     expect((engine as any).calculateReboundRating(poacher)).toBeCloseTo(100, 5);
 
-    // Shooter with poor form (1.0) scores significantly less than full-form (5.99)
+    // Shooter with poor form (1.0) scores significantly less than full-form (8.99)
     // against an identical GK
     const runOpenPlayConversion = (shooterForm: number) => {
       let goals = 0;
@@ -2344,7 +2344,7 @@ describe('P1 engine regressions', () => {
       return goals / runs;
     };
     const lowFormRate = runOpenPlayConversion(1.0);
-    const highFormRate = runOpenPlayConversion(5.99);
+    const highFormRate = runOpenPlayConversion(8.99);
     expect(highFormRate).toBeGreaterThan(lowFormRate);
 
     // LONG_SHOT produces non-zero shotQuality and non-miss outcomes (save / blocked)

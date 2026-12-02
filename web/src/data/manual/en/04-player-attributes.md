@@ -81,17 +81,16 @@ Potential uses **the same 0–20 scale and labels as skills** (see appendix A3),
 
 ## form — short-term state
 
-**form = short-term state**, **directly affects the player's real-time performance in every match**. Effective range **~1-6** (the system clamps at 5.99, default 3.0).
+**form = short-term state**, **directly affects the player's real-time performance in every match**. Native **1–8 scale** (peaking at 8 Excellent, with 4 Average / 5 Passable in the middle).
 
 ### What form does in a match
 
 For every match, form determines a **status bonus** that's applied to the final outcome of **almost every match event** — goals, assists, tackles, saves, key passes, dribbles, aerial duels, etc.:
-- `form ≈ 3.5` → status bonus ≈ 0.95 (sigmoid midpoint, **closest to "no offset"**)
-- `form > 3.5` → bonus converges toward 1.12 (key events get a boost)
-- `form < 3.5` → bonus converges toward 0.78 (key events get a cut)
-- form 5+ sustained for many matches = clearly good; 1-2 sustained for many matches = clearly bad
+- **Higher form → closer to peak output**, with smoother diminishing returns across the upper bands (6 Good / 7 Solid / 8 Excellent)
+- **Low form (1 Terrible / 2 Poor / 3 Weak)** → noticeable drop across on-pitch actions
+- Holding 7–8 over multiple matches = clearly hot; sitting at 1–2 = clearly cold
 
-> Form never actually gives exactly 1.0; 3.5 is the closest it gets to a "no offset" point. Two players with the same skills, same position, but form 5.0 vs form 1.0 — the first will systematically outscore the second on goals, saves, and other key events.
+> Two players with the same skills and position — one in Excellent form vs one in Terrible form — the first will systematically outscore the second on goals, saves, and duels.
 
 ### How form changes
 
@@ -112,7 +111,7 @@ PWI display also factors in form (high form → PWI displays a bit higher, low f
 
 ### How to read it
 
-- Player cards show a **5-band label**: Hot / Good / Steady / Poor / Cold
+- Player cards use the shared **1–8 tier labels**: Terrible / Poor / Weak / Average / Passable / Good / Solid / Excellent (see [appendix 3](A3-tier-labels.md))
 - Exact decimals are not shown; don't judge a player from one week's move — form has genuine random noise
 
 ### When form matters

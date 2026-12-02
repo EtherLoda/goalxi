@@ -45,7 +45,7 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
 describe('calculateFullStaminaSlotRating', () => {
   it('matches engine minute-0 (100% stamina) star rating for an outfield defender', () => {
     const wenZhao = makePlayer({ id: 100000523, name: 'Wen Zhao' });
-    // CB fit = 37, form tier 4 (engine midpoint 3.2) / exp 1 multiplier = 0.848 => contribution 31.376 => 6.25
+    // CB fit = 37, native form 4 (1..8+ -> 0.55..1.00, >=8 is 100%) / exp 1 multiplier = 0.864 => contribution 31.968 => 6.25
     expect(calculateFullStaminaSlotRating(wenZhao, 'CB')).toBe(6.25);
     expect(calculateFullStaminaSlotRating(wenZhao, 'CBL')).toBe(6.25);
     expect(calculateFullStaminaSlotRating(wenZhao, 'CBR')).toBe(6.25);

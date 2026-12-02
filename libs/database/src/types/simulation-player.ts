@@ -175,8 +175,8 @@ export function toSimulationPlayer(entity: PlayerEntity): SimulationPlayer {
         name: entity.name,
         position: entity.isGoalkeeper ? 'GK' : 'ST',
         attributes,
-        currentStamina: entity.stamina ?? 3,
-        form: entity.form ?? 5,
+        currentStamina: entity.stamina ?? 4.5,
+        form: entity.form ?? 5.0,
         experience: entity.experience ?? 10,
         overall: computeOverall(skills),
         exactAge: entity.getExactAge(),
@@ -233,8 +233,8 @@ export function toSimulationYouthPlayer(entity: PlayerEntity): SimulationPlayer 
         name: entity.name,
         position: entity.isGoalkeeper ? 'GK' : 'ST',
         attributes,
-        currentStamina: 3, // default
-        form: 5, // default
+        currentStamina: 4.5, // default
+        form: 5.0, // default
         experience: 5, // default
         overall: computeOverall(skills),
         exactAge,

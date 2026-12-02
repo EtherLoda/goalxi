@@ -1529,11 +1529,11 @@ export class AcademyService implements OnModuleInit {
       | { currentSkills: PlayerSkills; isGoalkeeper: boolean },
   ): number {
     try {
-      // Youth rows carry no form; 3.0 is the neutral value the PWI expects.
+      // Youth rows carry no form; 4.5 is the neutral value on the native 1-8.99 scale.
       const seniorish =
         'form' in player && typeof player.form === 'number'
           ? (player as PlayerEntity)
-          : ({ ...player, form: 3 } as unknown as PlayerEntity);
+          : ({ ...player, form: 4.5 } as unknown as PlayerEntity);
       return calculatePlayerPWI(seniorish).pwi;
     } catch {
       return 0;

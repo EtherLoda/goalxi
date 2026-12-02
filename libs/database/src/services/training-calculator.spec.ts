@@ -162,8 +162,8 @@ describe("TrainingCalculator", () => {
   describe("calculateStaminaGain", () => {
     it("should calculate stamina gain with default intensity", () => {
       const gain = calculateStaminaGain(0.1, 1.5);
-      // 0.1 * 0.5 * 1.5 = 0.075
-      expect(gain).toBeCloseTo(0.075, 3);
+      // 0.1 * 0.75 * 1.5 = 0.1125 (native 0–8.99 scale)
+      expect(gain).toBeCloseTo(0.1125, 4);
     });
 
     it("should return 0 when intensity is 0", () => {

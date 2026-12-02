@@ -11,10 +11,10 @@ const baseInputs = (
   overrides: Partial<FormUpdateInputs> = {},
 ): FormUpdateInputs => ({
   playerId: 1,
-  currentForm: 3.0,
+  currentForm: 4.5,
   recentMatchMinutes: 0,
-  stamina: 6,
-  maxStamina: 6,
+  stamina: 8.99,
+  maxStamina: 8.99,
   trained: false,
   levelsGained: 0,
   injured: false,
@@ -60,11 +60,12 @@ describe('condition-calculator', () => {
       expect(levelled - trained).toBeCloseTo(0.05, 5);
     });
 
-    it('keeps the hidden target inside 2.0..5.2 and makes 5.0 reachable', () => {
+    it('keeps the hidden target inside 2.2..8.4 and makes 8.0 reachable', () => {
       const best = calculateFormTarget(
         baseInputs({
           recentMatchMinutes: 180,
-          stamina: 6,
+          stamina: 8.99,
+          maxStamina: 8.99,
           trained: true,
           levelsGained: 3,
           composure: 20,
@@ -75,35 +76,34 @@ describe('condition-calculator', () => {
         baseInputs({
           recentMatchMinutes: 0,
           stamina: 1,
+          maxStamina: 8.99,
           trained: false,
           injured: true,
         }),
       );
 
-      expect(best).toBeGreaterThanOrEqual(5.0);
+      expect(best).toBeGreaterThanOrEqual(8.0);
       expect(best).toBeLessThanOrEqual(FORM_TARGET_MAX);
       expect(worst).toBeGreaterThanOrEqual(FORM_TARGET_MIN);
     });
 
-    it('lets full-match high-stamina starters reach top form even without a specialist coach slot', () => {
+    it('lets full-match high-stamina starters reach top form (8.0+) even without a specialist coach slot', () => {
       const targets = Array.from({ length: 50 }, (_, i) => i + 1).map(
         (playerId) =>
           calculateFormTarget(
             baseInputs({
               playerId,
               recentMatchMinutes: 90,
-              stamina: 5.8,
-              maxStamina: 5.99,
+              stamina: 8.5,
+              maxStamina: 8.99,
               trained: false,
               injured: false,
             }),
           ),
       );
-      // Average target should sit around 4.9 (4.7..5.1) instead of being
-      // dragged down to ~4.3 by an artificial -0.15 untrained penalty.
       const avg = targets.reduce((s, v) => s + v, 0) / targets.length;
-      expect(avg).toBeGreaterThanOrEqual(4.8);
-      expect(Math.max(...targets)).toBeGreaterThanOrEqual(5.0);
+      expect(avg).toBeGreaterThanOrEqual(7.8);
+      expect(Math.max(...targets)).toBeGreaterThanOrEqual(8.0);
     });
   });
 
@@ -119,7 +119,7 @@ describe('condition-calculator', () => {
       );
 
       expect(next).toBeGreaterThan(2.0);
-      expect(next).toBeLessThanOrEqual(5.99);
+      expect(next).toBeLessThanOrEqual(8.99);
       expect(next).toBeGreaterThanOrEqual(1.0);
     });
 

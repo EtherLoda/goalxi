@@ -70,8 +70,8 @@ interface PlannedFixture {
 
 function skillStrength(player: YouthPlayerEntity): number {
   try {
-    // Youth rows have no form column; 3.0 is the neutral PWI input.
-    return calculatePlayerPWI({ ...player, form: 3 } as any).weightedSum;
+    // Youth rows have no form column; 4.5 is the neutral PWI input on the native 1-8.99 scale.
+    return calculatePlayerPWI({ ...player, form: 4.5 } as any).weightedSum;
   } catch {
     return 30;
   }

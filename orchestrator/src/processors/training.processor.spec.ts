@@ -44,8 +44,8 @@ describe('TrainingProcessor', () => {
       name: 'P',
       teamId: 't1' as Uuid,
       isYouth: false,
-      stamina: 2.99,
-      form: 3.2,
+      stamina: 4.9,
+      form: 4.8,
       experience: 100,
       fractionalAge: 17,
       recentMatchMinutes: 180,
@@ -287,7 +287,7 @@ describe('TrainingProcessor', () => {
     // No lock means no coach entries, so the passing skill must not move.
     expect((player.currentSkills.technical as any).passing).toBe(8);
     // Stamina/form are part of the weekly cycle and must still run.
-    expect(player.stamina).not.toBe(2.99);
+    expect(player.stamina).not.toBe(4.9);
     expect(dataSource._txSave).toHaveBeenCalled();
   });
 
@@ -307,7 +307,7 @@ describe('TrainingProcessor', () => {
     expect(stamped).toHaveLength(2);
     for (const player of stamped) {
       expect(player.form).toBeGreaterThanOrEqual(1);
-      expect(player.form).toBeLessThanOrEqual(5.99);
+      expect(player.form).toBeLessThanOrEqual(8.99);
       expect(player.formLastChangedWeek).toBeGreaterThanOrEqual(0);
     }
   });
@@ -471,7 +471,7 @@ describe('TrainingProcessor', () => {
     // The coach's passing session is skipped...
     expect((player.currentSkills.technical as any).passing).toBe(8);
     // ...but stamina is still recalculated.
-    expect(player.stamina).not.toBe(2.99);
+    expect(player.stamina).not.toBe(4.9);
   });
 
   it('applies specialized training for minor injuries', async () => {
@@ -550,9 +550,9 @@ describe('TrainingProcessor', () => {
   it('merges Friday changes into an existing Monday decline TrainingUpdate row', async () => {
     const team = buildTeam();
     mockTeamRepo.find.mockResolvedValueOnce([team]);
-    // stamina 3.30 (tier 4) + net gain at intensity 0.5 crosses 3.35 -> tier 5
+    // stamina 4.90 + net gain at intensity 0.5 crosses 5.0 -> floor 4 -> 5
     mockPlayerRepo.find.mockResolvedValueOnce([
-      buildPlayer({ id: 1, name: 'Vet', stamina: 3.3, form: 2.0 }),
+      buildPlayer({ id: 1, name: 'Vet', stamina: 4.9, form: 3.0 }),
     ]);
     mockLockRepo.findOne.mockResolvedValueOnce(
       buildLock({ staminaIntensity: 0.5, entries: [buildEntry({ playerId: 1 })] }),
@@ -589,12 +589,12 @@ describe('TrainingProcessor', () => {
   it('does not count an all-maxed player as trained when stamina is unchanged', async () => {
     const team = buildTeam();
     mockTeamRepo.find.mockResolvedValueOnce([team]);
-    // Stamina already at age ceiling (5.99 at age 17) with high intensity -> no stamina delta
+    // Stamina already at age ceiling (8.99 at age 17) with high intensity -> no stamina delta
     // All technical skills already at potential -> 0 TP spent
     const maxedPlayer = buildPlayer({
       id: 1,
       fractionalAge: 17,
-      stamina: 5.99,
+      stamina: 8.99,
       recentMatchMinutes: 0,
       currentSkills: {
         physical: { pace: 17, strength: 17 },
@@ -614,7 +614,7 @@ describe('TrainingProcessor', () => {
     const result = await processor.process({ id: 'job-maxed' } as any);
 
     expect(result.playersTrained).toBe(0);
-    expect(maxedPlayer.stamina).toBe(5.99);
+    expect(maxedPlayer.stamina).toBe(8.99);
   });
 });
 
@@ -656,18 +656,14 @@ describe('mergePlayerTrainingChanges', () => {
 });
 
 describe('isReportableConditionChange', () => {
-  it('hides sub-tier drift inside the same 1-8 stamina band (4.1 -> 4.3)', () => {
-    expect(isReportableConditionChange(4.1, 4.3, 'stamina')).toBe(false);
+  it('hides sub-integer drift inside the same tier (4.1 -> 4.3, 5.0 -> 5.99)', () => {
+    expect(isReportableConditionChange(4.1, 4.3)).toBe(false);
+    expect(isReportableConditionChange(5.0, 5.99)).toBe(false);
   });
 
-  it('reports crossing a 1-8 stamina tier boundary (3.30 -> 3.40)', () => {
-    expect(isReportableConditionChange(3.3, 3.4, 'stamina')).toBe(true);
-    expect(isReportableConditionChange(4.6, 4.7, 'stamina')).toBe(true);
-  });
-
-  it('reports crossing a 1-8 form tier boundary and hides sub-tier drift', () => {
-    expect(isReportableConditionChange(3.0, 3.4, 'form')).toBe(false);
-    expect(isReportableConditionChange(3.45, 3.55, 'form')).toBe(true);
-    expect(isReportableConditionChange(5.15, 5.25, 'form')).toBe(true);
+  it('reports crossing an integer boundary on the native 0-8.99 ladder', () => {
+    expect(isReportableConditionChange(4.9, 5.0)).toBe(true);
+    expect(isReportableConditionChange(7.95, 8.05)).toBe(true);
+    expect(isReportableConditionChange(1.0, 0.99)).toBe(true);
   });
 });

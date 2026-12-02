@@ -792,14 +792,23 @@ export class MatchEngine {
     //    transition minutes, but harmless to call).
     this.processTacticalInstructions(t);
 
-    // 2. Update condition (stamina decay & recovery). Treat the first
-    //    minute of a new regulation/ET half as a "period start" so the
-    //    break-recovery kicks in (15min HT, 5min ET break).
-    const isPeriodStart =
-      (period === 'second_half' && t === 46) ||
-      (period === 'extra_time_second_half' && t === 106);
-    this.homeTeam.updateCondition(1, isPeriodStart, t);
-    this.awayTeam.updateCondition(1, isPeriodStart, t);
+    // 2. Update condition (stamina decay & break recovery).
+    //    - 46' (after 15-min half-time): full 1.0x recovery
+    //    - 91' (after 5-min break before ET1): 0.4x recovery
+    //    - 106' (after 1-min swap-ends before ET2): 0.15x recovery
+    //    Previously 91' had zero recovery while 106' granted a full 15-min
+    //    half-time recovery, which caused players to finish 120' fresher
+    //    than they were at 105'.
+    const recoveryFactor =
+      period === 'second_half' && t === 46
+        ? 1.0
+        : period === 'extra_time_first_half' && t === 91
+          ? 0.4
+          : period === 'extra_time_second_half' && t === 106
+            ? 0.15
+            : 0;
+    this.homeTeam.updateCondition(1, recoveryFactor, t);
+    this.awayTeam.updateCondition(1, recoveryFactor, t);
 
     // 3. Generate snapshot on the legacy cadence. We keep the existing
     //    special-cased minutes (45/46/90 for regulation, 105/120 for ET)
@@ -3692,7 +3701,7 @@ export class MatchEngine {
     const playerAge = (player as any).age || 25;
 
     // Get player stamina (use player currentStamina or default)
-    const playerStamina = (player as any).currentStamina || 4;
+    const playerStamina = (player as any).currentStamina ?? 4.5;
 
     // Get player's current injury state (minor injury doubles injury probability)
     const playerInjuryState = (player as any).injuryState as

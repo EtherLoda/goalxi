@@ -15,16 +15,15 @@
 import { GAME_SETTINGS } from '../constants/game.constants';
 
 export const FORM_MIN = 1.0;
-export const FORM_MAX = 5.99;
+export const FORM_MAX = 8.99;
 
 /**
- * Hidden target range. This is deliberately wider than the old 2.0-4.8:
- * a fully-fit, 90-minute, training-and-level-up week must be able to
- * settle at 5.0+, otherwise the top form band is unreachable in normal
- * play and only random shocks can touch it.
+ * Hidden target range on the native 1.0–8.99 scale (`Math.floor` = 1..8).
+ * A fully-fit, 90-minute starter must be able to settle at 8.0+ (Excellent)
+ * organically so the top band is reachable without relying only on shocks.
  */
-export const FORM_TARGET_MIN = 2.0;
-export const FORM_TARGET_MAX = 5.2;
+export const FORM_TARGET_MIN = 2.2;
+export const FORM_TARGET_MAX = 8.4;
 
 /** Default share of a squad whose form is recalculated each week. */
 export const FORM_WEEKLY_CHANGE_FRACTION = 1 / 3;
@@ -75,18 +74,18 @@ function stableUnit(seed: string): number {
 }
 
 function getMatchSharpness(recentMatchMinutes: number): number {
-    if (recentMatchMinutes >= 90) return 1.15;
-    if (recentMatchMinutes >= 45) return 0.35;
-    if (recentMatchMinutes > 0) return -0.15;
-    return -0.55;
+    if (recentMatchMinutes >= 90) return 1.85;
+    if (recentMatchMinutes >= 45) return 0.55;
+    if (recentMatchMinutes > 0) return -0.25;
+    return -0.90;
 }
 
 function getStaminaInfluence(stamina: number, maxStamina: number): number {
     const ratio = maxStamina > 0 ? stamina / maxStamina : 0;
-    if (ratio >= 0.85) return 0.40;
-    if (ratio >= 0.70) return 0.10;
-    if (ratio >= 0.55) return -0.30;
-    return -0.70;
+    if (ratio >= 0.85) return 0.65;
+    if (ratio >= 0.70) return 0.15;
+    if (ratio >= 0.55) return -0.50;
+    return -1.10;
 }
 
 function getTrainingInfluence(trained: boolean, levelsGained: number): number {
@@ -97,17 +96,17 @@ function getTrainingInfluence(trained: boolean, levelsGained: number): number {
     // Participation is the main signal. A level-up is a small confidence
     // nudge, capped so high-potential players cannot turn training into a
     // self-reinforcing form snowball.
-    return 0.25 + (levelsGained > 0 ? 0.05 : 0);
+    return 0.40 + (levelsGained > 0 ? 0.05 : 0);
 }
 
 function getInjuryInfluence(injured: boolean): number {
-    return injured ? -0.55 : 0;
+    return injured ? -0.90 : 0;
 }
 
 /**
  * Peak match-week boost: full match, high stamina, and uninjured.
  * Allows regular starters who are not in the 6-player specialist coach
- * slots to still reach the top form band (5.0+) organically, while a
+ * slots to still reach the top form band (8.0+) organically, while a
  * specialist level-up adds a small extra nudge.
  */
 function getEliteWeekInfluence(inputs: FormUpdateInputs): number {
@@ -118,7 +117,7 @@ function getEliteWeekInfluence(inputs: FormUpdateInputs): number {
         staminaRatio >= 0.85 &&
         !inputs.injured
     ) {
-        return 0.45 + (inputs.trained && inputs.levelsGained > 0 ? 0.10 : 0);
+        return 1.0 + (inputs.trained && inputs.levelsGained > 0 ? 0.15 : 0);
     }
     return 0;
 }
@@ -128,7 +127,7 @@ function getEliteWeekInfluence(inputs: FormUpdateInputs): number {
  * debugging; never shown to players.
  */
 export function calculateFormTarget(inputs: FormUpdateInputs): number {
-    const base = 3.0 + (stableUnit(`form-base:${inputs.playerId}`) - 0.5) * 0.4;
+    const base = 4.5 + (stableUnit(`form-base:${inputs.playerId}`) - 0.5) * 0.6;
 
     const target =
         base +
@@ -164,14 +163,14 @@ export function calculateNewForm(
     );
 
     const rate = (0.25 + random() * 0.20) * consistency;
-    const noise = (random() - 0.5) * (0.50 - consistency * 0.15);
+    const noise = (random() - 0.5) * (0.80 - consistency * 0.24);
 
     const shockRoll = random();
     let shock = 0;
     if (shockRoll < 0.05) {
-        shock = 0.35 + random() * 0.55;
+        shock = 0.55 + random() * 0.85;
     } else if (shockRoll < 0.10) {
-        shock = -(0.35 + random() * 0.55);
+        shock = -(0.55 + random() * 0.85);
     }
 
     let next =
@@ -185,14 +184,14 @@ export function calculateNewForm(
     // A selected player must actually move. Without this, a target equal
     // to the current value plus zero noise could "consume" a selection
     // and leave the player just as stale as before.
-    if (Math.abs(next - inputs.currentForm) < 0.05) {
+    if (Math.abs(next - inputs.currentForm) < 0.08) {
         const direction =
             Math.sign(target - inputs.currentForm) ||
             (random() < 0.5 ? -1 : 1);
-        let nudged = clamp(inputs.currentForm + direction * 0.05, FORM_MIN, FORM_MAX);
+        let nudged = clamp(inputs.currentForm + direction * 0.08, FORM_MIN, FORM_MAX);
         if (Math.abs(nudged - inputs.currentForm) < 0.001) {
             nudged = clamp(
-                inputs.currentForm - direction * 0.05,
+                inputs.currentForm - direction * 0.08,
                 FORM_MIN,
                 FORM_MAX,
             );

@@ -10,13 +10,11 @@
  * - netChange = trainingGain - decay
  */
 
-// Persistent-stamina ceiling. The DB column and the weekly tick
-// both clamp at this value so a player can never store 6.0 — the
-// small gap (5.99 vs 6.0) gives the in-match simulator room to
-// recover above the static ceiling during half-time. See
-// engine/src/engine/classes/Team.ts:updateCondition for the
-// in-match 6.0 cap.
-export const STAMINA_MAX = 5.99;
+// Persistent-stamina ceiling on the native 0–8.99 scale (floor = tier 0..8
+// in SKILL_TIERS). The DB column and weekly tick clamp at 8.99 so a player
+// never stores 9.0 — the small gap (8.99 vs 9.0) leaves half-time recovery
+// headroom inside the match engine. See engine/src/engine/classes/Team.ts.
+export const STAMINA_MAX = 8.99;
 export const STAMINA_MIN = 0;
 export const PEAK_AGE = 23;
 
@@ -56,7 +54,7 @@ export const PEAK_AGE = 23;
  * `training.processor.ts`. So the number of fixtures per week does not
  * compound into this value at all.
  */
-export const BASE_DECAY_RATE = 0.05;
+export const BASE_DECAY_RATE = 0.075;
 
 export interface StaminaResult {
     playerId: number;
@@ -78,10 +76,12 @@ export function calculateAgeFactor(age: number): number {
 }
 
 /**
- * Calculate stamina factor - higher stamina = faster natural decay
+ * Calculate stamina factor - higher stamina = faster natural decay.
+ * Normalized on the native 0–8.99 scale (`stamina / 1.5`) so equilibrium
+ * ratios match the original calibrated curve.
  */
 export function calculateStaminaFactor(currentStamina: number): number {
-    return Math.pow(currentStamina + 1, 1.2) / 5;
+    return Math.pow(currentStamina / 1.5 + 1, 1.2) / 5;
 }
 
 /**
@@ -96,24 +96,23 @@ export function calculateDecay(age: number, currentStamina: number): number {
 
 /**
  * Calculate training effect (gain) from training percentage
- * physicalIntensity 是 0-1 的比例，0.5 是效率常数
+ * physicalIntensity 是 0-1 的比例，0.75 是 0–8.99 刻度下的效率常数
  */
 export function calculateTrainingEffect(
     physicalIntensity: number,
     coachBonus: number,
 ): number {
-    return physicalIntensity * 0.5 * coachBonus;
+    return physicalIntensity * 0.75 * coachBonus;
 }
 
 /**
- * Calculate maximum stamina based on age.
- * Older players have a lower stamina ceiling, and every age is clamped to
- * `[STAMINA_MIN, STAMINA_MAX]` so persistent stamina can never reach `6.0`
- * (which would overflow the 0..5 display band and trigger phantom 5->6->5
- * weekly report deltas).
+ * Calculate maximum stamina based on age on the native 0–8.99 scale.
+ * Older players have a lower stamina ceiling (`9.0 - (age - 17) * 0.075`),
+ * clamped to `[STAMINA_MIN, STAMINA_MAX]` so persistent stamina never
+ * reaches `9.0` (which would overflow the 0..8 display band).
  */
 export function calculateMaxStamina(age: number): number {
-    const raw = 6.0 - (age - 17) * 0.05;
+    const raw = 9.0 - (age - 17) * 0.075;
     return Math.max(STAMINA_MIN, Math.min(STAMINA_MAX, raw));
 }
 

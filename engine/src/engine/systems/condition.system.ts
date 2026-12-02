@@ -1,25 +1,29 @@
 export class ConditionSystem {
   // --- Status (Sigmoid) constants ---
-  // Status/form curve: exponential saturation from form 1 to 5.99.
-  // 1 -> 0.40, 5.99 -> 1.00, with 1.0 -> 2.0 worth ~24 points and
-  // 5.0 -> 5.99 only ~4. Bad form is a cliff, good form a shallow ramp.
+  // Status/form curve: exponential saturation from form 1 to 8.0 (native 1-8.99 scale).
+  // 1 -> 0.55, 5.0 -> ~0.894, >= 8.0 (8 优秀) -> 1.00.
   private static readonly FORM_MIN = 1.0;
-  private static readonly FORM_MAX = 5.99;
-  private static readonly FORM_FLOOR = 0.4;
-  private static readonly FORM_CURVE_A = 0.45;
+  private static readonly FORM_PEAK = 8.0;
+  private static readonly FORM_FLOOR = 0.55;
+  private static readonly FORM_CURVE_A = 0.25;
 
-  /** form 1..5.99 -> 0.40..1.00, exponential saturation. */
+  /** form 1..8+ -> 0.55..1.00, exponential saturation; >= 8.0 is 100%. */
   private static statusCurve(status: number): number {
-    const span = ConditionSystem.FORM_MAX - ConditionSystem.FORM_MIN;
+    const safe = Number.isFinite(status) ? status : 4.5;
+    const clamped = Math.max(
+      ConditionSystem.FORM_MIN,
+      Math.min(ConditionSystem.FORM_PEAK, safe),
+    );
+    const span = ConditionSystem.FORM_PEAK - ConditionSystem.FORM_MIN;
     const pct =
-      (1 - Math.exp(-ConditionSystem.FORM_CURVE_A * (status - ConditionSystem.FORM_MIN))) /
+      (1 - Math.exp(-ConditionSystem.FORM_CURVE_A * (clamped - ConditionSystem.FORM_MIN))) /
       (1 - Math.exp(-ConditionSystem.FORM_CURVE_A * span));
     return ConditionSystem.FORM_FLOOR + (1 - ConditionSystem.FORM_FLOOR) * pct;
   }
 
   // --- Fitness (Exponential Decay) constants ---
-  private static readonly F_R_FREE = 0.2;
-  private static readonly F_LAMBDA = 1.0;
+  private static readonly F_R_FREE = 0.3;
+  private static readonly F_LAMBDA = 2.0;
 
   // --- Experience (Exp) Base + Hyperbolic Saturation constants ---
   // expFactor = 1 + E_BASE_BONUS + (E_LIMIT_BONUS * exp) / (exp + E_GROWTH_K)
@@ -56,7 +60,7 @@ export class ConditionSystem {
   /**
    * Compute raw fitness factor (unrounded) from current vs starting stamina.
    * Clamps non-positive startFit and negative currentFit safely so low-stamina
-   * players remain monotonically penalized down to the natural exp(-0.8) floor.
+   * players remain monotonically penalized down to the natural exp(-1.4) ~= 0.247 floor.
    */
   private static computeFitnessFactor(
     currentFit: number,
@@ -77,9 +81,9 @@ export class ConditionSystem {
 
   /**
    * Calculates the overall performance multiplier for a player.
-   * @param currentFit Current fitness [0, 6]
-   * @param startFit Starting fitness (Stamina attribute) [1, 6)
-   * @param status Form/Status [1, 6)
+   * @param currentFit Current fitness [0, 8.99]
+   * @param startFit Starting fitness (Stamina attribute) [0, 8.99]
+   * @param status Form/Status [1, 8.99]
    * @param exp Experience [0, Infinity)
    */
   static calculateMultiplier(
@@ -108,20 +112,26 @@ export class ConditionSystem {
   }
 
   /**
-   * Calculates fitness loss per minute.
-   * We aim for a natural decay where a typical match consumes a significant portion of the "tank".
+   * Calculates fitness loss per minute on the native 0–8.99 stamina scale.
+   *
+   * At `0.036/min` with half-time recovery (`0.15 + 0.05 * S`), `F_R_FREE = 0.30`,
+   * and `F_LAMBDA = 2.0` (floor ~24.7%), only top 8-tier stamina (`S >= 8.80`,
+   * e.g. `8.99`) finishes 90 minutes at 100% fitnessFactor, while `7 -> ~83%`,
+   * `6 -> ~72%`, `5 -> ~58.5%`, `4 -> ~43%`, `3 -> ~26%` give crisp tier
+   * separation and exercise all 5 UI fitness-ring colour bands.
    */
   static calculateFitnessDecay(minutes: number): number {
-    // Base rate: approx 2.25 units per 90m match (was 1.62).
-    return minutes * 0.02;
+    return minutes * 0.036;
   }
 
   /**
-   * Recovery at half-time.
+   * Recovery during a full 15-minute half-time break (0–8.99 scale).
+   * Callers scale this down for shorter extra-time breaks (e.g. 0.4x before
+   * ET1 and 0.15x between ET1 and ET2).
    */
   static calculateRecovery(stamina: number): number {
-    // Recover 0.1 to 0.4 units based on stamina
-    return 0.1 + (stamina / 6) * 0.3;
+    // Recover 0.15 to 0.60 units based on starting stamina (0..9)
+    return 0.15 + (Math.max(0, stamina) / 9) * 0.45;
   }
 
   /**

@@ -747,14 +747,14 @@ export async function generateTeamSquad(
 }
 
 /**
- * Symmetric triangular distribution on `[1.50, 5.50]` with exact mean `3.50`
- * (std dev ≈ 0.82, 2 decimal places). Used for freshly generated players'
- * initial `form` and `stamina` so every starting squad has natural highs
- * and lows instead of flat 3.0 values, while staying strictly inside
+ * Symmetric triangular distribution on `[2.50, 7.50]` with exact mean `5.00`
+ * (2 decimal places) on the native `0–8.99` condition scale. Used for
+ * freshly generated players' initial `form` and `stamina` so every starting
+ * squad has natural highs and lows while staying strictly inside
  * `[FORM_MIN, FORM_MAX]` and `[STAMINA_MIN, STAMINA_MAX]`.
  */
 export function rollInitialCondition(random: () => number = Math.random): number {
-  const value = 1.5 + (random() + random()) * 2.0;
+  const value = 2.5 + (random() + random()) * 2.5;
   return Math.round(value * 100) / 100;
 }
 

@@ -1,8 +1,6 @@
 import {
     SKILL_TIERS,
     getSkillTierLabel,
-    getFormTierLevel,
-    getStaminaTierLevel,
     type SkillTierLevel,
 } from './skill-tier';
 
@@ -108,39 +106,6 @@ describe('Skill Tier Labels', () => {
         it('experience level 17-20 (typical 13-season career) hits Peerless -> Beyond Compare', () => {
             expect(getSkillTierLabel(17, 'en')).toBe('Peerless');
             expect(getSkillTierLabel(20, 'en')).toBe('Beyond Compare');
-        });
-    });
-
-    describe('getFormTierLevel() and getStaminaTierLevel() - 8-tier mapping', () => {
-        it('maps engine form (1.0..5.99) monotonically across all 8 tiers', () => {
-            expect(getFormTierLevel(1.0)).toBe(1);
-            expect(getFormTierLevel(1.59)).toBe(1);
-            expect(getFormTierLevel(1.6)).toBe(2);
-            expect(getFormTierLevel(2.25)).toBe(3);
-            expect(getFormTierLevel(3.0)).toBe(4);
-            expect(getFormTierLevel(3.5)).toBe(5);
-            expect(getFormTierLevel(4.1)).toBe(6);
-            expect(getFormTierLevel(4.65)).toBe(7);
-            expect(getFormTierLevel(5.2)).toBe(8);
-            expect(getFormTierLevel(5.99)).toBe(8);
-        });
-
-        it('maps engine stamina (0.0..5.99) monotonically across all 8 tiers', () => {
-            expect(getStaminaTierLevel(0.0)).toBe(1);
-            expect(getStaminaTierLevel(1.24)).toBe(1);
-            expect(getStaminaTierLevel(1.25)).toBe(2);
-            expect(getStaminaTierLevel(2.0)).toBe(3);
-            expect(getStaminaTierLevel(3.0)).toBe(4);
-            expect(getStaminaTierLevel(3.35)).toBe(5);
-            expect(getStaminaTierLevel(4.0)).toBe(6);
-            expect(getStaminaTierLevel(4.65)).toBe(7);
-            expect(getStaminaTierLevel(5.25)).toBe(8);
-            expect(getStaminaTierLevel(5.99)).toBe(8);
-        });
-
-        it('falls back to tier 4 (Average) for non-finite inputs', () => {
-            expect(getFormTierLevel(NaN)).toBe(4);
-            expect(getStaminaTierLevel(NaN)).toBe(4);
         });
     });
 });

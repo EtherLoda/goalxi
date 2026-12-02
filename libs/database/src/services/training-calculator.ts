@@ -152,14 +152,14 @@ export function computeWeeklyTrainingPoints(
 }
 
 /**
- * Calculate weekly stamina change for a player
- * Returns stamina gain (not net change - caller calculates net)
+ * Calculate weekly stamina change for a player (native 0–8.99 scale).
+ * Returns stamina gain (not net change - caller calculates net).
  */
 export function calculateStaminaGain(
     staminaIntensity: number,
     fitnessCoachBonus: number,
 ): number {
-    return staminaIntensity * 0.5 * fitnessCoachBonus;
+    return staminaIntensity * 0.75 * fitnessCoachBonus;
 }
 
 /**

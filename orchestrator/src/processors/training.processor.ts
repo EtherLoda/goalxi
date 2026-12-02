@@ -22,8 +22,6 @@ import {
   applySpecializedTraining,
   calculateNewForm,
   selectPlayersForFormUpdate,
-  getFormTierLevel,
-  getStaminaTierLevel,
   currentSeasonWeek,
   resolveGameStart,
   resolveInitDate,
@@ -304,9 +302,9 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
       const netStaminaChange = staminaGain - decay;
 
       // Age-scaled ceiling via the shared helper, NOT a hardcoded
-      // `5.99`. `calculateMaxStamina(age)` is `6.0 - (age-17)*0.05`, so
-      // a 36-year-old tops out at 5.10. The old inline literal let older
-      // players bank the full 5.99, contradicting the shared contract
+      // `8.99`. `calculateMaxStamina(age)` is `9.0 - (age-17)*0.075`, so
+      // a 36-year-old tops out at 7.575. The old inline literal let older
+      // players bank the full cap, contradicting the shared contract
       // that the rest of the system reads.
       const newStamina = Math.max(
         0,
@@ -463,25 +461,25 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
       const changes: { field: string; oldValue: number; newValue: number }[] =
         [];
 
-      // Check stamina change on the 1-8 tier scale.
-      const oldStaminaTier = getStaminaTierLevel(oldSnapshot.stamina);
-      const newStaminaTier = getStaminaTierLevel(player.stamina);
-      if (oldStaminaTier !== newStaminaTier) {
+      // Check stamina change on the native 0-8 integer ladder.
+      const oldStaminaFloor = Math.floor(oldSnapshot.stamina);
+      const newStaminaFloor = Math.floor(player.stamina);
+      if (oldStaminaFloor !== newStaminaFloor) {
         changes.push({
           field: 'stamina',
-          oldValue: oldStaminaTier,
-          newValue: newStaminaTier,
+          oldValue: oldStaminaFloor,
+          newValue: newStaminaFloor,
         });
       }
 
-      // Check form change on the 1-8 tier scale.
-      const oldFormTier = getFormTierLevel(oldSnapshot.form);
-      const newFormTier = getFormTierLevel(player.form);
-      if (oldFormTier !== newFormTier) {
+      // Check form change on the native 1-8 integer ladder.
+      const oldFormFloor = Math.floor(oldSnapshot.form);
+      const newFormFloor = Math.floor(player.form);
+      if (oldFormFloor !== newFormFloor) {
         changes.push({
           field: 'form',
-          oldValue: oldFormTier,
-          newValue: newFormTier,
+          oldValue: oldFormFloor,
+          newValue: newFormFloor,
         });
       }
 
@@ -633,15 +631,14 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
 }
 
 /**
- * Form and stamina are exposed on the 1-8 tier scale (`SKILL_TIERS[1..8]`)
- * in the weekly report. A change becomes visible only when the player
- * crosses a tier boundary; sub-tier drift is intentionally hidden.
+ * Form (1.00-8.99) and stamina (0.00-8.99) are exposed as integer floors
+ * (`Math.floor`, mapping directly onto `SKILL_TIERS[0..8]`) in the weekly
+ * report. A change becomes visible only when the player crosses an integer
+ * boundary; sub-tier drift is intentionally hidden.
  */
 export function isReportableConditionChange(
   oldValue: number,
   newValue: number,
-  kind: 'stamina' | 'form' = 'stamina',
 ): boolean {
-  const toTier = kind === 'form' ? getFormTierLevel : getStaminaTierLevel;
-  return toTier(oldValue) !== toTier(newValue);
+  return Math.floor(oldValue) !== Math.floor(newValue);
 }
