@@ -17,8 +17,8 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     potentialAbility: 50,
     potentialLevel: 10,
     experience: 1,
-    form: 3,
-    stamina: 3,
+    form: 4,
+    stamina: 4,
     currentWage: 1000,
     currentInjuryValue: 0,
     injuryType: null,
@@ -45,19 +45,19 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
 describe('calculateFullStaminaSlotRating', () => {
   it('matches engine minute-0 (100% stamina) star rating for an outfield defender', () => {
     const wenZhao = makePlayer({ id: 100000523, name: 'Wen Zhao' });
-    // CB fit = 37, form 3 / exp 1 multiplier = 0.824 => contribution 30.488 => 6.0
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CB')).toBe(6);
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CBL')).toBe(6);
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CBR')).toBe(6);
+    // CB fit = 37, form tier 4 (engine midpoint 3.2) / exp 1 multiplier = 0.848 => contribution 31.376 => 6.25
+    expect(calculateFullStaminaSlotRating(wenZhao, 'CB')).toBe(6.25);
+    expect(calculateFullStaminaSlotRating(wenZhao, 'CBL')).toBe(6.25);
+    expect(calculateFullStaminaSlotRating(wenZhao, 'CBR')).toBe(6.25);
 
     // Out of position as CF or GK drops noticeably
-    expect(calculateFullStaminaSlotRating(wenZhao, 'CF')).toBeLessThan(6);
+    expect(calculateFullStaminaSlotRating(wenZhao, 'CF')).toBeLessThan(6.25);
     expect(calculateFullStaminaSlotRating(wenZhao, 'GK')).toBeLessThan(3);
   });
 
   it('ignores current stamina because tactics preview always assumes 100% stamina', () => {
     const lowStamina = makePlayer({ stamina: 1 });
-    const highStamina = makePlayer({ stamina: 5.99 });
+    const highStamina = makePlayer({ stamina: 8 });
     expect(calculateFullStaminaSlotRating(lowStamina, 'CB')).toBe(
       calculateFullStaminaSlotRating(highStamina, 'CB'),
     );
@@ -82,7 +82,7 @@ describe('calculateFullStaminaSlotRating', () => {
   it('computes goalkeeper slot rating using GK skills and minor injury penalty', () => {
     const keeper = makePlayer({
       isGoalkeeper: true,
-      form: 5.99,
+      form: 8,
       experience: 100,
       currentSkills: {
         physical: { pace: 5, strength: 5 },

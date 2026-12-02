@@ -14,9 +14,10 @@ GoalXI uses a **tier label set** to translate skill and experience values (0-20)
 
 ## Where this label set is used
 
-- **Skills** — each skill on the radar (0-20) gets one label (skill panel, player card)
+- **Skills / Potential** — each skill on the radar (0-20) gets one label (skill panel, player card)
 - **Experience** — accumulated XP maps to player level → one label (experience badge)
-- **Position strength** (future) — some strength metrics may also use it
+- **Form / Stamina** — reuse the universal **L1–L8** tiers (Terrible → Excellent)
+- **Lane strength** — match lane ratings share the same table
 
 > In short: **the labels on the radar, the player card, and the experience badge all come from this table**.
 
@@ -29,11 +30,11 @@ GoalXI uses a **tier label set** to translate skill and experience values (0-20)
 | 0 | **L0** | None | 无 | no data / can't play |
 | 1 | **L1** | Terrible | 糟糕 | amateur |
 | 2 | **L2** | Poor | 差劲 | well below average |
-| 3 | **L3** | Mediocre | 平庸 | below average |
+| 3 | **L3** | Weak | 欠佳 | below average |
 | 4 | **L4** | Average | 一般 | league average |
-| 5 | **L5** | Competent | 合格 | bench-worthy |
-| 6 | **L6** | Satisfactory | 差强人意 | rotation |
-| 7 | **L7** | Good | 良好 | mid-table starter |
+| 5 | **L5** | Passable | 合格 | bench-worthy |
+| 6 | **L6** | Good | 良好 | rotation |
+| 7 | **L7** | Solid | 稳健 | mid-table starter |
 | 8 | **L8** | Excellent | 优秀 | strong-team starter |
 | 9 | **L9** | Formidable | 强大 | top-team starter |
 | 10 | **L10** | Outstanding | 杰出 | near-national-team |

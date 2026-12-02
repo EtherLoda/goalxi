@@ -104,9 +104,14 @@ describe('StaminaCalculator', () => {
   });
 
   describe('calculateMaxStamina', () => {
-    it('should return 6.0 at age 17', () => {
+    it('should clamp age 17 to STAMINA_MAX (5.99), never 6.0', () => {
       const max = calculateMaxStamina(17);
-      expect(max).toBe(6.0);
+      expect(max).toBe(STAMINA_MAX);
+    });
+
+    it('should clamp ages below 17 to STAMINA_MAX (5.99)', () => {
+      expect(calculateMaxStamina(15)).toBe(STAMINA_MAX);
+      expect(calculateMaxStamina(16.5)).toBe(STAMINA_MAX);
     });
 
     it('should return 5.0 at age 37', () => {
@@ -114,10 +119,14 @@ describe('StaminaCalculator', () => {
       expect(max).toBe(5.0);
     });
 
+    it('should never go below STAMINA_MIN for extreme ages', () => {
+      expect(calculateMaxStamina(200)).toBe(STAMINA_MIN);
+    });
+
     it('should decrease by 0.05 per year after 17', () => {
-      const max17 = calculateMaxStamina(17);
+      const max20 = calculateMaxStamina(20);
       const max25 = calculateMaxStamina(25);
-      expect(max25).toBeCloseTo(max17 - 0.4, 1); // 8 years * 0.05 = 0.4
+      expect(max25).toBeCloseTo(max20 - 0.25, 2); // 5 years * 0.05 = 0.25
     });
   });
 

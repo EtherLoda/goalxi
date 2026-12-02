@@ -265,59 +265,77 @@ export function distributeTrainingPoints(
         return currentLevel < potentialLevel;
     });
 
-    if (eligibleKeys.length === 0) {
+    if (eligibleKeys.length === 0 || totalPoints <= 0) {
         return { gains, totalSpent };
     }
 
-    // If trainingSkill is specified and is eligible, use it; otherwise randomly select
-    let selectedKey: string;
-    if (trainingSkill && eligibleKeys.includes(trainingSkill)) {
-        selectedKey = trainingSkill;
-    } else {
-        selectedKey = eligibleKeys[Math.floor(Math.random() * eligibleKeys.length)];
-    }
-
-    let currentLevel = getSkillLevel(currentSkills, selectedKey);
-    const potentialLevel = getSkillLevel(potentialSkills, selectedKey);
-    const skillSpeed = getSkillTrainingSpeed(selectedKey);
     const DECIMAL_PLACES = 4;
+    const SCALE = Math.pow(10, DECIMAL_PLACES);
+    const EPSILON = 1e-6;
 
+    // Spend points on the preferred skill first; if that skill caps at its
+    // potential mid-week, spill the remaining points into another eligible
+    // skill in the same allowed category instead of discarding them.
+    const remainingPool = [...eligibleKeys];
     let remainingPoints = totalPoints;
+    let preferredSkill = trainingSkill ?? null;
 
-    while (remainingPoints > 0) {
-        const currentIntegerLevel = Math.floor(currentLevel);
-        const nextIntegerLevel = currentIntegerLevel + 1;
-
-        if (currentIntegerLevel >= potentialLevel) {
-            break;
-        }
-
-        const upgradeCost = getSkillUpgradeCost(currentIntegerLevel) / skillSpeed;
-        const levelsToNextInteger = Math.round((nextIntegerLevel - currentLevel) * 1000) / 1000;
-        const pointsNeededForOneLevel = upgradeCost * levelsToNextInteger;
-
-        if (remainingPoints < pointsNeededForOneLevel) {
-            const fractionalProgress = remainingPoints / upgradeCost;
-            const newLevel = currentLevel + fractionalProgress;
-            currentLevel = Math.min(
-                potentialLevel,
-                Math.round(newLevel * Math.pow(10, DECIMAL_PLACES)) / Math.pow(10, DECIMAL_PLACES)
-            );
-            totalSpent += remainingPoints;
-            remainingPoints = 0;
+    while (remainingPoints > EPSILON && remainingPool.length > 0) {
+        let selectedIndex: number;
+        if (preferredSkill && remainingPool.includes(preferredSkill)) {
+            selectedIndex = remainingPool.indexOf(preferredSkill);
+            preferredSkill = null;
         } else {
-            remainingPoints -= pointsNeededForOneLevel;
-            totalSpent += pointsNeededForOneLevel;
-            currentLevel = nextIntegerLevel;
+            selectedIndex = Math.floor(Math.random() * remainingPool.length);
         }
-    }
+        const [selectedKey] = remainingPool.splice(selectedIndex, 1);
 
-    const oldLevel = getSkillLevel(currentSkills, selectedKey);
-    const levelsGained = Math.max(0, Math.floor(currentLevel) - Math.floor(oldLevel));
+        const oldLevel = getSkillLevel(currentSkills, selectedKey);
+        let currentLevel = oldLevel;
+        const potentialLevel = getSkillLevel(potentialSkills, selectedKey);
+        const skillSpeed = getSkillTrainingSpeed(selectedKey);
+        let spentOnSkill = 0;
 
-    if (levelsGained > 0 || totalPoints > 0) {
-        setSkillLevel(currentSkills, selectedKey, currentLevel);
-        gains.push({ skill: selectedKey, levels: levelsGained });
+        while (remainingPoints > EPSILON && currentLevel < potentialLevel - EPSILON) {
+            const currentIntegerLevel = Math.floor(currentLevel);
+            const nextIntegerLevel = currentIntegerLevel + 1;
+            const stepTarget = Math.min(nextIntegerLevel, potentialLevel);
+            const levelsToStep = stepTarget - currentLevel;
+
+            if (levelsToStep <= EPSILON) {
+                currentLevel = stepTarget;
+                break;
+            }
+
+            const upgradeCost = getSkillUpgradeCost(currentIntegerLevel) / skillSpeed;
+            const pointsNeededForStep = upgradeCost * levelsToStep;
+
+            if (remainingPoints < pointsNeededForStep) {
+                const fractionalProgress = remainingPoints / upgradeCost;
+                const newLevel = currentLevel + fractionalProgress;
+                currentLevel = Math.min(
+                    potentialLevel,
+                    Math.round(newLevel * SCALE) / SCALE,
+                );
+                totalSpent += remainingPoints;
+                spentOnSkill += remainingPoints;
+                remainingPoints = 0;
+            } else {
+                remainingPoints -= pointsNeededForStep;
+                totalSpent += pointsNeededForStep;
+                spentOnSkill += pointsNeededForStep;
+                currentLevel = Math.round(stepTarget * SCALE) / SCALE;
+            }
+        }
+
+        if (spentOnSkill > 0 || currentLevel > oldLevel) {
+            setSkillLevel(currentSkills, selectedKey, currentLevel);
+            const levelsGained = Math.max(
+                0,
+                Math.floor(currentLevel) - Math.floor(oldLevel),
+            );
+            gains.push({ skill: selectedKey, levels: levelsGained });
+        }
     }
 
     return { gains, totalSpent };

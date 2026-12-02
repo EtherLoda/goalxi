@@ -1,4 +1,9 @@
-import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  OnApplicationBootstrap,
+  OnModuleInit,
+} from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -13,6 +18,7 @@ import {
   calculateRosterPower,
   isBeforeGameStart,
   resolveGameStart,
+  resolveInitDate,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
@@ -30,11 +36,11 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
  *    already-seeded clubs show their real Power Rating immediately.
  */
 @Injectable()
-export class MoraleDailyService implements OnApplicationBootstrap {
+export class MoraleDailyService implements OnModuleInit, OnApplicationBootstrap {
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
-  readonly gameStart: Date;
+  gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -47,6 +53,15 @@ export class MoraleDailyService implements OnApplicationBootstrap {
     private readonly staffRepository: Repository<StaffEntity>,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.teamRepository?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.teamRepository.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   async onApplicationBootstrap(): Promise<void> {

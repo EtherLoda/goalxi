@@ -106,11 +106,15 @@ export function calculateTrainingEffect(
 }
 
 /**
- * Calculate maximum stamina based on age
- * Older players have lower stamina ceiling
+ * Calculate maximum stamina based on age.
+ * Older players have a lower stamina ceiling, and every age is clamped to
+ * `[STAMINA_MIN, STAMINA_MAX]` so persistent stamina can never reach `6.0`
+ * (which would overflow the 0..5 display band and trigger phantom 5->6->5
+ * weekly report deltas).
  */
 export function calculateMaxStamina(age: number): number {
-    return 6.0 - (age - 17) * 0.05;
+    const raw = 6.0 - (age - 17) * 0.05;
+    return Math.max(STAMINA_MIN, Math.min(STAMINA_MAX, raw));
 }
 
 /**

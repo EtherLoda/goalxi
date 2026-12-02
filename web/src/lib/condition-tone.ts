@@ -1,14 +1,24 @@
 /**
- * condition-tone.ts — text bands for condition values.
+ * condition-tone.ts — unified 1–8 condition levels, labels, and colours.
  *
- * 体能 and 状态 are both stored 0–5.99. They are disclosed as five words, not
- * raw decimals: the exact value is engine state and reading it would let a
- * manager optimise around weekly noise instead of judging the squad. The two
- * scales share the same boundaries so a 3.0 always reads as the middle band.
+ * Stamina and Form stay on their engine ranges (`0–5.99` / `1–5.99`) inside
+ * the database and match simulator, and are projected by the API onto the
+ * shared 1–8 `SKILL_TIERS` ladder (`1=糟糕/Terrible` … `8=优秀/Excellent`).
+ * Squad averages may arrive as decimals in `1.0–8.0` and round to the nearest
+ * tier on the same scale.
  */
-export type StaminaTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
+import { getSkillTierLabel, type SkillTierLocale } from './skill-tier';
 
-const TIER_TONE_CLASS: Record<StaminaTier, string> = {
+export type ConditionLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export const CONDITION_LEVEL_MIN: ConditionLevel = 1;
+export const CONDITION_LEVEL_MAX: ConditionLevel = 8;
+
+export type ConditionToneBand = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
+export type StaminaTier = ConditionToneBand;
+export type FormTier = ConditionToneBand;
+
+const TIER_TONE_CLASS: Record<ConditionToneBand, string> = {
   excellent: 'text-accent',
   good: 'text-signal-lime',
   steady: 'text-on-surface-variant',
@@ -16,41 +26,56 @@ const TIER_TONE_CLASS: Record<StaminaTier, string> = {
   bad: 'text-error',
 };
 
-/**
- * Stamina as a five-band word. `3.0` is the middle band, not a warning; the
- * exact number stays behind a tooltip where it is available but not primary.
- */
+/** Clamp & round any 1–8 integer or squad-average decimal into `1..8`. */
+export function conditionLevel(value: number): ConditionLevel {
+  if (!Number.isFinite(value)) return 4;
+  const rounded = Math.round(value);
+  if (rounded <= 1) return 1;
+  if (rounded >= 8) return 8;
+  return rounded as ConditionLevel;
+}
+
+/** Resolve the unified `SKILL_TIERS[1..8]` label for form or stamina. */
+export function conditionLabel(
+  value: number,
+  locale: string = 'en',
+): string {
+  const lang: SkillTierLocale = locale === 'zh' ? 'zh' : 'en';
+  return getSkillTierLabel(conditionLevel(value), lang);
+}
+
+/** Map a 1–8 condition level onto the five-step visual colour ramp. */
+export function conditionToneBand(value: number): ConditionToneBand {
+  const level = conditionLevel(value);
+  if (level >= 8) return 'excellent';
+  if (level >= 6) return 'good';
+  if (level >= 4) return 'steady';
+  if (level >= 3) return 'poor';
+  return 'bad';
+}
+
+export function conditionToneClass(value: number): string {
+  return TIER_TONE_CLASS[conditionToneBand(value)];
+}
+
+/** Scale a 1–8 condition level onto a compact N-dot/bar meter (default 5). */
+export function conditionDots(value: number, maxDots: number = 5): number {
+  const level = conditionLevel(value);
+  return Math.max(1, Math.min(maxDots, Math.round((level / CONDITION_LEVEL_MAX) * maxDots)));
+}
+
 export function staminaTier(value: number): StaminaTier {
-  if (value >= 4.6) return 'excellent';
-  if (value >= 3.9) return 'good';
-  if (value >= 3.0) return 'steady';
-  if (value >= 2.4) return 'poor';
-  return 'bad';
+  return conditionToneBand(value);
 }
 
-/** Five-band colour, aligned with the five words above. */
 export function staminaToneClass(value: number): string {
-  return TIER_TONE_CLASS[staminaTier(value)];
+  return conditionToneClass(value);
 }
 
-export type FormTier = 'excellent' | 'good' | 'steady' | 'poor' | 'bad';
-
-/**
- * Form is intentionally disclosed as one of five bands, never as the
- * underlying 0–5.99 number. The exact value is a hidden engine state —
- * exposing it would let a manager read the weekly noise and optimise
- * around the RNG instead of judging the squad.
- */
 export function formTier(value: number): FormTier {
-  if (value >= 4.6) return 'excellent';
-  if (value >= 3.9) return 'good';
-  if (value >= 3.0) return 'steady';
-  if (value >= 2.4) return 'poor';
-  return 'bad';
+  return conditionToneBand(value);
 }
 
-/** Five-band form colour; the middle band is neutral, not a warning. */
 export function formToneClass(value: number): string {
-  return TIER_TONE_CLASS[formTier(value)];
+  return conditionToneClass(value);
 }
-

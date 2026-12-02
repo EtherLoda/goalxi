@@ -10,6 +10,7 @@ import {
   buildMarketSale,
   calculatePlayerPWI,
   calculateTransferAgentFee,
+  CoachPlayerAssignmentEntity,
   currentGameDay,
   FRAUD_WINDOW_DAYS,
   isReciprocalTrade,
@@ -452,6 +453,16 @@ export class TransferProcessor extends WorkerHost {
         player.position = null;
         player.shirtNumber = null;
         await playerRepo.save(player);
+
+        // Release any selling-club coach assignment so the seller's coach
+        // slot is freed immediately and the transferred player cannot be
+        // snapshotted into the selling club's next training roster lock.
+        const assignmentRepo = manager.getRepository(
+          CoachPlayerAssignmentEntity,
+        );
+        if (typeof assignmentRepo?.delete === 'function') {
+          await assignmentRepo.delete({ playerId });
+        }
 
 
         // 5. Update auction status

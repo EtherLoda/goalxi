@@ -11,11 +11,11 @@
  * L0  = None              L11 = Superb
  * L1  = Terrible          L12 = Apex
  * L2  = Poor              L13 = Superior
- * L3  = Mediocre          L14 = World-Class
+ * L3  = Weak              L14 = World-Class
  * L4  = Average           L15 = Magnificent
- * L5  = Competent         L16 = Exceptional
- * L6  = Satisfactory      L17 = Peerless
- * L7  = Good              L18 = Unmatched
+ * L5  = Passable          L16 = Exceptional
+ * L6  = Good              L17 = Peerless
+ * L7  = Solid             L18 = Unmatched
  * L8  = Excellent         L19 = Transcendent
  * L9  = Formidable        L20 = Beyond Compare
  * L10 = Outstanding
@@ -37,11 +37,11 @@ export const SKILL_TIERS: readonly SkillTier[] = [
     { level: 0,  zh: "无",  en: "None" },
     { level: 1,  zh: "糟糕",  en: "Terrible" },
     { level: 2,  zh: "差劲",  en: "Poor" },
-    { level: 3,  zh: "平庸",  en: "Mediocre" },
+    { level: 3,  zh: "欠佳",  en: "Weak" },
     { level: 4,  zh: "一般",  en: "Average" },
-    { level: 5,  zh: "合格",  en: "Competent" },
-    { level: 6,  zh: "差强人意",  en: "Satisfactory" },
-    { level: 7,  zh: "良好",  en: "Good" },
+    { level: 5,  zh: "合格",  en: "Passable" },
+    { level: 6,  zh: "良好",  en: "Good" },
+    { level: 7,  zh: "稳健",  en: "Solid" },
     { level: 8,  zh: "优秀",  en: "Excellent" },
     { level: 9,  zh: "强大",  en: "Formidable" },
     { level: 10, zh: "杰出", en: "Outstanding" },

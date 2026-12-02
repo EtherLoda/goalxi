@@ -1,9 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { CATEGORY_BARS, CATEGORY_COLORS, SKILL_CATEGORIES, SKILL_MAX, formatSkillLabel, getCategoryName } from "./skill-display";
 import { ExperienceTierLabel } from "../ExperienceTierLabel";
-import { formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
+import { conditionLabel, formToneClass, staminaToneClass } from "@/lib/condition-tone";
 
 interface SkillBarProps {
   label: string;
@@ -96,19 +95,12 @@ export default function PlayerStatsCard({
   locale = "en",
   onClick,
 }: PlayerStatsCardProps) {
-  const t = useTranslations("squad");
-
   const staminaColor = staminaToneClass(player.stamina);
 
-  const formOrCondition = player.form ?? player.condition ?? 0;
-  const formColor =
-    formOrCondition >= 4.2
-      ? "text-accent"
-      : formOrCondition >= 2.6
-        ? "text-signal-lime"
-        : "text-red-400";
-  const formLabel = t(`formTier.${formTier(formOrCondition)}`);
-  const staminaLabel = t(`staminaTier.${staminaTier(player.stamina)}`);
+  const formOrCondition = player.form ?? player.condition ?? 4;
+  const formColor = formToneClass(formOrCondition);
+  const formLabel = conditionLabel(formOrCondition, locale);
+  const staminaLabel = conditionLabel(player.stamina, locale);
 
   // Build skills data from skillBreakdown or currentSkills
   let skillsData: SkillData[] = [];

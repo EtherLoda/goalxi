@@ -1,6 +1,8 @@
 import {
     SKILL_TIERS,
     getSkillTierLabel,
+    getFormTierLevel,
+    getStaminaTierLevel,
     type SkillTierLevel,
 } from './skill-tier';
 
@@ -31,11 +33,11 @@ describe('Skill Tier Labels', () => {
             [0,  'None',              '无'],
             [1,  'Terrible',          '糟糕'],
             [2,  'Poor',              '差劲'],
-            [3,  'Mediocre',          '平庸'],
+            [3,  'Weak',              '欠佳'],
             [4,  'Average',           '一般'],
-            [5,  'Competent',         '合格'],
-            [6,  'Satisfactory',      '差强人意'],
-            [7,  'Good',              '良好'],
+            [5,  'Passable',          '合格'],
+            [6,  'Good',              '良好'],
+            [7,  'Solid',             '稳健'],
             [8,  'Excellent',         '优秀'],
             [9,  'Formidable',        '强大'],
             [10, 'Outstanding',       '杰出'],
@@ -71,8 +73,8 @@ describe('Skill Tier Labels', () => {
         });
 
         it('should floor non-integer levels (7.9 -> tier 7)', () => {
-            expect(getSkillTierLabel(7.9, 'en')).toBe('Good');
-            expect(getSkillTierLabel(7.9, 'zh')).toBe('良好');
+            expect(getSkillTierLabel(7.9, 'en')).toBe('Solid');
+            expect(getSkillTierLabel(7.9, 'zh')).toBe('稳健');
         });
 
         it('should return L0 for NaN / Infinity', () => {
@@ -106,6 +108,39 @@ describe('Skill Tier Labels', () => {
         it('experience level 17-20 (typical 13-season career) hits Peerless -> Beyond Compare', () => {
             expect(getSkillTierLabel(17, 'en')).toBe('Peerless');
             expect(getSkillTierLabel(20, 'en')).toBe('Beyond Compare');
+        });
+    });
+
+    describe('getFormTierLevel() and getStaminaTierLevel() - 8-tier mapping', () => {
+        it('maps engine form (1.0..5.99) monotonically across all 8 tiers', () => {
+            expect(getFormTierLevel(1.0)).toBe(1);
+            expect(getFormTierLevel(1.59)).toBe(1);
+            expect(getFormTierLevel(1.6)).toBe(2);
+            expect(getFormTierLevel(2.25)).toBe(3);
+            expect(getFormTierLevel(3.0)).toBe(4);
+            expect(getFormTierLevel(3.5)).toBe(5);
+            expect(getFormTierLevel(4.1)).toBe(6);
+            expect(getFormTierLevel(4.65)).toBe(7);
+            expect(getFormTierLevel(5.2)).toBe(8);
+            expect(getFormTierLevel(5.99)).toBe(8);
+        });
+
+        it('maps engine stamina (0.0..5.99) monotonically across all 8 tiers', () => {
+            expect(getStaminaTierLevel(0.0)).toBe(1);
+            expect(getStaminaTierLevel(1.24)).toBe(1);
+            expect(getStaminaTierLevel(1.25)).toBe(2);
+            expect(getStaminaTierLevel(2.0)).toBe(3);
+            expect(getStaminaTierLevel(3.0)).toBe(4);
+            expect(getStaminaTierLevel(3.35)).toBe(5);
+            expect(getStaminaTierLevel(4.0)).toBe(6);
+            expect(getStaminaTierLevel(4.65)).toBe(7);
+            expect(getStaminaTierLevel(5.25)).toBe(8);
+            expect(getStaminaTierLevel(5.99)).toBe(8);
+        });
+
+        it('falls back to tier 4 (Average) for non-finite inputs', () => {
+            expect(getFormTierLevel(NaN)).toBe(4);
+            expect(getStaminaTierLevel(NaN)).toBe(4);
         });
     });
 });

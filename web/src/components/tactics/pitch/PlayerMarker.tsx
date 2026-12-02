@@ -5,6 +5,7 @@ import React, { useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import { MatchRatingStars } from '@/components/player/MatchRatingStars';
 import type { Player } from '@/lib/api';
+import { conditionDots } from '@/lib/condition-tone';
 import { playerInitials, playerShortName } from '@/lib/player-name';
 import { calculateFullStaminaSlotRating } from '@/lib/position-rating';
 import { positionShortLabel } from '../shared/position-legend';
@@ -40,12 +41,8 @@ interface PlayerMarkerProps {
 
 const DRAG_MIME = 'application/x-goalxi-player';
 
-function clamp01to5(value: number): number {
-  return Math.max(0, Math.min(5, Math.round(value)));
-}
-
 function levelClass(value: number): string {
-  return value >= 4 ? 'bg-positive' : value >= 2 ? 'bg-yellow-400' : 'bg-orange-500';
+  return value >= 6 ? 'bg-positive' : value >= 4 ? 'bg-yellow-400' : 'bg-orange-500';
 }
 
 function renderVerticalStrip(
@@ -128,8 +125,8 @@ export function PlayerMarker({
     onDragStart?.(e);
   };
 
-  const staminaFilled = clamp01to5(player.stamina);
-  const formFilled = clamp01to5(player.form);
+  const staminaFilled = conditionDots(player.stamina);
+  const formFilled = conditionDots(player.form);
 
   // V03: the three ring colours now mean three different things. Green is the
   // primary action ("let go here and it will land"); gold is a warning (the

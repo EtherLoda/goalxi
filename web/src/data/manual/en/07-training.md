@@ -24,13 +24,13 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 
 ## Training schedule
 
-- **Training roster lock**: **Wednesday 22:00 UTC** — 2 hours before the weekly tick
-- **Weekly training tick**: **Thursday 00:00 UTC** (player data updates)
+- **Training roster lock**: **Friday 10:00 UTC** — 2 hours before the weekly tick
+- **Weekly training tick**: **Friday 12:00 UTC** (player data updates)
 - **Only players on the locked roster** receive that week's specialised training
 - **Stamina intensity**: adjusted on the **Medical & Fitness** page, **once per week**
 - **Coach assignments / main trained skill**: editable before the lock; changes after it take effect next week
 
-> On Monday the **35+ decay system** also runs in the background (see [chapter 4](04-player-attributes.md)). **That's decay, not training** — the two are separate.
+> On Monday the **senior decay system** also runs in the background (progressive decline starting after age 28, see [chapter 4](04-player-attributes.md)), and any whole-level drops merge into that week's training report. **That's decay, not training** — the two are separate.
 
 ---
 

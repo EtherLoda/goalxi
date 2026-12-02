@@ -82,7 +82,7 @@ export function MatchPlayerMarker({
   const fitness =
     snapshotFitness !== undefined
       ? Math.max(0, Math.min(1, snapshotFitness))
-      : Math.max(0, Math.min(1, player.stamina / 5));
+      : Math.max(0, Math.min(1, player.stamina / 8));
 
   const tone = conditionTone(fitness);
   // 体能 is shown as the share of the tank still in the player, not the

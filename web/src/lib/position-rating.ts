@@ -389,10 +389,33 @@ const E_BASE_BONUS = 0.03;
 const E_LIMIT_BONUS = 0.22;
 const E_GROWTH_K = 100.0;
 
-function fullStaminaMultiplier(form: number, experience: number): number {
-  const safeForm = Number.isFinite(form)
-    ? Math.max(FORM_MIN, Math.min(FORM_MAX, form))
-    : 3;
+/**
+ * Representative engine form (`1.0..5.99`) for each 1–8 display tier sent by
+ * `PlayerPublicResDto.form`. Matches the band midpoints in
+ * `libs/database/src/services/skill-tier.ts:getFormTierLevel`.
+ */
+const FORM_TIER_ENGINE_MIDPOINTS: readonly number[] = [
+  1.3,  // tier 1: < 1.60
+  1.92, // tier 2: 1.60..2.24
+  2.57, // tier 3: 2.25..2.89
+  3.2,  // tier 4: 2.90..3.49 (default)
+  3.8,  // tier 5: 3.50..4.09
+  4.37, // tier 6: 4.10..4.64
+  4.92, // tier 7: 4.65..5.19
+  5.6,  // tier 8: >= 5.20
+];
+
+function formTierToEngineForm(formTier: number): number {
+  if (!Number.isFinite(formTier)) return FORM_TIER_ENGINE_MIDPOINTS[3];
+  const idx = Math.max(1, Math.min(8, Math.round(formTier))) - 1;
+  return FORM_TIER_ENGINE_MIDPOINTS[idx];
+}
+
+function fullStaminaMultiplier(formTier: number, experience: number): number {
+  const safeForm = Math.max(
+    FORM_MIN,
+    Math.min(FORM_MAX, formTierToEngineForm(formTier)),
+  );
   const span = FORM_MAX - FORM_MIN;
   const pct =
     (1 - Math.exp(-FORM_CURVE_A * (safeForm - FORM_MIN))) /

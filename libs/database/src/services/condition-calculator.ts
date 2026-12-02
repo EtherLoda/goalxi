@@ -83,18 +83,21 @@ function getMatchSharpness(recentMatchMinutes: number): number {
 
 function getStaminaInfluence(stamina: number, maxStamina: number): number {
     const ratio = maxStamina > 0 ? stamina / maxStamina : 0;
-    if (ratio >= 0.85) return 0.30;
-    if (ratio >= 0.70) return 0.05;
+    if (ratio >= 0.85) return 0.40;
+    if (ratio >= 0.70) return 0.10;
     if (ratio >= 0.55) return -0.30;
     return -0.70;
 }
 
 function getTrainingInfluence(trained: boolean, levelsGained: number): number {
-    if (!trained) return -0.15;
+    // Only 6 players per squad can occupy specialized coach slots; everyone
+    // else still participates in team fitness sessions, so lacking a
+    // specialist coach is neutral (0) rather than a penalty.
+    if (!trained) return 0;
     // Participation is the main signal. A level-up is a small confidence
     // nudge, capped so high-potential players cannot turn training into a
     // self-reinforcing form snowball.
-    return 0.30 + (levelsGained > 0 ? 0.05 : 0);
+    return 0.25 + (levelsGained > 0 ? 0.05 : 0);
 }
 
 function getInjuryInfluence(injured: boolean): number {
@@ -102,10 +105,10 @@ function getInjuryInfluence(injured: boolean): number {
 }
 
 /**
- * A rare "everything clicked" week: full match, high post-match stamina,
- * a locked training week and an actual skill level-up. Without this,
- * low-baseline players could never reach the top band even in a perfect
- * week, because their hidden baseline would cap them below 5.0.
+ * Peak match-week boost: full match, high stamina, and uninjured.
+ * Allows regular starters who are not in the 6-player specialist coach
+ * slots to still reach the top form band (5.0+) organically, while a
+ * specialist level-up adds a small extra nudge.
  */
 function getEliteWeekInfluence(inputs: FormUpdateInputs): number {
     const staminaRatio =
@@ -113,11 +116,9 @@ function getEliteWeekInfluence(inputs: FormUpdateInputs): number {
     if (
         inputs.recentMatchMinutes >= 90 &&
         staminaRatio >= 0.85 &&
-        inputs.trained &&
-        inputs.levelsGained > 0 &&
         !inputs.injured
     ) {
-        return 0.4;
+        return 0.45 + (inputs.trained && inputs.levelsGained > 0 ? 0.10 : 0);
     }
     return 0;
 }
@@ -224,7 +225,9 @@ function weeksSinceLastChange(
         candidate.formLastChangedSeason <= 0 &&
         candidate.formLastChangedWeek <= 0
     ) {
-        return current + 1;
+        // Prioritize never-recalculated players without letting their weight
+        // grow without bound in late seasons.
+        return Math.min(current + 1, GAME_SETTINGS.SEASON_LENGTH_WEEKS * 2);
     }
 
     return Math.max(1, current - last);

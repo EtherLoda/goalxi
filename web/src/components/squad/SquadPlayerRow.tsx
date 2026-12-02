@@ -8,7 +8,7 @@ import { GoalkeeperIcon } from '@/components/squad/GoalkeeperIcon';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
-import { formTier, formToneClass, staminaTier, staminaToneClass } from '@/lib/condition-tone';
+import { conditionLabel, formToneClass, staminaToneClass } from '@/lib/condition-tone';
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
 import { displayPlayerName, playerInitials } from '@/lib/player-name';
 import type { Player } from '@/lib/api';
@@ -115,13 +115,13 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
           <span className="tabular-nums normal-case tracking-normal">
             <span className="text-outline">{t('squad.stamina')}</span>{' '}
             <span className={staminaToneClass(player.stamina)}>
-              {t(`squad.staminaTier.${staminaTier(player.stamina)}`)}
+              {conditionLabel(player.stamina, locale)}
             </span>
           </span>
           <span className="tabular-nums normal-case tracking-normal">
             <span className="text-outline">{t('squad.form')}</span>{' '}
             <span className={formToneClass(player.form)}>
-              {t(`squad.formTier.${formTier(player.form)}`)}
+              {conditionLabel(player.form, locale)}
             </span>
           </span>
         </span>

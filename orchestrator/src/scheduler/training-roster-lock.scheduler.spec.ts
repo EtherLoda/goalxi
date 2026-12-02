@@ -5,6 +5,7 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
 import {
   CoachPlayerAssignmentEntity,
+  PlayerEntity,
   StaffEntity,
   TeamEntity,
   TrainingRosterLockEntity,
@@ -17,6 +18,7 @@ describe('TrainingRosterLockSchedulerService', () => {
   const teamRepo = { find: jest.fn() };
   const staffRepo = { find: jest.fn() };
   const assignmentRepo = { find: jest.fn() };
+  const playerRepo = { find: jest.fn() };
   const lockRepo = {
     createQueryBuilder: jest.fn(),
   };
@@ -26,6 +28,7 @@ describe('TrainingRosterLockSchedulerService', () => {
       if (Entity === TeamEntity) return teamRepo;
       if (Entity === StaffEntity) return staffRepo;
       if (Entity === CoachPlayerAssignmentEntity) return assignmentRepo;
+      if (Entity === PlayerEntity) return playerRepo;
       if (Entity === TrainingRosterLockEntity) return lockRepo;
       return {};
     }),
@@ -110,7 +113,13 @@ describe('TrainingRosterLockSchedulerService', () => {
         playerId: 7,
         trainingCategory: 'technical',
       },
+      {
+        coachId: 'tech-1',
+        playerId: 99, // transferred out — must be excluded from lock snapshot
+        trainingCategory: 'technical',
+      },
     ]);
+    playerRepo.find.mockResolvedValue([{ id: 7 }]);
 
     await scheduler.lockRosters();
 

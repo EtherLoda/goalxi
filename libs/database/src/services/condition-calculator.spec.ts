@@ -84,6 +84,27 @@ describe('condition-calculator', () => {
       expect(best).toBeLessThanOrEqual(FORM_TARGET_MAX);
       expect(worst).toBeGreaterThanOrEqual(FORM_TARGET_MIN);
     });
+
+    it('lets full-match high-stamina starters reach top form even without a specialist coach slot', () => {
+      const targets = Array.from({ length: 50 }, (_, i) => i + 1).map(
+        (playerId) =>
+          calculateFormTarget(
+            baseInputs({
+              playerId,
+              recentMatchMinutes: 90,
+              stamina: 5.8,
+              maxStamina: 5.99,
+              trained: false,
+              injured: false,
+            }),
+          ),
+      );
+      // Average target should sit around 4.9 (4.7..5.1) instead of being
+      // dragged down to ~4.3 by an artificial -0.15 untrained penalty.
+      const avg = targets.reduce((s, v) => s + v, 0) / targets.length;
+      expect(avg).toBeGreaterThanOrEqual(4.8);
+      expect(Math.max(...targets)).toBeGreaterThanOrEqual(5.0);
+    });
   });
 
   describe('calculateNewForm', () => {

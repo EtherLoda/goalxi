@@ -8,10 +8,12 @@ import {
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
 import {
   PlayerEntity,
+  SystemConfigEntity,
   TeamEntity,
   TrainingRosterLockEntity,
   TrainingRosterLockEntry,
   TrainingUpdateEntity,
+  mergePlayerTrainingChanges,
   Uuid,
 } from '@goalxi/database';
 
@@ -133,6 +135,18 @@ describe('TrainingProcessor', () => {
     };
     const txCreateQueryBuilder = jest.fn(() => txInsertQuery);
 
+    const txConfigInsertExecute = jest
+      .fn()
+      .mockResolvedValue({ identifiers: [{ key: 'training_settled_week:1:1' }] });
+    const txConfigInsertQuery = {
+      insert: jest.fn().mockReturnThis(),
+      into: jest.fn().mockReturnThis(),
+      values: jest.fn().mockReturnThis(),
+      orIgnore: jest.fn().mockReturnThis(),
+      execute: txConfigInsertExecute,
+    };
+    const txConfigCreateQueryBuilder = jest.fn(() => txConfigInsertQuery);
+
     const txManager = {
       getRepository: jest.fn().mockImplementation((Entity: any) => {
         const name = Entity?.name;
@@ -144,6 +158,9 @@ describe('TrainingProcessor', () => {
         }
         if (name === 'TrainingRosterLockEntity') {
           return { findOne: mockLockRepo.findOne };
+        }
+        if (name === 'SystemConfigEntity') {
+          return { createQueryBuilder: txConfigCreateQueryBuilder };
         }
         if (name === 'TrainingUpdateEntity') {
           return {
@@ -178,6 +195,7 @@ describe('TrainingProcessor', () => {
       _txUpdate: txUpdate,
       _txInsertExecute: txInsertQuery.execute,
       _txInsertQuery: txInsertQuery,
+      _txConfigInsertExecute: txConfigInsertExecute,
     };
   };
 
@@ -492,25 +510,164 @@ describe('TrainingProcessor', () => {
     expect(players[0].recentMatchMinutes).toBe(0);
     expect(players[1].recentMatchMinutes).toBe(0);
   });
+
+  it('prefers job.data.{season, week} over wall-clock time', async () => {
+    const team = buildTeam();
+    mockTeamRepo.find.mockResolvedValueOnce([team]);
+    mockPlayerRepo.find.mockResolvedValueOnce([buildPlayer({ id: 1 })]);
+    mockLockRepo.findOne.mockResolvedValueOnce(
+      buildLock({ season: 3, week: 7 }),
+    );
+
+    await processor.process({
+      id: 'job-explicit-week',
+      data: { season: 3, week: 7 },
+    } as any);
+
+    expect(mockLockRepo.findOne).toHaveBeenCalledWith({
+      where: { teamId: team.id, season: 3, week: 7 },
+    });
+  });
+
+  it('skips duplicate settlement when weekly checkpoint already exists', async () => {
+    (dataSource as any)._txConfigInsertExecute.mockResolvedValueOnce({
+      identifiers: [],
+    });
+    const team = buildTeam();
+    mockTeamRepo.find.mockResolvedValueOnce([team]);
+
+    const result = await processor.process({
+      id: 'job-dup',
+      data: { season: 2, week: 4 },
+    } as any);
+
+    expect(result.teamsProcessed).toBe(0);
+    expect(result.playersProcessed).toBe(0);
+    expect(mockTeamRepo.find).not.toHaveBeenCalled();
+    expect(dataSource._txSave).not.toHaveBeenCalled();
+  });
+
+  it('merges Friday changes into an existing Monday decline TrainingUpdate row', async () => {
+    const team = buildTeam();
+    mockTeamRepo.find.mockResolvedValueOnce([team]);
+    // stamina 3.30 (tier 4) + net gain at intensity 0.5 crosses 3.35 -> tier 5
+    mockPlayerRepo.find.mockResolvedValueOnce([
+      buildPlayer({ id: 1, name: 'Vet', stamina: 3.3, form: 2.0 }),
+    ]);
+    mockLockRepo.findOne.mockResolvedValueOnce(
+      buildLock({ staminaIntensity: 0.5, entries: [buildEntry({ playerId: 1 })] }),
+    );
+    dataSource._txFindOne.mockResolvedValueOnce({
+      teamId: team.id,
+      season: 2,
+      week: 5,
+      playerUpdates: [
+        {
+          playerId: 1,
+          playerName: 'Vet',
+          changes: [{ field: 'skill:pace', oldValue: 15, newValue: 14 }],
+        },
+      ],
+    });
+
+    await processor.process({
+      id: 'job-merge',
+      data: { season: 2, week: 5 },
+    } as any);
+
+    expect(dataSource._txUpdate).toHaveBeenCalledTimes(1);
+    const updatedPayload = dataSource._txUpdate.mock.calls[0][1].playerUpdates;
+    expect(updatedPayload).toHaveLength(1);
+    expect(updatedPayload[0].changes).toEqual(
+      expect.arrayContaining([
+        { field: 'skill:pace', oldValue: 15, newValue: 14 },
+        { field: 'stamina', oldValue: 4, newValue: 5 },
+      ]),
+    );
+  });
+
+  it('does not count an all-maxed player as trained when stamina is unchanged', async () => {
+    const team = buildTeam();
+    mockTeamRepo.find.mockResolvedValueOnce([team]);
+    // Stamina already at age ceiling (5.99 at age 17) with high intensity -> no stamina delta
+    // All technical skills already at potential -> 0 TP spent
+    const maxedPlayer = buildPlayer({
+      id: 1,
+      fractionalAge: 17,
+      stamina: 5.99,
+      recentMatchMinutes: 0,
+      currentSkills: {
+        physical: { pace: 17, strength: 17 },
+        technical: { finishing: 17, passing: 17, dribbling: 17, defending: 17 },
+        mental: { positioning: 17, composure: 17 },
+        setPieces: { freeKicks: 17, penalties: 17 },
+      },
+    });
+    mockPlayerRepo.find.mockResolvedValueOnce([maxedPlayer]);
+    mockLockRepo.findOne.mockResolvedValueOnce(
+      buildLock({
+        staminaIntensity: 0.8,
+        entries: [buildEntry({ playerId: 1, trainedSkill: 'passing' })],
+      }),
+    );
+
+    const result = await processor.process({ id: 'job-maxed' } as any);
+
+    expect(result.playersTrained).toBe(0);
+    expect(maxedPlayer.stamina).toBe(5.99);
+  });
+});
+
+describe('mergePlayerTrainingChanges', () => {
+  it('collapses net-zero field changes and keeps distinct changes across passes', () => {
+    const monday = [
+      {
+        playerId: 1,
+        playerName: 'Old Pro',
+        changes: [
+          { field: 'skill:pace', oldValue: 15, newValue: 14 },
+          { field: 'skill:passing', oldValue: 13, newValue: 12 },
+        ],
+      },
+    ];
+    const friday = [
+      {
+        playerId: 1,
+        playerName: 'Old Pro',
+        changes: [
+          { field: 'skill:passing', oldValue: 12, newValue: 13 },
+          { field: 'stamina', oldValue: 3, newValue: 4 },
+        ],
+      },
+    ];
+
+    const merged = mergePlayerTrainingChanges(monday, friday);
+    expect(merged).toEqual([
+      {
+        playerId: 1,
+        playerName: 'Old Pro',
+        changes: [
+          { field: 'skill:pace', oldValue: 15, newValue: 14 },
+          { field: 'stamina', oldValue: 3, newValue: 4 },
+        ],
+      },
+    ]);
+  });
 });
 
 describe('isReportableConditionChange', () => {
-  it('hides decimal drift inside the same integer band (4.1 -> 4.3)', () => {
-    expect(isReportableConditionChange(4.1, 4.3)).toBe(false);
+  it('hides sub-tier drift inside the same 1-8 stamina band (4.1 -> 4.3)', () => {
+    expect(isReportableConditionChange(4.1, 4.3, 'stamina')).toBe(false);
   });
 
-  it('reports a band change (4.6 -> 5.1)', () => {
-    expect(isReportableConditionChange(4.6, 5.1)).toBe(true);
+  it('reports crossing a 1-8 stamina tier boundary (3.30 -> 3.40)', () => {
+    expect(isReportableConditionChange(3.3, 3.4, 'stamina')).toBe(true);
+    expect(isReportableConditionChange(4.6, 4.7, 'stamina')).toBe(true);
   });
 
-  it('reports crossing the integer boundary even by a small amount', () => {
-    expect(isReportableConditionChange(4.1, 5.0)).toBe(true);
-    expect(isReportableConditionChange(4.9, 3.9)).toBe(true);
-    expect(isReportableConditionChange(4.9, 5.0)).toBe(true);
-  });
-
-  it('reports visible stamina band movement and hides the noise floor', () => {
-    expect(isReportableConditionChange(3.0, 3.5)).toBe(false);
-    expect(isReportableConditionChange(3.4, 4.0)).toBe(true);
+  it('reports crossing a 1-8 form tier boundary and hides sub-tier drift', () => {
+    expect(isReportableConditionChange(3.0, 3.4, 'form')).toBe(false);
+    expect(isReportableConditionChange(3.45, 3.55, 'form')).toBe(true);
+    expect(isReportableConditionChange(5.15, 5.25, 'form')).toBe(true);
   });
 });

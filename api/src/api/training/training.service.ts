@@ -6,18 +6,21 @@ import {
   computeWeeklyTrainingPoints,
   currentSeasonWeek,
   estimateWeeksToNextSkillLevel,
+  getFormTierLevel,
+  getStaminaTierLevel,
   PlayerEntity,
   resolveGameStart,
+  resolveInitDate,
   StaffEntity,
   TrainingRosterLockEntity,
   TrainingUpdateEntity,
 } from '@goalxi/database';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 @Injectable()
-export class TrainingService {
+export class TrainingService implements OnModuleInit {
   private readonly logger = new Logger(TrainingService.name);
 
   constructor(
@@ -35,7 +38,16 @@ export class TrainingService {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
-  private readonly gameStart: Date;
+  private gameStart: Date;
+
+  async onModuleInit(): Promise<void> {
+    if (this.rosterLockRepo?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.rosterLockRepo.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
+  }
 
   /**
    * Calculate weekly training preview for all players on a team.
@@ -183,8 +195,8 @@ export class TrainingService {
         trainedSkill: targetSkill,
         weeksToNextLevel,
         age: player.age,
-        stamina: Math.floor(player.stamina),
-        condition: Math.floor(player.form),
+        stamina: getStaminaTierLevel(player.stamina),
+        condition: getFormTierLevel(player.form),
         experience: Math.floor(player.experience),
         pwi: calculatePlayerPWI(player).pwi,
         weeklyPoints,

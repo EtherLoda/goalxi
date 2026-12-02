@@ -26,6 +26,7 @@ import {
   formatSkillLabel,
   getCategoryName,
 } from "@/components/player/skill-display";
+import { conditionDots } from "@/lib/condition-tone";
 import { usePlayerDrag } from "../shared/usePlayerDrag";
 
 interface DetailedRosterPlayerCardProps {
@@ -120,13 +121,13 @@ export function DetailedRosterPlayerCard({
           <div className="font-headline font-black text-lg text-primary leading-none">
             {player.overall}
           </div>
-          {/* Form — 5 dots */}
+          {/* Form — 5 dots scaled from 1-8 condition tier */}
           <div className="flex items-center gap-0.5 justify-end">
             {Array.from({ length: 5 }).map((_, i) => (
               <span
                 key={i}
                 className={`w-1.5 h-1.5 rounded-full ${
-                  i < Math.max(0, Math.min(5, Math.round(player.form)))
+                  i < conditionDots(player.form)
                     ? "bg-primary"
                     : "bg-outline-variant/30"
                 }`}
@@ -134,7 +135,7 @@ export function DetailedRosterPlayerCard({
               />
             ))}
           </div>
-          {/* Stamina — 5 bars */}
+          {/* Stamina — 5 bars scaled from 1-8 condition tier */}
           <div className="flex items-center gap-0.5 justify-end">
             <AppIcon name="bolt" className="text-kicker text-outline" />
             <div className="flex gap-0.5">
@@ -142,7 +143,7 @@ export function DetailedRosterPlayerCard({
                 <span
                   key={i}
                   className={`w-1 h-2 rounded-sm ${
-                    i < Math.max(0, Math.min(5, Math.round(player.stamina)))
+                    i < conditionDots(player.stamina)
                       ? "bg-positive"
                       : "bg-outline-variant/30"
                   }`}

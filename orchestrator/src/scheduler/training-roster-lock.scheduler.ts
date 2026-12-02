@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import {
   CoachPlayerAssignmentEntity,
   GAME_SETTINGS,
+  PlayerEntity,
   StaffEntity,
   TeamEntity,
   TrainingRosterLockEntity,
@@ -12,6 +13,7 @@ import {
   calculateFitnessCoachBonus,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   isBeforeGameStart,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
@@ -26,8 +28,8 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
  * snapshot; a missing snapshot means "no skill training this week".
  */
 @Injectable()
-export class TrainingRosterLockSchedulerService {
-  private readonly gameStart: Date;
+export class TrainingRosterLockSchedulerService implements OnModuleInit {
+  private gameStart: Date;
 
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
@@ -39,6 +41,15 @@ export class TrainingRosterLockSchedulerService {
     private readonly dataSource: DataSource,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.dataSource?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.dataSource.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   // Friday 10:00 UTC — scheduled via BullMQ ('training.roster-lock'),
@@ -61,6 +72,7 @@ export class TrainingRosterLockSchedulerService {
       const teamRepo = manager.getRepository(TeamEntity);
       const staffRepo = manager.getRepository(StaffEntity);
       const assignmentRepo = manager.getRepository(CoachPlayerAssignmentEntity);
+      const playerRepo = manager.getRepository(PlayerEntity);
       const lockRepo = manager.getRepository(TrainingRosterLockEntity);
 
       const teams = await teamRepo.find({ where: { isBot: false } });
@@ -80,10 +92,25 @@ export class TrainingRosterLockSchedulerService {
               })
             : [];
 
+        // Defensive ownership check: exclude any stale assignment whose
+        // player no longer belongs to this team (e.g. transferred out).
+        let ownedPlayerIds: Set<number> | null = null;
+        if (assignments.length > 0 && typeof playerRepo?.find === 'function') {
+          const assignedIds = assignments.map((a) => a.playerId);
+          const ownedPlayers = await playerRepo.find({
+            where: { id: In(assignedIds), teamId: team.id },
+            select: ['id'],
+          });
+          ownedPlayerIds = new Set(ownedPlayers.map((p) => p.id));
+        }
+
         const entries: TrainingRosterLockEntry[] = [];
         for (const assignment of assignments) {
           const coach = staffById.get(assignment.coachId);
           if (!coach) continue;
+          if (ownedPlayerIds && !ownedPlayerIds.has(assignment.playerId)) {
+            continue;
+          }
           entries.push({
             playerId: assignment.playerId,
             coachId: coach.id,

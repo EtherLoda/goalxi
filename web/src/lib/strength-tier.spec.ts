@@ -21,7 +21,8 @@ describe("laneStrengthTier", () => {
       [0,  "无",       "None"],
       [1,  "糟糕",   "Terrible"],
       [4,  "一般",    "Average"],
-      [7,  "良好",     "Good"],
+      [6,  "良好",    "Good"],
+      [7,  "稳健",    "Solid"],
       [8,  "优秀",   "Excellent"],
       [10, "杰出",   "Outstanding"],
       [12, "顶尖",   "Apex"],
@@ -41,23 +42,23 @@ describe("laneStrengthTier", () => {
     // gets a `+` suffix on the floor() tier. Exact integers never
     // get the suffix. This is the load-bearing case for the live
     // page's `lane strength 7.7 -> 良好+` display.
-    it("value 7.7 -> L7 + `+` (good+)", () => {
+    it("value 7.7 -> L7 + `+` (solid+)", () => {
       const zh = laneStrengthTier(7.7, "zh");
-      expect(zh.label).toBe("良好");
+      expect(zh.label).toBe("稳健");
       expect(zh.hasPlus).toBe(true);
-      expect(zh.labelWithPlus).toBe("良好+");
+      expect(zh.labelWithPlus).toBe("稳健+");
 
       const en = laneStrengthTier(7.7, "en");
-      expect(en.label).toBe("Good");
+      expect(en.label).toBe("Solid");
       expect(en.hasPlus).toBe(true);
-      expect(en.labelWithPlus).toBe("Good+");
+      expect(en.labelWithPlus).toBe("Solid+");
     });
 
     it("value 7.0 -> L7 only (no `+`)", () => {
       // Exact integer — the user prompt example for the "no modifier" case.
       const zh = laneStrengthTier(7.0, "zh");
       expect(zh.hasPlus).toBe(false);
-      expect(zh.labelWithPlus).toBe("良好");
+      expect(zh.labelWithPlus).toBe("稳健");
     });
 
     it("value 7.4 -> L7 only (fractional below 0.5 threshold)", () => {

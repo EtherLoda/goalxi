@@ -1,12 +1,21 @@
-import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  OnApplicationBootstrap,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { Queue } from 'bullmq';
 import {
   GAME_SETTINGS,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   isBeforeGameStart,
 } from '@goalxi/database';
 
@@ -48,13 +57,15 @@ import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
 
 @Injectable()
-export class WeeklySettlementService implements OnApplicationBootstrap {
+export class WeeklySettlementService
+  implements OnModuleInit, OnApplicationBootstrap
+{
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
-  // Resolved once at construction. see game-clock.ts doc for
-  // why a constructor capture is safer than a per-tick read.
-  private readonly gameStart: Date;
+  // Resolved from `system_config.init_date` in `onModuleInit` (with
+  // `resolveGameStart(GAME_START_DATE)` as constructor fallback for tests).
+  private gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -69,8 +80,20 @@ export class WeeklySettlementService implements OnApplicationBootstrap {
     private fanQueue: Queue,
     @InjectQueue('youth-settlement')
     private youthQueue: Queue,
+    @Optional()
+    @InjectDataSource()
+    private readonly dataSource?: DataSource,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.dataSource?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.dataSource.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   // Scheduled via BullMQ ('weekly.settlement', Friday 12:00 UTC).

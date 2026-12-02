@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import type { Player } from "@/lib/api";
 import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
-import { formTier } from "@/lib/condition-tone";
+import { conditionDots, conditionLabel } from "@/lib/condition-tone";
 import { usePlayerDrag } from "../shared/usePlayerDrag";
 
 interface RosterPlayerCardProps {
@@ -24,27 +24,6 @@ interface RosterPlayerCardProps {
   onDragEnd: () => void;
 }
 
-function formDots(form: number): number {
-  return Math.max(0, Math.min(5, Math.round(form)));
-}
-
-/**
- * Compact roster row (`density = 'compact'`).
- *
- * One line per player: the name, the specialty glyph (when they have one), the
- * injury marker and the five form dots — plus the sorted skill's value while a
- * skill sort is active. The initials avatar, the stamina bars and the overall
- * rating the old card carried are gone — with 17+ names in a 380px rail the
- * vertical space is what lets a manager scan the whole bench without scrolling,
- * and those figures are still one toggle away in the detailed card.
- *
- * The row itself is both the drag source and the native drag ghost: with the
- * avatar gone there is no small element left to lift, and dragging the whole
- * row reads better than the browser's default snapshot of it.
- *
- * Form is disclosed as a band (the dots plus their `aria-label`), never as the
- * 0–5.99 number behind them.
- */
 export function RosterPlayerCard({
   player,
   isAssigned,
@@ -54,7 +33,7 @@ export function RosterPlayerCard({
   onDragStart,
   onDragEnd,
 }: RosterPlayerCardProps) {
-  const t = useTranslations();
+  const locale = useLocale();
   const rowRef = useRef<HTMLDivElement>(null);
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
@@ -62,8 +41,8 @@ export function RosterPlayerCard({
     dragImageRef: rowRef,
   });
 
-  const filled = formDots(player.form);
-  const formLabel = t(`squad.formTier.${formTier(player.form)}`);
+  const filled = conditionDots(player.form);
+  const formLabel = conditionLabel(player.form, locale);
 
   // Selection uses the same neutral ring as the pitch marker — primary is the
   // "you can drop here" colour, so borrowing it for "this is selected" would

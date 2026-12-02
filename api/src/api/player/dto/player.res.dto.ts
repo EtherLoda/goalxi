@@ -6,6 +6,7 @@ import {
   StringFieldOptional,
   UUIDFieldOptional,
 } from '@/decorators/field.decorators';
+import { getFormTierLevel, getStaminaTierLevel } from '@goalxi/database';
 import { Exclude, Expose, Transform } from 'class-transformer';
 
 @Exclude()
@@ -128,14 +129,16 @@ export class PlayerPublicResDto {
   @Transform(({ value }) => Math.floor(value))
   experience: number;
 
+  /** 1-8 condition tier mapped from engine form (1.0-5.99). */
   @NumberField()
   @Expose()
-  @Transform(({ value }) => Math.floor(value))
+  @Transform(({ value }) => getFormTierLevel(value))
   form: number;
 
+  /** 1-8 condition tier mapped from engine stamina (0.0-5.99). */
   @NumberField()
   @Expose()
-  @Transform(({ value }) => Math.floor(value))
+  @Transform(({ value }) => getStaminaTierLevel(value))
   stamina: number;
 
   @NumberField({ int: true })

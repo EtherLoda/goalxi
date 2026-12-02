@@ -1522,11 +1522,15 @@ export class SimulationProcessor extends WorkerHost {
         player.careerStats.club.yellowCards += playerCards.yellowCards;
         player.careerStats.club.redCards += playerCards.redCards;
 
-        // Weekly training exposure window. Kept separate from
+        // Weekly training/form exposure window — official senior matches
+        // only (exclude friendlies and youth fixtures so managers cannot
+        // farm exposure minutes via friendlies). Kept separate from
         // `matchMinutes` because the condition processor resets that
         // column during the same tick.
-        player.recentMatchMinutes =
-          (player.recentMatchMinutes ?? 0) + stats.minutesPlayed;
+        if (!match.isYouth && match.type !== MatchType.FRIENDLY) {
+          player.recentMatchMinutes =
+            (player.recentMatchMinutes ?? 0) + stats.minutesPlayed;
+        }
 
         // Calculate and update experience
         const experienceGain = calculateMatchExperience(

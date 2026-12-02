@@ -11,35 +11,18 @@
  * descriptors and are easy to reuse later.
  */
 
+import { SKILL_TIERS } from "./skill-tier";
+
 export type Locale = "en" | "zh";
 
 /**
- * 1-20 skill level descriptors. The values are sourced from
- * `app/[locale]/training/page.tsx` — do not invent new copies; both
- * sites should share this table.
+ * 0-20 skill level descriptors derived from `SKILL_TIERS` so every screen
+ * uses the exact same canonical tier copy.
  */
-export const SKILL_LEVELS: Record<number, { zh: string; en: string }> = {
-  1: { zh: "差劲", en: "Terrible" },
-  2: { zh: "欠缺", en: "Deficient" },
-  3: { zh: "入门", en: "Novice" },
-  4: { zh: "平庸", en: "Mediocre" },
-  5: { zh: "熟练", en: "Proficient" },
-  6: { zh: "粗通", en: "Basic" },
-  7: { zh: "扎实", en: "Solid" },
-  8: { zh: "优秀", en: "Excellent" },
-  9: { zh: "杰出", en: "Outstanding" },
-  10: { zh: "精湛", en: "Skilled" },
-  11: { zh: "超群", en: "Superlative" },
-  12: { zh: "职业级", en: "Professional" },
-  13: { zh: "卓越", en: "Exceptional" },
-  14: { zh: "精英级", en: "Elite" },
-  15: { zh: "统治级", en: "Dominant" },
-  16: { zh: "大师级", en: "Master" },
-  17: { zh: "宗师", en: "Grand Master" },
-  18: { zh: "王牌", en: "Ace" },
-  19: { zh: "传奇级", en: "Legendary" },
-  20: { zh: "超凡入圣", en: "Transcendent" },
-};
+export const SKILL_LEVELS: Record<number, { zh: string; en: string }> =
+  Object.fromEntries(
+    SKILL_TIERS.map((t) => [t.level, { zh: t.zh, en: t.en }]),
+  );
 
 /**
  * Per-skill bilingual labels. Mirrors the `fieldLabels` table inside

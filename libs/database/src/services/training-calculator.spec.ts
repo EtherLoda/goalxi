@@ -230,12 +230,12 @@ describe("TrainingCalculator", () => {
   });
 
   describe("distributeTrainingPoints", () => {
-    const baseCurrentSkills: PlayerSkills = {
+    const makeCurrentSkills = (): PlayerSkills => ({
       physical: { pace: 10, strength: 10 },
       technical: { finishing: 10, passing: 10, dribbling: 10, defending: 10 },
       mental: { positioning: 10, composure: 10 },
       setPieces: { freeKicks: 10, penalties: 10 },
-    };
+    });
 
     const basePotentialSkills: PlayerSkills = {
       physical: { pace: 17, strength: 17 },
@@ -264,20 +264,20 @@ describe("TrainingCalculator", () => {
 
     it("should train one random skill when trainingSkill not specified", () => {
       const result = distributeTrainingPoints(
-        baseCurrentSkills,
+        makeCurrentSkills(),
         basePotentialSkills,
-        1000,
+        100,
         false,
       );
 
       expect(result.gains).toHaveLength(1);
-      expect(result.gains[0].levels).toBeGreaterThan(0);
-      expect(result.totalSpent).toBeGreaterThan(0);
+      expect(result.gains[0].levels).toBeGreaterThanOrEqual(0);
+      expect(result.totalSpent).toBeCloseTo(100, 1);
     });
 
     it("should train specified skill when trainingSkill is provided", () => {
       const result = distributeTrainingPoints(
-        baseCurrentSkills,
+        makeCurrentSkills(),
         basePotentialSkills,
         1000,
         false,
@@ -290,7 +290,7 @@ describe("TrainingCalculator", () => {
 
     it("should restrict a strength coach to pace/strength", () => {
       const result = distributeTrainingPoints(
-        baseCurrentSkills,
+        makeCurrentSkills(),
         basePotentialSkills,
         1000,
         false,
@@ -304,7 +304,7 @@ describe("TrainingCalculator", () => {
 
     it("should restrict a technical coach to technical skills", () => {
       const result = distributeTrainingPoints(
-        baseCurrentSkills,
+        makeCurrentSkills(),
         basePotentialSkills,
         1000,
         false,
@@ -319,6 +319,62 @@ describe("TrainingCalculator", () => {
         "dribbling",
         "defending",
       ]).toContain(result.gains[0].skill);
+    });
+
+    it("spills leftover training points to another eligible skill when primary hits potential", () => {
+      const current: PlayerSkills = {
+        physical: { pace: 16.95, strength: 10 },
+        technical: { finishing: 10, passing: 10, dribbling: 10, defending: 10 },
+        mental: { positioning: 10, composure: 10 },
+        setPieces: { freeKicks: 10, penalties: 10 },
+      };
+      const potential: PlayerSkills = {
+        physical: { pace: 17, strength: 17 },
+        technical: { finishing: 17, passing: 17, dribbling: 17, defending: 17 },
+        mental: { positioning: 17, composure: 17 },
+        setPieces: { freeKicks: 17, penalties: 17 },
+      };
+
+      const result = distributeTrainingPoints(
+        current,
+        potential,
+        100,
+        false,
+        "pace",
+        ["pace", "strength"],
+      );
+
+      expect(current.physical.pace).toBe(17);
+      expect(current.physical.strength).toBeGreaterThan(10);
+      expect(result.gains.map((g) => g.skill)).toEqual(["pace", "strength"]);
+      expect(result.totalSpent).toBeCloseTo(100, 1);
+    });
+
+    it("does not grant a zero-cost level jump at .9996 fractional skill", () => {
+      const current: PlayerSkills = {
+        physical: { pace: 10.9996, strength: 10 },
+        technical: { finishing: 10, passing: 10, dribbling: 10, defending: 10 },
+        mental: { positioning: 10, composure: 10 },
+        setPieces: { freeKicks: 10, penalties: 10 },
+      };
+      const potential: PlayerSkills = {
+        physical: { pace: 17, strength: 17 },
+        technical: { finishing: 17, passing: 17, dribbling: 17, defending: 17 },
+        mental: { positioning: 17, composure: 17 },
+        setPieces: { freeKicks: 17, penalties: 17 },
+      };
+
+      const result = distributeTrainingPoints(
+        current,
+        potential,
+        0.01, // far smaller than 0.0004 * (120 / 0.9) ≈ 0.0533
+        false,
+        "pace",
+        ["pace"],
+      );
+
+      expect(current.physical.pace).toBeLessThan(11);
+      expect(result.gains[0].levels).toBe(0);
     });
   });
 

@@ -12,7 +12,7 @@ import { SquadPlayerList } from '@/components/squad/SquadPlayerList';
 import { useAuth } from '@/contexts/AuthContext';
 import { isViewingOwnTeam } from '@/lib/team-view';
 import { useGameStore } from '@/stores/gameStore';
-import { formToneClass, formTier, staminaTier, staminaToneClass } from '@/lib/condition-tone';
+import { conditionLabel, formToneClass, staminaToneClass } from '@/lib/condition-tone';
 import { api, type Player, type PlayerEvent, type Team } from '@/lib/api';
 
 /** One "label + value" cell in the page header strip. */
@@ -198,13 +198,13 @@ function SquadPageContent() {
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat
             label={t('squad.avgStamina')}
-            value={t(`squad.staminaTier.${staminaTier(averageCondition.stamina)}`)}
+            value={conditionLabel(averageCondition.stamina, locale)}
             tone={staminaToneClass(averageCondition.stamina)}
           />
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat
             label={t('squad.avgForm')}
-            value={t(`squad.formTier.${formTier(averageCondition.form)}`)}
+            value={conditionLabel(averageCondition.form, locale)}
             tone={formToneClass(averageCondition.form)}
           />
           <span className="h-7 w-px bg-outline-variant/40" />

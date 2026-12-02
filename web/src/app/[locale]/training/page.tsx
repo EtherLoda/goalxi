@@ -11,8 +11,8 @@ import { SquadPlayerList } from "@/components/squad/SquadPlayerList";
 import { SquadPlayerRow } from "@/components/squad/SquadPlayerRow";
 import { DEFAULT_SQUAD_SORT, type SquadSort } from "@/components/squad/squad-sort";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
-import { SKILL_LEVELS } from "@/lib/constants";
-import { formTier, staminaTier } from "@/lib/condition-tone";
+import { conditionLabel } from "@/lib/condition-tone";
+import { getSkillTierLabel } from "@/lib/skill-tier";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   api,
@@ -190,7 +190,6 @@ function WeeklyChangeChip({
   const fieldKey = change.field.startsWith("skill:") ? change.field.replace("skill:", "") : change.field;
   const isForm = fieldKey === "form";
   const isStamina = fieldKey === "stamina";
-  const isSkill = !isForm && !isStamina;
   const isUp = change.newValue > change.oldValue;
   const language = locale === "zh" ? "zh" : "en";
 
@@ -218,8 +217,9 @@ function WeeklyChangeChip({
     aerial: { zh: "空中", en: "Aerial" },
   };
   const fieldLabel = labels[fieldKey] ?? { zh: fieldKey, en: fieldKey };
-  const oldLabel = isSkill ? SKILL_LEVELS[change.oldValue]?.[language] ?? change.oldValue : change.oldValue;
-  const newLabel = isSkill ? SKILL_LEVELS[change.newValue]?.[language] ?? change.newValue : change.newValue;
+  // Skills (0-20), stamina (1-8), and form (1-8) all share SKILL_TIERS.
+  const oldLabel = getSkillTierLabel(change.oldValue, language);
+  const newLabel = getSkillTierLabel(change.newValue, language);
 
   return (
     <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${colorClass}`}>
@@ -878,8 +878,8 @@ function TrainingPageContent() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-label font-semibold text-on-surface">{selectedPlayer.name}</p>
                   <p className="text-[10px] text-on-surface-variant">
-                    OVR {selectedPlayer.overall} · {t(`squad.staminaTier.${staminaTier(selectedPlayer.stamina)}`)} ·{" "}
-                    {t(`squad.formTier.${formTier(selectedPlayer.form)}`)}
+                    OVR {selectedPlayer.overall} · {conditionLabel(selectedPlayer.stamina, locale)} ·{" "}
+                    {conditionLabel(selectedPlayer.form, locale)}
                   </p>
                 </div>
                 <button

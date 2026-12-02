@@ -9,7 +9,7 @@ import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { barClassFor } from "@/components/player/skill-display";
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from "@/lib/specialties";
 import { StatTile } from "@/components/player/profile/player-profile-primitives";
-import { formToneClass, formTier, staminaTier, staminaToneClass } from "@/lib/condition-tone";
+import { conditionLabel, conditionLevel, formToneClass, staminaToneClass } from "@/lib/condition-tone";
 import { ExperienceTierLabel } from "@/components/ExperienceTierLabel";
 import { clubHref } from "@/lib/team-view";
 import { useRouter } from "next/navigation";
@@ -260,14 +260,15 @@ export default function TransferPlayerCard({
         />
         <StatTile
           label={t("squad.stamina")}
-          value={t(`squad.staminaTier.${staminaTier(player.stamina ?? 0)}`)}
-          tone={staminaToneClass(player.stamina ?? 0)}
-          tooltip={`${Math.min(5, Math.max(0, Math.round(player.stamina ?? 0)))}/5`}
+          value={conditionLabel(player.stamina ?? 4, locale)}
+          tone={staminaToneClass(player.stamina ?? 4)}
+          tooltip={`${conditionLevel(player.stamina ?? 4)}/8`}
         />
         <StatTile
           label={t("squad.form")}
-          value={t(`squad.formTier.${formTier(player.form ?? 0)}`)}
-          tone={formToneClass(player.form ?? 0)}
+          value={conditionLabel(player.form ?? 4, locale)}
+          tone={formToneClass(player.form ?? 4)}
+          tooltip={`${conditionLevel(player.form ?? 4)}/8`}
         />
         <StatTile
           label={t("squad.exp")}

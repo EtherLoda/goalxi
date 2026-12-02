@@ -1,16 +1,18 @@
 import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, OnModuleInit } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Job } from 'bullmq';
 import {
   PlayerEntity,
+  SystemConfigEntity,
   TeamEntity,
   TrainingRosterLockEntity,
   TrainingRosterLockEntry,
   TrainingUpdateEntity,
   PlayerTrainingChange,
+  mergePlayerTrainingChanges,
   SKILL_CATEGORY_MAP,
   TRAINING_SETTINGS,
   calculateMaxStamina,
@@ -18,12 +20,13 @@ import {
   calculateDecay,
   calculateMatchExposure,
   applySpecializedTraining,
-  computeWeeklyTrainingPoints,
-  CoachAssignmentInput,
   calculateNewForm,
   selectPlayersForFormUpdate,
+  getFormTierLevel,
+  getStaminaTierLevel,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
 } from '@goalxi/database';
 
 interface PlayerSnapshot {
@@ -34,12 +37,10 @@ interface PlayerSnapshot {
 
 @Injectable()
 @Processor('training-settlement')
-export class TrainingProcessor extends WorkerHost {
-  // Resolved once at construction so a single instance reports
-  // the same season/week for every job in its lifetime, even if a
-  // long-running tick straddles a week boundary. Caller threads
-  // `process.env.GAME_START_DATE` via main.ts WARN log on miss.
-  private readonly gameStart: Date;
+export class TrainingProcessor extends WorkerHost implements OnModuleInit {
+  // Resolved from `system_config.init_date` in `onModuleInit` (with
+  // `resolveGameStart(GAME_START_DATE)` as constructor fallback for tests).
+  private gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -56,6 +57,15 @@ export class TrainingProcessor extends WorkerHost {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
 
+  async onModuleInit(): Promise<void> {
+    if (this.dataSource?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.dataSource.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
+  }
+
   // Single source of truth for "what season/week is it right now?".
   // The shared pure function lives in @goalxi/database so api,
   // settlement and simulator all agree on the answer.
@@ -63,7 +73,9 @@ export class TrainingProcessor extends WorkerHost {
     return currentSeasonWeek(new Date(), this.gameStart);
   }
 
-  async process(job: Job<any, any, string>): Promise<any> {
+  async process(
+    job: Job<{ season?: number; week?: number }, any, string>,
+  ): Promise<any> {
     this.logger.info(
       '[TrainingProcessor] Starting training settlement processing...',
     );
@@ -71,7 +83,16 @@ export class TrainingProcessor extends WorkerHost {
     const startTime = Date.now();
 
     try {
-      const { season, week } = this.getCurrentSeasonWeek();
+      // Prefer the (season, week) stamped at enqueue time so a delayed or
+      // retried job that crosses Monday 00:00 UTC still reads the matching
+      // Friday roster lock and writes into the intended week.
+      const { season, week } =
+        typeof job?.data?.season === 'number' &&
+        job.data.season > 0 &&
+        typeof job?.data?.week === 'number' &&
+        job.data.week > 0
+          ? { season: job.data.season, week: job.data.week }
+          : this.getCurrentSeasonWeek();
 
       // ONE transaction for the whole tick.
       //
@@ -92,6 +113,35 @@ export class TrainingProcessor extends WorkerHost {
       // diff TypeORM computes on save is against a consistent snapshot
       // instead of a mix of pre- and post-transaction reads.
       const result = await this.dataSource.transaction(async (manager) => {
+        // Durable DB-level idempotency checkpoint so a manual replay or
+        // post-TTL BullMQ re-delivery cannot apply a second week of
+        // training/stamina/form to the same (season, week).
+        const configRepo = manager.getRepository(SystemConfigEntity);
+        if (typeof configRepo?.createQueryBuilder === 'function') {
+          const checkpointKey = `training_settled_week:${season}:${week}`;
+          const claim = await configRepo
+            .createQueryBuilder()
+            .insert()
+            .into(SystemConfigEntity)
+            .values({
+              key: checkpointKey,
+              value: new Date().toISOString(),
+            })
+            .orIgnore()
+            .execute();
+          if (claim.identifiers.length === 0) {
+            this.logger.warn(
+              `[TrainingProcessor] S${season}W${week} already settled (${checkpointKey}); skipping duplicate run`,
+            );
+            return {
+              teamsProcessed: 0,
+              playersProcessed: 0,
+              playersTrained: 0,
+              skippedDuplicate: true,
+            };
+          }
+        }
+
         const teams = await manager.getRepository(TeamEntity).find();
         this.logger.info(
           `[TrainingProcessor] Processing ${teams.length} teams`,
@@ -115,6 +165,7 @@ export class TrainingProcessor extends WorkerHost {
           teamsProcessed: teams.length,
           playersProcessed,
           playersTrained,
+          skippedDuplicate: false,
         };
       });
 
@@ -267,15 +318,7 @@ export class TrainingProcessor extends WorkerHost {
       player.stamina = Math.round(newStamina * 100) / 100;
 
       // === SPECIALIZED TRAINING (EVERY ASSIGNED COACH APPLIES) ===
-      // Collect the slim CoachAssignmentInput[] the shared helper
-      // needs in one pass, and use it twice:
-      //   - `applySpecializedTraining` per entry to mutate skills
-      //   - `computeWeeklyTrainingPoints` to get the dirty/log number
-      // The duplication is intentional: a single call would force
-      // the helper to mutate, and that would break the API preview
-      // (which must NOT mutate — it runs in the request thread).
       const myAssignments = playerAssignments.get(player.id) ?? [];
-      const coachInputs: CoachAssignmentInput[] = [];
 
       // Severe injury: the player cannot train this week. Stamina
       // still updates above (resting on the recovery table still
@@ -286,13 +329,10 @@ export class TrainingProcessor extends WorkerHost {
         ? calculateMatchExposure(player.recentMatchMinutes ?? 0)
         : 0;
       let levelsGained = 0;
+      let totalPointsSpent = 0;
 
       if (trainingAllowed) {
         for (const assignment of myAssignments) {
-          coachInputs.push({
-            level: assignment.coachLevel,
-            trainedSkill: assignment.trainedSkill,
-          });
           const result = applySpecializedTraining(
             player.id,
             player.fractionalAge,
@@ -301,7 +341,7 @@ export class TrainingProcessor extends WorkerHost {
             player.isGoalkeeper,
             staminaIntensity,
             // 1 + assignedCoachLevel × BONUS_PER_LEVEL. Keep this in
-            // lockstep with `computeWeeklyTrainingPoints` below.
+            // lockstep with `computeWeeklyTrainingPoints`.
             1 + assignment.coachLevel * TRAINING_SETTINGS.COACH_BONUS_PER_LEVEL,
             1, // 1 week
             assignment.trainedSkill,
@@ -311,6 +351,7 @@ export class TrainingProcessor extends WorkerHost {
             SKILL_CATEGORY_MAP[assignment.trainingCategory] ?? [],
             exposure,
           );
+          totalPointsSpent += result.totalPointsSpent;
           levelsGained += result.skillsGained.reduce(
             (sum, gain) => sum + gain.levels,
             0,
@@ -318,32 +359,24 @@ export class TrainingProcessor extends WorkerHost {
         }
       }
 
-      const totalWeeklyPoints = trainingAllowed
-        ? computeWeeklyTrainingPoints(
-            player.fractionalAge,
-            staminaIntensity,
-            coachInputs,
-            player.recentMatchMinutes ?? 0,
-          )
-        : 0;
-
+      // Only count a player as having trained when points were actually
+      // spent on a skill below potential — an all-maxed player with a
+      // coach attached does not get spurious dirty writes or trained credit.
       trainingMeta.set(player.id, {
-        trained: trainingAllowed && totalWeeklyPoints > 0,
+        trained: trainingAllowed && totalPointsSpent > 0,
         levelsGained,
       });
 
       // === COLLECT DIRTY PLAYERS (batched save below) ===
       // #4: base the dirty check on the actual rounded stamina delta
-      // and the weekly points total, NOT on the unrounded stamina
-      // delta. A 0.001 net change used to mark the player dirty
-      // even though the rounded value (and the TrainingUpdateEntity
-      // diff below) saw no change.
+      // and actual spent training points, NOT on the unrounded stamina
+      // delta or theoretical weekly points.
       const oldStamina = playerSnapshots.get(player.id)?.stamina;
       const staminaChanged =
         oldStamina === undefined
           ? false
           : Math.abs(player.stamina - oldStamina) > 1e-6;
-      const hasTraining = totalWeeklyPoints > 0 || staminaChanged;
+      const hasTraining = totalPointsSpent > 0 || staminaChanged;
 
       if (hasTraining) {
         markDirty(player);
@@ -352,7 +385,7 @@ export class TrainingProcessor extends WorkerHost {
         this.logger.debug(
           `[TrainingProcessor] Player ${player.name} (${player.id}): ` +
             `stamina ${player.stamina.toFixed(2)} (${netStaminaChange >= 0 ? '+' : ''}${netStaminaChange.toFixed(2)}), ` +
-            `specialized pts: ${totalWeeklyPoints.toFixed(2)} (${myAssignments.length} coach(es), ` +
+            `specialized pts spent: ${totalPointsSpent.toFixed(2)} (${myAssignments.length} coach(es), ` +
             `exposure ${(exposure * 100).toFixed(0)}%)`,
         );
       }
@@ -430,23 +463,25 @@ export class TrainingProcessor extends WorkerHost {
       const changes: { field: string; oldValue: number; newValue: number }[] =
         [];
 
-      // Check stamina change. The weekly report only surfaces an
-      // integer-band change (4.x -> 3.x or 5.x); decimal drift inside
-      // the same band is not reported.
-      if (isReportableConditionChange(oldSnapshot.stamina, player.stamina)) {
+      // Check stamina change on the 1-8 tier scale.
+      const oldStaminaTier = getStaminaTierLevel(oldSnapshot.stamina);
+      const newStaminaTier = getStaminaTierLevel(player.stamina);
+      if (oldStaminaTier !== newStaminaTier) {
         changes.push({
           field: 'stamina',
-          oldValue: Math.floor(oldSnapshot.stamina),
-          newValue: Math.floor(player.stamina),
+          oldValue: oldStaminaTier,
+          newValue: newStaminaTier,
         });
       }
 
-      // Check form change (same integer-band rule).
-      if (isReportableConditionChange(oldSnapshot.form, player.form)) {
+      // Check form change on the 1-8 tier scale.
+      const oldFormTier = getFormTierLevel(oldSnapshot.form);
+      const newFormTier = getFormTierLevel(player.form);
+      if (oldFormTier !== newFormTier) {
         changes.push({
           field: 'form',
-          oldValue: Math.floor(oldSnapshot.form),
-          newValue: Math.floor(player.form),
+          oldValue: oldFormTier,
+          newValue: newFormTier,
         });
       }
 
@@ -488,37 +523,62 @@ export class TrainingProcessor extends WorkerHost {
 
     if (playerUpdates.length > 0 && team.userId) {
       const txTrainingUpdateRepo = manager.getRepository(TrainingUpdateEntity);
-      // CAS on `id IS NULL` so two overlapping runs can't both insert a
-      // row for the same (team, season, week). The only index on
-      // `training_update` is NON-unique
-      // (migration 1700000000024), so without this a retry racing the
-      // original would duplicate the manager-facing weekly report.
-      const inserted = await txTrainingUpdateRepo
-        .createQueryBuilder()
-        .insert()
-        .into(TrainingUpdateEntity)
-        .values({
-          teamId: team.id,
-          season,
-          week,
-          playerUpdates,
-        })
-        .orIgnore()
-        .execute();
+      // Monday's `PlayerDeclineProcessor` may already have written skill
+      // decline entries for this (teamId, season, week). Merge instead of
+      // clobbering so both decline and Friday training/stamina/form show up
+      // in the same weekly report.
+      const existing = await txTrainingUpdateRepo.findOne({
+        where: { teamId: team.id, season, week },
+      });
 
-      if (inserted.identifiers.length === 0) {
-        // A row already existed (another tick / a retry) — overwrite it.
+      if (existing) {
+        const merged = mergePlayerTrainingChanges(
+          existing.playerUpdates,
+          playerUpdates,
+        );
         await txTrainingUpdateRepo.update(
           { teamId: team.id, season, week },
-          { playerUpdates },
+          { playerUpdates: merged },
         );
         this.logger.debug(
-          `[TrainingProcessor] Updated training update for team ${team.id} S${season}W${week}: ${playerUpdates.length} players with changes`,
+          `[TrainingProcessor] Merged training update for team ${team.id} S${season}W${week}: ${merged.length} players with changes`,
         );
       } else {
-        this.logger.debug(
-          `[TrainingProcessor] Created training update for team ${team.id} S${season}W${week}: ${playerUpdates.length} players with changes`,
-        );
+        // Backed by `UQ_training_update_team_season_week` so concurrent
+        // inserts cannot create duplicate rows.
+        const inserted = await txTrainingUpdateRepo
+          .createQueryBuilder()
+          .insert()
+          .into(TrainingUpdateEntity)
+          .values({
+            teamId: team.id,
+            season,
+            week,
+            playerUpdates,
+          })
+          .orIgnore()
+          .execute();
+
+        if (inserted.identifiers.length === 0) {
+          const raced = await txTrainingUpdateRepo.findOne({
+            where: { teamId: team.id, season, week },
+          });
+          const merged = mergePlayerTrainingChanges(
+            raced?.playerUpdates,
+            playerUpdates,
+          );
+          await txTrainingUpdateRepo.update(
+            { teamId: team.id, season, week },
+            { playerUpdates: merged },
+          );
+          this.logger.debug(
+            `[TrainingProcessor] Updated training update for team ${team.id} S${season}W${week}: ${merged.length} players with changes`,
+          );
+        } else {
+          this.logger.debug(
+            `[TrainingProcessor] Created training update for team ${team.id} S${season}W${week}: ${playerUpdates.length} players with changes`,
+          );
+        }
       }
     }
 
@@ -573,14 +633,15 @@ export class TrainingProcessor extends WorkerHost {
 }
 
 /**
- * Form and stamina are exposed as integer bands in the weekly report.
- * A change only becomes visible when the band changes, e.g.
- * 4.x -> 3.x or 4.x -> 5.x. Decimal drift that stays inside the same
- * band (4.1 -> 4.9) is intentionally hidden.
+ * Form and stamina are exposed on the 1-8 tier scale (`SKILL_TIERS[1..8]`)
+ * in the weekly report. A change becomes visible only when the player
+ * crosses a tier boundary; sub-tier drift is intentionally hidden.
  */
 export function isReportableConditionChange(
   oldValue: number,
   newValue: number,
+  kind: 'stamina' | 'form' = 'stamina',
 ): boolean {
-  return Math.floor(oldValue) !== Math.floor(newValue);
+  const toTier = kind === 'form' ? getFormTierLevel : getStaminaTierLevel;
+  return toTier(oldValue) !== toTier(newValue);
 }

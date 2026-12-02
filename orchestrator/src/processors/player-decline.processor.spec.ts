@@ -8,6 +8,8 @@ import {
   DECLINE_BASE_RATE,
   DECLINE_START_AGE,
   PlayerEntity,
+  SystemConfigEntity,
+  TrainingUpdateEntity,
 } from '@goalxi/database';
 
 /**
@@ -321,5 +323,104 @@ describe('PlayerDeclineProcessor', () => {
     const [lo, hi] = weeklyDeclineBand(29);
     expect(lost).toBeGreaterThanOrEqual(lo);
     expect(lost).toBeLessThanOrEqual(hi);
+  });
+
+  it('records floored skill drops into TrainingUpdateEntity for user-owned teams', async () => {
+    const insertExecute = jest
+      .fn()
+      .mockResolvedValue({ identifiers: [{ id: 'tu-1' }] });
+    const insertValues = jest.fn().mockReturnThis();
+    const updateRepo = {
+      findOne: jest.fn().mockResolvedValue(null),
+      update: jest.fn(),
+      createQueryBuilder: jest.fn(() => ({
+        insert: jest.fn().mockReturnThis(),
+        into: jest.fn().mockReturnThis(),
+        values: insertValues,
+        orIgnore: jest.fn().mockReturnThis(),
+        execute: insertExecute,
+      })),
+    };
+    const configRepo = {
+      createQueryBuilder: jest.fn(() => ({
+        insert: jest.fn().mockReturnThis(),
+        into: jest.fn().mockReturnThis(),
+        values: jest.fn().mockReturnThis(),
+        orIgnore: jest.fn().mockReturnThis(),
+        execute: jest
+          .fn()
+          .mockResolvedValue({ identifiers: [{ key: 'decline_settled_week:2:4' }] }),
+      })),
+    };
+    const playerTxSave = jest.fn((x: any) => x);
+    dataSource.transaction.mockImplementationOnce(async (cb: any) => {
+      const mgr = {
+        getRepository: jest.fn((Entity: any) => {
+          if (Entity === TrainingUpdateEntity) return updateRepo;
+          if (Entity === SystemConfigEntity) return configRepo;
+          return { save: playerTxSave };
+        }),
+      };
+      return cb(mgr);
+    });
+
+    // Starting at exact integer 18.0 -> any drop crosses 18 -> 17.
+    const veteran = seniorPlayer(7, 'team-user', 32, {
+      name: 'Veteran',
+      team: { id: 'team-user', isBot: false, userId: 'user-7' } as any,
+    });
+    playerRepo.find.mockResolvedValue([veteran]);
+
+    await processor.process({ data: { season: 2, week: 4 } } as Job);
+
+    expect(playerTxSave).toHaveBeenCalledWith([veteran]);
+    expect(insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        teamId: 'team-user',
+        season: 2,
+        week: 4,
+        playerUpdates: expect.arrayContaining([
+          expect.objectContaining({
+            playerId: 7,
+            playerName: 'Veteran',
+            changes: expect.arrayContaining([
+              { field: 'skill:pace', oldValue: 18, newValue: 17 },
+            ]),
+          }),
+        ]),
+      }),
+    );
+  });
+
+  it('skips duplicate decline tick when weekly checkpoint already exists', async () => {
+    const playerTxSave = jest.fn();
+    const configRepo = {
+      createQueryBuilder: jest.fn(() => ({
+        insert: jest.fn().mockReturnThis(),
+        into: jest.fn().mockReturnThis(),
+        values: jest.fn().mockReturnThis(),
+        orIgnore: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ identifiers: [] }),
+      })),
+    };
+    dataSource.transaction.mockImplementationOnce(async (cb: any) => {
+      const mgr = {
+        getRepository: jest.fn((Entity: any) => {
+          if (Entity === SystemConfigEntity) return configRepo;
+          return { save: playerTxSave };
+        }),
+      };
+      return cb(mgr);
+    });
+
+    const veteran = seniorPlayer(9, 'team-user', 32);
+    playerRepo.find.mockResolvedValue([veteran]);
+
+    const result = await processor.process({
+      data: { season: 2, week: 4 },
+    } as Job);
+
+    expect(result.playersDeclined).toBe(0);
+    expect(playerTxSave).not.toHaveBeenCalled();
   });
 });
