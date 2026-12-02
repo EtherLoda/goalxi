@@ -93,9 +93,9 @@ export function TeamTacticPicker({
       <div
         role="radiogroup"
         aria-label={t('title')}
-        // Six equal cards, three to a row. Equal width is the point: an inline
-        // row made 双翼齐飞 narrow and 中路渗透 wide, which reads as a ranking.
-        className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+        // Six equal cards, two to a row so English labels ("Counter-attack",
+        // "Central penetration") stay crisp and readable inside the 380px rail.
+        className="grid grid-cols-2 gap-2"
       >
         <TacticCard
           code={null}
@@ -205,11 +205,11 @@ function TacticCard({
           shortfall is the one thing the player must act on. */}
       <TacticIcon
         code={code}
-        className={
+        className={`shrink-0 ${
           isUnmet ? 'text-tertiary' : isActive ? 'text-primary' : 'text-on-surface-variant/70'
-        }
+        }`}
       />
-      <span className="font-headline text-body font-bold leading-tight">{label}</span>
+      <span className="min-w-0 font-headline text-xs font-bold leading-snug">{label}</span>
     </button>
   );
 }

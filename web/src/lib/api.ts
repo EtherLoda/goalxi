@@ -318,6 +318,8 @@ interface User {
    * `PATCH /users/me`.
    */
   timezone: string;
+  /** Persisted senior squad sort preference (e.g. `'shirtNumber:asc'`). */
+  squadSort?: string | null;
 }
 
 /**
@@ -332,6 +334,7 @@ interface UpdateMyProfilePayload {
   avatar?: string | null;
   preferredLanguage?: "en" | "zh";
   timezone?: string;
+  squadSort?: string | null;
 }
 
 interface Team {
@@ -967,6 +970,14 @@ interface Player {
   injuredAt?: string | null;
   /** Doctor-adjusted estimate from the API, when available. */
   estimatedRecoveryDays?: number;
+  /** Current-season yellow cards across competitions. */
+  yellowCards?: number;
+  /** Current-season red cards across competitions. */
+  redCards?: number;
+  /** Active yellow cards accumulated toward the 3-yellow suspension threshold (0-2). */
+  activeYellowCards?: number;
+  /** Remaining official matches the player is suspended for (0 = eligible). */
+  suspendedMatches?: number;
 }
 
 export interface PlayerInjuryStatus {

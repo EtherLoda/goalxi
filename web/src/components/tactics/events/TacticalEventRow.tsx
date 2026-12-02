@@ -26,6 +26,7 @@ import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import type { Player } from "@/lib/api";
+import { positionShortLabel } from "../shared/position-legend";
 import {
   EVENT_CONDITIONS,
   PITCH_SLOTS,
@@ -342,7 +343,7 @@ export function TacticalEventRow({
                     >
                       {PITCH_SLOTS.map((slot) => (
                         <option key={slot} value={slot}>
-                          {slot}
+                          {positionShortLabel(slot)}
                         </option>
                       ))}
                     </select>

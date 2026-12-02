@@ -4,6 +4,7 @@ import React from "react";
 import type { Player } from "@/lib/api";
 import type { PitchSlot } from "../types";
 import { PITCH_COORDS } from "./pitch-grid";
+import { positionShortLabel } from "../shared/position-legend";
 import { PlayerMarker } from "./PlayerMarker";
 
 interface PositionSlotProps {
@@ -94,9 +95,10 @@ export function PositionSlot({
   // both lives in PitchField (keydown bubbles up to the slot wrapper), which
   // keeps the pick-up / move / drop state in one place instead of one copy per
   // slot.
+  const slotLabel = positionShortLabel(slot);
   const wrapperFocusable = player
     ? {}
-    : { tabIndex: 0, role: "button" as const, "aria-label": slot };
+    : { tabIndex: 0, role: "button" as const, "aria-label": slotLabel };
 
   return (
     <div
@@ -141,7 +143,7 @@ export function PositionSlot({
             } ${isDragging ? "cursor-pointer" : ""}`}
           >
             <span
-              className={`font-label text-kicker tracking-widest uppercase ${
+              className={`font-label text-[11px] font-bold tracking-wider uppercase ${
                 isDragOver
                   ? isGkSlot
                     ? "text-tertiary"
@@ -151,7 +153,7 @@ export function PositionSlot({
                     : "text-outline"
               }`}
             >
-              {slot}
+              {slotLabel}
             </span>
           </div>
         )}

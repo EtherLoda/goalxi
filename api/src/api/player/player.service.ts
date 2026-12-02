@@ -12,6 +12,7 @@ import {
   GAME_SETTINGS,
   getYouthSkillKeys,
   MAX_SENIOR_SQUAD_SIZE,
+  PlayerCompetitionStatsEntity,
   PlayerEntity,
   PlayerSkills,
   PROMOTION_REVEAL_THRESHOLD,
@@ -24,10 +25,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import assert from 'assert';
 import { plainToInstance } from 'class-transformer';
 import { In } from 'typeorm';
+import { GameStateService } from '../game/game-state.service';
 import {
   getRandomNameByNationality,
   getRandomNationality,
@@ -41,7 +44,10 @@ import { normalizePositionLabel, normalizeShirtNumber } from '../../utils/positi
 
 @Injectable()
 export class PlayerService {
-  constructor() {}
+  constructor(
+    @Optional()
+    private readonly gameState?: GameStateService,
+  ) {}
 
   /**
    * The player's transfer history, newest first. Public, like the profile:
@@ -104,9 +110,10 @@ export class PlayerService {
     });
 
     const DtoClass = reqDto.detailed ? PlayerResDto : PlayerPublicResDto;
-    const doctorLevels = await this.getDoctorLevels(
-      players.map((player) => player.teamId),
-    );
+    const [doctorLevels, seasonCards] = await Promise.all([
+      this.getDoctorLevels(players.map((player) => player.teamId)),
+      this.getSeasonCards(players.map((player) => player.id)),
+    ]);
 
     return new OffsetPaginatedDto(
       players.map((player) =>
@@ -114,6 +121,7 @@ export class PlayerService {
           player,
           DtoClass as any,
           doctorLevels.get(player.teamId ?? '') ?? 0,
+          seasonCards.get(player.id),
         ),
       ),
       metaDto,
@@ -136,11 +144,22 @@ export class PlayerService {
       throw new NotFoundException('Player not found');
     }
 
+    const [doctorLevels, seasonCards] = await Promise.all([
+      player.teamId
+        ? this.getDoctorLevels([player.teamId])
+        : Promise.resolve(new Map<string, number>()),
+      this.getSeasonCards([player.id]),
+    ]);
     const doctorLevel = player.teamId
-      ? ((await this.getDoctorLevels([player.teamId])).get(player.teamId) ?? 0)
+      ? (doctorLevels.get(player.teamId) ?? 0)
       : 0;
 
-    return this.mapToResDto(player, PlayerResDto, doctorLevel);
+    return this.mapToResDto(
+      player,
+      PlayerResDto,
+      doctorLevel,
+      seasonCards.get(player.id),
+    );
   }
 
   async create(reqDto: CreatePlayerReqDto): Promise<PlayerResDto> {
@@ -443,10 +462,40 @@ export class PlayerService {
     );
   }
 
+  /**
+   * Batch-resolve current-season yellow/red card totals for a set of players
+   * across all competitions (league + cup).
+   */
+  private async getSeasonCards(
+    playerIds: number[],
+  ): Promise<Map<number, { yellowCards: number; redCards: number }>> {
+    const uniqueIds = [...new Set(playerIds.filter((id) => Number.isFinite(id)))];
+    if (uniqueIds.length === 0 || !this.gameState) return new Map();
+
+    const season = this.gameState.getCurrentSeasonWeek().season;
+    const rows = await PlayerCompetitionStatsEntity.find({
+      where: {
+        playerId: In(uniqueIds),
+        season,
+      },
+      select: ['playerId', 'yellowCards', 'redCards'],
+    });
+
+    const totals = new Map<number, { yellowCards: number; redCards: number }>();
+    for (const row of rows) {
+      const prev = totals.get(row.playerId) ?? { yellowCards: 0, redCards: 0 };
+      prev.yellowCards += row.yellowCards ?? 0;
+      prev.redCards += row.redCards ?? 0;
+      totals.set(row.playerId, prev);
+    }
+    return totals;
+  }
+
   private mapToResDto(
     player: PlayerEntity,
     DtoClass: any = PlayerResDto,
     doctorLevel = 0,
+    seasonCards?: { yellowCards: number; redCards: number },
   ): any {
     const [years, days] = player.getExactAge();
     const pwiResult = calculatePlayerPWI(player);
@@ -509,6 +558,10 @@ export class PlayerService {
       injuryState: player.injuryState ?? null,
       injuredAt: player.injuredAt ?? null,
       estimatedRecoveryDays,
+      yellowCards: seasonCards?.yellowCards ?? 0,
+      redCards: seasonCards?.redCards ?? 0,
+      activeYellowCards: player.activeYellowCards ?? 0,
+      suspendedMatches: player.suspendedMatches ?? 0,
       currentWage: player.currentWage,
       createdAt: player.createdAt,
       updatedAt: player.updatedAt,

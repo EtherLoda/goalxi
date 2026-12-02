@@ -5,11 +5,12 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { GoalkeeperIcon } from '@/components/squad/GoalkeeperIcon';
+import { PlayerCardBadges } from '@/components/player/PlayerCardBadges';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { conditionLabel, formToneClass, staminaToneClass } from '@/lib/condition-tone';
-import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
+import { getSpecialtyTierTextClass } from '@/lib/specialties';
 import { displayPlayerName, playerInitials } from '@/lib/player-name';
 import type { Player } from '@/lib/api';
 
@@ -76,6 +77,7 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
             </span>
           ) : null}
           <PlayerInjuryIcon player={player} />
+          <PlayerCardBadges player={player} tooltipSide="bottom" />
           {isGk ? (
             <Tooltip label={t('squad.gkHint')} side="bottom">
               <span
@@ -89,12 +91,11 @@ export function SquadPlayerRow({ player, isSelected, locale, onSelect, statusSlo
           {player.coreSpecialty ? (
             <span
               className={`flex h-4 w-4 shrink-0 items-center justify-center ${getSpecialtyTierTextClass(player.coreSpecialtyTier)}`}
-              title={getSpecialtyLabel(player.coreSpecialty, locale === 'en' ? 'en' : 'zh')}
             >
               <SpecialtyIcon
                 code={player.coreSpecialty}
                 tier={player.coreSpecialtyTier}
-                size="lg"
+                size="md"
                 tooltipSide="bottom"
               />
             </span>

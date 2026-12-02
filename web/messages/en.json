@@ -1079,11 +1079,16 @@
       "groupStatus": "Squad",
       "groupSkills": "By skill",
       "overall": "Overall",
+      "shirtNumber": "Shirt No.",
       "age": "Age",
       "stamina": "Condition",
       "form": "Form",
       "experience": "Experience",
       "wage": "Wage"
+    },
+    "cards": {
+      "yellowActive": "{count, plural, one {# yellow card} other {# yellow cards}} ({remaining} more = 1-match ban)",
+      "suspended": "Suspended ({count, plural, one {# match} other {# matches}})"
     },
     "avgStamina": "Avg STA",
     "avgForm": "Avg FORM",
@@ -2691,6 +2696,7 @@
       "invalidSlot": "Invalid position slot: {slot}",
       "duplicatePlayer": "Player {player} is assigned to multiple positions",
       "playerNotInTeam": "Player {player} is not on your team",
+      "playerSuspended": "Player {player} is suspended and cannot play",
       "eventPlayerMissing": "Player in event at minute {minute} is not on the pitch",
       "eventMinuteMissing": "A change has no minute yet — pick one on the slider",
       "moveToSamePosition": "Cannot move a player to their current position",

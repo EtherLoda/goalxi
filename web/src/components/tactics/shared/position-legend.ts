@@ -8,12 +8,12 @@ import type { PositionKey } from '../types';
 
 const SHORT_LABEL: Record<PositionKey, string> = {
   GK: 'GK',
-  CBL: 'CBL', CB: 'CBC', CBR: 'CBR',
+  CBL: 'CBL', CB: 'CB', CBR: 'CBR',
   LB: 'LB', RB: 'RB',
   LWB: 'LWB', RWB: 'RWB',
-  DMFL: 'DML', DMF: 'DMC', DMFR: 'DMR',
-  CML: 'CML', CM: 'CMC', CMR: 'CMR',
-  CAML: 'AML', CAM: 'AMC', CAMR: 'AMR',
+  DMFL: 'DML', DMF: 'DM', DMFR: 'DMR',
+  CML: 'CML', CM: 'CM', CMR: 'CMR',
+  CAML: 'AML', CAM: 'AM', CAMR: 'AMR',
   LM: 'LM', RM: 'RM',
   LW: 'LW', RW: 'RW',
   CFL: 'CFL', CF: 'CF', CFR: 'CFR',

@@ -359,6 +359,16 @@ export class SeasonTransitionService {
           .execute();
       }
 
+      // 6.5. 新赛季红黄牌累积与停赛清零
+      if (this.matchRepository?.manager?.query) {
+        await this.matchRepository.manager.query(
+          `UPDATE "player"
+           SET "active_yellow_cards" = 0, "suspended_matches" = 0
+           WHERE ("active_yellow_cards" > 0 OR "suspended_matches" > 0)
+             AND "deleted_at" IS NULL`,
+        );
+      }
+
       // 7. 留在同级别的俱乐部刷新球迷「赛季期待」（升降级球队已在 swapTeamLeague 中分别重置为 2 档 / 7 档）
       await this.updateStaySeasonExpectations(previousSeason);
 

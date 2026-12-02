@@ -350,4 +350,13 @@ export class PlayerEntity extends AbstractEntity {
 
     @Column({ name: 'injured_at', type: 'timestamptz', nullable: true })
     injuredAt?: Date | null;
+
+    // Discipline / suspension fields
+    /** Active yellow cards accumulated toward the 3-yellow suspension threshold (0-2). */
+    @Column({ name: 'active_yellow_cards', type: 'smallint', default: 0 })
+    activeYellowCards!: number;
+
+    /** Remaining official senior matches the player is suspended for (0 = eligible). */
+    @Column({ name: 'suspended_matches', type: 'smallint', default: 0 })
+    suspendedMatches!: number;
 }

@@ -3,6 +3,7 @@ import {
   StringFieldOptional,
 } from '@/decorators/field.decorators';
 import { IsValidTimezone } from '@/decorators/is-valid-timezone.decorator';
+import { Matches } from 'class-validator';
 
 /**
  * Locale codes the user is allowed to pick. Mirrors
@@ -69,4 +70,12 @@ export class UpdateMyProfileReqDto {
    */
   @IsValidTimezone()
   timezone?: string;
+
+  /**
+   * Persisted senior squad sort preference (e.g. `'shirtNumber:asc'`,
+   * `'overall:desc'`, `'skill:finishing:desc'`). Null resets to default.
+   */
+  @StringFieldOptional({ maxLength: 64, nullable: true })
+  @Matches(/^[a-zA-Z0-9_:]+:(asc|desc)$/)
+  squadSort?: string | null;
 }

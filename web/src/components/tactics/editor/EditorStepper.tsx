@@ -2,7 +2,6 @@
 
 import React, { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { AppIcon } from '@/components/icons/AppIcon';
 import type { EditorTab } from './use-url-tab';
 import { EDITOR_TABS } from './use-url-tab';
 
@@ -75,13 +74,6 @@ interface ActionBarProps extends StepNavProps {
   /** False while the draft is invalid, locked, or already submitting. */
   canSubmit: boolean;
   isSubmitting: boolean;
-  /**
-   * Why the submit button is dead, in the user's language. A disabled primary
-   * button with no explanation is the worst state on a phone: the thumb
-   * reaches the bottom, the button does nothing, and the reason lived in a
-   * toast that already faded.
-   */
-  blockedReason?: string | null;
 }
 
 export function EditorActionBar({
@@ -90,7 +82,6 @@ export function EditorActionBar({
   onSubmit,
   canSubmit,
   isSubmitting,
-  blockedReason,
 }: ActionBarProps) {
   const t = useTranslations('tactics');
   const index = EDITOR_TABS.indexOf(active);
@@ -116,12 +107,6 @@ export function EditorActionBar({
        blur (and `.glass-panel` drops its blur below 1024px for the same
        reason). */
     <div className="-mx-4 -mt-4 shrink-0 border-t border-outline-variant/30 bg-surface-container-high px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
-      {blockedReason ? (
-        <p className="mb-2 flex items-start gap-1.5 font-label text-kicker tracking-wider text-tertiary">
-          <AppIcon name="error" className="mt-px shrink-0 text-[12px]" />
-          <span className="min-w-0">{blockedReason}</span>
-        </p>
-      ) : null}
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"

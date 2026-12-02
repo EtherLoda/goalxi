@@ -5,20 +5,20 @@ describe('positionShortLabel', () => {
     it.each([
       ['GK', 'GK'],
       ['CBL', 'CBL'],
-      ['CB', 'CBC'],
+      ['CB', 'CB'],
       ['CBR', 'CBR'],
       ['LB', 'LB'],
       ['RB', 'RB'],
       ['LWB', 'LWB'],
       ['RWB', 'RWB'],
       ['DMFL', 'DML'],
-      ['DMF', 'DMC'],
+      ['DMF', 'DM'],
       ['DMFR', 'DMR'],
       ['CML', 'CML'],
-      ['CM', 'CMC'],
+      ['CM', 'CM'],
       ['CMR', 'CMR'],
       ['CAML', 'AML'],
-      ['CAM', 'AMC'],
+      ['CAM', 'AM'],
       ['CAMR', 'AMR'],
       ['LM', 'LM'],
       ['RM', 'RM'],
@@ -52,7 +52,7 @@ describe('positionShortLabel', () => {
     // yet (commit 3 of the same plan), so we fold the new keys to
     // their old FE-display counterpart at the marker layer.
     it.each([
-      ['AM', 'AMC'],     // centre
+      ['AM', 'AM'],     // centre
       ['AML', 'AML'],    // left
       ['AMR', 'AMR'],    // right
     ])('"%s" folds to "%s"', (input, expected) => {
@@ -60,7 +60,7 @@ describe('positionShortLabel', () => {
     });
 
     it.each([
-      ['DM', 'DMC'],     // centre
+      ['DM', 'DM'],     // centre
       ['DML', 'DML'],    // left
       ['DMR', 'DMR'],    // right
     ])('"%s" folds to "%s"', (input, expected) => {

@@ -51,6 +51,8 @@ import {
   // `isTeamTacticCode` is used to drop unknown values instead of handing
   // the engine a string it would silently resolve to the neutral style.
   isTeamTacticCode,
+  applyMatchDiscipline,
+  isDisciplinaryCardEvent,
 } from '@goalxi/database';
 import { MatchEngine, MatchEvent } from '../engine/match.engine';
 import { Team } from '../engine/classes/Team';
@@ -565,17 +567,35 @@ export class SimulationProcessor extends WorkerHost {
       }
       return out;
     };
+    const benchLineupEntries = (
+      lineup: Record<string, number> | null | undefined,
+    ): Array<{ slot: string; id: number }> => {
+      if (!lineup) return [];
+      const out: Array<{ slot: string; id: number }> = [];
+      for (const [slot, id] of Object.entries(lineup)) {
+        if (!slot.startsWith('BENCH_')) continue;
+        if (typeof id !== 'number') continue;
+        out.push({ slot, id });
+      }
+      return out;
+    };
     const homeStarterIds = pitchLineupIds(homeTactics.lineupV2);
     const awayStarterIds = pitchLineupIds(awayTactics.lineupV2);
+    const homeBenchEntries = benchLineupEntries(homeTactics.lineupV2);
+    const awayBenchEntries = benchLineupEntries(awayTactics.lineupV2);
     const homeSubIds = (homeTactics.substitutionsV2 ?? []).map((s) => s.in);
     const awaySubIds = (awayTactics.substitutionsV2 ?? []).map((s) => s.in);
 
-    const allPlayerIds = [
-      ...homeStarterIds,
-      ...awayStarterIds,
-      ...homeSubIds,
-      ...awaySubIds,
-    ];
+    const allPlayerIds = Array.from(
+      new Set([
+        ...homeStarterIds,
+        ...awayStarterIds,
+        ...homeBenchEntries.map((b) => b.id),
+        ...awayBenchEntries.map((b) => b.id),
+        ...homeSubIds,
+        ...awaySubIds,
+      ]),
+    );
     const allPlayers = await this.playerRepository.find({
       where: { id: In(allPlayerIds) },
     });
@@ -672,52 +692,105 @@ export class SimulationProcessor extends WorkerHost {
         `[Simulator] Away lineup references missing players: ${missingAway.join(', ')}`,
       );
 
-    const validHomeIds = homeStarterIds.filter((pid) =>
-      knownPlayerIds.has(pid),
-    );
-    const validAwayIds = awayStarterIds.filter((pid) =>
-      knownPlayerIds.has(pid),
-    );
+    const isCompetitiveSenior =
+      !match.isYouth && match.type !== MatchType.FRIENDLY;
 
-    // Read the editor's slot key first (canonical, e.g. `CBL` / `CMR`),
-    // then split it into two fields:
-    //   - `positionKey`  — family-folded (`CB` / `CM`) the engine's
-    //     POSITION_WEIGHTS matrix and swap math consumes.
-    //   - `lineupSlotKey` — the original canonical key, round-tripped
-    //     back to the FE in the snapshot's `p` field. Without this,
-    //     the FE's `toPitchSlot` alias map (`CB -> CBL`, `CM -> CML`)
-    //     collapses every CB / CM / CF family to a single marker
-    //     coordinate, so a 3-CB team visually stacks all 3 players
-    //     on the same `CBL` dot. The original `p` was already a family
-    //     key (Bug 3: "CBC / CMC overlap"); carrying the canonical key
-    //     through fixes that without touching engine internals.
+    const playersById = new Map(allPlayers.map((p) => [p.id, p]));
+    const isSuspendedForMatch = (pid: number): boolean =>
+      isCompetitiveSenior && ((playersById.get(pid)?.suspendedMatches ?? 0) > 0);
+
     const slotKeyFor = (
       lineup: Record<string, number> | null | undefined,
       pid: number,
     ): string => this.findPositionInLineup(lineup, pid) ?? 'ST';
 
-    const homeTacticalPlayers: TacticalPlayer[] = validHomeIds.map((pid) => {
-      const slotKey = slotKeyFor(homeTactics.lineupV2, pid);
-      return {
-        player: toSimulationPlayer(allPlayers.find((p) => p.id === pid)),
-        // Family-folded for the engine (POSITION_WEIGHTS keyed by family).
-        positionKey: normalizePositionKey(slotKey),
-        // Canonical round-trip for the FE so each of the 3 CBs lands
-        // on its own slot. Survives sub / swap / position_swap because
-        // the engine never mutates this field — the family key
-        // (`positionKey`) is what the swap path reassigns.
-        lineupSlotKey: slotKey,
-      };
-    });
+    // Build eligible starting XI. If a starter in a pre-saved lineup/preset is
+    // suspended for this official match, exclude them and promote an eligible
+    // bench player of matching role (GK vs outfield) when available.
+    const resolveStarters = (
+      sideLabel: 'Home' | 'Away',
+      lineup: Record<string, number> | null | undefined,
+      starterIds: number[],
+      benchEntries: Array<{ slot: string; id: number }>,
+    ): { starters: TacticalPlayer[]; promotedBenchIds: Set<number> } => {
+      const usedIds = new Set<number>();
+      for (const pid of starterIds) {
+        if (knownPlayerIds.has(pid) && !isSuspendedForMatch(pid)) {
+          usedIds.add(pid);
+        }
+      }
+      const promotedBenchIds = new Set<number>();
+      const starters: TacticalPlayer[] = [];
 
-    const awayTacticalPlayers: TacticalPlayer[] = validAwayIds.map((pid) => {
-      const slotKey = slotKeyFor(awayTactics.lineupV2, pid);
-      return {
-        player: toSimulationPlayer(allPlayers.find((p) => p.id === pid)),
-        positionKey: normalizePositionKey(slotKey),
-        lineupSlotKey: slotKey,
-      };
-    });
+      for (const pid of starterIds) {
+        if (!knownPlayerIds.has(pid)) continue;
+        const slotKey = slotKeyFor(lineup, pid);
+        if (!isSuspendedForMatch(pid)) {
+          starters.push({
+            player: toSimulationPlayer(playersById.get(pid)),
+            positionKey: normalizePositionKey(slotKey),
+            lineupSlotKey: slotKey,
+          });
+          continue;
+        }
+
+        this.jobLog.warn(
+          `[Simulator] ${sideLabel} starter ${pid} (${slotKey}) is suspended and excluded from match ${match.id}`,
+        );
+        const needGk = slotKey === 'GK';
+        const replacement = benchEntries.find((b) => {
+          if (usedIds.has(b.id) || !knownPlayerIds.has(b.id)) return false;
+          if (isSuspendedForMatch(b.id)) return false;
+          const isBenchGk =
+            b.slot === 'BENCH_GK' || Boolean(playersById.get(b.id)?.isGoalkeeper);
+          return needGk ? isBenchGk : !isBenchGk;
+        });
+        if (replacement) {
+          usedIds.add(replacement.id);
+          promotedBenchIds.add(replacement.id);
+          starters.push({
+            player: toSimulationPlayer(playersById.get(replacement.id)),
+            positionKey: normalizePositionKey(slotKey),
+            lineupSlotKey: slotKey,
+          });
+        }
+      }
+
+      return { starters, promotedBenchIds };
+    };
+
+    const {
+      starters: homeTacticalPlayers,
+      promotedBenchIds: homePromotedBenchIds,
+    } = resolveStarters('Home', homeTactics.lineupV2, homeStarterIds, homeBenchEntries);
+    const {
+      starters: awayTacticalPlayers,
+      promotedBenchIds: awayPromotedBenchIds,
+    } = resolveStarters('Away', awayTactics.lineupV2, awayStarterIds, awayBenchEntries);
+
+    const filterInstructions = (
+      instructions: TacticalInstruction[],
+      promotedBenchIds: Set<number>,
+    ): TacticalInstruction[] =>
+      instructions.filter((inst) => {
+        if (inst.type === 'swap' && inst.newPlayerId != null) {
+          if (
+            isSuspendedForMatch(inst.newPlayerId) ||
+            promotedBenchIds.has(inst.newPlayerId)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+    const eligibleHomeInstructions = filterInstructions(
+      homeInstructions,
+      homePromotedBenchIds,
+    );
+    const eligibleAwayInstructions = filterInstructions(
+      awayInstructions,
+      awayPromotedBenchIds,
+    );
 
     // Roster gate: any team below the minimum field size forfeits the match.
     // Without this guard the engine runs with empty arrays and emits ~20 fake
@@ -747,7 +820,14 @@ export class SimulationProcessor extends WorkerHost {
 
     const subMap = new Map<number, TacticalPlayer>();
     for (const pid of [...homeSubIds, ...awaySubIds]) {
-      const entity = allPlayers.find((p) => p.id === pid);
+      if (
+        isSuspendedForMatch(pid) ||
+        homePromotedBenchIds.has(pid) ||
+        awayPromotedBenchIds.has(pid)
+      ) {
+        continue;
+      }
+      const entity = playersById.get(pid);
       if (entity) {
         subMap.set(pid, {
           player: toSimulationPlayer(entity),
@@ -771,8 +851,6 @@ export class SimulationProcessor extends WorkerHost {
 
     // Team Morale + Match Attitude + Home Advantage (competitive senior matches only).
     // Friendlies and youth fixtures keep NEUTRAL_MORALE_MODIFIERS.
-    const isCompetitiveSenior =
-      !match.isYouth && match.type !== MatchType.FRIENDLY;
     if (isCompetitiveSenior) {
       const [homeFan, homeStadium] = await Promise.all([
         this.fanRepository
@@ -848,8 +926,8 @@ export class SimulationProcessor extends WorkerHost {
     const engine = new MatchEngine(
       tA,
       tB,
-      homeInstructions,
-      awayInstructions,
+      eligibleHomeInstructions,
+      eligibleAwayInstructions,
       subMap,
       homeBenchConfig,
       awayBenchConfig,
@@ -1459,6 +1537,10 @@ export class SimulationProcessor extends WorkerHost {
         number,
         { yellowCards: number; redCards: number }
       >();
+      const disciplinaryCardCounts = new Map<
+        number,
+        { yellowCards: number; redCards: number }
+      >();
       for (const e of events) {
         if (!e.playerId) continue;
         if (e.type !== 'yellow_card' && e.type !== 'red_card') continue;
@@ -1469,6 +1551,31 @@ export class SimulationProcessor extends WorkerHost {
         }
         if (e.type === 'yellow_card') c.yellowCards++;
         else c.redCards++;
+
+        const disciplinaryKind = isDisciplinaryCardEvent(e);
+        if (disciplinaryKind) {
+          let dc = disciplinaryCardCounts.get(e.playerId);
+          if (!dc) {
+            dc = { yellowCards: 0, redCards: 0 };
+            disciplinaryCardCounts.set(e.playerId, dc);
+          }
+          if (disciplinaryKind === 'yellow') dc.yellowCards++;
+          else dc.redCards++;
+        }
+      }
+
+      // Serve existing suspensions for players of either club who sat out this
+      // official senior match. Runs BEFORE saving players who played in this
+      // match so newly earned bans are never decremented on the same match.
+      if (isCompetitiveSenior && typeof manager.query === 'function') {
+        await manager.query(
+          `UPDATE "player"
+           SET "suspended_matches" = GREATEST("suspended_matches" - 1, 0)
+           WHERE "team_id" = ANY($1::uuid[])
+             AND "suspended_matches" > 0
+             AND "deleted_at" IS NULL`,
+          [[match.homeTeamId, match.awayTeamId]],
+        );
       }
 
       // Find players and update their career stats
@@ -1521,6 +1628,24 @@ export class SimulationProcessor extends WorkerHost {
         };
         player.careerStats.club.yellowCards += playerCards.yellowCards;
         player.careerStats.club.redCards += playerCards.redCards;
+
+        // Apply official senior match discipline:
+        //  - Red card (direct or 2nd yellow) -> 1-match suspension.
+        //  - 3 accumulated yellow cards -> converts to red (1-match suspension).
+        if (isCompetitiveSenior) {
+          const matchDiscipline = disciplinaryCardCounts.get(player.id);
+          if (matchDiscipline) {
+            const nextDiscipline = applyMatchDiscipline(
+              {
+                activeYellowCards: player.activeYellowCards ?? 0,
+                suspendedMatches: player.suspendedMatches ?? 0,
+              },
+              matchDiscipline,
+            );
+            player.activeYellowCards = nextDiscipline.activeYellowCards;
+            player.suspendedMatches = nextDiscipline.suspendedMatches;
+          }
+        }
 
         // Weekly training/form exposure window — official senior matches
         // only (exclude friendlies and youth fixtures so managers cannot

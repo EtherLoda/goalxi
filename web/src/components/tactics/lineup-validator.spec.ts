@@ -701,3 +701,40 @@ describe("findSlotOfPlayer", () => {
     expect(findSlotOfPlayer(createEmptyDraft(), 999_666)).toBeNull();
   });
 });
+
+describe("validateLineup — suspensions", () => {
+  it("blocks suspended players in competitive senior matches", () => {
+    const playersById = makePlayersById();
+    playersById.set(OUT_IDS.bob, {
+      id: OUT_IDS.bob,
+      isGoalkeeper: false,
+      name: "Bob",
+      suspendedMatches: 1,
+    });
+
+    const res = validateLineup(
+      baseCtx({ playersById, isCompetitiveSenior: true }),
+    );
+    expect(res.isValid).toBe(false);
+    expect(res.errors).toContainEqual({
+      key: "playerSuspended",
+      params: { player: "Bob" },
+    });
+  });
+
+  it("allows suspended players in friendly matches", () => {
+    const playersById = makePlayersById();
+    playersById.set(OUT_IDS.bob, {
+      id: OUT_IDS.bob,
+      isGoalkeeper: false,
+      name: "Bob",
+      suspendedMatches: 1,
+    });
+
+    const res = validateLineup(
+      baseCtx({ playersById, isCompetitiveSenior: false }),
+    );
+    expect(res.isValid).toBe(true);
+    expect(res.errors).toEqual([]);
+  });
+});

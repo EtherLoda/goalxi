@@ -158,6 +158,26 @@ export class PlayerPublicResDto {
   @Expose()
   estimatedRecoveryDays?: number;
 
+  /** Current-season yellow cards accumulated across competitions. */
+  @NumberField({ int: true })
+  @Expose()
+  yellowCards: number;
+
+  /** Current-season red cards accumulated across competitions. */
+  @NumberField({ int: true })
+  @Expose()
+  redCards: number;
+
+  /** Active yellow cards counting toward the 3-yellow suspension threshold (0-2). */
+  @NumberField({ int: true })
+  @Expose()
+  activeYellowCards: number;
+
+  /** Remaining official matches the player is suspended for (0 = eligible). */
+  @NumberField({ int: true })
+  @Expose()
+  suspendedMatches: number;
+
   @NumberField({ int: true })
   @Expose()
   currentWage: number;

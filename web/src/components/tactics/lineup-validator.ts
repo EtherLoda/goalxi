@@ -26,6 +26,7 @@ export interface ValidatorPlayer {
   id: number;
   isGoalkeeper: boolean;
   name: string;
+  suspendedMatches?: number;
 }
 
 // ============================================================================
@@ -36,6 +37,11 @@ export interface ValidationContext {
   draft: TacticsDraft;
   teamPlayerIds: ReadonlySet<number>;
   playersById: ReadonlyMap<number, ValidatorPlayer>;
+  /**
+   * True for official senior matches (league / cup / playoff) where red-card
+   * and 3-yellow suspensions block selection. Defaults to true.
+   */
+  isCompetitiveSenior?: boolean;
   /**
    * Result of the team-tactic slot gate. Optional because the requirement
    * table arrives asynchronously: before it loads (or if the request fails)
@@ -121,6 +127,22 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
         key: "playerNotInTeam",
         params: { player: player?.name ?? playerId },
       });
+    }
+  }
+
+  // -- 4b. Suspended players cannot play in competitive senior matches
+  if (ctx.isCompetitiveSenior !== false) {
+    const reportedSuspended = new Set<number>();
+    for (const { playerId } of allAssigned) {
+      if (reportedSuspended.has(playerId)) continue;
+      const player = playersById.get(playerId);
+      if (player && (player.suspendedMatches ?? 0) > 0) {
+        reportedSuspended.add(playerId);
+        errors.push({
+          key: "playerSuspended",
+          params: { player: player.name },
+        });
+      }
     }
   }
 

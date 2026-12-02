@@ -255,6 +255,55 @@ describe('MatchService', () => {
       expect(result.formation).toBe('4-4-2');
     });
 
+    it('rejects suspended players in a competitive senior match', async () => {
+      const matchId = 'match-id';
+      const teamId = 'team-id';
+      const dto: SubmitTacticsReqDto = {
+        teamId,
+        formation: '4-4-2',
+        lineup: {
+          GK: 1001,
+          LB: 1002,
+          CBL: 1003,
+          CBR: 1004,
+          RB: 1005,
+          LM: 1006,
+          CML: 1007,
+          CMR: 1008,
+          RM: 1009,
+          CFL: 1010,
+          CFR: 1011,
+        },
+      };
+
+      mockMatchRepository.findOne.mockResolvedValue({
+        id: matchId,
+        homeTeamId: teamId,
+        awayTeamId: 'other-team',
+        type: MatchType.LEAGUE,
+        isYouth: false,
+        tacticsLocked: false,
+        scheduledAt: new Date(Date.now() + 3600000),
+      });
+      mockPlayerRepository.find.mockResolvedValue([
+        { id: 1001, isGoalkeeper: true, name: 'GK', suspendedMatches: 0 },
+        { id: 1002, isGoalkeeper: false, name: 'Banned Defender', suspendedMatches: 1 },
+        { id: 1003, isGoalkeeper: false, name: 'P3', suspendedMatches: 0 },
+        { id: 1004, isGoalkeeper: false, name: 'P4', suspendedMatches: 0 },
+        { id: 1005, isGoalkeeper: false, name: 'P5', suspendedMatches: 0 },
+        { id: 1006, isGoalkeeper: false, name: 'P6', suspendedMatches: 0 },
+        { id: 1007, isGoalkeeper: false, name: 'P7', suspendedMatches: 0 },
+        { id: 1008, isGoalkeeper: false, name: 'P8', suspendedMatches: 0 },
+        { id: 1009, isGoalkeeper: false, name: 'P9', suspendedMatches: 0 },
+        { id: 1010, isGoalkeeper: false, name: 'P10', suspendedMatches: 0 },
+        { id: 1011, isGoalkeeper: false, name: 'P11', suspendedMatches: 0 },
+      ]);
+
+      await expect(
+        service.submitTactics(matchId, teamId, dto),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     // ── Team tactic (five global tactics) ──────────────────────────────
     // The tactic's 4-slot requirement is a HARD gate: a lineup either
     // supports it or the submit is rejected, there is no half-strength

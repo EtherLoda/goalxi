@@ -185,12 +185,6 @@ export function PitchField({
   // Slots spread apart when pitch is wide, but each card should keep a
   // fixed visual width — so children counter-scale against the parent scaleX.
   const counterScaleX = 1 / offsets.scaleX;
-  const placedCount = Object.values(lineup).filter(Boolean).length;
-  // The keeper slot is the one empty slot that blocks the whole submission
-  // rather than merely weakening it, and it sits at the bottom edge of the
-  // pitch — often below the fold on a phone, so the player sees a full-looking
-  // lineup and a dead submit button. Say it on the pitch.
-  const missingGk = placedCount > 0 && !lineup.GK;
 
   const handleSlotDrop = useCallback(
     (slot: PitchSlot) => (playerId: number) => {
@@ -208,11 +202,8 @@ export function PitchField({
     >
       {/* Pitch surface */}
       <div className="absolute inset-0 bg-gradient-to-b from-pitch-deep/50 via-pitch-mid/35 to-pitch-dark/55" />
-      {/* Mowing stripes: alternating light and dark bands over the green, so
-          the surface reads as turf rather than a flat fill. V06: 0.20 of
-          black read as heavy banding; these two are what stay invisible
-          enough to not compete with the cards. */}
-      <div className="absolute inset-0 opacity-[0.55] bg-[repeating-linear-gradient(0deg,rgba(255,255,255,0.028),rgba(255,255,255,0.028)_40px,rgba(0,0,0,0.10)_40px,rgba(0,0,0,0.10)_80px)]" />
+      {/* Mowing stripes: 10 equal alternating bands (5 per half), meeting cleanly on the halfway line. */}
+      <div className="absolute inset-0 opacity-[0.55] bg-[repeating-linear-gradient(180deg,rgba(255,255,255,0.028)_0%,rgba(255,255,255,0.028)_10%,rgba(0,0,0,0.10)_10%,rgba(0,0,0,0.10)_20%)]" />
       {/* Vignette — pulls the eye to the middle and hides the seam where the
           rounded corners meet the panel behind. */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.35)_100%)]" />
@@ -239,7 +230,7 @@ export function PitchField({
           stroke="rgba(0,228,121,0.3)"
           strokeWidth="0.4"
         />
-        {/* Center line */}
+        {/* Center line, center circle, and center spot — anchored dead-center at (37.5, 50) */}
         <line
           x1="1.5"
           y1="50"
@@ -248,6 +239,15 @@ export function PitchField({
           stroke="rgba(0,228,121,0.3)"
           strokeWidth="0.4"
         />
+        <circle
+          cx="37.5"
+          cy="50"
+          r="9"
+          fill="none"
+          stroke="rgba(0,228,121,0.3)"
+          strokeWidth="0.4"
+        />
+        <circle cx="37.5" cy="50" r="0.6" fill="rgba(0,228,121,0.4)" />
         {/* Penalty areas (attacking = top) */}
         <path
           d="M 15 2 L 15 16 L 60 16 L 60 2"
@@ -281,13 +281,13 @@ export function PitchField({
         <circle cx="37.5" cy="12" r="0.6" fill="rgba(0,228,121,0.3)" />
         <circle cx="37.5" cy="88" r="0.6" fill="rgba(0,228,121,0.3)" />
         <path
-          d="M 25.5 16 A 12 12 0 0 0 49.5 16"
+          d="M 29.5 16 A 9 9 0 0 0 45.5 16"
           fill="none"
           stroke="rgba(0,228,121,0.22)"
           strokeWidth="0.35"
         />
         <path
-          d="M 25.5 84 A 12 12 0 0 1 49.5 84"
+          d="M 29.5 84 A 9 9 0 0 1 45.5 84"
           fill="none"
           stroke="rgba(0,228,121,0.22)"
           strokeWidth="0.35"
@@ -319,12 +319,8 @@ export function PitchField({
         />
       </svg>
 
-      {/* V07: the defensive line used to be communicated only by a faint
-          outer glow — invisible on a phone in daylight, and it said nothing
-          about WHICH line you had chosen. The line is now drawn where it
-          actually sits: a band that breathes slowly at the height the squad
-          is holding, so 低/中/高 is readable at a glance and the motion
-          stops entirely under `prefers-reduced-motion` (MotionProvider). */}
+      {/* Defensive line indicator band — centered symmetrically around its target Y
+          (so mid=50 spans 47.5..52.5, centered squarely on the halfway line). */}
       <svg
         className="absolute inset-0 w-full h-full pointer-events-none"
         viewBox="0 0 75 100"
@@ -335,28 +331,11 @@ export function PitchField({
           width="54"
           height="5"
           rx="2.5"
-          fill="rgba(0,228,121,0.12)"
+          fill="rgba(0,228,121,0.10)"
           initial={false}
-          animate={{ y: DEFENSIVE_LINE_BAND_Y[defensiveLine] }}
+          animate={{ y: DEFENSIVE_LINE_BAND_Y[defensiveLine] - 2.5 }}
           transition={{ duration: DURATION.slow, ease: EASE.standard }}
         />
-        <motion.circle
-          cx="37.5"
-          r="7"
-          fill="none"
-          stroke="rgba(0,228,121,0.35)"
-          strokeWidth="0.4"
-          initial={false}
-          animate={{
-            cy: DEFENSIVE_LINE_BAND_Y[defensiveLine] + 2.5,
-            opacity: [0.35, 0.75, 0.35],
-          }}
-          transition={{
-            cy: { duration: DURATION.slow, ease: EASE.standard },
-            opacity: { duration: 3, repeat: Infinity, ease: "easeInOut" },
-          }}
-        />
-        <circle cx="37.5" cy="50" r="0.5" fill="rgba(0,228,121,0.4)" />
       </svg>
 
       {/* Position slots — apply defensiveLine translation & pitchWidth scaling */}
@@ -417,31 +396,6 @@ export function PitchField({
           );
         })}
       </div>
-
-      {/* First-run guidance. Twenty-four empty circles explain that there are
-          slots but not what to do with them, so an untouched pitch says it.
-          `pointer-events-none` keeps every drop target live underneath. */}
-      {placedCount === 0 && !isDragging ? (
-        <div className="pointer-events-none absolute inset-x-0 top-[46%] z-20 flex -translate-y-1/2 justify-center px-6">
-          <p className="rounded-full border border-primary/25 bg-surface-container/85 px-4 py-2 text-center font-label text-label tracking-wider text-on-surface-variant backdrop-blur-sm">
-            {t("emptyHint")}
-          </p>
-        </div>
-      ) : null}
-
-      {missingGk && !isDragging ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-6">
-          <p className="flex items-center gap-1.5 rounded-full border border-tertiary/40 bg-surface-container/90 px-3 py-1.5 text-center font-label text-kicker uppercase tracking-wider text-tertiary backdrop-blur-sm">
-            <span
-              aria-hidden="true"
-              className="flex h-4 w-4 items-center justify-center rounded-full bg-tertiary text-kicker font-black leading-none text-surface"
-            >
-              !
-            </span>
-            {t("missingGk")}
-          </p>
-        </div>
-      ) : null}
 
       {/* Keyboard placement. A pointer user drags a card; a keyboard user
           presses Enter on an empty slot and gets a native <select>, which is

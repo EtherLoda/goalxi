@@ -11,12 +11,13 @@
  * PWI/STA/FRM/EXP gauges and the `condition`/`experience` fields to keep
  * each row scannable when 17+ players are listed.
  */
-import { AppIcon } from "@/components/icons/AppIcon";
 import React, { useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Player } from "@/lib/api";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
+import { FormDots, StaminaBattery } from "@/components/player/ConditionMeters";
 import { SkillBar } from "@/components/player/PlayerStatsCard";
+import { PlayerCardBadges } from "@/components/player/PlayerCardBadges";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
 import {
   CATEGORY_BARS,
@@ -26,12 +27,14 @@ import {
   formatSkillLabel,
   getCategoryName,
 } from "@/components/player/skill-display";
-import { conditionDots } from "@/lib/condition-tone";
+import { conditionLabel } from "@/lib/condition-tone";
 import { usePlayerDrag } from "../shared/usePlayerDrag";
 
 interface DetailedRosterPlayerCardProps {
   player: Player;
   isAssigned?: boolean;
+  /** True when the player is suspended and cannot be picked for this match. */
+  disabled?: boolean;
   /** True when the pitch marker for this player is the selected one. */
   isSelected?: boolean;
   onSelect?: () => void;
@@ -42,6 +45,7 @@ interface DetailedRosterPlayerCardProps {
 export function DetailedRosterPlayerCard({
   player,
   isAssigned = false,
+  disabled = false,
   isSelected = false,
   onSelect,
   onDragStart,
@@ -60,24 +64,28 @@ export function DetailedRosterPlayerCard({
 
   return (
     <div
-      draggable
-      onDragStart={drag.onDragStart}
-      onDragEnd={drag.onDragEnd}
-      onClick={onSelect}
+      draggable={!disabled}
+      onDragStart={disabled ? undefined : drag.onDragStart}
+      onDragEnd={disabled ? undefined : drag.onDragEnd}
+      onClick={disabled ? undefined : onSelect}
       role="button"
-      tabIndex={0}
-      aria-pressed={isSelected}
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      aria-pressed={!disabled && isSelected}
       onKeyDown={(e) => {
+        if (disabled) return;
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
         onSelect?.();
       }}
-      className={`group relative flex cursor-grab flex-col gap-2.5 rounded-xl border bg-surface-container p-3 transition active:cursor-grabbing ${
-        isSelected
-          ? "border-on-surface/40 bg-white/[0.06] ring-1 ring-on-surface/30"
-          : isAssigned
-            ? "border-outline-variant/20 opacity-60 grayscale"
-            : "border-outline-variant/40 hover:border-primary/60 hover:bg-surface-container-high"
+      className={`group relative flex flex-col gap-2.5 rounded-xl border bg-surface-container p-3 transition ${
+        disabled
+          ? "cursor-not-allowed border-outline-variant/20 opacity-45"
+          : isSelected
+            ? "cursor-grab active:cursor-grabbing border-on-surface/40 bg-white/[0.06] ring-1 ring-on-surface/30"
+            : isAssigned
+              ? "cursor-grab active:cursor-grabbing border-outline-variant/20 opacity-60 grayscale"
+              : "cursor-grab active:cursor-grabbing border-outline-variant/40 hover:border-primary/60 hover:bg-surface-container-high"
       }`}
       data-player-id={player.id}
       data-testid={`roster-player-detailed-${player.id}`}
@@ -95,8 +103,9 @@ export function DetailedRosterPlayerCard({
           {playerInitials(player.name, player.latinName)}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="font-headline font-bold text-sm text-on-surface truncate">
-            {displayPlayerName(player, locale)}
+          <div className="flex items-center gap-1.5 font-headline font-bold text-sm text-on-surface">
+            <span className="truncate">{displayPlayerName(player, locale)}</span>
+            <PlayerCardBadges player={player} tooltipSide="bottom" />
           </div>
           <div className="flex min-w-0 items-center gap-1.5 font-label text-kicker tracking-widest uppercase text-outline">
             <span className="truncate">{player.position}</span>
@@ -117,41 +126,25 @@ export function DetailedRosterPlayerCard({
             ) : null}
           </div>
         </div>
-        <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
+        <div className="text-right shrink-0 flex flex-col items-end gap-1">
           <div className="font-headline font-black text-lg text-primary leading-none">
             {player.overall}
           </div>
-          {/* Form — 5 dots scaled from 1-8 condition tier */}
-          <div className="flex items-center gap-0.5 justify-end">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span
-                key={i}
-                className={`w-1.5 h-1.5 rounded-full ${
-                  i < conditionDots(player.form)
-                    ? "bg-primary"
-                    : "bg-outline-variant/30"
-                }`}
-                aria-label="form"
-              />
-            ))}
-          </div>
-          {/* Stamina — 5 bars scaled from 1-8 condition tier */}
-          <div className="flex items-center gap-0.5 justify-end">
-            <AppIcon name="bolt" className="text-kicker text-outline" />
-            <div className="flex gap-0.5">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`w-1 h-2 rounded-sm ${
-                    i < conditionDots(player.stamina)
-                      ? "bg-positive"
-                      : "bg-outline-variant/30"
-                  }`}
-                  aria-label={`stamina ${player.stamina}`}
-                />
-              ))}
-            </div>
-          </div>
+          {/* Form — 4 half-step dots scaled from 0-8 */}
+          <FormDots
+            value={player.form}
+            orientation="horizontal"
+            dotSize={7}
+            label={conditionLabel(player.form, locale)}
+            title={conditionLabel(player.form, locale)}
+          />
+          {/* Stamina — horizontal battery scaled from 0-8 */}
+          <StaminaBattery
+            value={player.stamina}
+            orientation="horizontal"
+            label={`${conditionLabel(player.stamina, locale)} (${player.stamina}/8)`}
+            title={conditionLabel(player.stamina, locale)}
+          />
         </div>
       </div>
 

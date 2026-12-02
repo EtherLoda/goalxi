@@ -1,18 +1,22 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { KickerLabel } from '@/components/ui/KickerLabel';
 import { SquadPlayerDetail } from '@/components/squad/SquadPlayerDetail';
-import { DEFAULT_SQUAD_SORT, type SquadSort } from '@/components/squad/squad-sort';
+import {
+  parseSquadSort,
+  serializeSquadSort,
+  type SquadSort,
+} from '@/components/squad/squad-sort';
 import { SquadPlayerList } from '@/components/squad/SquadPlayerList';
 import { useAuth } from '@/contexts/AuthContext';
 import { isViewingOwnTeam } from '@/lib/team-view';
 import { useGameStore } from '@/stores/gameStore';
-import { conditionLabel, formToneClass, staminaToneClass } from '@/lib/condition-tone';
+import { formToneClass, staminaToneClass } from '@/lib/condition-tone';
 import { api, type Player, type PlayerEvent, type Team } from '@/lib/api';
 
 /** One "label + value" cell in the page header strip. */
@@ -48,7 +52,7 @@ function SquadSkeleton() {
 
 function SquadPageContent() {
   const t = useTranslations();
-  const { team, isLoading: authLoading } = useAuth();
+  const { user, team, isLoading: authLoading, refreshUser } = useAuth();
   const params = useParams();
   const searchParams = useSearchParams();
   const locale = params.locale as string;
@@ -75,7 +79,37 @@ function SquadPageContent() {
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [playerEvents, setPlayerEvents] = useState<PlayerEvent[]>([]);
   const [viewedTeam, setViewedTeam] = useState<Team | null>(null);
-  const [sort, setSort] = useState<SquadSort>(DEFAULT_SQUAD_SORT);
+  const [sort, setSort] = useState<SquadSort>(() => parseSquadSort(user?.squadSort));
+  const hasLocalSortChangeRef = useRef(false);
+  const sortSaveSeqRef = useRef(0);
+
+  // Hydrate saved sort preference once `user` finishes loading from AuthContext,
+  // unless the user already changed the sort locally in this mount.
+  useEffect(() => {
+    if (hasLocalSortChangeRef.current || !user) return;
+    setSort(parseSquadSort(user.squadSort));
+  }, [user]);
+
+  const handleSortChange = useCallback(
+    (next: SquadSort) => {
+      hasLocalSortChangeRef.current = true;
+      setSort(next);
+      if (!user) return;
+      const seq = ++sortSaveSeqRef.current;
+      api.users
+        .updateMe({ squadSort: serializeSquadSort(next) })
+        .then(() => {
+          if (seq === sortSaveSeqRef.current) {
+            return refreshUser();
+          }
+          return null;
+        })
+        .catch(() => {
+          // Non-fatal: keep the local sort active even if the background save fails.
+        });
+    },
+    [user, refreshUser],
+  );
 
   useEffect(() => {
     if (isViewingMyTeam || !viewTeamId) return;
@@ -198,13 +232,13 @@ function SquadPageContent() {
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat
             label={t('squad.avgStamina')}
-            value={conditionLabel(averageCondition.stamina, locale)}
+            value={averageCondition.stamina.toFixed(1)}
             tone={staminaToneClass(averageCondition.stamina)}
           />
           <span className="h-7 w-px bg-outline-variant/40" />
           <HeaderStat
             label={t('squad.avgForm')}
-            value={conditionLabel(averageCondition.form, locale)}
+            value={averageCondition.form.toFixed(1)}
             tone={formToneClass(averageCondition.form)}
           />
           <span className="h-7 w-px bg-outline-variant/40" />
@@ -232,7 +266,7 @@ function SquadPageContent() {
             onSelect={setSelectedPlayer}
             locale={locale}
             sort={sort}
-            onSortChange={setSort}
+            onSortChange={handleSortChange}
             title={t('squad.squad')}
             countLabel={`${players.length} ${t('squad.players')}`}
             emptyText={t('squad.noPlayers')}
@@ -245,7 +279,6 @@ function SquadPageContent() {
                 player={activeSelectedPlayer}
                 locale={locale}
                 events={playerEvents}
-                jerseyColor={displayTeam?.jerseyColorPrimary}
                 clubName={displayTeam?.name}
               />
             ) : (

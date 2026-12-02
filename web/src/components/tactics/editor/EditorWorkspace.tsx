@@ -12,6 +12,7 @@ import { SetPieceTakersPanel } from "../events/SetPieceTakersPanel";
 import { TacticalEventsPanel } from "../events/TacticalEventsPanel";
 import { TeamTacticPicker } from "../team-tactic/TeamTacticPicker";
 import { useTeamTactics } from "../team-tactic/use-team-tactics";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import type {
@@ -225,8 +226,9 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
         disabled={isLocked}
         attitudeRestricted={attitudeRestricted}
       />
-      <GlassPanel size="sm">
-        <div className="flex items-center gap-micro mb-tight">
+      <GlassPanel size="md">
+        <div className="mb-3 flex items-center gap-1.5">
+          <AppIcon name="strategy" className="text-base text-primary" />
           <KickerLabel>{t("title")}</KickerLabel>
         </div>
         <TeamTacticPicker
@@ -272,6 +274,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     <PlayerRoster
       players={players}
       assignedPlayerIds={assignedPlayerIds}
+      enforceSuspensions={!attitudeRestricted}
       density={density}
       onDensityChange={onDensityChange}
       selectedPlayerId={selectedPlayerId}

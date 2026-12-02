@@ -23,6 +23,7 @@ import type { Player } from '@/lib/api';
 
 export type StatSortKey =
   | 'overall'
+  | 'shirtNumber'
   | 'age'
   | 'stamina'
   | 'form'
@@ -57,6 +58,7 @@ export const DEFAULT_SQUAD_SORT: SquadSort = { key: 'overall', direction: -1 };
  */
 export const STAT_SORT_OPTIONS: readonly SortOption[] = [
   { key: 'overall', labelKey: 'sort.overall', direction: -1 },
+  { key: 'shirtNumber', labelKey: 'sort.shirtNumber', direction: 1 },
   { key: 'age', labelKey: 'sort.age', direction: 1 },
   { key: 'stamina', labelKey: 'sort.stamina', direction: 1 },
   { key: 'form', labelKey: 'sort.form', direction: -1 },
@@ -123,6 +125,8 @@ function valueOf(player: Player, key: SquadSortKey): number {
   switch (key) {
     case 'overall':
       return player.overall ?? 0;
+    case 'shirtNumber':
+      return player.shirtNumber ?? Number.MAX_SAFE_INTEGER;
     case 'age':
       return player.age * 400 + (player.ageDays ?? 0);
     case 'stamina':
@@ -140,13 +144,50 @@ function valueOf(player: Player, key: SquadSortKey): number {
   }
 }
 
+const VALID_SORT_KEYS = new Set<string>(ALL_OPTIONS.map((option) => option.key));
+
+/** Encode a `SquadSort` into a compact string persisted on `User.squadSort`. */
+export function serializeSquadSort(sort: SquadSort): string {
+  return `${sort.key}:${sort.direction === 1 ? 'asc' : 'desc'}`;
+}
+
+/**
+ * Decode a persisted `User.squadSort` string back into a `SquadSort`.
+ * Falls back to `DEFAULT_SQUAD_SORT` for null, empty, or unrecognized values.
+ */
+export function parseSquadSort(raw: string | null | undefined): SquadSort {
+  if (!raw || typeof raw !== 'string') return DEFAULT_SQUAD_SORT;
+  const lastColon = raw.lastIndexOf(':');
+  if (lastColon <= 0) return DEFAULT_SQUAD_SORT;
+
+  const key = raw.slice(0, lastColon);
+  const dir = raw.slice(lastColon + 1);
+  if (!VALID_SORT_KEYS.has(key)) return DEFAULT_SQUAD_SORT;
+  if (dir !== 'asc' && dir !== 'desc') return DEFAULT_SQUAD_SORT;
+
+  return {
+    key: key as SquadSortKey,
+    direction: dir === 'asc' ? 1 : -1,
+  };
+}
+
 export function sortSquad(
   players: readonly Player[],
   sort: SquadSort,
 ): Player[] {
   return [...players].sort((a, b) => {
-    const delta = valueOf(a, sort.key) - valueOf(b, sort.key);
-    if (delta !== 0) return delta * sort.direction;
+    if (sort.key === 'shirtNumber') {
+      const aNum = a.shirtNumber ?? null;
+      const bNum = b.shirtNumber ?? null;
+      if (aNum === null && bNum !== null) return 1;
+      if (aNum !== null && bNum === null) return -1;
+      if (aNum !== null && bNum !== null && aNum !== bNum) {
+        return (aNum - bNum) * sort.direction;
+      }
+    } else {
+      const delta = valueOf(a, sort.key) - valueOf(b, sort.key);
+      if (delta !== 0) return delta * sort.direction;
+    }
     // Equal values must not reshuffle between renders: fall back to the
     // default order (strongest first), then to the id.
     if (a.overall !== b.overall) return b.overall - a.overall;

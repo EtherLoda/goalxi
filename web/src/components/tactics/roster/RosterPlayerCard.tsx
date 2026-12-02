@@ -3,14 +3,19 @@
 import React, { useRef } from "react";
 import { useLocale } from "next-intl";
 import type { Player } from "@/lib/api";
+import { FormDots, StaminaBattery } from "@/components/player/ConditionMeters";
+import { PlayerCardBadges } from "@/components/player/PlayerCardBadges";
 import { PlayerInjuryIcon } from "@/components/player/PlayerInjuryIcon";
 import { SpecialtyIcon } from "@/components/player/SpecialtyIcon";
-import { conditionDots, conditionLabel } from "@/lib/condition-tone";
+import { conditionLabel } from "@/lib/condition-tone";
+import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { usePlayerDrag } from "../shared/usePlayerDrag";
 
 interface RosterPlayerCardProps {
   player: Player;
   isAssigned: boolean;
+  /** True when the player is suspended and cannot be picked for this match. */
+  disabled?: boolean;
   /**
    * The value of the skill the roster is currently sorted by. Present only for
    * a skill sort: the row is name-only otherwise, and a sort whose ordering
@@ -27,6 +32,7 @@ interface RosterPlayerCardProps {
 export function RosterPlayerCard({
   player,
   isAssigned,
+  disabled = false,
   metric,
   isSelected = false,
   onSelect,
@@ -34,50 +40,63 @@ export function RosterPlayerCard({
   onDragEnd,
 }: RosterPlayerCardProps) {
   const locale = useLocale();
-  const rowRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
     onEnd: onDragEnd,
-    dragImageRef: rowRef,
+    dragImageRef: avatarRef,
   });
 
-  const filled = conditionDots(player.form);
   const formLabel = conditionLabel(player.form, locale);
+  const staminaLabel = conditionLabel(player.stamina, locale);
 
   // Selection uses the same neutral ring as the pitch marker — primary is the
   // "you can drop here" colour, so borrowing it for "this is selected" would
   // make the rail lie about what can be done.
-  const tone = isSelected
-    ? "border-on-surface/40 bg-white/[0.08] ring-1 ring-on-surface/40"
-    : isAssigned
-      ? // A left edge marks "already on the pitch": the roster is one sorted
-        // list now, so that has to be readable without a divider.
-        "border-white/[0.06] border-l-2 border-l-primary/50 bg-white/[0.02]"
-      : "border-white/[0.06] hover:border-primary/30 hover:bg-surface-container-high";
+  const tone = disabled
+    ? "border-white/[0.04] bg-white/[0.01] opacity-45"
+    : isSelected
+      ? "border-on-surface/40 bg-white/[0.08] ring-1 ring-on-surface/40"
+      : isAssigned
+        ? // A left edge marks "already on the pitch": the roster is one sorted
+          // list now, so that has to be readable without a divider.
+          "border-white/[0.06] border-l-2 border-l-primary/50 bg-white/[0.02]"
+        : "border-white/[0.06] hover:border-primary/30 hover:bg-surface-container-high";
 
   return (
     <div
-      ref={rowRef}
-      draggable
-      onDragStart={drag.onDragStart}
-      onDragEnd={drag.onDragEnd}
-      onClick={onSelect}
+      draggable={!disabled}
+      onDragStart={disabled ? undefined : drag.onDragStart}
+      onDragEnd={disabled ? undefined : drag.onDragEnd}
+      onClick={disabled ? undefined : onSelect}
       role="button"
-      tabIndex={0}
-      aria-pressed={isSelected}
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      aria-pressed={!disabled && isSelected}
       onKeyDown={(e) => {
+        if (disabled) return;
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
         onSelect?.();
       }}
-      className={`group flex cursor-grab items-center gap-tight rounded-lg border px-tight py-1.5 transition-colors duration-quick active:cursor-grabbing ${tone} ${
-        isAssigned && !isSelected ? "opacity-60" : ""
-      }`}
+      className={`group flex items-center gap-tight rounded-lg border px-tight py-1.5 transition-colors duration-quick ${
+        disabled ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing"
+      } ${tone} ${!disabled && isAssigned && !isSelected ? "opacity-60" : ""}`}
       data-player-id={player.id}
       data-testid={`roster-player-${player.id}`}
     >
+      <div
+        ref={avatarRef}
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-headline text-[10px] font-extrabold leading-none ${
+          player.isGoalkeeper
+            ? "border border-tertiary/40 bg-tertiary/15 text-tertiary"
+            : "border border-primary/40 bg-primary/15 text-primary"
+        }`}
+      >
+        {playerInitials(player.name, player.latinName)}
+      </div>
       <span className="min-w-0 flex-1 truncate font-body text-sm text-on-surface">
-        {player.name}
+        {displayPlayerName(player, locale)}
       </span>
       {/* Only rendered when the player actually has one — a column of "—"
           placeholders would cost the same width and say nothing. The tooltip
@@ -99,19 +118,20 @@ export function RosterPlayerCard({
         </span>
       )}
       <PlayerInjuryIcon player={player} />
-      <span
-        role="img"
-        aria-label={formLabel}
+      <PlayerCardBadges player={player} tooltipSide="bottom" />
+      <FormDots
+        value={player.form}
+        orientation="horizontal"
+        dotSize={6.5}
+        label={formLabel}
         title={formLabel}
-        className="flex shrink-0 items-center gap-[3px]"
-      >
-        {Array.from({ length: 5 }).map((_, i) => (
-          <span
-            key={i}
-            className={`h-1.5 w-1.5 rounded-full ${i < filled ? "bg-primary" : "bg-outline-variant/30"}`}
-          />
-        ))}
-      </span>
+      />
+      <StaminaBattery
+        value={player.stamina}
+        orientation="horizontal"
+        label={`${staminaLabel} (${player.stamina}/8)`}
+        title={staminaLabel}
+      />
     </div>
   );
 }

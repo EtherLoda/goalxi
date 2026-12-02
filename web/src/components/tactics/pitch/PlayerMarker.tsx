@@ -4,8 +4,10 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import React, { useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import { MatchRatingStars } from '@/components/player/MatchRatingStars';
+import { FormDots, StaminaBattery } from '@/components/player/ConditionMeters';
+import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import type { Player } from '@/lib/api';
-import { conditionDots } from '@/lib/condition-tone';
+import { conditionLabel } from '@/lib/condition-tone';
 import { playerInitials, playerShortName } from '@/lib/player-name';
 import { calculateFullStaminaSlotRating } from '@/lib/position-rating';
 import { positionShortLabel } from '../shared/position-legend';
@@ -41,35 +43,11 @@ interface PlayerMarkerProps {
 
 const DRAG_MIME = 'application/x-goalxi-player';
 
-function levelClass(value: number): string {
-  return value >= 6 ? 'bg-positive' : value >= 4 ? 'bg-yellow-400' : 'bg-orange-500';
-}
-
-function renderVerticalStrip(
-  filled: number,
-  value: number,
-  rounded: 'full' | 'sm',
-  label: string,
-) {
-  return (
-    <div className="flex flex-col gap-px" aria-label={label} data-testid="pitch-marker-status">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <span
-          key={i}
-          className={`${rounded === 'full' ? 'w-1.5 h-1.5 rounded-full' : 'w-2.5 h-1.5 rounded-xl'} ${
-            i < filled ? levelClass(value) : 'bg-outline-variant/30'
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
-
 /**
  * Pitch-positioned player card. Round avatar + label below, with a
- * vertical form-dot strip on the left and a vertical stamina-bar strip
- * on the right. The whole element is draggable (drags set the player
- * id via custom MIME).
+ * hover-revealed vertical 4-dot form meter on the left and a vertical
+ * stamina battery on the right. The whole element is draggable (drags set
+ * the player id via custom MIME).
  *
  * When `snapshotFitness` or `snapshotStarRating` is provided, delegates
  * to `MatchPlayerMarker` for the live match view.
@@ -118,15 +96,15 @@ export function PlayerMarker({
     );
   }
 
-  // Editor / tactics view — original design
+  // Editor / tactics view — hover-revealed form dots & stamina battery
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData(DRAG_MIME, String(player.id));
     e.dataTransfer.effectAllowed = 'move';
     onDragStart?.(e);
   };
 
-  const staminaFilled = conditionDots(player.stamina);
-  const formFilled = conditionDots(player.form);
+  const formLabel = conditionLabel(player.form, locale);
+  const staminaLabel = conditionLabel(player.stamina, locale);
 
   // V03: the three ring colours now mean three different things. Green is the
   // primary action ("let go here and it will land"); gold is a warning (the
@@ -156,13 +134,21 @@ export function PlayerMarker({
       tabIndex={0}
       aria-label={`${player.name} (${player.position}) — stamina ${player.stamina}, form`}
     >
-      <div className="flex items-center gap-1">
-        {/* Form — vertical dots on the LEFT of the avatar */}
-        {renderVerticalStrip(formFilled, player.form, 'full', 'form')}
+      <div className="relative flex items-center justify-center">
+        {/* Form — 4 half-step dots on the LEFT of the avatar, shown on hover */}
+        <div className="pointer-events-none absolute -left-3.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-base group-hover:opacity-100 group-focus-visible:opacity-100">
+          <FormDots
+            value={player.form}
+            orientation="vertical"
+            dotSize={7}
+            label={formLabel}
+            data-testid="pitch-marker-status"
+          />
+        </div>
 
         {/* Avatar */}
         <div
-          className={`relative w-[52px] h-[52px] rounded-full flex items-center justify-center font-headline font-extrabold text-kicker uppercase cursor-grab active:cursor-grabbing transition-[box-shadow] duration-base ${
+          className={`relative w-[52px] h-[52px] rounded-full flex items-center justify-center font-headline text-base font-extrabold leading-none tracking-wide uppercase cursor-grab active:cursor-grabbing transition-[box-shadow] duration-base ${
             isGkSlot
               ? 'bg-tertiary/20 border-2 border-tertiary text-tertiary'
               : 'bg-primary/15 border-2 border-primary text-primary'
@@ -184,8 +170,25 @@ export function PlayerMarker({
           )}
         </div>
 
-        {/* Stamina — horizontal bars stacked VERTICALLY on the RIGHT */}
-        {renderVerticalStrip(staminaFilled, player.stamina, 'sm', `stamina ${player.stamina}`)}
+        {/* Right side: hover-revealed stamina battery + always-visible specialty below it */}
+        <div className="absolute -right-[18px] top-1/2 flex -translate-y-1/2 flex-col items-center gap-[3px]">
+          <div className="pointer-events-none opacity-0 transition-opacity duration-base group-hover:opacity-100 group-focus-visible:opacity-100">
+            <StaminaBattery
+              value={player.stamina}
+              orientation="vertical"
+              label={`${staminaLabel} (${player.stamina}/8)`}
+              data-testid="pitch-marker-status"
+            />
+          </div>
+          {player.coreSpecialty ? (
+            <SpecialtyIcon
+              code={player.coreSpecialty}
+              tier={player.coreSpecialtyTier}
+              size="sm"
+              tooltipSide="bottom"
+            />
+          ) : null}
+        </div>
       </div>
 
       {/* Bottom: on pitch show name + 100%-stamina slot stars; bench keeps slot + name + overall */}

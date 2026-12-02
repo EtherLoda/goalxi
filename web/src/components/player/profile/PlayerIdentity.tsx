@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
+import { PlayerCardBadges } from '@/components/player/PlayerCardBadges';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
 import { displayPlayerName } from '@/lib/player-name';
@@ -88,6 +89,7 @@ export function PlayerIdentity({
             </span>
           ) : null}
           <PlayerInjuryIcon player={player} />
+          <PlayerCardBadges player={player} tooltipSide="bottom" size={18} />
           {/* The id is the only stable way for a player to say "this one" in a
               support request or to a friend; the name is not unique. */}
           <span

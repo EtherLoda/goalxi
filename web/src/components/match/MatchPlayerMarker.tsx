@@ -148,7 +148,7 @@ export function MatchPlayerMarker({
           }}
         />
         <div
-          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full font-headline text-label font-extrabold uppercase ${
+          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full font-headline text-[15px] font-extrabold leading-none tracking-wide uppercase ${
             isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-ink-750' : ''
           }`}
           style={{

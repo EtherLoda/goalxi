@@ -185,9 +185,19 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const validatorPlayersById = useMemo(() => {
     const m = new Map<number, ValidatorPlayer>();
     for (const p of players)
-      m.set(p.id, { id: p.id, isGoalkeeper: p.isGoalkeeper, name: p.name });
+      m.set(p.id, {
+        id: p.id,
+        isGoalkeeper: p.isGoalkeeper,
+        name: p.name,
+        suspendedMatches: p.suspendedMatches ?? 0,
+      });
     return m;
   }, [players]);
+
+  const isCompetitiveSenior =
+    match.type !== "friendly" &&
+    match.type !== "youth_league" &&
+    !match.youthLeagueId;
 
   const teamPlayerIds = useMemo(
     () => new Set(players.map((p) => p.id)),
@@ -213,55 +223,11 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       draft: state.draft,
       teamPlayerIds,
       playersById: validatorPlayersById,
+      isCompetitiveSenior,
       tacticGate,
     };
     dispatch({ type: "REVALIDATE", ctx });
-  }, [state.draft, teamPlayerIds, validatorPlayersById, tacticGate, dispatch]);
-
-  // ---------------------------------------------------------------------
-  // Validation → toast. The inline error banner above the pitch was
-  // a debug-style block; the proper UX is to surface issues as a
-  // toast. We only fire a toast for an error key we haven't
-  // already announced in this session, so the user doesn't get
-  // re-blasted on every re-render of the same bad lineup.
-  // ---------------------------------------------------------------------
-  const seenErrorKeysRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const currentKeys = new Set(state.validation.errors.map((e) => e.key));
-    const newKeys = [...currentKeys].filter(
-      (k) => !seenErrorKeysRef.current.has(k),
-    );
-    for (const key of newKeys.slice(0, 3)) {
-      const err = state.validation.errors.find((e) => e.key === key);
-      if (err) {
-        showToast(
-          "warning",
-          t(`validation.${err.key}` as never, err.params as never),
-          "",
-        );
-      }
-    }
-    seenErrorKeysRef.current = currentKeys;
-  }, [state.validation.errors, t]);
-
-  /**
-   * The standing reason the submit button is disabled, for the mobile bar.
-   *
-   * Different from the toast above: a toast announces an issue the moment it
-   * appears and then fades, which is right for "you just did something
-   * illegal". The bottom bar needs the opposite — a persistent sentence for as
-   * long as the condition holds, because the button it explains is disabled
-   * right next to it. A lock is not a validation error and is reported
-   * separately by the countdown, so it is excluded here.
-   */
-  const firstBlocking = state.validation.errors[0];
-  const blockedReason =
-    firstBlocking && !state.lock.isLocked
-      ? t(
-          `validation.${firstBlocking.key}` as never,
-          firstBlocking.params as never,
-        )
-      : null;
+  }, [state.draft, teamPlayerIds, validatorPlayersById, isCompetitiveSenior, tacticGate, dispatch]);
 
   // ---------------------------------------------------------------------
   // Shell position (desktop tabs / mobile steps) and drag state
@@ -295,6 +261,14 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
+      if (isCompetitiveSenior && (player.suspendedMatches ?? 0) > 0) {
+        showToast(
+          "error",
+          t("validation.playerSuspended" as never, { player: player.name } as never),
+          "",
+        );
+        return;
+      }
       if (toSlot === "GK" && !player.isGoalkeeper) {
         showToast("error", t("validation.gkOnlyInGk"), "");
         return;
@@ -305,7 +279,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       }
       dispatch({ type: "ASSIGN_PITCH", from: fromSlot, to: toSlot, playerId });
     },
-    [state.lock.isLocked, playersById, dispatch, t],
+    [state.lock.isLocked, playersById, isCompetitiveSenior, dispatch, t],
   );
 
   const handleBenchDrop = useCallback(
@@ -313,6 +287,14 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       if (state.lock.isLocked) return;
       const player = playersById.get(playerId);
       if (!player) return;
+      if (isCompetitiveSenior && (player.suspendedMatches ?? 0) > 0) {
+        showToast(
+          "error",
+          t("validation.playerSuspended" as never, { player: player.name } as never),
+          "",
+        );
+        return;
+      }
       if (toSlot === "BENCH_GK" && !player.isGoalkeeper) {
         showToast("error", t("validation.benchGkOnly"), "");
         return;
@@ -323,7 +305,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       }
       dispatch({ type: "ASSIGN_BENCH", from: fromSlot, to: toSlot, playerId });
     },
-    [state.lock.isLocked, playersById, dispatch, t],
+    [state.lock.isLocked, playersById, isCompetitiveSenior, dispatch, t],
   );
 
   // ---------------------------------------------------------------------
@@ -648,8 +630,13 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     [players, starterIds],
   );
   const benchPlayersList = useMemo(
-    () => players.filter((p) => benchOnlyIds.has(p.id)),
-    [players, benchOnlyIds],
+    () =>
+      players.filter(
+        (p) =>
+          benchOnlyIds.has(p.id) &&
+          !(isCompetitiveSenior && (p.suspendedMatches ?? 0) > 0),
+      ),
+    [players, benchOnlyIds, isCompetitiveSenior],
   );
   const pitchPlayers = startersList;
 
@@ -825,7 +812,6 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           onSubmit={handleSubmit}
           canSubmit={state.validation.isValid && !state.lock.isLocked}
           isSubmitting={state.submit.isSubmitting}
-          blockedReason={blockedReason}
         />
       ) : null}
       <ToastHost />

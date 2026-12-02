@@ -196,6 +196,20 @@ export class UserEntity extends AbstractEntity {
   })
   timezone: string;
 
+  /**
+   * Persisted sort preference for the senior squad page (e.g. `"overall:desc"`,
+   * `"shirtNumber:asc"`, `"skill:finishing:desc"`). Null means use the client's
+   * default sort (`overall:desc`).
+   */
+  @Column({
+    name: 'squad_sort',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    default: null,
+  })
+  squadSort?: string | null;
+
   @DeleteDateColumn({
     name: 'deleted_at',
     type: 'timestamptz',

@@ -3,6 +3,8 @@ import {
   DEFAULT_SQUAD_SORT,
   findSortOption,
   nextSort,
+  parseSquadSort,
+  serializeSquadSort,
   SKILL_SORT_OPTIONS,
   sortSquad,
   STAT_SORT_OPTIONS,
@@ -146,6 +148,7 @@ describe('squad sort', () => {
   it('exposes the roster facts before the skills', () => {
     expect(STAT_SORT_OPTIONS.map((option) => option.key)).toEqual([
       'overall',
+      'shirtNumber',
       'age',
       'stamina',
       'form',
@@ -154,5 +157,47 @@ describe('squad sort', () => {
     ]);
     // 10 outfield + reflexes / handling / aerial — the six shared skills appear once.
     expect(SKILL_SORT_OPTIONS).toHaveLength(13);
+  });
+
+  it('sorts by shirtNumber ascending/descending while always sinking unassigned players', () => {
+    expect(findSortOption('shirtNumber').direction).toBe(1);
+
+    const players = [
+      makePlayer({ id: 1, overall: 1500, shirtNumber: null }),
+      makePlayer({ id: 2, overall: 900, shirtNumber: 10 }),
+      makePlayer({ id: 3, overall: 1100, shirtNumber: 1 }),
+      makePlayer({ id: 4, overall: 800, shirtNumber: undefined }),
+      makePlayer({ id: 5, overall: 1000, shirtNumber: 7 }),
+    ];
+
+    expect(
+      sortSquad(players, { key: 'shirtNumber', direction: 1 }).map((p) => p.id),
+    ).toEqual([3, 5, 2, 1, 4]);
+
+    expect(
+      sortSquad(players, { key: 'shirtNumber', direction: -1 }).map((p) => p.id),
+    ).toEqual([2, 5, 3, 1, 4]);
+  });
+
+  it('serializes and parses persisted sort preferences safely', () => {
+    expect(serializeSquadSort({ key: 'shirtNumber', direction: 1 })).toBe(
+      'shirtNumber:asc',
+    );
+    expect(serializeSquadSort({ key: 'skill:finishing', direction: -1 })).toBe(
+      'skill:finishing:desc',
+    );
+
+    expect(parseSquadSort('shirtNumber:asc')).toEqual({
+      key: 'shirtNumber',
+      direction: 1,
+    });
+    expect(parseSquadSort('skill:finishing:desc')).toEqual({
+      key: 'skill:finishing',
+      direction: -1,
+    });
+    expect(parseSquadSort(null)).toEqual(DEFAULT_SQUAD_SORT);
+    expect(parseSquadSort('')).toEqual(DEFAULT_SQUAD_SORT);
+    expect(parseSquadSort('bogus:asc')).toEqual(DEFAULT_SQUAD_SORT);
+    expect(parseSquadSort('overall:sideways')).toEqual(DEFAULT_SQUAD_SORT);
   });
 });

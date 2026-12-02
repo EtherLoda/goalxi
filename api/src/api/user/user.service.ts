@@ -157,6 +157,7 @@ export class UserService {
       user.preferredLanguage = dto.preferredLanguage;
     }
     if (dto.timezone !== undefined) user.timezone = dto.timezone;
+    if (dto.squadSort !== undefined) user.squadSort = dto.squadSort ?? null;
 
     const saved = await this.userRepository.save(user);
     return plainToInstance(UserResDto, saved);

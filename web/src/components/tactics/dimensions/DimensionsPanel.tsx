@@ -23,8 +23,6 @@ interface DimensionsPanelProps {
   attitudeRestricted?: boolean;
 }
 
-// Tempo（比赛节奏）2026-10-18 整体删除，见 `../types.ts`。这里保留宽度、
-// 防线与比赛态度三个开关；球队战术另有独立的 UI。
 const WIDTH_OPTIONS: DimensionOption[] = [
   { value: 'narrow', labelKey: 'pitchWidth.narrow', iconName: 'compress' },
   { value: 'balanced', labelKey: 'pitchWidth.balanced', iconName: 'open_in_full' },
@@ -59,12 +57,13 @@ export function DimensionsPanel({
   const effectiveAttitude: MatchAttitudeValue = attitudeRestricted ? 'normal' : matchAttitude;
 
   return (
-    <GlassPanel size="sm">
-      <div className="mb-3 flex items-center gap-1.5">
+    <GlassPanel size="md" className="flex flex-col gap-3.5">
+      <div className="flex items-center gap-1.5">
         <AppIcon name="tune" className="text-base text-primary" />
         <KickerLabel>{t('title')}</KickerLabel>
       </div>
-      <div className="flex flex-col gap-2">
+
+      <div className="flex flex-col gap-3">
         <DimensionSegmented
           label={t('pitchWidth.label')}
           iconName="open_in_full"
@@ -81,20 +80,24 @@ export function DimensionsPanel({
           onChange={(v) => onChange('defensiveLine', v)}
           disabled={disabled}
         />
-        <div className="mt-1 border-t border-white/[0.06] pt-2">
-          <DimensionSegmented
-            label={t('matchAttitude.label')}
-            iconName="local_fire_department"
-            value={effectiveAttitude}
-            options={ATTITUDE_OPTIONS}
-            onChange={(v) => onMatchAttitudeChange(v as MatchAttitudeValue)}
-            disabled={disabled || attitudeRestricted}
-          />
-          <p className="mt-1.5 pl-[108px] text-[11px] leading-relaxed text-on-surface-variant">
+      </div>
+
+      <div className="border-t border-white/[0.06] pt-3">
+        <DimensionSegmented
+          label={t('matchAttitude.label')}
+          iconName="local_fire_department"
+          value={effectiveAttitude}
+          options={ATTITUDE_OPTIONS}
+          onChange={(v) => onMatchAttitudeChange(v as MatchAttitudeValue)}
+          disabled={disabled || attitudeRestricted}
+        />
+        <div className="mt-2 flex items-start gap-2 rounded-lg border border-white/[0.05] bg-white/[0.025] px-2.5 py-2 text-[11px] leading-relaxed text-on-surface-variant/85">
+          <AppIcon name="info" className="mt-0.5 shrink-0 text-[13px] text-outline" />
+          <span className="min-w-0">
             {attitudeRestricted
               ? t('matchAttitude.restrictedHint')
               : t(`matchAttitude.hint.${effectiveAttitude}` as never)}
-          </p>
+          </span>
         </div>
       </div>
     </GlassPanel>

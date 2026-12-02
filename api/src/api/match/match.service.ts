@@ -629,7 +629,7 @@ export class MatchService {
     // Validate lineup
     const teamPlayers = await this.playerRepository.find({
       where: { teamId },
-      select: ['id', 'isGoalkeeper'],
+      select: ['id', 'isGoalkeeper', 'name', 'suspendedMatches'],
     });
     const teamPlayerIds = teamPlayers.map((p) => p.id);
 
@@ -637,8 +637,10 @@ export class MatchService {
     // normalises ids to strings internally, so we can hand it the raw int
     // ids here without the previous `String(p.id)` wrapping.
     const playerRoles = new Map<string, boolean>();
+    const playersById = new Map<number, PlayerEntity>();
     teamPlayers.forEach((p) => {
       playerRoles.set(String(p.id), p.isGoalkeeper);
+      playersById.set(p.id, p);
     });
 
     const validation = LineupValidator.validate(
@@ -657,6 +659,27 @@ export class MatchService {
     // round-trip with the current `Player.id` being an int.
     const lineupV2 = this.normaliseLineup(lineup);
     const substitutionsV2 = this.normaliseSubstitutions(substitutions);
+
+    // Block suspended players from being fielded in competitive senior matches
+    // (friendlies and youth fixtures do not enforce senior match bans).
+    if (isCompetitiveSenior) {
+      const selectedIds = new Set<number>(Object.values(lineupV2));
+      for (const sub of substitutionsV2 ?? []) {
+        if (typeof sub.in === 'number') selectedIds.add(sub.in);
+      }
+      const suspendedNames: string[] = [];
+      for (const pid of selectedIds) {
+        const p = playersById.get(pid);
+        if (p && (p.suspendedMatches ?? 0) > 0) {
+          suspendedNames.push(p.name || `#${pid}`);
+        }
+      }
+      if (suspendedNames.length > 0) {
+        throw new BadRequestException(
+          `Suspended player(s) cannot be fielded in this match: ${suspendedNames.join(', ')}`,
+        );
+      }
+    }
     const resolvedFreeKickTakerId =
       freeKickTakerId !== undefined
         ? this.normaliseSetPieceTaker(freeKickTakerId, lineupV2)

@@ -65,6 +65,45 @@ export function conditionDots(value: number, maxDots: number = 5): number {
   return Math.max(1, Math.min(maxDots, Math.round((level / CONDITION_LEVEL_MAX) * maxDots)));
 }
 
+/** Four-step colour band for the 0–8 form dots (4 dots) and stamina battery. */
+export type MeterColorBand = 'red' | 'orange' | 'yellow' | 'green';
+
+/**
+ * Convert a 0–8 form score onto a 0..4 half-step dot scale (2 points = 1 dot).
+ * Example: form 5 -> 2.5 dots, form 6 -> 3 dots, form 8 -> 4 dots.
+ */
+export function formDotScore(value: number): number {
+  if (!Number.isFinite(value)) return 2;
+  const clamped = Math.max(CONDITION_LEVEL_MIN, Math.min(CONDITION_LEVEL_MAX, value));
+  return Math.round(clamped) / 2;
+}
+
+/**
+ * Map a 0..4 dot score onto its visual colour band:
+ *  - <= 1 dot: red
+ *  - <= 2 dots: orange
+ *  - <= 3 dots: yellow
+ *  - > 3 dots: green
+ */
+export function formDotColorBand(dots: number): MeterColorBand {
+  if (dots <= 1) return 'red';
+  if (dots <= 2) return 'orange';
+  if (dots <= 3) return 'yellow';
+  return 'green';
+}
+
+/** Convert a 0–8 stamina score onto a 0..1 battery fill ratio. */
+export function staminaBatteryRatio(value: number): number {
+  if (!Number.isFinite(value)) return 0.5;
+  const clamped = Math.max(CONDITION_LEVEL_MIN, Math.min(CONDITION_LEVEL_MAX, value));
+  return clamped / CONDITION_LEVEL_MAX;
+}
+
+/** Map a 0–8 stamina score onto the same 4-step red/orange/yellow/green band. */
+export function staminaBatteryColorBand(value: number): MeterColorBand {
+  return formDotColorBand(formDotScore(value));
+}
+
 export function staminaTier(value: number): StaminaTier {
   return conditionToneBand(value);
 }

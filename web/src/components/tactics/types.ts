@@ -137,26 +137,26 @@ export const PITCH_COORDS: Readonly<Record<PitchSlot, { x: number; y: number }>>
   LWB: { x: 8, y: 68 },
   RWB: { x: 92, y: 68 },
   // Defensive midfield
-  DMFL: { x: 32, y: 60 },
-  DMF: { x: 50, y: 62 },
-  DMFR: { x: 68, y: 60 },
+  DMFL: { x: 32, y: 62 },
+  DMF: { x: 50, y: 63 },
+  DMFR: { x: 68, y: 62 },
   // Central midfield
-  CML: { x: 32, y: 46 },
-  CM: { x: 50, y: 44 },
-  CMR: { x: 68, y: 46 },
+  CML: { x: 32, y: 50 },
+  CM: { x: 50, y: 49 },
+  CMR: { x: 68, y: 50 },
   // Attacking midfield
-  CAML: { x: 32, y: 30 },
-  CAM: { x: 50, y: 28 },
-  CAMR: { x: 68, y: 30 },
+  CAML: { x: 32, y: 36 },
+  CAM: { x: 50, y: 35 },
+  CAMR: { x: 68, y: 36 },
   // Wide midfield
-  LM: { x: 10, y: 44 },
-  RM: { x: 90, y: 44 },
+  LM: { x: 10, y: 49 },
+  RM: { x: 90, y: 49 },
   // Forwards
-  LW: { x: 14, y: 18 },
-  RW: { x: 86, y: 18 },
-  CFL: { x: 35, y: 14 },
-  CF: { x: 50, y: 10 },
-  CFR: { x: 65, y: 14 },
+  LW: { x: 14, y: 25 },
+  RW: { x: 86, y: 25 },
+  CFL: { x: 35, y: 22 },
+  CF: { x: 50, y: 20 },
+  CFR: { x: 65, y: 22 },
 };
 
 // ============================================================================

@@ -107,4 +107,23 @@ describe('UserService.changePassword', () => {
     // "keep current, kill the rest" policy — assert its presence.
     expect(JSON.stringify(criteria.id)).toContain('s-current');
   });
+
+  it('persists and clears squadSort via updateMe', async () => {
+    const user = buildUser({ squadSort: null });
+    userRepo.findOneByOrFail.mockResolvedValueOnce(user);
+
+    const saved = await service.updateMe('u-1' as any, {
+      squadSort: 'shirtNumber:asc',
+    });
+
+    expect(user.squadSort).toBe('shirtNumber:asc');
+    expect(saved.squadSort).toBe('shirtNumber:asc');
+
+    userRepo.findOneByOrFail.mockResolvedValueOnce(user);
+    const cleared = await service.updateMe('u-1' as any, {
+      squadSort: null,
+    });
+    expect(user.squadSort).toBeNull();
+    expect(cleared.squadSort).toBeNull();
+  });
 });

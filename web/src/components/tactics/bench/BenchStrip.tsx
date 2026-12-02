@@ -47,7 +47,6 @@ export function BenchStrip({
     <div className="w-full rounded-2xl bg-surface-container/60 border border-white/[0.06] p-panel">
       <div className="mb-tight flex items-center justify-between px-micro">
         <KickerLabel>{t('title')}</KickerLabel>
-        <span className="font-label text-kicker text-on-surface-variant/75">{t('hint')}</span>
       </div>
       <div className="grid grid-cols-3 gap-tight sm:grid-cols-6">
         {BENCH_SLOTS.map((slot) => {

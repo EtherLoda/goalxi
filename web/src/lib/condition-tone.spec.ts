@@ -3,8 +3,12 @@ import {
   conditionLabel,
   conditionLevel,
   conditionToneClass,
+  formDotColorBand,
+  formDotScore,
   formTier,
   formToneClass,
+  staminaBatteryColorBand,
+  staminaBatteryRatio,
   staminaTier,
   staminaToneClass,
 } from './condition-tone';
@@ -74,5 +78,35 @@ describe('unified 0-8 condition tiers', () => {
     for (let i = 1; i < dots.length; i++) {
       expect(dots[i]).toBeGreaterThanOrEqual(dots[i - 1]);
     }
+  });
+
+  it('maps 0..8 form values onto 0..4 half-step dots with red/orange/yellow/green bands', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map((v) => formDotScore(v))).toEqual([
+      0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4,
+    ]);
+    expect(
+      [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4].map((d) => formDotColorBand(d)),
+    ).toEqual([
+      'red',
+      'red',
+      'red',
+      'orange',
+      'orange',
+      'yellow',
+      'yellow',
+      'green',
+      'green',
+    ]);
+  });
+
+  it('maps 0..8 stamina values onto 0..1 battery ratio and 4-step bands', () => {
+    expect(staminaBatteryRatio(0)).toBe(0);
+    expect(staminaBatteryRatio(4)).toBe(0.5);
+    expect(staminaBatteryRatio(5)).toBe(0.625);
+    expect(staminaBatteryRatio(8)).toBe(1);
+    expect(staminaBatteryColorBand(2)).toBe('red');
+    expect(staminaBatteryColorBand(4)).toBe('orange');
+    expect(staminaBatteryColorBand(6)).toBe('yellow');
+    expect(staminaBatteryColorBand(7)).toBe('green');
   });
 });

@@ -119,9 +119,11 @@ export const YellowCardIcon: React.FC<CommentaryIconProps> = ({ size, className 
 
 export const RedCardIcon: React.FC<CommentaryIconProps> = ({ size, className }) => (
   <svg {...base(size)} className={className}>
-    <rect x="6.2" y="2.2" width="11.6" height="19.6" rx="1.7" fill={RED} stroke={SLATE} strokeWidth="1.6" />
-    <rect x="6.2" y="15.2" width="11.6" height="3.8" fill={WHITE} opacity="0.94" />
-    <path d="M6.2 15.2 L17.8 15.2 M6.2 19 L17.8 19" stroke={SLATE} strokeWidth="1.2" />
+    <g transform="rotate(-11 12 12)">
+      <rect x="6.4" y="2.8" width="11.2" height="18.4" rx="1.7" fill={RED} stroke={SLATE} strokeWidth="1.6" />
+      <rect x="8.4" y="7" width="7.2" height="1.8" rx="0.6" fill={SLATE} opacity="0.62" />
+      <rect x="8.4" y="10.6" width="7.2" height="1.8" rx="0.6" fill={SLATE} opacity="0.34" />
+    </g>
   </svg>
 );
 

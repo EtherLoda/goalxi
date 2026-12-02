@@ -142,9 +142,6 @@ export function TacticalEventsPanel({
                 <p className="mt-1.5 max-w-[300px] px-4 font-body text-label leading-relaxed text-on-surface-variant/75">
                   {t("emptyHint")}
                 </p>
-                <p className="mt-2 max-w-[300px] px-4 font-body text-kicker leading-relaxed text-primary/70">
-                  {t("dragHint")}
-                </p>
               </div>
             ) : (
               <div className="space-y-2 pr-1">

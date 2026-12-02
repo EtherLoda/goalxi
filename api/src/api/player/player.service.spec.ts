@@ -1,10 +1,12 @@
 import {
   currentGameDay,
   GAME_SETTINGS,
+  PlayerCompetitionStatsEntity,
   PlayerEntity,
   StaffEntity,
 } from '@goalxi/database';
 import { Test, TestingModule } from '@nestjs/testing';
+import { GameStateService } from '../game/game-state.service';
 import { CreatePlayerReqDto } from './dto/create-player.req.dto';
 import { UpdatePlayerReqDto } from './dto/update-player.req.dto';
 import { PlayerService } from './player.service';
@@ -358,6 +360,44 @@ describe('PlayerService', () => {
       expect(result.injuryType).toBe('muscle');
       expect(result.injuryState).toBe('severe');
       expect(result.estimatedRecoveryDays).toBeGreaterThan(0);
+    });
+
+    it('aggregates current-season yellow and red cards across competitions', async () => {
+      const mockGameState = {
+        getCurrentSeasonWeek: jest.fn().mockReturnValue({ season: 3, week: 5 }),
+      } as unknown as GameStateService;
+      const serviceWithClock = new PlayerService(mockGameState);
+
+      const player = Object.assign(new PlayerEntity(), {
+        id: VALID_NUMERIC_ID,
+        name: 'F1',
+        activeYellowCards: 2,
+        suspendedMatches: 1,
+        currentSkills: {
+          physical: {},
+          technical: {},
+          mental: {},
+          setPieces: {},
+        },
+        potentialSkills: {
+          physical: {},
+          technical: {},
+          mental: {},
+          setPieces: {},
+        },
+      });
+      (PlayerEntity.findOne as jest.Mock).mockResolvedValue(player);
+      jest.spyOn(PlayerCompetitionStatsEntity, 'find').mockResolvedValue([
+        { playerId: VALID_NUMERIC_ID, yellowCards: 2, redCards: 0 } as any,
+        { playerId: VALID_NUMERIC_ID, yellowCards: 1, redCards: 1 } as any,
+      ]);
+
+      const result = await serviceWithClock.findOne(String(VALID_NUMERIC_ID));
+
+      expect(result.yellowCards).toBe(3);
+      expect(result.redCards).toBe(1);
+      expect(result.activeYellowCards).toBe(2);
+      expect(result.suspendedMatches).toBe(1);
     });
   });
 });

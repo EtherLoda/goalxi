@@ -1079,11 +1079,16 @@
       "groupStatus": "球队状态",
       "groupSkills": "按技能",
       "overall": "综合",
+      "shirtNumber": "球衣号",
       "age": "年龄",
       "stamina": "体能",
       "form": "状态",
       "experience": "经验",
       "wage": "周薪"
+    },
+    "cards": {
+      "yellowActive": "累计 {count} 张黄牌（再得 {remaining} 张变红牌停赛 1 场）",
+      "suspended": "红牌停赛（剩余 {count} 场）"
     },
     "avgStamina": "平均体能",
     "avgForm": "平均状态",
@@ -2691,6 +2696,7 @@
       "invalidSlot": "无效的位置: {slot}",
       "duplicatePlayer": "球员 {player} 被分配到多个位置",
       "playerNotInTeam": "球员 {player} 不在你的球队中",
+      "playerSuspended": "球员 {player} 正处于停赛期，无法出场",
       "eventPlayerMissing": "第 {minute} 分钟调整中的球员不在场上",
       "eventMinuteMissing": "有变化还没设置时间（0 分不算），拖一下滑杆选个分钟数",
       "moveToSamePosition": "不能将球员移至其当前所在位置",

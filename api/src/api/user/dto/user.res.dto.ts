@@ -73,6 +73,11 @@ export class UserResDto {
   @Expose()
   timezone: string;
 
+  /** Persisted senior squad sort preference (e.g. `'shirtNumber:asc'`). */
+  @StringFieldOptional({ nullable: true })
+  @Expose()
+  squadSort?: string | null;
+
   @ClassField(() => Date)
   @Expose()
   createdAt: Date;
