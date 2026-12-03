@@ -45,14 +45,14 @@ export class CupBracketSlotEntity extends AbstractEntity {
   @Column({ name: 'cup_id', type: 'int', nullable: false })
   cupId!: number;
 
-  @ManyToOne(() => CupEntity)
+  @ManyToOne(() => CupEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'cup_id' })
   cup?: CupEntity;
 
   @Column({ name: 'round_id', type: 'int', nullable: false })
   roundId!: number;
 
-  @ManyToOne(() => CupRoundEntity)
+  @ManyToOne(() => CupRoundEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'round_id' })
   round?: CupRoundEntity;
 
@@ -70,11 +70,11 @@ export class CupBracketSlotEntity extends AbstractEntity {
   @Column({ name: 'away_team_id', type: 'int', nullable: true })
   awayTeamId?: number | null;
 
-  @ManyToOne(() => TeamEntity)
+  @ManyToOne(() => TeamEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'home_team_id' })
   homeTeam?: TeamEntity;
 
-  @ManyToOne(() => TeamEntity)
+  @ManyToOne(() => TeamEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'away_team_id' })
   awayTeam?: TeamEntity;
 
@@ -85,7 +85,7 @@ export class CupBracketSlotEntity extends AbstractEntity {
   @Column({ name: 'match_id', type: 'int', nullable: true })
   matchId?: number | null;
 
-  @ManyToOne(() => MatchEntity)
+  @ManyToOne(() => MatchEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'match_id' })
   match?: MatchEntity;
 
@@ -97,6 +97,10 @@ export class CupBracketSlotEntity extends AbstractEntity {
   @Column({ name: 'winner_team_id', type: 'int', nullable: true })
   winnerTeamId?: number | null;
 
+  @ManyToOne(() => TeamEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'winner_team_id' })
+  winnerTeam?: TeamEntity;
+
   /**
    * The slot in the previous round whose winner populated this
    * slot. NULL for round 0 (the team entered the cup directly)
@@ -107,7 +111,7 @@ export class CupBracketSlotEntity extends AbstractEntity {
   @Column({ name: 'source_slot_id', type: 'int', nullable: true })
   sourceSlotId?: number | null;
 
-  @ManyToOne(() => CupBracketSlotEntity)
+  @ManyToOne(() => CupBracketSlotEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'source_slot_id' })
   sourceSlot?: CupBracketSlotEntity;
 

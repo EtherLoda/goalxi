@@ -57,7 +57,7 @@ export class CupRoundEntity extends AbstractEntity {
   @Column({ name: 'cup_id', type: 'int', nullable: false })
   cupId!: number;
 
-  @ManyToOne(() => CupEntity)
+  @ManyToOne(() => CupEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'cup_id' })
   cup?: CupEntity;
 

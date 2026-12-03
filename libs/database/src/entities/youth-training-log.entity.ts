@@ -1,6 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { AbstractEntity } from './abstract.entity';
-import { PlayerEntity } from './player.entity';
+import { YouthPlayerEntity } from './youth-player.entity';
 import { TeamEntity } from './team.entity';
 import type { YouthFogReveal } from '../services/youth-fog';
 
@@ -71,9 +71,9 @@ export class YouthTrainingLogEntity extends AbstractEntity {
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
 
-    @ManyToOne(() => PlayerEntity, { onDelete: 'CASCADE' })
+    @ManyToOne(() => YouthPlayerEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'player_id' })
-    player?: PlayerEntity;
+    player?: YouthPlayerEntity;
 
     @Column({ name: 'team_id', type: 'int' })
     teamId!: number;

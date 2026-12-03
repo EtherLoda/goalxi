@@ -25,29 +25,29 @@ GoalXI uses a **tier label set** to translate skill and experience values (0-20)
 
 ## Full label table
 
-| Value range | L | English | 中文 | Rough meaning |
-|---|---|---|---|---|
-| 0 | **L0** | None | 无 | no data / can't play |
-| 1 | **L1** | Terrible | 糟糕 | amateur |
-| 2 | **L2** | Poor | 差劲 | well below average |
-| 3 | **L3** | Weak | 欠佳 | below average |
-| 4 | **L4** | Average | 一般 | league average |
-| 5 | **L5** | Passable | 合格 | bench-worthy |
-| 6 | **L6** | Good | 良好 | rotation |
-| 7 | **L7** | Solid | 稳健 | mid-table starter |
-| 8 | **L8** | Excellent | 优秀 | strong-team starter |
-| 9 | **L9** | Formidable | 强大 | top-team starter |
-| 10 | **L10** | Outstanding | 杰出 | near-national-team |
-| 11 | **L11** | Superb | 精湛 | national-team level |
-| 12 | **L12** | Apex | 顶尖 | league best |
-| 13 | **L13** | Superior | 卓越 | league MVP contender |
-| 14 | **L14** | World-Class | 超一流 | international |
-| 15 | **L15** | Magnificent | 卓绝 | top European |
-| 16 | **L16** | Exceptional | 出类拔萃 | elite European |
-| 17 | **L17** | Peerless | 举世无双 | world-class |
-| 18 | **L18** | Unmatched | 登峰造极 | generational |
-| 19 | **L19** | Transcendent | 空前绝后 | historic |
-| 20 | **L20** | Beyond Compare | 化境 | maxed ceiling |
+| Value range | L       | English        | 中文     | Rough meaning        |
+| ----------- | ------- | -------------- | -------- | -------------------- |
+| 0           | **L0**  | None           | 无       | no data / can't play |
+| 1           | **L1**  | Terrible       | 糟糕     | amateur              |
+| 2           | **L2**  | Poor           | 差劲     | well below average   |
+| 3           | **L3**  | Weak           | 欠佳     | below average        |
+| 4           | **L4**  | Average        | 一般     | league average       |
+| 5           | **L5**  | Passable       | 合格     | bench-worthy         |
+| 6           | **L6**  | Good           | 良好     | rotation             |
+| 7           | **L7**  | Solid          | 稳固     | mid-table starter    |
+| 8           | **L8**  | Excellent      | 优秀     | strong-team starter  |
+| 9           | **L9**  | Formidable     | 强大     | top-team starter     |
+| 10          | **L10** | Outstanding    | 杰出     | near-national-team   |
+| 11          | **L11** | Superb         | 精湛     | national-team level  |
+| 12          | **L12** | Apex           | 顶尖     | league best          |
+| 13          | **L13** | Superior       | 卓越     | league MVP contender |
+| 14          | **L14** | World-Class    | 超一流   | international        |
+| 15          | **L15** | Magnificent    | 卓绝     | top European         |
+| 16          | **L16** | Exceptional    | 出类拔萃 | elite European       |
+| 17          | **L17** | Peerless       | 举世无双 | world-class          |
+| 18          | **L18** | Unmatched      | 登峰造极 | generational         |
+| 19          | **L19** | Transcendent   | 空前绝后 | historic             |
+| 20          | **L20** | Beyond Compare | 化境     | maxed ceiling        |
 
 > **The "rough meaning" is just a guideline** — actual strength is determined by **PWI** and the position fit, not the tier label. An L12 winger isn't necessarily stronger than an L10 CF.
 
@@ -86,13 +86,13 @@ So an L20 veteran can actually be at very different XP totals (just-reached L20 
 
 ## Relationship to other concepts
 
-| Concept | Relation |
-|---|---|
-| **Skills** (Ch 2) | skill 0-20 → label, per skill |
-| **PWI / overall** (Ch 4) | headline skills + potential + form combined, **not** the tier label |
-| **Experience / level** (Ch 4) | cumulative XP → label, caps at L20 |
-| **Position** (Ch 3) | headline skills + position = player's value to the team, **not** the tier label |
-| **potentialLevel** (Ch 4) | potential uses **this same 0–20 label set**: the average ceiling of the four strongest skills, e.g. "Apex (12)" |
+| Concept                       | Relation                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Skills** (Ch 2)             | skill 0-20 → label, per skill                                                                                   |
+| **PWI / overall** (Ch 4)      | headline skills + potential + form combined, **not** the tier label                                             |
+| **Experience / level** (Ch 4) | cumulative XP → label, caps at L20                                                                              |
+| **Position** (Ch 3)           | headline skills + position = player's value to the team, **not** the tier label                                 |
+| **potentialLevel** (Ch 4)     | potential uses **this same 0–20 label set**: the average ceiling of the four strongest skills, e.g. "Apex (12)" |
 
 > Potential and skill / experience grades **share one scale**: "Potential Apex" and "Passing Apex" are both level 12.
 

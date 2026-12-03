@@ -22,39 +22,58 @@
  */
 
 export type SkillTierLevel =
-    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
-    | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
+  | 0
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13
+  | 14
+  | 15
+  | 16
+  | 17
+  | 18
+  | 19
+  | 20;
 
 export type SkillTierLocale = "zh" | "en";
 
 export interface SkillTier {
-    readonly level: SkillTierLevel;
-    readonly zh: string;
-    readonly en: string;
+  readonly level: SkillTierLevel;
+  readonly zh: string;
+  readonly en: string;
 }
 
 export const SKILL_TIERS: readonly SkillTier[] = [
-    { level: 0,  zh: "无",  en: "None" },
-    { level: 1,  zh: "糟糕",  en: "Terrible" },
-    { level: 2,  zh: "差劲",  en: "Poor" },
-    { level: 3,  zh: "欠佳",  en: "Weak" },
-    { level: 4,  zh: "一般",  en: "Average" },
-    { level: 5,  zh: "合格",  en: "Passable" },
-    { level: 6,  zh: "良好",  en: "Good" },
-    { level: 7,  zh: "稳健",  en: "Solid" },
-    { level: 8,  zh: "优秀",  en: "Excellent" },
-    { level: 9,  zh: "强大",  en: "Formidable" },
-    { level: 10, zh: "杰出", en: "Outstanding" },
-    { level: 11, zh: "精湛", en: "Superb" },
-    { level: 12, zh: "顶尖", en: "Apex" },
-    { level: 13, zh: "卓越", en: "Superior" },
-    { level: 14, zh: "超一流", en: "World-Class" },
-    { level: 15, zh: "卓绝", en: "Magnificent" },
-    { level: 16, zh: "出类拔萃", en: "Exceptional" },
-    { level: 17, zh: "举世无双", en: "Peerless" },
-    { level: 18, zh: "登峰造极", en: "Unmatched" },
-    { level: 19, zh: "空前绝后", en: "Transcendent" },
-    { level: 20, zh: "化境", en: "Beyond Compare" },
+  { level: 0, zh: "无", en: "None" },
+  { level: 1, zh: "糟糕", en: "Terrible" },
+  { level: 2, zh: "差劲", en: "Poor" },
+  { level: 3, zh: "欠佳", en: "Weak" },
+  { level: 4, zh: "一般", en: "Average" },
+  { level: 5, zh: "合格", en: "Passable" },
+  { level: 6, zh: "良好", en: "Good" },
+  { level: 7, zh: "稳固", en: "Solid" },
+  { level: 8, zh: "优秀", en: "Excellent" },
+  { level: 9, zh: "强大", en: "Formidable" },
+  { level: 10, zh: "杰出", en: "Outstanding" },
+  { level: 11, zh: "精湛", en: "Superb" },
+  { level: 12, zh: "顶尖", en: "Apex" },
+  { level: 13, zh: "卓越", en: "Superior" },
+  { level: 14, zh: "超一流", en: "World-Class" },
+  { level: 15, zh: "卓绝", en: "Magnificent" },
+  { level: 16, zh: "出类拔萃", en: "Exceptional" },
+  { level: 17, zh: "举世无双", en: "Peerless" },
+  { level: 18, zh: "登峰造极", en: "Unmatched" },
+  { level: 19, zh: "空前绝后", en: "Transcendent" },
+  { level: 20, zh: "化境", en: "Beyond Compare" },
 ];
 
 /**
@@ -63,18 +82,18 @@ export const SKILL_TIERS: readonly SkillTier[] = [
  *   cost(L) = 10 + 2L  ->  L1=10, L2=22, L5=70, L10=190, L15=360, L20=580.
  */
 export function getExperienceLevel(totalExperience: number): number {
-    if (!Number.isFinite(totalExperience) || totalExperience <= 0) {
-        return 0;
-    }
-    let level = 0;
-    let remaining = totalExperience;
-    while (true) {
-        const cost = 10 + 2 * level;
-        if (remaining < cost) break;
-        remaining -= cost;
-        level += 1;
-    }
-    return level;
+  if (!Number.isFinite(totalExperience) || totalExperience <= 0) {
+    return 0;
+  }
+  let level = 0;
+  let remaining = totalExperience;
+  while (true) {
+    const cost = 10 + 2 * level;
+    if (remaining < cost) break;
+    remaining -= cost;
+    level += 1;
+  }
+  return level;
 }
 
 /**
@@ -83,13 +102,12 @@ export function getExperienceLevel(totalExperience: number): number {
  * Non-integer values are floored.
  */
 export function getSkillTierLabel(
-    level: number,
-    locale: SkillTierLocale = "en",
+  level: number,
+  locale: SkillTierLocale = "en",
 ): string {
-    if (!Number.isFinite(level)) {
-        return SKILL_TIERS[0][locale];
-    }
-    const clamped = Math.max(0, Math.min(20, Math.floor(level)));
-    return SKILL_TIERS[clamped][locale];
+  if (!Number.isFinite(level)) {
+    return SKILL_TIERS[0][locale];
+  }
+  const clamped = Math.max(0, Math.min(20, Math.floor(level)));
+  return SKILL_TIERS[clamped][locale];
 }
-

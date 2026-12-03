@@ -147,7 +147,7 @@ export function LaneStrengthPreview({
                     {LANES.map((lane) => (
                       <span
                         key={lane}
-                        className="text-center font-label text-[10px] font-bold uppercase tracking-widest text-on-surface-variant"
+                        className="text-center font-label text-kicker font-bold uppercase tracking-widest text-on-surface-variant"
                       >
                         {t(`lanes.${lane}`)}
                       </span>
@@ -234,7 +234,7 @@ export function LaneStrengthPreview({
               {activeModifiers.map((label) => (
                 <span
                   key={label}
-                  className="rounded-md bg-primary/15 px-1.5 py-0.5 font-label text-[9px] font-bold text-primary"
+                  className="rounded-md bg-primary/15 px-1.5 py-0.5 font-label text-kicker font-bold text-primary"
                 >
                   {label}
                 </span>

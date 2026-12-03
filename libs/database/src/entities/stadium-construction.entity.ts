@@ -57,7 +57,7 @@ export class StadiumConstructionEntity extends AbstractEntity {
   @Column({ name: 'team_id', type: 'int' })
   teamId!: number;
 
-  @ManyToOne(() => TeamEntity)
+  @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'team_id' })
   team?: TeamEntity;
 

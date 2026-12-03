@@ -86,6 +86,6 @@ describe("buildCoachTrainingNote", () => {
     });
     expect(text).toContain("王五");
     expect(text).toContain("冷静");
-    expect(text).toContain("稳健");
+    expect(text).toContain("稳固");
   });
 });

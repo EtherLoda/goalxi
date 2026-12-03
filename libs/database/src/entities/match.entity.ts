@@ -318,7 +318,7 @@ export class MatchEntity extends AbstractEntity {
     @Column({ name: 'stadium_id', type: 'int', nullable: true })
     stadiumId?: number | null;
 
-    @ManyToOne(() => StadiumEntity, { nullable: true })
+    @ManyToOne(() => StadiumEntity, { nullable: true, onDelete: 'SET NULL' })
     @JoinColumn({ name: 'stadium_id' })
     stadium?: StadiumEntity;
 

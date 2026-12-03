@@ -18,16 +18,16 @@ describe("laneStrengthTier", () => {
     // shows as the primary text.
     const cases: Array<[number, string, string]> = [
       // [value, zh, en]
-      [0,  "无",       "None"],
-      [1,  "糟糕",   "Terrible"],
-      [4,  "一般",    "Average"],
-      [6,  "良好",    "Good"],
-      [7,  "稳健",    "Solid"],
-      [8,  "优秀",   "Excellent"],
-      [10, "杰出",   "Outstanding"],
-      [12, "顶尖",   "Apex"],
+      [0, "无", "None"],
+      [1, "糟糕", "Terrible"],
+      [4, "一般", "Average"],
+      [6, "良好", "Good"],
+      [7, "稳固", "Solid"],
+      [8, "优秀", "Excellent"],
+      [10, "杰出", "Outstanding"],
+      [12, "顶尖", "Apex"],
       [16, "出类拔萃", "Exceptional"],
-      [20, "化境",   "Beyond Compare"],
+      [20, "化境", "Beyond Compare"],
     ];
     for (const [value, zh, en] of cases) {
       it(`value ${value} -> "${zh}" (zh) / "${en}" (en)`, () => {
@@ -44,9 +44,9 @@ describe("laneStrengthTier", () => {
     // page's `lane strength 7.7 -> 良好+` display.
     it("value 7.7 -> L7 + `+` (solid+)", () => {
       const zh = laneStrengthTier(7.7, "zh");
-      expect(zh.label).toBe("稳健");
+      expect(zh.label).toBe("稳固");
       expect(zh.hasPlus).toBe(true);
-      expect(zh.labelWithPlus).toBe("稳健+");
+      expect(zh.labelWithPlus).toBe("稳固+");
 
       const en = laneStrengthTier(7.7, "en");
       expect(en.label).toBe("Solid");
@@ -58,7 +58,7 @@ describe("laneStrengthTier", () => {
       // Exact integer — the user prompt example for the "no modifier" case.
       const zh = laneStrengthTier(7.0, "zh");
       expect(zh.hasPlus).toBe(false);
-      expect(zh.labelWithPlus).toBe("稳健");
+      expect(zh.labelWithPlus).toBe("稳固");
     });
 
     it("value 7.4 -> L7 only (fractional below 0.5 threshold)", () => {
@@ -112,19 +112,19 @@ describe("laneStrengthTierColor", () => {
   it("clamps to the 0-20 range and pins the 4-band ramp", () => {
     // [value, expected color]
     const cases: Array<[number, "amber" | "green" | "blue" | "gray"]> = [
-      [-1,  "gray"],   // below 0 -> gray
-      [0,   "gray"],
-      [4,   "gray"],   // < 8
+      [-1, "gray"], // below 0 -> gray
+      [0, "gray"],
+      [4, "gray"], // < 8
       [7.9, "gray"],
-      [8,   "blue"],   // 优秀 tier
-      [11,  "blue"],
-      [11.9,"blue"],
-      [12,  "green"],  // 顶尖+ tier
-      [15.9,"green"],
-      [16,  "amber"],  // 化境 tier
-      [20,  "amber"],
-      [25,  "amber"],  // clamp
-      [NaN, "gray"],   // defensive fallback
+      [8, "blue"], // 优秀 tier
+      [11, "blue"],
+      [11.9, "blue"],
+      [12, "green"], // 顶尖+ tier
+      [15.9, "green"],
+      [16, "amber"], // 化境 tier
+      [20, "amber"],
+      [25, "amber"], // clamp
+      [NaN, "gray"], // defensive fallback
     ];
     for (const [v, expected] of cases) {
       expect(laneStrengthTierColor(v)).toBe(expected);

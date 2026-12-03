@@ -1595,7 +1595,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "match"
-            ADD CONSTRAINT "FK_0e3b895a9e2628a0b4a80d69685" FOREIGN KEY ("stadium_id") REFERENCES "stadium"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_0e3b895a9e2628a0b4a80d69685" FOREIGN KEY ("stadium_id") REFERENCES "stadium"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "tactics_preset"
@@ -1611,7 +1611,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "match_tactics"
-            ADD CONSTRAINT "FK_a3f54cbe60822be9cbd9d2f6fae" FOREIGN KEY ("preset_id") REFERENCES "tactics_preset"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_a3f54cbe60822be9cbd9d2f6fae" FOREIGN KEY ("preset_id") REFERENCES "tactics_preset"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "player"
@@ -1792,7 +1792,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "youth_training_log"
-            ADD CONSTRAINT "FK_d945cb8c45216811bfc408656a1" FOREIGN KEY ("player_id") REFERENCES "player"("id") ON DELETE CASCADE ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_d945cb8c45216811bfc408656a1" FOREIGN KEY ("player_id") REFERENCES "youth_player"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "youth_training_log"
@@ -1804,7 +1804,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "youth_offer"
-            ADD CONSTRAINT "FK_714600079e0173192af81a6daa8" FOREIGN KEY ("player_id") REFERENCES "player"("id") ON DELETE CASCADE ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_714600079e0173192af81a6daa8" FOREIGN KEY ("player_id") REFERENCES "youth_player"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "youth_fixture_request"
@@ -1816,11 +1816,11 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "coach_player_assignment"
-            ADD CONSTRAINT "FK_2d77ba8cff1513b999e81521a49" FOREIGN KEY ("coach_id") REFERENCES "staff"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_2d77ba8cff1513b999e81521a49" FOREIGN KEY ("coach_id") REFERENCES "staff"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "coach_player_assignment"
-            ADD CONSTRAINT "FK_f274d17d72732cf80e8306b3a4b" FOREIGN KEY ("player_id") REFERENCES "player"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_f274d17d72732cf80e8306b3a4b" FOREIGN KEY ("player_id") REFERENCES "player"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "training_update"
@@ -1828,7 +1828,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "stadium_construction"
-            ADD CONSTRAINT "FK_a11b7ebcecec706963ce1dea38a" FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_a11b7ebcecec706963ce1dea38a" FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "announcement_read"
@@ -1840,43 +1840,43 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_round"
-            ADD CONSTRAINT "FK_e9e0c796c1b42a757e9a9ef6d1b" FOREIGN KEY ("cup_id") REFERENCES "cup"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_e9e0c796c1b42a757e9a9ef6d1b" FOREIGN KEY ("cup_id") REFERENCES "cup"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_bracket_slot"
-            ADD CONSTRAINT "FK_aaa174ddfc091e3ae44602bba7e" FOREIGN KEY ("cup_id") REFERENCES "cup"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_aaa174ddfc091e3ae44602bba7e" FOREIGN KEY ("cup_id") REFERENCES "cup"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_bracket_slot"
-            ADD CONSTRAINT "FK_080b207ceea9e9457122e7d4dab" FOREIGN KEY ("round_id") REFERENCES "cup_round"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_080b207ceea9e9457122e7d4dab" FOREIGN KEY ("round_id") REFERENCES "cup_round"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_bracket_slot"
-            ADD CONSTRAINT "FK_1fccbd819fec639c62505db7093" FOREIGN KEY ("home_team_id") REFERENCES "team"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_1fccbd819fec639c62505db7093" FOREIGN KEY ("home_team_id") REFERENCES "team"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_bracket_slot"
-            ADD CONSTRAINT "FK_e16361ed66c25af2d2024765b0a" FOREIGN KEY ("away_team_id") REFERENCES "team"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_e16361ed66c25af2d2024765b0a" FOREIGN KEY ("away_team_id") REFERENCES "team"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_bracket_slot"
-            ADD CONSTRAINT "FK_383d8c3c6baab1a9d42df41f096" FOREIGN KEY ("match_id") REFERENCES "match"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_383d8c3c6baab1a9d42df41f096" FOREIGN KEY ("match_id") REFERENCES "match"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_bracket_slot"
-            ADD CONSTRAINT "FK_eb91bddcc1d56b253581c1c2d88" FOREIGN KEY ("source_slot_id") REFERENCES "cup_bracket_slot"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_eb91bddcc1d56b253581c1c2d88" FOREIGN KEY ("source_slot_id") REFERENCES "cup_bracket_slot"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_entry"
-            ADD CONSTRAINT "FK_63aaade397ad9aae330d6d7ef87" FOREIGN KEY ("cup_id") REFERENCES "cup"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_63aaade397ad9aae330d6d7ef87" FOREIGN KEY ("cup_id") REFERENCES "cup"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_entry"
-            ADD CONSTRAINT "FK_22b90a2eb949682ebff67f78687" FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_22b90a2eb949682ebff67f78687" FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE CASCADE ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "cup_entry"
-            ADD CONSTRAINT "FK_6337caa8dbbf8855dd32ca31a60" FOREIGN KEY ("source_league_id") REFERENCES "league"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+            ADD CONSTRAINT "FK_6337caa8dbbf8855dd32ca31a60" FOREIGN KEY ("source_league_id") REFERENCES "league"("id") ON DELETE SET NULL ON UPDATE NO ACTION
         `);
         await queryRunner.query(`
             ALTER TABLE "forum_thread"

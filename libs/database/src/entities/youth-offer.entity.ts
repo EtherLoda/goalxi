@@ -1,6 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { AbstractEntity } from './abstract.entity';
-import { PlayerEntity } from './player.entity';
+import { YouthPlayerEntity } from './youth-player.entity';
 import { TeamEntity } from './team.entity';
 
 export enum YouthOfferStatus {
@@ -39,9 +39,9 @@ export class YouthOfferEntity extends AbstractEntity {
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
 
-    @ManyToOne(() => PlayerEntity, { onDelete: 'CASCADE' })
+    @ManyToOne(() => YouthPlayerEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'player_id' })
-    player?: PlayerEntity;
+    player?: YouthPlayerEntity;
 
     /** Age in game weeks at generation time (D19: only 15-16 year olds). */
     @Column({ name: 'age_weeks', type: 'int' })

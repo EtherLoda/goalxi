@@ -13,14 +13,14 @@ export class CoachPlayerAssignmentEntity extends AbstractEntity {
     @Column({ name: 'coach_id', type: 'int' })
     coachId!: number;
 
-    @ManyToOne(() => StaffEntity)
+    @ManyToOne(() => StaffEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'coach_id' })
     coach?: StaffEntity;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
 
-    @ManyToOne(() => PlayerEntity)
+    @ManyToOne(() => PlayerEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'player_id' })
     player?: PlayerEntity;
 

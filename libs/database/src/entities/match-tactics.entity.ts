@@ -34,7 +34,7 @@ export class MatchTacticsEntity extends BaseEntity {
     @Column({ name: 'preset_id', type: 'int', nullable: true })
     presetId?: number;
 
-    @ManyToOne(() => TacticsPresetEntity)
+    @ManyToOne(() => TacticsPresetEntity, { nullable: true, onDelete: 'SET NULL' })
     @JoinColumn({ name: 'preset_id' })
     preset?: TacticsPresetEntity;
 

@@ -189,9 +189,31 @@ export class BaselineCustomSchemaAndSeeds1796271287224
     `);
     await queryRunner.query(`
       ALTER TABLE "cup_bracket_slot"
-      ADD CONSTRAINT "CHK_cup_bracket_slot_isbye" CHECK (
-        (NOT "is_bye") OR ("is_bye" AND "home_team_id" IS NOT NULL AND "away_team_id" IS NULL)
-      )
+        ADD CONSTRAINT "CHK_cup_bracket_slot_isbye" CHECK (
+          (NOT "is_bye") OR ("is_bye" AND "home_team_id" IS NOT NULL AND "away_team_id" IS NULL)
+        ),
+        ADD CONSTRAINT "FK_cup_bracket_slot_winner"
+          FOREIGN KEY ("winner_team_id") REFERENCES "team"("id") ON DELETE SET NULL
+    `);
+    await queryRunner.query(`
+      ALTER TABLE "scout_candidate"
+        ADD CONSTRAINT "FK_scout_candidate_team_id"
+          FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE CASCADE
+    `);
+    await queryRunner.query(`
+      ALTER TABLE "transfer_watch"
+        ADD CONSTRAINT "FK_transfer_watch_team"
+          FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE CASCADE
+    `);
+    await queryRunner.query(`
+      ALTER TABLE "transfer_market_sale"
+        ADD CONSTRAINT "FK_tms_tx"
+          FOREIGN KEY ("transfer_transaction_id") REFERENCES "transfer_transaction"("id") ON DELETE CASCADE
+    `);
+    await queryRunner.query(`
+      ALTER TABLE "player"
+        ADD CONSTRAINT "FK_player_sell_on_team"
+          FOREIGN KEY ("sell_on_team_id") REFERENCES "team"("id") ON DELETE SET NULL
     `);
     await queryRunner.query(`
       CREATE INDEX IF NOT EXISTS "IDX_match_unsettled"
@@ -335,8 +357,22 @@ export class BaselineCustomSchemaAndSeeds1796271287224
     await queryRunner.query(`DROP INDEX IF EXISTS "IDX_announcement_feed"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "IDX_match_unsettled"`);
     await queryRunner.query(
-      `ALTER TABLE "cup_bracket_slot" DROP CONSTRAINT IF EXISTS "CHK_cup_bracket_slot_isbye"`,
+      `ALTER TABLE "player" DROP CONSTRAINT IF EXISTS "FK_player_sell_on_team"`,
     );
+    await queryRunner.query(
+      `ALTER TABLE "transfer_market_sale" DROP CONSTRAINT IF EXISTS "FK_tms_tx"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "transfer_watch" DROP CONSTRAINT IF EXISTS "FK_transfer_watch_team"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "scout_candidate" DROP CONSTRAINT IF EXISTS "FK_scout_candidate_team_id"`,
+    );
+    await queryRunner.query(`
+      ALTER TABLE "cup_bracket_slot"
+        DROP CONSTRAINT IF EXISTS "FK_cup_bracket_slot_winner",
+        DROP CONSTRAINT IF EXISTS "CHK_cup_bracket_slot_isbye"
+    `);
     await queryRunner.query(`
       ALTER TABLE "cup_entry"
         DROP CONSTRAINT IF EXISTS "CHK_cup_entry_elo_range",

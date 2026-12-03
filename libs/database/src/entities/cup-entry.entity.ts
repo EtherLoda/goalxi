@@ -42,14 +42,14 @@ export class CupEntryEntity extends AbstractEntity {
   @Column({ name: 'cup_id', type: 'int', nullable: false })
   cupId!: number;
 
-  @ManyToOne(() => CupEntity)
+  @ManyToOne(() => CupEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'cup_id' })
   cup?: CupEntity;
 
   @Column({ name: 'team_id', type: 'int', nullable: false })
   teamId!: number;
 
-  @ManyToOne(() => TeamEntity)
+  @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'team_id' })
   team?: TeamEntity;
 
@@ -67,7 +67,7 @@ export class CupEntryEntity extends AbstractEntity {
   @Column({ name: 'source_league_id', type: 'int', nullable: true })
   sourceLeagueId?: number | null;
 
-  @ManyToOne(() => LeagueEntity)
+  @ManyToOne(() => LeagueEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'source_league_id' })
   sourceLeague?: LeagueEntity;
 

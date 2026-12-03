@@ -30,7 +30,7 @@ class FakeRedis {
   failEval = false;
   now = 0;
 
-  private live(key: string) {
+  live(key: string) {
     const e = this.store.get(key);
     if (!e) return null;
     if (e.expiresAt <= this.now) {
@@ -437,6 +437,7 @@ describe('@CronLocked wrapper', () => {
     // wrapper would silently lose the instance.
     class Svc {
       value = 42;
+      cronLock?: unknown;
       async read() {
         return this.value;
       }
@@ -495,6 +496,7 @@ describe('@CronLocked wrapper', () => {
 
   it('replaces the method with a wrapper, so the decorator is not decorative', async () => {
     class Target {
+      cronLock?: unknown;
       raw() {
         return 'original';
       }
