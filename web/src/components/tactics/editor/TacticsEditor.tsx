@@ -52,8 +52,6 @@ import type { RecentLineup } from "../load/recent-lineups";
 import { useEditorViewport } from "./use-editor-viewport";
 import { useUrlTab } from "./use-url-tab";
 import { useEditorDrag } from "../shared/usePlayerDrag";
-import { useTeamTactics } from "../team-tactic/use-team-tactics";
-import { checkTactic } from "../team-tactic/requirement";
 import type { RosterDensity } from "../roster/PlayerRoster";
 
 interface TacticsEditorProps {
@@ -204,30 +202,15 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     [players],
   );
 
-  // The gate needs the requirement table, which is fetched async and cached
-  // at module scope — calling the hook here as well as inside the workspace
-  // resolves from that cache rather than issuing a second request.
-  const teamTactics = useTeamTactics();
-  const tacticGate = useMemo(() => {
-    if (!state.draft.teamTactic) return null;
-    if (!teamTactics.table) return null; // cannot check yet; do not invent a failure
-    return checkTactic(
-      state.draft.lineup,
-      state.draft.teamTactic,
-      teamTactics.table,
-    );
-  }, [state.draft.teamTactic, state.draft.lineup, teamTactics.table]);
-
   useEffect(() => {
     const ctx: ValidationContext = {
       draft: state.draft,
       teamPlayerIds,
       playersById: validatorPlayersById,
       isCompetitiveSenior,
-      tacticGate,
     };
     dispatch({ type: "REVALIDATE", ctx });
-  }, [state.draft, teamPlayerIds, validatorPlayersById, isCompetitiveSenior, tacticGate, dispatch]);
+  }, [state.draft, teamPlayerIds, validatorPlayersById, isCompetitiveSenior, dispatch]);
 
   // ---------------------------------------------------------------------
   // Shell position (desktop tabs / mobile steps) and drag state

@@ -1,9 +1,7 @@
 import {
-  checkTacticRequirement,
   isTeamTacticCode,
   PlayerEntity,
   TacticsPresetEntity,
-  TeamTacticCode,
 } from '@goalxi/database';
 import {
   BadRequestException,
@@ -72,15 +70,6 @@ export class PresetService {
     if (!validation.valid) {
       throw new BadRequestException(validation.errors.join(', '));
     }
-
-    // A preset that carries a team tactic must be able to field it. Without
-    // this the requirement would only surface later, when the preset is
-    // applied to an actual match — the player would save a preset that can
-    // never be used, with nothing to tell them why.
-    this.assertTacticSatisfied(
-      dto.teamTactic,
-      this.normaliseLineup(dto.lineup),
-    );
 
     // Check name uniqueness
     const existingPreset = await this.presetRepository.findOne({
@@ -239,14 +228,6 @@ export class PresetService {
       );
     }
 
-    // Validate against the RESULTING preset, not the request: either half of
-    // the pair can change independently (add a tactic without touching the
-    // lineup, or reshuffle the lineup of a preset that already has one).
-    this.assertTacticSatisfied(
-      isTeamTacticCode(preset.teamTactic) ? preset.teamTactic : null,
-      effectiveLineup,
-    );
-
     const updatedPreset = await this.presetRepository.save(preset);
 
     return this.mapToResDto(updatedPreset);
@@ -312,33 +293,6 @@ export class PresetService {
       createdAt: preset.createdAt,
       updatedAt: preset.updatedAt,
     };
-  }
-
-  /**
-   * Reject a preset whose own lineup cannot field the team tactic it stores.
-   *
-   * Same hard gate as `MatchService.submitTactics`: satisfying 3 of 4 slots
-   * is a 400, not a weakened tactic. `tactic` may be `null` / `undefined`
-   * (no tactic), in which case there is nothing to check.
-   */
-  private assertTacticSatisfied(
-    tactic: TeamTacticCode | null | undefined,
-    lineup: Record<string, number>,
-  ): void {
-    if (!tactic) return;
-
-    const check = checkTacticRequirement(tactic, Object.keys(lineup));
-    if (check.ok) return;
-
-    const missing = check.missing
-      .map(
-        (requirement) =>
-          `${requirement.count} more ${requirement.families.join('/')}`,
-      )
-      .join(', ');
-    throw new BadRequestException(
-      `Lineup does not satisfy team tactic "${tactic}" — needs ${missing}`,
-    );
   }
 
   /**

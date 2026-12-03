@@ -46,7 +46,7 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
             const engineEmits = [
                 // match.engine.ts (events.push sites)
                 'kickoff', 'half_time', 'second_half', 'full_time',
-                'goal', 'miss', 'save', 'turnover',
+                'goal', 'miss', 'save', 'turnover', 'offside',
                 'corner', 'free_kick', 'penalty_goal', 'penalty_miss',
                 'yellow_card', 'red_card', 'injury', 'substitution',
                 'tactical_change', 'snapshot',
@@ -66,20 +66,18 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
             }
         });
 
-        it('does NOT contain the 8 dead enum types', () => {
+        it('does NOT contain the 7 dead enum types', () => {
             // 6=TACKLE, 7=INTERCEPTION, 28=CLEARANCE,
-            // 16=OFFSIDE, 27=NEUTRAL_EVENT, 26=CELEBRATION,
+            // 27=NEUTRAL_EVENT, 26=CELEBRATION,
             // 29=OWN_GOAL, 30=VAR_DECISION. A future contributor
             // must NOT add these — the engine doesn't emit them
             // and adding rows here would mean dead enum types
             // sneak into the bulk insert.
-            // Note: `'turnover'` IS in the map (maps to int=5 / PASS)
-            // because the engine does emit it for failed attack
-            // pushes. The `'pass'` key would be a different
-            // concept (a successful pass event) which the engine
-            // does not emit — keep it out.
+            // Note: `'turnover'` and `'offside'` ARE in the map
+            // because the engine emits them for interceptions and
+            // offside traps.
             for (const dead of [
-                'tackle', 'interception', 'clearance', 'offside',
+                'tackle', 'interception', 'clearance',
                 'neutral_event', 'celebration', 'own_goal', 'var_decision',
                 'pass',
             ]) {

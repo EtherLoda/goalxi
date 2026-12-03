@@ -545,7 +545,7 @@ describe("validateLineup — team tactic gate", () => {
     expect(result.isValid).toBe(true);
   });
 
-  it("rejects a tactic the lineup no longer satisfies, listing what is short", () => {
+  it("accepts any team tactic regardless of lineup shape (no slot requirement gate)", () => {
     const draft: TacticsDraft = {
       ...createEmptyDraft(),
       lineup: validLineup(),
@@ -563,11 +563,10 @@ describe("validateLineup — team tactic gate", () => {
         },
       }),
     );
-    expect(result.isValid).toBe(false);
-    expect(result.errors).toContainEqual({
-      key: "teamTacticUnmet",
-      params: { detail: "W 1/2, FB 1/2" },
-    });
+    expect(result.isValid).toBe(true);
+    expect(result.errors.filter((e) => e.key === "teamTacticUnmet")).toEqual(
+      [],
+    );
   });
 
   it("stays silent when the requirement table has not loaded yet", () => {

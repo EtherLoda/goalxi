@@ -94,13 +94,33 @@ describe('team tactics — 要求表与效果表', () => {
     ],
   };
 
-  it('每个战术恰好约束 4 个场上位置', () => {
+  it('每个战术均为零槽位硬门槛，任意合法阵型均可选用', () => {
     for (const code of TEAM_TACTIC_CODES) {
-      const total = TACTIC_REQUIREMENTS[code].reduce(
-        (sum, requirement) => sum + requirement.count,
-        0,
+      expect(TACTIC_REQUIREMENTS[code]).toEqual([]);
+      const check = checkTacticRequirement(code, FORMATIONS[code]);
+      expect(`${code}:${check.ok}:${check.missing.length}`).toBe(
+        `${code}:true:0`,
       );
-      expect(`${code}:${total}`).toBe(`${code}:4`);
+    }
+    // 非传统对应阵型（如 4-4-2 选中路渗透、3-5-2 选防守反击）也一律允许
+    const fourFourTwo: PositionKey[] = [
+      'GK',
+      'LB',
+      'CB',
+      'CB',
+      'RB',
+      'LM',
+      'CM',
+      'CM',
+      'RM',
+      'CF',
+      'CF',
+    ];
+    for (const code of TEAM_TACTIC_CODES) {
+      expect(checkTacticRequirement(code, fourFourTwo)).toEqual({
+        ok: true,
+        missing: [],
+      });
     }
   });
 
@@ -172,66 +192,13 @@ describe('team tactics — 要求表与效果表', () => {
     ).toBe(true);
   });
 
-  it('每个战术都有一个能天然满足它的阵型', () => {
+  it('所有战术在零门槛下对任意阵型返回满足', () => {
     for (const code of TEAM_TACTIC_CODES) {
       const check = checkTacticRequirement(code, FORMATIONS[code]);
       expect(`${code}:${check.ok}:${check.missing.length}`).toBe(
         `${code}:true:0`,
       );
     }
-  });
-
-  it('不满足时返回缺哪个位置族、缺几个', () => {
-    // 4-4-2 没有前腰也没有后腰：中路渗透缺 DM×1 和 AM×1。
-    const fourFourTwo: PositionKey[] = [
-      'GK',
-      'LB',
-      'CB',
-      'CB',
-      'RB',
-      'LM',
-      'CM',
-      'CM',
-      'RM',
-      'CF',
-      'CF',
-    ];
-    const check = checkTacticRequirement(TeamTacticCode.CENTRAL, fourFourTwo);
-    expect(check.ok).toBe(false);
-    expect(check.missing).toEqual([
-      { families: ['DM'], count: 1 },
-      { families: ['AM'], count: 1 },
-    ]);
-
-    // 三中场阵容也不能满足传控压迫之外的东西。
-    const possession = checkTacticRequirement(
-      TeamTacticCode.POSSESSION,
-      FORMATIONS[TeamTacticCode.CENTRAL],
-    );
-    expect(possession.ok).toBe(false);
-  });
-
-  it('同一位置不会被两条要求重复占用', () => {
-    // 只有 2 个中场，但传控压迫要 3 个 —— 不能靠把同一个 CM 数两次通过。
-    const onlyTwoCms: PositionKey[] = [
-      'GK',
-      'LB',
-      'CB',
-      'CB',
-      'RB',
-      'CM',
-      'CM',
-      'LM',
-      'RM',
-      'CF',
-      'CF',
-    ];
-    const check = checkTacticRequirement(
-      TeamTacticCode.POSSESSION,
-      onlyTwoCms,
-    );
-    expect(check.ok).toBe(false);
-    expect(check.missing).toEqual([{ families: ['CM'], count: 1 }]);
   });
 
   it('不选战术时是全中性风格', () => {

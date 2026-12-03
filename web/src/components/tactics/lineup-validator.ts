@@ -274,20 +274,8 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
     });
   }
 
-  // -- 12. Team tactic: the deployment gate (design doc §5.4).
-  // The picker will not let you SELECT an unsatisfiable tactic, but you can
-  // select one and then reshuffle the lineup out of it. Without this rule the
-  // only feedback would be a 400 from the API after the whole form was sent.
-  if (draft.teamTactic && ctx.tacticGate && !ctx.tacticGate.ok) {
-    errors.push({
-      key: "teamTacticUnmet",
-      params: {
-        detail: ctx.tacticGate.missing
-          .map((m) => `${m.families.join("/")} ${m.have}/${m.need}`)
-          .join(", "),
-      },
-    });
-  }
+  // -- 12. Team tactic: all 5 tactics are freely selectable with any valid
+  // 11-player lineup (no slot requirement gate).
 
   return {
     isValid: errors.length === 0,

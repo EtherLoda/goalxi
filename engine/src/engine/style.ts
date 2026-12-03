@@ -73,8 +73,11 @@ export interface StyleModifiers {
    */
   interceptChance: number;
 
-  /** 反击加成倍率，乘在 `(defRatio - 1) × counterBonusSlope` 上。 */
+  /** 反击加成倍率，乘在断球反击射门加成上。 */
   counterBonus: number;
+
+  /** 传中射门质量倍率（仅在有边路助攻手传中时生效；双翼齐飞 > 1）。 */
+  crossShotBonus: number;
 
   /**
    * 每位置族的贡献倍率，键是**规范化后**的 positionKey
@@ -117,6 +120,7 @@ export const NEUTRAL_STYLE: StyleModifiers = {
   possessionControl: 1,
   interceptChance: 1,
   counterBonus: 1,
+  crossShotBonus: 1,
   foulRate: 1,
   fitnessDecay: 1,
 };

@@ -1,7 +1,6 @@
 import {
   calculateExpectedMatchScore,
   calculateTeamPowerRating,
-  checkTacticRequirement,
   CupBracketSlotEntity,
   DEFAULT_ROSTER_POWER,
   FanExpectation,
@@ -671,22 +670,8 @@ export class MatchService {
     // `undefined` (field omitted) keeps whatever the row already had, so
     // resubmitting only the pitch width does not wipe a previously chosen
     // tactic;
-    // an explicit `null` clears it.
+    // Team tactics are free to pair with any valid 11-player lineup (no slot gate).
     const requestedTactic = teamTactic;
-    if (requestedTactic) {
-      const check = checkTacticRequirement(
-        requestedTactic,
-        Object.keys(lineupV2),
-      );
-      if (!check.ok) {
-        const missing = check.missing
-          .map((m) => `${m.count} more ${m.families.join('/')}`)
-          .join(', ');
-        throw new BadRequestException(
-          `Lineup does not satisfy team tactic "${requestedTactic}" — needs ${missing}`,
-        );
-      }
-    }
 
     // Check for existing tactics
     let tactics = await this.tacticsRepository.findOne({

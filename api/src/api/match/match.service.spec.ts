@@ -352,25 +352,28 @@ describe('MatchService', () => {
         tacticsLocked: false,
       });
 
-    it('rejects a team tactic the lineup cannot satisfy', async () => {
+    it('accepts any team tactic with any valid 11-player lineup (no slot gate)', async () => {
       const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       mockTacticsRepository.findOne.mockResolvedValue(null);
       mockTacticsRepository.save.mockClear();
+      mockTacticsRepository.create.mockImplementation((row: unknown) => row);
+      mockTacticsRepository.save.mockImplementation((row: unknown) =>
+        Promise.resolve({ ...(row as object), id: 'tactics-id' }),
+      );
 
-      // Wing play needs 2 wingers + 2 full-backs; this lineup has the
-      // full-backs but puts nobody on the wing.
-      await expect(
-        service.submitTactics(1, teamId, {
-          teamId,
-          formation: '4-4-2',
-          lineup: tacticLineup(),
-          teamTactic: TeamTacticCode.WINGS,
-        }),
-      ).rejects.toThrow(BadRequestException);
+      await service.submitTactics(1, teamId, {
+        teamId,
+        formation: '4-4-2',
+        lineup: tacticLineup(),
+        teamTactic: TeamTacticCode.WINGS,
+      });
 
-      expect(mockTacticsRepository.save).not.toHaveBeenCalled();
+      const saved = mockTacticsRepository.save.mock.calls[0][0] as {
+        teamTactic?: string;
+      };
+      expect(saved.teamTactic).toBe(TeamTacticCode.WINGS);
     });
 
     it('accepts a team tactic the lineup satisfies and persists it', async () => {
@@ -378,6 +381,7 @@ describe('MatchService', () => {
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       mockTacticsRepository.findOne.mockResolvedValue(null);
+      mockTacticsRepository.save.mockClear();
       mockTacticsRepository.create.mockImplementation((row: unknown) => row);
       mockTacticsRepository.save.mockImplementation((row: unknown) =>
         Promise.resolve({ ...(row as object), id: 'tactics-id' }),

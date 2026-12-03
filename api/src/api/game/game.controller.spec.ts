@@ -46,14 +46,10 @@ describe('GameController — team tactics', () => {
     }
   });
 
-  it('every tactic constrains exactly four outfield slots', () => {
+  it('every tactic has zero slot requirements (freely selectable with any lineup)', () => {
     const { tactics } = controller.getTeamTactics();
     for (const tactic of tactics) {
-      const total = tactic.requirements.reduce(
-        (sum, requirement) => sum + requirement.count,
-        0,
-      );
-      expect(total).toBe(4);
+      expect(tactic.requirements).toEqual([]);
     }
   });
 
@@ -67,9 +63,9 @@ describe('GameController — team tactics', () => {
 
   it('returns fresh arrays so a caller cannot mutate the shared table', () => {
     const first = controller.getTeamTactics();
-    first.tactics[0].requirements[0].families.push('GK');
+    first.tactics[0].requirements.push({ families: ['GK'], count: 1 });
     const second = controller.getTeamTactics();
-    expect(second.tactics[0].requirements[0].families).not.toContain('GK');
+    expect(second.tactics[0].requirements).toEqual([]);
   });
 
   it('serves the slot → family map for both canonical keys and legacy aliases', () => {

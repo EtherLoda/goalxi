@@ -12,7 +12,6 @@ import { DimensionsPanel } from "../dimensions/DimensionsPanel";
 import { SetPieceTakersPanel } from "../events/SetPieceTakersPanel";
 import { TacticalEventsPanel } from "../events/TacticalEventsPanel";
 import { TeamTacticPicker } from "../team-tactic/TeamTacticPicker";
-import { useTeamTactics } from "../team-tactic/use-team-tactics";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
@@ -166,7 +165,6 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
   } = props;
 
   const t = useTranslations("tactics.teamTactic");
-  const teamTactics = useTeamTactics();
 
   // Keyboard placement needs the list of players still sitting on the bench
   // touchline — i.e. everyone not already on the pitch or the bench.
@@ -234,10 +232,6 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
         </div>
         <TeamTacticPicker
           value={teamTactic}
-          lineup={lineup}
-          table={teamTactics.table}
-          isLoading={teamTactics.isLoading}
-          error={teamTactics.error}
           disabled={isLocked}
           onChange={onTeamTacticChange}
         />

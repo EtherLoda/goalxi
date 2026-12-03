@@ -44,7 +44,7 @@
  * The following MatchEventType enum values are **not emitted by
  * the live engine** and have no mapping here:
  *
- *   5=PASS, 6=TACKLE, 7=INTERCEPTION, 28=CLEARANCE, 16=OFFSIDE,
+ *   5=PASS, 6=TACKLE, 7=INTERCEPTION, 28=CLEARANCE,
  *   27=NEUTRAL_EVENT, 26=CELEBRATION, 29=OWN_GOAL, 30=VAR_DECISION
  *
  * They exist in the enum as legacy but no live path produces
@@ -106,6 +106,10 @@ export const EVENT_TWO_AXIS: Readonly<Record<string, EventTwoAxis>> = Object.fre
     // interception gate fired and the ball went the other way (with the
     // counter-attack bonus). Class 18 / outcome 29 were free.
     turnover:                { classId: 18, outcomeId: 29, outcomeCode: 'INTERCEPT' },
+    // 'offside' is emitted when the defensive line's offside trap catches a
+    // through-ball / counter runner offside: possession flips cleanly to the
+    // defending side (TURNOVER class, null outcome — distinct from an intercept).
+    offside:                 { classId: 18, outcomeId: null, outcomeCode: null },
 
     // ============== Foul / card ==============
     // D2: FOUL class covers all card events. The outcome

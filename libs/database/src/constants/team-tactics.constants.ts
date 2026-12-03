@@ -158,42 +158,20 @@ export interface TacticSlotRequirement {
 }
 
 /**
- * 每个战术的阵型要求。五条要求合计各 4 个受约束位置。
+ * 每个战术的阵型要求（2026-12-03 起全部放开，不再限制场上槽位）。
  *
- * 设计上刻意让五个战术的要求**互不重叠**（除了 HIGH_PRESS 的 {AM,W}
- * 与 WINGS 的 W、COUNTER 与 WINGS 的 FB 共享位置族），这样玩家能靠
- * 排阵型表达战术倾向，而不是每次换战术都要重排全队。
+ * 保留表结构与 `checkTacticRequirement` 签名以维持 API/测试向后兼容，
+ * 所有战术均为零硬门槛（空数组），阵容与战术的适配由引擎自身的车道乘数、
+ * 助攻/射手位置权重和核心特技联动自然涌现。
  */
 export const TACTIC_REQUIREMENTS: Readonly<
   Record<TeamTacticCode, readonly TacticSlotRequirement[]>
 > = {
-  /* 传控压迫：中场人数是控球的前提，再加一个能在中场和锋线之间游走的人。 */
-  [TeamTacticCode.POSSESSION]: [
-    { families: ['CM'], count: 3 },
-    { families: ['AM', 'W'], count: 1 },
-  ],
-  /* 高位逼抢：两个前场球员负责第一道压迫，一个中锋负责封后腰，一个中卫提到中线。 */
-  [TeamTacticCode.HIGH_PRESS]: [
-    { families: ['AM', 'W'], count: 2 },
-    { families: ['CF'], count: 1 },
-    { families: ['CB'], count: 1 },
-  ],
-  /* 防守反击：四后卫是基础，靠人数堆出低位防线。 */
-  [TeamTacticCode.COUNTER]: [
-    { families: ['CB'], count: 2 },
-    { families: ['FB'], count: 2 },
-  ],
-  /* 中路渗透：一个后腰保护，两个中场推进，一个前腰做最后一传。 */
-  [TeamTacticCode.CENTRAL]: [
-    { families: ['DM'], count: 1 },
-    { families: ['CM'], count: 2 },
-    { families: ['AM'], count: 1 },
-  ],
-  /* 双翼齐飞：两翼 + 两个上前助攻的边后卫。 */
-  [TeamTacticCode.WINGS]: [
-    { families: ['W'], count: 2 },
-    { families: ['FB'], count: 2 },
-  ],
+  [TeamTacticCode.POSSESSION]: [],
+  [TeamTacticCode.HIGH_PRESS]: [],
+  [TeamTacticCode.COUNTER]: [],
+  [TeamTacticCode.CENTRAL]: [],
+  [TeamTacticCode.WINGS]: [],
 };
 
 /** 全部战术代码（顺序即 FE 展示顺序）。 */

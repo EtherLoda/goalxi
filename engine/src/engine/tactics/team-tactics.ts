@@ -29,90 +29,78 @@ const ALL_LANES = (attack: number, possession: number, defense: number) => ({
   right: { attack, possession, defense },
 });
 
-/** 中路重点 / 两翼让位（零和，加权平均 = 1.00）。 */
+/** 中路重点 / 两翼让位（零和，加权平均 ≈ 1.00）。 */
 const CENTER_WEIGHTED = {
-  left: { attack: 0.94, possession: 0.94, defense: 1.02 },
-  center: { attack: 1.08, possession: 1.08, defense: 0.97 },
-  right: { attack: 0.94, possession: 0.94, defense: 1.02 },
+  left: { attack: 0.93, possession: 0.94, defense: 1.02 },
+  center: { attack: 1.1, possession: 1.08, defense: 0.98 },
+  right: { attack: 0.93, possession: 0.94, defense: 1.02 },
 };
 
-/** 两翼重点 / 中路让位（零和，加权平均 = 1.00）。 */
+/** 两翼重点 / 中路让位（零和，加权平均 ≈ 1.00）。 */
 const WING_WEIGHTED = {
-  left: { attack: 1.07, possession: 1.05, defense: 1.03 },
-  center: { attack: 0.9, possession: 0.93, defense: 0.96 },
-  right: { attack: 1.07, possession: 1.05, defense: 1.03 },
+  left: { attack: 1.08, possession: 1.05, defense: 1.01 },
+  center: { attack: 0.89, possession: 0.93, defense: 0.99 },
+  right: { attack: 1.08, possession: 1.05, defense: 1.01 },
 };
 
 const TACTIC_STYLES: Record<TeamTacticCode, Partial<StyleModifiers>> = {
   /**
-   * 传控压迫：用控球压住对手，代价是进攻和防守都不硬。
-   * 形状：三路控球 +8%（加权均值 1.08），三路进攻/防守 −5%。
-   * 买的是**球权**，不是射门质量；推进方式压向短传。
+   * 传控压迫：用控球压住对手，代价是进攻/防守偏柔且不擅长防反断球。
+   * 形状：三路控球 +7%，三路进攻/防守 −4%，断球率 −15%；推进方式压向短传。
    */
   [TeamTacticCode.POSSESSION]: {
-    lanePhaseMultipliers: ALL_LANES(0.95, 1.08, 0.95),
-    attackTypeWeights: [0.7, 1.4, 1.0, 0.9, 0.5],
-    foulRate: 0.95,
+    lanePhaseMultipliers: ALL_LANES(0.98, 1.07, 0.98),
+    attackTypeWeights: [0.7, 1.45, 1.05, 0.9, 0.5],
+    interceptChance: 0.95,
+    foulRate: 1.0,
   },
 
   /**
-   * 高位逼抢：把比赛压到对方半场，靠断球和转换拿机会。
-   * 形状：三路进攻/控球 +5%，三路防守 −4%（身后空档）。
-   * 代价：犯规 +5%、体能 +5%。
-   *
-   * 2026-10-18 首轮标定（4 种阵容 × 1200 场）：犯规 1.10 / 体能 1.10 /
-   * 防守 0.94 时四种形状全负（平均 −1.43pp）。犯规在引擎里是纯亏损
-   * （实测 ±50% 约 ∓4.7pp），所以把它和体能都压到 1.05，并放宽防守到 0.96。
+   * 高位逼抢：把比赛压到对方半场，靠高频断球和就地反抢拿机会。
+   * 形状：三路进攻/控球 +4%，三路防守 −2%（身后空档），断球 +22%、反击 +10%。
+   * 代价：体能 +6%、轻度犯规 +2%（鼓励配合体能怪与 60' 换人）。
    */
   [TeamTacticCode.HIGH_PRESS]: {
-    lanePhaseMultipliers: ALL_LANES(1.05, 1.05, 0.96),
-    attackTypeWeights: [1.0, 1.0, 1.1, 1.1, 0.8],
-    interceptChance: 1.2,
-    foulRate: 1.05,
-    fitnessDecay: 1.05,
+    lanePhaseMultipliers: ALL_LANES(1.04, 1.04, 0.98),
+    attackTypeWeights: [1.0, 1.0, 1.15, 1.15, 0.8],
+    interceptChance: 1.22,
+    counterBonus: 1.1,
+    foulRate: 1.02,
+    fitnessDecay: 1.06,
   },
 
   /**
-   * 防守反击：让出球权，靠拦截和快速向前。
-   * 形状：三路防守 +6%，三路控球 −5%（加权均值 1.06 / 0.95）。
-   * 断球在均势就有 10% 基线（见 DUEL_PROFILES.intercept），这里再抬 20%。
-   *
-   * 2026-10-18 首轮标定：控球 0.92 时在「防守强」阵容上最差（−3.3pp）——
-   * 防守型阵容本来球权就少，再让 8% 直接没球可踢。控球收到 0.95。
+   * 防守反击：让出球权，靠低位稳守、断球与致命快攻反击致胜。
+   * 形状：三路防守 +4%，三路控球 −6%，阵地进攻 −4%，断球 +5%（叠加防守倍率自然拉高断球）、
+   * 反击射门加成 +25%，省体能 −3%。
    */
   [TeamTacticCode.COUNTER]: {
-    lanePhaseMultipliers: ALL_LANES(1.0, 0.95, 1.06),
-    attackTypeWeights: [0.8, 0.8, 1.4, 1.3, 0.9],
-    interceptChance: 1.2,
-    counterBonus: 1.2,
-    fitnessDecay: 0.95,
+    lanePhaseMultipliers: ALL_LANES(0.96, 0.94, 1.04),
+    attackTypeWeights: [0.8, 0.75, 1.45, 1.35, 0.85],
+    interceptChance: 1.05,
+    counterBonus: 1.25,
+    fitnessDecay: 0.97,
   },
 
   /**
-   * 中路渗透：从中路密集区用直塞打穿。
-   * 形状：中路攻/控 +8%，两翼 −6%，中路防守 −3% / 两翼 +2%（压上留空档）。
-   * 零和：加权平均正好 1.00 —— 它不买净收益，只买「中路更好打」。
-   * 收益主要来自 THROUGH_PASS（实测转化 56.8%，对照 CROSS 39.8%）。
+   * 中路渗透：从中路密集区用直塞打穿防线。
+   * 形状：中路攻/控 +8%，两翼 −6%，中路防守 −3% / 两翼 +2%（加权均值 1.00）。
+   * 极度偏向 THROUGH_PASS（直塞单刀高转化），但怕收窄与高位越位陷阱。
    */
   [TeamTacticCode.CENTRAL]: {
     lanePhaseMultipliers: CENTER_WEIGHTED,
-    attackTypeWeights: [0.6, 1.2, 1.5, 1.1, 0.5],
+    attackTypeWeights: [0.55, 1.2, 1.65, 1.1, 0.5],
   },
 
   /**
-   * 双翼齐飞：把进攻铺到两边，靠传中和边路人数。
-   * 形状：两翼攻 +7% / 控 +5%，中路攻 0.90 / 控 0.93（加权平均 1.00），
-   * 中路防守 −4%。
-   * 偏 CROSS（单次转化最低），收益不在单次射门而在死球数量：
-   * 一场约三成进球来自定位球。
-   *
-   * 2026-10-18 首轮标定：两翼进攻 1.05 时平均 −0.82pp。传中转化只有
-   * 42.7%（对照直塞 56.8%），需要更多进攻权重补偿，所以两翼提到 1.07、
-   * 中路压到 0.90（加权平均仍 = 1.00）。
+   * 双翼齐飞：把进攻铺到两边，靠高频传中、高空争顶与造角球定位球破防。
+   * 形状：两翼攻 +8% / 控 +5% / 守 +1%，中路攻 0.89 / 控 0.93 / 守 0.99（加权平均 ≈ 1.00）。
+   * 配合边路传中射门质量加成、CROSS 造角球加成与高空特技，专破低位密集防线。
    */
   [TeamTacticCode.WINGS]: {
     lanePhaseMultipliers: WING_WEIGHTED,
-    attackTypeWeights: [1.7, 0.8, 0.8, 1.1, 0.6],
+    attackTypeWeights: [1.9, 0.75, 0.75, 1.1, 0.55],
+    crossShotBonus: 1.08,
   },
 };
 

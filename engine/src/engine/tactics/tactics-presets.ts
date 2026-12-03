@@ -5,48 +5,55 @@ import {
 } from '../types/tactics-config';
 
 // PitchWidth → lane strength modifiers (attack / defense / possession all share)
-// Flanks have 58% natural probability vs center's 42% (ratio ≈ 1.38).
-// NARROW: center ×1.10 (moderate boost), flanks ×0.9 (weaker)
-// WIDE: center ×0.87 (weaker), flanks ×1.07 (moderate boost)
+// Flanks have 58% natural probability vs center's 42% (29/42/29 split).
+// Weighted average is strictly ≈1.00 so neither NARROW nor WIDE carries a hidden
+// global tax on symmetric squads:
+//   NARROW: 0.58 * 0.93 + 0.42 * 1.10 = 1.0014
+//   WIDE:   0.58 * 1.07 + 0.42 * 0.90 = 0.9986
 export const WIDTH_MODIFIERS: Record<
   PitchWidth,
   { left: number; center: number; right: number }
 > = {
-  [PitchWidth.NARROW]: { left: 0.9, center: 1.1, right: 0.9 },
+  [PitchWidth.NARROW]: { left: 0.93, center: 1.1, right: 0.93 },
   [PitchWidth.BALANCED]: { left: 1.0, center: 1.0, right: 1.0 },
-  [PitchWidth.WIDE]: { left: 1.07, center: 0.87, right: 1.07 },
+  [PitchWidth.WIDE]: { left: 1.07, center: 0.9, right: 1.07 },
 };
 
-// DefensiveLine → offside probability + attack/defense multiplier
-// LOW: deep block, rarely caught offside, strong defense but slow to transition
-// HIGH: high press, frequently caught offside, strong attack but vulnerable behind
-//
-// RESERVED — `offsideProb` is NOT consumed by the engine.
-// `MatchEngine` never emits an `offside` event; the values below are the
-// originally designed per-line offside rate, waiting for the offside mechanic
-// to be specified (who is offside, at which point of the sequence, what
-// happens to possession, whether it consumes the key moment). Do NOT wire it
-// up as a bare roll against these numbers — that changes match balance and
-// would need its own calibration pass. Kept here so the design intent is not
-// lost. (`MatchEventType.OFFSIDE` exists for the same reason.)
+// DefensiveLine → offside trap baseline + attack / defense / possession / counter-vulnerability
+// LOW:  deep block — strong defense & limits counter space, concedes midfield possession
+// MID:  balanced neutral baseline (all multipliers strictly 1.0, zero regression)
+// HIGH: high line — compresses pitch for attack & midfield possession + active offside trap,
+//       exposes space behind to fast breaks and counter-attacks
 export const DEFENSIVE_LINE_MODIFIERS: Record<
   DefensiveLine,
-  { offsideProb: number; attackMult: number; defenseMult: number }
+  {
+    offsideProb: number;
+    attackMult: number;
+    defenseMult: number;
+    possessionMult: number;
+    counterVulnDelta: number;
+  }
 > = {
   [DefensiveLine.LOW]: {
-    offsideProb: 0.01,
-    attackMult: 0.92,
-    defenseMult: 1.11,
+    offsideProb: 0.02,
+    attackMult: 0.93,
+    defenseMult: 1.09,
+    possessionMult: 0.97,
+    counterVulnDelta: -0.03,
   },
   [DefensiveLine.MID]: {
     offsideProb: 0.04,
     attackMult: 1.0,
     defenseMult: 1.0,
+    possessionMult: 1.0,
+    counterVulnDelta: 0.0,
   },
   [DefensiveLine.HIGH]: {
-    offsideProb: 0.15,
-    attackMult: 1.08,
-    defenseMult: 0.89,
+    offsideProb: 0.1,
+    attackMult: 1.07,
+    defenseMult: 0.91,
+    possessionMult: 1.03,
+    counterVulnDelta: 0.06,
   },
 };
 

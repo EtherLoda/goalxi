@@ -12,10 +12,10 @@ describe('Tactics Presets', () => {
       expect(mods.center).toBeGreaterThan(1.0); // Center strengthened
       expect(mods.left).toBeLessThan(1.0); // Flanks weakened
       expect(mods.right).toBeLessThan(1.0); // Flanks weakened
-      // NARROW: center ×1.10, flanks ×0.9
+      // NARROW: center ×1.10, flanks ×0.93 (29/42/29 weighted avg ≈ 1.00)
       expect(mods.center).toBeCloseTo(1.1, 2);
-      expect(mods.left).toBeCloseTo(0.9, 2);
-      expect(mods.right).toBeCloseTo(0.9, 2);
+      expect(mods.left).toBeCloseTo(0.93, 2);
+      expect(mods.right).toBeCloseTo(0.93, 2);
     });
 
     it('should have BALANCED with no modifiers', () => {
@@ -30,9 +30,9 @@ describe('Tactics Presets', () => {
       expect(mods.left).toBeGreaterThan(1.0); // Flanks strengthened
       expect(mods.right).toBeGreaterThan(1.0); // Flanks strengthened
       expect(mods.center).toBeLessThan(1.0); // Center weakened
-      // WIDE: flanks ×1.07, center ×0.87
+      // WIDE: flanks ×1.07, center ×0.90 (29/42/29 weighted avg ≈ 1.00)
       expect(mods.left).toBeCloseTo(1.07, 2);
-      expect(mods.center).toBeCloseTo(0.87, 2);
+      expect(mods.center).toBeCloseTo(0.9, 2);
       expect(mods.right).toBeCloseTo(1.07, 2);
     });
 
@@ -60,29 +60,37 @@ describe('Tactics Presets', () => {
   });
 
   describe('DEFENSIVE_LINE_MODIFIERS', () => {
-    it('should have LOW with minimal offside probability and defensive boost', () => {
+    it('should have LOW with minimal offside probability, strong defense, and lower possession', () => {
       const mods = DEFENSIVE_LINE_MODIFIERS[DefensiveLine.LOW];
-      expect(mods.offsideProb).toBeCloseTo(0.01, 2);
+      expect(mods.offsideProb).toBeCloseTo(0.02, 2);
       expect(mods.attackMult).toBeLessThan(1.0);
       expect(mods.defenseMult).toBeGreaterThan(1.0);
-      expect(mods.attackMult).toBeCloseTo(0.92, 2);
-      expect(mods.defenseMult).toBeCloseTo(1.11, 2);
+      expect(mods.possessionMult).toBeLessThan(1.0);
+      expect(mods.counterVulnDelta).toBeLessThan(0);
+      expect(mods.attackMult).toBeCloseTo(0.93, 2);
+      expect(mods.defenseMult).toBeCloseTo(1.09, 2);
+      expect(mods.possessionMult).toBeCloseTo(0.97, 2);
     });
 
     it('should have MID with baseline values', () => {
       const mods = DEFENSIVE_LINE_MODIFIERS[DefensiveLine.MID];
       expect(mods.offsideProb).toBeCloseTo(0.04, 2);
-      expect(mods.attackMult).toBeCloseTo(1.0, 1);
-      expect(mods.defenseMult).toBeCloseTo(1.0, 1);
+      expect(mods.attackMult).toBeCloseTo(1.0, 2);
+      expect(mods.defenseMult).toBeCloseTo(1.0, 2);
+      expect(mods.possessionMult).toBeCloseTo(1.0, 2);
+      expect(mods.counterVulnDelta).toBeCloseTo(0.0, 2);
     });
 
-    it('should have HIGH with high offside probability and attack boost', () => {
+    it('should have HIGH with active offside trap, attack/possession boost, and counter vulnerability', () => {
       const mods = DEFENSIVE_LINE_MODIFIERS[DefensiveLine.HIGH];
-      expect(mods.offsideProb).toBeCloseTo(0.15, 2);
+      expect(mods.offsideProb).toBeCloseTo(0.1, 2);
       expect(mods.attackMult).toBeGreaterThan(1.0);
       expect(mods.defenseMult).toBeLessThan(1.0);
-      expect(mods.attackMult).toBeCloseTo(1.08, 2);
-      expect(mods.defenseMult).toBeCloseTo(0.89, 2);
+      expect(mods.possessionMult).toBeGreaterThan(1.0);
+      expect(mods.counterVulnDelta).toBeGreaterThan(0);
+      expect(mods.attackMult).toBeCloseTo(1.07, 2);
+      expect(mods.defenseMult).toBeCloseTo(0.91, 2);
+      expect(mods.possessionMult).toBeCloseTo(1.03, 2);
     });
 
     it('should have all required properties for each line', () => {
@@ -95,6 +103,8 @@ describe('Tactics Presets', () => {
         expect(mods).toHaveProperty('offsideProb');
         expect(mods).toHaveProperty('attackMult');
         expect(mods).toHaveProperty('defenseMult');
+        expect(mods).toHaveProperty('possessionMult');
+        expect(mods).toHaveProperty('counterVulnDelta');
         expect(mods.offsideProb).toBeGreaterThanOrEqual(0);
         expect(mods.offsideProb).toBeLessThanOrEqual(1);
       }

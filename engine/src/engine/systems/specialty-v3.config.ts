@@ -438,7 +438,7 @@ export function getCandidateNegativeRisk(
       if (weather === 'rainy' || weather === 'foggy') risk *= 1.4;
       break;
     case 'TACKLER':
-      if (ownTactic === TeamTacticCode.HIGH_PRESS) risk *= 1.55;
+      if (ownTactic === TeamTacticCode.HIGH_PRESS) risk *= 1.15;
       if (weather === 'rainy' || weather === 'snowy') risk *= 1.5;
       break;
     case 'WALL':
@@ -446,7 +446,6 @@ export function getCandidateNegativeRisk(
       else risk *= 0.75; // steady anchor in clear weather
       break;
     case 'PHYSICAL_BEAST':
-      if (ownTactic === TeamTacticCode.HIGH_PRESS) risk *= 1.35;
       break;
     case 'POACHER':
       if (oppDefLine === DefensiveLine.LOW) risk *= 1.3;

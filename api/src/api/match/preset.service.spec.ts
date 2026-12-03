@@ -211,18 +211,17 @@ describe('PresetService', () => {
       expect(result.teamTactic).toBeNull();
     });
 
-    it('rejects a tactic the preset lineup cannot field', async () => {
+    it('allows any team tactic with any valid lineup (no 4-slot gate)', async () => {
       const dto: CreatePresetReqDto = {
-        name: 'Broken',
+        name: 'Flexible',
         formation: '4-4-2',
         lineup,
         teamTactic: TeamTacticCode.CENTRAL,
       };
 
-      await expect(service.create(1, dto)).rejects.toThrow(
-        BadRequestException,
-      );
-      expect(mockPresetRepository.save).not.toHaveBeenCalled();
+      const result = await service.create(1, dto);
+      expect(result.teamTactic).toBe(TeamTacticCode.CENTRAL);
+      expect(mockPresetRepository.save).toHaveBeenCalled();
     });
 
     it('leaves stored parameters alone when an update omits them', async () => {
@@ -267,7 +266,7 @@ describe('PresetService', () => {
       expect(result.pitchWidth).toBe(PitchWidth.WIDE);
     });
 
-    it('rejects an update whose new lineup cannot field the stored tactic', async () => {
+    it('allows updating the lineup freely while keeping the stored tactic', async () => {
       mockPresetRepository.findOne.mockResolvedValue({
         id: 10,
         teamId: 1,
@@ -279,7 +278,6 @@ describe('PresetService', () => {
         lineupV2: lineup,
       });
 
-      // Drop both wingers: 双翼齐飞 needs W×2.
       const wingless: Record<string, number> = { ...lineup };
       delete wingless['LW'];
       delete wingless['RW'];
@@ -292,10 +290,9 @@ describe('PresetService', () => {
         { id: 1013, isGoalkeeper: false },
       ]);
 
-      await expect(
-        service.update(1, 10, { lineup: wingless }),
-      ).rejects.toThrow(BadRequestException);
-      expect(mockPresetRepository.save).not.toHaveBeenCalled();
+      const result = await service.update(1, 10, { lineup: wingless });
+      expect(result.teamTactic).toBe(TeamTacticCode.WINGS);
+      expect(mockPresetRepository.save).toHaveBeenCalled();
     });
   });
 

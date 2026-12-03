@@ -171,13 +171,13 @@ export const DUEL_PROFILES = {
   /**
    * 中场断球（拦截）：防守方在推进阶段直接断下球权并立刻反击。
    *
-   * baseline=0.10（约 1.4 次断球/场），sensitivity=1.8, convexity=1.5：
-   *   r=1.00 → 10.0%, r=1.20 → 13.4%, r=1.50 → 19.4%, r=2.00 → 32.9%
+   * baseline=0.10，sensitivity=1.3, convexity=0.8（温和凸性 + 0.18 硬顶），
+   * 防止极端堆 7 后卫大巴把断球刷成“全场最高产进攻手段”。
    */
   intercept: {
     baseline: 0.1,
-    sensitivity: 1.8,
-    convexity: 1.5,
+    sensitivity: 1.3,
+    convexity: 0.8,
   },
   /** 角球：baseline=0.18 + `SET_PIECE_DUEL_CURVE`。 */
   corner: {
@@ -2883,15 +2883,18 @@ export class MatchEngine {
     this.checkAndGenerateInjury(this.homeTeam, 'other');
     this.checkAndGenerateInjury(this.awayTeam, 'other');
 
-    // Step 2: Midfield Battle (Possession) — pure attribute/tactic lane strengths
+    // Step 2: Midfield Battle (Possession) — lane strengths × tactic × defensive-line compression
     const homeControl =
       this.homeTeam.calculateLaneStrength(this.currentLane, 'possession') *
-      this.homeTeam.style.possessionControl;
+      this.homeTeam.style.possessionControl *
+      DEFENSIVE_LINE_MODIFIERS[this.homeTactics.defensiveLine].possessionMult;
     const awayControl =
       this.awayTeam.calculateLaneStrength(
         MatchEngine.mirrorLane(this.currentLane),
         'possession',
-      ) * this.awayTeam.style.possessionControl;
+      ) *
+      this.awayTeam.style.possessionControl *
+      DEFENSIVE_LINE_MODIFIERS[this.awayTactics.defensiveLine].possessionMult;
 
     const midfieldProbability = duelProbability(
       homeControl,
@@ -2965,18 +2968,44 @@ export class MatchEngine {
       effectiveAttPower *= attDefMult;
       effectiveDefPower *= defDefMult;
 
+      // 宽度空间反制（分路对称）：
+      // - 拉宽阵型在边路面对低位铁桶或收窄防线时有效拉扯边路防守间距；
+      // - 收窄阵型在中路面对拉宽对手时抓对方中路空虚。
+      if (
+        attDefConfig.pitchWidth === PitchWidth.WIDE &&
+        this.currentLane !== 'center' &&
+        (defDefConfig.defensiveLine === DefensiveLine.LOW ||
+          defDefConfig.pitchWidth === PitchWidth.NARROW)
+      ) {
+        effectiveAttPower *= 1.05;
+      } else if (
+        attDefConfig.pitchWidth === PitchWidth.NARROW &&
+        this.currentLane === 'center' &&
+        defDefConfig.pitchWidth === PitchWidth.WIDE
+      ) {
+        effectiveAttPower *= 1.05;
+      }
+
       const defStyle = this.defendingTeam.style;
-      const MAX_COUNTER_BONUS = 0.3;
+      const MAX_COUNTER_BONUS = 0.28;
+      const MAX_INTERCEPT_CHANCE = 0.18;
 
       interceptTriggered = false;
-      const defRatio = effectiveDefPower / effectiveAttPower;
+      // 断球判定基于双方真实攻防车道实力（不叠加防线高度的 defenseMult），
+      // 避免「低位 1.09 叠加五后卫」无限刷断球，也避免「高位 0.91 反噬高位逼抢」的倒挂。
+      const rawDefPowerForIntercept = defPower;
+      const rawAttPowerForIntercept =
+        attPower * this.possessionTeam.style.pushPower;
+      const defRatio = rawDefPowerForIntercept / rawAttPowerForIntercept;
 
-      const interceptChance =
+      const interceptChance = Math.min(
+        MAX_INTERCEPT_CHANCE,
         duelProbability(
-          effectiveDefPower,
-          effectiveAttPower,
+          rawDefPowerForIntercept,
+          rawAttPowerForIntercept,
           DUEL_PROFILES.intercept,
-        ) * defStyle.interceptChance;
+        ) * defStyle.interceptChance,
+      );
 
       if (Math.random() < interceptChance) {
         interceptTriggered = true;
@@ -3055,9 +3084,15 @@ export class MatchEngine {
           newAttPower * newAttDefMult * this.possessionTeam.style.pushPower;
         effectiveDefPower = rawNewDefPower * newDefDefMult;
 
+        const oppDefVuln =
+          DEFENSIVE_LINE_MODIFIERS[newDefConfig.defensiveLine].counterVulnDelta;
+        const defRatioExtra = Math.max(0, defRatio - 0.9) * 0.1;
         interceptCounterBonus = Math.min(
           MAX_COUNTER_BONUS,
-          Math.max(0, defRatio - 1) * 0.15 * defStyle.counterBonus,
+          Math.max(
+            0.02,
+            (0.06 + oppDefVuln + defRatioExtra) * defStyle.counterBonus,
+          ),
         );
 
         pushSuccess = true;
@@ -3237,10 +3272,61 @@ export class MatchEngine {
         }
       }
     } else if (pushSuccess) {
-      shotType = this.selectShotType(attackType);
+      // 防线高度造越位判定：对直塞 / 反击单刀最有效，盘带突破与远射不会越位
+      const defTacticsConfig = this.getTacticsForTeam(this.defendingTeam);
+      const offsideBase =
+        DEFENSIVE_LINE_MODIFIERS[defTacticsConfig.defensiveLine].offsideProb;
+      let offsideTypeMult = 0;
       if (interceptTriggered) {
+        offsideTypeMult = 1.2;
+      } else if (attackType === AttackType.THROUGH_PASS) {
+        offsideTypeMult = 1.5;
+      } else if (
+        attackType === AttackType.SHORT_PASS ||
+        attackType === AttackType.CROSS
+      ) {
+        offsideTypeMult = 0.5;
+      }
+      if (offsideTypeMult > 0 && Math.random() < offsideBase * offsideTypeMult) {
+        const offsideTarget = interceptTriggered
+          ? this.selectShooter(this.possessionTeam, {
+              phase: 'counter',
+              attackType,
+            })
+          : preSelectedShooter;
+        const offsidePlayer = offsideTarget?.player as Player | undefined;
+        this.events.push({
+          minute: this.time,
+          clockSeconds: this.currentClockSeconds,
+          type: 'offside',
+          teamName: this.possessionTeam.name,
+          teamId: this.possessionTeam.teamId,
+          playerId: offsidePlayer?.id,
+          lane: this.currentLane,
+          data: {
+            playerName: offsidePlayer?.name ?? null,
+            lane: this.currentLane,
+            defensiveLine: defTacticsConfig.defensiveLine,
+          },
+        });
+        const temp = this.possessionTeam;
+        this.possessionTeam = this.defendingTeam;
+        this.defendingTeam = temp;
+        this.freshPossession = true;
+        return;
+      }
+
+      if (interceptTriggered) {
+        // 断球反击射门形状：偏向快攻单刀 / 禁区抽射 / 补射
+        const counterRoll = Math.random();
+        shotType =
+          counterRoll < 0.32
+            ? ShotType.ONE_ON_ONE
+            : counterRoll < 0.8
+              ? ShotType.NORMAL
+              : ShotType.REBOUND;
         shooter = this.selectShooter(this.possessionTeam, {
-          phase: this.freshPossession ? 'counter' : 'normal',
+          phase: 'counter',
           shotType: shotType,
           attackType,
         });
@@ -3250,6 +3336,10 @@ export class MatchEngine {
           ? this.selectAssist(this.possessionTeam, shooter, counterAssistType)
           : null;
       } else {
+        shotType = this.selectShotType(
+          attackType,
+          defTacticsConfig.pitchWidth,
+        );
         shooter = preSelectedShooter;
       }
 
@@ -3330,6 +3420,25 @@ export class MatchEngine {
 
         if (interceptTriggered && interceptCounterBonus > 0) {
           rawShootRating *= 1 + interceptCounterBonus;
+        }
+
+        // 传球手质量联动（仅在存在合法助攻手时生效）：
+        // - 边路传中（CROSS）：边路助攻手的 passing 决定传中落点质量，叠加双翼战术加成；
+        // - 中路直塞（THROUGH_PASS）：中场/前腰的 passing 决定直塞穿透质量。
+        // 这样无边路球员强行选「双翼齐飞」吃不到传中质量红利，而专精边锋/组织核心有真实回报。
+        if (!interceptTriggered && preSelectedPasser) {
+          const passerPassing =
+            (preSelectedPasser.player as Player).attributes.passing ?? 12;
+          if (attackType === AttackType.CROSS) {
+            const deliveryMult =
+              1 + Math.max(-0.1, Math.min(0.14, (passerPassing - 12) * 0.015));
+            rawShootRating *=
+              deliveryMult * this.possessionTeam.style.crossShotBonus;
+          } else if (attackType === AttackType.THROUGH_PASS) {
+            const deliveryMult =
+              1 + Math.max(-0.08, Math.min(0.12, (passerPassing - 12) * 0.012));
+            rawShootRating *= deliveryMult;
+          }
         }
 
         rawShootRating *=
@@ -4223,6 +4332,13 @@ export class MatchEngine {
       let cornerChance = 0;
       if (finalResult === 'blocked') cornerChance = 0.42;
       else if (finalResult === 'save') cornerChance = 0.13;
+      if (cornerChance > 0 && attackType === AttackType.CROSS) {
+        const attWidth = this.getTacticsForTeam(attackingTeam).pitchWidth;
+        cornerChance = Math.min(
+          0.85,
+          cornerChance * 1.65 * (attWidth === PitchWidth.WIDE ? 1.15 : 1.0),
+        );
+      }
       if (cornerChance > 0 && Math.random() < cornerChance) {
         this.resolveCorner(attackingTeam, defendingTeamObj);
       }
@@ -4564,7 +4680,10 @@ export class MatchEngine {
    * @param attackType 进攻类型
    * @returns 射门类型
    */
-  private selectShotType(attackType: AttackType): ShotType {
+  private selectShotType(
+    attackType: AttackType,
+    defendingWidth: PitchWidth = PitchWidth.BALANCED,
+  ): ShotType {
     const rand = Math.random() * 100;
 
     switch (attackType) {
@@ -4588,9 +4707,11 @@ export class MatchEngine {
         // 短传配合：抽射 80%，补射 20%
         return rand < 80 ? ShotType.NORMAL : ShotType.REBOUND;
 
-      case AttackType.THROUGH_PASS:
-        // 直塞：单刀 50%，抽射 50%
-        return rand < 50 ? ShotType.ONE_ON_ONE : ShotType.NORMAL;
+      case AttackType.THROUGH_PASS: {
+        // 直塞：常规单刀 50% / 抽射 50%；对手防线收窄压缩肋部空间时单刀降至 38%
+        const oneOnOneP = defendingWidth === PitchWidth.NARROW ? 38 : 50;
+        return rand < oneOnOneP ? ShotType.ONE_ON_ONE : ShotType.NORMAL;
+      }
 
       case AttackType.DRIBBLE:
         // 突破：抽射 70%，补射 30%
