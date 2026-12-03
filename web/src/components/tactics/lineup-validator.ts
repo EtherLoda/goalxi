@@ -9,6 +9,7 @@ import {
   ALL_POSITION_KEY_SET,
   BENCH_SLOT_SET,
   MAX_POSITION_MOVES,
+  MAX_TACTIC_CHANGES,
   MAX_VOLUNTARY_SUBSTITUTIONS,
   PITCH_SLOTS,
   type BenchSlot,
@@ -247,6 +248,13 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
       } else if (!ALL_POSITION_KEY_SET.has(event.toSlot)) {
         errors.push({ key: "invalidSlot", params: { slot: event.toSlot } });
       }
+    } else if (event.kind === "tactic") {
+      if (!event.defensiveLine && !event.pitchWidth) {
+        errors.push({
+          key: "tacticChangeEmpty",
+          params: { minute: event.minute },
+        });
+      }
     }
   }
 
@@ -271,6 +279,17 @@ export function validateLineup(ctx: ValidationContext): ValidationResult {
     errors.push({
       key: "tooManyMoves",
       params: { max: MAX_POSITION_MOVES, count: moveCount },
+    });
+  }
+
+  // -- 11c. In-match tactical adjustments (defensive line / pitch width).
+  const tacticChangeCount = draft.events.filter(
+    (e) => e.kind === "tactic",
+  ).length;
+  if (tacticChangeCount > MAX_TACTIC_CHANGES) {
+    errors.push({
+      key: "tooManyTacticChanges",
+      params: { max: MAX_TACTIC_CHANGES, count: tacticChangeCount },
     });
   }
 

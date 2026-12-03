@@ -86,6 +86,7 @@ interface EditorWorkspaceProps {
   ) => void;
   onAddSub: () => void;
   onAddMove: () => void;
+  onAddTacticChange: () => void;
   onUpdateEvent: (index: number, patch: Partial<TacticalEvent>) => void;
   onRemoveEvent: (index: number) => void;
   onDragStart: (slot: PositionKey) => void;
@@ -155,6 +156,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     onDimensionChange,
     onAddSub,
     onAddMove,
+    onAddTacticChange,
     onUpdateEvent,
     onRemoveEvent,
     onDragStart,
@@ -258,6 +260,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
         disabled={isLocked}
         onAddSub={onAddSub}
         onAddMove={onAddMove}
+        onAddTacticChange={onAddTacticChange}
         onUpdate={onUpdateEvent}
         onRemove={onRemoveEvent}
         collapsible={false}

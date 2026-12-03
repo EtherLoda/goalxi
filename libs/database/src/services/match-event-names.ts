@@ -54,6 +54,7 @@ const isSnapshotType = (typeName: string | undefined): boolean =>
 
 const TEAM_ANNOUNCEMENT_TYPES = new Set([
   'player_introduction',
+  'tactics_announcement',
   'weather_announcement',
   'attendance_announcement',
   'kickoff',

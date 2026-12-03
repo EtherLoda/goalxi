@@ -25,6 +25,12 @@
 import { MatchEngine, MatchEvent } from './match.engine';
 import { Team } from './classes/Team';
 import { TacticalInstruction, TacticalPlayer } from './types/simulation.types';
+import {
+  DefensiveLine,
+  PitchWidth,
+  TacticsConfig,
+} from './types/tactics-config';
+import { DEFAULT_TACTICS } from './tactics/tactics-presets';
 import { Player } from '../types/player.types';
 
 interface EngineInternals {
@@ -248,5 +254,122 @@ describe('instruction timing — through the real match loop', () => {
 
     expect(substitutions(engine)).toHaveLength(1);
     expect(team.activeSubstitutions).toBe(1);
+  });
+});
+
+describe('in-match tactic_change instructions (defensiveLine / pitchWidth)', () => {
+  const tacticalChanges = (engine: MatchEngine): MatchEvent[] =>
+    (engine as unknown as { events: MatchEvent[] }).events.filter(
+      (e) => e.type === 'tactical_change',
+    );
+
+  const snapshots = (engine: MatchEngine): MatchEvent[] =>
+    (engine as unknown as { events: MatchEvent[] }).events.filter(
+      (e) => e.type === 'snapshot',
+    );
+
+  const getHomeTactics = (engine: MatchEngine): TacticsConfig =>
+    (engine as unknown as { homeTactics: TacticsConfig }).homeTactics;
+
+  it('waits for score condition, updates live tactics + snapshot, and leaves DEFAULT_TACTICS untouched', () => {
+    const ins: TacticalInstruction[] = [
+      {
+        minute: 65,
+        type: 'tactic_change',
+        defensiveLine: DefensiveLine.LOW,
+        pitchWidth: PitchWidth.NARROW,
+        condition: 'leading',
+      },
+    ];
+    const { engine, team } = buildEngine(ins);
+    team.updateSnapshot(0, PitchWidth.BALANCED);
+    const beforeCenter = team.getSnapshot().laneStrengths.center.attack;
+    const beforeLeft = team.getSnapshot().laneStrengths.left.attack;
+    const fired = new Set<number>();
+
+    // Draw at 65' — must wait.
+    internals(engine).applyInstructionsForTeam(team, ins, 65, 'draw', fired);
+    expect(tacticalChanges(engine)).toHaveLength(0);
+    expect(getHomeTactics(engine).defensiveLine).toBe(DefensiveLine.MID);
+    expect(getHomeTactics(engine).pitchWidth).toBe(PitchWidth.BALANCED);
+
+    // Leading at 72' — fires once, updates live config, snapshot, and emits events.
+    internals(engine).applyInstructionsForTeam(team, ins, 72, 'leading', fired);
+    const changes = tacticalChanges(engine);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].minute).toBe(72);
+    expect(changes[0].data).toMatchObject({
+      type: 'tactic_change',
+      defensiveLine: DefensiveLine.LOW,
+      pitchWidth: PitchWidth.NARROW,
+      previousDefensiveLine: DefensiveLine.MID,
+      previousPitchWidth: PitchWidth.BALANCED,
+    });
+    expect(getHomeTactics(engine).defensiveLine).toBe(DefensiveLine.LOW);
+    expect(getHomeTactics(engine).pitchWidth).toBe(PitchWidth.NARROW);
+    expect(team.activeSubstitutions).toBe(0);
+    expect(snapshots(engine).length).toBeGreaterThanOrEqual(1);
+
+    // NARROW boosts center (+10%) and lowers flank (-7%) immediately in snapshot.
+    const afterCenter = team.getSnapshot().laneStrengths.center.attack;
+    const afterLeft = team.getSnapshot().laneStrengths.left.attack;
+    expect(afterCenter).toBeGreaterThan(beforeCenter);
+    expect(afterLeft).toBeLessThan(beforeLeft);
+
+    // Shared DEFAULT_TACTICS must never be mutated.
+    expect(DEFAULT_TACTICS.defensiveLine).toBe(DefensiveLine.MID);
+    expect(DEFAULT_TACTICS.pitchWidth).toBe(PitchWidth.BALANCED);
+  });
+
+  it('is a silent no-op when target values already match current tactics', () => {
+    const ins: TacticalInstruction[] = [
+      {
+        minute: 60,
+        type: 'tactic_change',
+        defensiveLine: DefensiveLine.MID,
+        pitchWidth: PitchWidth.BALANCED,
+      },
+    ];
+    const { engine, team } = buildEngine(ins);
+    const fired = new Set<number>();
+
+    internals(engine).applyInstructionsForTeam(team, ins, 60, 'draw', fired);
+    expect(tacticalChanges(engine)).toHaveLength(0);
+  });
+
+  it('fires through the real match loop and updates live lane strengths in snapshots', () => {
+    const ins: TacticalInstruction[] = [
+      {
+        minute: 1,
+        type: 'tactic_change',
+        defensiveLine: DefensiveLine.LOW,
+        pitchWidth: PitchWidth.WIDE,
+        condition: 'notTrailing',
+      },
+    ];
+    const { engine } = buildEngine(ins);
+    engine.simulateMatch();
+
+    expect(getHomeTactics(engine).defensiveLine).toBe(DefensiveLine.LOW);
+    expect(getHomeTactics(engine).pitchWidth).toBe(PitchWidth.WIDE);
+    const changes = tacticalChanges(engine);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].data).toMatchObject({
+      defensiveLine: DefensiveLine.LOW,
+      pitchWidth: PitchWidth.WIDE,
+    });
+    const snaps = snapshots(engine);
+    const kickoffSnap = snaps[0]?.data as {
+      h?: { ls?: { left?: { atk: number }; center?: { atk: number } } };
+    };
+    const changeSnap = snaps.find((s) => s.minute === changes[0].minute)?.data as {
+      h?: { ls?: { left?: { atk: number }; center?: { atk: number } } };
+    };
+    expect(changeSnap?.h?.ls?.left?.atk).toBeGreaterThan(
+      kickoffSnap?.h?.ls?.left?.atk ?? 0,
+    );
+    expect(changeSnap?.h?.ls?.center?.atk).toBeLessThan(
+      kickoffSnap?.h?.ls?.center?.atk ?? Infinity,
+    );
   });
 });

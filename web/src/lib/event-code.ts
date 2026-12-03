@@ -58,6 +58,7 @@ export const EVENT_TYPE_CODE: Readonly<Record<string, string>> = {
   snapshot: 'SNAPSHOT',
   weather_announcement: 'WEATHER',
   player_introduction: 'INTRO',
+  tactics_announcement: 'INTRO',
   attendance_announcement: 'ATTENDANCE',
 };
 

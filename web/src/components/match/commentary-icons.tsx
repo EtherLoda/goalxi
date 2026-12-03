@@ -569,6 +569,7 @@ export function eventIcon(
     return weatherIcon(data?.weatherKey as string | undefined);
   }
   if (t === 'PLAYER_INTRODUCTION') return PlayerIntroIcon;
+  if (t === 'TACTICS_ANNOUNCEMENT') return TacticalChangeIcon;
   if (t === 'FORFEIT') return ForfeitIcon;
   // v1 was missing TURNOVER — it fell through to KickoffIcon. The
   // engine emits a `turnover` event for possession flips that don't

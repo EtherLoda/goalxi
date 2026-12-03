@@ -443,4 +443,62 @@ describe('hydrateTactics — legacy short code aliasing', () => {
       minute: 60, out: 1, in: 2, condition: 'leading',
     });
   });
+
+  it('serializes and hydrates in-match tacticChanges cleanly', () => {
+    const draft = baseDraft({
+      events: [
+        {
+          kind: 'tactic',
+          minute: 70,
+          defensiveLine: 'low',
+          pitchWidth: 'narrow',
+          condition: 'leading',
+        },
+        {
+          kind: 'tactic',
+          minute: 75,
+          defensiveLine: 'high',
+          condition: 'always',
+        },
+      ],
+    });
+    const serialized = serializeTactics(1, 2, draft);
+    expect(serialized.instructions.tacticChanges).toEqual([
+      {
+        minute: 70,
+        defensiveLine: 'low',
+        pitchWidth: 'narrow',
+        condition: 'leading',
+      },
+      { minute: 75, defensiveLine: 'high' },
+    ]);
+
+    const hydrated = hydrateTactics({
+      formation: '4-3-3',
+      lineup: { GK: ID_GK },
+      pitchWidth: 'balanced',
+      defensiveLine: 'mid',
+      substitutions: null,
+      instructions: {
+        tacticChanges: [
+          {
+            minute: 70,
+            defensiveLine: 'low',
+            pitchWidth: 'narrow',
+            condition: 'leading',
+          },
+          { minute: 80, defensiveLine: 'bogus' },
+        ],
+      },
+      presetId: null,
+    });
+    expect(hydrated.instructions?.tacticChanges).toEqual([
+      {
+        minute: 70,
+        defensiveLine: 'low',
+        pitchWidth: 'narrow',
+        condition: 'leading',
+      },
+    ]);
+  });
 });

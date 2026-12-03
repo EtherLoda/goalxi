@@ -52,7 +52,7 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
                 'tactical_change', 'snapshot',
                 // event.generator.ts (called from match.engine.ts push sites)
                 'weather_announcement', 'attendance_announcement',
-                'player_introduction',
+                'player_introduction', 'tactics_announcement',
                 // simulation.processor.ts (forfeit path)
                 'forfeit',
             ];

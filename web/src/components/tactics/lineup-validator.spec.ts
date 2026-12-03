@@ -739,3 +739,61 @@ describe("validateLineup — suspensions", () => {
     expect(res.warnings).toEqual([]);
   });
 });
+
+describe("validateLineup — in-match tacticChanges", () => {
+  it("accepts a tactic event with defensiveLine and/or pitchWidth", () => {
+    const draft: TacticsDraft = {
+      ...createEmptyDraft(),
+      lineup: validLineup(),
+      events: [
+        {
+          kind: "tactic",
+          minute: 70,
+          defensiveLine: "low",
+          condition: "leading",
+        },
+        {
+          kind: "tactic",
+          minute: 75,
+          pitchWidth: "wide",
+          condition: "trailing",
+        },
+      ],
+    };
+    const res = validateLineup(baseCtx({ draft }));
+    expect(res.isValid).toBe(true);
+    expect(res.errors).toEqual([]);
+  });
+
+  it("flags an empty tactic event with tacticChangeEmpty", () => {
+    const draft: TacticsDraft = {
+      ...createEmptyDraft(),
+      lineup: validLineup(),
+      events: [{ kind: "tactic", minute: 70 }],
+    };
+    const res = validateLineup(baseCtx({ draft }));
+    expect(res.isValid).toBe(false);
+    expect(res.errors).toContainEqual({
+      key: "tacticChangeEmpty",
+      params: { minute: 70 },
+    });
+  });
+
+  it("caps tactic events at MAX_TACTIC_CHANGES (10)", () => {
+    const draft: TacticsDraft = {
+      ...createEmptyDraft(),
+      lineup: validLineup(),
+      events: Array.from({ length: 11 }, (_, i) => ({
+        kind: "tactic" as const,
+        minute: 10 + i,
+        defensiveLine: "low" as const,
+      })),
+    };
+    const res = validateLineup(baseCtx({ draft }));
+    expect(res.isValid).toBe(false);
+    expect(res.errors).toContainEqual({
+      key: "tooManyTacticChanges",
+      params: { max: 10, count: 11 },
+    });
+  });
+});

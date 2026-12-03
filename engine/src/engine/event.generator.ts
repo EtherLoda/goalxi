@@ -117,3 +117,40 @@ export function generatePlayerIntroductionEvent(
     },
   };
 }
+
+export interface TacticsAnnouncementSide {
+  formation: string;
+  teamTactic: string | null;
+  defensiveLine: string;
+  pitchWidth: string;
+}
+
+/**
+ * Generate pre-match tactics announcement event introducing both sides'
+ * starting formation, team tactic, defensive line, and pitch width.
+ *
+ * Match attitude is intentionally omitted so pre-match secrecy is preserved
+ * in the opening broadcast copy.
+ */
+export function generateTacticsAnnouncementEvent(
+  minute: number,
+  homeTeam: string,
+  awayTeam: string,
+  home: TacticsAnnouncementSide,
+  away: TacticsAnnouncementSide,
+  clockSeconds: number = minute * 60,
+): any {
+  return {
+    type: 'tactics_announcement',
+    minute,
+    second: 0,
+    clockSeconds,
+    teamId: undefined, // Neutral event
+    data: {
+      homeTeam,
+      awayTeam,
+      home,
+      away,
+    },
+  };
+}

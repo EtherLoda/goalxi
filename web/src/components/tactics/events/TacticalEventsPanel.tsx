@@ -29,6 +29,7 @@ interface TacticalEventsPanelProps {
   disabled: boolean;
   onAddSub: () => void;
   onAddMove: () => void;
+  onAddTacticChange: () => void;
   onUpdate: (index: number, patch: Partial<TacticalEvent>) => void;
   onRemove: (index: number) => void;
   /** Show a disclosure toggle in the header. Defaults to true. */
@@ -45,6 +46,7 @@ export function TacticalEventsPanel({
   disabled,
   onAddSub,
   onAddMove,
+  onAddTacticChange,
   onUpdate,
   onRemove,
   collapsible = true,
@@ -104,7 +106,7 @@ export function TacticalEventsPanel({
               </motion.span>
             ) : null}
           </button>
-          <div className="flex gap-1 shrink-0">
+          <div className="flex flex-wrap justify-end gap-1 shrink-0">
             <button
               type="button"
               onClick={() => handleAdd(onAddSub)}
@@ -122,6 +124,15 @@ export function TacticalEventsPanel({
             >
               <AppIcon name="open_with" className="text-[12px]" />
               {t("move")}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAdd(onAddTacticChange)}
+              disabled={disabled}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary/20 text-secondary border border-secondary/30 font-label text-kicker font-bold uppercase tracking-widest hover:bg-secondary/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              <AppIcon name="tune" className="text-[12px]" />
+              {t("tactic")}
             </button>
           </div>
         </div>

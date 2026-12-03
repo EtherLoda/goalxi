@@ -2011,4 +2011,108 @@ describe('Specialty v3 · scenario-driven bilingual commentary', () => {
     expect(textEn).toContain('[Dribbler] 李四');
     expect(textEn).toContain('dispossessed');
   });
+
+  it('formats tactical_change commentary for defensive line / pitch width switches and moves', () => {
+    const bothEv = baseEvent({
+      type: 'tactical_change',
+      typeName: 'tactical_change',
+      minute: 70,
+      isHome: true,
+      data: {
+        type: 'tactic_change',
+        defensiveLine: 'low',
+        pitchWidth: 'narrow',
+      },
+    });
+    const zhBoth = formatEventCommentary(bothEv, '主队FC', '客队FC', v3T('zh'));
+    expect(zhBoth).toContain('主队FC');
+    expect(zhBoth).toContain('低位退守');
+    expect(zhBoth).toContain('收缩中路');
+
+    const enLine = formatEventCommentary(
+      baseEvent({
+        type: 'tactical_change',
+        typeName: 'tactical_change',
+        minute: 65,
+        isHome: false,
+        data: { type: 'tactic_change', defensiveLine: 'high' },
+      }),
+      'HomeFC',
+      'AwayFC',
+      v3T('en'),
+    );
+    expect(enLine).toContain('AwayFC');
+    expect(enLine).toContain('High Line');
+  });
+
+  it('formats opening tactics_announcement conversationally in both zh and en', () => {
+    const ev = baseEvent({
+      id: 'tactics-open-1',
+      type: 'tactics_announcement',
+      typeName: 'tactics_announcement',
+      minute: 0,
+      data: {
+        homeTeam: '银河战舰',
+        awayTeam: '铁血蓝军',
+        home: {
+          formation: '4-5-1',
+          teamTactic: 'HIGH_PRESS',
+          defensiveLine: 'high',
+          pitchWidth: 'wide',
+        },
+        away: {
+          formation: '5-3-2',
+          teamTactic: 'COUNTER',
+          defensiveLine: 'low',
+          pitchWidth: 'narrow',
+        },
+      },
+    });
+    const zhText = formatEventCommentary(ev, '银河战舰', '铁血蓝军', v3T('zh'));
+    expect(zhText).toContain('银河战舰');
+    expect(zhText).toContain('4-5-1');
+    expect(zhText).toContain('铁血蓝军');
+    expect(zhText).toContain('5-3-2');
+    expect(zhText).not.toMatch(/tactics_announcement\./);
+
+    const enText = formatEventCommentary(
+      { ...ev, data: { ...ev.data, homeTeam: 'Galacticos', awayTeam: 'Iron Blues' } },
+      'Galacticos',
+      'Iron Blues',
+      v3T('en'),
+    );
+    expect(enText).toContain('Galacticos');
+    expect(enText).toContain('Iron Blues');
+    expect(enText).toContain('4-5-1');
+    expect(enText).toContain('5-3-2');
+    expect(enText).not.toMatch(/tactics_announcement\./);
+
+    // Mirror Standard + mid + balanced should not repeat the exact same phrase
+    // for both teams and should omit robotic mid/balanced boilerplate.
+    const mirrorEv = baseEvent({
+      id: 'tactics-open-mirror',
+      type: 'tactics_announcement',
+      typeName: 'tactics_announcement',
+      minute: 0,
+      data: {
+        homeTeam: '主队FC',
+        awayTeam: '客队FC',
+        home: {
+          formation: '4-4-2',
+          teamTactic: null,
+          defensiveLine: 'mid',
+          pitchWidth: 'balanced',
+        },
+        away: {
+          formation: '4-3-3',
+          teamTactic: null,
+          defensiveLine: 'mid',
+          pitchWidth: 'balanced',
+        },
+      },
+    });
+    const mirrorZh = formatEventCommentary(mirrorEv, '主队FC', '客队FC', v3T('zh'));
+    expect(mirrorZh).toContain('攻守均衡的常规打法');
+    expect(mirrorZh).toContain('稳扎稳打');
+  });
 });

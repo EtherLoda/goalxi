@@ -10,13 +10,41 @@
  * handler and the apply-preset handler.
  */
 
-import type { TacticsDraft, TacticalEvent, PositionKey, PitchSlot, BenchSlot, TeamTacticCodeValue, MatchAttitudeValue } from './types';
-import { ALL_POSITION_KEY_SET, BENCH_SLOT_SET, PITCH_SLOT_SET } from './types';
+import type {
+  TacticsDraft,
+  TacticalEvent,
+  PositionKey,
+  PitchSlot,
+  BenchSlot,
+  TeamTacticCodeValue,
+  MatchAttitudeValue,
+  DefensiveLineValue,
+  PitchWidthValue,
+} from './types';
+import {
+  ALL_POSITION_KEY_SET,
+  BENCH_SLOT_SET,
+  DEFENSIVE_LINE_VALUES,
+  PITCH_SLOT_SET,
+  PITCH_WIDTH_VALUES,
+} from './types';
 import type { HydratePayload, PresetPayload } from './use-tactics-state';
 
 // ============================================================================
 // Backend payload shapes (mirror SubmitTacticsReqDto, CreatePresetReqDto)
 // ============================================================================
+
+export interface TacticChangePayloadEntry {
+  minute: number;
+  defensiveLine?: DefensiveLineValue;
+  pitchWidth?: PitchWidthValue;
+  condition?: string;
+}
+
+export interface InstructionsPayload {
+  moves: Array<{ minute: number; player: number; position: string; condition?: string }>;
+  tacticChanges?: TacticChangePayloadEntry[];
+}
 
 export interface SubmitTacticsPayload {
   teamId: number;
@@ -34,7 +62,7 @@ export interface SubmitTacticsPayload {
   freeKickTakerId: number | null;
   penaltyTakerId: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }>;
-  instructions: { moves: Array<{ minute: number; player: number; position: string; condition?: string }> };
+  instructions: InstructionsPayload;
   presetId: number | null;
 }
 
@@ -47,7 +75,7 @@ export interface CreatePresetPayload {
   freeKickTakerId?: number | null;
   penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
-  instructions: { moves: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
+  instructions: InstructionsPayload | null;
 }
 
 // ============================================================================
@@ -95,10 +123,12 @@ export function flattenLineup(draft: TacticsDraft): Record<string, number> {
 
 function flattenEvents(events: TacticalEvent[]): {
   substitutions: SubmitTacticsPayload['substitutions'];
-  moves: SubmitTacticsPayload['instructions']['moves'];
+  moves: InstructionsPayload['moves'];
+  tacticChanges: TacticChangePayloadEntry[];
 } {
   const substitutions: SubmitTacticsPayload['substitutions'] = [];
-  const moves: SubmitTacticsPayload['instructions']['moves'] = [];
+  const moves: InstructionsPayload['moves'] = [];
+  const tacticChanges: TacticChangePayloadEntry[] = [];
   for (const e of events) {
     // `always` is the implicit default — skip it to keep payloads small.
     const cond = e.condition && e.condition !== 'always' ? e.condition : undefined;
@@ -110,7 +140,7 @@ function flattenEvents(events: TacticalEvent[]): {
       };
       if (cond) entry.condition = cond;
       substitutions.push(entry);
-    } else {
+    } else if (e.kind === 'move') {
       const entry: { minute: number; player: number; position: string; condition?: string } = {
         minute: e.minute,
         player: e.playerId,
@@ -118,9 +148,15 @@ function flattenEvents(events: TacticalEvent[]): {
       };
       if (cond) entry.condition = cond;
       moves.push(entry);
+    } else if (e.kind === 'tactic') {
+      const entry: TacticChangePayloadEntry = { minute: e.minute };
+      if (e.defensiveLine) entry.defensiveLine = e.defensiveLine;
+      if (e.pitchWidth) entry.pitchWidth = e.pitchWidth;
+      if (cond) entry.condition = cond;
+      tacticChanges.push(entry);
     }
   }
-  return { substitutions, moves };
+  return { substitutions, moves, tacticChanges };
 }
 
 // ============================================================================
@@ -132,7 +168,9 @@ export function serializeTactics(
   teamId: number,
   draft: TacticsDraft,
 ): SubmitTacticsPayload & { _matchId: number | string } {
-  const { substitutions, moves } = flattenEvents(draft.events);
+  const { substitutions, moves, tacticChanges } = flattenEvents(draft.events);
+  const instructions: InstructionsPayload =
+    tacticChanges.length > 0 ? { moves, tacticChanges } : { moves };
   return {
     _matchId: matchId,
     teamId,
@@ -145,7 +183,7 @@ export function serializeTactics(
     freeKickTakerId: draft.freeKickTakerId,
     penaltyTakerId: draft.penaltyTakerId,
     substitutions,
-    instructions: { moves },
+    instructions,
     presetId: draft.activePresetId,
   };
 }
@@ -155,7 +193,14 @@ export function serializePreset(
   isDefault: boolean,
   draft: TacticsDraft,
 ): CreatePresetPayload {
-  const { substitutions, moves } = flattenEvents(draft.events);
+  const { substitutions, moves, tacticChanges } = flattenEvents(draft.events);
+  const instructions: InstructionsPayload | null =
+    moves.length > 0 || tacticChanges.length > 0
+      ? {
+          moves,
+          ...(tacticChanges.length > 0 ? { tacticChanges } : {}),
+        }
+      : null;
   return {
     name,
     formation: computeFormation(draft.lineup),
@@ -164,7 +209,7 @@ export function serializePreset(
     ...(draft.freeKickTakerId != null ? { freeKickTakerId: draft.freeKickTakerId } : {}),
     ...(draft.penaltyTakerId != null ? { penaltyTakerId: draft.penaltyTakerId } : {}),
     substitutions: substitutions.length > 0 ? substitutions : null,
-    instructions: moves.length > 0 ? { moves } : null,
+    instructions,
   };
 }
 
@@ -259,6 +304,39 @@ export function normalizeLineup(
   return { pitch, bench };
 }
 
+function normalizeTacticChanges(
+  raw:
+    | Array<{
+        minute: number;
+        defensiveLine?: string;
+        pitchWidth?: string;
+        condition?: string;
+      }>
+    | undefined,
+): TacticChangePayloadEntry[] {
+  if (!raw || raw.length === 0) return [];
+  const validLines = new Set<string>(DEFENSIVE_LINE_VALUES);
+  const validWidths = new Set<string>(PITCH_WIDTH_VALUES);
+  const out: TacticChangePayloadEntry[] = [];
+  for (const tc of raw) {
+    const defensiveLine =
+      tc.defensiveLine && validLines.has(tc.defensiveLine)
+        ? (tc.defensiveLine as DefensiveLineValue)
+        : undefined;
+    const pitchWidth =
+      tc.pitchWidth && validWidths.has(tc.pitchWidth)
+        ? (tc.pitchWidth as PitchWidthValue)
+        : undefined;
+    if (!defensiveLine && !pitchWidth) continue;
+    const entry: TacticChangePayloadEntry = { minute: tc.minute };
+    if (defensiveLine) entry.defensiveLine = defensiveLine;
+    if (pitchWidth) entry.pitchWidth = pitchWidth;
+    if (tc.condition) entry.condition = tc.condition;
+    out.push(entry);
+  }
+  return out;
+}
+
 /**
  * Convert a backend `TacticsResDto` into a `HydratePayload` for the reducer.
  * The reducer's HYDRATE action separates pitch/bench slots internally.
@@ -277,7 +355,15 @@ export function hydrateTactics(
         freeKickTakerId?: number | null;
         penaltyTakerId?: number | null;
         substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
-        instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
+        instructions: {
+          moves?: Array<{ minute: number; player: number; position: string; condition?: string }>;
+          tacticChanges?: Array<{
+            minute: number;
+            defensiveLine?: string;
+            pitchWidth?: string;
+            condition?: string;
+          }>;
+        } | null;
         presetId: number | null;
       }
     | null,
@@ -319,6 +405,14 @@ export function hydrateTactics(
       moves.push(entry);
     }
   }
+  const tacticChanges = normalizeTacticChanges(tactics.instructions?.tacticChanges);
+  const instructions =
+    moves.length > 0 || tacticChanges.length > 0
+      ? {
+          ...(moves.length > 0 ? { moves } : {}),
+          ...(tacticChanges.length > 0 ? { tacticChanges } : {}),
+        }
+      : null;
 
   // Pass through substitutions verbatim (they already use backend keys),
   // including the optional condition field.
@@ -333,7 +427,7 @@ export function hydrateTactics(
     freeKickTakerId: tactics.freeKickTakerId ?? null,
     penaltyTakerId: tactics.penaltyTakerId ?? null,
     substitutions,
-    instructions: moves.length > 0 ? { moves } : null,
+    instructions,
     presetId: tactics.presetId,
   };
 }
@@ -348,7 +442,15 @@ export function hydratePreset(preset: {
   freeKickTakerId?: number | null;
   penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
-  instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
+  instructions: {
+    moves?: Array<{ minute: number; player: number; position: string; condition?: string }>;
+    tacticChanges?: Array<{
+      minute: number;
+      defensiveLine?: string;
+      pitchWidth?: string;
+      condition?: string;
+    }>;
+  } | null;
 }): PresetPayload {
   // Normalize preset lineups too — old presets saved with short codes
   // would otherwise re-introduce invalidSlot errors when re-applied.
@@ -369,6 +471,14 @@ export function hydratePreset(preset: {
       moves.push(entry);
     }
   }
+  const tacticChanges = normalizeTacticChanges(preset.instructions?.tacticChanges);
+  const instructions =
+    moves.length > 0 || tacticChanges.length > 0
+      ? {
+          ...(moves.length > 0 ? { moves } : {}),
+          ...(tacticChanges.length > 0 ? { tacticChanges } : {}),
+        }
+      : null;
 
   return {
     id: preset.id,
@@ -380,7 +490,7 @@ export function hydratePreset(preset: {
     freeKickTakerId: preset.freeKickTakerId ?? null,
     penaltyTakerId: preset.penaltyTakerId ?? null,
     substitutions: preset.substitutions,
-    instructions: moves.length > 0 ? { moves } : null,
+    instructions,
   };
 }
 

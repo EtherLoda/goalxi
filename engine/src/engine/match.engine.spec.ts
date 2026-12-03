@@ -106,10 +106,22 @@ describe('MatchEngine', () => {
       .map((e) => e.type);
     expect(preMatch).toEqual([
       'player_introduction',
+      'tactics_announcement',
       'weather_announcement',
       'attendance_announcement',
       'kickoff',
     ]);
+    const tacticsAnn = events.find((e) => e.type === 'tactics_announcement');
+    expect(tacticsAnn?.data?.home).toMatchObject({
+      defensiveLine: expect.any(String),
+      pitchWidth: expect.any(String),
+      formation: expect.stringMatching(/^\d+-\d+-\d+$/),
+    });
+    expect(tacticsAnn?.data?.away).toMatchObject({
+      defensiveLine: expect.any(String),
+      pitchWidth: expect.any(String),
+      formation: expect.stringMatching(/^\d+-\d+-\d+$/),
+    });
     expect(events[0].minute).toBe(0);
 
     // Check if last event is full_time

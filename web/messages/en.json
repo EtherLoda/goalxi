@@ -2318,6 +2318,70 @@
       "tpl_1": "The stadium announcer reads out the teams as both sides complete final pre-match huddles.",
       "tpl_2": "Players take their positions across the grass, tension rising ahead of the opening whistle."
     },
+    "tactics_announcement": {
+      "tpl_0": "Before kick-off, let's look at how both sides are setting up: {homeTeam} line up in a {homeFormation} and {homePlan}; visitors {awayTeam} counter with a {awayFormation} and {awayPlan}.",
+      "tpl_1": "You can already read both managers' intentions from the shape on the grass: {homeTeam} start in a {homeFormation} and {homePlan}, while {awayTeam} set out in a {awayFormation} and {awayPlan} — an intriguing tactical battle ahead!",
+      "tpl_2": "Here is the tactical chess match at kick-off: {homeTeam} go with a {homeFormation} and {homePlan}, whereas {awayTeam} line up in a {awayFormation} and {awayPlan}. Whose game plan will take hold first?",
+      "no_formation": {
+        "tpl_0": "Before kick-off, let's look at how both sides are setting up: {homeTeam} {homePlan}; visitors {awayTeam} {awayPlan}.",
+        "tpl_1": "Both managers' intentions are clear from the start: {homeTeam} {homePlan}, while {awayTeam} {awayPlan} — an intriguing tactical battle ahead!",
+        "tpl_2": "Here is the tactical chess match at kick-off: {homeTeam} {homePlan}, whereas {awayTeam} {awayPlan}. Whose game plan will take hold first?"
+      },
+      "plan_with_shape": "{style}, {shape}",
+      "style": {
+        "NONE": {
+          "tpl_0": "have opted for a balanced, pragmatic setup, ready to read the game first",
+          "tpl_1": "are keeping things orthodox and balanced, looking to adapt as the match unfolds"
+        },
+        "HIGH_PRESS": {
+          "tpl_0": "look ready to press high from the first whistle and suffocate the build-up",
+          "tpl_1": "are setting up to hunt the ball high up the pitch with relentless energy"
+        },
+        "POSSESSION": {
+          "tpl_0": "want to dominate the ball and patiently pull the opposition out of shape",
+          "tpl_1": "are set up to keep possession and dictate the tempo on their own terms"
+        },
+        "COUNTER": {
+          "tpl_0": "are clearly happy to soak up pressure and spring forward on the break",
+          "tpl_1": "look set to sit compact and strike rapidly on the counter"
+        },
+        "WINGS": {
+          "tpl_0": "plan to stretch the game down both flanks and whip crosses into the box",
+          "tpl_1": "are looking to attack out wide and overload the touchlines"
+        },
+        "CENTRAL": {
+          "tpl_0": "are packing the middle to slice straight through the heart of the defence",
+          "tpl_1": "aim to play through the centre with sharp combinations between the lines"
+        }
+      },
+      "shape": {
+        "low_narrow": "with a deep, narrow block protecting the middle",
+        "low_wide": "sitting deep while keeping width ready to break out wide",
+        "low_balanced": "dropping their back line deep to guard the box",
+        "high_narrow": "pushing a bold high line with a compact, narrow shape",
+        "high_wide": "holding a brave high line and stretching the pitch wide",
+        "high_balanced": "pushing their defensive line high up the pitch",
+        "mid_narrow": "tucking in narrow to crowd the central areas",
+        "mid_wide": "stretching out wide across the full width of the grass"
+      }
+    },
+    "tactical_change": {
+      "defensiveLine": {
+        "low": "Low Block",
+        "mid": "Mid Block",
+        "high": "High Line"
+      },
+      "pitchWidth": {
+        "narrow": "Narrow",
+        "balanced": "Balanced",
+        "wide": "Wide"
+      },
+      "line_only": "{team} adjust their shape from the touchline, switching to a {line}.",
+      "width_only": "{team} adjust their shape from the touchline, shifting to a {width} width.",
+      "both": "{team} make a touchline adjustment: Defensive Line → {line}, Pitch Width → {width}.",
+      "move": "{team} reshuffle on the pitch: {player} moves to {position}.",
+      "generic": "{team} make a tactical adjustment from the touchline."
+    },
     "injury_send_off": {
       "tpl_0": "Disaster for the bench — no substitutions remain, so {player} hobbles off leaving his side to finish with ten men!",
       "tpl_1": "{player} simply cannot carry on and the allocation is spent — they must dig in a player short for the remainder!",
@@ -2363,6 +2427,7 @@
       "weather_announcement": "weather",
       "attendance_announcement": "attendance",
       "player_introduction": "line-ups",
+      "tactics_announcement": "pre-match tactics",
       "forfeit": "forfeit",
       "snapshot": "snapshot",
       "interception": "interception"
@@ -2628,11 +2693,12 @@
     },
     "events": {
       "title": "Tactical Changes",
-      "subtitle": "Schedule subs & moves",
+      "subtitle": "Schedule subs, moves & shape",
       "add": "Add",
       "addSub": "Add Substitution",
       "sub": "Sub",
       "move": "Move",
+      "tactic": "Shape",
       "minute": "Min",
       "out": "Out",
       "in": "In",
@@ -2658,12 +2724,16 @@
         "notLeading": "If Not Leading",
         "notTrailing": "If Not Trailing"
       },
-      "emptyHint": "Substitutions run automatically during the match; a position move is free and does not use one.",
+      "emptyHint": "Substitutions run automatically during the match; position moves and line/width adjustments are free.",
       "minuteUnset": "not set",
       "untitledSub": "Unnamed substitution",
       "untitledMove": "Unnamed move",
+      "untitledTactic": "Unnamed shape adjustment",
       "summarySub": "{in} replaces {out}",
       "summaryMove": "{player} moves to {position}",
+      "summaryTacticLine": "Line → {line}",
+      "summaryTacticWidth": "Width → {width}",
+      "keepUnchanged": "Keep unchanged",
       "atMinute": "At {minute}'",
       "dragHint": "You can also drag a player from the pitch or the bench straight into a slot.",
       "dropOut": "Drop the player coming off",
@@ -2678,7 +2748,8 @@
       "conditionLabel": "Condition",
       "advanced": "Advanced conditions",
       "advancedSubHint": "The sub runs automatically at that minute; if the condition is not met yet, it waits until it is.",
-      "advancedMoveHint": "A move only changes where a player stands; it does not use a substitution."
+      "advancedMoveHint": "A move only changes where a player stands; it does not use a substitution.",
+      "advancedTacticHint": "Switches your defensive line and/or pitch width at or after the chosen minute once the score condition holds; free and does not use a substitution."
     },
     "presets": {
       "title": "Presets",
@@ -2726,7 +2797,9 @@
       "moveToSamePosition": "Cannot move a player to their current position",
       "tooManySubs": "At most {max} voluntary substitutions per match (currently {count}); injury replacements do not count",
       "teamTacticUnmet": "Team tactic requirement not met: {detail}",
-      "tooManyMoves": "You can queue at most {max} position moves (currently {count})"
+      "tooManyMoves": "You can queue at most {max} position moves (currently {count})",
+      "tacticChangeEmpty": "Tactical adjustment at minute {minute} must change either defensive line or pitch width",
+      "tooManyTacticChanges": "You can queue at most {max} shape adjustments (currently {count})"
     },
     "position": {
       "GK": "Goalkeeper",

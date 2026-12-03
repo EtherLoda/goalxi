@@ -663,6 +663,30 @@ export class SimulationProcessor extends WorkerHost {
             });
           }
         }
+        if (Array.isArray(tactics.instructions.tacticChanges)) {
+          const validLines = new Set<string>(Object.values(DefensiveLine));
+          const validWidths = new Set<string>(Object.values(PitchWidth));
+          for (const tc of tactics.instructions.tacticChanges) {
+            const defensiveLine = validLines.has(tc.defensiveLine)
+              ? (tc.defensiveLine as DefensiveLine)
+              : undefined;
+            const pitchWidth = validWidths.has(tc.pitchWidth)
+              ? (tc.pitchWidth as PitchWidth)
+              : undefined;
+            if (!defensiveLine && !pitchWidth) continue;
+            results.push({
+              minute: tc.minute,
+              type: 'tactic_change',
+              ...(defensiveLine ? { defensiveLine } : {}),
+              ...(pitchWidth ? { pitchWidth } : {}),
+              ...((tc as { condition?: EventCondition }).condition
+                ? {
+                    condition: (tc as { condition?: EventCondition }).condition,
+                  }
+                : {}),
+            });
+          }
+        }
       }
       return results;
     };

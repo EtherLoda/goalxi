@@ -2318,6 +2318,70 @@
       "tpl_1": "伴随球场播音员高亢的声音，两队首发阵容名单全部递交就位，大战将启。",
       "tpl_2": "球员们踩上草皮完成热身站位，镜头缓缓扫过双方首发十一人！"
     },
+    "tactics_announcement": {
+      "tpl_0": "哨响前先聊聊双方今天的部署：{homeTeam} 排出 {homeFormation}，{homePlan}；客队 {awayTeam} 则是 {awayFormation}，{awayPlan}。",
+      "tpl_1": "从场上站位就能看出两位主帅的心思——主队 {homeTeam} 打 {homeFormation}，{homePlan}；另一边 {awayTeam} 摆出 {awayFormation}，{awayPlan}，这场战术博弈有看头了！",
+      "tpl_2": "来看双方的开场棋局：{homeTeam} 以 {homeFormation} 迎战，{homePlan}；而 {awayTeam} 祭出 {awayFormation}，{awayPlan}。谁能先把比赛带进自己的节奏？",
+      "no_formation": {
+        "tpl_0": "哨响前先聊聊双方今天的部署：{homeTeam} {homePlan}；客队 {awayTeam} 则是 {awayPlan}。",
+        "tpl_1": "两位主帅今天的思路很清晰——主队 {homeTeam} {homePlan}；另一边 {awayTeam} {awayPlan}，这场博弈有看头了！",
+        "tpl_2": "来看双方的开场棋局：{homeTeam} {homePlan}；而 {awayTeam} {awayPlan}。谁能先掌控比赛节奏？"
+      },
+      "plan_with_shape": "{style}，{shape}",
+      "style": {
+        "NONE": {
+          "tpl_0": "摆出了一套攻守均衡的常规打法，先稳住阵脚再看场上变化",
+          "tpl_1": "没有贸然亮出激进套路，而是选择稳扎稳打、见招拆招"
+        },
+        "HIGH_PRESS": {
+          "tpl_0": "一上来就摆出高位逼抢的架势，摆明要从前场直接绞杀对手",
+          "tpl_1": "今天主打全场紧逼，打算用高强度跑动把对手压在半场喘不过气"
+        },
+        "POSSESSION": {
+          "tpl_0": "打算稳稳把球权攥在脚下，靠耐心传导撕开缺口",
+          "tpl_1": "摆出传控阵势，想把比赛节奏牢牢握在自己手里"
+        },
+        "COUNTER": {
+          "tpl_0": "明显准备先扎紧篱笆，伺机打对手身后反击",
+          "tpl_1": "主打防守反击，就等对手压上后一脚快攻直插腹地"
+        },
+        "WINGS": {
+          "tpl_0": "把进攻重心放到两条边路，准备多靠下底传中制造杀机",
+          "tpl_1": "摆明要两翼齐飞，从边线拉开空间反复冲击禁区"
+        },
+        "CENTRAL": {
+          "tpl_0": "把兵力囤在中路，准备靠肋部短传渗透直接打穿腹地",
+          "tpl_1": "主打中路渗透，就看中前场小配合能不能撕开防线"
+        }
+      },
+      "shape": {
+        "low_narrow": "后防收得很深，中路站位密不透风",
+        "low_wide": "防线压得很低，同时拉宽阵型准备边路出球",
+        "low_balanced": "整体防线回收得很深，先把禁区守牢",
+        "high_narrow": "后防线大胆前压，阵型收得很紧准备中路合围",
+        "high_wide": "防线压得极靠前，阵型完全铺开打算全线施压",
+        "high_balanced": "防线压得很靠前，把战火直接烧到对手半场",
+        "mid_narrow": "阵型刻意收窄，中路人手很足",
+        "mid_wide": "阵型拉得很开，充分利用球场宽度"
+      }
+    },
+    "tactical_change": {
+      "defensiveLine": {
+        "low": "低位退守",
+        "mid": "中位平衡",
+        "high": "高位前压"
+      },
+      "pitchWidth": {
+        "narrow": "收缩中路",
+        "balanced": "均衡站位",
+        "wide": "拉开边路"
+      },
+      "line_only": "{team} 做出临场调整，将防线改为{line}。",
+      "width_only": "{team} 做出临场调整，将进攻宽度改为{width}。",
+      "both": "{team} 做出临场调整：防线改为{line}，球场宽度改为{width}。",
+      "move": "{team} 场上换位：{player} 移至 {position}。",
+      "generic": "{team} 在场边做出战术微调。"
+    },
     "injury_send_off": {
       "tpl_0": "雪上加霜的一幕！替补席已经没有换人名额，{player} 只能含泪一瘸一拐退场，球队被迫少打一人！",
       "tpl_1": "{player} 实在无法再咬牙坚持了，偏偏此时换人名额已经用尽——球队只能十人应战撑完余下时间！",
@@ -2363,6 +2427,7 @@
       "weather_announcement": "天气",
       "attendance_announcement": "上座率",
       "player_introduction": "球员入场",
+      "tactics_announcement": "赛前战术",
       "forfeit": "弃权",
       "snapshot": "快照",
       "interception": "拦截"
@@ -2628,11 +2693,12 @@
     },
     "events": {
       "title": "战术变化",
-      "subtitle": "安排换人 / 变阵",
+      "subtitle": "安排换人 / 变阵 / 调防线",
       "add": "添加",
       "addSub": "添加换人",
       "sub": "换人",
       "move": "移位",
+      "tactic": "调阵",
       "minute": "分",
       "out": "下",
       "in": "上",
@@ -2658,12 +2724,16 @@
         "notLeading": "未领先时",
         "notTrailing": "未落后时"
       },
-      "emptyHint": "换人会在比赛中自动执行;移位只是让球员换个位置,不占换人次数。",
+      "emptyHint": "换人会在比赛中自动执行；移位和防线/宽度调整不占换人次数。",
       "minuteUnset": "未设",
       "untitledSub": "未指定换人",
       "untitledMove": "未指定移位",
+      "untitledTactic": "未指定战术调整",
       "summarySub": "{in} 取代 {out}",
       "summaryMove": "{player} 改打 {position}",
+      "summaryTacticLine": "防线 → {line}",
+      "summaryTacticWidth": "宽度 → {width}",
+      "keepUnchanged": "保持不变",
       "atMinute": "第 {minute} 分钟",
       "dragHint": "也可以把球场或替补席上的球员直接拖进空位。",
       "dropOut": "拖入下场球员",
@@ -2678,7 +2748,8 @@
       "conditionLabel": "触发条件",
       "advanced": "高级条件",
       "advancedSubHint": "到该分钟数自动换人;条件不满足时会等到满足再换。",
-      "advancedMoveHint": "移位只改变场上位置，不占用换人名额。"
+      "advancedMoveHint": "移位只改变场上位置，不占用换人名额。",
+      "advancedTacticHint": "达到指定分钟且比分满足条件时，立刻切换防线高度或球场宽度，不占换人名额。"
     },
     "presets": {
       "title": "战术预设",
@@ -2726,7 +2797,9 @@
       "moveToSamePosition": "不能将球员移至其当前所在位置",
       "tooManySubs": "主动换人每场最多 {max} 人 (当前已排 {count} 次);伤病换人不占名额",
       "teamTacticUnmet": "球队战术的阵容要求未满足: {detail}",
-      "tooManyMoves": "最多只能安排 {max} 次位置移动（当前 {count} 次）"
+      "tooManyMoves": "最多只能安排 {max} 次位置移动（当前 {count} 次）",
+      "tacticChangeEmpty": "第 {minute} 分钟的战术调整至少需要修改防线高度或球场宽度之一",
+      "tooManyTacticChanges": "最多只能安排 {max} 次防线/宽度调整（当前 {count} 次）"
     },
     "position": {
       "GK": "门将",

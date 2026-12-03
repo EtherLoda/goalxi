@@ -1674,6 +1674,7 @@ describe('preMatchRank', () => {
       buildUp('kickoff'),
       buildUp('attendance_announcement'),
       buildUp('weather_announcement'),
+      buildUp('tactics_announcement'),
       buildUp('player_introduction'),
     ]
       .sort((a, b) => preMatchRank(a) - preMatchRank(b))
@@ -1681,6 +1682,7 @@ describe('preMatchRank', () => {
 
     expect(ranked).toEqual([
       'player_introduction',
+      'tactics_announcement',
       'weather_announcement',
       'attendance_announcement',
       'kickoff',

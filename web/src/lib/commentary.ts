@@ -73,6 +73,7 @@ export const EVENT_TYPE_ALIAS = new Map<string, string>([
   ['WEATHER_ANNOUNCEMENT', 'WEATHER_ANNOUNCEMENT'],
   ['ATTENDANCE_ANNOUNCEMENT', 'ATTENDANCE_ANNOUNCEMENT'],
   ['PLAYER_INTRODUCTION', 'PLAYER_INTRODUCTION'],
+  ['TACTICS_ANNOUNCEMENT', 'TACTICS_ANNOUNCEMENT'],
   ['FORFEIT', 'FORFEIT'],
 ]);
 
@@ -1464,6 +1465,150 @@ function applyV3SpecialtyCommentary(
   return `[${specialty}] ${baseText}`;
 }
 
+export function formatTacticalChangeCommentary(
+  event: MatchEvent,
+  homeTeamName: string,
+  awayTeamName: string,
+  t: TranslationFunction,
+): string {
+  const data = (event.data ?? {}) as Record<string, any>;
+  const isHome = event.isHome ?? true;
+  const team = isHome ? homeTeamName : awayTeamName;
+
+  if (data.type === 'tactic_change') {
+    const rawLine = data.defensiveLine as string | undefined;
+    const rawWidth = data.pitchWidth as string | undefined;
+    const line = rawLine ? t(`tactical_change.defensiveLine.${rawLine}`) : '';
+    const width = rawWidth ? t(`tactical_change.pitchWidth.${rawWidth}`) : '';
+    if (line && width) {
+      return interpolate(t('tactical_change.both', { team, line, width }), {
+        team,
+        line,
+        width,
+      });
+    }
+    if (line) {
+      return interpolate(t('tactical_change.line_only', { team, line }), {
+        team,
+        line,
+      });
+    }
+    if (width) {
+      return interpolate(t('tactical_change.width_only', { team, width }), {
+        team,
+        width,
+      });
+    }
+  }
+
+  if (data.type === 'move' && data.newPosition) {
+    const player = data.playerName ?? t('fallback.player');
+    const position = String(data.newPosition);
+    return interpolate(t('tactical_change.move', { team, player, position }), {
+      team,
+      player,
+      position,
+    });
+  }
+
+  return interpolate(t('tactical_change.generic', { team }), { team });
+}
+
+const KNOWN_OPENING_TACTICS = new Set([
+  'HIGH_PRESS',
+  'POSSESSION',
+  'COUNTER',
+  'WINGS',
+  'CENTRAL',
+]);
+const KNOWN_OPENING_LINES = new Set(['low', 'mid', 'high']);
+const KNOWN_OPENING_WIDTHS = new Set(['narrow', 'balanced', 'wide']);
+
+export function formatTacticsAnnouncementCommentary(
+  event: MatchEvent,
+  homeTeamName: string,
+  awayTeamName: string,
+  t: TranslationFunction,
+): string {
+  const data = (event.data ?? {}) as Record<string, any>;
+  const homeTeam = (data.homeTeam as string | undefined) || homeTeamName;
+  const awayTeam = (data.awayTeam as string | undefined) || awayTeamName;
+  const idx = templateIndexFor(event);
+
+  const describeSide = (
+    side: Record<string, any> | undefined,
+    variantOffset: number,
+  ): { formation: string; plan: string } => {
+    const rawTactic = side?.teamTactic as string | null | undefined;
+    const tacticKey =
+      rawTactic && KNOWN_OPENING_TACTICS.has(rawTactic) ? rawTactic : 'NONE';
+    const styleVariant = (idx + variantOffset) % 2;
+    const style = t(
+      `tactics_announcement.style.${tacticKey}.tpl_${styleVariant}`,
+    );
+
+    const rawLine = side?.defensiveLine as string | undefined;
+    const rawWidth = side?.pitchWidth as string | undefined;
+    const line =
+      rawLine && KNOWN_OPENING_LINES.has(rawLine) ? rawLine : 'mid';
+    const width =
+      rawWidth && KNOWN_OPENING_WIDTHS.has(rawWidth) ? rawWidth : 'balanced';
+    const shapeKey = `${line}_${width}`;
+
+    let plan = style;
+    if (shapeKey !== 'mid_balanced') {
+      const shape = t(`tactics_announcement.shape.${shapeKey}`);
+      plan = interpolate(
+        t('tactics_announcement.plan_with_shape', { style, shape }),
+        { style, shape },
+      );
+    }
+
+    const formation =
+      typeof side?.formation === 'string' && side.formation.trim() !== ''
+        ? side.formation.trim()
+        : '';
+
+    return { formation, plan };
+  };
+
+  // Offset away by +1 so mirror tactics (e.g. both teams playing Standard or
+  // HIGH_PRESS) still get two distinct spoken phrasings in the same sentence.
+  const home = describeSide(data.home, 0);
+  const away = describeSide(data.away, 1);
+
+  if (home.formation && away.formation) {
+    const params = {
+      homeTeam,
+      awayTeam,
+      homeFormation: home.formation,
+      awayFormation: away.formation,
+      homePlan: home.plan,
+      awayPlan: away.plan,
+    };
+    return interpolate(
+      getTemplate(t, 'commentary.tactics_announcement', idx % 3, params),
+      params,
+    );
+  }
+
+  const params = {
+    homeTeam,
+    awayTeam,
+    homePlan: home.plan,
+    awayPlan: away.plan,
+  };
+  return interpolate(
+    getTemplate(
+      t,
+      'commentary.tactics_announcement.no_formation',
+      idx % 3,
+      params,
+    ),
+    params,
+  );
+}
+
 export function formatEventCommentary(
   event: MatchEvent,
   homeTeamName: string,
@@ -1573,6 +1718,8 @@ export function formatEventCommentary(
       );
     case 'SUBSTITUTION':
       return formatSubstitutionCommentary(event, homeTeamName, awayTeamName, t);
+    case 'TACTICAL_CHANGE':
+      return formatTacticalChangeCommentary(event, homeTeamName, awayTeamName, t);
     case 'INJURY':
       return formatInjuryCommentary(event, homeTeamName, awayTeamName, t);
     case 'CLEARANCE':
@@ -1601,6 +1748,8 @@ export function formatEventCommentary(
       return formatAttendanceAnnouncementCommentary(event, t, context);
     case 'PLAYER_INTRODUCTION':
       return formatPlayerIntroductionCommentary(event, t);
+    case 'TACTICS_ANNOUNCEMENT':
+      return formatTacticsAnnouncementCommentary(event, homeTeamName, awayTeamName, t);
     case 'HALF_TIME':
     case 'FULL_TIME':
     case 'KICKOFF':

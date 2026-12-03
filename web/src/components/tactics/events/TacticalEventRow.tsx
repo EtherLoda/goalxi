@@ -28,9 +28,13 @@ import { useTranslations } from "next-intl";
 import type { Player } from "@/lib/api";
 import { positionShortLabel } from "../shared/position-legend";
 import {
+  DEFENSIVE_LINE_VALUES,
   EVENT_CONDITIONS,
   PITCH_SLOTS,
+  PITCH_WIDTH_VALUES,
+  type DefensiveLineValue,
   type EventCondition,
+  type PitchWidthValue,
   type PositionKey,
   type TacticalEvent,
 } from "../types";
@@ -66,7 +70,10 @@ export function TacticalEventRow({
 }: TacticalEventRowProps) {
   const t = useTranslations("tactics.events");
   const tCond = useTranslations("tactics.events.condition");
+  const tDim = useTranslations("tactics.dimensions");
   const isSub = event.kind === "sub";
+  const isMove = event.kind === "move";
+  const isTactic = event.kind === "tactic";
 
   const [open, setOpen] = useState(true);
   const [advanced, setAdvanced] = useState(false);
@@ -81,7 +88,7 @@ export function TacticalEventRow({
 
   const outPlayer = isSub ? (playersById.get(event.outId) ?? null) : null;
   const inPlayer = isSub ? (playersById.get(event.inId) ?? null) : null;
-  const mover = isSub ? null : (playersById.get(event.playerId) ?? null);
+  const mover = isMove ? (playersById.get(event.playerId) ?? null) : null;
 
   const starterIds = useMemo(
     () => new Set(starters.map((p) => p.id)),
@@ -97,9 +104,28 @@ export function TacticalEventRow({
     ? inPlayer && outPlayer
       ? t("summarySub", { in: inPlayer.name, out: outPlayer.name })
       : t("untitledSub")
-    : mover
-      ? t("summaryMove", { player: mover.name, position: event.toSlot })
-      : t("untitledMove");
+    : isMove
+      ? mover
+        ? t("summaryMove", { player: mover.name, position: event.toSlot })
+        : t("untitledMove")
+      : (() => {
+          const parts: string[] = [];
+          if (event.defensiveLine) {
+            parts.push(
+              t("summaryTacticLine", {
+                line: tDim(`defensiveLine.${event.defensiveLine}`),
+              }),
+            );
+          }
+          if (event.pitchWidth) {
+            parts.push(
+              t("summaryTacticWidth", {
+                width: tDim(`pitchWidth.${event.pitchWidth}`),
+              }),
+            );
+          }
+          return parts.length > 0 ? parts.join(" · ") : t("untitledTactic");
+        })();
 
   const setMinute = (next: number) => {
     const clamped = Math.max(MIN_MINUTE, Math.min(MAX_MINUTE, next));
@@ -126,17 +152,21 @@ export function TacticalEventRow({
           onUpdate(index, { inId: playerId } as Partial<TacticalEvent>);
         },
       }
-    : {
-        player: (playerId: number) => {
-          if (!pitchIds.has(playerId)) return;
-          onUpdate(index, { playerId } as Partial<TacticalEvent>);
-        },
-      };
+    : isMove
+      ? {
+          player: (playerId: number) => {
+            if (!pitchIds.has(playerId)) return;
+            onUpdate(index, { playerId } as Partial<TacticalEvent>);
+          },
+        }
+      : null;
 
   /** Track a drag from anywhere in the editor, so empty slots light up. */
   const [dragging, setDragging] = useState(false);
   const onCardDragOver = (e: React.DragEvent) => {
-    if (e.dataTransfer.types.includes(PLAYER_DRAG_MIME)) setDragging(true);
+    if (!isTactic && e.dataTransfer.types.includes(PLAYER_DRAG_MIME)) {
+      setDragging(true);
+    }
   };
 
   return (
@@ -181,14 +211,16 @@ export function TacticalEventRow({
           className={`mt-0.5 hidden shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-widest sm:inline-flex ${
             isSub
               ? "border-primary/30 bg-primary/10 text-primary"
-              : "border-tertiary/30 bg-tertiary/10 text-tertiary"
+              : isMove
+                ? "border-tertiary/30 bg-tertiary/10 text-tertiary"
+                : "border-secondary/30 bg-secondary/10 text-secondary"
           }`}
         >
           <AppIcon
-            name={isSub ? "swap_horiz" : "open_with"}
+            name={isSub ? "swap_horiz" : isMove ? "open_with" : "tune"}
             className="text-kicker"
           />
-          {isSub ? t("sub") : t("move")}
+          {isSub ? t("sub") : isMove ? t("move") : t("tactic")}
         </span>
         <button
           type="button"
@@ -216,7 +248,7 @@ export function TacticalEventRow({
             className="overflow-hidden"
           >
             <div className="flex flex-col gap-3 border-t border-outline-variant/15 px-3 py-3">
-              {/* ------------------------------------------------ player slots */}
+              {/* ------------------------------------------------ player slots / tactic controls */}
               {isSub ? (
                 <div className="flex items-stretch gap-2">
                   <div className="min-w-0 flex-1">
@@ -226,7 +258,7 @@ export function TacticalEventRow({
                       placeholder={t("dropOut")}
                       tone="out"
                       disabled={disabled}
-                      onDropPlayer={dropHandlers.out}
+                      onDropPlayer={dropHandlers!.out!}
                       onClear={() =>
                         onUpdate(index, { outId: 0 } as Partial<TacticalEvent>)
                       }
@@ -247,7 +279,7 @@ export function TacticalEventRow({
                       placeholder={t("dropIn")}
                       tone="in"
                       disabled={disabled}
-                      onDropPlayer={dropHandlers.in}
+                      onDropPlayer={dropHandlers!.in!}
                       onClear={() =>
                         onUpdate(index, { inId: 0 } as Partial<TacticalEvent>)
                       }
@@ -256,7 +288,7 @@ export function TacticalEventRow({
                     />
                   </div>
                 </div>
-              ) : (
+              ) : isMove ? (
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <EventPlayerSlot
@@ -265,7 +297,7 @@ export function TacticalEventRow({
                       placeholder={t("dropPlayer")}
                       tone="in"
                       disabled={disabled}
-                      onDropPlayer={dropHandlers.player}
+                      onDropPlayer={dropHandlers!.player!}
                       onClear={() =>
                         onUpdate(index, {
                           playerId: 0,
@@ -275,6 +307,59 @@ export function TacticalEventRow({
                       testId={`event-${index}-player`}
                     />
                   </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-kicker uppercase tracking-widest text-outline">
+                      {tDim("defensiveLine.label")}
+                    </span>
+                    <select
+                      value={event.defensiveLine ?? ""}
+                      onChange={(e) =>
+                        onUpdate(index, {
+                          defensiveLine: e.target.value
+                            ? (e.target.value as DefensiveLineValue)
+                            : undefined,
+                        } as Partial<TacticalEvent>)
+                      }
+                      disabled={disabled}
+                      data-testid={`event-${index}-defensive-line`}
+                      className="w-full rounded-lg border border-white/10 bg-surface-container px-2 py-1.5 font-body text-label text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    >
+                      <option value="">{t("keepUnchanged")}</option>
+                      {DEFENSIVE_LINE_VALUES.map((val) => (
+                        <option key={val} value={val}>
+                          {tDim(`defensiveLine.${val}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-kicker uppercase tracking-widest text-outline">
+                      {tDim("pitchWidth.label")}
+                    </span>
+                    <select
+                      value={event.pitchWidth ?? ""}
+                      onChange={(e) =>
+                        onUpdate(index, {
+                          pitchWidth: e.target.value
+                            ? (e.target.value as PitchWidthValue)
+                            : undefined,
+                        } as Partial<TacticalEvent>)
+                      }
+                      disabled={disabled}
+                      data-testid={`event-${index}-pitch-width`}
+                      className="w-full rounded-lg border border-white/10 bg-surface-container px-2 py-1.5 font-body text-label text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    >
+                      <option value="">{t("keepUnchanged")}</option>
+                      {PITCH_WIDTH_VALUES.map((val) => (
+                        <option key={val} value={val}>
+                          {tDim(`pitchWidth.${val}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
               )}
 
@@ -324,9 +409,9 @@ export function TacticalEventRow({
                   replacement inherits the outgoing player's role, so only the
                   condition is left to choose and that select spans the row. */}
               <div
-                className={`grid gap-2 ${isSub ? "grid-cols-1" : "grid-cols-2"}`}
+                className={`grid gap-2 ${isMove ? "grid-cols-2" : "grid-cols-1"}`}
               >
-                {isSub ? null : (
+                {isMove ? (
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-kicker uppercase tracking-widest text-outline">
                       {t("positionLabel")}
@@ -348,7 +433,7 @@ export function TacticalEventRow({
                       ))}
                     </select>
                   </label>
-                )}
+                ) : null}
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-kicker uppercase tracking-widest text-outline">
                     {t("conditionLabel")}
@@ -396,7 +481,11 @@ export function TacticalEventRow({
               </div>
               {advanced ? (
                 <p className="rounded-lg bg-surface-container/40 px-2 py-1.5 font-body text-kicker leading-relaxed text-on-surface-variant/70">
-                  {isSub ? t("advancedSubHint") : t("advancedMoveHint")}
+                  {isSub
+                    ? t("advancedSubHint")
+                    : isMove
+                      ? t("advancedMoveHint")
+                      : t("advancedTacticHint")}
                 </p>
               ) : null}
             </div>

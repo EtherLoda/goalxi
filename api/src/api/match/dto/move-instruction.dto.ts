@@ -8,10 +8,15 @@ import {
   IsString,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsKnownPositionSlot } from '../../../decorators/is-known-position-slot.decorator';
-import { EventCondition } from '../types/tactical-dimensions';
+import {
+  DefensiveLine,
+  EventCondition,
+  PitchWidth,
+} from '../types/tactical-dimensions';
 
 /**
  * Upper bound on queued position moves.
@@ -25,6 +30,13 @@ import { EventCondition } from '../types/tactical-dimensions';
  * second adjustment after a red card).
  */
 export const MAX_POSITION_MOVES = 24;
+
+/**
+ * Upper bound on queued in-match tactical dimension adjustments
+ * (defensive line / pitch width). Free (no substitution slot used); cap
+ * protects the per-minute scan against abusive payloads.
+ */
+export const MAX_TACTIC_CHANGES = 10;
 
 /**
  * "At minute N, put player P at slot S — but only if condition C holds."
@@ -62,11 +74,44 @@ export class MoveInstructionDto {
 }
 
 /**
- * The `instructions` payload. Today it carries exactly one collection;
- * keeping the object shape (rather than accepting a bare array) is what
- * lets `substitutions` and `moves` stay separate lists at the storage
- * layer — they have different on-pitch semantics and different budget
- * accounting.
+ * "At or after minute N, once condition C holds, switch defensive line
+ * and/or pitch width."
+ *
+ * At least one of `defensiveLine` or `pitchWidth` must be supplied — a
+ * row with neither would be a silent no-op. Both use the same enum values
+ * as the top-level match tactics dimensions, and `condition` shares the
+ * exact `EventCondition` vocabulary with substitutions and moves.
+ */
+export class TacticChangeInstructionDto {
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  minute!: number;
+
+  @ValidateIf(
+    (o: TacticChangeInstructionDto) =>
+      o.defensiveLine !== undefined || o.pitchWidth === undefined,
+  )
+  @IsEnum(DefensiveLine)
+  defensiveLine?: DefensiveLine;
+
+  @ValidateIf(
+    (o: TacticChangeInstructionDto) =>
+      o.pitchWidth !== undefined || o.defensiveLine === undefined,
+  )
+  @IsEnum(PitchWidth)
+  pitchWidth?: PitchWidth;
+
+  @IsEnum(EventCondition)
+  @IsOptional()
+  condition?: EventCondition;
+}
+
+/**
+ * The `instructions` payload. Keeping the object shape (rather than
+ * accepting a bare array) is what lets `moves` and `tacticChanges` stay
+ * separate typed collections alongside `substitutions` at the storage
+ * layer.
  */
 export class InstructionsDto {
   @IsArray()
@@ -77,4 +122,13 @@ export class InstructionsDto {
   @ValidateNested({ each: true })
   @Type(() => MoveInstructionDto)
   moves?: MoveInstructionDto[];
+
+  @IsArray()
+  @IsOptional()
+  @ArrayMaxSize(MAX_TACTIC_CHANGES, {
+    message: `instructions.tacticChanges must not contain more than ${MAX_TACTIC_CHANGES} entries`,
+  })
+  @ValidateNested({ each: true })
+  @Type(() => TacticChangeInstructionDto)
+  tacticChanges?: TacticChangeInstructionDto[];
 }

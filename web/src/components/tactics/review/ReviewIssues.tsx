@@ -9,10 +9,13 @@ import type { EditorTab } from "../editor/editor-tab";
 
 /** Errors the change plan owns — everything else is a lineup problem. */
 const IS_PLAN_ISSUE = new Set([
+  "eventMinuteMissing",
   "eventPlayerMissing",
   "moveToSamePosition",
+  "tacticChangeEmpty",
   "tooManySubs",
   "tooManyMoves",
+  "tooManyTacticChanges",
 ]);
 
 interface ReviewIssuesProps {

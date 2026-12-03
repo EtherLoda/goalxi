@@ -43,6 +43,7 @@ import {
   generateWeatherAnnouncementEvent,
   generateAttendanceAnnouncementEvent,
   generatePlayerIntroductionEvent,
+  generateTacticsAnnouncementEvent,
 } from './event.generator';
 import {
   TacticsConfig,
@@ -330,6 +331,7 @@ export interface MatchEvent {
     | 'second_half'
     | 'full_time'
     | 'tactical_change'
+    | 'tactics_announcement'
     | 'attack_sequence'
     | 'free_kick';
   teamName?: string;
@@ -1104,6 +1106,12 @@ export class MatchEngine {
     this.possessionTeam = homeTeam;
     this.defendingTeam = awayTeam;
 
+    // Clone tactical configs so in-match `tactic_change` instructions mutate
+    // only this match instance and never pollute `DEFAULT_TACTICS` or
+    // caller-owned objects.
+    this.homeTactics = { ...homeTactics };
+    this.awayTactics = { ...awayTactics };
+
     // 球队战术 → 全局风格修正。放在构造器里一次性写入，之后所有读取点
     // （推进力、控球、拦截、犯规、体能、进攻方式组合）都走 Team.style，
     // 不散落在各阶段。不选战术时解析出来是全中性，行为与引入前逐位一致。
@@ -1492,6 +1500,81 @@ export class MatchEngine {
         this.awayTeam.name,
         homeStartingPlayers,
         awayStartingPlayers,
+      ),
+    );
+
+    const computeFormation = (
+      starters: Array<{ position: string }>,
+    ): string => {
+      const DEF = new Set([
+        'LB',
+        'RB',
+        'LWB',
+        'RWB',
+        'WBL',
+        'WBR',
+        'CB',
+        'CBL',
+        'CBR',
+        'CD',
+        'CDL',
+        'CDR',
+      ]);
+      const MID = new Set([
+        'DM',
+        'DML',
+        'DMR',
+        'DMF',
+        'DMFL',
+        'DMFR',
+        'CDM',
+        'CM',
+        'CML',
+        'CMR',
+        'CMC',
+        'AM',
+        'AML',
+        'AMR',
+        'CAM',
+        'CAML',
+        'CAMR',
+        'LM',
+        'RM',
+        'WML',
+        'WMR',
+      ]);
+      const FWD = new Set(['LW', 'RW', 'CF', 'CFL', 'CFR', 'ST']);
+      let def = 0;
+      let mid = 0;
+      let fwd = 0;
+      for (const p of starters) {
+        const key = (p.position || '').toUpperCase();
+        if (DEF.has(key)) def++;
+        else if (MID.has(key)) mid++;
+        else if (FWD.has(key)) fwd++;
+      }
+      return `${def}-${mid}-${fwd}`;
+    };
+
+    // Tactics Announcement Event — introduces both sides' starting shape and
+    // game plan right after line-ups are read out.
+    this.events.push(
+      generateTacticsAnnouncementEvent(
+        0,
+        this.homeTeam.name,
+        this.awayTeam.name,
+        {
+          formation: computeFormation(homeStartingPlayers),
+          teamTactic: this.homeTactics.teamTactic ?? null,
+          defensiveLine: this.homeTactics.defensiveLine,
+          pitchWidth: this.homeTactics.pitchWidth,
+        },
+        {
+          formation: computeFormation(awayStartingPlayers),
+          teamTactic: this.awayTactics.teamTactic ?? null,
+          defensiveLine: this.awayTactics.defensiveLine,
+          pitchWidth: this.awayTactics.pitchWidth,
+        },
       ),
     );
 
@@ -2705,7 +2788,11 @@ export class MatchEngine {
       let success = false;
 
       if (ins.type === 'move') {
-        if (!team.isPositionOccupied(ins.newPosition)) {
+        if (
+          ins.playerId !== undefined &&
+          ins.newPosition &&
+          !team.isPositionOccupied(ins.newPosition)
+        ) {
           team.movePlayer(ins.playerId, ins.newPosition);
           success = true;
         }
@@ -2795,6 +2882,28 @@ export class MatchEngine {
 
           success = true;
         }
+      } else if (ins.type === 'tactic_change') {
+        const tactics = this.getTacticsForTeam(team);
+        const previousDefensiveLine = tactics.defensiveLine;
+        const previousPitchWidth = tactics.pitchWidth;
+        let changed = false;
+
+        if (ins.defensiveLine && ins.defensiveLine !== tactics.defensiveLine) {
+          tactics.defensiveLine = ins.defensiveLine;
+          changed = true;
+        }
+        if (ins.pitchWidth && ins.pitchWidth !== tactics.pitchWidth) {
+          tactics.pitchWidth = ins.pitchWidth;
+          changed = true;
+        }
+
+        if (changed) {
+          (ins as any).previousDefensiveLine = previousDefensiveLine;
+          (ins as any).previousPitchWidth = previousPitchWidth;
+          (ins as any).appliedDefensiveLine = tactics.defensiveLine;
+          (ins as any).appliedPitchWidth = tactics.pitchWidth;
+          success = true;
+        }
       }
 
       if (success) {
@@ -2807,13 +2916,11 @@ export class MatchEngine {
           data: ins,
         });
         team.updateSnapshot(this.time, this.getTacticsForTeam(team).pitchWidth); // Immediate re-calculation
-        // Emit a snapshot event only for player swaps — `move` /
-        // `position_swap` are re-shuffles, not lineup changes, and
-        // don't carry the kind of "this is a moment to land on"
-        // signal the user asked for. We still keep the pre-existing
-        // updateSnapshot above for downstream consumers that read
-        // team state directly.
-        if (ins.type === 'swap') {
+        // Emit a snapshot event for player swaps and tactical shape changes
+        // (`tactic_change`) so the pitch overlay immediately reflects the new
+        // defensive line / lane strengths. Position re-shuffles (`move` /
+        // `position_swap`) stay lightweight.
+        if (ins.type === 'swap' || ins.type === 'tactic_change') {
           this.generateSnapshotEvent(this.time);
         }
       }

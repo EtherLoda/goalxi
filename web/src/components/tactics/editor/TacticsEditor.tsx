@@ -26,6 +26,7 @@ import {
   validateLineup,
 } from "../lineup-validator";
 import {
+  MAX_TACTIC_CHANGES,
   MAX_VOLUNTARY_SUBSTITUTIONS,
   type BenchMap,
   type BenchSlot,
@@ -371,6 +372,40 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       event: { kind: "move", minute: 0, playerId: 0, toSlot: "CML" },
     });
   }, [state.lock.isLocked, dispatch]);
+
+  const handleAddTacticChange = useCallback(() => {
+    if (state.lock.isLocked) return;
+    const tacticCount = state.draft.events.filter(
+      (e) => e.kind === "tactic",
+    ).length;
+    if (tacticCount >= MAX_TACTIC_CHANGES) {
+      showToast(
+        "error",
+        t(
+          "validation.tooManyTacticChanges" as never,
+          { max: MAX_TACTIC_CHANGES, count: tacticCount } as never,
+        ),
+        "",
+      );
+      return;
+    }
+    const defaultLine =
+      state.draft.defensiveLine === "low" ? "high" : "low";
+    dispatch({
+      type: "ADD_EVENT",
+      event: {
+        kind: "tactic",
+        minute: 0,
+        defensiveLine: defaultLine,
+      },
+    });
+  }, [
+    state.lock.isLocked,
+    state.draft.events,
+    state.draft.defensiveLine,
+    dispatch,
+    t,
+  ]);
 
   // ---------------------------------------------------------------------
   // Preset handlers
@@ -774,6 +809,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           onDimensionChange={handleDimensionChange}
           onAddSub={handleAddSub}
           onAddMove={handleAddMove}
+          onAddTacticChange={handleAddTacticChange}
           onUpdateEvent={(index, patch) =>
             dispatch({ type: "UPDATE_EVENT", index, patch })
           }

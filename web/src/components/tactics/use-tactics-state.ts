@@ -48,7 +48,15 @@ export interface HydratePayload {
   freeKickTakerId?: number | null;
   penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
-  instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
+  instructions: {
+    moves?: Array<{ minute: number; player: number; position: string; condition?: string }>;
+    tacticChanges?: Array<{
+      minute: number;
+      defensiveLine?: DefensiveLineValue;
+      pitchWidth?: PitchWidthValue;
+      condition?: string;
+    }>;
+  } | null;
   presetId: number | null;
 }
 
@@ -62,7 +70,15 @@ export interface PresetPayload {
   freeKickTakerId?: number | null;
   penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
-  instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
+  instructions: {
+    moves?: Array<{ minute: number; player: number; position: string; condition?: string }>;
+    tacticChanges?: Array<{
+      minute: number;
+      defensiveLine?: DefensiveLineValue;
+      pitchWidth?: PitchWidthValue;
+      condition?: string;
+    }>;
+  } | null;
 }
 
 // ============================================================================
@@ -174,6 +190,18 @@ export function reducer(state: EditorState, action: Action): EditorState {
             playerId: m.player,
             toSlot: m.position as PositionKey,
             ...(m.condition ? { condition: m.condition as TacticalEvent['condition'] } : {}),
+          });
+        }
+      }
+      if (payload.instructions?.tacticChanges) {
+        for (const tc of payload.instructions.tacticChanges) {
+          events.push({
+            kind: 'tactic',
+            id: nextEventId(),
+            minute: tc.minute,
+            ...(tc.defensiveLine ? { defensiveLine: tc.defensiveLine } : {}),
+            ...(tc.pitchWidth ? { pitchWidth: tc.pitchWidth } : {}),
+            ...(tc.condition ? { condition: tc.condition as TacticalEvent['condition'] } : {}),
           });
         }
       }
@@ -343,6 +371,18 @@ export function reducer(state: EditorState, action: Action): EditorState {
             playerId: m.player,
             toSlot: m.position as PositionKey,
             ...(m.condition ? { condition: m.condition as TacticalEvent['condition'] } : {}),
+          });
+        }
+      }
+      if (action.preset.instructions?.tacticChanges) {
+        for (const tc of action.preset.instructions.tacticChanges) {
+          events.push({
+            kind: 'tactic',
+            id: nextEventId(),
+            minute: tc.minute,
+            ...(tc.defensiveLine ? { defensiveLine: tc.defensiveLine } : {}),
+            ...(tc.pitchWidth ? { pitchWidth: tc.pitchWidth } : {}),
+            ...(tc.condition ? { condition: tc.condition as TacticalEvent['condition'] } : {}),
           });
         }
       }

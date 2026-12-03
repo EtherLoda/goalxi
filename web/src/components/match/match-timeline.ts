@@ -1069,9 +1069,10 @@ export function phaseOfEvent(event: MatchEvent, events: MatchEvent[]): number {
  */
 const PRE_MATCH_RANK: Record<string, number> = {
   PLAYER_INTRODUCTION: 0,
-  WEATHER_ANNOUNCEMENT: 1,
-  ATTENDANCE_ANNOUNCEMENT: 2,
-  KICKOFF: 3,
+  TACTICS_ANNOUNCEMENT: 1,
+  WEATHER_ANNOUNCEMENT: 2,
+  ATTENDANCE_ANNOUNCEMENT: 3,
+  KICKOFF: 4,
 };
 
 export function preMatchRank(event: MatchEvent): number {

@@ -52,6 +52,7 @@ const LABEL_TYPES = new Set([
   'weather_announcement',
   'attendance_announcement',
   'player_introduction',
+  'tactics_announcement',
   'forfeit',
   'interception',
 ]);

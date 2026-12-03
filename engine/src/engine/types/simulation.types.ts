@@ -1,3 +1,5 @@
+import { DefensiveLine, PitchWidth } from './tactics-config';
+
 export type Lane = 'left' | 'center' | 'right';
 export type Phase = 'attack' | 'possession' | 'defense';
 
@@ -54,11 +56,13 @@ export type EventCondition =
 
 export interface TacticalInstruction {
   minute: number;
-  type: 'move' | 'swap' | 'position_swap';
+  type: 'move' | 'swap' | 'position_swap' | 'tactic_change';
   condition?: EventCondition;
   playerId?: number; // For MOVE or SWAP-OUT
   newPlayerId?: number; // For SWAP-IN
-  newPosition: string;
+  newPosition?: string; // For MOVE / SWAP / POSITION_SWAP
+  defensiveLine?: DefensiveLine; // For TACTIC_CHANGE
+  pitchWidth?: PitchWidth; // For TACTIC_CHANGE
 }
 
 export interface TacticalPlayer {

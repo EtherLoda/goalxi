@@ -604,16 +604,26 @@ interface TacticsSubstitution {
   minute: number;
   out: number;
   in: number;
+  condition?: string;
 }
 
 interface TacticsMove {
   minute: number;
   player: number;
   position: string;
+  condition?: string;
+}
+
+interface TacticsTacticChange {
+  minute: number;
+  defensiveLine?: DefensiveLineValue;
+  pitchWidth?: PitchWidthValue;
+  condition?: string;
 }
 
 interface TacticsInstructions {
   moves?: TacticsMove[];
+  tacticChanges?: TacticsTacticChange[];
 }
 
 interface SubmitTacticsPayload {

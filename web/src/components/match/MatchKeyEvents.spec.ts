@@ -945,4 +945,28 @@ describe('MatchKeyEvents · Specialty v3 scenarios & compact visibility', () => 
     expect(compact[1].kind).toBe('specialty');
     expect(compact[1].specialtyChip?.label).toBe('大心脏');
   });
+
+  it('excludes tactical_change rows from the substitution highlights rail', () => {
+    const entries = extractKeyEvents(
+      [
+        ev({
+          eventClassId: 8,
+          outcomeId: 14,
+          outcomeCode: 'TACTICAL',
+          typeName: 'tactical_change',
+          minute: 72,
+          teamId: home,
+          data: {
+            type: 'tactic_change',
+            defensiveLine: 'low',
+            pitchWidth: 'narrow',
+          },
+        }),
+      ],
+      roster,
+      home,
+      away,
+    );
+    expect(entries).toEqual([]);
+  });
 });

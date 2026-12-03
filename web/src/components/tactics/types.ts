@@ -354,7 +354,16 @@ export interface MoveEvent {
   readonly condition?: EventCondition;
 }
 
-export type TacticalEvent = SubstitutionEvent | MoveEvent;
+export interface TacticChangeEvent {
+  readonly kind: 'tactic';
+  readonly id?: string;
+  readonly minute: number;
+  readonly defensiveLine?: DefensiveLineValue;
+  readonly pitchWidth?: PitchWidthValue;
+  readonly condition?: EventCondition;
+}
+
+export type TacticalEvent = SubstitutionEvent | MoveEvent | TacticChangeEvent;
 
 /**
  * Maximum number of **voluntary** substitutions a manager may queue for a
@@ -387,6 +396,13 @@ export const MAX_VOLUNTARY_SUBSTITUTIONS = 3;
  * to prevent.
  */
 export const MAX_POSITION_MOVES = 24;
+
+/**
+ * Maximum number of queued in-match tactical dimension changes
+ * (defensive line / pitch width). Hand-mirrored from `MAX_TACTIC_CHANGES`
+ * in `api/src/api/match/dto/move-instruction.dto.ts`.
+ */
+export const MAX_TACTIC_CHANGES = 10;
 
 // ============================================================================
 // Draft State

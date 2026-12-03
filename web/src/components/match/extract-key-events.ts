@@ -191,8 +191,14 @@ function classifyEvent(ev: MatchEvent): EventCategory {
   ) {
     return 'card';
   }
-  // SUBSTITUTION: class SUBSTITUTION(8)
-  if (ev.eventClassId === 8) return 'substitution';
+  // SUBSTITUTION: class SUBSTITUTION(8). Exclude `tactical_change` rows
+  // (position moves and in-match defensive-line / pitch-width switches share
+  // class 8 + outcome 14) so they stay in the commentary feed rather than
+  // rendering as broken "? ↔ ?" substitutions in the highlights rail.
+  if (ev.eventClassId === 8) {
+    if ((ev.typeName ?? '').toLowerCase() === 'tactical_change') return null;
+    return 'substitution';
+  }
   // INJURY: class INJURY(9)
   if (ev.eventClassId === 9) return 'injury';
   return null;

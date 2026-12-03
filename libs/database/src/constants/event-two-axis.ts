@@ -148,6 +148,7 @@ export const EVENT_TWO_AXIS: Readonly<Record<string, EventTwoAxis>> = Object.fre
     snapshot:                { classId: 17, outcomeId: null, outcomeCode: null },
     weather_announcement:    { classId: 14, outcomeId: null, outcomeCode: null },
     player_introduction:     { classId: 13, outcomeId: null, outcomeCode: null },  // home/away in data
+    tactics_announcement:    { classId: 13, outcomeId: null, outcomeCode: null },  // pre-match tactical briefing (INTRO class)
     attendance_announcement: { classId: 15, outcomeId: null, outcomeCode: null },
 });
 

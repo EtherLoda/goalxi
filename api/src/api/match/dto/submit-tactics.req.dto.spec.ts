@@ -1,5 +1,8 @@
 import { ValidationPipe } from '@nestjs/common';
-import { MAX_POSITION_MOVES } from './move-instruction.dto';
+import {
+  MAX_POSITION_MOVES,
+  MAX_TACTIC_CHANGES,
+} from './move-instruction.dto';
 import { SubmitTacticsReqDto } from './submit-tactics.req.dto';
 
 /**
@@ -225,5 +228,115 @@ describe('SubmitTacticsReqDto — a position move is validated, not just stored'
     });
 
     expect(out.instructions?.moves?.[0]).not.toHaveProperty('secret');
+  });
+});
+
+describe('SubmitTacticsReqDto — in-match tacticChanges (defensiveLine / pitchWidth)', () => {
+  const pipe = new ValidationPipe({ transform: true, whitelist: true });
+
+  const base = {
+    formation: '4-4-2',
+    lineup: { GK: 1001, CBL: 1002, CB: 1003, CBR: 1004, CF: 1011 },
+    teamId: 1,
+  };
+
+  const run = async (payload: unknown): Promise<SubmitTacticsReqDto> =>
+    (await pipe.transform(payload, {
+      type: 'body',
+      metatype: SubmitTacticsReqDto,
+    })) as SubmitTacticsReqDto;
+
+  it('accepts defensiveLine-only, pitchWidth-only, and combined tactic changes with conditions', async () => {
+    const out = await run({
+      ...base,
+      instructions: {
+        tacticChanges: [
+          { minute: 65, defensiveLine: 'low', condition: 'leading' },
+          { minute: 70, pitchWidth: 'wide', condition: 'trailing' },
+          {
+            minute: 80,
+            defensiveLine: 'high',
+            pitchWidth: 'narrow',
+            condition: 'notLeading',
+          },
+        ],
+      },
+    });
+
+    expect(out.instructions?.tacticChanges).toEqual([
+      { minute: 65, defensiveLine: 'low', condition: 'leading' },
+      { minute: 70, pitchWidth: 'wide', condition: 'trailing' },
+      {
+        minute: 80,
+        defensiveLine: 'high',
+        pitchWidth: 'narrow',
+        condition: 'notLeading',
+      },
+    ]);
+  });
+
+  it('rejects a tactic change with neither defensiveLine nor pitchWidth', async () => {
+    await expect(
+      run({
+        ...base,
+        instructions: { tacticChanges: [{ minute: 70, condition: 'leading' }] },
+      }),
+    ).rejects.toBeInstanceOf(Error);
+  });
+
+  it('rejects invalid enum values for defensiveLine or pitchWidth', async () => {
+    await expect(
+      run({
+        ...base,
+        instructions: {
+          tacticChanges: [{ minute: 70, defensiveLine: 'ultra_low' }],
+        },
+      }),
+    ).rejects.toBeInstanceOf(Error);
+
+    await expect(
+      run({
+        ...base,
+        instructions: {
+          tacticChanges: [
+            { minute: 70, defensiveLine: 'low', pitchWidth: 'super_wide' },
+          ],
+        },
+      }),
+    ).rejects.toBeInstanceOf(Error);
+  });
+
+  it('rejects out-of-range minutes and caps the list at MAX_TACTIC_CHANGES', async () => {
+    await expect(
+      run({
+        ...base,
+        instructions: {
+          tacticChanges: [{ minute: 0, defensiveLine: 'low' }],
+        },
+      }),
+    ).rejects.toBeInstanceOf(Error);
+
+    const many = Array.from({ length: MAX_TACTIC_CHANGES + 1 }, (_, i) => ({
+      minute: 10 + i,
+      defensiveLine: 'low',
+    }));
+    await expect(
+      run({ ...base, instructions: { tacticChanges: many } }),
+    ).rejects.toBeInstanceOf(Error);
+  });
+
+  it('strips undeclared fields inside a tactic change', async () => {
+    const out = await run({
+      ...base,
+      instructions: {
+        tacticChanges: [
+          { minute: 70, defensiveLine: 'low', teamTactic: 'HIGH_PRESS' },
+        ],
+      },
+    });
+
+    expect(out.instructions?.tacticChanges?.[0]).not.toHaveProperty(
+      'teamTactic',
+    );
   });
 });
