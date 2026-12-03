@@ -83,9 +83,10 @@ export class UserEntity extends AbstractEntity {
     length: 50,
     nullable: true,
   })
+  // Functional case-insensitive partial unique index `UQ_user_username`
+  // on `(LOWER("username")) WHERE "deleted_at" IS NULL` lives in migrations.
   @Index('UQ_user_username', {
-    where: '"deleted_at" IS NULL',
-    unique: true,
+    synchronize: false,
   })
   username: string;
 
@@ -103,7 +104,7 @@ export class UserEntity extends AbstractEntity {
   bio?: string;
 
   // Football Manager specific fields
-  @Column({ name: 'nickname', length: 50, nullable: true })
+  @Column({ name: 'nickname', length: 20, nullable: true })
   nickname?: string;
 
   @Column({ name: 'avatar', default: '' })

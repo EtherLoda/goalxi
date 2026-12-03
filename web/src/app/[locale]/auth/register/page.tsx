@@ -82,7 +82,7 @@ export default function RegisterPage() {
 
   const validateStep2 = (): string | null => {
     const trimmedTeam = teamName.trim();
-    if (trimmedTeam.length < 2 || trimmedTeam.length > 50) {
+    if (trimmedTeam.length < 4 || trimmedTeam.length > 24) {
       return t("auth.register.errors.teamNameLength");
     }
     if (!province) {
@@ -157,12 +157,21 @@ export default function RegisterPage() {
     try {
       const trimmedUsername = username.trim();
       const trimmedEmail = email.trim();
+      const trimmedTeamName = teamName.trim();
+
+      const check = await api.auth.checkAvailability({
+        teamName: trimmedTeamName,
+      });
+      if (!check.teamNameAvailable) {
+        setError(t("auth.register.errors.teamNameTaken"));
+        return;
+      }
 
       await api.auth.register({
         username: trimmedUsername,
         password,
         email: trimmedEmail || undefined,
-        teamName: teamName.trim(),
+        teamName: trimmedTeamName,
         country,
         province,
         bio: bio.trim() || undefined,
@@ -180,13 +189,16 @@ export default function RegisterPage() {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : t("auth.register.errors.failed");
-      // If a concurrent signup took the username or email, return to Step 1 so
-      // the user can adjust credentials directly.
+      // If a concurrent signup took the username, email, or club name, handle cleanly.
       const lower = message.toLowerCase();
-      if (lower.includes("username") || lower.includes("email")) {
+      if (lower.includes("team name")) {
+        setError(t("auth.register.errors.teamNameTaken"));
+      } else if (lower.includes("username") || lower.includes("email")) {
         setStep(1);
+        setError(message);
+      } else {
+        setError(message);
       }
-      setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -560,8 +572,8 @@ export default function RegisterPage() {
                     type="text"
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
-                    minLength={2}
-                    maxLength={50}
+                    minLength={4}
+                    maxLength={24}
                     className={INPUT_CLASS}
                     required
                     data-testid="register-team-name"

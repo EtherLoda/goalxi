@@ -61,13 +61,11 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
         setState(stateFromTeam(team));
     }, [team]);
 
+    const nameLen = state.name.trim().length;
+    const nameValid = nameLen >= 4 && nameLen <= 24;
     const bioValid = state.bio.length <= MAX_BIO;
 
-    const canSubmit =
-        state.name.trim().length >= 2 &&
-        state.name.trim().length <= 50 &&
-        bioValid &&
-        !isSaving;
+    const canSubmit = nameValid && bioValid && !isSaving;
 
     const foundedDisplay =
         formatFoundedDate(team.managerSince, team.foundedYear, { locale }) ?? "—";
@@ -86,7 +84,12 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
             onSaved?.(updated);
             setTimeout(() => setSuccess(false), 3000);
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : tCommon("common.error"));
+            const raw = err instanceof Error ? err.message : "";
+            if (raw.toLowerCase().includes("team name already exists")) {
+                setError(t("nameTaken"));
+            } else {
+                setError(raw || tCommon("common.error"));
+            }
         } finally {
             setIsSaving(false);
         }
@@ -95,13 +98,13 @@ export default function ClubInfoForm({ team, onSaved }: ClubInfoFormProps) {
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* Name — editable */}
-            <Field label={t("name")} required>
+            <Field label={t("name")} hint={t("nameHint")} required>
                 <input
                     type="text"
                     value={state.name}
                     onChange={(e) => setState((s) => ({ ...s, name: e.target.value }))}
-                    minLength={2}
-                    maxLength={50}
+                    minLength={4}
+                    maxLength={24}
                     required
                     className={inputClass}
                 />

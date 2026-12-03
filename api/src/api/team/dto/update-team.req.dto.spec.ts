@@ -59,6 +59,24 @@ describe('UpdateTeamReqDto — §5.1 字段校验', () => {
       const errors = await validate(dto);
       expect(errors).toHaveLength(0);
     });
+
+    it('should enforce 4..24 trimmed chars for club name', async () => {
+      expect(
+        (await validate(toDto({ name: 'Abc' }))).filter(
+          (e) => e.property === 'name',
+        ).length,
+      ).toBeGreaterThan(0);
+      expect(
+        (await validate(toDto({ name: 'A'.repeat(25) }))).filter(
+          (e) => e.property === 'name',
+        ).length,
+      ).toBeGreaterThan(0);
+      expect(
+        (await validate(toDto({ name: '  Abcd  ' }))).filter(
+          (e) => e.property === 'name',
+        ),
+      ).toHaveLength(0);
+    });
   });
 
   describe('registration-locked fields are absent from the DTO', () => {

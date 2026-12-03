@@ -3,6 +3,7 @@ import {
   StringFieldOptional,
 } from '@/decorators/field.decorators';
 import { IsValidTimezone } from '@/decorators/is-valid-timezone.decorator';
+import { Transform } from 'class-transformer';
 import { Matches } from 'class-validator';
 
 /**
@@ -35,7 +36,8 @@ export enum SupportedLanguage {
  *  (see comment there) so we don't rely on validation alone.
  */
 export class UpdateMyProfileReqDto {
-  @StringFieldOptional({ minLength: 2, maxLength: 50 })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @StringFieldOptional({ minLength: 4, maxLength: 20 })
   nickname?: string;
 
   @StringFieldOptional({ maxLength: 2000, nullable: true })

@@ -1,5 +1,5 @@
 import { EmailQueueService } from '@/background/queues/email-queue/email-queue.service';
-import { SessionEntity, UserEntity } from '@goalxi/database';
+import { SessionEntity, TeamEntity, UserEntity } from '@goalxi/database';
 import { LOGGER_SERVICE } from '@goalxi/logger';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { ConfigService } from '@nestjs/config';
@@ -167,10 +167,12 @@ describe('AuthService', () => {
 
   describe('register (account + optional email + club profile, no verification)', () => {
     let userExistsSpy: jest.SpyInstance;
+    let teamExistsSpy: jest.SpyInstance;
     let userSaveSpy: jest.SpyInstance;
 
     beforeEach(() => {
       userExistsSpy = jest.spyOn(UserEntity, 'exists');
+      teamExistsSpy = jest.spyOn(TeamEntity, 'exists').mockResolvedValue(false);
       userSaveSpy = jest
         .spyOn(UserEntity.prototype, 'save')
         .mockImplementation(async function (this: UserEntity) {
@@ -181,6 +183,7 @@ describe('AuthService', () => {
 
     afterEach(() => {
       userExistsSpy.mockRestore();
+      teamExistsSpy.mockRestore();
       userSaveSpy.mockRestore();
     });
 
@@ -242,18 +245,37 @@ describe('AuthService', () => {
       expect(userSaveSpy).not.toHaveBeenCalled();
     });
 
-    it('checks username and optional email availability', async () => {
+    it('rejects duplicate teamName', async () => {
+      userExistsSpy
+        .mockResolvedValueOnce(false) // username free
+        .mockResolvedValueOnce(false); // email omitted
+      teamExistsSpy.mockResolvedValueOnce(true);
+
+      await expect(
+        service.register({
+          username: 'freeuser',
+          password: 'Password1!',
+          teamName: 'Taken FC',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(userSaveSpy).not.toHaveBeenCalled();
+    });
+
+    it('checks username, optional email, and club name availability', async () => {
       userExistsSpy
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(true);
+      teamExistsSpy.mockResolvedValueOnce(false);
 
       const res = await service.checkAvailability({
         username: 'freeuser',
         email: 'Used@GoalXI.com',
+        teamName: 'Fresh Club',
       });
       expect(res).toEqual({
         usernameAvailable: true,
         emailAvailable: false,
+        teamNameAvailable: true,
       });
     });
   });

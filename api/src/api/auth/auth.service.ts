@@ -4,6 +4,7 @@ import { AllConfigType } from '@/config/config.type';
 import {
   hashPassword,
   SessionEntity,
+  TeamEntity,
   UserEntity,
   UserOnboardingStatus,
   UserRole,
@@ -139,11 +140,17 @@ export class AuthService {
   async checkAvailability(params: {
     username?: string;
     email?: string;
-  }): Promise<{ usernameAvailable: boolean; emailAvailable: boolean }> {
+    teamName?: string;
+  }): Promise<{
+    usernameAvailable: boolean;
+    emailAvailable: boolean;
+    teamNameAvailable: boolean;
+  }> {
     const username = params.username?.trim();
     const email = params.email?.trim().toLowerCase();
+    const teamName = params.teamName?.trim();
 
-    const [usernameExists, emailExists] = await Promise.all([
+    const [usernameExists, emailExists, teamNameExists] = await Promise.all([
       username
         ? UserEntity.exists({
             where: {
@@ -154,17 +161,28 @@ export class AuthService {
           })
         : false,
       email ? UserEntity.exists({ where: { email } }) : false,
+      teamName
+        ? TeamEntity.exists({
+            where: {
+              name: Raw((alias) => `LOWER(${alias}) = :teamName`, {
+                teamName: teamName.toLowerCase(),
+              }),
+            },
+          })
+        : false,
     ]);
 
     return {
       usernameAvailable: !usernameExists,
       emailAvailable: !emailExists,
+      teamNameAvailable: !teamNameExists,
     };
   }
 
   async register(dto: RegisterReqDto): Promise<RegisterResDto> {
     const username = dto.username.trim();
     const email = dto.email?.trim().toLowerCase() || null;
+    const teamName = dto.teamName?.trim();
 
     this.logger.log(
       `[Auth] register attempt username=${username} hasEmail=${Boolean(email)}`,
@@ -194,6 +212,24 @@ export class AuthService {
       }
     }
 
+    // Check club name uniqueness upfront (case-insensitive)
+    if (teamName) {
+      const isTeamNameTaken = await TeamEntity.exists({
+        where: {
+          name: Raw((alias) => `LOWER(${alias}) = :teamName`, {
+            teamName: teamName.toLowerCase(),
+          }),
+        },
+      });
+      if (isTeamNameTaken) {
+        this.logger.warn(`[Auth] register conflict teamName=${teamName}`);
+        throw new ValidationException(
+          ErrorCode.E001,
+          'Team name already exists',
+        );
+      }
+    }
+
     // Register user (email verification is intentionally skipped)
     const user = new UserEntity({
       username,
@@ -202,7 +238,24 @@ export class AuthService {
       preferredLanguage: dto.preferredLanguage,
     });
 
-    await user.save();
+    try {
+      await user.save();
+    } catch (err) {
+      const pgErr = err as {
+        code?: string;
+        constraint?: string;
+        driverError?: { code?: string; constraint?: string };
+      };
+      const code = pgErr?.code ?? pgErr?.driverError?.code;
+      const constraint = pgErr?.constraint ?? pgErr?.driverError?.constraint ?? '';
+      if (code === '23505') {
+        if (constraint.toLowerCase().includes('email')) {
+          throw new ValidationException(ErrorCode.E003, 'Email already exists');
+        }
+        throw new ValidationException(ErrorCode.E001, 'Username already exists');
+      }
+      throw err;
+    }
 
     // Enqueue the async BOT-claim worker carrying the manager's club setup
     // (teamName, country, province, bio). A failure to enqueue is logged and

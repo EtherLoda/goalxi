@@ -12,8 +12,8 @@ interface UserProfileFormProps {
 }
 
 const MAX_BIO = 2000;
-const MIN_NICK = 2;
-const MAX_NICK = 50;
+const MIN_NICK = 4;
+const MAX_NICK = 20;
 
 function stateFromUser(user: User): { nickname: string; bio: string } {
     return {
@@ -36,9 +36,10 @@ export default function UserProfileForm({ user, onSaved }: UserProfileFormProps)
         setState(stateFromUser(user));
     }, [user]);
 
+    const trimmedNickname = state.nickname.trim();
     const bioValid = state.bio.length <= MAX_BIO;
     const nicknameValid =
-        state.nickname.length >= MIN_NICK && state.nickname.length <= MAX_NICK;
+        trimmedNickname.length >= MIN_NICK && trimmedNickname.length <= MAX_NICK;
 
     const canSubmit = nicknameValid && bioValid && !isSaving;
 
@@ -56,7 +57,7 @@ export default function UserProfileForm({ user, onSaved }: UserProfileFormProps)
         setIsSaving(true);
         try {
             const updated = await api.users.updateMe({
-                nickname: state.nickname,
+                nickname: trimmedNickname,
                 bio: state.bio || null,
             });
             setSuccess(true);

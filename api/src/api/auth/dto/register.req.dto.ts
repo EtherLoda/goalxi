@@ -31,7 +31,7 @@ export class RegisterReqDto {
   password!: string;
 
   /**
-   * User-supplied club name (2..50 chars, mirrors `UpdateTeamReqDto.name`).
+   * User-supplied club name (4..24 chars, mirrors `UpdateTeamReqDto.name`).
    * Optional at the DTO level so headless scripts/tests can still omit it
    * (falling back to `DEFAULT_TEAM_NAME`), while the web form requires it.
    */
@@ -40,7 +40,7 @@ export class RegisterReqDto {
     const trimmed = value.trim();
     return trimmed === '' ? undefined : trimmed;
   })
-  @StringFieldOptional({ minLength: 2, maxLength: 50 })
+  @StringFieldOptional({ minLength: 4, maxLength: 24 })
   teamName?: string;
 
   /** ISO 3166-1 alpha-2 country code (currently China `'CN'`). */

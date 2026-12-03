@@ -25,7 +25,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import assert from 'assert';
 import { plainToInstance } from 'class-transformer';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, Not, Raw } from 'typeorm';
 import { CreateTeamReqDto } from './dto/create-team.req.dto';
 import { ListTeamReqDto } from './dto/list-team.req.dto';
 import { TeamResDto } from './dto/team.res.dto';
@@ -275,10 +275,23 @@ export class TeamService {
   }
 
   async create(reqDto: CreateTeamReqDto): Promise<TeamResDto> {
+    const trimmedName = reqDto.name.trim();
+
     // Check if user already has a team (one-to-one relationship)
     const existingTeam = await TeamEntity.findOneBy({ userId: reqDto.userId });
     if (existingTeam) {
       throw new ValidationException(ErrorCode.E001, 'User already has a team');
+    }
+
+    const duplicateName = await TeamEntity.exists({
+      where: {
+        name: Raw((alias) => `LOWER(${alias}) = :name`, {
+          name: trimmedName.toLowerCase(),
+        }),
+      },
+    });
+    if (duplicateName) {
+      throw new ValidationException(ErrorCode.E001, 'Team name already exists');
     }
 
     // Generate a unique short code (5 chars, ambiguous chars excluded)
@@ -293,7 +306,7 @@ export class TeamService {
     const country = reqDto.country || reqDto.nationality || 'CN';
     const team = new TeamEntity({
       userId: reqDto.userId,
-      name: reqDto.name,
+      name: trimmedName,
       shortCode,
       nationality: country,
       country,
@@ -311,7 +324,18 @@ export class TeamService {
       bio: reqDto.bio ?? null,
     });
 
-    await team.save();
+    try {
+      await team.save();
+    } catch (err) {
+      const pgErr = err as { code?: string; driverError?: { code?: string } };
+      if ((pgErr?.code ?? pgErr?.driverError?.code) === '23505') {
+        throw new ValidationException(
+          ErrorCode.E001,
+          'Team name already exists',
+        );
+      }
+      throw err;
+    }
 
     // Initialize team with a starting squad of 18 players.
     // Staff are deliberately NOT created here: a new club must hire
@@ -333,7 +357,26 @@ export class TeamService {
     assert(id, 'id is required');
     const team = await TeamEntity.findOneByOrFail({ id });
 
-    if (reqDto.name) team.name = reqDto.name;
+    if (reqDto.name) {
+      const trimmedName = reqDto.name.trim();
+      if (trimmedName.toLowerCase() !== team.name.toLowerCase()) {
+        const duplicateName = await TeamEntity.exists({
+          where: {
+            id: Not(id),
+            name: Raw((alias) => `LOWER(${alias}) = :name`, {
+              name: trimmedName.toLowerCase(),
+            }),
+          },
+        });
+        if (duplicateName) {
+          throw new ValidationException(
+            ErrorCode.E001,
+            'Team name already exists',
+          );
+        }
+      }
+      team.name = trimmedName;
+    }
     if (reqDto.leagueId !== undefined) team.leagueId = reqDto.leagueId || null;
     if (reqDto.logoUrl !== undefined) team.logoUrl = reqDto.logoUrl;
     if (reqDto.jerseyColorPrimary)
@@ -367,7 +410,18 @@ export class TeamService {
       team.trainingIntensityLastChangedAt = new Date();
     }
 
-    await team.save();
+    try {
+      await team.save();
+    } catch (err) {
+      const pgErr = err as { code?: string; driverError?: { code?: string } };
+      if ((pgErr?.code ?? pgErr?.driverError?.code) === '23505') {
+        throw new ValidationException(
+          ErrorCode.E001,
+          'Team name already exists',
+        );
+      }
+      throw err;
+    }
 
     return this.mapToResDto(team);
   }

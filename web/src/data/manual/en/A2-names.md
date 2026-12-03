@@ -96,7 +96,7 @@ Player names are generated **once at creation**, then **never change**:
 ### At registration
 
 At team registration (`POST /teams/claim` or `POST /teams`):
-- `name` field (2-50 chars)
+- `name` field (4-24 chars, unique)
 - Blank → default `New Club`
 
 ```
@@ -184,7 +184,7 @@ Academy intake and free agents use the **same** `getRandomNameByNationality()` f
 
 | Field | Length | Characters |
 |---|---|---|
-| `name` (team) | 2-50 chars | any |
+| `name` (team) | 4-24 chars (unique) | any |
 | `stadium name` | 1-50 chars | any |
 | player firstName / lastName | no limit (you can't change) | fixed at birth |
 
@@ -263,14 +263,14 @@ Academy intake and free agents use the **same** `getRandomNameByNationality()` f
 
 ### At registration
 
-- **2-50 chars** — not too long, not too short
+- **4-24 chars** — not too long, not too short, and must be unique
 - **Any language** — Chinese / English / emoji
 - **Suggestion**: Chinese name + "FC" / "联" / "竞技" / "体育" suffix
   - e.g. `北京蓝鹰 FC` / `上海 1992 联` / `广州群星`
 - **Avoid**:
-  - Clashing with existing NPC team names (allowed but ugly)
+  - Clashing with existing clubs / NPC team names (duplicates are rejected)
   - Leaving blank (system uses `New Club`, ugly)
-  - Too long (50 char cap, layout breaks)
+  - Too long (24 char cap, keeps layouts clean)
 
 ### Renaming the stadium
 

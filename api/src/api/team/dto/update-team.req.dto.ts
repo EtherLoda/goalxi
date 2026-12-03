@@ -3,6 +3,7 @@ import {
   NumberFieldOptional,
   StringFieldOptional,
 } from '@/decorators/field.decorators';
+import { Transform } from 'class-transformer';
 
 /**
  * PATCH body for `PATCH /teams/:id` and `PATCH /teams/me`.
@@ -29,7 +30,12 @@ import {
  * admin route used it historically; the FE never sends it.
  */
 export class UpdateTeamReqDto {
-  @StringFieldOptional({ minLength: 2, maxLength: 50 })
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
+  })
+  @StringFieldOptional({ minLength: 4, maxLength: 24 })
   name?: string;
 
   @NumberFieldOptional({ int: true, min: 1 })

@@ -36,6 +36,11 @@ export class BaselineCustomSchemaAndSeeds1796271287224
       ON "player" USING GIN (latin_name gin_trgm_ops)
       WHERE latin_name IS NOT NULL
     `);
+    await queryRunner.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "UQ_team_name"
+      ON "team" (LOWER("name"))
+      WHERE "deleted_at" IS NULL
+    `);
 
     // 2. match_event constraints and partial/GIN indexes
     await queryRunner.query(`
@@ -441,6 +446,7 @@ export class BaselineCustomSchemaAndSeeds1796271287224
         DROP CONSTRAINT IF EXISTS "chk_event_class_id_range"
     `);
 
+    await queryRunner.query(`DROP INDEX IF EXISTS "UQ_team_name"`);
     await queryRunner.query(
       `DROP INDEX IF EXISTS "idx_player_latin_name_trgm"`,
     );

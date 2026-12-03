@@ -36,15 +36,24 @@ export class AuthController {
   }
 
   @ApiPublic({
-    summary: 'Check whether a username or optional email is available',
+    summary: 'Check whether a username, optional email, or club name is available',
   })
   @Get('check-availability')
   @Throttle({ short: { limit: 20, ttl: 60_000, blockDuration: 60_000 } })
   async checkAvailability(
     @Query('username') username?: string,
     @Query('email') email?: string,
-  ): Promise<{ usernameAvailable: boolean; emailAvailable: boolean }> {
-    return await this.authService.checkAvailability({ username, email });
+    @Query('teamName') teamName?: string,
+  ): Promise<{
+    usernameAvailable: boolean;
+    emailAvailable: boolean;
+    teamNameAvailable: boolean;
+  }> {
+    return await this.authService.checkAvailability({
+      username,
+      email,
+      teamName,
+    });
   }
 
   @ApiPublic()

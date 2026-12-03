@@ -5,12 +5,14 @@ import {
   StringFieldOptional,
   UUIDField,
 } from '@/decorators/field.decorators';
+import { Transform } from 'class-transformer';
 
 export class CreateTeamReqDto {
   @UUIDField()
   userId: string;
 
-  @StringField()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @StringField({ minLength: 4, maxLength: 24 })
   name: string;
 
   @StringFieldOptional({ minLength: 2, maxLength: 2 })

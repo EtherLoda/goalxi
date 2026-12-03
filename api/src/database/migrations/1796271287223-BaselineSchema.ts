@@ -21,7 +21,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
                 "email" character varying,
                 "password" character varying NOT NULL,
                 "bio" character varying NOT NULL DEFAULT '',
-                "nickname" character varying(50),
+                "nickname" character varying(20),
                 "avatar" character varying NOT NULL DEFAULT '',
                 "supporter_level" integer NOT NULL DEFAULT '0',
                 "role" character varying(20) NOT NULL DEFAULT 'user',
@@ -37,7 +37,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
             )
         `);
         await queryRunner.query(`
-            CREATE UNIQUE INDEX "UQ_user_username" ON "user" ("username")
+            CREATE UNIQUE INDEX "UQ_user_username" ON "user" (LOWER("username"))
             WHERE "deleted_at" IS NULL
         `);
         await queryRunner.query(`
@@ -73,7 +73,7 @@ export class BaselineSchema1796271287223 implements MigrationInterface {
                 "user_id" uuid,
                 "manager_since" TIMESTAMP WITH TIME ZONE,
                 "league_id" integer,
-                "name" character varying NOT NULL,
+                "name" character varying(24) NOT NULL,
                 "short_code" character varying(5) NOT NULL,
                 "nationality" character varying(2),
                 "country" character varying(2) NOT NULL DEFAULT 'CN',

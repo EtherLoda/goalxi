@@ -418,7 +418,7 @@ export async function createTeam(
   //     The name is set on the new stadium row only (the
   //     historical stadium — if any — was just scrubbed).
   if (params.existingTeamId) {
-    stadium.name = `${params.name} Stadium`;
+    stadium.name = `${team.name} Stadium`;
     await manager.save(stadium);
   }
 
@@ -452,6 +452,24 @@ export async function createTeam(
  * alone, since renaming a club's URL shortCode would break
  * any saved `/team/XXXXX` links.
  */
+async function resolveUniqueHumanTeamName(
+  manager: EntityManager,
+  rawName: string,
+  excludeTeamId: number | null,
+  shortCode: string,
+): Promise<string> {
+  const base = rawName.trim().slice(0, 24) || DEFAULT_TEAM_NAME;
+  const rows = await manager.query(
+    `SELECT 1 FROM "team" WHERE LOWER("name") = LOWER($1) AND "id" <> $2 AND "deleted_at" IS NULL LIMIT 1`,
+    [base, excludeTeamId ?? -1],
+  );
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return base;
+  }
+  const suffix = ` ${shortCode}`;
+  return `${base.slice(0, Math.max(1, 24 - suffix.length)).trimEnd()}${suffix}`;
+}
+
 async function upsertTeam(
   manager: EntityManager,
   params: CreateTeamParams,
@@ -476,7 +494,14 @@ async function upsertTeam(
       ? (params.botLevel ?? DEFAULT_BOT_LEVEL)
       : DEFAULT_BOT_LEVEL;
     const country = params.country ?? params.nationality ?? DEFAULT_TEAM_NATIONALITY;
-    existing.name = params.name;
+    existing.name = params.isBot
+      ? params.name.trim().slice(0, 24)
+      : await resolveUniqueHumanTeamName(
+          manager,
+          params.name,
+          existing.id,
+          existing.shortCode,
+        );
     existing.nationality = country;
     existing.country = country;
     if (params.province !== undefined) {
@@ -497,8 +522,16 @@ async function upsertTeam(
   }
 
   const country = params.country ?? params.nationality ?? DEFAULT_TEAM_NATIONALITY;
+  const resolvedName = params.isBot
+    ? params.name.trim().slice(0, 24)
+    : await resolveUniqueHumanTeamName(
+        manager,
+        params.name,
+        null,
+        params.shortCode,
+      );
   const row = manager.create(TeamEntity, {
-    name: params.name,
+    name: resolvedName,
     leagueId: params.leagueId,
     userId: params.userId,
     isBot: params.isBot,

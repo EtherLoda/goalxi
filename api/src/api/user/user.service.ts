@@ -17,7 +17,7 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import assert from 'assert';
 import { plainToInstance } from 'class-transformer';
-import { Not, Repository } from 'typeorm';
+import { Not, Raw, Repository } from 'typeorm';
 import { ChangePasswordReqDto } from './dto/change-password.req.dto';
 import { CreateUserReqDto } from './dto/create-user.req.dto';
 import { ListUserReqDto } from './dto/list-user.req.dto';
@@ -36,16 +36,22 @@ export class UserService {
   ) {}
 
   async create(dto: CreateUserReqDto): Promise<UserResDto> {
-    const { username, email, password, bio } = dto;
+    const username = dto.username.trim();
+    const email = dto.email?.trim().toLowerCase();
+    const { password, bio } = dto;
 
-    // check uniqueness of username/email
-    const where: Array<Partial<Pick<UserEntity, 'username' | 'email'>>> = [
-      { username },
+    // Check uniqueness of username (case-insensitive) and email
+    const where: Array<Record<string, unknown>> = [
+      {
+        username: Raw((alias) => `LOWER(${alias}) = :username`, {
+          username: username.toLowerCase(),
+        }),
+      },
     ];
     if (email) {
       where.push({ email });
     }
-    const user = await this.userRepository.findOne({ where });
+    const user = await this.userRepository.findOne({ where: where as any });
 
     if (user) {
       throw new ValidationException(ErrorCode.E001);
@@ -58,7 +64,19 @@ export class UserService {
       bio,
     });
 
-    const savedUser = await this.userRepository.save(newUser);
+    let savedUser: UserEntity;
+    try {
+      savedUser = await this.userRepository.save(newUser);
+    } catch (err) {
+      const pgErr = err as {
+        code?: string;
+        driverError?: { code?: string };
+      };
+      if ((pgErr?.code ?? pgErr?.driverError?.code) === '23505') {
+        throw new ValidationException(ErrorCode.E001);
+      }
+      throw err;
+    }
     this.logger.debug(savedUser);
 
     return plainToInstance(UserResDto, savedUser);

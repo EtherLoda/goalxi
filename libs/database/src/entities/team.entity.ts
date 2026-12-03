@@ -66,7 +66,7 @@ export class TeamEntity extends AbstractEntity {
     @JoinColumn({ name: 'league_id' })
     league: LeagueEntity;
 
-    @Column({ type: 'varchar', nullable: false })
+    @Column({ type: 'varchar', length: 24, nullable: false })
     name: string;
 
     /**

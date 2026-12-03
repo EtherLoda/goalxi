@@ -1857,6 +1857,7 @@ export interface RegisterPayload {
 export interface AvailabilityResponse {
   usernameAvailable: boolean;
   emailAvailable: boolean;
+  teamNameAvailable: boolean;
 }
 
 export const api = {
@@ -1873,10 +1874,12 @@ export const api = {
     checkAvailability: async (params: {
       username?: string;
       email?: string;
+      teamName?: string;
     }): Promise<AvailabilityResponse> => {
       const qs = new URLSearchParams();
       if (params.username?.trim()) qs.set("username", params.username.trim());
       if (params.email?.trim()) qs.set("email", params.email.trim());
+      if (params.teamName?.trim()) qs.set("teamName", params.teamName.trim());
       return request<AvailabilityResponse>(
         `/auth/check-availability?${qs.toString()}`,
       );
