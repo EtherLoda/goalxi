@@ -29,43 +29,22 @@ import { Lane, Phase } from '../types/simulation.types';
 // silently shipping wrong lane-strength numbers.
 
 const SLOT_KEY_NORMALIZER: Readonly<Record<string, string>> = Object.freeze({
-  // 3-slot centre-back. The side slots (`CBL`/`CBR`) and the centre
-  // slot (`CB`) all fold to the family `CB` so downstream consumers
-  // keyed by family don't have to special-case left/right.
-  CBL: 'CB',
-  CBR: 'CB',
-  // Legacy centre-defender aliases. `CD`/`CDL`/`CDR` were retired by
-  // the position-fit refactor (see the POSITION_WEIGHTS export map),
-  // but the lineup editor, the convex-regression / simulation-stats
-  // specs, and any saved user team that predates the refactor still
-  // emit these keys. Without this mapping every `CD` player reads as
-  // 0 contribution in every lane/phase — that collapses centre
-  // defence by ~50% and inflates the att/def ratio enough to push
-  // the empirical push-success rate from ~50% to ~85%. Verified in
-  // Aug 2026 (see `engine/debug-push-prob.spec.ts`).
+  // Legacy centre-defender aliases. `CD`/`CDL`/`CDR` map onto the canonical
+  // 3-slot CB family (`CBL`/`CB`/`CBR`) so each side preserves its flank cover.
   CD: 'CB',
-  CDL: 'CB',
-  CDR: 'CB',
-  // 3-slot central midfielder. The centre is `CM`; `CML`/`CMR` fold
-  // to the family. `CMC` is a legacy alias the lineup editor and
-  // some specs still emit.
-  CML: 'CM',
-  CMR: 'CM',
+  CDL: 'CBL',
+  CDR: 'CBR',
+  // Legacy central-midfield alias (`CMC` → `CM`). `CML`/`CM`/`CMR` are now
+  // distinct canonical keys in POSITION_WEIGHTS (just like AML/AM/AMR & DML/DM/DMR).
   CMC: 'CM',
   // 3-slot attacking midfielder. The canonical family is now
   // `AML` / `AM` / `AMR` (renamed from `CAML` / `CAM` / `CAMR`).
-  // The old `CAM*` keys still appear in saved tactics rows, in
-  // the convex-regression spec, and in any team that pre-dates the
-  // position-fit refactor, so we keep this mapping. `CAM` itself
-  // folds to the new `AM` centre key.
   CAML: 'AML',
   CAM: 'AM',
   CAMR: 'AMR',
   // 3-slot defensive midfielder. Canonical family is now
   // `DML` / `DM` / `DMR` (renamed from `DMFL` / `DMF` / `DMFR`
-  // and absorbing the separate `CDM` 1-slot alias). Old keys all
-  // fold into the new family so historical tactics rows keep
-  // working at the engine boundary.
+  // and absorbing the separate `CDM` 1-slot alias).
   DMF: 'DM',
   DMFL: 'DML',
   DMFR: 'DMR',

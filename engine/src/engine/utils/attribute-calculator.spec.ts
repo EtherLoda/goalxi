@@ -66,12 +66,22 @@ function mkPlayer(
 // ============================================================================
 
 describe('normalizePositionKey', () => {
-  it.each(CB_KEYS)('folds "%s" → "CB"', (key) => {
-    expect(normalizePositionKey(key)).toBe('CB');
+  it.each(CB_KEYS)('keeps canonical 3-slot CB key "%s" distinct', (key) => {
+    expect(normalizePositionKey(key)).toBe(key);
   });
 
-  it.each(CM_KEYS)('folds "%s" → "CM"', (key) => {
-    expect(normalizePositionKey(key)).toBe('CM');
+  it('folds legacy CD/CDL/CDR aliases onto CB/CBL/CBR', () => {
+    expect(normalizePositionKey('CD')).toBe('CB');
+    expect(normalizePositionKey('CDL')).toBe('CBL');
+    expect(normalizePositionKey('CDR')).toBe('CBR');
+  });
+
+  it.each(CM_KEYS)('keeps canonical 3-slot CM key "%s" distinct', (key) => {
+    expect(normalizePositionKey(key)).toBe(key);
+  });
+
+  it('folds legacy CMC alias onto CM', () => {
+    expect(normalizePositionKey('CMC')).toBe('CM');
   });
 
   it.each(AM_KEYS)('folds "%s" → "AM" (or its own centre/left/right key)', (key) => {
@@ -128,39 +138,60 @@ describe('calculateAndCacheContribution — 3-slot slot keys', () => {
     AttributeCalculator.clearUnknownKeyWarnCache();
   });
 
-  it('CBL contributes to right.defense (16 weight on defending+positioning+pace+strength)', () => {
+  it('CBL biases defense to left flank (38 weight) over far-right flank (6 weight)', () => {
     const p = mkPlayer({ attributes: { defending: 8, positioning: 7, pace: 6, strength: 5 } });
-    // Expected = 8*8 + 7*4 + 6*2 + 5*2 = 64 + 28 + 12 + 10 = 114
+    // CBL left.defense = {defending:20, positioning:8, strength:4, pace:6}
+    //   = 8*20 + 7*8 + 5*4 + 6*6 = 160 + 56 + 20 + 36 = 272
+    // CBL right.defense = {defending:2, positioning:2, strength:2}
+    //   = 8*2 + 7*2 + 5*2 = 16 + 14 + 10 = 40
+    expect(
+      AttributeCalculator.calculateAndCacheContribution(p, 'CBL', 'left', 'defense'),
+    ).toBeCloseTo(272, 5);
     expect(
       AttributeCalculator.calculateAndCacheContribution(p, 'CBL', 'right', 'defense'),
-    ).toBeCloseTo(114, 5);
+    ).toBeCloseTo(40, 5);
   });
 
-  it('CB / CBR contribute the same per-player value as CBL (family-level)', () => {
-    // CB_WEIGHTS.right.defense = {defending:8, positioning:4, pace:2, strength:2}.
-    // The fixture defaults `pace` and `strength` to 10, so they also
-    // contribute — explicitly zero them so the assertion is readable.
+  it('CBL / CBR are exact left-right mirrors while CB stays symmetric', () => {
     const p = mkPlayer({
-      attributes: { defending: 9, positioning: 9, pace: 0, strength: 0 },
+      attributes: { defending: 9, positioning: 8, pace: 7, strength: 6 },
     });
-    for (const key of ['CBL', 'CB', 'CBR']) {
-      const score = AttributeCalculator.calculateAndCacheContribution(
-        p,
-        key,
-        'right',
-        'defense',
-      );
-      // 9*8 + 9*4 + 0*2 + 0*2 = 72 + 36 = 108
-      expect(score).toBeCloseTo(108, 5);
-    }
+    const cblLeft = AttributeCalculator.calculateAndCacheContribution(p, 'CBL', 'left', 'defense');
+    const cbrRight = AttributeCalculator.calculateAndCacheContribution(p, 'CBR', 'right', 'defense');
+    const cblRight = AttributeCalculator.calculateAndCacheContribution(p, 'CBL', 'right', 'defense');
+    const cbrLeft = AttributeCalculator.calculateAndCacheContribution(p, 'CBR', 'left', 'defense');
+    const cbLeft = AttributeCalculator.calculateAndCacheContribution(p, 'CB', 'left', 'defense');
+    const cbRight = AttributeCalculator.calculateAndCacheContribution(p, 'CB', 'right', 'defense');
+
+    expect(cblLeft).toBeCloseTo(cbrRight, 5);
+    expect(cblRight).toBeCloseTo(cbrLeft, 5);
+    expect(cblLeft).toBeGreaterThan(cbLeft);
+    expect(cbLeft).toBeCloseTo(cbRight, 5);
   });
 
-  it('CML contributes to center.defense (CM weights center.defense = {defending:6, positioning:4, pace:2, strength:2})', () => {
+  it('CML / CM / CMR have distinct lane profiles (CML favors left, CMR favors right, CM symmetric)', () => {
     const p = mkPlayer({ attributes: { defending: 6, positioning: 5, pace: 4, strength: 3 } });
-    // 6*6 + 5*4 + 4*2 + 3*2 = 36 + 20 + 8 + 6 = 70
+    // CML center.defense = {defending:4, positioning:4, strength:2} = 24 + 20 + 6 = 50
+    // CML left.defense   = {defending:8, positioning:4, pace:4}     = 48 + 20 + 16 = 84
+    // CML right.defense  = {defending:2, pace:2}                    = 12 + 8 = 20
     expect(
       AttributeCalculator.calculateAndCacheContribution(p, 'CML', 'center', 'defense'),
-    ).toBeCloseTo(70, 5);
+    ).toBeCloseTo(50, 5);
+    expect(
+      AttributeCalculator.calculateAndCacheContribution(p, 'CML', 'left', 'defense'),
+    ).toBeCloseTo(84, 5);
+    expect(
+      AttributeCalculator.calculateAndCacheContribution(p, 'CML', 'right', 'defense'),
+    ).toBeCloseTo(20, 5);
+    expect(
+      AttributeCalculator.calculateAndCacheContribution(p, 'CMR', 'right', 'defense'),
+    ).toBeCloseTo(84, 5);
+    expect(
+      AttributeCalculator.calculateAndCacheContribution(p, 'CM', 'left', 'defense'),
+    ).toBeCloseTo(
+      AttributeCalculator.calculateAndCacheContribution(p, 'CM', 'right', 'defense'),
+      5,
+    );
   });
 
   it('DMFL contributes via DML weights (DML left.attack = {passing:4} only)', () => {
@@ -173,12 +204,12 @@ describe('calculateAndCacheContribution — 3-slot slot keys', () => {
     ).toBeCloseTo(40, 5);
   });
 
-  it('CAML contributes via AML weights (AML center.attack = {passing:10, dribbling:8, finishing:6, composure:4, positioning:2, pace:2})', () => {
+  it('CAML contributes via AML weights (AML center.attack = {passing:8, dribbling:8, finishing:10, composure:4, positioning:2, pace:2})', () => {
     const p = mkPlayer({ attributes: { passing: 8, dribbling: 9, finishing: 7, composure: 6, positioning: 5, pace: 6 } });
-    // 8*10 + 9*8 + 7*6 + 6*4 + 5*2 + 6*2 = 80 + 72 + 42 + 24 + 10 + 12 = 240
+    // 8*8 + 9*8 + 7*10 + 6*4 + 5*2 + 6*2 = 64 + 72 + 70 + 24 + 10 + 12 = 252
     expect(
       AttributeCalculator.calculateAndCacheContribution(p, 'CAML', 'center', 'attack'),
-    ).toBeCloseTo(240, 5);
+    ).toBeCloseTo(252, 5);
   });
 
   it('GK still returns 0 across every lane×phase', () => {

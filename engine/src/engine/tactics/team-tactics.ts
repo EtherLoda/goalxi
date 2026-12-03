@@ -100,7 +100,7 @@ const TACTIC_STYLES: Record<TeamTacticCode, Partial<StyleModifiers>> = {
   [TeamTacticCode.WINGS]: {
     lanePhaseMultipliers: WING_WEIGHTED,
     attackTypeWeights: [1.9, 0.75, 0.75, 1.1, 0.55],
-    crossShotBonus: 1.08,
+    crossShotBonus: 1.12,
   },
 };
 
