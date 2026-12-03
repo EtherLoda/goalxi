@@ -2763,7 +2763,7 @@
     "teamTactic": {
       "title": "Team tactic",
       "none": "Standard",
-      "noneHint": "No special instruction — the engine treats this as neutral, and you can submit as-is.",
+      "noneHint": "Balanced across all lanes and phases with no exposed weakness and no extra fatigue or foul risk — ideal for balanced squads, protecting a strength edge, or reading an unknown opponent.",
       "satisfied": "Lineup qualifies",
       "missing": "Needs {need} more {families}",
       "loading": "Loading requirements…",
@@ -2778,11 +2778,11 @@
         "wings": "Wing play"
       },
       "desc": {
-        "possession": "Keep the ball, progress patiently.",
-        "high_press": "Push up as a unit; more interceptions, more fouls and more fatigue.",
-        "counter": "Sit deep, then break with through balls.",
-        "central": "Abandon the flanks and go through the middle.",
-        "wings": "Both flanks get stronger in all three phases; the middle gets weaker."
+        "possession": "Boosts ball control and patient short passing, but softens duels and reduces interceptions — vulnerable to high press and quick counters.",
+        "high_press": "Presses high for more steals and instant transitions, at the cost of faster fatigue, more fouls, and space behind.",
+        "counter": "Sits solid, conserves energy, and breaks fast on turnovers, but concedes possession and weakens positional attacks.",
+        "central": "Packs the middle for central control and through balls, leaving both flanks exposed on attack and defense.",
+        "wings": "Overloads both flanks for stronger crosses and corners, leaving the central corridor open in every phase."
       },
       "shortfall": "Lineup does not meet it yet — {detail}"
     },

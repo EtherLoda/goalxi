@@ -29,29 +29,29 @@ const ALL_LANES = (attack: number, possession: number, defense: number) => ({
   right: { attack, possession, defense },
 });
 
-/** 中路重点 / 两翼让位（零和，加权平均 ≈ 1.00）。 */
+/** 中路重点 / 两翼让位（零和，加权平均 ≈ 1.00；囤兵中路 ⇒ 两翼攻/控/守全线收缩）。 */
 const CENTER_WEIGHTED = {
-  left: { attack: 0.93, possession: 0.94, defense: 1.02 },
-  center: { attack: 1.1, possession: 1.08, defense: 0.98 },
-  right: { attack: 0.93, possession: 0.94, defense: 1.02 },
+  left: { attack: 0.93, possession: 0.94, defense: 0.96 },
+  center: { attack: 1.1, possession: 1.08, defense: 1.05 },
+  right: { attack: 0.93, possession: 0.94, defense: 0.96 },
 };
 
-/** 两翼重点 / 中路让位（零和，加权平均 ≈ 1.00）。 */
+/** 两翼重点 / 中路让位（零和，加权平均 ≈ 1.00；拉开走边 ⇒ 中路攻/控/守全线空虚）。 */
 const WING_WEIGHTED = {
-  left: { attack: 1.08, possession: 1.05, defense: 1.01 },
-  center: { attack: 0.89, possession: 0.93, defense: 0.99 },
-  right: { attack: 1.08, possession: 1.05, defense: 1.01 },
+  left: { attack: 1.08, possession: 1.05, defense: 1.03 },
+  center: { attack: 0.89, possession: 0.93, defense: 0.95 },
+  right: { attack: 1.08, possession: 1.05, defense: 1.03 },
 };
 
 const TACTIC_STYLES: Record<TeamTacticCode, Partial<StyleModifiers>> = {
   /**
-   * 传控压迫：用控球压住对手，代价是进攻/防守偏柔且不擅长防反断球。
-   * 形状：三路控球 +7%，三路进攻/防守 −4%，断球率 −15%；推进方式压向短传。
+   * 传控压迫：用控球压住对手，代价是攻防对抗偏柔且断球反抢能力弱。
+   * 形状：三路控球 +7%，三路进攻/防守 −3%，断球率 −10%；推进方式压向短传。
    */
   [TeamTacticCode.POSSESSION]: {
-    lanePhaseMultipliers: ALL_LANES(0.98, 1.07, 0.98),
+    lanePhaseMultipliers: ALL_LANES(0.97, 1.07, 0.97),
     attackTypeWeights: [0.7, 1.45, 1.05, 0.9, 0.5],
-    interceptChance: 0.95,
+    interceptChance: 0.9,
     foulRate: 1.0,
   },
 

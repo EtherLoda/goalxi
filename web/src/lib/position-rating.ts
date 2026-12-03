@@ -631,18 +631,18 @@ const ALL_LANES = (attack: number, possession: number, defense: number): LanePha
 
 /** Mirrors `engine/src/engine/tactics/team-tactics.ts` TACTIC_STYLES.lanePhaseMultipliers. */
 const TEAM_TACTIC_LANE_PHASE_MODIFIERS: Record<TeamTacticCodeValue, LanePhaseMultipliers> = {
-  possession: ALL_LANES(0.98, 1.07, 0.98),
+  possession: ALL_LANES(0.97, 1.07, 0.97),
   high_press: ALL_LANES(1.04, 1.04, 0.98),
   counter: ALL_LANES(0.96, 0.94, 1.04),
   central: {
-    left: { attack: 0.93, possession: 0.94, defense: 1.02 },
-    center: { attack: 1.1, possession: 1.08, defense: 0.98 },
-    right: { attack: 0.93, possession: 0.94, defense: 1.02 },
+    left: { attack: 0.93, possession: 0.94, defense: 0.96 },
+    center: { attack: 1.1, possession: 1.08, defense: 1.05 },
+    right: { attack: 0.93, possession: 0.94, defense: 0.96 },
   },
   wings: {
-    left: { attack: 1.08, possession: 1.05, defense: 1.01 },
-    center: { attack: 0.89, possession: 0.93, defense: 0.99 },
-    right: { attack: 1.08, possession: 1.05, defense: 1.01 },
+    left: { attack: 1.08, possession: 1.05, defense: 1.03 },
+    center: { attack: 0.89, possession: 0.93, defense: 0.95 },
+    right: { attack: 1.08, possession: 1.05, defense: 1.03 },
   },
 };
 
