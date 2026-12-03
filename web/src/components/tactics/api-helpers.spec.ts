@@ -87,6 +87,50 @@ describe('computeFormation', () => {
     };
     expect(computeFormation(lineup)).toBe('5-3-3');
   });
+
+  it('recognises multi-band formations (4-2-3-1, 4-1-2-3, 4-1-4-1, 4-1-2-1-2, 4-3-2-1, 3-4-2-1)', () => {
+    // 4-2-3-1 template (2 DM + 3 CAM + 1 CF)
+    expect(computeFormation({
+      GK: ID_GK, LB: 1, CBL: 2, CBR: 3, RB: 4,
+      DMFL: 5, DMFR: 6, CAML: 7, CAM: 8, CAMR: 9, CF: 10,
+    })).toBe('4-2-3-1');
+
+    // 4-2-3-1 winger variant (2 DM/CM + LW + CAM + RW + 1 CF)
+    expect(computeFormation({
+      GK: ID_GK, LB: 1, CBL: 2, CBR: 3, RB: 4,
+      CML: 5, CMR: 6, LW: 7, CAM: 8, RW: 9, CF: 10,
+    })).toBe('4-2-3-1');
+
+    // 4-1-2-3 (1 DM + 2 CM + LW/CF/RW)
+    expect(computeFormation({
+      GK: ID_GK, LB: 1, CBL: 2, CBR: 3, RB: 4,
+      DMF: 5, CML: 6, CMR: 7, LW: 8, CF: 9, RW: 10,
+    })).toBe('4-1-2-3');
+
+    // 4-1-4-1 (1 DM + 4 mid + 1 CF)
+    expect(computeFormation({
+      GK: ID_GK, LB: 1, CBL: 2, CBR: 3, RB: 4,
+      DMF: 5, LM: 6, CML: 7, CMR: 8, RM: 9, CF: 10,
+    })).toBe('4-1-4-1');
+
+    // 4-1-2-1-2 diamond (1 DM + 2 CM + 1 CAM + 2 CF)
+    expect(computeFormation({
+      GK: ID_GK, LB: 1, CBL: 2, CBR: 3, RB: 4,
+      DMF: 5, CML: 6, CMR: 7, CAM: 8, CFL: 9, CFR: 10,
+    })).toBe('4-1-2-1-2');
+
+    // 4-3-2-1 Christmas tree
+    expect(computeFormation({
+      GK: ID_GK, LB: 1, CBL: 2, CBR: 3, RB: 4,
+      CML: 5, CM: 6, CMR: 7, CAML: 8, CAMR: 9, CF: 10,
+    })).toBe('4-3-2-1');
+
+    // 3-4-2-1
+    expect(computeFormation({
+      GK: ID_GK, CBL: 1, CB: 2, CBR: 3,
+      LM: 4, CML: 5, CMR: 6, RM: 7, CAML: 8, CAMR: 9, CF: 10,
+    })).toBe('3-4-2-1');
+  });
 });
 
 // ============================================================================

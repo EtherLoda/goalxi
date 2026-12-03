@@ -8,6 +8,8 @@
  * which reads like a shuffled list rather than a team sheet.
  */
 
+import { formatFormationFromSlots } from '@/lib/formation';
+
 export type LineupLine = 'gk' | 'def' | 'mid' | 'fwd' | 'other';
 
 /** Slot code → line. Codes come from the tactics slot table (see CLAUDE.md). */
@@ -132,30 +134,10 @@ export function sortLineup<T extends { position?: string | null }>(players: read
 }
 
 /**
- * "4-3-3" from the same counting rule the tactics editor uses
- * (`web/src/components/tactics/api-helpers.ts` `computeFormation`):
- * keeper excluded, wingers count as attackers, wide midfielders as
- * midfielders. Returns null when there is no recognisable shape to state.
+ * Multi-band formation label ("4-3-3", "4-2-3-1", "4-1-2-3", "4-1-2-1-2")
+ * sharing the exact counting rule used by the tactics editor.
+ * Returns null when there is no recognisable shape to state.
  */
 export function formationOf(players: readonly { position?: string | null }[]): string | null {
-  let def = 0;
-  let mid = 0;
-  let fwd = 0;
-  for (const player of players) {
-    switch (lineOf(player.position)) {
-      case 'def':
-        def += 1;
-        break;
-      case 'mid':
-        mid += 1;
-        break;
-      case 'fwd':
-        fwd += 1;
-        break;
-      default:
-        break;
-    }
-  }
-  if (def + mid + fwd === 0) return null;
-  return `${def}-${mid}-${fwd}`;
+  return formatFormationFromSlots(players.map((p) => p.position));
 }

@@ -29,6 +29,7 @@ import {
   type ValidationResult,
   validateLineup,
 } from './lineup-validator';
+import { formatFormationFromSlots } from '@/lib/formation';
 
 // ============================================================================
 // Hydration payload
@@ -526,19 +527,10 @@ function sameErrorKeys(a: { key: string }[], b: { key: string }[]): boolean {
 // ============================================================================
 
 export function selectFormation(draft: TacticsDraft): string {
-  // Defenders: back line only (LB, CBL-3, RB, LWB, RWB). GK is excluded from this count.
-  const defenders = ['LB', 'CBL', 'CB', 'CBR', 'RB', 'LWB', 'RWB'].filter(
-    (s) => draft.lineup[s as PitchSlot],
-  ).length;
-  // Midfielders: DMFL-3, CML-3, CAML-3, LM, RM
-  const midfielders = ['DMFL', 'DMF', 'DMFR', 'CML', 'CM', 'CMR', 'CAML', 'CAM', 'CAMR', 'LM', 'RM'].filter(
-    (s) => draft.lineup[s as PitchSlot],
-  ).length;
-  // Attackers: LW, RW, CFL, CF, CFR
-  const attackers = ['LW', 'RW', 'CFL', 'CF', 'CFR'].filter(
-    (s) => draft.lineup[s as PitchSlot],
-  ).length;
-  return `${defenders}-${midfielders}-${attackers}`;
+  const occupied = Object.entries(draft.lineup)
+    .filter(([, id]) => Boolean(id))
+    .map(([slot]) => slot);
+  return formatFormationFromSlots(occupied) ?? '0-0-0';
 }
 
 export function selectIsGkPlaced(draft: TacticsDraft): boolean {

@@ -1520,40 +1520,37 @@ export class MatchEngine {
         'CDL',
         'CDR',
       ]);
-      const MID = new Set([
-        'DM',
-        'DML',
-        'DMR',
-        'DMF',
-        'DMFL',
-        'DMFR',
-        'CDM',
-        'CM',
-        'CML',
-        'CMR',
-        'CMC',
-        'AM',
-        'AML',
-        'AMR',
-        'CAM',
-        'CAML',
-        'CAMR',
-        'LM',
-        'RM',
-        'WML',
-        'WMR',
-      ]);
-      const FWD = new Set(['LW', 'RW', 'CF', 'CFL', 'CFR', 'ST']);
+      const DM = new Set(['DM', 'DML', 'DMR', 'DMF', 'DMFL', 'DMFR', 'CDM']);
+      const CM = new Set(['CM', 'CML', 'CMR', 'CMC', 'LM', 'RM', 'WML', 'WMR']);
+      const AM = new Set(['AM', 'AML', 'AMR', 'CAM', 'CAML', 'CAMR']);
+      const WINGERS = new Set(['LW', 'RW']);
+      const CF = new Set(['CF', 'CFL', 'CFR', 'ST']);
       let def = 0;
-      let mid = 0;
-      let fwd = 0;
+      let dm = 0;
+      let cm = 0;
+      let am = 0;
+      let wingers = 0;
+      let cf = 0;
       for (const p of starters) {
         const key = (p.position || '').toUpperCase();
         if (DEF.has(key)) def++;
-        else if (MID.has(key)) mid++;
-        else if (FWD.has(key)) fwd++;
+        else if (DM.has(key)) dm++;
+        else if (CM.has(key)) cm++;
+        else if (AM.has(key)) am++;
+        else if (WINGERS.has(key)) wingers++;
+        else if (CF.has(key)) cf++;
       }
-      return `${def}-${mid}-${fwd}`;
+      if (def + dm + cm + am + wingers + cf === 0) return '0-0-0';
+      let fwd: number;
+      if (am >= 1 && wingers >= 1 && cf === 1) {
+        am += wingers;
+        fwd = cf;
+      } else {
+        fwd = wingers + cf;
+      }
+      const midBands = [dm, cm, am].filter((n) => n > 0);
+      if (midBands.length === 0) return `${def}-0-${fwd}`;
+      return `${def}-${midBands.join('-')}-${fwd}`;
     };
 
     // Tactics Announcement Event — introduces both sides' starting shape and

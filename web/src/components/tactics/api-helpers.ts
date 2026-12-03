@@ -28,6 +28,7 @@ import {
   PITCH_SLOT_SET,
   PITCH_WIDTH_VALUES,
 } from './types';
+import { formatFormationFromSlots } from '@/lib/formation';
 import type { HydratePayload, PresetPayload } from './use-tactics-state';
 
 // ============================================================================
@@ -83,19 +84,10 @@ export interface CreatePresetPayload {
 // ============================================================================
 
 export function computeFormation(lineup: TacticsDraft['lineup']): string {
-  // Defenders: back line only (LB, CBL-3, RB, LWB, RWB). GK is excluded.
-  const defenders = ['LB', 'CBL', 'CB', 'CBR', 'RB', 'LWB', 'RWB'].filter(
-    (s) => lineup[s as keyof TacticsDraft['lineup']],
-  ).length;
-  // Midfielders: DMFL-3, CML-3, CAML-3, LM, RM
-  const midfielders = ['DMFL', 'DMF', 'DMFR', 'CML', 'CM', 'CMR', 'CAML', 'CAM', 'CAMR', 'LM', 'RM'].filter(
-    (s) => lineup[s as keyof TacticsDraft['lineup']],
-  ).length;
-  // Attackers: LW, RW, CFL, CF, CFR
-  const attackers = ['LW', 'RW', 'CFL', 'CF', 'CFR'].filter(
-    (s) => lineup[s as keyof TacticsDraft['lineup']],
-  ).length;
-  return `${defenders}-${midfielders}-${attackers}`;
+  const occupied = Object.entries(lineup)
+    .filter(([, id]) => Boolean(id))
+    .map(([slot]) => slot);
+  return formatFormationFromSlots(occupied) ?? '0-0-0';
 }
 
 // ============================================================================
