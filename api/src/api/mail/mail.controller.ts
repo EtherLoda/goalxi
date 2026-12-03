@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Query,
@@ -118,7 +119,7 @@ export class MailController {
   @Get('threads/:threadId')
   async threadDetail(
     @CurrentUser('id') userId: Uuid,
-    @Param('threadId', ParseUUIDPipe) threadId: Uuid,
+    @Param('threadId', ParseIntPipe) threadId: number,
     @Query() query: GetThreadReqDto,
   ): Promise<MailThreadDetailResponseDto> {
     return this.threadService.getThreadDetail(userId, threadId, query);
@@ -128,7 +129,7 @@ export class MailController {
   @HttpCode(HttpStatus.OK)
   async deleteThread(
     @CurrentUser('id') userId: Uuid,
-    @Param('threadId', ParseUUIDPipe) threadId: Uuid,
+    @Param('threadId', ParseIntPipe) threadId: number,
   ): Promise<{ ok: boolean }> {
     await this.threadService.deleteThread(userId, threadId);
     return { ok: true };
@@ -138,7 +139,7 @@ export class MailController {
   @HttpCode(HttpStatus.OK)
   async sendMessage(
     @CurrentUser('id') userId: Uuid,
-    @Param('threadId', ParseUUIDPipe) threadId: Uuid,
+    @Param('threadId', ParseIntPipe) threadId: number,
     @Body() dto: SendMessageReqDto,
   ): Promise<SendMessageResponseDto> {
     return this.messageService.sendMessage(userId, threadId, dto);
@@ -148,7 +149,7 @@ export class MailController {
   @HttpCode(HttpStatus.OK)
   async markRead(
     @CurrentUser('id') userId: Uuid,
-    @Param('threadId', ParseUUIDPipe) threadId: Uuid,
+    @Param('threadId', ParseIntPipe) threadId: number,
   ): Promise<MailMarkReadResponseDto> {
     return this.messageService.markRead(userId, threadId);
   }

@@ -51,8 +51,8 @@ export interface BuildSpecialtyImpactOptions {
   rosterById: Map<string, { name: string }>;
   homePlayerIds?: Set<number>;
   awayPlayerIds?: Set<number>;
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   locale?: 'zh' | 'en';
 }
 

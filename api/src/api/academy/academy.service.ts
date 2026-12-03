@@ -635,21 +635,21 @@ export class AcademyService implements OnModuleInit {
    * readiness, slots or staff. A youth's ability is the one thing
    * the fog exists to hide, so it must not leak through a side door.
    */
-  async publicView(academyId: string) {
+  async publicView(academyId: number) {
     const academy = await this.academyRepo.findOneBy({ id: academyId });
     if (!academy) throw new NotFoundException('Academy not found');
     return this.publicPayload(academy);
   }
 
   /** Same card, addressed by the parent club (for the club page link). */
-  async publicViewByTeam(teamId: string) {
+  async publicViewByTeam(teamId: number) {
     const academy = await this.academyRepo.findOneBy({ teamId });
     if (!academy) return { academy: null };
     return this.publicPayload(academy);
   }
 
   private async publicPayload(academy: TeamAcademyEntity) {
-    const team = await this.teamRepo.findOneBy({ id: academy.teamId as Uuid });
+    const team = await this.teamRepo.findOneBy({ id: academy.teamId });
     const players = await this.youthRepo.find({
       where: { academyId: academy.id },
       select: ['id', 'name', 'position', 'isGoalkeeper', 'createdDay'],
@@ -813,7 +813,7 @@ export class AcademyService implements OnModuleInit {
   async createRequest(
     userId: Uuid,
     kind: 'pool' | 'invite',
-    toTeamId?: string,
+    toTeamId?: number,
   ) {
     const team = await this.ownedTeam(userId);
     await this.requireAcademy(team);
@@ -825,11 +825,9 @@ export class AcademyService implements OnModuleInit {
     if (kind === 'invite') {
       if (!toTeamId) throw new BadRequestException('An invite needs a target team');
       if (toTeamId === team.id) throw new BadRequestException('You cannot invite yourself');
-      // `team.id` is a branded Uuid; the body arrives as a plain string.
-      const targetId = toTeamId as Uuid;
-      const target = await this.teamRepo.findOneBy({ id: targetId });
+      const target = await this.teamRepo.findOneBy({ id: toTeamId });
       if (!target) throw new NotFoundException('Team not found');
-      const targetAcademy = await this.academyRepo.findOneBy({ teamId: targetId });
+      const targetAcademy = await this.academyRepo.findOneBy({ teamId: toTeamId });
       if (!targetAcademy) {
         throw new BadRequestException('That club has no academy');
       }
@@ -840,7 +838,7 @@ export class AcademyService implements OnModuleInit {
       season,
       week,
       fromTeamId: team.id,
-      toTeamId: kind === 'invite' ? (toTeamId as Uuid) : null,
+      toTeamId: kind === 'invite' ? toTeamId : null,
       kind,
       status: kind === 'invite' ? 'open' : 'open',
     });
@@ -848,7 +846,7 @@ export class AcademyService implements OnModuleInit {
     return this.requestDto(saved);
   }
 
-  async acceptRequest(userId: Uuid, id: string) {
+  async acceptRequest(userId: Uuid, id: number) {
     const team = await this.ownedTeam(userId);
     const request = await this.requestRepo.findOneBy({ id });
     if (!request) throw new NotFoundException('Request not found');
@@ -865,7 +863,7 @@ export class AcademyService implements OnModuleInit {
     return this.requestDto(request);
   }
 
-  async declineRequest(userId: Uuid, id: string) {
+  async declineRequest(userId: Uuid, id: number) {
     const team = await this.ownedTeam(userId);
     const request = await this.requestRepo.findOneBy({ id });
     if (!request) throw new NotFoundException('Request not found');
@@ -875,7 +873,7 @@ export class AcademyService implements OnModuleInit {
     return { success: true };
   }
 
-  async cancelRequest(userId: Uuid, id: string) {
+  async cancelRequest(userId: Uuid, id: number) {
     const team = await this.ownedTeam(userId);
     const request = await this.requestRepo.findOneBy({ id });
     if (!request) throw new NotFoundException('Request not found');
@@ -1065,7 +1063,7 @@ export class AcademyService implements OnModuleInit {
   /** Sign a candidate: zero wage, one roster slot, no reveal gate.
    * Signing closes scouting for the rest of the week.
    */
-  async signCandidate(userId: Uuid, offerId: string) {
+  async signCandidate(userId: Uuid, offerId: number) {
     const team = await this.ownedTeam(userId);
     const academy = await this.requireAcademy(team);
     const offer = await this.requireOffer(team, offerId);
@@ -1088,7 +1086,7 @@ export class AcademyService implements OnModuleInit {
   }
 
   /** Discard a candidate — the throwaway row goes, the spent call does not return. */
-  async discardCandidate(userId: Uuid, offerId: string) {
+  async discardCandidate(userId: Uuid, offerId: number) {
     const team = await this.ownedTeam(userId);
     const academy = await this.requireAcademy(team);
     const offer = await this.requireOffer(team, offerId);
@@ -1100,7 +1098,7 @@ export class AcademyService implements OnModuleInit {
 
   private async requireOffer(
     team: TeamEntity,
-    offerId: string,
+    offerId: number,
   ): Promise<YouthOfferEntity> {
     const offer = await this.offerRepo.findOneBy({ id: offerId });
     if (!offer || offer.teamId !== team.id) {
@@ -1539,7 +1537,7 @@ export class AcademyService implements OnModuleInit {
   private async observationMax(academy: TeamAcademyEntity): Promise<number> {
     if (!academy.analystStaffId) return OBSERVATION_BASE_PER_WEEK;
     const analyst = await this.staffRepo.findOne({
-      where: { id: academy.analystStaffId as Uuid },
+      where: { id: academy.analystStaffId },
     });
     const level =
       analyst && analyst.isActive && analyst.role === StaffRole.YOUTH_ANALYST
@@ -1572,8 +1570,8 @@ export class AcademyService implements OnModuleInit {
   }
 
   /** One academy staffer, shaped for the UI (coach card, staff page). */
-  private async staffSummary(staffId: string) {
-    const staff = await this.staffRepo.findOne({ where: { id: staffId as Uuid } });
+  private async staffSummary(staffId: number) {
+    const staff = await this.staffRepo.findOne({ where: { id: staffId } });
     if (!staff) return null;
     const appearance = (staff.appearance ?? {}) as Record<string, unknown>;
     return {
@@ -1588,7 +1586,7 @@ export class AcademyService implements OnModuleInit {
     };
   }
 
-  private async dropFromSlots(teamId: string, ids: number[]) {
+  private async dropFromSlots(teamId: number, ids: number[]) {
     const academy = await this.academyRepo.findOneBy({ teamId });
     if (!academy) return;
     const remaining = (academy.slotPlayerIds ?? []).filter((id) => !ids.includes(id));
@@ -1614,7 +1612,7 @@ export class AcademyService implements OnModuleInit {
    * "45% ready" means "45% of the way to the man he would replace",
    * not 45% of an arbitrary constant. Falls back to 55 when the club has
    * nobody at that position. */
-  private async seniorMedians(teamId: string): Promise<Map<string, number>> {
+  private async seniorMedians(teamId: number): Promise<Map<string, number>> {
     const seniors = await this.playerRepo.find({
       where: { teamId, isYouth: false },
     });
@@ -1752,8 +1750,8 @@ export class AcademyService implements OnModuleInit {
   }
 
 
-  private async teamSummaries(ids: string[]) {
-    if (ids.length === 0) return new Map<string, { id: string; name: string }>();
+  private async teamSummaries(ids: number[]) {
+    if (ids.length === 0) return new Map<number, { id: number; name: string }>();
     const teams = await this.teamRepo.find({ where: { id: In([...new Set(ids)]) } });
     return new Map(teams.map((team) => [team.id, { id: team.id, name: team.name }]));
   }

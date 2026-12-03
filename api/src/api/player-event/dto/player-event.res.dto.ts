@@ -1,15 +1,14 @@
-import { Uuid } from '@/common/types/common.type';
 import { PlayerEventType } from '@goalxi/database';
 
 export class PlayerEventResDto {
-  id!: Uuid;
-  playerId!: Uuid;
+  id!: string;
+  playerId!: number;
   season!: number;
   date!: Date;
   eventType!: PlayerEventType;
   icon?: string;
   titleKey?: string;
-  matchId?: Uuid;
+  matchId?: number;
   titleData?: Record<string, any>;
   details?: any;
   createdAt!: Date;

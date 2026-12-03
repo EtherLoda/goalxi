@@ -46,8 +46,8 @@ describe('TacticsPresetGenerator', () => {
     };
   }
 
-  const team = (id: string): TeamEntity =>
-    ({ id, name: `T${id}`, leagueId: 'L1' }) as TeamEntity;
+  const team = (id: number): TeamEntity =>
+    ({ id, name: `T${id}`, leagueId: 1 }) as TeamEntity;
 
   const player = (id: number, position: string): PlayerEntity =>
     ({
@@ -71,9 +71,9 @@ describe('TacticsPresetGenerator', () => {
 
   it('skips teams that already have a default preset', async () => {
     const { gen, presetRepo, teamRepo, playerRepo } = build();
-    const t = team('T1');
+    const t = team(1);
     teamRepo.find.mockResolvedValue([t]);
-    presetRepo.find.mockResolvedValue([{ id: 'p1', teamId: 'T1' }]);
+    presetRepo.find.mockResolvedValue([{ id: 1, teamId: 1 }]);
     playerRepo.find.mockResolvedValue([]);
     await gen.generate();
     expect(presetRepo.save).not.toHaveBeenCalled();
@@ -81,11 +81,11 @@ describe('TacticsPresetGenerator', () => {
 
   it('creates one preset per new team with isDefault=true', async () => {
     const { gen, presetRepo, teamRepo, playerRepo } = build();
-    const t1 = team('T1');
-    const t2 = team('T2');
+    const t1 = team(1);
+    const t2 = team(2);
     teamRepo.find.mockResolvedValue([t1, t2]);
     // T1 already has a preset, T2 doesn't.
-    presetRepo.find.mockResolvedValue([{ id: 'p1', teamId: 'T1' }]);
+    presetRepo.find.mockResolvedValue([{ id: 1, teamId: 1 }]);
     // T2 has 16 players covering all positions.
     const players: PlayerEntity[] = [
       player(1, 'GK'),
@@ -114,7 +114,7 @@ describe('TacticsPresetGenerator', () => {
     const savedRows = presetRepo.save.mock.calls[0][0];
     expect(savedRows).toHaveLength(1);
     const p = savedRows[0];
-    expect(p.teamId).toBe('T2');
+    expect(p.teamId).toBe(2);
     expect(p.isDefault).toBe(true);
     // Formation label is one of the 5 valid options.
     expect(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '5-3-2']).toContain(

@@ -37,8 +37,7 @@ import {
 } from '@goalxi/database';
 import { AppDataSource } from '../src/database/data-source';
 
-const DEV_MATCH_ID =
-  process.env.DEV_MATCH_ID ?? 'd7b7a708-edc9-4afa-8638-0bdf295cb105';
+const DEV_MATCH_ID = Number(process.env.DEV_MATCH_ID ?? 1);
 const API_BASE = process.env.API_BASE ?? 'http://localhost:3000/api/v1';
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 5 * 60 * 1000;
@@ -58,12 +57,12 @@ async function fetchJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function postSimulate(matchId: string): Promise<{ status: string }> {
+async function postSimulate(matchId: number): Promise<{ status: string }> {
   return fetchJson(`${API_BASE}/matches/${matchId}/simulate`, { method: 'POST' });
 }
 
 async function getMatch(
-  matchId: string,
+  matchId: number,
 ): Promise<{ status: string; homeScore?: number; awayScore?: number }> {
   return fetchJson(`${API_BASE}/matches/${matchId}`);
 }

@@ -265,7 +265,7 @@ export interface CreateTeamParams {
    *  callers that already have the id in hand
    *  (`OnboardingAssigner` reads it off the picked team) don't
    *  need a second round-trip. */
-  leagueId: Uuid;
+  leagueId: number;
   /** Club name. Always written; for onboarding this is the
    *  user-supplied name (or `DEFAULT_TEAM_NAME`). */
   name: string;
@@ -300,7 +300,7 @@ export interface CreateTeamParams {
    * `shortCode`, jersey colors, and `deletedAt` are
    * intentionally not touched.
    */
-  existingTeamId?: Uuid;
+  existingTeamId?: number;
   /** Bot strength (1-10). Only written when `isBot: true`.
    *  Defaults to `DEFAULT_BOT_LEVEL`. */
   botLevel?: number;
@@ -538,7 +538,7 @@ async function upsertTeam(
  */
 export async function scrubManagerSpecificData(
   manager: EntityManager,
-  teamId: string,
+  teamId: number,
 ): Promise<void> {
   // 1. Soft-delete all live players — preserves FKs to
   //    historical match_event / player_event / player_competition_stats.
@@ -636,7 +636,7 @@ export interface GenerateSquadOptions {
  */
 export async function generateTeamSquad(
   manager: EntityManager,
-  teamId: string,
+  teamId: number,
   options: GenerateSquadOptions,
 ): Promise<PlayerEntity[]> {
   const teamNationality = options.nationality ?? DEFAULT_TEAM_NATIONALITY;
@@ -1132,7 +1132,7 @@ function round2(value: number): number {
  */
 export async function generateTeamFinance(
   manager: EntityManager,
-  teamId: string,
+  teamId: number,
   isBot: boolean,
 ): Promise<FinanceEntity> {
   const row = manager.create(FinanceEntity, {
@@ -1149,7 +1149,7 @@ export async function generateTeamFinance(
  */
 export async function generateTeamFan(
   manager: EntityManager,
-  teamId: string,
+  teamId: number,
   isBot: boolean,
 ): Promise<FanEntity> {
   const row = manager.create(FanEntity, {
@@ -1198,7 +1198,7 @@ export async function generateTeamFan(
  */
 export async function generateTeamStadium(
   manager: EntityManager,
-  teamId: string,
+  teamId: number,
 ): Promise<StadiumEntity> {
   const row = manager.create(StadiumEntity, {
     teamId,
@@ -1232,8 +1232,8 @@ export async function generateTeamStadium(
  */
 export async function generateTeamStanding(
   manager: EntityManager,
-  teamId: string,
-  leagueId: string,
+  teamId: number,
+  leagueId: number,
   season: number = DEFAULT_STANDING_SEASON,
 ): Promise<LeagueStandingEntity | null> {
   const existing = await manager.findOne(LeagueStandingEntity, {

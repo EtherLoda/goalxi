@@ -60,14 +60,14 @@ export function compareStandings(
     goalsFor: number;
     goalsAgainst: number;
     wins: number;
-    teamId: string;
+    teamId: number;
   },
   b: {
     points: number;
     goalsFor: number;
     goalsAgainst: number;
     wins: number;
-    teamId: string;
+    teamId: number;
   },
 ): number {
   if (a.points !== b.points) return b.points - a.points;

@@ -14,7 +14,7 @@ import { AttributeCalculator } from './utils/attribute-calculator';
 import { ConditionSystem } from './systems/condition.system';
 import { InjurySystem, InjuryEventData } from './systems/injury.system';
 import { Player } from '../types/player.types';
-import { BenchConfig, calculatePositionFit, Uuid } from '@goalxi/database';
+import { BenchConfig, calculatePositionFit } from '@goalxi/database';
 import { SpecialtyV3Budget } from './systems/specialty-v3.budget';
 import {
   OVERRIDE_DELTAS,

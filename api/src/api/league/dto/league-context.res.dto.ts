@@ -9,7 +9,7 @@ import { Expose, Type } from 'class-transformer';
  */
 export class LeagueNeighbourDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
   name: string;

@@ -34,7 +34,7 @@
  * how they get identified.
  */
 export interface FixtureLike {
-  leagueId: string | null;
+  leagueId: number | null;
   season: number;
   week: number;
   /** 1..ROUNDS_PER_WEEK on a league row; a cup round number on a cup row. */
@@ -67,10 +67,10 @@ const LEAGUE_MATCH_TYPE = 'league';
  */
 export function leagueFixtures<T extends FixtureLike>(
   matches: readonly T[],
-  leagueId: string,
+  leagueId: number | string,
 ): T[] {
   return matches.filter(
-    (m) => m.type === LEAGUE_MATCH_TYPE && m.leagueId === leagueId,
+    (m) => m.type === LEAGUE_MATCH_TYPE && m.leagueId != null && String(m.leagueId) === String(leagueId),
   );
 }
 

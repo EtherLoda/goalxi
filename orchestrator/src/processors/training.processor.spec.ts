@@ -42,7 +42,7 @@ describe('TrainingProcessor', () => {
     ({
       id: 1,
       name: 'P',
-      teamId: 't1' as Uuid,
+      teamId: 1,
       isYouth: false,
       stamina: 4.9,
       form: 4.8,
@@ -77,7 +77,7 @@ describe('TrainingProcessor', () => {
 
   const buildTeam = (overrides: Partial<TeamEntity> = {}): TeamEntity =>
     ({
-      id: 't1' as Uuid,
+      id: 1,
       name: 'T1',
       isBot: false,
       userId: 'user-1' as Uuid,
@@ -89,7 +89,7 @@ describe('TrainingProcessor', () => {
     overrides: Partial<TrainingRosterLockEntry> = {},
   ): TrainingRosterLockEntry => ({
     playerId: 1,
-    coachId: 'coach-1',
+    coachId: 1,
     coachName: 'Coach',
     coachLevel: 3,
     trainingCategory: 'technical',
@@ -101,8 +101,8 @@ describe('TrainingProcessor', () => {
     overrides: Partial<TrainingRosterLockEntity> = {},
   ): TrainingRosterLockEntity =>
     ({
-      id: 'lock-1',
-      teamId: 't1',
+      id: 1,
+      teamId: 1,
       season: 1,
       week: 1,
       lockedAt: new Date(),
@@ -261,8 +261,8 @@ describe('TrainingProcessor', () => {
 
   it('skips bot teams entirely (no player writes)', async () => {
     mockTeamRepo.find.mockResolvedValueOnce([
-      buildTeam({ id: 'bot' as Uuid, isBot: true }),
-      buildTeam({ id: 'bot2' as Uuid, isBot: true }),
+      buildTeam({ id: 10, isBot: true }),
+      buildTeam({ id: 11, isBot: true }),
     ]);
 
     const result = await processor.process({ id: 'job-2' } as any);
@@ -368,15 +368,15 @@ describe('TrainingProcessor', () => {
   });
 
   it('REGRESSION: one transaction, so a mid-tick failure rolls back everything', async () => {
-    const teamA = buildTeam({ id: 'team-a' as Uuid });
-    const teamB = buildTeam({ id: 'team-b' as Uuid });
+    const teamA = buildTeam({ id: 1 });
+    const teamB = buildTeam({ id: 2 });
     mockTeamRepo.find.mockResolvedValueOnce([teamA, teamB]);
     mockLockRepo.findOne
       .mockResolvedValueOnce(
-        buildLock({ teamId: 'team-a', entries: [buildEntry({ playerId: 1 })] }),
+        buildLock({ teamId: 1, entries: [buildEntry({ playerId: 1 })] }),
       )
       .mockResolvedValueOnce(
-        buildLock({ teamId: 'team-b', entries: [buildEntry({ playerId: 2 })] }),
+        buildLock({ teamId: 2, entries: [buildEntry({ playerId: 2 })] }),
       );
     mockPlayerRepo.find
       .mockResolvedValueOnce([buildPlayer({ id: 1 })])
@@ -417,13 +417,13 @@ describe('TrainingProcessor', () => {
       buildLock({
         entries: [
           buildEntry({
-            coachId: 'coach-phys',
+            coachId: 1,
             coachLevel: 4,
             trainingCategory: 'physical',
             trainedSkill: 'pace',
           }),
           buildEntry({
-            coachId: 'coach-tech',
+            coachId: 2,
             coachLevel: 4,
             trainingCategory: 'technical',
             trainedSkill: 'passing',

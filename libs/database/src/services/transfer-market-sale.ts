@@ -46,13 +46,13 @@ export interface MarketSalePlayerInput {
 export interface MarketSaleInput {
   transferTransactionId: string;
   auction: {
-    id: string;
+    id: number;
     startPrice: number;
-    bidHistory?: ReadonlyArray<{ teamId: string }> | null;
+    bidHistory?: ReadonlyArray<{ teamId: number }> | null;
   };
   player: MarketSalePlayerInput;
-  seller: { id: string; name?: string | null };
-  buyer: { id: string; name?: string | null };
+  seller: { id: number; name?: string | null };
+  buyer: { id: number; name?: string | null };
   price: number;
   season: number;
   gameDay: number;
@@ -101,13 +101,13 @@ export function buildMarketSale(input: MarketSaleInput): TransferMarketSaleEntit
   const positionGroup: MarketSalePositionGroup = player.isGoalkeeper ? "GK" : "OUT";
 
   return new TransferMarketSaleEntity({
-    transferTransactionId: input.transferTransactionId as never,
-    auctionId: auction.id as never,
+    transferTransactionId: input.transferTransactionId,
+    auctionId: auction.id,
     playerId: player.id,
     playerName: player.name,
-    sellerTeamId: input.seller.id as never,
+    sellerTeamId: input.seller.id,
     sellerTeamName: input.seller.name ?? "",
-    buyerTeamId: input.buyer.id as never,
+    buyerTeamId: input.buyer.id,
     buyerTeamName: input.buyer.name ?? "",
     price: input.price,
     startPrice: auction.startPrice,

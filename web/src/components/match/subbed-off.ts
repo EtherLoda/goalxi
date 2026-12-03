@@ -4,7 +4,7 @@ import type { SubbedOffPlayer } from './SubbedOffStrip';
 type SubEvent = {
   id?: string | number;
   minute: number;
-  teamId?: string;
+  teamId?: number | string;
   type: string;
   data?: { playerName?: string };
 };
@@ -16,7 +16,7 @@ type SubEvent = {
  * the strip only ever names who left. The player who came on is standing on
  * the pitch, which is a better place to learn about them.
  */
-export function subbedOffFrom(events: unknown, homeTeamId?: string): SubbedOffPlayer[] {
+export function subbedOffFrom(events: unknown, homeTeamId?: number | string): SubbedOffPlayer[] {
   const list = (events ?? []) as SubEvent[];
   return list
     .filter((e) => e.type === 'substitution' && e.data?.playerName)
@@ -24,6 +24,6 @@ export function subbedOffFrom(events: unknown, homeTeamId?: string): SubbedOffPl
       key: String(e.id ?? `${e.minute}-${e.teamId ?? ''}`),
       name: e.data?.playerName ?? '',
       minute: e.minute,
-      isHome: e.teamId === homeTeamId,
+      isHome: homeTeamId != null && e.teamId != null && String(e.teamId) === String(homeTeamId),
     }));
 }

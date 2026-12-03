@@ -421,7 +421,7 @@ export interface TacticsDraft {
   freeKickTakerId: number | null;
   /** Optional designated penalty taker; `null` = auto-best on pitch. */
   penaltyTakerId: number | null;
-  activePresetId: string | null;
+  activePresetId: number | null;
   isDirty: boolean;
 }
 

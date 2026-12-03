@@ -71,23 +71,23 @@ describe('TrainingRosterLockSchedulerService', () => {
 
   it('snapshots every non-bot team, including an empty roster', async () => {
     const teamA = {
-      id: 'team-a',
+      id: 1,
       isBot: false,
       staminaTrainingIntensity: 0.1,
     } as TeamEntity;
     const teamB = {
-      id: 'team-b',
+      id: 2,
       isBot: false,
       staminaTrainingIntensity: 0.4,
     } as TeamEntity;
     teamRepo.find.mockResolvedValue([teamA, teamB]);
 
     staffRepo.find.mockImplementation(async ({ where }: any) => {
-      if (where.teamId === 'team-a') {
+      if (where.teamId === 1) {
         return [
           {
-            id: 'fitness-1',
-            teamId: 'team-a',
+            id: 10,
+            teamId: 1,
             name: 'Fitness',
             role: 'fitness_coach',
             level: 3,
@@ -95,8 +95,8 @@ describe('TrainingRosterLockSchedulerService', () => {
             trainedSkill: null,
           },
           {
-            id: 'tech-1',
-            teamId: 'team-a',
+            id: 11,
+            teamId: 1,
             name: 'Tech',
             role: 'technical_coach',
             level: 4,
@@ -109,12 +109,12 @@ describe('TrainingRosterLockSchedulerService', () => {
     });
     assignmentRepo.find.mockResolvedValue([
       {
-        coachId: 'tech-1',
+        coachId: 11,
         playerId: 7,
         trainingCategory: 'technical',
       },
       {
-        coachId: 'tech-1',
+        coachId: 11,
         playerId: 99, // transferred out — must be excluded from lock snapshot
         trainingCategory: 'technical',
       },
@@ -125,21 +125,21 @@ describe('TrainingRosterLockSchedulerService', () => {
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(staffRepo.find).toHaveBeenCalledWith({
-      where: { teamId: 'team-a', isActive: true },
+      where: { teamId: 1, isActive: true },
     });
     expect(staffRepo.find).toHaveBeenCalledWith({
-      where: { teamId: 'team-b', isActive: true },
+      where: { teamId: 2, isActive: true },
     });
 
     const valuesA = lockValues.mock.calls[0][0];
     expect(valuesA).toMatchObject({
-      teamId: 'team-a',
+      teamId: 1,
       staminaIntensity: 0.1,
       fitnessCoachBonus: 1.15,
       entries: [
         {
           playerId: 7,
-          coachId: 'tech-1',
+          coachId: 11,
           coachName: 'Tech',
           coachLevel: 4,
           trainingCategory: 'technical',
@@ -150,7 +150,7 @@ describe('TrainingRosterLockSchedulerService', () => {
 
     const valuesB = lockValues.mock.calls[1][0];
     expect(valuesB).toMatchObject({
-      teamId: 'team-b',
+      teamId: 2,
       staminaIntensity: 0.4,
       entries: [],
       fitnessCoachBonus: 1,
@@ -160,7 +160,7 @@ describe('TrainingRosterLockSchedulerService', () => {
   it('keeps the first lock when a retry inserts nothing', async () => {
     teamRepo.find.mockResolvedValue([
       {
-        id: 'team-a',
+        id: 1,
         isBot: false,
         staminaTrainingIntensity: 0.1,
       } as TeamEntity,

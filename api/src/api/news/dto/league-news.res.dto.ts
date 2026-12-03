@@ -66,9 +66,9 @@ export class LeagueNewsItemDto {
   managerName?: string;
 
   /** Where the club came from. `PROMOTION` / `RELEGATION` only. */
-  @StringField()
+  @NumberField()
   @Expose()
-  fromLeagueId?: string;
+  fromLeagueId?: number;
 
   @StringField()
   @Expose()

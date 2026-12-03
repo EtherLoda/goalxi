@@ -8,7 +8,7 @@ describe('ForumCategoryController', () => {
   let service: jest.Mocked<ForumCategoryService>;
 
   const mockCategory: CategoryResDto = {
-    id: 'cat-1',
+    id: 1,
     slug: 'announcements',
     name: 'Announcements',
     description: 'Official news',

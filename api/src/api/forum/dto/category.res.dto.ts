@@ -2,7 +2,7 @@ import { Expose, Type } from 'class-transformer';
 
 export class CategoryResDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
   slug: string;

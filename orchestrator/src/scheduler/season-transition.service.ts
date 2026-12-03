@@ -458,7 +458,7 @@ export class SeasonTransitionService {
         homeTeam: match.homeTeam!,
         awayTeam: match.awayTeam!,
         homeLeague: match.league!,
-        awayLeagueId: match.lowerLeagueId as string,
+        awayLeagueId: match.lowerLeagueId as number,
         homeWon:
           match.homeScore !== undefined &&
           match.awayScore !== undefined &&
@@ -605,7 +605,7 @@ export class SeasonTransitionService {
     const fans = await this.fanRepository.find({
       where: { teamId: In(teamIds) },
     });
-    const fanByTeamId = new Map<string, FanEntity>(
+    const fanByTeamId = new Map<number, FanEntity>(
       fans.map((f) => [f.teamId, f]),
     );
 

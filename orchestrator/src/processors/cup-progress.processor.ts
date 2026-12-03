@@ -14,7 +14,6 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
-  type Uuid,
 } from '@goalxi/database';
 
 /**
@@ -25,7 +24,7 @@ import {
  * `complete-match` (see `match-scheduler.service.ts:completeMatches`).
  */
 export interface CompleteMatchJobPayload {
-  matchId: string;
+  matchId: number;
 }
 
 /**
@@ -136,7 +135,7 @@ export class CupProgressProcessor extends WorkerHost {
       return;
     }
     try {
-      await this.handleCompletedMatch(matchId as Uuid);
+      await this.handleCompletedMatch(matchId);
     } catch (err) {
       this.logger.error(
         `[CupProgress] handleCompletedMatch failed for matchId=${matchId}: ${(err as Error).message}`,
@@ -150,7 +149,7 @@ export class CupProgressProcessor extends WorkerHost {
    * Top-level handler. Reads the match, no-ops if it's not a
    * cup match, then runs the per-match stamp + round closeout.
    */
-  private async handleCompletedMatch(matchId: Uuid): Promise<void> {
+  private async handleCompletedMatch(matchId: number): Promise<void> {
     const match = await this.matchRepo.findOne({ where: { id: matchId } });
     if (!match) {
       this.logger.warn(`[CupProgress] matchId=${matchId} not found, skipping`);
@@ -189,9 +188,7 @@ export class CupProgressProcessor extends WorkerHost {
       return;
     }
     const loserTeamId =
-      winnerTeamId === (match.homeTeamId as Uuid)
-        ? (match.awayTeamId as Uuid)
-        : (match.homeTeamId as Uuid);
+      winnerTeamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId;
 
     // 2. Find the slot pair tied to this match. From the
     //    first slot we get the roundId, and from the round
@@ -199,7 +196,7 @@ export class CupProgressProcessor extends WorkerHost {
     //    directly (cup matches have leagueId=NULL), so the
     //    slot is our entry point.
     const slots = await this.slotRepo.find({
-      where: { matchId: match.id as Uuid },
+      where: { matchId: match.id },
     });
     if (slots.length !== 2) {
       this.logger.error(
@@ -250,10 +247,10 @@ export class CupProgressProcessor extends WorkerHost {
    * without ET/penalties resolved are a data corruption issue;
    * we log loudly and bail.
    */
-  private determineWinner(match: MatchEntity): Uuid | null {
+  private determineWinner(match: MatchEntity): number | null {
     if (match.homeScore == null || match.awayScore == null) return null;
-    if (match.homeScore > match.awayScore) return match.homeTeamId as Uuid;
-    if (match.awayScore > match.homeScore) return match.awayTeamId as Uuid;
+    if (match.homeScore > match.awayScore) return match.homeTeamId;
+    if (match.awayScore > match.homeScore) return match.awayTeamId;
     return null;
   }
 
@@ -272,7 +269,7 @@ export class CupProgressProcessor extends WorkerHost {
    */
   private async stampSlotWinner(
     slots: CupBracketSlotEntity[],
-    winnerTeamId: Uuid,
+    winnerTeamId: number,
   ): Promise<void> {
     for (const slot of slots) {
       // The primary slot has the winner as its `homeTeamId`;
@@ -298,8 +295,8 @@ export class CupProgressProcessor extends WorkerHost {
    * safe across BullMQ retries — only the first write sticks.
    */
   private async stampLoserEliminated(
-    cupId: Uuid,
-    loserTeamId: Uuid,
+    cupId: number,
+    loserTeamId: number,
     roundNumber: number,
   ): Promise<void> {
     await this.entryRepo.update(
@@ -320,7 +317,7 @@ export class CupProgressProcessor extends WorkerHost {
    */
   private async tryCloseRound(
     round: CupRoundEntity,
-    cupId: Uuid,
+    cupId: number,
     roundNumber: number,
   ): Promise<boolean> {
     // 1. Count slots with vs without winner.
@@ -386,15 +383,15 @@ export class CupProgressProcessor extends WorkerHost {
         ? await this.matchRepo.findOne({ where: { id: finalMatchId } })
         : null;
 
-      const championTeamId: Uuid | null =
+      const championTeamId: number | null =
         finalMatch && finalMatch.status === MatchStatus.COMPLETED
           ? this.determineWinner(finalMatch)
           : (finalSlots.find((s) => s.winnerTeamId)?.winnerTeamId ?? null);
 
-      const runnerUpTeamId: Uuid | null = finalMatch
-        ? (([finalMatch.homeTeamId, finalMatch.awayTeamId].find(
+      const runnerUpTeamId: number | null = finalMatch
+        ? ([finalMatch.homeTeamId, finalMatch.awayTeamId].find(
             (teamId) => teamId && teamId !== championTeamId,
-          ) as Uuid | undefined) ?? null)
+          ) ?? null)
         : null;
 
       if (championTeamId) {
@@ -456,30 +453,30 @@ export class CupProgressProcessor extends WorkerHost {
       where: { roundId: currentRound.id },
     });
     const winners = currentSlots
-      .filter((s) => s.winnerTeamId)
-      .map((s) => s.winnerTeamId as string);
+      .map((s) => s.winnerTeamId)
+      .filter((id): id is number => id != null);
 
     // 3. Collect new tier entries (if any) at nextRound.
     const newEntries = await this.entryRepo.find({
       where: { cupId: cup.id, entryRound: nextRoundNumber },
     });
-    const newTeams = newEntries.map((e) => e.teamId as string);
+    const newTeams = newEntries.map((e) => e.teamId);
 
     // 4. Combined pool. The order doesn't matter for
     //    pure-ELO pairing, but the existing helper
     //    `pairTeamsSeeded` sorts by seedRank then ELO,
     //    so we feed seedRank=0 (treated as "any" — sorts by
     //    ELO) for everyone.
-    type SeededLike = { id: string; seedRank: number; elo: number };
+    type SeededLike = { id: number; seedRank: number; elo: number };
     const pool: SeededLike[] = [];
     // ELO snapshot for winners: we need to look up their
     // ELO from the cup_entry.
     const winnerEntries = await this.entryRepo.find({
       where: { teamId: In(winners) },
     });
-    const eloByTeamId = new Map<string, number>();
+    const eloByTeamId = new Map<number, number>();
     for (const e of winnerEntries) {
-      eloByTeamId.set(e.teamId as string, e.eloSnapshot);
+      eloByTeamId.set(e.teamId, e.eloSnapshot);
     }
     for (const w of winners) {
       pool.push({
@@ -490,7 +487,7 @@ export class CupProgressProcessor extends WorkerHost {
     }
     for (const e of newEntries) {
       pool.push({
-        id: e.teamId as string,
+        id: e.teamId,
         seedRank: 0,
         elo: e.eloSnapshot,
       });
@@ -511,10 +508,10 @@ export class CupProgressProcessor extends WorkerHost {
           roundId: nextRound.id,
           roundNumber: nextRoundNumber,
           slotIndex: slotIndex++,
-          homeTeamId: bye.id as Uuid,
+          homeTeamId: bye.id,
           awayTeamId: null,
           matchId: null,
-          winnerTeamId: bye.id as Uuid, // bye resolves immediately
+          winnerTeamId: bye.id, // bye resolves immediately
           sourceSlotId: null,
           isBye: true,
         }),
@@ -529,7 +526,7 @@ export class CupProgressProcessor extends WorkerHost {
           roundId: nextRound.id,
           roundNumber: nextRoundNumber,
           slotIndex: slotIndex++,
-          homeTeamId: home.id as Uuid,
+          homeTeamId: home.id,
           awayTeamId: null,
           matchId: null,
           winnerTeamId: null,
@@ -544,7 +541,7 @@ export class CupProgressProcessor extends WorkerHost {
           roundNumber: nextRoundNumber,
           slotIndex: slotIndex++,
           homeTeamId: null,
-          awayTeamId: away.id as Uuid,
+          awayTeamId: away.id,
           matchId: null,
           winnerTeamId: null,
           sourceSlotId: null,

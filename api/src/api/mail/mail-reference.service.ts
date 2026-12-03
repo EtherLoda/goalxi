@@ -18,7 +18,7 @@ import {
 
 export interface ResolvedMailReference {
   type: MailReferenceType;
-  /** Player id as decimal string, or lower-case match UUID. */
+  /** Player id or match id as decimal string. */
   id: string;
   label: string;
   ordinal: number;
@@ -167,7 +167,9 @@ export class MailReferenceService {
   }
 
   private async resolveMatchLabel(id: string): Promise<string> {
-    const match = await this.matchRepository.findOne({ where: { id } });
+    const match = await this.matchRepository.findOne({
+      where: { id: Number(id) },
+    });
 
     if (!match) {
       throw new ValidationException(ErrorCode.M007);

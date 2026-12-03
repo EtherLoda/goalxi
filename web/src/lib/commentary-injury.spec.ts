@@ -14,7 +14,7 @@ function keysT(): { t: jest.Mock<string, [string, Record<string, unknown>?]>; se
 function injuryEvent(data: Record<string, unknown>): MatchEvent {
   return {
     id: `evt-injury-${String(data.severity ?? 'x')}`,
-    matchId: 'm1',
+    matchId: 1,
     minute: 23,
     second: 0,
     type: 'injury',

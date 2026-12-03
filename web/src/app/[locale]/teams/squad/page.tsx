@@ -59,9 +59,10 @@ function SquadPageContent() {
 
   const { viewTeamId, setViewTeam, teamId } = useGameStore();
 
-  const urlTeamId = searchParams.get('team');
+  const urlTeamIdRaw = searchParams.get('team');
+  const urlTeamId = urlTeamIdRaw ? Number(urlTeamIdRaw) : null;
   useEffect(() => {
-    if (urlTeamId && urlTeamId !== useGameStore.getState().viewTeamId) {
+    if (urlTeamId && Number.isFinite(urlTeamId) && urlTeamId !== useGameStore.getState().viewTeamId) {
       setViewTeam(urlTeamId);
     }
   }, [urlTeamId, setViewTeam]);

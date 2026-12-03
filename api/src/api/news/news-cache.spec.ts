@@ -18,7 +18,7 @@ describe('NewsService (SQL pushdown & Redis cache)', () => {
     const teamRepo = {
       find: jest
         .fn()
-        .mockResolvedValueOnce(options?.teams ?? [{ id: 't-1', name: 'Alpha' }])
+        .mockResolvedValueOnce(options?.teams ?? [{ id: 1, name: 'Alpha' }])
         .mockResolvedValueOnce([]),
     };
     const seasonResultRepo = {
@@ -62,13 +62,13 @@ describe('NewsService (SQL pushdown & Redis cache)', () => {
             settledAt: recentDate(2),
             createdAt: recentDate(2),
             player: { id: 7, name: 'Lin' },
-            fromTeam: { id: 't-1', name: 'Alpha' },
-            toTeam: { id: 't-2', name: 'Beta' },
+            fromTeam: { id: 1, name: 'Alpha' },
+            toTeam: { id: 2, name: 'Beta' },
           },
         ],
       });
 
-    const result = await service.getLeagueNews('league-1', 3, 10);
+    const result = await service.getLeagueNews(1, 3, 10);
 
     expect(result.items).toHaveLength(1);
     expect(transferTxRepo.find).toHaveBeenCalledWith(
@@ -85,7 +85,7 @@ describe('NewsService (SQL pushdown & Redis cache)', () => {
       2,
       expect.objectContaining({
         where: expect.objectContaining({
-          leagueId: 'league-1',
+          leagueId: 1,
           managerSince: expect.objectContaining({ _type: 'moreThanOrEqual' }),
         }),
       }),
@@ -113,15 +113,15 @@ describe('NewsService (SQL pushdown & Redis cache)', () => {
       transfers: [],
     });
 
-    const hit = await service.getLeagueNews('league-1', 3, 10);
+    const hit = await service.getLeagueNews(1, 3, 10);
     expect(hit).toEqual({ items: [{ id: 'cached' }], total: 1 });
     expect(teamRepo.find).not.toHaveBeenCalled();
 
-    const fallback = await service.getLeagueNews('league-1', 3, 10);
+    const fallback = await service.getLeagueNews(1, 3, 10);
     expect(fallback).toEqual({ items: [], total: 0 });
     expect(teamRepo.find).toHaveBeenCalled();
     expect(cacheSet).toHaveBeenCalledWith(
-      'league:v1:news:league-1:s3:l10',
+      'league:v1:news:1:s3:l10',
       { items: [], total: 0 },
       90_000,
     );

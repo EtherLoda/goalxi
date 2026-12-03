@@ -43,7 +43,7 @@ function mkEvent(
   void rest;
   return {
     id: `${partial.type}-${partial.minute}`,
-    matchId: 'm-1',
+    matchId: 1,
     second: 0,
     type: partial.type ?? 'GOAL',
     typeName: partial.typeName ?? partial.type ?? 'GOAL',
@@ -69,17 +69,17 @@ describe('extractTimelineMarkers', () => {
 
   it('keeps goals / subs / yellow / red cards / injuries, ignores other types', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'GOAL', minute: 12, isHome: true, teamId: 'home' }),
-      mkEvent({ type: 'SUBSTITUTION', minute: 55, isHome: false, teamId: 'away' }),
-      mkEvent({ type: 'YELLOW_CARD', minute: 30, isHome: true, teamId: 'home' }),
-      mkEvent({ type: 'RED_CARD', minute: 70, isHome: false, teamId: 'away' }),
+      mkEvent({ type: 'GOAL', minute: 12, isHome: true, teamId: 1 }),
+      mkEvent({ type: 'SUBSTITUTION', minute: 55, isHome: false, teamId: 2 }),
+      mkEvent({ type: 'YELLOW_CARD', minute: 30, isHome: true, teamId: 1 }),
+      mkEvent({ type: 'RED_CARD', minute: 70, isHome: false, teamId: 2 }),
       mkEvent({ type: 'CORNER', minute: 18 }),
       mkEvent({
         type: 'INJURY',
         typeName: 'injury',
         minute: 40,
         isHome: true,
-        teamId: 'home',
+        teamId: 1,
         data: { playerName: 'David Klein' },
       }),
       mkEvent({ type: 'SNAPSHOT', minute: 25 }),
@@ -105,14 +105,14 @@ describe('extractTimelineMarkers', () => {
         type: 'GOAL',
         minute: 12,
         isHome: true,
-        teamId: 'home',
+        teamId: 1,
         data: { playerName: 'Alice' },
       }),
       mkEvent({
         type: 'GOAL',
         minute: 45,
         isHome: true,
-        teamId: 'home',
+        teamId: 1,
         data: { playerName: 'Bob' },
       }),
       mkEvent({
@@ -120,7 +120,7 @@ describe('extractTimelineMarkers', () => {
         typeName: 'injury',
         minute: 60,
         isHome: false,
-        teamId: 'away',
+        teamId: 2,
         data: { playerName: 'Charlie' },
       }),
     ];
@@ -130,7 +130,7 @@ describe('extractTimelineMarkers', () => {
 
   it('omits playerName when the event payload lacks it (legacy / pre-RFC rows)', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'GOAL', minute: 12, isHome: true, teamId: 'home' }),
+      mkEvent({ type: 'GOAL', minute: 12, isHome: true, teamId: 1 }),
     ];
     const markers = extractTimelineMarkers(events);
     expect(markers[0].playerName).toBeUndefined();
@@ -138,9 +138,9 @@ describe('extractTimelineMarkers', () => {
 
   it('dedupes events that share (type, minute, teamId) when neither carries an id', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true, id: undefined }),
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true, id: undefined }),
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'away', isHome: false, id: undefined }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 1, isHome: true, id: undefined }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 1, isHome: true, id: undefined }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 2, isHome: false, id: undefined }),
     ];
     const markers = extractTimelineMarkers(events);
     expect(markers).toHaveLength(2);
@@ -154,7 +154,7 @@ describe('extractTimelineMarkers', () => {
       mkEvent({
         type: 'SUBSTITUTION',
         minute: 65,
-        teamId: 'home',
+        teamId: 1,
         isHome: true,
         id: 'sub-a',
         data: { playerInName: 'Javier Perez', playerOutName: 'Lei Peng' },
@@ -162,7 +162,7 @@ describe('extractTimelineMarkers', () => {
       mkEvent({
         type: 'SUBSTITUTION',
         minute: 65,
-        teamId: 'home',
+        teamId: 1,
         isHome: true,
         id: 'sub-b',
         data: { playerInName: 'Tao Chen', playerOutName: 'Gang Wu' },
@@ -175,7 +175,7 @@ describe('extractTimelineMarkers', () => {
 
   it('folds PENALTY_GOAL to GOAL via the canonical-event-type alias map', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'PENALTY_GOAL', minute: 80, teamId: 'home', isHome: true }),
+      mkEvent({ type: 'PENALTY_GOAL', minute: 80, teamId: 1, isHome: true }),
     ];
     const markers = extractTimelineMarkers(events);
     expect(markers).toHaveLength(1);
@@ -184,8 +184,8 @@ describe('extractTimelineMarkers', () => {
 
   it('keeps both YELLOW_CARD and SECOND_YELLOW as separate marker types', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'YELLOW_CARD', minute: 20, teamId: 'home', isHome: true }),
-      mkEvent({ type: 'SECOND_YELLOW', minute: 60, teamId: 'home', isHome: true }),
+      mkEvent({ type: 'YELLOW_CARD', minute: 20, teamId: 1, isHome: true }),
+      mkEvent({ type: 'SECOND_YELLOW', minute: 60, teamId: 1, isHome: true }),
     ];
     const markers = extractTimelineMarkers(events);
     expect(markers.map((m) => m.type)).toEqual(['YELLOW_CARD', 'SECOND_YELLOW']);
@@ -202,10 +202,10 @@ describe('extractTimelineMarkers', () => {
 
   it('preserves teamId and isHome on the marker', () => {
     const events: MatchEvent[] = [
-      mkEvent({ type: 'GOAL', minute: 12, teamId: 'home', isHome: true }),
+      mkEvent({ type: 'GOAL', minute: 12, teamId: 1, isHome: true }),
     ];
     const [m] = extractTimelineMarkers(events);
-    expect(m.teamId).toBe('home');
+    expect(m.teamId).toBe(1);
     expect(m.isHome).toBe(true);
   });
 
@@ -683,7 +683,7 @@ describe('deriveSnapshotPeriods', () => {
   const userMatchEvents: MatchEvent[] = [
     {
       id: 'e0',
-      matchId: 'm',
+      matchId: 1,
       minute: 45,
       second: 0,
       type: 'goal',
@@ -692,7 +692,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e1',
-      matchId: 'm',
+      matchId: 1,
       minute: 45,
       second: 0,
       type: 'snapshot',
@@ -701,7 +701,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e2',
-      matchId: 'm',
+      matchId: 1,
       minute: 45,
       second: 0,
       type: 'snapshot',
@@ -714,7 +714,7 @@ describe('deriveSnapshotPeriods', () => {
       // list is by minute ASC), but in real time it happens
       // AFTER the 1H whistle.
       id: 'e3',
-      matchId: 'm',
+      matchId: 1,
       minute: 46,
       second: 0,
       type: 'second_half',
@@ -723,7 +723,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e4',
-      matchId: 'm',
+      matchId: 1,
       minute: 46,
       second: 0,
       type: 'snapshot',
@@ -732,7 +732,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e5',
-      matchId: 'm',
+      matchId: 1,
       minute: 46,
       second: 0,
       type: 'snapshot',
@@ -741,7 +741,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e6',
-      matchId: 'm',
+      matchId: 1,
       minute: 47,
       second: 0,
       type: 'save',
@@ -752,7 +752,7 @@ describe('deriveSnapshotPeriods', () => {
       // 1H injury snapshot at m=49 — engine minute < 1H whistle
       // minute (50) → 1H injury.
       id: 'e7',
-      matchId: 'm',
+      matchId: 1,
       minute: 49,
       second: 0,
       type: 'snapshot',
@@ -764,7 +764,7 @@ describe('deriveSnapshotPeriods', () => {
       // in list order. minute == halfTimeMinute AND index < halfTimeIdx
       // → first_half_injury.
       id: 'e8',
-      matchId: 'm',
+      matchId: 1,
       minute: 50,
       second: 0,
       type: 'snapshot',
@@ -773,7 +773,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e9',
-      matchId: 'm',
+      matchId: 1,
       minute: 50,
       second: 0,
       type: 'turnover',
@@ -783,7 +783,7 @@ describe('deriveSnapshotPeriods', () => {
     {
       // 1H whistle at m=50.
       id: 'e10',
-      matchId: 'm',
+      matchId: 1,
       minute: 50,
       second: 0,
       type: 'half_time',
@@ -795,7 +795,7 @@ describe('deriveSnapshotPeriods', () => {
       // list order. minute == halfTimeMinute AND index >= halfTimeIdx
       // → second_half.
       id: 'e11',
-      matchId: 'm',
+      matchId: 1,
       minute: 50,
       second: 0,
       type: 'snapshot',
@@ -804,7 +804,7 @@ describe('deriveSnapshotPeriods', () => {
     },
     {
       id: 'e12',
-      matchId: 'm',
+      matchId: 1,
       minute: 55,
       second: 0,
       type: 'snapshot',
@@ -880,7 +880,7 @@ describe('deriveSnapshotPeriods', () => {
     const cleanEvents: MatchEvent[] = [
       {
         id: 'a',
-        matchId: 'm',
+        matchId: 1,
         minute: 45,
         second: 0,
         type: 'half_time',
@@ -889,7 +889,7 @@ describe('deriveSnapshotPeriods', () => {
       },
       {
         id: 'b',
-        matchId: 'm',
+        matchId: 1,
         minute: 46,
         second: 0,
         type: 'second_half',
@@ -898,7 +898,7 @@ describe('deriveSnapshotPeriods', () => {
       },
       {
         id: 'c',
-        matchId: 'm',
+        matchId: 1,
         minute: 50,
         second: 0,
         type: 'snapshot',
@@ -907,7 +907,7 @@ describe('deriveSnapshotPeriods', () => {
       },
       {
         id: 'd',
-        matchId: 'm',
+        matchId: 1,
         minute: 60,
         second: 0,
         type: 'snapshot',
@@ -928,7 +928,7 @@ describe('deriveSnapshotPeriods', () => {
     const liveEvents: MatchEvent[] = [
       {
         id: 'z',
-        matchId: 'm',
+        matchId: 1,
         minute: 10,
         second: 0,
         type: 'snapshot',
@@ -937,7 +937,7 @@ describe('deriveSnapshotPeriods', () => {
       },
       {
         id: 'y',
-        matchId: 'm',
+        matchId: 1,
         minute: 20,
         second: 0,
         type: 'snapshot',
@@ -968,13 +968,13 @@ describe('phaseOfEvent', () => {
   // `deriveSnapshotPeriods` — 1H whistle at m=50, 2H kickoff
   // at m=46, kickoff sorts BEFORE the whistle in the list.
   const events: MatchEvent[] = [
-    { id: '0', matchId: 'm', minute: 45, second: 0, type: 'goal', typeName: 'goal', data: {} },
-    { id: '1', matchId: 'm', minute: 46, second: 0, type: 'second_half', typeName: 'second_half', data: { period: 'second_half' } },
-    { id: '2', matchId: 'm', minute: 47, second: 0, type: 'save', typeName: 'save', data: {} },
-    { id: '3', matchId: 'm', minute: 49, second: 0, type: 'goal', typeName: 'goal', data: {} },
-    { id: '4', matchId: 'm', minute: 50, second: 0, type: 'turnover', typeName: 'turnover', data: {} },
-    { id: '5', matchId: 'm', minute: 50, second: 0, type: 'half_time', typeName: 'half_time', data: { period: 'half_time', injuryTime: 5 } },
-    { id: '6', matchId: 'm', minute: 57, second: 0, type: 'substitution', typeName: 'substitution', data: {} },
+    { id: '0', matchId: 1, minute: 45, second: 0, type: 'goal', typeName: 'goal', data: {} },
+    { id: '1', matchId: 1, minute: 46, second: 0, type: 'second_half', typeName: 'second_half', data: { period: 'second_half' } },
+    { id: '2', matchId: 1, minute: 47, second: 0, type: 'save', typeName: 'save', data: {} },
+    { id: '3', matchId: 1, minute: 49, second: 0, type: 'goal', typeName: 'goal', data: {} },
+    { id: '4', matchId: 1, minute: 50, second: 0, type: 'turnover', typeName: 'turnover', data: {} },
+    { id: '5', matchId: 1, minute: 50, second: 0, type: 'half_time', typeName: 'half_time', data: { period: 'half_time', injuryTime: 5 } },
+    { id: '6', matchId: 1, minute: 57, second: 0, type: 'substitution', typeName: 'substitution', data: {} },
   ];
 
   it('returns 0 for 1H events (regulation, injury, whistle)', () => {
@@ -1017,14 +1017,14 @@ describe('phaseOfEvent', () => {
   it('handles an ET match (4 phases)', () => {
     // ET 1H half-time at m=106, ET full time at m=121.
     const etEvents: MatchEvent[] = [
-      { id: 'a', matchId: 'm', minute: 50, second: 0, type: 'half_time', typeName: 'half_time', data: { period: 'half_time' } },
-      { id: 'b', matchId: 'm', minute: 90, second: 0, type: 'full_time', typeName: 'full_time', data: {} },
-      { id: 'c', matchId: 'm', minute: 95, second: 0, type: 'save', typeName: 'save', data: {} },
-      { id: 'd', matchId: 'm', minute: 96, second: 0, type: 'second_half', typeName: 'second_half', data: { period: 'second_half' } },
-      { id: 'e', matchId: 'm', minute: 110, second: 0, type: 'save', typeName: 'save', data: {} },
-      { id: 'f', matchId: 'm', minute: 106, second: 0, type: 'half_time', typeName: 'half_time', data: { period: 'extra_time_half_time' } },
-      { id: 'g', matchId: 'm', minute: 106, second: 0, type: 'second_half', typeName: 'second_half', data: { period: 'extra_time_second_half' } },
-      { id: 'h', matchId: 'm', minute: 121, second: 0, type: 'full_time', typeName: 'full_time', data: {} },
+      { id: 'a', matchId: 1, minute: 50, second: 0, type: 'half_time', typeName: 'half_time', data: { period: 'half_time' } },
+      { id: 'b', matchId: 1, minute: 90, second: 0, type: 'full_time', typeName: 'full_time', data: {} },
+      { id: 'c', matchId: 1, minute: 95, second: 0, type: 'save', typeName: 'save', data: {} },
+      { id: 'd', matchId: 1, minute: 96, second: 0, type: 'second_half', typeName: 'second_half', data: { period: 'second_half' } },
+      { id: 'e', matchId: 1, minute: 110, second: 0, type: 'save', typeName: 'save', data: {} },
+      { id: 'f', matchId: 1, minute: 106, second: 0, type: 'half_time', typeName: 'half_time', data: { period: 'extra_time_half_time' } },
+      { id: 'g', matchId: 1, minute: 106, second: 0, type: 'second_half', typeName: 'second_half', data: { period: 'extra_time_second_half' } },
+      { id: 'h', matchId: 1, minute: 121, second: 0, type: 'full_time', typeName: 'full_time', data: {} },
     ];
     // 1H whistle (a) at m=50 → 0
     expect(phaseOfEvent(etEvents[0], etEvents)).toBe(0);
@@ -1061,8 +1061,8 @@ describe('phaseOfEvent', () => {
     // boundary marker, so the helper falls back to 0 (1H) —
     // safe default since 2H can't happen before the 1H whistle.
     const liveEvents: MatchEvent[] = [
-      { id: 'x', matchId: 'm', minute: 10, second: 0, type: 'save', typeName: 'save', data: {} },
-      { id: 'y', matchId: 'm', minute: 30, second: 0, type: 'goal', typeName: 'goal', data: {} },
+      { id: 'x', matchId: 1, minute: 10, second: 0, type: 'save', typeName: 'save', data: {} },
+      { id: 'y', matchId: 1, minute: 30, second: 0, type: 'goal', typeName: 'goal', data: {} },
     ];
     expect(phaseOfEvent(liveEvents[0], liveEvents)).toBe(0);
     expect(phaseOfEvent(liveEvents[1], liveEvents)).toBe(0);
@@ -1089,13 +1089,13 @@ describe('extractTimelineMarkers', () => {
         type: 'goal',
         typeName: 'goal',
         minute: 46,
-        teamId: 't1',
+        teamId: 1,
       }),
       mkEvent({
         type: 'goal',
         typeName: 'goal',
         minute: 23, // regulation
-        teamId: 't1',
+        teamId: 1,
       }),
     ];
     const windows = extractInjuryWindows(events);
@@ -1110,7 +1110,7 @@ describe('extractTimelineMarkers', () => {
     // Backwards-compat: callers that pre-date this change pass
     // `[]` for windows. The marker should still label correctly.
     const events: MatchEvent[] = [
-      mkEvent({ type: 'goal', typeName: 'goal', minute: 46, teamId: 't1' }),
+      mkEvent({ type: 'goal', typeName: 'goal', minute: 46, teamId: 1 }),
     ];
     const markers = extractTimelineMarkers(events, []);
     expect(markers[0]?.minuteLabel).toBe('46');
@@ -1127,7 +1127,7 @@ describe('resolveWhistleMinutes', () => {
     // the timeline still anchors the half boundary at the
     // expected spot rather than the right edge.
     const events: MatchEvent[] = [
-      mkEvent({ type: 'goal', typeName: 'goal', minute: 12, teamId: 't1' }),
+      mkEvent({ type: 'goal', typeName: 'goal', minute: 12, teamId: 1 }),
     ];
     expect(resolveWhistleMinutes(events, 90)).toEqual({
       halfTime: 45,
@@ -1393,7 +1393,7 @@ describe('timelineEnd with injury windows (visual shift)', () => {
 describe('extractTimelineMarkers sets marker.visualMinute', () => {
   it('does NOT shift 1H events', () => {
     const events = [
-      mkEvent({ type: 'goal', typeName: 'goal', minute: 23, teamId: 't1' }),
+      mkEvent({ type: 'goal', typeName: 'goal', minute: 23, teamId: 1 }),
     ];
     const markers = extractTimelineMarkers(events, []);
     expect(markers[0]?.visualMinute).toBe(23);
@@ -1407,7 +1407,7 @@ describe('extractTimelineMarkers sets marker.visualMinute', () => {
         minute: 48,
         data: { period: 'half_time', injuryTime: 3 },
       }),
-      mkEvent({ type: 'goal', typeName: 'goal', minute: 60, teamId: 't1', data: { period: 'second_half' } }),
+      mkEvent({ type: 'goal', typeName: 'goal', minute: 60, teamId: 1, data: { period: 'second_half' } }),
     ];
     const windows = extractInjuryWindows(events);
     const markers = extractTimelineMarkers(events, windows);
@@ -1435,7 +1435,7 @@ describe('extractTimelineMarkers sets marker.visualMinute', () => {
       }),
       mkEvent({ type: 'second_half', typeName: 'second_half', minute: 46, data: { period: 'second_half' } }),
       // A 2H reg event at engine m=46, period=second_half
-      mkEvent({ type: 'goal', typeName: 'goal', minute: 46, teamId: 't1', data: { period: 'second_half' } }),
+      mkEvent({ type: 'goal', typeName: 'goal', minute: 46, teamId: 1, data: { period: 'second_half' } }),
     ];
     const windows = extractInjuryWindows(events);
     const markers = extractTimelineMarkers(events, windows);
@@ -1475,7 +1475,7 @@ describe('extractTimelineMarkers minuteLabel is period-aware', () => {
       type: 'goal',
       typeName: 'goal',
       minute: 60,
-      teamId: 't1',
+      teamId: 1,
       data: { period: 'second_half' },
     }),
   ];

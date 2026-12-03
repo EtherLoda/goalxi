@@ -23,13 +23,14 @@ export class ForumReactionEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
     primaryKeyConstraintName: 'PK_forum_reaction_id',
   })
-  id!: Uuid;
+  id!: string;
 
-  @Column({ name: 'post_id', type: 'uuid' })
-  postId: Uuid;
+  @Column({ name: 'post_id', type: 'int' })
+  postId: number;
 
   @ManyToOne(() => ForumPostEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'post_id' })

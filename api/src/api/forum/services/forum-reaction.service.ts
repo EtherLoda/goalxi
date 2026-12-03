@@ -24,7 +24,7 @@ export class ForumReactionService {
   ) {}
 
   async toggle(
-    postId: Uuid,
+    postId: number,
     userId: Uuid,
     type: ForumReactionType = ForumReactionType.LIKE,
   ): Promise<ReactionSummaryResDto> {
@@ -54,7 +54,7 @@ export class ForumReactionService {
     return { count, hasReacted };
   }
 
-  async listForPost(postId: Uuid): Promise<ReactionListResDto> {
+  async listForPost(postId: number): Promise<ReactionListResDto> {
     const reactions = await this.reactionRepo.find({
       where: { postId },
       relations: ['user'],

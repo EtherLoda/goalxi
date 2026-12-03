@@ -32,7 +32,7 @@ export class ForumPostService {
   ) {}
 
   async listByThread(
-    threadId: Uuid,
+    threadId: number,
     pageOptions: PageOptionsDto,
   ): Promise<[PostResDto[], OffsetPaginationDto]> {
     // Verify thread exists
@@ -63,7 +63,7 @@ export class ForumPostService {
 
   async create(
     authorId: Uuid,
-    threadId: Uuid,
+    threadId: number,
     dto: CreatePostReqDto,
   ): Promise<PostResDto> {
     const thread = await this.threadRepo.findOne({ where: { id: threadId } });
@@ -92,7 +92,7 @@ export class ForumPostService {
     return this.getById(saved.id);
   }
 
-  async getById(id: Uuid): Promise<PostResDto> {
+  async getById(id: number): Promise<PostResDto> {
     const post = await this.postRepo.findOne({
       where: { id },
       relations: ['author'],
@@ -105,7 +105,7 @@ export class ForumPostService {
     return dto;
   }
 
-  async softDelete(id: Uuid, requesterId: Uuid): Promise<void> {
+  async softDelete(id: number, requesterId: Uuid): Promise<void> {
     const post = await this.postRepo.findOne({ where: { id } });
     if (!post) {
       throw new ValidationException(ErrorCode.F003);
@@ -133,8 +133,8 @@ export class ForumPostService {
   }
 
   private async loadReactionCounts(
-    postIds: Uuid[],
-  ): Promise<Map<Uuid, number>> {
+    postIds: number[],
+  ): Promise<Map<number, number>> {
     if (postIds.length === 0) return new Map();
     const rows = await this.reactionRepo
       .createQueryBuilder('r')
@@ -142,10 +142,10 @@ export class ForumPostService {
       .addSelect('COUNT(*)', 'count')
       .where('r.post_id IN (:...ids)', { ids: postIds })
       .groupBy('r.post_id')
-      .getRawMany<{ postId: string; count: string }>();
-    const map = new Map<Uuid, number>();
+      .getRawMany<{ postId: number | string; count: string }>();
+    const map = new Map<number, number>();
     for (const row of rows) {
-      map.set(row.postId as Uuid, parseInt(row.count, 10));
+      map.set(Number(row.postId), parseInt(row.count, 10));
     }
     return map;
   }

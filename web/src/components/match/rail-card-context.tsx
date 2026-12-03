@@ -19,14 +19,14 @@ interface RailCardValue {
   /** Player currently in the rail, or null when the rail shows something else. */
   readonly playerId: number | null;
   /** Club currently in the rail, or null. */
-  readonly teamId: string | null;
+  readonly teamId: number | null;
   readonly openPlayer: (playerId: number) => void;
   readonly closePlayer: () => void;
-  readonly openTeam: (teamId: string) => void;
+  readonly openTeam: (teamId: number) => void;
   readonly closeTeam: () => void;
 }
 
-type RailCard = { kind: 'player'; id: number } | { kind: 'team'; id: string };
+type RailCard = { kind: 'player'; id: number } | { kind: 'team'; id: number };
 
 const RailCardContext = createContext<RailCardValue | null>(null);
 
@@ -40,8 +40,8 @@ export function RailCardProvider({ children }: { children: ReactNode }) {
     setCard({ kind: 'player', id: next });
   }, []);
 
-  const openTeam = useCallback((next: string) => {
-    if (typeof next !== 'string' || next.length === 0) return;
+  const openTeam = useCallback((next: number) => {
+    if (!Number.isInteger(next) || next <= 0) return;
     setCard({ kind: 'team', id: next });
   }, []);
 

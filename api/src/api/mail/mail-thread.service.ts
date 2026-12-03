@@ -114,7 +114,7 @@ export class MailThreadService {
 
   async getThreadDetail(
     userId: Uuid,
-    threadId: Uuid,
+    threadId: number,
     dto: GetThreadReqDto,
   ): Promise<MailThreadDetailResponseDto> {
     const context = await this.getThreadContext(userId, threadId);
@@ -178,7 +178,7 @@ export class MailThreadService {
     const directKey = [userId, recipientId].sort().join(':');
 
     return this.dataSource.transaction(async (manager) => {
-      const inserted: Array<{ id: string }> = await manager.query(
+      const inserted: Array<{ id: number }> = await manager.query(
         `INSERT INTO "mail_thread"
            ("kind", "subject", "direct_key", "created_by_user_id",
             "last_message_at", "last_message_preview", "message_count")
@@ -188,11 +188,11 @@ export class MailThreadService {
         [subject, directKey, userId, now, resolved.preview],
       );
 
-      let threadId: string;
+      let threadId: number;
       let created = false;
 
       if (inserted.length > 0) {
-        threadId = inserted[0].id;
+        threadId = Number(inserted[0].id);
         created = true;
       } else {
         const existing = await manager
@@ -237,7 +237,7 @@ export class MailThreadService {
       );
 
       const message = await manager.save(MailMessageEntity, {
-        threadId: threadId as Uuid,
+        threadId,
         senderId: userId,
         senderRole: 'USER',
         body,
@@ -256,7 +256,7 @@ export class MailThreadService {
     });
   }
 
-  async deleteThread(userId: Uuid, threadId: Uuid): Promise<void> {
+  async deleteThread(userId: Uuid, threadId: number): Promise<void> {
     await this.getThreadContext(userId, threadId);
 
     await this.participantRepository.update(
@@ -267,7 +267,7 @@ export class MailThreadService {
 
   async getThreadSummary(
     userId: Uuid,
-    threadId: Uuid,
+    threadId: number,
   ): Promise<MailThreadSummaryDto> {
     const context = await this.getThreadContext(userId, threadId);
     return this.toSummary(userId, context);
@@ -284,7 +284,7 @@ export class MailThreadService {
     return Number(result?.count ?? 0);
   }
 
-  async getThreadContext(userId: Uuid, threadId: Uuid): Promise<ThreadContext> {
+  async getThreadContext(userId: Uuid, threadId: number): Promise<ThreadContext> {
     const participant = await this.participantRepository.findOne({
       where: { threadId, userId },
     });

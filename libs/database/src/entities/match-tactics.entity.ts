@@ -14,25 +14,25 @@ import { TacticsPresetEntity } from './tactics-preset.entity';
 
 @Entity('match_tactics')
 export class MatchTacticsEntity extends BaseEntity {
-    @PrimaryGeneratedColumn('uuid')
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_match_tactics_id' })
     id!: string;
 
-    @Column({ name: 'match_id', type: 'uuid' })
-    matchId!: string;
+    @Column({ name: 'match_id', type: 'int' })
+    matchId!: number;
 
     @ManyToOne(() => MatchEntity)
     @JoinColumn({ name: 'match_id' })
     match?: MatchEntity;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
     team?: TeamEntity;
 
-    @Column({ name: 'preset_id', type: 'uuid', nullable: true })
-    presetId?: string;
+    @Column({ name: 'preset_id', type: 'int', nullable: true })
+    presetId?: number;
 
     @ManyToOne(() => TacticsPresetEntity)
     @JoinColumn({ name: 'preset_id' })

@@ -61,7 +61,7 @@ export class FinanceService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async createWallet(teamId: Uuid): Promise<FinanceEntity> {
+  async createWallet(teamId: number): Promise<FinanceEntity> {
     this.logger.log(
       `[Finance] createWallet teamId=${teamId} initialBalance=100000`,
     );
@@ -72,7 +72,7 @@ export class FinanceService {
     return this.financeRepo.save(finance);
   }
 
-  async getBalance(teamId: Uuid): Promise<number> {
+  async getBalance(teamId: number): Promise<number> {
     const finance = await this.financeRepo.findOneBy({ teamId });
     if (!finance) {
       throw new NotFoundException(
@@ -106,13 +106,13 @@ export class FinanceService {
   }
 
   async processTransaction(
-    teamId: Uuid,
+    teamId: number,
     amount: number,
     type: TransactionType,
     season: number,
     week: number,
     description?: string,
-    relatedId?: string,
+    relatedId?: string | number,
   ): Promise<TransactionEntity> {
     this.logger.log(
       `[Finance] processTransaction teamId=${teamId} amount=${amount} type=${type} season=${season} week=${week}`,
@@ -175,7 +175,7 @@ export class FinanceService {
         season,
         week,
         description,
-        relatedId,
+        relatedId: relatedId !== undefined ? String(relatedId) : undefined,
       });
       const saved = await transactionRepo.save(transaction);
 
@@ -188,7 +188,7 @@ export class FinanceService {
   }
 
   async getTransactions(
-    teamId: Uuid,
+    teamId: number,
     season?: number,
   ): Promise<TransactionEntity[]> {
     const query = { teamId } as any;
@@ -229,12 +229,12 @@ export class FinanceService {
    * `relatedId` is the match id, which makes it a durable receipt.
    */
   async hasTransaction(
-    teamId: Uuid,
+    teamId: number,
     type: TransactionType,
-    relatedId: string,
+    relatedId: string | number,
   ): Promise<boolean> {
     const existing = await this.transactionRepo.findOne({
-      where: { teamId, type, relatedId },
+      where: { teamId, type, relatedId: String(relatedId) },
     });
     return existing !== null;
   }
@@ -256,7 +256,7 @@ export class FinanceService {
     });
   }
 
-  async getSeasonalStats(teamId: Uuid, season: number) {
+  async getSeasonalStats(teamId: number, season: number) {
     const transactions = await this.transactionRepo.find({
       where: { teamId, season },
     });
@@ -297,7 +297,7 @@ export class FinanceService {
    * the existing `EntityManager`.
    */
   async processWeeklySettlement(
-    teamId: Uuid,
+    teamId: number,
     season: number,
     week: number,
   ): Promise<WeeklySettlementResult> {
@@ -312,7 +312,7 @@ export class FinanceService {
    * Includes: sponsorship (基础值 × 2 × √(球迷数/1万)), staff wages, youth team cost, stadium maintenance
    */
   async processWeeklySettlementAtomic(
-    teamId: Uuid,
+    teamId: number,
     season: number,
     week: number,
     manager: EntityManager,
@@ -447,7 +447,7 @@ export class FinanceService {
         amount: staffWage,
         type: TransactionType.STAFF_EXPENSES,
         description: `Weekly wage for ${staff.name} (${staff.role})`,
-        relatedId: staff.id,
+        relatedId: String(staff.id),
       });
     }
 
@@ -474,7 +474,7 @@ export class FinanceService {
           stadium.capacity * FINANCE_CONSTANTS.STADIUM_MAINTENANCE_PER_SEAT,
         type: TransactionType.OTHER_EXPENSE,
         description: `Weekly stadium maintenance (${stadium.capacity} seats)`,
-        relatedId: stadium.id,
+        relatedId: String(stadium.id),
       });
     }
 

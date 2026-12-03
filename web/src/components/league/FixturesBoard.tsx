@@ -8,8 +8,8 @@ import { MATCH_STATUS, type MatchStatus } from '@/lib/api';
 import type { MatchdayGroup } from '@/lib/league-fixtures';
 
 export interface FixtureBoardMatch {
-  id: string;
-  leagueId: string | null;
+  id: number;
+  leagueId: number | null;
   season: number;
   week: number;
   round?: number | null;
@@ -18,13 +18,13 @@ export interface FixtureBoardMatch {
   status: MatchStatus;
   homeScore: number | null;
   awayScore: number | null;
-  homeTeam?: { id: string; name: string };
-  awayTeam?: { id: string; name: string };
+  homeTeam?: { id: number; name: string };
+  awayTeam?: { id: number; name: string };
 }
 
 interface FixturesBoardProps {
   groups: MatchdayGroup<FixtureBoardMatch>[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale: string;
 }
 
@@ -103,7 +103,7 @@ export default function FixturesBoard({
 interface MatchdayCardProps {
   round: number;
   matches: FixtureBoardMatch[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale: string;
   t: ReturnType<typeof useTranslations>;
   tCommon: ReturnType<typeof useTranslations>;

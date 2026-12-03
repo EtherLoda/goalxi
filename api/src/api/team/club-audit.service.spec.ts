@@ -2,7 +2,6 @@ import {
   TeamEntity,
   TransactionEntity,
   TransactionType,
-  Uuid,
 } from '@goalxi/database';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -15,12 +14,12 @@ describe('ClubAuditService', () => {
   let transactionRepo: jest.Mocked<Repository<TransactionEntity>>;
   let teamRepo: jest.Mocked<Repository<TeamEntity>>;
 
-  const mockTeam = { id: 'team-1' as Uuid } as TeamEntity;
+  const mockTeam = { id: 1 } as TeamEntity;
 
   const tx = (overrides: Partial<TransactionEntity>): TransactionEntity =>
     ({
-      id: 'tx-1' as Uuid,
-      teamId: 'team-1' as Uuid,
+      id: '1',
+      teamId: 1,
       type: TransactionType.OTHER_EXPENSE,
       amount: 500000,
       season: 1,
@@ -52,7 +51,7 @@ describe('ClubAuditService', () => {
 
   it('throws NotFound when team does not exist', async () => {
     teamRepo.findOne.mockResolvedValue(null);
-    await expect(service.getRecent('missing')).rejects.toBeInstanceOf(
+    await expect(service.getRecent(999)).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(transactionRepo.find).not.toHaveBeenCalled();
@@ -62,18 +61,18 @@ describe('ClubAuditService', () => {
     teamRepo.findOne.mockResolvedValue(mockTeam);
     transactionRepo.find.mockResolvedValue([
       tx({
-        id: 'a' as Uuid,
+        id: '10',
         description: 'Stadium construction (10000 seats)',
         createdAt: new Date('2026-04-02'),
       }),
       tx({
-        id: 'b' as Uuid,
+        id: '11',
         description: 'Stadium demolition (10000 seats)',
         createdAt: new Date('2026-03-15'),
       }),
     ]);
 
-    const result = await service.getRecent('team-1');
+    const result = await service.getRecent(1);
 
     expect(result).toHaveLength(2);
     expect(result[0].type).toBe('stadium_build');
@@ -83,7 +82,7 @@ describe('ClubAuditService', () => {
     expect(transactionRepo.find).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          teamId: 'team-1',
+          teamId: 1,
           type: TransactionType.OTHER_EXPENSE,
         }),
       }),
@@ -94,7 +93,7 @@ describe('ClubAuditService', () => {
     teamRepo.findOne.mockResolvedValue(mockTeam);
     transactionRepo.find.mockResolvedValue([]);
 
-    const result = await service.getRecent('team-1');
+    const result = await service.getRecent(1);
     expect(result).toEqual([]);
   });
 });

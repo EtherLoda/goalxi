@@ -10,7 +10,7 @@ import { Expose } from 'class-transformer';
  */
 export class CupResDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
   season: number;

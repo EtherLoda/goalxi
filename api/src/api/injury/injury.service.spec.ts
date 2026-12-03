@@ -26,7 +26,7 @@ describe('InjuryService', () => {
     const player = {
       id: 1,
       name: 'Test Player',
-      teamId: 'team-uuid-1' as Uuid,
+      teamId: 101,
       currentInjuryValue: 50,
       injuryType: 'muscle' as const,
       injuryState: null,
@@ -38,7 +38,7 @@ describe('InjuryService', () => {
   };
 
   const mockInjury: Partial<InjuryEntity> = {
-    id: 'injury-uuid-1' as Uuid,
+    id: 10,
     playerId: 1,
     injuryType: 'muscle',
     severity: 2,
@@ -120,7 +120,7 @@ describe('InjuryService', () => {
         order: { occurredAt: 'DESC' },
       });
       expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('injury-uuid-1');
+      expect(result[0].id).toBe(10);
       expect(result[0].injuryType).toBe('muscle');
       expect(result[0].severity).toBe(2);
     });
@@ -161,11 +161,11 @@ describe('InjuryService', () => {
       playerRepo.find.mockResolvedValue([makePlayer()]);
       staffRepo.findOne.mockResolvedValue(null);
 
-      const result = await service.getTeamInjuredPlayers('team-uuid-1');
+      const result = await service.getTeamInjuredPlayers(101);
 
       expect(playerRepo.find).toHaveBeenCalledWith({
         where: {
-          teamId: 'team-uuid-1',
+          teamId: 101,
           currentInjuryValue: expect.any(Object),
         },
       });
@@ -179,7 +179,7 @@ describe('InjuryService', () => {
       playerRepo.find.mockResolvedValue([makePlayer()]);
       staffRepo.findOne.mockResolvedValue(null);
 
-      const result = await service.getTeamInjuredPlayers('team-uuid-1');
+      const result = await service.getTeamInjuredPlayers(101);
 
       expect(typeof result[0].estimatedRecoveryDays).toBe('number');
       expect(result[0].estimatedRecoveryDays).toBeGreaterThan(0);
@@ -189,14 +189,14 @@ describe('InjuryService', () => {
       playerRepo.find.mockResolvedValue([makePlayer()]);
 
       staffRepo.findOne.mockResolvedValueOnce(null);
-      const withoutDoctor = await service.getTeamInjuredPlayers('team-uuid-1');
+      const withoutDoctor = await service.getTeamInjuredPlayers(101);
 
       staffRepo.findOne.mockResolvedValueOnce({
         level: 5,
         role: StaffRole.TEAM_DOCTOR,
         isActive: true,
       } as StaffEntity);
-      const withDoctor = await service.getTeamInjuredPlayers('team-uuid-1');
+      const withDoctor = await service.getTeamInjuredPlayers(101);
 
       expect(withDoctor[0].estimatedRecoveryDays!).toBeLessThan(
         withoutDoctor[0].estimatedRecoveryDays!,
@@ -206,7 +206,7 @@ describe('InjuryService', () => {
     it('should return empty array when no players are injured', async () => {
       playerRepo.find.mockResolvedValue([]);
 
-      const result = await service.getTeamInjuredPlayers('team-uuid-1');
+      const result = await service.getTeamInjuredPlayers(101);
 
       expect(result).toEqual([]);
       // No need to look up the doctor if the team has no injured players.
@@ -217,7 +217,7 @@ describe('InjuryService', () => {
       playerRepo.find.mockResolvedValue([makePlayer({ injuryState: 'minor' })]);
       staffRepo.findOne.mockResolvedValue(null);
 
-      const result = await service.getTeamInjuredPlayers('team-uuid-1');
+      const result = await service.getTeamInjuredPlayers(101);
 
       expect(result[0].injuryState).toBe('minor');
     });
@@ -244,7 +244,7 @@ describe('InjuryService', () => {
     it('returns empty when query yields no rows', async () => {
       mockQueryBuilderReturning([]);
 
-      const result = await service.getTeamInjuryHistory('team-uuid-1');
+      const result = await service.getTeamInjuryHistory(101);
 
       expect(result).toEqual([]);
       expect(playerRepo.find).not.toHaveBeenCalled(); // regression: no 2-step lookup
@@ -254,12 +254,12 @@ describe('InjuryService', () => {
     it('applies the default limit (20) and DESC ordering on occurredAt', async () => {
       const qb = mockQueryBuilderReturning([mockInjury as InjuryEntity]);
 
-      await service.getTeamInjuryHistory('team-uuid-1');
+      await service.getTeamInjuryHistory(101);
 
       expect(qb.innerJoin).toHaveBeenCalledWith('injury.player', 'player');
       expect(qb.where).toHaveBeenCalledWith(
         'player.teamId = :teamId',
-        expect.objectContaining({ teamId: 'team-uuid-1' }),
+        expect.objectContaining({ teamId: 101 }),
       );
       expect(qb.andWhere).toHaveBeenCalledWith(
         'injury.occurredAt >= :cutoff',
@@ -272,24 +272,24 @@ describe('InjuryService', () => {
     it('honours custom limit (clamped to 100)', async () => {
       const qb = mockQueryBuilderReturning([]);
 
-      await service.getTeamInjuryHistory('team-uuid-1', { limit: 250 });
+      await service.getTeamInjuryHistory(101, { limit: 250 });
 
       expect(qb.limit).toHaveBeenCalledWith(100);
     });
 
     it('resolves opponent name from match join', async () => {
       mockQueryBuilderReturning([
-        { ...mockInjury, matchId: 'match-1' } as InjuryEntity,
+        { ...mockInjury, matchId: 501 } as InjuryEntity,
       ]);
       matchRepo.find.mockResolvedValue([
         {
-          id: 'match-1',
-          homeTeamId: 'team-uuid-1',
+          id: 501,
+          homeTeamId: 101,
           awayTeam: { name: 'Rivals FC' },
         } as unknown as MatchEntity,
       ]);
 
-      const result = await service.getTeamInjuryHistory('team-uuid-1');
+      const result = await service.getTeamInjuryHistory(101);
 
       expect(result[0].opponentName).toBe('Rivals FC');
     });
@@ -297,16 +297,16 @@ describe('InjuryService', () => {
 
   describe('assertUserOwnsTeam (P1-#4)', () => {
     it('passes when the user owns the team', async () => {
-      teamRepo.findOne.mockResolvedValue({ id: 'team-uuid-1' } as TeamEntity);
+      teamRepo.findOne.mockResolvedValue({ id: 101 } as TeamEntity);
 
       await expect(
-        service.assertUserOwnsTeam('user-1' as Uuid, 'team-uuid-1' as Uuid),
+        service.assertUserOwnsTeam('user-1' as Uuid, 101),
       ).resolves.toBeUndefined();
 
       expect(teamRepo.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            id: 'team-uuid-1',
+            id: 101,
             userId: 'user-1',
           }),
         }),
@@ -317,7 +317,7 @@ describe('InjuryService', () => {
       teamRepo.findOne.mockResolvedValue(null);
 
       await expect(
-        service.assertUserOwnsTeam('user-1' as Uuid, 'team-uuid-1' as Uuid),
+        service.assertUserOwnsTeam('user-1' as Uuid, 101),
       ).rejects.toThrow(ForbiddenException);
     });
   });
@@ -326,9 +326,9 @@ describe('InjuryService', () => {
     it('passes when the player is on a team owned by the user', async () => {
       playerRepo.findOne.mockResolvedValue({
         id: 1,
-        teamId: 'team-uuid-1',
+        teamId: 101,
       } as PlayerEntity);
-      teamRepo.findOne.mockResolvedValue({ id: 'team-uuid-1' } as TeamEntity);
+      teamRepo.findOne.mockResolvedValue({ id: 101 } as TeamEntity);
 
       await expect(
         service.assertUserOwnsPlayer('user-1' as Uuid, 1),
@@ -340,7 +340,7 @@ describe('InjuryService', () => {
       expect(teamRepo.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            id: 'team-uuid-1',
+            id: 101,
             userId: 'user-1',
           }),
         }),
@@ -373,7 +373,7 @@ describe('InjuryService', () => {
     it('throws ForbiddenException when the user does not own the player\u0027s team', async () => {
       playerRepo.findOne.mockResolvedValue({
         id: 1,
-        teamId: 'team-uuid-1',
+        teamId: 101,
       } as PlayerEntity);
       // The user lookup returns null → reject.
       teamRepo.findOne.mockResolvedValue(null);

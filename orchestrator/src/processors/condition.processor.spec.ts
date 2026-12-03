@@ -3,7 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConditionProcessor } from './condition.processor';
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
-import { PlayerEntity, TeamEntity, Uuid } from '@goalxi/database';
+import { PlayerEntity, TeamEntity } from '@goalxi/database';
 
 describe('ConditionProcessor', () => {
   let processor: ConditionProcessor;
@@ -34,8 +34,8 @@ describe('ConditionProcessor', () => {
 
   it('resets matchMinutes for every team with one UPDATE per team', async () => {
     mockTeamRepo.find.mockResolvedValueOnce([
-      { id: 'bot' as Uuid, isBot: true } as TeamEntity,
-      { id: 'real' as Uuid, isBot: false } as TeamEntity,
+      { id: 1, isBot: true } as TeamEntity,
+      { id: 2, isBot: false } as TeamEntity,
     ]);
     mockPlayerRepo.update
       .mockResolvedValueOnce({ affected: 18 } as any)
@@ -46,12 +46,12 @@ describe('ConditionProcessor', () => {
     expect(mockPlayerRepo.update).toHaveBeenCalledTimes(2);
     expect(mockPlayerRepo.update).toHaveBeenNthCalledWith(
       1,
-      { teamId: 'bot', matchMinutes: expect.anything() },
+      { teamId: 1, matchMinutes: expect.anything() },
       { matchMinutes: 0 },
     );
     expect(mockPlayerRepo.update).toHaveBeenNthCalledWith(
       2,
-      { teamId: 'real', matchMinutes: expect.anything() },
+      { teamId: 2, matchMinutes: expect.anything() },
       { matchMinutes: 0 },
     );
     expect(result).toMatchObject({
@@ -62,7 +62,7 @@ describe('ConditionProcessor', () => {
 
   it('does not touch form or stamina — it only closes the minutes window', async () => {
     mockTeamRepo.find.mockResolvedValueOnce([
-      { id: 'real' as Uuid, isBot: false } as TeamEntity,
+      { id: 2, isBot: false } as TeamEntity,
     ]);
     mockPlayerRepo.update.mockResolvedValueOnce({ affected: 20 } as any);
 
@@ -81,7 +81,7 @@ describe('ConditionProcessor', () => {
 
   it('surfaces a database failure so BullMQ can retry the job', async () => {
     mockTeamRepo.find.mockResolvedValueOnce([
-      { id: 'A' as Uuid, isBot: false } as TeamEntity,
+      { id: 3, isBot: false } as TeamEntity,
     ]);
     mockPlayerRepo.update.mockRejectedValueOnce(
       new Error('simulated DB failure'),

@@ -29,7 +29,7 @@ export interface MatchOverviewProps {
   homeScore?: number | null;
   awayScore?: number | null;
   /** Venue stadium row id; its `level` picks the render. */
-  stadiumId?: string | null;
+  stadiumId?: number | null;
   /** Venue name, used until the stadium row resolves (or when there is none). */
   venue?: string | null;
 }
@@ -42,7 +42,7 @@ export interface MatchOverviewProps {
  * same pattern `TacticalMatchDetail` uses for the weather forecast.
  */
 interface Ground {
-  id: string;
+  id: number;
   level: number;
   name: string;
 }

@@ -32,7 +32,6 @@ import {
   TransferTransactionEntity,
   TransferTransactionStatus,
   TransferTransactionType,
-  Uuid,
 } from '@goalxi/database';
 import {
   NotificationService,
@@ -42,10 +41,10 @@ import {
 export interface TransferSettlementJobData {
   type: 'BUYOUT' | 'AUCTION_COMPLETE';
   transactionId: string;
-  auctionId: string;
+  auctionId: number;
   playerId: number;
-  buyerTeamId: string;
-  sellerTeamId: string;
+  buyerTeamId: number;
+  sellerTeamId: number;
   amount: number;
   season: number;
   timestamp: number;
@@ -151,7 +150,7 @@ export class TransferProcessor extends WorkerHost {
       const staleCutoff = new Date(now.getTime() - STALE_PROCESSING_MS);
 
       const existingTx = await this.transferTxRepo.findOne({
-        where: { id: transactionId as Uuid },
+        where: { id: transactionId },
       });
 
       if (!existingTx) {
@@ -205,7 +204,7 @@ export class TransferProcessor extends WorkerHost {
       // will see affected=0 and retry / give up).
       const claim = await this.transferTxRepo.update(
         {
-          id: transactionId as Uuid,
+          id: transactionId,
           status: In([
             TransferTransactionStatus.PENDING,
             TransferTransactionStatus.PROCESSING,
@@ -264,7 +263,7 @@ export class TransferProcessor extends WorkerHost {
 
         // 1. Verify buyer team and validate balance
         const buyer = await teamRepo.findOne({
-          where: { id: buyerTeamId as Uuid },
+          where: { id: buyerTeamId },
         });
         if (!buyer) {
           throw new Error(`Buyer team ${buyerTeamId} not found`);
@@ -310,7 +309,7 @@ export class TransferProcessor extends WorkerHost {
 
         // Create transaction record for buyer (debit)
         const buyerTransaction = manager.create(TransactionEntity, {
-          teamId: buyerTeamId as Uuid,
+          teamId: buyerTeamId,
           amount: -amount,
           type: TransactionType.TRANSFER_OUT,
           season,
@@ -337,7 +336,7 @@ export class TransferProcessor extends WorkerHost {
 
         // Create transaction record for seller (credit)
         const sellerTransaction = manager.create(TransactionEntity, {
-          teamId: sellerTeamId as Uuid,
+          teamId: sellerTeamId,
           amount: amount,
           type: TransactionType.TRANSFER_IN,
           season,
@@ -381,7 +380,7 @@ export class TransferProcessor extends WorkerHost {
             : `${(agentFeeRate * 100).toFixed(1)}%, ${daysHeld}d held`;
           await transactionRepo.save(
             manager.create(TransactionEntity, {
-              teamId: sellerTeamId as Uuid,
+              teamId: sellerTeamId,
               amount: -agentFee,
               type: TransactionType.TRANSFER_OUT,
               season,
@@ -421,7 +420,7 @@ export class TransferProcessor extends WorkerHost {
               await financeRepo.save([sellerFinance, clauseFinance]);
               await transactionRepo.save([
                 manager.create(TransactionEntity, {
-                  teamId: sellerTeamId as Uuid,
+                  teamId: sellerTeamId,
                   amount: -cut,
                   type: TransactionType.TRANSFER_OUT,
                   season,
@@ -430,7 +429,7 @@ export class TransferProcessor extends WorkerHost {
                   relatedId: transactionId,
                 }),
                 manager.create(TransactionEntity, {
-                  teamId: clauseTeamId as Uuid,
+                  teamId: clauseTeamId,
                   amount: cut,
                   type: TransactionType.TRANSFER_IN,
                   season,
@@ -478,13 +477,13 @@ export class TransferProcessor extends WorkerHost {
         // "When did SOLD actually happen" lives on
         // `transferTx.settledAt` below, which is the only
         // column with a real reader (the auction-history API).
-        await auctionRepo.update(auctionId as Uuid, {
+        await auctionRepo.update(auctionId, {
           status: AuctionStatus.SOLD,
-          winnerId: buyerTeamId as Uuid,
+          winnerId: buyerTeamId,
         });
 
         // 6. Complete transfer transaction
-        await this.transferTxRepo.update(transactionId as Uuid, {
+        await this.transferTxRepo.update(transactionId, {
           status: TransferTransactionStatus.COMPLETED,
           settledAt: new Date(),
         });
@@ -507,14 +506,14 @@ export class TransferProcessor extends WorkerHost {
         // 8. Create player transaction record
         const playerTx = manager.create(PlayerTransactionEntity, {
           playerId,
-          fromTeamId: sellerTeamId as Uuid,
-          toTeamId: buyerTeamId as Uuid,
+          fromTeamId: sellerTeamId,
+          toTeamId: buyerTeamId,
           price: amount,
           pwi: pwiAtSale,
           ageDays: ageDaysAtSale,
           season,
           transactionDate: new Date(),
-          auctionId: auctionId as Uuid,
+          auctionId: auctionId,
         });
         await manager.save(playerTx);
 
@@ -525,10 +524,10 @@ export class TransferProcessor extends WorkerHost {
         // changed its team and sell-on fields.
         if (type === 'AUCTION_COMPLETE') {
           const soldAuction = await auctionRepo.findOne({
-            where: { id: auctionId as Uuid },
+            where: { id: auctionId },
           });
           const sellerTeam = await teamRepo.findOne({
-            where: { id: sellerTeamId as Uuid },
+            where: { id: sellerTeamId },
           });
           const saleGameDay = currentGameDay();
           // §5.1: clubs swapping players back and forth are moving money,
@@ -591,7 +590,7 @@ export class TransferProcessor extends WorkerHost {
         // is just brought in line.
         if (type === 'AUCTION_COMPLETE') {
           const auction = await auctionRepo.findOne({
-            where: { id: auctionId as Uuid },
+            where: { id: auctionId },
           });
           if (
             auction &&
@@ -599,7 +598,7 @@ export class TransferProcessor extends WorkerHost {
             auction.currentBidderId === buyerTeamId
           ) {
             await teamRepo.decrement(
-              { id: buyerTeamId as Uuid },
+              { id: buyerTeamId },
               'lockedCash',
               auction.bidLockAmount,
             );
@@ -617,7 +616,7 @@ export class TransferProcessor extends WorkerHost {
         // release can't strand the team.
         if (type === 'BUYOUT') {
           const auction = await auctionRepo.findOne({
-            where: { id: auctionId as Uuid },
+            where: { id: auctionId },
           });
           if (
             auction &&
@@ -625,7 +624,7 @@ export class TransferProcessor extends WorkerHost {
             auction.currentBidderId === buyerTeamId
           ) {
             await teamRepo.decrement(
-              { id: buyerTeamId as Uuid },
+              { id: buyerTeamId },
               'lockedCash',
               auction.bidLockAmount,
             );
@@ -643,13 +642,13 @@ export class TransferProcessor extends WorkerHost {
         // time.
         const buyerUserId = (
           await teamRepo.findOne({
-            where: { id: buyerTeamId as Uuid },
+            where: { id: buyerTeamId },
             select: ['userId'],
           })
         )?.userId;
         const sellerUserId = (
           await teamRepo.findOne({
-            where: { id: sellerTeamId as Uuid },
+            where: { id: sellerTeamId },
             select: ['userId'],
           })
         )?.userId;
@@ -760,7 +759,7 @@ export class TransferProcessor extends WorkerHost {
       // already done it).
       const failResult = await this.transferTxRepo.update(
         {
-          id: transactionId as Uuid,
+          id: transactionId,
           status: In([
             TransferTransactionStatus.PENDING,
             TransferTransactionStatus.PROCESSING,
@@ -791,7 +790,7 @@ export class TransferProcessor extends WorkerHost {
           const txPlayerRepo = manager.getRepository(PlayerEntity);
           const txTeamRepo = manager.getRepository(TeamEntity);
 
-          await txAuctionRepo.update(auctionId as Uuid, {
+          await txAuctionRepo.update(auctionId, {
             status: AuctionStatus.CANCELLED,
           });
           await txPlayerRepo.update(playerId, {
@@ -802,14 +801,14 @@ export class TransferProcessor extends WorkerHost {
           // current high bidder. Read inside the same tx so we
           // see the post-CANCELLED auction row consistently.
           const auctionForRelease = await txAuctionRepo.findOne({
-            where: { id: auctionId as Uuid },
+            where: { id: auctionId },
           });
           if (
             auctionForRelease?.bidLockAmount &&
             auctionForRelease?.currentBidderId === buyerTeamId
           ) {
             await txTeamRepo.decrement(
-              { id: buyerTeamId as Uuid },
+              { id: buyerTeamId },
               'lockedCash',
               auctionForRelease.bidLockAmount,
             );

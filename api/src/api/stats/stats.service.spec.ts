@@ -24,9 +24,9 @@ describe('StatsService', () => {
   let eventRepository: Repository<MatchEventEntity>;
 
   const mockMatch = {
-    id: 'match-1',
-    homeTeamId: 'team-1',
-    awayTeamId: 'team-2',
+    id: 101,
+    homeTeamId: 1,
+    awayTeamId: 2,
     homeScore: 2,
     awayScore: 1,
     status: MatchStatus.COMPLETED,
@@ -34,21 +34,21 @@ describe('StatsService', () => {
   };
 
   const mockTeam = {
-    id: 'team-1',
+    id: 1,
     name: 'Team 1',
   };
 
   const mockStats = [
     {
-      matchId: 'match-1',
-      teamId: 'team-1',
+      matchId: 101,
+      teamId: 1,
       possession: 60,
       shots: 10,
       goals: 2,
     },
     {
-      matchId: 'match-1',
-      teamId: 'team-2',
+      matchId: 101,
+      teamId: 2,
       possession: 40,
       shots: 5,
       goals: 1,
@@ -140,9 +140,9 @@ describe('StatsService', () => {
         .mockResolvedValue(mockStats as any);
       jest.spyOn(eventRepository, 'find').mockResolvedValue([] as any);
 
-      const result = await service.getMatchStats('match-1');
+      const result = await service.getMatchStats(101);
 
-      expect(result.matchId).toBe('match-1');
+      expect(result.matchId).toBe(101);
       expect(result.homeTeamStats).toBeDefined();
       expect(result.awayTeamStats).toBeDefined();
     });
@@ -151,7 +151,7 @@ describe('StatsService', () => {
       jest.spyOn(matchRepository, 'findOne').mockResolvedValue(null);
       jest.spyOn(eventRepository, 'find').mockResolvedValue([] as any);
 
-      await expect(service.getMatchStats('invalid')).rejects.toThrow(
+      await expect(service.getMatchStats(999)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -163,9 +163,9 @@ describe('StatsService', () => {
       } as any);
       jest.spyOn(eventRepository, 'find').mockResolvedValue([] as any);
 
-      const result = await service.getMatchStats('match-1');
+      const result = await service.getMatchStats(101);
 
-      expect(result.matchId).toBe('match-1');
+      expect(result.matchId).toBe(101);
       expect(result.homeTeamStats).toBeDefined();
       expect(result.awayTeamStats).toBeDefined();
       expect(result.homeComputed).toEqual({
@@ -194,28 +194,28 @@ describe('StatsService', () => {
       jest.spyOn(matchRepository, 'find').mockResolvedValue([
         {
           ...mockMatch,
-          homeTeamId: 'team-1',
-          awayTeamId: 'team-2',
+          homeTeamId: 1,
+          awayTeamId: 2,
           homeScore: 2,
           awayScore: 1,
         }, // Win
         {
           ...mockMatch,
-          homeTeamId: 'team-2',
-          awayTeamId: 'team-1',
+          homeTeamId: 2,
+          awayTeamId: 1,
           homeScore: 1,
           awayScore: 1,
         }, // Draw
         {
           ...mockMatch,
-          homeTeamId: 'team-1',
-          awayTeamId: 'team-3',
+          homeTeamId: 1,
+          awayTeamId: 3,
           homeScore: 0,
           awayScore: 1,
         }, // Loss
       ] as any);
 
-      const result = await service.getTeamSeasonStats('team-1', 1);
+      const result = await service.getTeamSeasonStats(1, 1);
 
       expect(result.matchesPlayed).toBe(3);
       expect(result.wins).toBe(1);
@@ -229,7 +229,7 @@ describe('StatsService', () => {
     it('should throw NotFoundException if team not found', async () => {
       jest.spyOn(teamRepository, 'findOne').mockResolvedValue(null);
 
-      await expect(service.getTeamSeasonStats('invalid', 1)).rejects.toThrow(
+      await expect(service.getTeamSeasonStats(999, 1)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -237,7 +237,6 @@ describe('StatsService', () => {
 
   describe('getPlayerSeasonStats', () => {
     const playerId = 42;
-    const playerIdStr = '42';
 
     const getLeagueRepo = () =>
       module.get<Repository<LeagueEntity>>(getRepositoryToken(LeagueEntity));
@@ -250,13 +249,13 @@ describe('StatsService', () => {
 
     it('throws NotFoundException for a non-numeric id', async () => {
       await expect(
-        service.getPlayerSeasonStats('not-a-number'),
+        service.getPlayerSeasonStats(Number.NaN),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('throws NotFoundException when the player does not exist', async () => {
       jest.spyOn(getPlayerRepo(), 'findOne').mockResolvedValue(null as any);
-      await expect(service.getPlayerSeasonStats(playerIdStr)).rejects.toThrow(
+      await expect(service.getPlayerSeasonStats(playerId)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -267,7 +266,7 @@ describe('StatsService', () => {
       jest.spyOn(getPlayerRepo(), 'findOne').mockResolvedValue({
         id: playerId,
         name: 'Alice',
-        teamId: 'team-1', // current team - the FE labels every
+        teamId: 1, // current team - the FE labels every
         // per-season row with this teamId because the stats
         // table doesn't track per-season team membership.
       } as any);
@@ -275,14 +274,14 @@ describe('StatsService', () => {
       // call that the old fanout used is gone - the service now
       // resolves one teamId at a time).
       jest.spyOn(teamRepository, 'findOne').mockResolvedValue({
-        id: 'team-1',
+        id: 1,
         name: 'United',
       } as any);
       jest.spyOn(getCompStatsRepo(), 'find').mockResolvedValue([
         {
           playerId,
-          teamId: 'team-1',
-          leagueId: 'league-1',
+          teamId: 1,
+          leagueId: 11,
           competitionType: 'LEAGUE',
           season: 2,
           goals: 5,
@@ -296,8 +295,8 @@ describe('StatsService', () => {
         },
         {
           playerId,
-          teamId: 'team-2',
-          leagueId: 'league-2',
+          teamId: 2,
+          leagueId: 12,
           competitionType: 'LEAGUE',
           season: 2,
           goals: 1,
@@ -311,8 +310,8 @@ describe('StatsService', () => {
         },
         {
           playerId,
-          teamId: 'team-1',
-          leagueId: 'league-1',
+          teamId: 1,
+          leagueId: 11,
           competitionType: 'LEAGUE',
           season: 1,
           goals: 2,
@@ -326,15 +325,15 @@ describe('StatsService', () => {
         },
       ] as any);
       jest.spyOn(teamRepository, 'find').mockResolvedValue([
-        { id: 'team-1', name: 'United' },
-        { id: 'team-2', name: 'City' },
+        { id: 1, name: 'United' },
+        { id: 2, name: 'City' },
       ] as any);
       jest.spyOn(getLeagueRepo(), 'find').mockResolvedValue([
-        { id: 'league-1', name: 'Premier' },
-        { id: 'league-2', name: 'Championship' },
+        { id: 11, name: 'Premier' },
+        { id: 12, name: 'Championship' },
       ] as any);
 
-      const out = await service.getPlayerSeasonStats(playerIdStr);
+      const out = await service.getPlayerSeasonStats(playerId);
 
       expect(out.playerId).toBe(playerId);
       expect(out.playerName).toBe('Alice');
@@ -382,7 +381,7 @@ describe('StatsService', () => {
       jest.spyOn(getCompStatsRepo(), 'find').mockResolvedValue([
         {
           playerId,
-          teamId: 'team-1',
+          teamId: 1,
           leagueId: null, // cup match
           competitionType: 'CUP',
           season: 1,
@@ -398,14 +397,14 @@ describe('StatsService', () => {
       ] as any);
       jest
         .spyOn(teamRepository, 'find')
-        .mockResolvedValue([{ id: 'team-1', name: 'United' }] as any);
+        .mockResolvedValue([{ id: 1, name: 'United' }] as any);
       // No league ids to look up - the league repo should not be
       // queried at all (avoids needless round trip for cup rows).
       const leagueFindSpy = jest
         .spyOn(getLeagueRepo(), 'find')
         .mockResolvedValue([] as any);
 
-      const out = await service.getPlayerSeasonStats(playerIdStr);
+      const out = await service.getPlayerSeasonStats(playerId);
 
       expect(out.seasons).toHaveLength(1);
       expect(out.seasons[0].leagueId).toBeNull();
@@ -427,7 +426,7 @@ describe('StatsService', () => {
       jest.spyOn(teamRepository, 'find').mockResolvedValue([] as any);
       jest.spyOn(getLeagueRepo(), 'find').mockResolvedValue([] as any);
 
-      const out = await service.getPlayerSeasonStats(playerIdStr);
+      const out = await service.getPlayerSeasonStats(playerId);
 
       expect(out.playerId).toBe(playerId);
       expect(out.seasons).toEqual([]);

@@ -71,7 +71,7 @@ export class PlayerController {
   @Patch(':id')
   @ApiOkResponse({ type: PlayerResDto })
   async update(
-    @Param('id') id: number,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updatePlayerDto: UpdatePlayerReqDto,
   ): Promise<PlayerResDto> {
     return this.playerService.update(id, updatePlayerDto);
@@ -90,7 +90,7 @@ export class PlayerController {
   @ApiAuth({ summary: 'Delete a player' })
   @Delete(':id')
   @ApiOkResponse({ type: PlayerResDto })
-  async remove(@Param('id') id: number): Promise<void> {
+  async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.playerService.delete(id);
   }
 }

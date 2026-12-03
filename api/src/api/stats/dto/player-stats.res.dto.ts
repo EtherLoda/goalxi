@@ -1,5 +1,5 @@
 export class PlayerStatsResDto {
-  playerId!: string;
+  playerId!: number;
   matchesPlayed!: number;
   minutesPlayed!: number;
   goals!: number;

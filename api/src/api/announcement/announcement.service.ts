@@ -16,11 +16,10 @@ import {
   UpsertAnnouncementReqDto,
 } from './dto/announcement.dto';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NUMERIC_ID_RE = /^\d+$/;
 
 export interface AnnouncementView {
-  id: string;
+  id: number;
   slug: string | null;
   type: AnnouncementType;
   tone: string;
@@ -110,12 +109,12 @@ export class AnnouncementService {
     locale: AnnouncementLocale = 'zh',
   ): Promise<AnnouncementView> {
     const qb = this.visibleQuery();
-    if (UUID_RE.test(slug)) {
+    if (NUMERIC_ID_RE.test(slug)) {
       qb.andWhere(
         new Brackets((inner) => {
           inner
             .where('a.slug = :slug', { slug })
-            .orWhere('a.id = :id', { id: slug });
+            .orWhere('a.id = :id', { id: Number(slug) });
         }),
       );
     } else {
@@ -148,7 +147,7 @@ export class AnnouncementService {
   }
 
   /** Idempotent: marking an already-read announcement is a no-op. */
-  async markRead(userId: string, announcementId: string): Promise<void> {
+  async markRead(userId: string, announcementId: number): Promise<void> {
     const exists = await this.announcementRepo.findOne({
       where: { id: announcementId },
     });
@@ -167,7 +166,7 @@ export class AnnouncementService {
 
   async markAllRead(userId: string): Promise<{ markedRead: number }> {
     const rows = await this.visibleQuery().select('a.id', 'id').getRawMany<{
-      id: string;
+      id: number;
     }>();
     if (rows.length === 0) {
       return { markedRead: 0 };
@@ -219,7 +218,7 @@ export class AnnouncementService {
   }
 
   async update(
-    id: string,
+    id: number,
     dto: UpsertAnnouncementReqDto,
   ): Promise<AnnouncementEntity> {
     const existing = await this.announcementRepo.findOne({ where: { id } });
@@ -250,7 +249,7 @@ export class AnnouncementService {
     return this.announcementRepo.save(existing);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: number): Promise<void> {
     const result = await this.announcementRepo.delete({ id });
     if (!result.affected) {
       throw new NotFoundException('Announcement not found');
@@ -291,8 +290,8 @@ export class AnnouncementService {
 
   private async readIds(
     userId: string | null,
-    announcementIds: string[],
-  ): Promise<Set<string>> {
+    announcementIds: number[],
+  ): Promise<Set<number>> {
     if (!userId || announcementIds.length === 0) {
       return new Set();
     }
@@ -353,7 +352,7 @@ export class AnnouncementService {
   private async resolveSlug(
     requested: string | undefined,
     title: string,
-    ignoreId?: string,
+    ignoreId?: number,
   ): Promise<string> {
     const base = requested?.trim() || this.slugify(title);
     if (!base) {

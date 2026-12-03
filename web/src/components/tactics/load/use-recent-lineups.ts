@@ -18,8 +18,8 @@ export interface RecentLineupsResult {
  * tabs back and forth must not refetch.
  */
 export function useRecentLineups(
-  teamId: string,
-  currentMatchId: string,
+  teamId: number,
+  currentMatchId: number | string,
   enabled: boolean,
 ): RecentLineupsResult {
   const [items, setItems] = useState<RecentLineup[]>([]);
@@ -30,7 +30,7 @@ export function useRecentLineups(
   const requested = useRef(false);
 
   useEffect(() => {
-    if (!enabled || requested.current) return;
+    if (!enabled || !teamId || requested.current) return;
     requested.current = true;
     let cancelled = false;
     // No synchronous setState here: raising a "loading" flag from the effect

@@ -21,7 +21,7 @@ function mkPlayer(id: number, name: string): Player {
   return {
     id,
     name,
-    teamId: 'team-1',
+    teamId: 1,
     isGoalkeeper: false,
     position: null,
     overall: 80,
@@ -39,8 +39,8 @@ function mkRoster(ids: number[]): Map<number, Player> {
 function mkTactics(lineup: Record<string, number>): Tactics {
   return {
     id: 't-1',
-    matchId: 'm-1',
-    teamId: 'team-1',
+    matchId: 1,
+    teamId: 1,
     formation: '4-3-3',
     lineup,
     pitchWidth: 'balanced',

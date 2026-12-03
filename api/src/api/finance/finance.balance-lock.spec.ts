@@ -7,7 +7,6 @@ import {
   StaffEntity,
   TeamEntity,
   TransactionEntity,
-  Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE } from '@goalxi/logger';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -50,7 +49,7 @@ describe('FinanceService — balance read-modify-write', () => {
   beforeEach(async () => {
     financeRepo = {
       findOne: jest.fn().mockResolvedValue({
-        teamId: 'team-1',
+        teamId: 1,
         balance: 1_000,
       } as any),
       save: jest.fn(async (f: any) => f),
@@ -106,7 +105,7 @@ describe('FinanceService — balance read-modify-write', () => {
 
   it('reads the balance under a pessimistic write lock', async () => {
     await service.processTransaction(
-      'team-1' as Uuid,
+      1,
       500,
       'TICKET_INCOME' as any,
       1,
@@ -114,7 +113,7 @@ describe('FinanceService — balance read-modify-write', () => {
     );
 
     expect(financeRepo.findOne).toHaveBeenCalledWith({
-      where: { teamId: 'team-1' },
+      where: { teamId: 1 },
       lock: { mode: 'pessimistic_write' },
     });
   });
@@ -123,7 +122,7 @@ describe('FinanceService — balance read-modify-write', () => {
     // `findOneBy` takes no options, so it can never carry a lock. Its
     // presence here would mean the read-modify-write slipped back.
     await service.processTransaction(
-      'team-1' as Uuid,
+      1,
       500,
       'TICKET_INCOME' as any,
       1,
@@ -135,7 +134,7 @@ describe('FinanceService — balance read-modify-write', () => {
 
   it('still writes both the balance and a ledger row', async () => {
     await service.processTransaction(
-      'team-1' as Uuid,
+      1,
       500,
       'TICKET_INCOME' as any,
       1,
@@ -153,7 +152,7 @@ describe('FinanceService — balance read-modify-write', () => {
 
     await expect(
       service.processTransaction(
-        'team-1' as Uuid,
+        1,
         500,
         'TICKET_INCOME' as any,
         1,
@@ -169,7 +168,7 @@ describe('FinanceService — balance read-modify-write', () => {
     // nothing.
     await expect(
       service.processTransaction(
-        'team-1' as Uuid,
+        1,
         -1_001_001,
         'OTHER_EXPENSE' as any,
         1,
@@ -183,7 +182,7 @@ describe('FinanceService — balance read-modify-write', () => {
 
   it('allows a write that lands exactly on the floor', async () => {
     await service.processTransaction(
-      'team-1' as Uuid,
+      1,
       -1_001_000,
       'OTHER_EXPENSE' as any,
       1,
@@ -203,7 +202,7 @@ describe('FinanceService — balance read-modify-write', () => {
       // the end. Without a lock the overlap window is the whole method.
       const teamRepo = {
         findOne: jest.fn().mockResolvedValue({
-          id: 'team-1',
+          id: 1,
           league: { tier: 1 },
         } as any),
       };
@@ -225,12 +224,12 @@ describe('FinanceService — balance read-modify-write', () => {
         }
       });
 
-      await service.processWeeklySettlementAtomic('team-1' as Uuid, 1, 3, {
+      await service.processWeeklySettlementAtomic(1, 1, 3, {
         getRepository: managerGetRepository,
       } as any);
 
       expect(financeRepo.findOne).toHaveBeenCalledWith({
-        where: { teamId: 'team-1' },
+        where: { teamId: 1 },
         lock: { mode: 'pessimistic_write' },
       });
     });

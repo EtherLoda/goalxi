@@ -54,13 +54,13 @@ const socketCorsOrigin: string | string[] | boolean = (() => {
 })();
 
 interface JoinMatchPayload {
-  matchId: string;
+  matchId: number | string;
 }
 
 interface MatchStatePayload {
-  matchId: string;
-  homeTeam: { id: string; name: string; logo: string | null };
-  awayTeam: { id: string; name: string; logo: string | null };
+  matchId: number;
+  homeTeam: { id: number; name: string; logo: string | null };
+  awayTeam: { id: number; name: string; logo: string | null };
   homeScore: number;
   awayScore: number;
   currentMinute: number;
@@ -92,9 +92,9 @@ export class MatchLiveGateway
   private readonly logger = new Logger(MatchLiveGateway.name);
 
   // Track which match each socket is subscribed to
-  private socketMatchMap = new Map<string, string>();
+  private socketMatchMap = new Map<string, number>();
   // Track sockets per match for broadcasting
-  private matchSocketsMap = new Map<string, Set<string>>();
+  private matchSocketsMap = new Map<number, Set<string>>();
   // S2: per-IP connection rate + active-socket cap. The pure rules
   // live in `match-live-rate-limit.ts`; the backend is injected via
   // the `MATCH_LIVE_RATE_LIMITER` token (in-memory in dev/CI, Redis
@@ -211,7 +211,11 @@ export class MatchLiveGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: JoinMatchPayload,
   ) {
-    const { matchId } = payload;
+    const matchId = Number(payload?.matchId);
+    if (!Number.isInteger(matchId) || matchId <= 0) {
+      client.emit('error_msg', { message: 'Match not available' });
+      return;
+    }
 
     // Leave previous match if any
     const previousMatchId = this.socketMatchMap.get(client.id);
@@ -292,12 +296,15 @@ export class MatchLiveGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: JoinMatchPayload,
   ) {
-    const { matchId } = payload;
+    const matchId = Number(payload?.matchId);
+    if (!Number.isInteger(matchId) || matchId <= 0) {
+      return;
+    }
     await this.leaveMatch(client, matchId);
     client.emit('match_left', { matchId });
   }
 
-  private async leaveMatch(client: Socket, matchId: string) {
+  private async leaveMatch(client: Socket, matchId: number) {
     await client.leave(`match:${matchId}`);
     this.socketMatchMap.delete(client.id);
 
@@ -318,7 +325,7 @@ export class MatchLiveGateway
   }
 
   // Called by scheduler to broadcast revealed events
-  broadcastEvents(matchId: string, events: MatchEventPayload[]) {
+  broadcastEvents(matchId: number, events: MatchEventPayload[]) {
     this.server.to(`match:${matchId}`).emit('match_events', {
       matchId,
       events,
@@ -328,7 +335,7 @@ export class MatchLiveGateway
 
   // Called by scheduler to broadcast score updates
   broadcastScoreUpdate(
-    matchId: string,
+    matchId: number,
     homeScore: number,
     awayScore: number,
     currentMinute: number,
@@ -344,7 +351,7 @@ export class MatchLiveGateway
 
   // Called when match completes
   broadcastMatchEnd(
-    matchId: string,
+    matchId: number,
     homeScore: number,
     awayScore: number,
     isComplete: boolean,
@@ -359,7 +366,7 @@ export class MatchLiveGateway
   }
 
   // Called to broadcast lineup (when within 5 minutes of kickoff)
-  broadcastLineup(matchId: string, lineup: any) {
+  broadcastLineup(matchId: number, lineup: any) {
     this.server.to(`match:${matchId}`).emit('lineup_update', {
       matchId,
       lineup,
@@ -491,7 +498,7 @@ export class MatchLiveGateway
   }
 
   private async getVisibleEvents(
-    matchId: string,
+    matchId: number,
   ): Promise<MatchEventPayload[]> {
     const response = await this.matchEventService.getMatchEvents(matchId);
 

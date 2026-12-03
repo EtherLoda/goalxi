@@ -7,13 +7,13 @@ import { TacticsEntryButton } from "@/components/tactics/shared/TacticsEntryButt
 import { MATCH_STATUS } from "@/lib/api";
 
 interface MatchResult {
-  id: string;
+  id: number;
   homeTeam: string;
   homeTeamShort: string;
-  homeTeamId?: string;
+  homeTeamId?: number;
   awayTeam: string;
   awayTeamShort: string;
-  awayTeamId?: string;
+  awayTeamId?: number;
   homeScore: number;
   awayScore: number;
   scheduledAt?: string;
@@ -26,7 +26,7 @@ interface MatchweekResultsProps {
   nextRound: number | null;
   lastRoundResults: MatchResult[];
   nextRoundMatches: MatchResult[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   /** Locale for the tactics entry href. */
   locale: string;
 }

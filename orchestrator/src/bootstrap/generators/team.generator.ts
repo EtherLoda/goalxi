@@ -476,7 +476,7 @@ export class TeamGenerator {
     const stadiumByTeam = new Map(stadiumRows.map((s) => [s.teamId, s]));
 
     const teamRows: Array<{
-      id: string;
+      id: number;
       country: string;
       province: string;
       foundedYear: number;
@@ -484,7 +484,7 @@ export class TeamGenerator {
       eloRating: number;
       bio: string;
     }> = [];
-    const stadiumNameById: Array<{ id: string; name: string }> = [];
+    const stadiumNameById: Array<{ id: number; name: string }> = [];
     for (const team of teams) {
       const city = this.extractCity(team.name);
       const province = this.extractProvince(team.name, city);
@@ -546,7 +546,7 @@ export class TeamGenerator {
 
   private async batchUpdateTeams(
     rows: Array<{
-      id: string;
+      id: number;
       country: string;
       province: string;
       foundedYear: number;
@@ -564,7 +564,7 @@ export class TeamGenerator {
       let p = 1;
       for (const r of chunk) {
         tuples.push(
-          `($${p++}::uuid, $${p++}::varchar, $${p++}::varchar, $${p++}::int, $${p++}::varchar, $${p++}::int, $${p++}::text)`,
+          `($${p++}::int, $${p++}::varchar, $${p++}::varchar, $${p++}::int, $${p++}::varchar, $${p++}::int, $${p++}::text)`,
         );
         params.push(
           r.id,
@@ -595,7 +595,7 @@ export class TeamGenerator {
   }
 
   private async batchUpdateStadiumNames(
-    rows: Array<{ id: string; name: string }>,
+    rows: Array<{ id: number; name: string }>,
   ): Promise<void> {
     if (rows.length === 0) return;
     let roundTrips = 0;
@@ -605,14 +605,7 @@ export class TeamGenerator {
       const params: unknown[] = [];
       let p = 1;
       for (const r of chunk) {
-        // `::uuid` + `::varchar` for the same reason as
-        // the team batch — PG infers the column types
-        // from the cast on the first tuple, and
-        // untyped parameters hit the same `42804`
-        // error when the target column is strict
-        // (varchar here, but the cast is cheap and
-        // self-documenting).
-        tuples.push(`($${p++}::uuid, $${p++}::varchar)`);
+        tuples.push(`($${p++}::int, $${p++}::varchar)`);
         params.push(r.id, r.name);
       }
       const sql = `

@@ -1,4 +1,4 @@
-import { TransactionEntity, TransactionType, Uuid } from '@goalxi/database';
+import { TransactionEntity, TransactionType } from '@goalxi/database';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Like, Repository } from 'typeorm';
@@ -40,9 +40,9 @@ export class ClubAuditService {
     private readonly teamRepo: Repository<TeamEntity>,
   ) {}
 
-  async getRecent(teamId: string): Promise<ClubAuditEntry[]> {
+  async getRecent(teamId: number): Promise<ClubAuditEntry[]> {
     // Ensure team exists
-    const team = await this.teamRepo.findOne({ where: { id: teamId as Uuid } });
+    const team = await this.teamRepo.findOne({ where: { id: teamId } });
     if (!team) {
       throw new NotFoundException(`Team ${teamId} not found`);
     }
@@ -50,7 +50,7 @@ export class ClubAuditService {
     // 1) Stadium / club-level finance events live on the transaction table.
     const financeEvents = await this.transactionRepo.find({
       where: {
-        teamId: teamId as Uuid,
+        teamId,
         type: TransactionType.OTHER_EXPENSE,
         description: Like('Stadium%'),
       },

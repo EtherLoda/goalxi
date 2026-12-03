@@ -53,7 +53,7 @@ function FriendsPageContent() {
   const [incoming, setIncoming] = useState<FriendRequestItem[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | number | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     kind: "ok" | "error";
@@ -91,12 +91,12 @@ function FriendsPageContent() {
     window.dispatchEvent(new CustomEvent("goalxi:friends-changed"));
   };
 
-  const handleViewClub = (teamId: string) => {
+  const handleViewClub = (teamId: number) => {
     setViewTeam(teamId);
     router.push(clubHref(locale, teamId));
   };
 
-  const handleAccept = async (requestId: string) => {
+  const handleAccept = async (requestId: number) => {
     setBusyId(requestId);
     try {
       await api.friends.acceptRequest(requestId);
@@ -110,7 +110,7 @@ function FriendsPageContent() {
     }
   };
 
-  const handleDecline = async (requestId: string) => {
+  const handleDecline = async (requestId: number) => {
     setBusyId(requestId);
     try {
       await api.friends.declineRequest(requestId);
@@ -124,7 +124,7 @@ function FriendsPageContent() {
     }
   };
 
-  const handleCancel = async (requestId: string) => {
+  const handleCancel = async (requestId: number) => {
     setBusyId(requestId);
     try {
       await api.friends.cancelRequest(requestId);

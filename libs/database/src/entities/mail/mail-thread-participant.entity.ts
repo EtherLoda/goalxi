@@ -31,8 +31,8 @@ export class MailThreadParticipantEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryColumn({ name: 'thread_id', type: 'uuid' })
-  threadId!: Uuid;
+  @PrimaryColumn({ name: 'thread_id', type: 'int' })
+  threadId!: number;
 
   @ManyToOne(() => MailThreadEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thread_id' })

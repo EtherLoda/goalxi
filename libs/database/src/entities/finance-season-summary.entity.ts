@@ -6,7 +6,6 @@ import {
     ManyToOne,
     PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { TeamEntity } from './team.entity';
 
@@ -30,13 +29,14 @@ import { TeamEntity } from './team.entity';
 })
 @Index('IDX_finance_season_summary_season', ['season'])
 export class FinanceSeasonSummaryEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', {
+    @PrimaryGeneratedColumn('increment', {
+        type: 'bigint',
         primaryKeyConstraintName: 'PK_finance_season_summary_id',
     })
-    id!: Uuid;
+    id!: string;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: Uuid;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'team_id' })

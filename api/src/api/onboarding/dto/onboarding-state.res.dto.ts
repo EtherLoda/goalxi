@@ -13,7 +13,7 @@ import { Expose, Type } from 'class-transformer';
  */
 export class OnboardingTeamSummaryDto {
   @Expose()
-  id!: string;
+  id!: number;
 
   @Expose()
   name!: string;
@@ -22,7 +22,7 @@ export class OnboardingTeamSummaryDto {
   shortCode!: string;
 
   @Expose()
-  leagueId!: string | null;
+  leagueId!: number | null;
 
   @Expose()
   isBot!: boolean;
@@ -40,7 +40,7 @@ export class OnboardingTeamSummaryDto {
    * null for a club whose ground row is missing.
    */
   @Expose()
-  stadiumId!: string | null;
+  stadiumId!: number | null;
 
   /**
    * Crest art in object storage. Carried on the summary so the nav shell and

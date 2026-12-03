@@ -53,8 +53,8 @@ interface MatchKeyEventsProps {
    * `event.teamId` comparison. Without these, every team-attributed
    * event is misread as away.
    */
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   /** Stoppage windows derived from the same `events` list. Used to
    *  format the minute column with the "+N" suffix (e.g. "45+1'" */
   injuryWindows?: InjuryWindow[];

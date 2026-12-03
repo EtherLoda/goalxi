@@ -89,9 +89,9 @@ interface Harness {
 }
 
 function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean } = {}): Harness {
-  const teamId = 'team-1';
+  const teamId = 1;
   const academy = {
-    id: 'academy-1',
+    id: 1,
     teamId,
     rating: 3,
     capacity: 16,
@@ -103,7 +103,7 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
   const ages = options.playerAges ?? [16, 16, 16, 15, 16];
   const players = ages.map((age, index) => ({
     id: index + 1,
-    academyId: 'academy-1',
+    academyId: 1,
     age,
     position: index === 0 ? 'GK' : 'CM',
     isGoalkeeper: index === 0,
@@ -114,7 +114,7 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     youthFog: { skills: {}, fullMatches: 0 },
   }));
 
-  const bot = { id: 'bot-1', isBot: true } as unknown as TeamEntity;
+  const bot = { id: 2, isBot: true } as unknown as TeamEntity;
 
   const repos = new Map<any, FakeRepo>();
   repos.set(TeamAcademyEntity, new FakeRepo([academy]));
@@ -126,11 +126,11 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     YouthTrainingLogEntity,
     new FakeRepo(
       options.existingLogs
-        ? [{ id: 'log-0', teamId, season: 1, week: 1, playerId: 9, tpGranted: 5 }]
+        ? [{ id: '1', teamId, season: 1, week: 1, playerId: 9, tpGranted: 5 }]
         : [],
     ),
   );
-  repos.set('staff', new FakeRepo([{ id: 'coach-1', level: 3 }]));
+  repos.set('staff', new FakeRepo([{ id: 1, level: 3 }]));
 
   const manager = {
     getRepository: (target: any) => repos.get(target),
@@ -139,7 +139,8 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     transaction: async (callback: any) => callback(manager),
   };
   const logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
-  const processor = new YouthSettlementProcessor(logger as any, dataSource as any);
+  const notifications = { create: jest.fn().mockResolvedValue(undefined) };
+  const processor = new YouthSettlementProcessor(logger as any, dataSource as any, notifications as any);
 
   return { processor, repos, academy, players };
 }
@@ -164,8 +165,8 @@ describe('YouthSettlementProcessor', () => {
       youthKind: YouthMatchKind.SPARRING,
       type: MatchType.FRIENDLY,
       status: MatchStatus.COMPLETED,
-      homeTeamId: 'team-1',
-      awayTeamId: 'bot-1',
+      homeTeamId: 1,
+      awayTeamId: 2,
     });
 
     const logs = harness.repos.get(YouthTrainingLogEntity)!.rows;

@@ -1,5 +1,4 @@
 import { AbstractEntity } from './abstract.entity';
-import { Uuid } from '../types/common.type';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { type CompetitionType } from '../constants/competition-type';
 
@@ -8,8 +7,8 @@ import { type CompetitionType } from '../constants/competition-type';
 @Index(['leagueId', 'season', 'assists'])
 @Index(['leagueId', 'season', 'tackles'])
 export class PlayerCompetitionStatsEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_player_competition_stats_id' })
+  id!: string;
 
   @Column({ name: 'player_id', type: 'int' })
   playerId!: number;
@@ -23,8 +22,8 @@ export class PlayerCompetitionStatsEntity extends AbstractEntity {
   // PostgreSQL UNIQUE constraints treat NULLs as distinct so a player
   // playing both league and cup in the same season gets two rows: one
   // with leagueId=<X> and one with leagueId=null, which is what we want.
-  @Column({ name: 'league_id', type: 'uuid', nullable: true })
-  leagueId?: Uuid | null;
+  @Column({ name: 'league_id', type: 'int', nullable: true })
+  leagueId?: number | null;
 
   @Column({ type: 'int' })
   season!: number;

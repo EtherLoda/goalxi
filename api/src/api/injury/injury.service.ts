@@ -14,7 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 
 export interface InjuryHistoryResDto {
-  id: string;
+  id: number;
   injuryType: string;
   severity: number;
   /** Single deterministic estimate (legacy min/max columns merged). */
@@ -26,7 +26,7 @@ export interface InjuryHistoryResDto {
    * existing frontend code keeps working without a DTO migration.
    */
   isRecovered: boolean;
-  matchId?: string | null;
+  matchId?: number | null;
   opponentName?: string | null;
 }
 
@@ -77,7 +77,7 @@ export class InjuryService {
    * Resolve the active team doctor level (0 = none).
    * Used to feed the deterministic recovery formula.
    */
-  private async getTeamDoctorLevel(teamId: string): Promise<number> {
+  private async getTeamDoctorLevel(teamId: number): Promise<number> {
     if (!teamId) return 0;
     const doctor = await this.staffRepo.findOne({
       where: {
@@ -98,9 +98,9 @@ export class InjuryService {
    * Mirrors `MatchService.validateTeamOwnership` — kept here
    * to avoid a cross-module import from the medical module.
    */
-  async assertUserOwnsTeam(userId: Uuid, teamId: Uuid): Promise<void> {
+  async assertUserOwnsTeam(userId: Uuid, teamId: number): Promise<void> {
     const team = await this.teamRepo.findOne({
-      where: { id: teamId as Uuid, userId },
+      where: { id: teamId, userId },
     });
     if (!team) {
       throw new ForbiddenException('User does not own this team');
@@ -122,7 +122,7 @@ export class InjuryService {
         'Player is not on a team owned by this user',
       );
     }
-    await this.assertUserOwnsTeam(userId, player.teamId as Uuid);
+    await this.assertUserOwnsTeam(userId, player.teamId);
   }
 
   /**
@@ -153,7 +153,7 @@ export class InjuryService {
    * Get all injured players for a team
    */
   async getTeamInjuredPlayers(
-    teamId: string,
+    teamId: number,
   ): Promise<PlayerInjuryStatusResDto[]> {
     const players = await this.playerRepo.find({
       where: { teamId, currentInjuryValue: MoreThanOrEqual(1) },
@@ -198,7 +198,7 @@ export class InjuryService {
    * a 2-step lookup + IN-subquery.
    */
   async getTeamInjuryHistory(
-    teamId: string,
+    teamId: number,
     options: TeamInjuryHistoryQuery = {},
   ): Promise<InjuryHistoryResDto[]> {
     const limit = Math.max(1, Math.min(options.limit ?? 20, 100));
@@ -219,7 +219,7 @@ export class InjuryService {
     // Resolve match → opponent name in a single batch.
     const matchIds = injuries
       .map((i) => i.matchId)
-      .filter((id): id is string => !!id);
+      .filter((id): id is number => id != null);
     const matches = matchIds.length
       ? await this.matchRepo.find({ where: { id: In(matchIds) } })
       : [];

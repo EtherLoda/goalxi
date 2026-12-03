@@ -75,7 +75,7 @@ function StaffPageContent() {
 
   const [fireTarget, setFireTarget] = useState<Staff | null>(null);
   const [isFiring, setIsFiring] = useState(false);
-  const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
+  const [busyStaffId, setBusyStaffId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);

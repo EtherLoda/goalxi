@@ -10,7 +10,6 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
-  type Uuid,
 } from '@goalxi/database';
 
 /**
@@ -77,9 +76,9 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
   // ignores other names sharing the queue.
   const buildMatch = (overrides: Partial<MatchEntity> = {}): MatchEntity =>
     ({
-      id: 'match-1' as Uuid,
-      homeTeamId: 'team-A' as Uuid,
-      awayTeamId: 'team-B' as Uuid,
+      id: 100,
+      homeTeamId: 1,
+      awayTeamId: 2,
       homeScore: 2,
       awayScore: 1,
       type: MatchType.CUP,
@@ -93,9 +92,9 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     overrides: Partial<CupBracketSlotEntity>,
   ): CupBracketSlotEntity =>
     ({
-      id: 'slot-x' as Uuid,
-      cupId: 'cup-1' as Uuid,
-      roundId: 'round-1' as Uuid,
+      id: 10,
+      cupId: 20,
+      roundId: 30,
       roundNumber: 0,
       slotIndex: 0,
       homeTeamId: null,
@@ -129,23 +128,23 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     const mocks = build();
     const match = buildMatch();
     const homeSlot = buildSlot({
-      id: 'slot-home' as Uuid,
-      homeTeamId: 'team-A' as Uuid,
+      id: 11,
+      homeTeamId: 1,
       awayTeamId: null,
     });
     const awaySlot = buildSlot({
-      id: 'slot-away' as Uuid,
+      id: 12,
       homeTeamId: null,
-      awayTeamId: 'team-B' as Uuid,
+      awayTeamId: 2,
     });
     const round = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 30,
+      cupId: 20,
       roundNumber: 0,
       status: CupRoundStatus.IN_PROGRESS,
     } as CupRoundEntity;
     const cup = {
-      id: 'cup-1' as Uuid,
+      id: 20,
       season: 1,
       status: CupStatus.IN_PROGRESS,
     } as CupEntity;
@@ -170,10 +169,10 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     expect(slotUpdateCalls).toHaveLength(2);
     const slotUpdateIds = slotUpdateCalls.map((c) => c[0].id);
     expect(slotUpdateIds).toEqual(
-      expect.arrayContaining(['slot-home', 'slot-away']),
+      expect.arrayContaining([11, 12]),
     );
     for (const call of slotUpdateCalls) {
-      expect(call[1]).toEqual({ winnerTeamId: 'team-A' });
+      expect(call[1]).toEqual({ winnerTeamId: 1 });
     }
     // 1 loser eliminated stamp. We match on the
     // (cupId, teamId) tuple and the SET clause; the
@@ -182,8 +181,8 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     // need to spell out for the test.
     const entryUpdateCall = mocks.entryRepo.update.mock.calls[0];
     expect(entryUpdateCall[0]).toMatchObject({
-      cupId: 'cup-1',
-      teamId: 'team-B',
+      cupId: 20,
+      teamId: 2,
     });
     expect(entryUpdateCall[1]).toEqual({ eliminatedInRound: 0 });
   });
@@ -205,19 +204,19 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     const mocks = build();
     const match = buildMatch();
     const homeSlot = buildSlot({
-      id: 'slot-home' as Uuid,
-      homeTeamId: 'team-A' as Uuid,
-      winnerTeamId: 'team-X' as Uuid, // already filled in
+      id: 11,
+      homeTeamId: 1,
+      winnerTeamId: 9, // already filled in
     });
     const awaySlot = buildSlot({
-      id: 'slot-away' as Uuid,
+      id: 12,
       homeTeamId: null,
-      awayTeamId: 'team-B' as Uuid,
+      awayTeamId: 2,
       winnerTeamId: null,
     });
     const round = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 30,
+      cupId: 20,
       roundNumber: 0,
       status: CupRoundStatus.IN_PROGRESS,
     } as CupRoundEntity;
@@ -236,28 +235,28 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     // Only the second slot gets a write — the first is pre-filled.
     const slotUpdateCalls = mocks.slotRepo.update.mock.calls;
     expect(slotUpdateCalls).toHaveLength(1);
-    expect(slotUpdateCalls[0][0].id).toBe('slot-away');
+    expect(slotUpdateCalls[0][0].id).toBe(12);
   });
 
   it('closes out the round when all slots have winners (CAS wins)', async () => {
     const mocks = build();
     const match = buildMatch({ round: 0 });
     const homeSlot = buildSlot({
-      id: 'slot-home' as Uuid,
-      homeTeamId: 'team-A' as Uuid,
+      id: 11,
+      homeTeamId: 1,
     });
     const awaySlot = buildSlot({
-      id: 'slot-away' as Uuid,
-      awayTeamId: 'team-B' as Uuid,
+      id: 12,
+      awayTeamId: 2,
     });
     const round = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 30,
+      cupId: 20,
       roundNumber: 0,
       status: CupRoundStatus.IN_PROGRESS,
     } as CupRoundEntity;
     const cup = {
-      id: 'cup-1' as Uuid,
+      id: 20,
       season: 1,
       status: CupStatus.IN_PROGRESS,
     } as CupEntity;
@@ -281,7 +280,7 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
 
     // Round CAS happened
     expect(mocks.roundRepo.update).toHaveBeenCalledWith(
-      { id: 'round-1', status: 'in_progress' },
+      { id: 30, status: 'in_progress' },
       { status: 'completed' },
     );
   });
@@ -290,16 +289,16 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
     const mocks = build();
     const match = buildMatch();
     const homeSlot = buildSlot({
-      id: 'slot-home' as Uuid,
-      homeTeamId: 'team-A' as Uuid,
+      id: 11,
+      homeTeamId: 1,
     });
     const awaySlot = buildSlot({
-      id: 'slot-away' as Uuid,
-      awayTeamId: 'team-B' as Uuid,
+      id: 12,
+      awayTeamId: 2,
     });
     const round = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 30,
+      cupId: 20,
       roundNumber: 0,
       status: CupRoundStatus.IN_PROGRESS,
     } as CupRoundEntity;
@@ -315,7 +314,7 @@ describe('CupProgressProcessor — closeout CAS paths', () => {
 
     // The CAS attempt happened (status='in_progress' guard)
     expect(mocks.roundRepo.update).toHaveBeenCalledWith(
-      { id: 'round-1', status: 'in_progress' },
+      { id: 30, status: 'in_progress' },
       { status: 'completed' },
     );
     // No further writes — the other tick took over.

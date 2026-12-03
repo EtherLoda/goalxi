@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 
 interface RenameStadiumDialogProps {
-  teamId: string;
+  teamId: number | string;
   /** Current stadium name, used to pre-fill the input. */
   currentName: string;
   onCancel: () => void;

@@ -363,10 +363,10 @@ export class PromotionRelegationService {
    * playoff-swap path in `SeasonTransitionService`.
    */
   async swapTeamLeague(
-    upperTeamId: string,
-    lowerTeamId: string | null,
-    upperLeagueId: string,
-    lowerLeagueId: string,
+    upperTeamId: number,
+    lowerTeamId: number | null,
+    upperLeagueId: number,
+    lowerLeagueId: number,
   ): Promise<void> {
     // Idempotency by current membership.
     //
@@ -396,7 +396,7 @@ export class PromotionRelegationService {
 
     // `upperTeamId` is the relegated team (moves to lower league).
     const upperTeam = await this.teamRepository.findOne({
-      where: { id: upperTeamId as any },
+      where: { id: upperTeamId },
     });
     if (upperTeam && upperTeam.leagueId !== lowerLeagueId) {
       upperTeam.leagueId = lowerLeagueId;
@@ -411,7 +411,7 @@ export class PromotionRelegationService {
     // `lowerTeamId` (if present) is the promoted team (moves to upper league).
     if (lowerTeamId) {
       const lowerTeam = await this.teamRepository.findOne({
-        where: { id: lowerTeamId as any },
+        where: { id: lowerTeamId },
       });
       if (lowerTeam && lowerTeam.leagueId !== upperLeagueId) {
         lowerTeam.leagueId = upperLeagueId;
@@ -437,7 +437,7 @@ export class PromotionRelegationService {
    * drift between the actual tier and the fan state.
    */
   private async applyFanRewardForTierChange(
-    teamId: string,
+    teamId: number,
     direction: 'promote' | 'relegate',
   ): Promise<void> {
     const fan = await this.fanRepository.findOne({ where: { teamId } });

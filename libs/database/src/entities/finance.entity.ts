@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { TeamEntity } from './team.entity';
 import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn } from 'typeorm';
@@ -10,11 +9,11 @@ export class FinanceEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_finance_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_finance_id' })
+    id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: Uuid;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @OneToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })

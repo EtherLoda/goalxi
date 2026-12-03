@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Post,
   Query,
   Req,
@@ -32,7 +33,7 @@ export class ForumPostController {
   @Get('threads/:threadId/posts')
   @HttpCode(HttpStatus.OK)
   async listByThread(
-    @Param('threadId') threadId: Uuid,
+    @Param('threadId', ParseIntPipe) threadId: number,
     @Query() pageOptions: PageOptionsDto,
   ): Promise<{ data: PostResDto[]; pagination: OffsetPaginationDto }> {
     const [data, pagination] = await this.postService.listByThread(
@@ -45,7 +46,7 @@ export class ForumPostController {
   @Post('threads/:threadId/posts')
   @HttpCode(HttpStatus.CREATED)
   async create(
-    @Param('threadId') threadId: Uuid,
+    @Param('threadId', ParseIntPipe) threadId: number,
     @Body() dto: CreatePostReqDto,
     @Req() req: Request,
   ): Promise<{ data: PostResDto }> {
@@ -59,7 +60,10 @@ export class ForumPostController {
 
   @Delete('posts/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('id') id: Uuid, @Req() req: Request): Promise<void> {
+  async delete(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ): Promise<void> {
     await this.postService.softDelete(id, req['user'].id as Uuid);
   }
 }

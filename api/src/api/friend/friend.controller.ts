@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   UseGuards,
@@ -76,7 +77,7 @@ export class FriendController {
   @ApiOperation({ summary: 'Accept a pending incoming friend request' })
   async acceptRequest(
     @CurrentUser('id') viewerId: Uuid,
-    @Param('id', ParseUUIDPipe) requestId: Uuid,
+    @Param('id', ParseIntPipe) requestId: number,
   ): Promise<FriendStatusResDto> {
     return this.friendService.acceptRequest(viewerId, requestId);
   }
@@ -86,7 +87,7 @@ export class FriendController {
   @ApiOperation({ summary: 'Decline a pending incoming friend request' })
   async declineRequest(
     @CurrentUser('id') viewerId: Uuid,
-    @Param('id', ParseUUIDPipe) requestId: Uuid,
+    @Param('id', ParseIntPipe) requestId: number,
   ): Promise<void> {
     return this.friendService.declineRequest(viewerId, requestId);
   }
@@ -96,7 +97,7 @@ export class FriendController {
   @ApiOperation({ summary: 'Cancel an outgoing pending friend request' })
   async cancelRequest(
     @CurrentUser('id') viewerId: Uuid,
-    @Param('id', ParseUUIDPipe) requestId: Uuid,
+    @Param('id', ParseIntPipe) requestId: number,
   ): Promise<void> {
     return this.friendService.cancelRequest(viewerId, requestId);
   }

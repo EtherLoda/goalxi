@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { PlayerEntity } from './player.entity';
 import { MatchEntity } from './match.entity';
@@ -10,8 +9,8 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } 
 @Index(['playerId', 'eventType'])
 @Index(['season', 'eventType'])
 export class ArchivedPlayerEventEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_archived_player_event_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_archived_player_event_id' })
+    id!: string;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
@@ -35,8 +34,8 @@ export class ArchivedPlayerEventEntity extends AbstractEntity {
     @Column({ name: 'title_key', type: 'varchar', length: 255, nullable: true })
     titleKey?: string;
 
-    @Column({ name: 'match_id', type: 'uuid', nullable: true })
-    matchId?: Uuid;
+    @Column({ name: 'match_id', type: 'int', nullable: true })
+    matchId?: number;
 
     @ManyToOne(() => MatchEntity, { onDelete: 'SET NULL', nullable: true })
     @JoinColumn({ name: 'match_id' })

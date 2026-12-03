@@ -9,6 +9,8 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -70,7 +72,7 @@ export class TeamController {
   @Get('user/:userId')
   @HttpCode(HttpStatus.OK)
   async findByUserId(
-    @Param('userId') userId: Uuid,
+    @Param('userId', ParseUUIDPipe) userId: Uuid,
   ): Promise<TeamResDto | null> {
     return this.teamService.findByUserId(userId);
   }
@@ -127,7 +129,7 @@ export class TeamController {
     }
 
     const logoUrl = await this.storageService.uploadTeamLogo(
-      team.id,
+      String(team.id),
       file.buffer,
     );
     return this.teamService.updateByUserId(userId, { logoUrl });
@@ -136,7 +138,7 @@ export class TeamController {
   @Patch(':id')
   @HttpCode(HttpStatus.OK)
   async update(
-    @Param('id') id: Uuid,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateTeamReqDto,
     @CurrentUser('id') userId: Uuid,
   ): Promise<TeamResDto> {
@@ -158,7 +160,7 @@ export class TeamController {
   @Patch(':id/bench-config')
   @HttpCode(HttpStatus.OK)
   async updateBenchConfig(
-    @Param('id') id: Uuid,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateBenchConfigReqDto,
   ): Promise<TeamResDto> {
     return this.teamService.updateBenchConfig(id, dto.benchConfig);
@@ -166,7 +168,7 @@ export class TeamController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('id') id: Uuid): Promise<void> {
+  async delete(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.teamService.delete(id);
   }
 

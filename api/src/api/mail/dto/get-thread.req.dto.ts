@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import {
   MAIL_MESSAGE_PAGE_MAX,
   MAIL_MESSAGE_PAGE_SIZE,
@@ -15,6 +15,6 @@ export class GetThreadReqDto {
 
   /** Return messages strictly older than this message id. */
   @IsOptional()
-  @IsUUID()
+  @Matches(/^[1-9]\d*$/)
   before?: string;
 }

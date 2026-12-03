@@ -11,8 +11,8 @@ describe('ForumThreadController', () => {
   let service: jest.Mocked<ForumThreadService>;
 
   const mockThread: ThreadResDto = {
-    id: 'thread-1',
-    categoryId: 'cat-1',
+    id: 10,
+    categoryId: 1,
     authorId: 'user-1',
     author: { id: 'user-1', username: 'alice' },
     title: 'Hello',
@@ -58,12 +58,12 @@ describe('ForumThreadController', () => {
         { totalRecords: 1 } as any,
       ]);
       const result = await controller.listByCategory(
-        'cat-1' as any,
+        1,
         { page: 1, limit: 10 } as PageOptionsDto,
       );
       expect(result.data).toEqual([mockThread]);
       expect(service.listByCategory).toHaveBeenCalledWith(
-        'cat-1',
+        1,
         expect.any(Object),
         ForumThreadSort.LATEST,
       );
@@ -76,15 +76,15 @@ describe('ForumThreadController', () => {
       const dto: CreateThreadReqDto = {
         title: 'Hello',
         body: 'A test body.',
-        categoryId: 'cat-1',
+        categoryId: 1,
       };
       const req = { user: { id: 'user-1' } } as any;
 
-      await controller.create('cat-1' as any, dto, req);
+      await controller.create(1, dto, req);
       expect(service.create).toHaveBeenCalledWith('user-1', {
         title: 'Hello',
         body: 'A test body.',
-        categoryId: 'cat-1',
+        categoryId: 1,
       });
     });
   });
@@ -92,7 +92,7 @@ describe('ForumThreadController', () => {
   describe('getById', () => {
     it('returns thread wrapped in {data}', async () => {
       service.getById.mockResolvedValue(mockThread);
-      const result = await controller.getById('thread-1' as any);
+      const result = await controller.getById(10);
       expect(result.data).toEqual(mockThread);
     });
   });
@@ -100,8 +100,8 @@ describe('ForumThreadController', () => {
   describe('delete', () => {
     it('soft-deletes using requester id', async () => {
       const req = { user: { id: 'user-1' } } as any;
-      await controller.delete('thread-1' as any, req);
-      expect(service.softDelete).toHaveBeenCalledWith('thread-1', 'user-1');
+      await controller.delete(10, req);
+      expect(service.softDelete).toHaveBeenCalledWith(10, 'user-1');
     });
   });
 });

@@ -1,7 +1,14 @@
 import { GameStateService } from '@/api/game/game-state.service';
-import { Uuid } from '@/common/types/common.type';
 import { AuthGuard } from '@/guards/auth.guard';
-import { Controller, Get, Optional, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Optional,
+  Param,
+  ParseIntPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { LeagueNewsResDto } from './dto/league-news.res.dto';
 import { NewsService } from './news.service';
@@ -22,7 +29,7 @@ export class NewsController {
       'Get recent news for a league (transfers, match results, prize money)',
   })
   async getLeagueNews(
-    @Param('leagueId') leagueId: Uuid,
+    @Param('leagueId', ParseIntPipe) leagueId: number,
     @Query('season') season?: string,
     @Query('limit') limit?: string,
   ): Promise<LeagueNewsResDto> {

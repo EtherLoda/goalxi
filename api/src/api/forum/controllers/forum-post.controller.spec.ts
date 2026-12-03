@@ -10,8 +10,8 @@ describe('ForumPostController', () => {
   let service: jest.Mocked<ForumPostService>;
 
   const mockPost: PostResDto = {
-    id: 'post-1',
-    threadId: 'thread-1',
+    id: 1,
+    threadId: 10,
     authorId: 'user-1',
     author: { id: 'user-1', username: 'alice' },
     body: 'A reply.',
@@ -51,7 +51,7 @@ describe('ForumPostController', () => {
         { totalRecords: 1 } as any,
       ]);
       const result = await controller.listByThread(
-        'thread-1' as any,
+        10,
         { page: 1, limit: 10 } as PageOptionsDto,
       );
       expect(result.data).toEqual([mockPost]);
@@ -64,16 +64,16 @@ describe('ForumPostController', () => {
       const dto: CreatePostReqDto = { body: 'A reply of sufficient length.' };
       const req = { user: { id: 'user-2' } } as any;
 
-      await controller.create('thread-1' as any, dto, req);
-      expect(service.create).toHaveBeenCalledWith('user-2', 'thread-1', dto);
+      await controller.create(10, dto, req);
+      expect(service.create).toHaveBeenCalledWith('user-2', 10, dto);
     });
   });
 
   describe('delete', () => {
     it('soft-deletes using requester id', async () => {
       const req = { user: { id: 'user-2' } } as any;
-      await controller.delete('post-1' as any, req);
-      expect(service.softDelete).toHaveBeenCalledWith('post-1', 'user-2');
+      await controller.delete(1, req);
+      expect(service.softDelete).toHaveBeenCalledWith(1, 'user-2');
     });
   });
 });

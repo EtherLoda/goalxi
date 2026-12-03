@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { PlayerEntity } from './player.entity';
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
@@ -18,8 +17,8 @@ export class PlayerHistoryEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_player_history_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_player_history_id' })
+    id!: string;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;

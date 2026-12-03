@@ -19,7 +19,7 @@ import type { HydratePayload, PresetPayload } from './use-tactics-state';
 // ============================================================================
 
 export interface SubmitTacticsPayload {
-  teamId: string;
+  teamId: number;
   formation: string;
   lineup: Record<string, number>;
   pitchWidth: 'narrow' | 'balanced' | 'wide';
@@ -35,7 +35,7 @@ export interface SubmitTacticsPayload {
   penaltyTakerId: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }>;
   instructions: { moves: Array<{ minute: number; player: number; position: string; condition?: string }> };
-  presetId: string | null;
+  presetId: number | null;
 }
 
 export interface CreatePresetPayload {
@@ -128,10 +128,10 @@ function flattenEvents(events: TacticalEvent[]): {
 // ============================================================================
 
 export function serializeTactics(
-  matchId: string,
-  teamId: string,
+  matchId: number | string,
+  teamId: number,
   draft: TacticsDraft,
-): SubmitTacticsPayload & { _matchId: string } {
+): SubmitTacticsPayload & { _matchId: number | string } {
   const { substitutions, moves } = flattenEvents(draft.events);
   return {
     _matchId: matchId,
@@ -278,7 +278,7 @@ export function hydrateTactics(
         penaltyTakerId?: number | null;
         substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
         instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
-        presetId: string | null;
+        presetId: number | null;
       }
     | null,
 ): HydratePayload {
@@ -339,7 +339,7 @@ export function hydrateTactics(
 }
 
 export function hydratePreset(preset: {
-  id: string;
+  id: number;
   name: string;
   isDefault: boolean;
   formation: string;

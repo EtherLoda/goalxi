@@ -1,6 +1,6 @@
 import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
-import { ForumCategoryEntity, Uuid } from '@goalxi/database';
+import { ForumCategoryEntity } from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -31,7 +31,7 @@ export class ForumCategoryService {
     return category.toDto(CategoryResDto);
   }
 
-  async getById(id: Uuid): Promise<CategoryResDto> {
+  async getById(id: number): Promise<CategoryResDto> {
     const category = await this.categoryRepo.findOne({ where: { id } });
     if (!category) {
       throw new ValidationException(ErrorCode.F001);

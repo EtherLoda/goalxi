@@ -30,13 +30,13 @@ import {
 import type { LeagueZoneModel } from "@/lib/league-zones";
 
 interface MatchResult {
-  id: string;
+  id: number;
   homeTeam: string;
   homeTeamShort: string;
-  homeTeamId?: string;
+  homeTeamId?: number;
   awayTeam: string;
   awayTeamShort: string;
-  awayTeamId?: string;
+  awayTeamId?: number;
   homeScore: number;
   awayScore: number;
   scheduledAt?: string;
@@ -89,8 +89,9 @@ function LeaguePageContent() {
 
   // Sync URL params to Zustand on mount
   useEffect(() => {
-    const urlTeamId = searchParams.get("team");
-    if (urlTeamId) {
+    const raw = searchParams.get("team");
+    const urlTeamId = raw ? Number(raw) : null;
+    if (urlTeamId && Number.isFinite(urlTeamId)) {
       setViewTeam(urlTeamId);
     }
   }, [searchParams, setViewTeam]);

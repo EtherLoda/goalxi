@@ -29,8 +29,8 @@ describe('StadiumConstructionProcessor', () => {
     overrides: Partial<StadiumConstructionEntity> = {},
   ): StadiumConstructionEntity =>
     ({
-      id: 'construction-1',
-      teamId: 'team-1',
+      id: 1,
+      teamId: 1,
       kind: StadiumConstructionKind.EXPAND,
       deltaSeats: 5_000,
       startingCapacity: 10_000,
@@ -265,8 +265,8 @@ describe('StadiumConstructionProcessor', () => {
 
   function mockStadiumEntity(overrides: Record<string, unknown> = {}) {
     return {
-      id: 'stadium-1',
-      teamId: 'team-1',
+      id: 1,
+      teamId: 1,
       capacity: 10_000,
       isBuilt: true,
       name: 'Home Stadium',
@@ -276,7 +276,7 @@ describe('StadiumConstructionProcessor', () => {
 
   function mockTeam(overrides: Record<string, unknown> = {}) {
     return {
-      id: 'team-1',
+      id: 1,
       userId: null,
       isBot: false,
       ...overrides,

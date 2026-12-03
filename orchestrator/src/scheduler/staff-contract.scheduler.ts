@@ -104,10 +104,10 @@ export class StaffContractSchedulerService {
         ...new Set(txResult.events.map((e) => e.staff.teamId)),
       ];
       const teams = await this.dataSource.getRepository(TeamEntity).find({
-        where: { id: In(teamIds as never[]) },
+        where: { id: In(teamIds) },
         select: ['id', 'userId'],
       });
-      const userIdByTeamId = new Map<string, string | null>(
+      const userIdByTeamId = new Map<number, string | null>(
         teams.map((t) => [t.id, t.userId]),
       );
 

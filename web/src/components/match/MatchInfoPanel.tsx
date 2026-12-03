@@ -42,9 +42,9 @@ import { weatherLabel } from '@/lib/weather-labels';
 export interface MatchInfoSource {
   type?: string | null;
   /** Competition row id — league table / bracket target for the title link. */
-  leagueId?: string | null;
+  leagueId?: number | null;
   /** Cup bracket id, present on single-match fetches of cup ties. */
-  cupId?: string | null;
+  cupId?: number | null;
   leagueName?: string | null;
   /** Season number (1-based). Rendered next to the matchday. */
   season?: number | null;
@@ -53,13 +53,13 @@ export interface MatchInfoSource {
   scheduledAt?: string | Date | null;
   venue?: string | null;
   /** The venue stadium's own id — the venue link target. */
-  stadiumId?: string | null;
+  stadiumId?: number | null;
   weather?: string | null;
   attendance?: number | null;
   capacity?: number | null;
   ticketRevenue?: number | null;
-  homeTeam?: { id?: string; name?: string; moraleLevel?: number; powerRating?: number };
-  awayTeam?: { id?: string; name?: string; moraleLevel?: number; powerRating?: number };
+  homeTeam?: { id?: number; name?: string; moraleLevel?: number; powerRating?: number };
+  awayTeam?: { id?: number; name?: string; moraleLevel?: number; powerRating?: number };
   homeFanExpectation?: FanExpectationValue | null;
   awayFanExpectation?: FanExpectationValue | null;
 }

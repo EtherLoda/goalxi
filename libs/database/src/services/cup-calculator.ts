@@ -265,7 +265,7 @@ export function computeByeCount(
  * generator can persist it without needing a `TeamEntity` shape.
  */
 export interface SeededTeam {
-  id: string;
+  id: number | string;
   seedRank: number;
   elo: number;
 }

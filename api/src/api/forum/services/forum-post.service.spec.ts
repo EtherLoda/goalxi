@@ -21,8 +21,8 @@ describe('ForumPostService', () => {
   let threadService: jest.Mocked<ForumThreadService>;
 
   const mockThread = new ForumThreadEntity({
-    id: 'thread-1' as Uuid,
-    categoryId: 'cat-1' as Uuid,
+    id: 10,
+    categoryId: 1,
     authorId: 'user-1' as Uuid,
     title: 'Hello',
     body: 'A test thread body here.',
@@ -31,8 +31,8 @@ describe('ForumPostService', () => {
   });
 
   const mockPost = new ForumPostEntity({
-    id: 'post-1' as Uuid,
-    threadId: 'thread-1' as Uuid,
+    id: 1,
+    threadId: 10,
     authorId: 'user-2' as Uuid,
     body: 'A reply on the thread here.',
   });
@@ -95,7 +95,7 @@ describe('ForumPostService', () => {
     it('throws F002 when thread not found', async () => {
       threadRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.listByThread('missing' as Uuid, {} as any),
+        service.listByThread(999, {} as any),
       ).rejects.toBeInstanceOf(ValidationException);
     });
 
@@ -122,12 +122,12 @@ describe('ForumPostService', () => {
         groupBy: jest.fn().mockReturnThis(),
         getRawMany: jest
           .fn()
-          .mockResolvedValue([{ postId: 'post-1', count: '3' }]),
+          .mockResolvedValue([{ postId: 1, count: '3' }]),
       };
       reactionRepo.createQueryBuilder.mockReturnValue(reactionQb);
 
       const [data, pagination] = await service.listByThread(
-        'thread-1' as Uuid,
+        10,
         { page: 1, limit: 10 } as any,
       );
       expect(data).toHaveLength(1);
@@ -152,12 +152,12 @@ describe('ForumPostService', () => {
 
       const result = await service.create(
         'user-2' as Uuid,
-        'thread-1' as Uuid,
+        10,
         { body: 'A reply on the thread here.' },
       );
 
       expect(threadService.incrementReplyCounters).toHaveBeenCalledWith(
-        'thread-1',
+        10,
         'user-2',
         expect.any(Date),
       );
@@ -166,13 +166,13 @@ describe('ForumPostService', () => {
         'postCount',
         1,
       );
-      expect(result.id).toBe('post-1');
+      expect(result.id).toBe(1);
     });
 
     it('throws F002 when thread not found', async () => {
       threadRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.create('user-2' as Uuid, 'missing' as Uuid, {
+        service.create('user-2' as Uuid, 999, {
           body: 'A reply on the thread here.',
         }),
       ).rejects.toBeInstanceOf(ValidationException);
@@ -183,7 +183,7 @@ describe('ForumPostService', () => {
     it('throws F005 when requester is not author', async () => {
       postRepo.findOne.mockResolvedValue(mockPost);
       await expect(
-        service.softDelete('post-1' as Uuid, 'other-user' as Uuid),
+        service.softDelete(1, 'other-user' as Uuid),
       ).rejects.toBeInstanceOf(ValidationException);
     });
 
@@ -191,11 +191,11 @@ describe('ForumPostService', () => {
       postRepo.findOne.mockResolvedValue(mockPost);
       threadRepo.findOne.mockResolvedValue(mockThread);
 
-      await service.softDelete('post-1' as Uuid, 'user-2' as Uuid);
+      await service.softDelete(1, 'user-2' as Uuid);
 
       expect(postRepo.softRemove).toHaveBeenCalledWith(mockPost);
       expect(threadService.decrementReplyCounters).toHaveBeenCalledWith(
-        'thread-1',
+        10,
         expect.any(Date),
       );
       expect(categoryRepo.decrement).toHaveBeenCalledWith(

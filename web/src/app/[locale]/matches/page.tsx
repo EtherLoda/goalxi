@@ -42,8 +42,9 @@ function MatchesPageContent() {
   // so we don't have to subscribe to it (and so we don't re-sync on store
   // changes that originate from this effect itself).
   useEffect(() => {
-    const urlTeamId = searchParams.get("team");
-    if (!urlTeamId) return;
+    const raw = searchParams.get("team");
+    const urlTeamId = raw ? Number(raw) : null;
+    if (!urlTeamId || !Number.isFinite(urlTeamId)) return;
     if (urlTeamId !== useGameStore.getState().viewTeamId) {
       useGameStore.getState().setViewTeam(urlTeamId);
     }
@@ -82,7 +83,7 @@ function MatchesPageContent() {
   const [recentMatches, setRecentMatches] = useState<MatchWithResult[]>([]);
   const [upcomingMatches, setUpcomingMatches] = useState<MatchWithResult[]>([]);
   const [liveMatch, setLiveMatch] = useState<MatchWithResult | null>(null);
-  const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
+  const [expandedTeamId, setExpandedTeamId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [leagueName, setLeagueName] = useState<string>("");
   // Live `now` so the tactics entry button can re-render the lock countdown

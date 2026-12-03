@@ -12,7 +12,7 @@ import { FormChipStrip, type FormResult } from "@/components/match/FormChipStrip
 
 interface StandingsTableProps {
   standings: Standing[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale?: string;
   /**
    * Where the promotion / relegation cut-offs sit for THIS league. Without
@@ -61,12 +61,12 @@ export default function StandingsTable({
   const router = useRouter();
   const { viewTeamId, setViewTeam } = useGameStore();
 
-  const handleTeamClick = (clickedTeamId: string) => {
+  const handleTeamClick = (clickedTeamId: number) => {
     setViewTeam(clickedTeamId);
     router.push(clubHref(locale, clickedTeamId));
   };
 
-  const isCurrentViewTeam = (teamId: string) => {
+  const isCurrentViewTeam = (teamId: number) => {
     return viewTeamId ? viewTeamId === teamId : teamId === userTeamId;
   };
 
@@ -194,7 +194,7 @@ export default function StandingsTable({
                         )}
                         onClick={() => handleTeamClick(row.teamId)}
                       >
-                        {row.teamName || `Club ${row.teamId.slice(0, 6)}`}
+                        {row.teamName || `Club #${row.teamId}`}
                       </span>
                       {isViewingTeam && !isUserTeam && (
                         <span className="font-label text-kicker font-black uppercase tracking-widest px-1.5 py-0.5 bg-primary/20 text-primary rounded shrink-0">

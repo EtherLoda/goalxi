@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Post,
   Req,
 } from '@nestjs/common';
@@ -28,7 +29,7 @@ export class ForumReactionController {
   @Post(':postId/reactions')
   @HttpCode(HttpStatus.OK)
   async toggle(
-    @Param('postId') postId: Uuid,
+    @Param('postId', ParseIntPipe) postId: number,
     @Req() req: Request,
   ): Promise<{ data: ReactionSummaryResDto }> {
     const data = await this.reactionService.toggle(
@@ -42,7 +43,7 @@ export class ForumReactionController {
   @Get(':postId/reactions')
   @HttpCode(HttpStatus.OK)
   async list(
-    @Param('postId') postId: Uuid,
+    @Param('postId', ParseIntPipe) postId: number,
   ): Promise<{ data: ReactionListResDto }> {
     const data = await this.reactionService.listForPost(postId);
     return { data };

@@ -8,7 +8,6 @@ import {
   TeamEntity,
   TransactionEntity,
   TransactionType,
-  Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE } from '@goalxi/logger';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -34,7 +33,7 @@ import { FinanceService } from './finance.service';
 describe('FinanceService — weekly settlement', () => {
   let service: FinanceService;
   let logger: { log: jest.Mock; warn: jest.Mock; error: jest.Mock };
-  let finance: { teamId: string; balance: number };
+  let finance: { teamId: number; balance: number };
   let financeRepo: {
     findOne: jest.Mock;
     create: jest.Mock;
@@ -57,7 +56,7 @@ describe('FinanceService — weekly settlement', () => {
     transactionRepo.create.mock.calls.map(([row]: any[]) => row);
 
   beforeEach(async () => {
-    finance = { teamId: 'team-1', balance: 0 };
+    finance = { teamId: 1, balance: 0 };
 
     financeRepo = {
       findOne: jest.fn(async () => finance),
@@ -72,12 +71,12 @@ describe('FinanceService — weekly settlement', () => {
     teamRepo = {
       findOne: jest
         .fn()
-        .mockResolvedValue({ id: 'team-1', league: { tier: 4 } }),
+        .mockResolvedValue({ id: 1, league: { tier: 4 } }),
     };
     fanRepo = { findOne: jest.fn().mockResolvedValue({ totalFans: 10_000 }) };
     staffRepo = { find: jest.fn().mockResolvedValue([]) };
     stadiumRepo = { findOne: jest.fn().mockResolvedValue(null) };
-    academyRepo = { findOne: jest.fn().mockResolvedValue({ id: 'acad-1', teamId: 'team-1' }) };
+    academyRepo = { findOne: jest.fn().mockResolvedValue({ id: 1, teamId: 1 }) };
     playerRepo = {
       find: jest.fn().mockResolvedValue([{ currentWage: 10_000 }]),
     };
@@ -133,7 +132,7 @@ describe('FinanceService — weekly settlement', () => {
 
   const settle = (season = 1, week = 7) =>
     service.processWeeklySettlementAtomic(
-      'team-1' as Uuid,
+      1,
       season,
       week,
       manager as any,
@@ -141,13 +140,13 @@ describe('FinanceService — weekly settlement', () => {
 
   it('does not settle an already-settled week twice', async () => {
     finance.balance = 1_000_000;
-    transactionRepo.findOne.mockResolvedValue({ id: 'existing-sponsorship' });
+    transactionRepo.findOne.mockResolvedValue({ id: '1' });
 
     await settle();
 
     expect(transactionRepo.findOne).toHaveBeenCalledWith({
       where: {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         week: 7,
         type: TransactionType.SPONSORSHIP,

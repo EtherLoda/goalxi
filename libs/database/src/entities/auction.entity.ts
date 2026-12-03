@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { PlayerEntity } from './player.entity';
 import { TeamEntity } from './team.entity';
@@ -13,7 +12,7 @@ export enum AuctionStatus {
 }
 
 export interface BidRecord {
-    teamId: string;
+    teamId: number;
     amount: number;
     timestamp: string;
 }
@@ -25,8 +24,8 @@ export class AuctionEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_auction_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_auction_id' })
+    id!: number;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
@@ -35,8 +34,8 @@ export class AuctionEntity extends AbstractEntity {
     @JoinColumn({ name: 'player_id' })
     player?: PlayerEntity;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: Uuid;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
@@ -51,8 +50,8 @@ export class AuctionEntity extends AbstractEntity {
     @Column({ name: 'current_price', type: 'integer' })
     currentPrice!: number;
 
-    @Column({ name: 'current_bidder_id', type: 'uuid', nullable: true })
-    currentBidderId?: Uuid;
+    @Column({ name: 'current_bidder_id', type: 'int', nullable: true })
+    currentBidderId?: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'current_bidder_id' })
@@ -78,8 +77,8 @@ export class AuctionEntity extends AbstractEntity {
     status!: AuctionStatus;
 
     /** 最终获胜者 */
-    @Column({ name: 'winner_id', type: 'uuid', nullable: true })
-    winnerId?: Uuid;
+    @Column({ name: 'winner_id', type: 'int', nullable: true })
+    winnerId?: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'winner_id' })

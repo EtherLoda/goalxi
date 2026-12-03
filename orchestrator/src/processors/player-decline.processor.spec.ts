@@ -44,7 +44,7 @@ describe('PlayerDeclineProcessor', () => {
 
   const seniorPlayer = (
     id: number,
-    teamId: string,
+    teamId: number,
     age: number,
     overrides: Partial<PlayerEntity> = {},
   ): PlayerEntity =>
@@ -134,7 +134,7 @@ describe('PlayerDeclineProcessor', () => {
   // -------- 2: skips players below the start age --------
 
   it('does not decline players below DECLINE_START_AGE (no save, no decline)', async () => {
-    const youngSenior = seniorPlayer(1, 'teamA', 25);
+    const youngSenior = seniorPlayer(1, 1, 25);
     playerRepo.find.mockResolvedValue([youngSenior]);
 
     const result = await processor.process({} as Job);
@@ -149,7 +149,7 @@ describe('PlayerDeclineProcessor', () => {
   // -------- 3: declines a senior player past the threshold --------
 
   it('declines a 30-year-old senior and saves through the transaction manager', async () => {
-    const senior = seniorPlayer(1, 'teamA', 30);
+    const senior = seniorPlayer(1, 1, 30);
     playerRepo.find.mockResolvedValue([senior]);
 
     const result = await processor.process({} as Job);
@@ -180,11 +180,11 @@ describe('PlayerDeclineProcessor', () => {
   // -------- 4: skips bot teams (the team.isBot=false filter) --------
 
   it('skips players whose team is a BOT (does not decline, does not save)', async () => {
-    const botOwner = seniorPlayer(1, 'teamBot', 30, {
-      team: { id: 'teamBot', isBot: true } as any,
+    const botOwner = seniorPlayer(1, 4, 30, {
+      team: { id: 4, isBot: true } as any,
     });
-    const userOwner = seniorPlayer(2, 'teamUser', 30, {
-      team: { id: 'teamUser', isBot: false } as any,
+    const userOwner = seniorPlayer(2, 5, 30, {
+      team: { id: 5, isBot: false } as any,
     });
     playerRepo.find.mockResolvedValue([botOwner, userOwner]);
 
@@ -199,7 +199,7 @@ describe('PlayerDeclineProcessor', () => {
   });
 
   it('skips players with a null team row (defensive guard)', async () => {
-    const orphan = seniorPlayer(1, 'teamGone', 30, { team: null });
+    const orphan = seniorPlayer(6, 30 as any, 30, { team: null as any });
     playerRepo.find.mockResolvedValue([orphan]);
 
     const result = await processor.process({} as Job);
@@ -212,7 +212,7 @@ describe('PlayerDeclineProcessor', () => {
   // -------- 5: skips youth players --------
 
   it('skips youth players even when their team is non-bot', async () => {
-    const youth = seniorPlayer(1, 'teamA', 30, { isYouth: true });
+    const youth = seniorPlayer(1, 1, 30, { isYouth: true });
     playerRepo.find.mockResolvedValue([youth]);
 
     const result = await processor.process({} as Job);
@@ -224,7 +224,7 @@ describe('PlayerDeclineProcessor', () => {
   // -------- 6: skips players with no currentSkills --------
 
   it('skips players with null currentSkills without crashing', async () => {
-    const broken = seniorPlayer(1, 'teamA', 30, { currentSkills: null });
+    const broken = seniorPlayer(1, 1, 30, { currentSkills: null as any });
     playerRepo.find.mockResolvedValue([broken]);
 
     const result = await processor.process({} as Job);
@@ -242,7 +242,7 @@ describe('PlayerDeclineProcessor', () => {
     // (With p=1.5 the per-week loss is much smaller at age 40 than
     // with p=2, so we need a higher age + lower starting value to
     // actually hit the floor in a single week.)
-    const veteran = seniorPlayer(1, 'teamA', 45, {
+    const veteran = seniorPlayer(1, 1, 45, {
       currentSkills: {
         physical: { pace: 6, strength: 6 },
         technical: { finishing: 6, passing: 6, dribbling: 6, defending: 6 },
@@ -263,9 +263,9 @@ describe('PlayerDeclineProcessor', () => {
 
   it('skips the DB write when every player is below DECLINE_START_AGE (no dirty rows)', async () => {
     playerRepo.find.mockResolvedValue([
-      seniorPlayer(1, 'teamA', 22),
-      seniorPlayer(2, 'teamB', 25),
-      seniorPlayer(3, 'teamC', DECLINE_START_AGE - 1),
+      seniorPlayer(1, 1, 22),
+      seniorPlayer(2, 2, 25),
+      seniorPlayer(3, 3, DECLINE_START_AGE - 1),
     ]);
 
     const result = await processor.process({} as Job);
@@ -282,10 +282,10 @@ describe('PlayerDeclineProcessor', () => {
     // a per-player save loop would call dataSource.transaction
     // N times; the batched version must call it once.
     const players = [
-      seniorPlayer(1, 'teamA', 30),
-      seniorPlayer(2, 'teamA', 31),
-      seniorPlayer(3, 'teamB', 32),
-      seniorPlayer(4, 'teamB', 33),
+      seniorPlayer(1, 1, 30),
+      seniorPlayer(2, 1, 31),
+      seniorPlayer(3, 2, 32),
+      seniorPlayer(4, 2, 33),
     ];
     playerRepo.find.mockResolvedValue(players);
 
@@ -302,7 +302,7 @@ describe('PlayerDeclineProcessor', () => {
     // Per the pure-function spec, age 28 returns the original
     // value unchanged. The processor therefore must not flag
     // the player as dirty.
-    const atBoundary = seniorPlayer(1, 'teamA', DECLINE_START_AGE);
+    const atBoundary = seniorPlayer(1, 1, DECLINE_START_AGE);
     playerRepo.find.mockResolvedValue([atBoundary]);
 
     const result = await processor.process({} as Job);
@@ -313,7 +313,7 @@ describe('PlayerDeclineProcessor', () => {
   });
 
   it('declines a player at age 29 (first age where decline fires)', async () => {
-    const justOver = seniorPlayer(1, 'teamA', DECLINE_START_AGE + 1);
+    const justOver = seniorPlayer(1, 1, DECLINE_START_AGE + 1);
     playerRepo.find.mockResolvedValue([justOver]);
 
     const result = await processor.process({} as Job);
@@ -365,9 +365,9 @@ describe('PlayerDeclineProcessor', () => {
     });
 
     // Starting at exact integer 18.0 -> any drop crosses 18 -> 17.
-    const veteran = seniorPlayer(7, 'team-user', 32, {
+    const veteran = seniorPlayer(7, 1, 32, {
       name: 'Veteran',
-      team: { id: 'team-user', isBot: false, userId: 'user-7' } as any,
+      team: { id: 1, isBot: false, userId: 'user-7' } as any,
     });
     playerRepo.find.mockResolvedValue([veteran]);
 
@@ -376,7 +376,7 @@ describe('PlayerDeclineProcessor', () => {
     expect(playerTxSave).toHaveBeenCalledWith([veteran]);
     expect(insertValues).toHaveBeenCalledWith(
       expect.objectContaining({
-        teamId: 'team-user',
+        teamId: 1,
         season: 2,
         week: 4,
         playerUpdates: expect.arrayContaining([
@@ -413,7 +413,7 @@ describe('PlayerDeclineProcessor', () => {
       return cb(mgr);
     });
 
-    const veteran = seniorPlayer(9, 'team-user', 32);
+    const veteran = seniorPlayer(9, 1, 32);
     playerRepo.find.mockResolvedValue([veteran]);
 
     const result = await processor.process({

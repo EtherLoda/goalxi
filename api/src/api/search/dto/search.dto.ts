@@ -1,7 +1,4 @@
-import {
-  NumberFieldOptional,
-  UUIDFieldOptional,
-} from '@/decorators/field.decorators';
+import { NumberFieldOptional } from '@/decorators/field.decorators';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class SearchTeamsReqDto {
@@ -11,8 +8,8 @@ export class SearchTeamsReqDto {
   q: string;
 
   @IsOptional()
-  @UUIDFieldOptional()
-  leagueId?: string;
+  @NumberFieldOptional({ int: true, min: 1 })
+  leagueId?: number;
 
   @IsOptional()
   @NumberFieldOptional({ min: 1, max: 50 })
@@ -27,8 +24,8 @@ export class SearchPlayersReqDto {
   q?: string;
 
   @IsOptional()
-  @UUIDFieldOptional()
-  leagueId?: string;
+  @NumberFieldOptional({ int: true, min: 1 })
+  leagueId?: number;
 
   @IsOptional()
   @NumberFieldOptional({ min: 1, max: 50 })

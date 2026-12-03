@@ -62,7 +62,7 @@ describe('PlayerService', () => {
     it('should create a player with teamId', async () => {
       const createDto: CreatePlayerReqDto = {
         name: 'Test Player',
-        teamId: 'team-uuid',
+        teamId: 1,
       };
 
       jest
@@ -79,7 +79,7 @@ describe('PlayerService', () => {
       const result = await service.create(createDto);
 
       expect(result).toBeDefined();
-      expect(result.teamId).toBe('team-uuid');
+      expect(result.teamId).toBe(1);
     });
   });
 
@@ -87,13 +87,13 @@ describe('PlayerService', () => {
     it('should update player teamId', async () => {
       const playerId = 100000001;
       const updateDto: UpdatePlayerReqDto = {
-        teamId: 'new-team-uuid',
+        teamId: 2,
       };
 
       const mockPlayer = Object.assign(new PlayerEntity(), {
         id: playerId,
         name: 'Test Player',
-        teamId: 'old-team-uuid',
+        teamId: 1,
         isGoalkeeper: false,
         currentSkills: {
           physical: { pace: 70, strength: 70, stamina: 70, jumping: 70 },
@@ -132,7 +132,7 @@ describe('PlayerService', () => {
 
       await service.update(playerId, updateDto);
 
-      expect(mockPlayer.teamId).toBe('new-team-uuid');
+      expect(mockPlayer.teamId).toBe(2);
       expect(mockPlayer.save).toHaveBeenCalledTimes(1);
     });
   });
@@ -145,7 +145,7 @@ describe('PlayerService', () => {
         .spyOn(PlayerEntity.prototype, 'save')
         .mockImplementation(async function () {
           Object.assign(this, {
-            id: 'some-uuid',
+            id: 100000001,
             createdAt: new Date(),
             updatedAt: new Date(),
           });
@@ -162,7 +162,7 @@ describe('PlayerService', () => {
         .spyOn(PlayerEntity.prototype, 'save')
         .mockImplementation(async function () {
           Object.assign(this, {
-            id: 'some-uuid',
+            id: 100000001,
             createdAt: new Date(),
             updatedAt: new Date(),
           });
@@ -186,7 +186,7 @@ describe('PlayerService', () => {
         .spyOn(PlayerEntity.prototype, 'save')
         .mockImplementation(async function () {
           Object.assign(this, {
-            id: 'some-uuid',
+            id: 100000001,
             createdAt: new Date(),
             updatedAt: new Date(),
           });
@@ -219,7 +219,7 @@ describe('PlayerService', () => {
         .spyOn(PlayerEntity.prototype, 'save')
         .mockImplementation(async function () {
           Object.assign(this, {
-            id: 'some-uuid',
+            id: 100000001,
             createdAt: new Date(),
             updatedAt: new Date(),
           });
@@ -304,7 +304,7 @@ describe('PlayerService', () => {
       const player = Object.assign(new PlayerEntity(), {
         id: VALID_NUMERIC_ID,
         name: 'F1',
-        teamId: '11111111-1111-1111-1111-111111111111',
+        teamId: 1,
         team: { name: 'Hello Goalxi FC' },
         currentSkills: {
           physical: {},
@@ -330,7 +330,7 @@ describe('PlayerService', () => {
       const player = Object.assign(new PlayerEntity(), {
         id: VALID_NUMERIC_ID,
         name: 'F1',
-        teamId: '11111111-1111-1111-1111-111111111111',
+        teamId: 1,
         createdDay: currentGameDay() - 18 * GAME_SETTINGS.DAYS_PER_YEAR,
         currentInjuryValue: 45,
         injuryType: 'muscle',
@@ -351,7 +351,7 @@ describe('PlayerService', () => {
       });
       (PlayerEntity.findOne as jest.Mock).mockResolvedValue(player);
       (StaffEntity.find as jest.Mock).mockResolvedValue([
-        { teamId: '11111111-1111-1111-1111-111111111111', level: 3 },
+        { teamId: 1, level: 3 },
       ]);
 
       const result = await service.findOne(String(VALID_NUMERIC_ID));

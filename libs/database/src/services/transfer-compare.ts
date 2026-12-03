@@ -312,8 +312,8 @@ export const FRAUD_RECIPROCAL_MIN = 2;
 export const OUTLIER_FACTOR = 5;
 
 export interface PriorTrade {
-  sellerTeamId: string;
-  buyerTeamId: string;
+  sellerTeamId: number | string;
+  buyerTeamId: number | string;
   gameDay: number;
 }
 
@@ -323,7 +323,11 @@ export interface PriorTrade {
  * is likely money being moved between accounts, not a market price.
  */
 export function isReciprocalTrade(
-  sale: { sellerTeamId: string; buyerTeamId: string; gameDay: number },
+  sale: {
+    sellerTeamId: number | string;
+    buyerTeamId: number | string;
+    gameDay: number;
+  },
   prior: ReadonlyArray<PriorTrade>,
 ): boolean {
   const pair = new Set([sale.sellerTeamId, sale.buyerTeamId]);

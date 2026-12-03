@@ -14,7 +14,6 @@ import {
   LeagueEntity,
   TransactionEntity,
   TransactionType,
-  Uuid,
 } from '@goalxi/database';
 
 /**
@@ -72,12 +71,12 @@ describe('LeagueAwardService — atomic per-league awards', () => {
   /** Committed state. Only ever written by a successful transaction. */
   let events: Array<{ eventType: string; details: any }>;
   let ledger: Array<{ amount: number; type: string }>;
-  let balances: Map<string, number>;
+  let balances: Map<number, number>;
 
   /** When set, the next transaction aborts after staging, before commit. */
   let failNextCommit: string | null;
 
-  const CHAMPION = 'champion-team' as Uuid;
+  const CHAMPION = 1;
 
   /** Query-builder stub answering the latch question from committed state. */
   function latchQB() {
@@ -188,7 +187,7 @@ describe('LeagueAwardService — atomic per-league awards', () => {
     mockPlayerRepo.find.mockResolvedValue([]);
     mockPlayerRepo.findOne.mockResolvedValue(null);
     mockLeagueRepo.findOne.mockResolvedValue({
-      id: 'league-1' as Uuid,
+      id: 1,
       name: 'L1',
       tier: 1,
     } as LeagueEntity);
@@ -196,7 +195,7 @@ describe('LeagueAwardService — atomic per-league awards', () => {
       select: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
-      getRawMany: jest.fn().mockResolvedValue([{ leagueId: 'league-1' }]),
+      getRawMany: jest.fn().mockResolvedValue([{ leagueId: 1 }]),
     });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -237,8 +236,8 @@ describe('LeagueAwardService — atomic per-league awards', () => {
   /** Champion has 16 players; all 8 top-table clubs have a balance. */
   function primeFullSeason(playerCount = 16) {
     const standings = Array.from({ length: 8 }, (_, i) => ({
-      leagueId: 'league-1' as Uuid,
-      teamId: (i === 0 ? CHAMPION : `team-${i + 1}`) as Uuid,
+      leagueId: 1,
+      teamId: i === 0 ? CHAMPION : i + 1,
       position: i + 1,
       team: { name: `T${i + 1}` } as any,
     }));
@@ -350,7 +349,7 @@ describe('LeagueAwardService — atomic per-league awards', () => {
     mockStandingRepo.find.mockResolvedValue([]);
     mockStatsRepo.findOne.mockResolvedValue({
       playerId: 10,
-      leagueId: 'league-1' as Uuid,
+      leagueId: 1,
       season: 1,
       goals: 20,
       assists: 0,
@@ -358,13 +357,13 @@ describe('LeagueAwardService — atomic per-league awards', () => {
     } as any);
     mockPlayerRepo.findOne.mockResolvedValue({
       id: 10,
-      teamId: 'team-boot' as Uuid,
+      teamId: 50,
     } as any);
-    balances.set('team-boot' as Uuid, 500_000);
+    balances.set(50, 500_000);
 
     await service.processSeasonAwards(1);
 
-    expect(balances.get('team-boot' as Uuid)).toBe(600_000);
+    expect(balances.get(50)).toBe(600_000);
     expect(ledger).toContainEqual(
       expect.objectContaining({
         amount: 100_000,
@@ -380,7 +379,7 @@ describe('LeagueAwardService — atomic per-league awards', () => {
     mockStandingRepo.find.mockResolvedValue([]);
     mockStatsRepo.findOne.mockResolvedValue({
       playerId: 10,
-      leagueId: 'league-1' as Uuid,
+      leagueId: 1,
       season: 1,
       goals: 20,
       assists: 0,
@@ -388,7 +387,7 @@ describe('LeagueAwardService — atomic per-league awards', () => {
     } as any);
     mockPlayerRepo.findOne.mockResolvedValue({
       id: 10,
-      teamId: 'team-without-finance' as Uuid,
+      teamId: 99,
     } as any);
 
     await expect(service.processSeasonAwards(1)).resolves.toBeUndefined();

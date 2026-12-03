@@ -1,6 +1,12 @@
-import { Uuid } from '@/common/types/common.type';
 import { Public } from '@/decorators/public.decorator';
-import { Controller, Get, HttpCode, HttpStatus, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { StadiumService } from './stadium.service';
 
@@ -27,7 +33,7 @@ export class StadiumsController {
   @Public()
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getStadiumSummary(@Param('stadiumId') stadiumId: Uuid) {
+  async getStadiumSummary(@Param('stadiumId', ParseIntPipe) stadiumId: number) {
     return this.stadiumService.getSummaryByStadiumId(stadiumId);
   }
 }

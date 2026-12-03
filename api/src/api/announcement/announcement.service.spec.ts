@@ -45,9 +45,9 @@ describe('AnnouncementService — findBySlug', () => {
     };
   }
 
-  it('looks up by slug only for non-UUID segments', async () => {
+  it('looks up by slug only for non-numeric segments', async () => {
     const { service, whereClauses } = build({
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 101,
       slug: 'season-1-kickoff',
       title: '赛季开幕',
       content: '正文',
@@ -65,8 +65,8 @@ describe('AnnouncementService — findBySlug', () => {
     ]);
   });
 
-  it('falls back to id lookup when the URL segment is a UUID and slug is null', async () => {
-    const id = '11111111-1111-4111-8111-111111111111';
+  it('falls back to id lookup when the URL segment is numeric and slug is null', async () => {
+    const id = 101;
     const { service, whereClauses } = build({
       id,
       slug: null,
@@ -78,12 +78,12 @@ describe('AnnouncementService — findBySlug', () => {
       publishedAt: new Date('2026-11-01T00:00:00Z'),
     });
 
-    const view = await service.findBySlug(id, 'user-1', 'zh');
+    const view = await service.findBySlug(String(id), 'user-1', 'zh');
 
     expect(view.id).toBe(id);
     expect(view.slug).toBeNull();
     expect(whereClauses).toEqual([
-      { sql: 'a.slug = :slug', params: { slug: id } },
+      { sql: 'a.slug = :slug', params: { slug: String(id) } },
       { sql: 'a.id = :id', params: { id } },
     ]);
   });

@@ -9,7 +9,7 @@ import {
   type FixtureLike,
 } from './league-fixtures';
 
-const LEAGUE_ID = 'league-1';
+const LEAGUE_ID = 1;
 
 /**
  * `MatchType` values as the API serialises them.

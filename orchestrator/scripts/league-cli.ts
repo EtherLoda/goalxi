@@ -171,7 +171,7 @@ async function generatePyramid(
 
     for (let div = 1; div <= leagueCount; div++) {
       // Determine parent league
-      let parentLeagueId: string | undefined;
+      let parentLeagueId: number | undefined;
       if (tier > 1) {
         // L2-L4: parent is L(tier-1) division ceil(div/4)
         const parentDiv = Math.ceil(div / 4);

@@ -34,7 +34,7 @@ export interface AssignTeamJobPayload {
 
 export interface OnboardingAssignmentResult {
   userId: string;
-  teamId: string | null;
+  teamId: number | null;
   reused: boolean;
   /** Kept in the result shape as a derived `reused`-flipped
    *  flag so existing log consumers / dashboards keep

@@ -101,14 +101,14 @@ describe('TeamGenerator — post-enrich (batched)', () => {
   it('extracts the Chinese city prefix from "北京FC"', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     const t = {
-      id: 'T1',
+      id: 1,
       name: '北京FC',
-      leagueId: 'L1',
+      leagueId: 1,
       botLevel: 5,
     } as unknown as TeamEntity;
     teamRepo.find.mockResolvedValue([t]);
     stadiumRepo.find.mockResolvedValue([
-      { id: 'S1', teamId: 'T1' } as StadiumEntity,
+      { id: 101, teamId: 1 } as StadiumEntity,
     ]);
 
     await (gen as any).enrichAllTeams();
@@ -122,7 +122,7 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     // (id, country, province, foundedYear, jerseyColorTertiary,
     // eloRating, bio) per row.
     const teamParams = firstBindParams(dataSource.query);
-    expect(teamParams[0]).toBe('T1');
+    expect(teamParams[0]).toBe(1);
     expect(teamParams[1]).toBe('CN');
     expect(teamParams[2]).toBe('北京');
     expect(teamParams[3]).toBeGreaterThanOrEqual(1950);
@@ -134,25 +134,25 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     // Stadium update: the bind params are 2-tuples
     // (id, name) per row.
     const stadiumParams = lastBindParams(dataSource.query);
-    expect(stadiumParams[0]).toBe('S1');
+    expect(stadiumParams[0]).toBe(101);
     expect(stadiumParams[1]).toBe('北京体育中心');
   });
 
   it('maps known cities (including Chinese suffixes and 4-char cities) to exact provinces', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     teamRepo.find.mockResolvedValue([
-      { id: 'T1', name: '北京雄狮', leagueId: 'L1', botLevel: 5 },
-      { id: 'T2', name: '深圳能源', leagueId: 'L1', botLevel: 5 },
-      { id: 'T3', name: '乌鲁木齐FC', leagueId: 'L2', botLevel: 5 },
-      { id: 'T4', name: '呼和浩特钢铁', leagueId: 'L2', botLevel: 5 },
-      { id: 'T5', name: '石家庄飞鹰', leagueId: 'L2', botLevel: 5 },
+      { id: 1, name: '北京雄狮', leagueId: 1, botLevel: 5 },
+      { id: 2, name: '深圳能源', leagueId: 1, botLevel: 5 },
+      { id: 3, name: '乌鲁木齐FC', leagueId: 2, botLevel: 5 },
+      { id: 4, name: '呼和浩特钢铁', leagueId: 2, botLevel: 5 },
+      { id: 5, name: '石家庄飞鹰', leagueId: 2, botLevel: 5 },
     ] as unknown as TeamEntity[]);
     stadiumRepo.find.mockResolvedValue([
-      { id: 'S1', teamId: 'T1' },
-      { id: 'S2', teamId: 'T2' },
-      { id: 'S3', teamId: 'T3' },
-      { id: 'S4', teamId: 'T4' },
-      { id: 'S5', teamId: 'T5' },
+      { id: 101, teamId: 1 },
+      { id: 102, teamId: 2 },
+      { id: 103, teamId: 3 },
+      { id: 104, teamId: 4 },
+      { id: 105, teamId: 5 },
     ] as StadiumEntity[]);
 
     await (gen as any).enrichAllTeams();
@@ -178,9 +178,9 @@ describe('TeamGenerator — post-enrich (batched)', () => {
   it('falls back to "中国" when no province/city prefix is found', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     const t = {
-      id: 'T2',
+      id: 2,
       name: 'FC',
-      leagueId: 'L1',
+      leagueId: 1,
       botLevel: 5,
     } as unknown as TeamEntity;
     teamRepo.find.mockResolvedValue([t]);
@@ -198,9 +198,9 @@ describe('TeamGenerator — post-enrich (batched)', () => {
   it('scales ELO with botLevel', async () => {
     const { gen, teamRepo, stadiumRepo, dataSource } = build();
     const t = {
-      id: 'T3',
+      id: 3,
       name: '上海United',
-      leagueId: 'L1',
+      leagueId: 1,
       botLevel: 7,
     } as unknown as TeamEntity;
     teamRepo.find.mockResolvedValue([t]);
@@ -227,17 +227,17 @@ describe('TeamGenerator — post-enrich (batched)', () => {
     const teams: TeamEntity[] = [];
     const stadiums: StadiumEntity[] = [];
     for (let i = 0; i < 1360; i++) {
-      const id = `T${i}`;
+      const id = i + 1;
       // City names cycle through 81 L2_CITIES; the
       // city prefix parser handles every one.
       teams.push({
         id,
         name: `测试FC${i}`,
-        leagueId: 'L1',
+        leagueId: 1,
         botLevel: 5,
       } as unknown as TeamEntity);
       stadiums.push({
-        id: `S${i}`,
+        id: 1000 + id,
         teamId: id,
       } as unknown as StadiumEntity);
     }
@@ -416,7 +416,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
         // `.name` field via the `create` mock; `save`
         // is a no-op that returns whatever was passed.
         create: jest.fn((_Entity: unknown, data: any) => ({
-          id: 'mock-id',
+          id: 999,
           ...((data as object) ?? {}),
         })),
         save: jest.fn(async (rows: any) => rows),
@@ -464,7 +464,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     // styles (suffix / mascot / sponsor).
     const { gen, leagueRepo, dataSource } = buildGen();
     const league = {
-      id: 'L-1' as Uuid,
+      id: 1,
       tier: 1,
       tierDivision: 1,
       maxTeams: 16,
@@ -490,7 +490,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
       ) {
         createdNames.push(data.name);
       }
-      return { id: 'mock-id', ...data };
+      return { id: 999, ...data };
     });
 
     await gen.generateAllTeams();
@@ -560,7 +560,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     // is impossible.
     const { gen, leagueRepo, dataSource } = buildGen();
     const l1 = {
-      id: 'L1' as Uuid,
+      id: 1,
       tier: 1,
       tierDivision: 1,
       maxTeams: 8,
@@ -569,7 +569,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
       relegationSlots: 0,
     } as any;
     const l2 = {
-      id: 'L2' as Uuid,
+      id: 2,
       tier: 2,
       tierDivision: 1,
       maxTeams: 8,
@@ -587,7 +587,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
       ) {
         createdNames.push(data.name);
       }
-      return { id: 'mock-id', ...data };
+      return { id: 999, ...data };
     });
 
     await gen.generateAllTeams();
@@ -612,7 +612,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
     // silently overflow without a name.
     const { gen, leagueRepo, dataSource } = buildGen();
     const league = {
-      id: 'L-BIG' as Uuid,
+      id: 3,
       tier: 1,
       tierDivision: 1,
       // 300 > the 232-candidate L1 pool → fallback
@@ -632,7 +632,7 @@ describe('TeamGenerator — pickNamesForLeague (3-style name pool)', () => {
       ) {
         createdNames.push(data.name);
       }
-      return { id: 'mock-id', ...data };
+      return { id: 999, ...data };
     });
 
     await gen.generateAllTeams();

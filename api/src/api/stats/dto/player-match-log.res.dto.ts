@@ -6,7 +6,7 @@
  * has not been simulated yet (`homeScore`/`awayScore` are null).
  */
 export interface PlayerMatchLogEntryDto {
-  matchId: string;
+  matchId: number;
   season: number;
   round: number | null;
   scheduledAt: string;

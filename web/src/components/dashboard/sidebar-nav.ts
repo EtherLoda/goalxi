@@ -15,18 +15,18 @@ export interface SidebarNavGroup {
 export interface BuildSidebarNavOptions {
   locale: string;
   myTeam: boolean;
-  currentTeamId: string | null | undefined;
+  currentTeamId: number | string | null | undefined;
   displayTeam:
     | {
-        leagueId?: string | null;
-        stadiumId?: string | null;
+        leagueId?: number | null;
+        stadiumId?: number | null;
         userId?: string | null;
       }
     | null
     | undefined;
   ownUserId?: string | null;
   hasAcademy: boolean | null;
-  viewedAcademyId: string | null;
+  viewedAcademyId: number | null;
 }
 
 export function buildSidebarNavGroups({

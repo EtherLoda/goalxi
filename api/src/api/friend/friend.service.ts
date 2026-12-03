@@ -347,7 +347,7 @@ export class FriendService {
 
   async acceptRequest(
     viewerId: Uuid,
-    requestId: Uuid,
+    requestId: number,
   ): Promise<FriendStatusResDto> {
     const row = await this.friendshipRepository.findOne({
       where: { id: requestId },
@@ -387,7 +387,7 @@ export class FriendService {
     return { status: 'friends' };
   }
 
-  async declineRequest(viewerId: Uuid, requestId: Uuid): Promise<void> {
+  async declineRequest(viewerId: Uuid, requestId: number): Promise<void> {
     const row = await this.friendshipRepository.findOne({
       where: { id: requestId },
     });
@@ -404,7 +404,7 @@ export class FriendService {
     await this.friendshipRepository.delete({ id: row.id });
   }
 
-  async cancelRequest(viewerId: Uuid, requestId: Uuid): Promise<void> {
+  async cancelRequest(viewerId: Uuid, requestId: number): Promise<void> {
     const row = await this.friendshipRepository.findOne({
       where: { id: requestId },
     });

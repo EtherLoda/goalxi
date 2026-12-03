@@ -26,7 +26,7 @@ import { SubmitTacticsReqDto } from './submit-tactics.req.dto';
 describe('SubmitTacticsReqDto — trigger conditions survive the validation pipe', () => {
   const pipe = new ValidationPipe({ transform: true, whitelist: true });
 
-  const TEAM_ID = '8f0d3b2e-4a51-4c8b-9f36-0d5a7c1e2b44';
+  const TEAM_ID = 1;
 
   const base = {
     formation: '4-4-2',
@@ -137,7 +137,7 @@ describe('SubmitTacticsReqDto — a position move is validated, not just stored'
   const base = {
     formation: '4-4-2',
     lineup: { GK: 1001, CBL: 1002, CB: 1003, CBR: 1004, CF: 1011 },
-    teamId: '8f0d3b2e-4a51-4c8b-9f36-0d5a7c1e2b44',
+    teamId: 1,
   };
 
   const run = async (payload: unknown): Promise<SubmitTacticsReqDto> =>

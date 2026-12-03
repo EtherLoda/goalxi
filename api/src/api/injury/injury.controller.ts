@@ -5,7 +5,6 @@ import {
   Get,
   Param,
   ParseIntPipe,
-  ParseUUIDPipe,
   Query,
 } from '@nestjs/common';
 import {
@@ -43,7 +42,7 @@ export class InjuryController {
   @Get('team/:teamId/injured-players')
   async getTeamInjuredPlayers(
     @CurrentUser('id') userId: Uuid,
-    @Param('teamId', ParseUUIDPipe) teamId: Uuid,
+    @Param('teamId', ParseIntPipe) teamId: number,
   ): Promise<PlayerInjuryStatusResDto[]> {
     await this.injuryService.assertUserOwnsTeam(userId, teamId);
     return this.injuryService.getTeamInjuredPlayers(teamId);
@@ -56,7 +55,7 @@ export class InjuryController {
   @Get('team/:teamId/history')
   async getTeamInjuryHistory(
     @CurrentUser('id') userId: Uuid,
-    @Param('teamId', ParseUUIDPipe) teamId: Uuid,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @Query('limit') limit?: string,
     @Query('days') days?: string,
   ): Promise<InjuryHistoryResDto[]> {

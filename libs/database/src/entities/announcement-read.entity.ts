@@ -26,7 +26,8 @@ import { UserEntity } from './user.entity';
   'announcementId',
 ])
 export class AnnouncementReadEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
     primaryKeyConstraintName: 'PK_announcement_read_id',
   })
   id!: string;
@@ -39,8 +40,8 @@ export class AnnouncementReadEntity extends AbstractEntity {
   @JoinColumn({ name: 'user_id' })
   user?: UserEntity;
 
-  @Column({ name: 'announcement_id', type: 'uuid' })
-  announcementId!: string;
+  @Column({ name: 'announcement_id', type: 'int' })
+  announcementId!: number;
 
   @ManyToOne(() => AnnouncementEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'announcement_id' })

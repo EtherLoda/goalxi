@@ -1,4 +1,4 @@
-import { PlayerEventType, Uuid } from '@goalxi/database';
+import { PlayerEventType } from '@goalxi/database';
 
 export class CreatePlayerEventDto {
   playerId!: number;
@@ -7,7 +7,7 @@ export class CreatePlayerEventDto {
   eventType!: PlayerEventType;
   icon?: string;
   titleKey?: string;
-  matchId?: Uuid;
+  matchId?: number;
   titleData?: Record<string, any>;
   details?: any;
 }

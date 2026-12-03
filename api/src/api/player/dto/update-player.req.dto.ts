@@ -2,7 +2,6 @@ import {
   BooleanFieldOptional,
   NumberFieldOptional,
   StringFieldOptional,
-  UUIDFieldOptional,
 } from '@/decorators/field.decorators';
 import { IsInt, IsOptional, Min } from 'class-validator';
 
@@ -10,8 +9,8 @@ export class UpdatePlayerReqDto {
   @StringFieldOptional()
   name?: string;
 
-  @UUIDFieldOptional()
-  teamId?: string;
+  @NumberFieldOptional({ int: true, min: 1 })
+  teamId?: number;
 
   /** Absolute game-day on which the player was created. */
   @IsOptional()

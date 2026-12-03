@@ -20,9 +20,9 @@ describe('TrainingService', () => {
 
   const createPlayer = (overrides = {}): PlayerEntity =>
     ({
-      id: 'player-1',
+      id: 1,
       name: 'Test Player',
-      teamId: 'team-1',
+      teamId: 101,
       age: 20,
       fractionalAge: 20.5,
       isGoalkeeper: false,
@@ -44,8 +44,8 @@ describe('TrainingService', () => {
 
   const createStaff = (role: StaffRole, level: number): StaffEntity =>
     ({
-      id: `staff-${role}`,
-      teamId: 'team-1',
+      id: 10,
+      teamId: 101,
       name: 'Test Staff',
       role,
       level: level as StaffLevel,
@@ -56,11 +56,11 @@ describe('TrainingService', () => {
     }) as unknown as StaffEntity;
 
   const createAssignment = (
-    coachId: string,
-    playerId: string,
+    coachId: number,
+    playerId: number,
   ): CoachPlayerAssignmentEntity =>
     ({
-      id: `assign-${coachId}-${playerId}`,
+      id: 1,
       coachId,
       playerId,
       trainingCategory: 'technical',
@@ -120,7 +120,7 @@ describe('TrainingService', () => {
       assignmentRepo.find.mockResolvedValue([]);
       playerRepo.find.mockResolvedValue([]);
 
-      const result = await service.getWeeklyTrainingPreview('team-1', 0.1);
+      const result = await service.getWeeklyTrainingPreview(101, 0.1);
 
       expect(result).toEqual([]);
     });
@@ -129,10 +129,10 @@ describe('TrainingService', () => {
       staffRepo.find.mockResolvedValue([]);
       assignmentRepo.find.mockResolvedValue([]);
       playerRepo.find.mockResolvedValue([
-        createPlayer({ id: 'p1', name: 'Player 1' }),
+        createPlayer({ id: 1, name: 'Player 1' }),
       ]);
 
-      const result = await service.getWeeklyTrainingPreview('team-1', 0.2);
+      const result = await service.getWeeklyTrainingPreview(101, 0.2);
 
       expect(result).toHaveLength(1);
       expect(result[0].weeklyPoints).toBe(0);
@@ -143,13 +143,13 @@ describe('TrainingService', () => {
       const techCoach = createStaff(StaffRole.TECHNICAL_COACH, 5);
       staffRepo.find.mockResolvedValue([techCoach]);
 
-      const assignment = createAssignment(techCoach.id, 'player-1');
+      const assignment = createAssignment(techCoach.id, 1);
       assignmentRepo.find.mockResolvedValue([assignment]);
 
-      const player = createPlayer({ id: 'player-1', name: 'Test Player' });
+      const player = createPlayer({ id: 1, name: 'Test Player' });
       playerRepo.find.mockResolvedValue([player]);
 
-      const result = await service.getWeeklyTrainingPreview('team-1', 0.2);
+      const result = await service.getWeeklyTrainingPreview(101, 0.2);
 
       expect(result).toHaveLength(1);
       expect(result[0].weeklyPoints).toBeGreaterThan(0);
@@ -162,18 +162,18 @@ describe('TrainingService', () => {
       techCoach.trainedSkill = 'passing';
       staffRepo.find.mockResolvedValue([techCoach]);
       assignmentRepo.find.mockResolvedValue([
-        createAssignment(techCoach.id, 'player-1'),
+        createAssignment(techCoach.id, 1),
       ]);
 
       playerRepo.find.mockResolvedValue([
-        createPlayer({ id: 'player-1', name: 'Low minutes', recentMatchMinutes: 0 }),
+        createPlayer({ id: 1, name: 'Low minutes', recentMatchMinutes: 0 }),
       ]);
-      const lowMinutes = await service.getWeeklyTrainingPreview('team-1', 0.2);
+      const lowMinutes = await service.getWeeklyTrainingPreview(101, 0.2);
 
       playerRepo.find.mockResolvedValue([
-        createPlayer({ id: 'player-1', name: 'Full minutes', recentMatchMinutes: 180 }),
+        createPlayer({ id: 1, name: 'Full minutes', recentMatchMinutes: 180 }),
       ]);
-      const fullMinutes = await service.getWeeklyTrainingPreview('team-1', 0.2);
+      const fullMinutes = await service.getWeeklyTrainingPreview(101, 0.2);
 
       expect(lowMinutes[0].trainedSkill).toBe('passing');
       expect(fullMinutes[0].trainedSkill).toBe('passing');
@@ -187,11 +187,11 @@ describe('TrainingService', () => {
       staffRepo.find.mockResolvedValue([]);
       assignmentRepo.find.mockResolvedValue([]);
       playerRepo.find.mockResolvedValue([
-        createPlayer({ id: 'p1', name: 'Adult', isYouth: false }),
-        createPlayer({ id: 'p2', name: 'Youth', isYouth: true }),
+        createPlayer({ id: 1, name: 'Adult', isYouth: false }),
+        createPlayer({ id: 2, name: 'Youth', isYouth: true }),
       ]);
 
-      const result = await service.getWeeklyTrainingPreview('team-1', 0.1);
+      const result = await service.getWeeklyTrainingPreview(101, 0.1);
 
       expect(result).toHaveLength(1);
       expect(result[0].playerName).toBe('Adult');

@@ -56,8 +56,8 @@ export enum YouthMatchKind {
 // Youth tick / academy fixture list (RFC 0002, migration 1789540000000).
 @Index(['isYouth', 'season', 'week'])
 export class MatchEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_match_id' })
+    id!: number;
 
     /**
      * RFC 0002: nullable. A youth academy fixture has no league — it is the
@@ -65,8 +65,8 @@ export class MatchEntity extends AbstractEntity {
      * to `league` is still in place (migration 1789530000000 only dropped
      * NOT NULL), so a non-null value is always a real league.
      */
-    @Column({ name: 'league_id', type: 'uuid', nullable: true })
-    leagueId!: string | null;
+    @Column({ name: 'league_id', type: 'int', nullable: true })
+    leagueId!: number | null;
 
     @ManyToOne(() => LeagueEntity)
     @JoinColumn({ name: 'league_id' })
@@ -86,15 +86,15 @@ export class MatchEntity extends AbstractEntity {
     @Column({ type: 'int', name: 'round', nullable: true })
     round?: number;
 
-    @Column({ name: 'home_team_id', type: 'uuid' })
-    homeTeamId!: string;
+    @Column({ name: 'home_team_id', type: 'int' })
+    homeTeamId!: number;
 
     @ManyToOne(() => TeamEntity, { eager: true })
     @JoinColumn({ name: 'home_team_id' })
     homeTeam?: TeamEntity;
 
-    @Column({ name: 'away_team_id', type: 'uuid' })
-    awayTeamId!: string;
+    @Column({ name: 'away_team_id', type: 'int' })
+    awayTeamId!: number;
 
     @ManyToOne(() => TeamEntity, { eager: true })
     @JoinColumn({ name: 'away_team_id' })
@@ -208,8 +208,8 @@ export class MatchEntity extends AbstractEntity {
     hasPenaltyShootout!: boolean;
 
     /** 升降级附加赛时：低级联赛ID（高级联赛ID用 leagueId） */
-    @Column({ name: 'lower_league_id', type: 'uuid', nullable: true })
-    lowerLeagueId?: string | null;
+    @Column({ name: 'lower_league_id', type: 'int', nullable: true })
+    lowerLeagueId?: number | null;
 
     /**
      * `processAfterPlayoffsComplete` (orchestrator's
@@ -299,8 +299,8 @@ export class MatchEntity extends AbstractEntity {
      * we keep `youthLeagueId` to preserve the 1:1 mapping to the
      * `youth_league` table and to make JOINs cheap.
      */
-    @Column({ name: 'youth_league_id', type: 'uuid', nullable: true })
-    youthLeagueId?: string | null;
+    @Column({ name: 'youth_league_id', type: 'int', nullable: true })
+    youthLeagueId?: number | null;
 
     @ManyToOne(() => require('./youth-league.entity').YouthLeagueEntity, {
       nullable: true,
@@ -315,8 +315,8 @@ export class MatchEntity extends AbstractEntity {
      * stadium row. Nullable so historic matches pre-dating the column
      * remain valid even if their team has since been deleted.
      */
-    @Column({ name: 'stadium_id', type: 'uuid', nullable: true })
-    stadiumId?: string | null;
+    @Column({ name: 'stadium_id', type: 'int', nullable: true })
+    stadiumId?: number | null;
 
     @ManyToOne(() => StadiumEntity, { nullable: true })
     @JoinColumn({ name: 'stadium_id' })

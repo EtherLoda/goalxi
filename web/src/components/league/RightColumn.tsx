@@ -12,10 +12,10 @@ import type { LeagueZoneModel } from "@/lib/league-zones";
 
 interface RightColumnProps {
   standings: Standing[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale?: string;
   /** League id for lazy-loading the squad condition tab on demand. */
-  leagueId?: string;
+  leagueId?: number | string;
   /** Promotion / relegation cut-offs for this league, for the standings zones. */
   zones?: LeagueZoneModel | null;
   /** Optional preloaded squad condition board. */

@@ -146,21 +146,21 @@ export class LeagueAwardService {
       .andWhere('match.type IN (:...types)', {
         types: [MatchType.LEAGUE, MatchType.PLAYOFF],
       })
-      .getRawMany<{ leagueId: string }>();
+      .getRawMany<{ leagueId: number | string }>();
 
     this.logger.info(
       `[LeagueAward] Processing awards for ${leagues.length} league(s) in season ${season}`,
     );
 
     for (const { leagueId } of leagues) {
-      await this.processLeagueAwards(leagueId, season);
+      await this.processLeagueAwards(Number(leagueId), season);
     }
 
     this.logger.info(`[LeagueAward] Season ${season} awards processed`);
   }
 
   private async processLeagueAwards(
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     // ONE transaction for all five award paths.
@@ -215,7 +215,9 @@ export class LeagueAwardService {
         .andWhere('pe.eventType = :eventType', {
           eventType: PlayerEventType.CHAMPIONSHIP_TITLE,
         })
-        .andWhere("pe.details->>'leagueId' = :leagueId", { leagueId })
+        .andWhere("pe.details->>'leagueId' = :leagueId", {
+          leagueId: String(leagueId),
+        })
         .getOne();
 
       if (existingAwards) {
@@ -242,12 +244,12 @@ export class LeagueAwardService {
    */
   private async awardPrizeMoney(
     manager: EntityManager,
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     // 获取联赛信息获取tier
     const league = await manager.getRepository(LeagueEntity).findOne({
-      where: { id: leagueId as any },
+      where: { id: leagueId },
     });
     if (!league) return;
 
@@ -290,14 +292,14 @@ export class LeagueAwardService {
       // re-reading under `FOR UPDATE` is correct and idempotent within a
       // transaction (it does not self-deadlock).
       const finance = await financeRepo.findOne({
-        where: { teamId: standing.teamId as any },
+        where: { teamId: standing.teamId },
         lock: { mode: 'pessimistic_write' },
       });
 
       if (finance) {
         // 创建交易记录
         const transaction = transactionRepo.create({
-          teamId: standing.teamId as any,
+          teamId: standing.teamId,
           amount: prizeAmount,
           type: TransactionType.PRIZE_MONEY,
           season,
@@ -326,13 +328,13 @@ export class LeagueAwardService {
 
   private async awardGoldenBoot(
     manager: EntityManager,
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     const topScorer = await manager
       .getRepository(PlayerCompetitionStatsEntity)
       .findOne({
-        where: { leagueId: leagueId as any, season },
+        where: { leagueId, season },
         order: { goals: 'DESC', playerId: 'ASC' },
       });
 
@@ -366,13 +368,13 @@ export class LeagueAwardService {
 
   private async awardAssistsLeader(
     manager: EntityManager,
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     const topAssister = await manager
       .getRepository(PlayerCompetitionStatsEntity)
       .findOne({
-        where: { leagueId: leagueId as any, season },
+        where: { leagueId, season },
         order: { assists: 'DESC', playerId: 'ASC' },
       });
 
@@ -404,13 +406,13 @@ export class LeagueAwardService {
 
   private async awardTacklesLeader(
     manager: EntityManager,
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     const topTackler = await manager
       .getRepository(PlayerCompetitionStatsEntity)
       .findOne({
-        where: { leagueId: leagueId as any, season },
+        where: { leagueId, season },
         order: { tackles: 'DESC', playerId: 'ASC' },
       });
 
@@ -442,7 +444,7 @@ export class LeagueAwardService {
 
   private async awardChampion(
     manager: EntityManager,
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     const standingRepo = manager.getRepository(LeagueStandingEntity);
@@ -458,7 +460,7 @@ export class LeagueAwardService {
 
     // Find all players from the champion team
     const championPlayers = await manager.getRepository(PlayerEntity).find({
-      where: { teamId: champion.teamId as any },
+      where: { teamId: champion.teamId },
     });
 
     // Create a championship event for each player on the team.

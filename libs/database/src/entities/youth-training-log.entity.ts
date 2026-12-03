@@ -62,7 +62,7 @@ export interface YouthTpBreakdown {
 @Entity('youth_training_log')
 @Index(['playerId', 'season', 'week'])
 export class YouthTrainingLogEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_youth_training_log_id' })
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_youth_training_log_id' })
     id!: string;
 
     // `player.id` is an incrementing INTEGER, not a uuid (see
@@ -75,8 +75,8 @@ export class YouthTrainingLogEntity extends AbstractEntity {
     @JoinColumn({ name: 'player_id' })
     player?: PlayerEntity;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'team_id' })

@@ -191,7 +191,7 @@ export class CupGenerator {
    * differ (e.g. an L1-only Senior Cup where every round is PROPER).
    */
   private async createRounds(
-    cupId: string,
+    cupId: number,
     structure: ReturnType<typeof calculateEntryRounds>,
     initDate?: Date,
   ): Promise<CupRoundEntity[]> {
@@ -275,11 +275,11 @@ export class CupGenerator {
    * step that follows.
    */
   private async createEntries(
-    cupId: string,
+    cupId: number,
     structure: ReturnType<typeof calculateEntryRounds>,
-  ): Promise<Record<string, CupEntryEntity>> {
+  ): Promise<Record<number, CupEntryEntity>> {
     const entries: CupEntryEntity[] = [];
-    const result: Record<string, CupEntryEntity> = {};
+    const result: Record<number, CupEntryEntity> = {};
 
     for (const tierInfo of structure.entries) {
       // Fetch all teams in this tier with their league metadata
@@ -324,9 +324,9 @@ export class CupGenerator {
    * worker once R0 completes — that worker is Phase 3.
    */
   private async createRoundZeroSlots(
-    cupId: string,
+    cupId: number,
     r0Round: CupRoundEntity,
-    entriesByTeamId: Record<string, CupEntryEntity>,
+    entriesByTeamId: Record<number, CupEntryEntity>,
   ): Promise<number> {
     // Filter to teams entering at round 0 only.
     const r0Entries = Object.values(entriesByTeamId).filter(

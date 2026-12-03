@@ -101,7 +101,7 @@ export default function TransferPlayerCard({
 
   // Same contract as the standings: switch the app into this club's mode, then
   // open its page. Scouting a target should not leave you in your own club.
-  const handleTeamClick = (clickedTeamId: string) => {
+  const handleTeamClick = (clickedTeamId: number) => {
     setViewTeam(clickedTeamId);
     router.push(clubHref(locale, clickedTeamId));
   };

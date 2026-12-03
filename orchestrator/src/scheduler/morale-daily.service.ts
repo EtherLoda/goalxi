@@ -114,7 +114,7 @@ export class MoraleDailyService implements OnModuleInit, OnApplicationBootstrap 
       return { teamsProcessed: 0, moraleUpdated: 0 };
     }
 
-    const teamIds = teams.map((t) => t.id as string);
+    const teamIds = teams.map((t) => t.id);
     const psychologists = await this.staffRepository.find({
       where: {
         teamId: In(teamIds),
@@ -123,7 +123,7 @@ export class MoraleDailyService implements OnModuleInit, OnApplicationBootstrap 
       },
     });
 
-    const psychLevelByTeam = new Map<string, number>();
+    const psychLevelByTeam = new Map<number, number>();
     for (const s of psychologists) {
       const prev = psychLevelByTeam.get(s.teamId) ?? 0;
       if (s.level > prev) {
@@ -186,12 +186,12 @@ export class MoraleDailyService implements OnModuleInit, OnApplicationBootstrap 
   ): Promise<number> {
     if (teams.length === 0) return 0;
 
-    const teamIds = teams.map((t) => t.id as string);
+    const teamIds = teams.map((t) => t.id);
     const allPlayers = await this.playerRepository.find({
       where: { teamId: In(teamIds) },
     });
 
-    const playersByTeam = new Map<string, PlayerEntity[]>();
+    const playersByTeam = new Map<number, PlayerEntity[]>();
     for (const p of allPlayers) {
       if (!p.teamId) continue;
       let bucket = playersByTeam.get(p.teamId);

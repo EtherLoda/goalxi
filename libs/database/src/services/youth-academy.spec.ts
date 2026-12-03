@@ -285,16 +285,16 @@ describe('simulateYouthMatch', () => {
 describe('pairPoolTeams', () => {
   it('pairs by rating and leaves the odd team out', () => {
     const entries = [
-      { teamId: 'a', rating: 5, joinedAt: 1 },
-      { teamId: 'b', rating: 1, joinedAt: 2 },
-      { teamId: 'c', rating: 4, joinedAt: 3 },
-      { teamId: 'd', rating: 2, joinedAt: 4 },
-      { teamId: 'e', rating: 3, joinedAt: 5 },
+      { teamId: 1, rating: 5, joinedAt: 1 },
+      { teamId: 2, rating: 1, joinedAt: 2 },
+      { teamId: 3, rating: 4, joinedAt: 3 },
+      { teamId: 4, rating: 2, joinedAt: 4 },
+      { teamId: 5, rating: 3, joinedAt: 5 },
     ];
     const { pairs, leftovers } = pairPoolTeams(entries);
     expect(pairs).toHaveLength(2);
     expect(leftovers).toHaveLength(1);
-    expect(leftovers[0].teamId).toBe('a');
+    expect(leftovers[0].teamId).toBe(1);
     const paired = pairs.flat().map((entry) => entry.teamId);
     expect(new Set(paired).size).toBe(4);
   });

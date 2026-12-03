@@ -516,7 +516,7 @@ export function simulateYouthMatch(input: YouthMatchSimInput): YouthMatchSimResu
 /* ------------------------------------------------------------------ */
 
 export interface PoolEntry {
-  teamId: string;
+  teamId: number;
   rating: number;
   joinedAt: number;
 }

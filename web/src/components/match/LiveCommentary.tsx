@@ -50,8 +50,8 @@ export interface LiveCommentaryProps {
    * colour. Optional for backwards-compat; when missing, the bubble
    * falls back to the old (broken) behaviour.
    */
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   homeColor?: string | null;
   awayColor?: string | null;
   /** Venue name of the ground — only the crowd line at 0' uses it. */

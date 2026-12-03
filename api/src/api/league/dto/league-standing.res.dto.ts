@@ -3,7 +3,7 @@ import { Expose, Type } from 'class-transformer';
 export class RecentMatchDto {
   /** The match row id, so the form chips can link to the report. */
   @Expose()
-  matchId: string;
+  matchId: number;
 
   @Expose()
   result: 'W' | 'D' | 'L';
@@ -29,7 +29,7 @@ export class LeagueStandingResDto {
   position: number;
 
   @Expose()
-  teamId: string;
+  teamId: number;
 
   @Expose()
   teamName: string;

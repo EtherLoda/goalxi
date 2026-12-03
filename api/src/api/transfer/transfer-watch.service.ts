@@ -16,7 +16,7 @@ import { LessThan, Repository } from 'typeorm';
 export const TRANSFER_WATCH_MAX = 50;
 
 export interface TransferWatchDto {
-  auctionId: string;
+  auctionId: number;
   playerId: number;
   name: string;
   age: number;
@@ -39,10 +39,10 @@ export class TransferWatchService {
     private readonly teamRepo: Repository<TeamEntity>,
   ) {}
 
-  private async teamIdFor(userId: Uuid): Promise<Uuid> {
+  private async teamIdFor(userId: Uuid): Promise<number> {
     const team = await this.teamRepo.findOneBy({ userId });
     if (!team) throw new NotFoundException('User has no team');
-    return team.id as Uuid;
+    return team.id;
   }
 
   private toDto(w: TransferWatchEntity): TransferWatchDto {
@@ -69,9 +69,9 @@ export class TransferWatchService {
     return rows.map((r) => this.toDto(r));
   }
 
-  async add(userId: Uuid, auctionId: string): Promise<TransferWatchDto> {
+  async add(userId: Uuid, auctionId: number): Promise<TransferWatchDto> {
     const teamId = await this.teamIdFor(userId);
-    const existing = await this.watchRepo.findOneBy({ teamId, auctionId: auctionId as Uuid });
+    const existing = await this.watchRepo.findOneBy({ teamId, auctionId });
     if (existing) return this.toDto(existing);
 
     const count = await this.watchRepo.countBy({ teamId });
@@ -79,7 +79,7 @@ export class TransferWatchService {
       throw new BadRequestException(`Interest list is full (${TRANSFER_WATCH_MAX})`);
     }
     const auction = await this.auctionRepo.findOne({
-      where: { id: auctionId as Uuid },
+      where: { id: auctionId },
       relations: ['player', 'team'],
     });
     if (!auction) throw new NotFoundException('Auction not found');
@@ -91,7 +91,7 @@ export class TransferWatchService {
     const row = await this.watchRepo.save(
       new TransferWatchEntity({
         teamId,
-        auctionId: auction.id as Uuid,
+        auctionId: auction.id,
         playerId: p.id,
         playerName: p.name,
         age,
@@ -105,9 +105,9 @@ export class TransferWatchService {
     return this.toDto(row);
   }
 
-  async remove(userId: Uuid, auctionId: string): Promise<void> {
+  async remove(userId: Uuid, auctionId: number): Promise<void> {
     const teamId = await this.teamIdFor(userId);
-    await this.watchRepo.delete({ teamId, auctionId: auctionId as Uuid });
+    await this.watchRepo.delete({ teamId, auctionId });
   }
 
   async clearEnded(userId: Uuid): Promise<number> {

@@ -13,22 +13,22 @@ import {
 @Entity('season_result')
 @Unique(['teamId', 'season'])
 export class SeasonResultEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_season_result_id' })
+    id: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
     team: TeamEntity;
 
-    @Column({ name: 'team_id' })
-    teamId: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId: number;
 
     @ManyToOne(() => LeagueEntity)
     @JoinColumn({ name: 'league_id' })
     league: LeagueEntity;
 
-    @Column({ name: 'league_id' })
-    leagueId: string;
+    @Column({ name: 'league_id', type: 'int' })
+    leagueId: number;
 
     @Column()
     season: number;

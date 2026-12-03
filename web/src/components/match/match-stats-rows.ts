@@ -57,8 +57,8 @@ interface SideCounts {
 /** Walk the events once and count the ones that match, per side. */
 function tally(
   events: readonly MatchEvent[],
-  homeTeamId: string | null,
-  awayTeamId: string | null,
+  homeTeamId: number | string | null,
+  awayTeamId: number | string | null,
   predicate: (event: MatchEvent) => boolean,
 ): SideCounts {
   const counts: SideCounts = { home: 0, away: 0 };
@@ -94,8 +94,8 @@ function toNumber(value: unknown): number {
 export function buildStatRows(
   stats: MatchStatsRes | null,
   events: readonly MatchEvent[],
-  homeTeamId: string | null,
-  awayTeamId: string | null,
+  homeTeamId: number | string | null,
+  awayTeamId: number | string | null,
 ): StatRow[] {
   if (!stats) return [];
 

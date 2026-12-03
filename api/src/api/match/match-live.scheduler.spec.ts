@@ -47,13 +47,13 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
   const mkEvent = (overrides: Partial<MatchEventEntity>) =>
     ({
       id: overrides.id ?? `evt-${Math.random()}`,
-      matchId: overrides.matchId ?? 'match-1',
+      matchId: overrides.matchId ?? 1,
       minute: overrides.minute ?? 0,
       typeName: overrides.typeName ?? 'pass',
       isHome: overrides.isHome ?? true,
       data: overrides.data ?? null,
       eventScheduledTime: overrides.eventScheduledTime ?? new Date(),
-      teamId: overrides.teamId ?? 'team-1',
+      teamId: overrides.teamId ?? 1,
       playerId: overrides.playerId ?? null,
       relatedPlayerId: overrides.relatedPlayerId ?? null,
       isRevealed: overrides.isRevealed ?? false,
@@ -65,7 +65,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
   // sensible 1H regulation band without per-test wiring.
   const mkMatch = (overrides: Partial<MatchEntity> = {}) =>
     ({
-      id: overrides.id ?? 'match-1',
+      id: overrides.id ?? 1,
       scheduledAt: overrides.scheduledAt ?? new Date(Date.now() - 30 * 60_000),
       firstHalfInjuryTime: overrides.firstHalfInjuryTime ?? 0,
       secondHalfInjuryTime: overrides.secondHalfInjuryTime ?? 0,
@@ -156,7 +156,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'g1',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'goal',
         isHome: true,
         minute: 12,
@@ -164,7 +164,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-1', homeGoals: '1', awayGoals: '0' },
+        { matchId: 1, homeGoals: '1', awayGoals: '0' },
       ]),
     );
     // Wall-clock minute: kickoff was 30 min ago, no injury, no ET →
@@ -174,11 +174,11 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
 
     await scheduler.processRevealableEvents();
 
-    expect(matchLiveGateway.broadcastEvents).toHaveBeenCalledWith('match-1', [
+    expect(matchLiveGateway.broadcastEvents).toHaveBeenCalledWith(1, [
       expect.objectContaining({ id: 'g1', minute: 12, type: 'goal' }),
     ]);
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-1',
+      1,
       1,
       0,
       30,
@@ -193,7 +193,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'g2',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'goal',
         isHome: true,
         minute: 47,
@@ -201,7 +201,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-1', homeGoals: '2', awayGoals: '0' },
+        { matchId: 1, homeGoals: '2', awayGoals: '0' },
       ]),
     );
     // Same 30-min-into-1H match as the prior test.
@@ -210,7 +210,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     await scheduler.processRevealableEvents();
 
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-1',
+      1,
       2,
       0,
       30,
@@ -226,7 +226,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'g3',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'goal',
         isHome: false,
         minute: 78,
@@ -234,7 +234,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-1', homeGoals: '2', awayGoals: '1' },
+        { matchId: 1, homeGoals: '2', awayGoals: '1' },
       ]),
     );
     matchRepository.find.mockResolvedValue([mkMatch()]);
@@ -242,7 +242,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     await scheduler.processRevealableEvents();
 
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-1',
+      1,
       2,
       1,
       30,
@@ -256,7 +256,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'pg1',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'penalty_goal',
         isHome: true,
         minute: 90,
@@ -264,7 +264,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-1', homeGoals: '1', awayGoals: '0' },
+        { matchId: 1, homeGoals: '1', awayGoals: '0' },
       ]),
     );
     matchRepository.find.mockResolvedValue([mkMatch()]);
@@ -272,7 +272,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     await scheduler.processRevealableEvents();
 
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-1',
+      1,
       1,
       0,
       30,
@@ -288,7 +288,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'y1',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'yellow_card',
         isHome: true,
         minute: 22,
@@ -296,7 +296,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-1', homeGoals: '0', awayGoals: '0' },
+        { matchId: 1, homeGoals: '0', awayGoals: '0' },
       ]),
     );
     matchRepository.find.mockResolvedValue([mkMatch()]);
@@ -306,7 +306,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     expect(matchLiveGateway.broadcastEvents).toHaveBeenCalledTimes(1);
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledTimes(1);
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-1',
+      1,
       0,
       0,
       30, // wall-clock minute derived from kickoff − 30 min
@@ -350,7 +350,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'g1',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'goal',
         isHome: true,
         minute: 12,
@@ -358,7 +358,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-1', homeGoals: '1', awayGoals: '0' },
+        { matchId: 1, homeGoals: '1', awayGoals: '0' },
       ]),
     );
     matchRepository.find.mockResolvedValue([mkMatch()]);
@@ -370,7 +370,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
       { isRevealed: true },
     );
     expect(matchCacheService.invalidateMatchCache).toHaveBeenCalledWith(
-      'match-1',
+      1,
     );
   });
 
@@ -381,14 +381,14 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'm1-g1',
-        matchId: 'match-A',
+        matchId: 10,
         typeName: 'goal',
         isHome: true,
         minute: 5,
       }),
       mkEvent({
         id: 'm2-g1',
-        matchId: 'match-B',
+        matchId: 20,
         typeName: 'goal',
         isHome: false,
         minute: 30,
@@ -396,14 +396,14 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
       mockAggregateQuery([
-        { matchId: 'match-A', homeGoals: '1', awayGoals: '0' },
-        { matchId: 'match-B', homeGoals: '0', awayGoals: '1' },
+        { matchId: 10, homeGoals: '1', awayGoals: '0' },
+        { matchId: 20, homeGoals: '0', awayGoals: '1' },
       ]),
     );
     // Both matches at the same wall-clock position (30 min in).
     matchRepository.find.mockResolvedValue([
-      mkMatch({ id: 'match-A' }),
-      mkMatch({ id: 'match-B' }),
+      mkMatch({ id: 10 }),
+      mkMatch({ id: 20 }),
     ]);
 
     await scheduler.processRevealableEvents();
@@ -416,13 +416,13 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     expect(matchLiveGateway.broadcastEvents).toHaveBeenCalledTimes(2);
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledTimes(2);
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-A',
+      10,
       1,
       0,
       30,
     );
     expect(matchLiveGateway.broadcastScoreUpdate).toHaveBeenCalledWith(
-      'match-B',
+      20,
       0,
       1,
       30,
@@ -433,7 +433,7 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
     eventRepository.find.mockResolvedValue([
       mkEvent({
         id: 'evt-g1',
-        matchId: 'match-1',
+        matchId: 1,
         typeName: 'goal',
         playerId: 7,
         relatedPlayerId: 8,
@@ -449,12 +449,12 @@ describe('MatchLiveScheduler — processRevealableEvents (B6/B7)', () => {
       }),
     ]);
     eventRepository.createQueryBuilder.mockReturnValue(
-      mockAggregateQuery([{ matchId: 'match-1', homeGoals: '1', awayGoals: '0' }]),
+      mockAggregateQuery([{ matchId: 1, homeGoals: '1', awayGoals: '0' }]),
     );
-    matchRepository.find.mockResolvedValue([mkMatch({ id: 'match-1' })]);
+    matchRepository.find.mockResolvedValue([mkMatch({ id: 1 })]);
     (eventRepository.query as jest.Mock).mockResolvedValue([
       {
-        matchId: 'match-1',
+        matchId: 1,
         names: {
           h: 'Home FC',
           a: 'Away FC',

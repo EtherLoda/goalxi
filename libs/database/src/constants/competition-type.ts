@@ -50,7 +50,7 @@ export enum CompetitionType {
  */
 export function competitionTypeForMatch(match: {
   type: string;
-  youthLeagueId?: string | null;
+  youthLeagueId?: number | null;
 }): CompetitionType {
   if (match.youthLeagueId) return CompetitionType.YOUTH;
   if (match.type === "cup") return CompetitionType.CUP;

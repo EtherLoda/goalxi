@@ -27,7 +27,7 @@ function makeT(): jest.Mock<string, [string]> {
 function baseEvent(overrides: Partial<MatchEvent> = {}): MatchEvent {
   return {
     id: `evt-${overrides.minute ?? 0}-${overrides.type ?? 'goal'}`,
-    matchId: 'm1',
+    matchId: 1,
     minute: 0,
     second: 0,
     type: 'goal',
@@ -1821,7 +1821,7 @@ describe('turnover side resolution', () => {
     type: 'turnover',
     typeName: 'turnover',
     // The API's event cache used to drop `isHome`; the id is what remains.
-    teamId: 'away-id',
+    teamId: 2,
     data: {
       sequence: { attackPush: { success: false, defendingPlayer: 'Wei Deng' } },
     },
@@ -1830,8 +1830,8 @@ describe('turnover side resolution', () => {
   it('recovers the side from teamId when isHome is missing', () => {
     const { t, seen } = keysT();
     formatEventCommentary(awayTurnover, 'Hello Goalxi FC', '潍坊化工', t, {
-      homeTeamId: 'home-id',
-      awayTeamId: 'away-id',
+      homeTeamId: 1,
+      awayTeamId: 2,
     });
     expect(seen[0].startsWith('turnover_stopped.tpl_')).toBe(true);
   });
@@ -1842,7 +1842,7 @@ describe('turnover side resolution', () => {
       baseEvent({
         type: 'turnover',
         typeName: 'turnover',
-        teamId: 'away-id',
+        teamId: 2,
         data: {
           sequence: {
             attackPush: {

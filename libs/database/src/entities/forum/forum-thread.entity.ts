@@ -26,13 +26,14 @@ export class ForumThreadEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'int',
     primaryKeyConstraintName: 'PK_forum_thread_id',
   })
-  id!: Uuid;
+  id!: number;
 
-  @Column({ name: 'category_id', type: 'uuid' })
-  categoryId: Uuid;
+  @Column({ name: 'category_id', type: 'int' })
+  categoryId: number;
 
   @ManyToOne(() => ForumCategoryEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'category_id' })

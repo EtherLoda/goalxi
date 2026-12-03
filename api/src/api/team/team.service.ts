@@ -1,6 +1,5 @@
 import { OffsetPaginatedDto } from '@/common/dto/offset-pagination/paginated.dto';
 import { Uuid } from '@/common/types/common.type';
-import { isUuid } from '@/common/utils/is-uuid.util';
 import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
 import { paginate } from '@/utils/offset-pagination';
@@ -80,12 +79,12 @@ export class TeamService {
   }
 
   /**
-   * Resolve a path parameter that may carry either a UUID or a 5-char short code.
+   * Resolve a path parameter that may carry either a numeric ID or a 5-char short code.
    * Throws ValidationException if neither format is recognized.
    */
   private async resolveTeam(idOrCode: string): Promise<TeamEntity> {
-    if (isUuid(idOrCode)) {
-      return TeamEntity.findOneByOrFail({ id: idOrCode as Uuid });
+    if (/^\d+$/.test(idOrCode)) {
+      return TeamEntity.findOneByOrFail({ id: Number(idOrCode) });
     }
     if (isValidShortCode(idOrCode)) {
       const team = await TeamEntity.findOneBy({
@@ -97,7 +96,7 @@ export class TeamService {
     }
     throw new ValidationException(
       ErrorCode.E002,
-      'Invalid team identifier (expected UUID or 5-char short code)',
+      'Invalid team identifier (expected numeric ID or 5-char short code)',
     );
   }
 
@@ -122,7 +121,7 @@ export class TeamService {
     const [league, standing, manager, stadium, fan, matches] =
       await Promise.all([
         team.leagueId
-          ? LeagueEntity.findOneBy({ id: team.leagueId as Uuid })
+          ? LeagueEntity.findOneBy({ id: team.leagueId })
           : Promise.resolve(null),
         LeagueStandingEntity.findOne({
           where: { teamId: team.id },
@@ -235,7 +234,7 @@ export class TeamService {
    * ownership check + update is fine for an endpoint that
    * fires at most once per onboarding flow.
    */
-  async isOwnedBy(teamId: Uuid, userId: Uuid): Promise<boolean> {
+  async isOwnedBy(teamId: number, userId: Uuid): Promise<boolean> {
     assert(teamId, 'teamId is required');
     assert(userId, 'userId is required');
     const team = await TeamEntity.findOne({
@@ -330,7 +329,7 @@ export class TeamService {
     return this.mapToResDto(team);
   }
 
-  async update(id: Uuid, reqDto: UpdateTeamReqDto): Promise<TeamResDto> {
+  async update(id: number, reqDto: UpdateTeamReqDto): Promise<TeamResDto> {
     assert(id, 'id is required');
     const team = await TeamEntity.findOneByOrFail({ id });
 
@@ -403,7 +402,7 @@ export class TeamService {
    * engine already understands.
    */
   async updateBenchConfig(
-    id: Uuid,
+    id: number,
     benchConfigBody: BenchConfigBodyDto,
   ): Promise<TeamResDto> {
     assert(id, 'id is required');
@@ -476,7 +475,7 @@ export class TeamService {
     });
   }
 
-  async delete(id: Uuid): Promise<void> {
+  async delete(id: number): Promise<void> {
     assert(id, 'id is required');
     const team = await TeamEntity.findOneByOrFail({ id });
     await team.softRemove();
@@ -494,7 +493,7 @@ export class TeamService {
    * algorithm fills ANY league up to 50% before round-robin).
    */
   private async listAvailableBotTeams(
-    leagueId?: string,
+    leagueId?: number,
   ): Promise<TeamResDto[]> {
     // Find the maximum tier (lowest league level)
     const maxTierResult = await LeagueEntity.createQueryBuilder('league')

@@ -23,8 +23,8 @@ export interface WeatherForecast {
 @Entity('weather')
 @Index(['date', 'locationId'], { unique: true })
 export class WeatherEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_weather_id' })
+    id!: number;
 
     @Column({ name: 'date', type: 'date' })
     date!: string; // YYYY-MM-DD format

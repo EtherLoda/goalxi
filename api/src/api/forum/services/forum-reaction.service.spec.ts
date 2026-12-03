@@ -11,15 +11,15 @@ describe('ForumReactionService', () => {
   let postRepo: jest.Mocked<Repository<ForumPostEntity>>;
 
   const mockPost = new ForumPostEntity({
-    id: 'post-1' as Uuid,
-    threadId: 'thread-1' as Uuid,
+    id: 1,
+    threadId: 10,
     authorId: 'user-1' as Uuid,
     body: 'Reply body',
   });
 
   const mockReaction = new ForumReactionEntity({
-    id: 'r-1' as Uuid,
-    postId: 'post-1' as Uuid,
+    id: '1',
+    postId: 1,
     userId: 'user-2' as Uuid,
     type: 'like' as any,
   });
@@ -60,7 +60,7 @@ describe('ForumReactionService', () => {
     it('throws F003 when post not found', async () => {
       postRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.toggle('missing' as Uuid, 'user-1' as Uuid),
+        service.toggle(999, 'user-1' as Uuid),
       ).rejects.toBeInstanceOf(ValidationException);
     });
 
@@ -70,7 +70,7 @@ describe('ForumReactionService', () => {
       reactionRepo.save.mockImplementation(async (r) => r as any);
       reactionRepo.count.mockResolvedValue(1);
 
-      const result = await service.toggle('post-1' as Uuid, 'user-2' as Uuid);
+      const result = await service.toggle(1, 'user-2' as Uuid);
       expect(reactionRepo.save).toHaveBeenCalled();
       expect(result).toEqual({ count: 1, hasReacted: true });
     });
@@ -80,8 +80,8 @@ describe('ForumReactionService', () => {
       reactionRepo.findOne.mockResolvedValue(mockReaction);
       reactionRepo.count.mockResolvedValue(0);
 
-      const result = await service.toggle('post-1' as Uuid, 'user-2' as Uuid);
-      expect(reactionRepo.delete).toHaveBeenCalledWith({ id: 'r-1' });
+      const result = await service.toggle(1, 'user-2' as Uuid);
+      expect(reactionRepo.delete).toHaveBeenCalledWith({ id: '1' });
       expect(result).toEqual({ count: 0, hasReacted: false });
     });
   });
@@ -95,7 +95,7 @@ describe('ForumReactionService', () => {
       );
       reactionRepo.find.mockResolvedValue([r1]);
 
-      const result = await service.listForPost('post-1' as Uuid);
+      const result = await service.listForPost(1);
       expect(result.count).toBe(1);
       expect(result.users).toEqual([{ id: 'user-2', username: 'alice' }]);
     });

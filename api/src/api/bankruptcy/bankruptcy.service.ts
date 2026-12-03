@@ -29,7 +29,7 @@ import {
 } from './bankruptcy-mail.templates';
 
 export interface BankruptcyEvaluationInput {
-  teamId: Uuid;
+  teamId: number;
   season: number;
   week: number;
   settlement: {
@@ -54,7 +54,7 @@ export class BankruptcyService {
 
   async evaluate(input: BankruptcyEvaluationInput): Promise<void> {
     const { teamId, season, week } = input;
-    let eventId: Uuid | null = null;
+    let eventId: string | null = null;
 
     await this.dataSource.transaction(async (manager) => {
       const team = await manager
@@ -169,7 +169,7 @@ export class BankruptcyService {
 
   async resetTeamFinancialState(
     manager: EntityManager,
-    teamId: Uuid,
+    teamId: number,
   ): Promise<void> {
     await manager.query(
       `UPDATE "team"
@@ -203,7 +203,7 @@ export class BankruptcyService {
 
   private async currentBalance(
     manager: EntityManager,
-    teamId: Uuid,
+    teamId: number,
     fallback: number,
   ): Promise<number> {
     const finance = await manager
@@ -214,7 +214,7 @@ export class BankruptcyService {
 
   private async wasCapped(
     manager: EntityManager,
-    teamId: Uuid,
+    teamId: number,
     season: number,
     week: number,
   ): Promise<boolean> {
@@ -246,7 +246,7 @@ export class BankruptcyService {
 
     await createTeam(manager, {
       existingTeamId: team.id,
-      leagueId: team.leagueId as Uuid,
+      leagueId: team.leagueId as number,
       name: teamName,
       nationality: team.nationality ?? 'CN',
       isBot: true,
@@ -325,7 +325,7 @@ export class BankruptcyService {
     return manager.save(event);
   }
 
-  private async sendEventMail(eventId: Uuid): Promise<void> {
+  private async sendEventMail(eventId: string): Promise<void> {
     const repository = this.dataSource.getRepository(BankruptcyEventEntity);
     const event = await repository.findOne({
       where: { id: eventId },

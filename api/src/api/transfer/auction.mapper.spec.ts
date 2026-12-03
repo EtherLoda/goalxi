@@ -13,7 +13,7 @@ import { toAuctionResDto, toMyBidResDto } from './auction.mapper';
  */
 function makePlayer(): PlayerEntity {
   return {
-    id: 'p1',
+    id: 1,
     name: 'Test Player',
     position: 'CF',
     isGoalkeeper: false,
@@ -30,7 +30,7 @@ function makePlayer(): PlayerEntity {
 
 function makeAuction(overrides: Record<string, unknown> = {}): AuctionEntity {
   return {
-    id: 'a1',
+    id: 1,
     player: makePlayer(),
     bidHistory: [],
     ...overrides,
@@ -63,18 +63,18 @@ describe('auction.mapper', () => {
 
   it('sets isLeading and isOutbid for my-bids', () => {
     const leading = toMyBidResDto(
-      makeAuction({ currentBidderId: 'team-1' }),
-      'team-1',
+      makeAuction({ currentBidderId: 1 }),
+      1,
     );
     expect(leading.isLeading).toBe(true);
     expect(leading.isOutbid).toBe(false);
 
     const outbid = toMyBidResDto(
       makeAuction({
-        currentBidderId: 'team-2',
-        bidHistory: [{ teamId: 'team-1', amount: 100, timestamp: new Date() }],
+        currentBidderId: 2,
+        bidHistory: [{ teamId: 1, amount: 100, timestamp: new Date() }],
       }),
-      'team-1',
+      1,
     );
     expect(outbid.isLeading).toBe(false);
     expect(outbid.isOutbid).toBe(true);

@@ -124,9 +124,9 @@ describe('InjuryRecoveryService', () => {
     it('skips bot-team players without querying for their team doctor', async () => {
       const botPlayer = buildPlayer({
         id: 2,
-        teamId: 'bot-team' as Uuid,
+        teamId: 99,
         team: {
-          id: 'bot-team' as Uuid,
+          id: 99,
           name: 'Bot FC',
           isBot: true,
           userId: null,
@@ -152,7 +152,7 @@ describe('InjuryRecoveryService', () => {
       playerRepo.find.mockResolvedValueOnce([player]);
       staffRepo.find.mockResolvedValueOnce([
         {
-          teamId: 'team-1' as Uuid,
+          teamId: 1,
           role: StaffRole.TEAM_DOCTOR,
           level: 0,
         } as unknown as StaffEntity,
@@ -182,9 +182,9 @@ describe('InjuryRecoveryService', () => {
       // opened. This pins the current behavior.
       const botPlayer = buildPlayer({
         id: 30,
-        teamId: 'bot-team' as Uuid,
+        teamId: 99,
         team: {
-          id: 'bot-team' as Uuid,
+          id: 99,
           name: 'Bot FC',
           isBot: true,
           userId: null,
@@ -207,25 +207,25 @@ describe('InjuryRecoveryService', () => {
       // (currentInjuryValue = 1, same) as recovered; the middle
       // player (currentInjuryValue = 30) is a partial recovery.
       const players = [
-        buildPlayer({ id: 1, currentInjuryValue: 1, teamId: 't1' as Uuid }),
+        buildPlayer({ id: 1, currentInjuryValue: 1, teamId: 1 }),
         buildPlayer({
           id: 2,
           currentInjuryValue: 30,
-          teamId: 't1' as Uuid,
+          teamId: 1,
           team: {
-            id: 't1' as Uuid,
+            id: 1,
             name: 'T1',
             isBot: false,
             userId: 'u1' as Uuid,
           } as unknown as TeamEntity,
         }),
-        buildPlayer({ id: 3, currentInjuryValue: 1, teamId: 't2' as Uuid }),
+        buildPlayer({ id: 3, currentInjuryValue: 1, teamId: 2 }),
       ];
       playerRepo.find.mockResolvedValueOnce(players);
 
       staffRepo.find.mockResolvedValueOnce([
-        { teamId: 't1' as Uuid, role: StaffRole.TEAM_DOCTOR, level: 1 } as any,
-        { teamId: 't2' as Uuid, role: StaffRole.TEAM_DOCTOR, level: 1 } as any,
+        { teamId: 1, role: StaffRole.TEAM_DOCTOR, level: 1 } as any,
+        { teamId: 2, role: StaffRole.TEAM_DOCTOR, level: 1 } as any,
       ]);
 
       await service.processDailyInjuryRecovery();

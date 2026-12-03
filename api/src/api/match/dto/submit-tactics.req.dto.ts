@@ -8,7 +8,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  IsUUID,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { DefensiveLine, PitchWidth } from '../types/tactical-dimensions';
@@ -52,12 +52,16 @@ export class SubmitTacticsReqDto {
   @Type(() => SubstitutionDto)
   substitutions?: SubstitutionDto[];
 
-  @IsUUID()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsOptional()
-  presetId?: string;
+  presetId?: number;
 
-  @IsUUID()
-  teamId!: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  teamId!: number;
 
   @IsEnum(PitchWidth)
   @IsOptional()

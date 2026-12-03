@@ -22,8 +22,8 @@ interface MatchStatsSummaryProps {
   events: readonly MatchEvent[];
   homeTeamName: string;
   awayTeamName: string;
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
 }
 
 function formatValue(row: StatRow, value: number): string {

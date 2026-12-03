@@ -8,7 +8,6 @@ import {
   PlayerCompetitionStatsEntity,
   PlayerEntity,
   TeamEntity,
-  Uuid,
   type CompetitionType,
 } from '@goalxi/database';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -51,7 +50,7 @@ export class StatsService {
     private readonly tacticsRepo: Repository<MatchTacticsEntity>,
   ) {}
 
-  async getMatchStats(matchId: string): Promise<MatchStatsResDto> {
+  async getMatchStats(matchId: number): Promise<MatchStatsResDto> {
     const match = await this.matchRepository.findOne({
       where: { id: matchId },
     });
@@ -72,8 +71,8 @@ export class StatsService {
     }
 
     const [stats, events] = await Promise.all([
-      this.matchStatsRepository.find({ where: { matchId: matchId as any } }),
-      this.eventRepository.find({ where: { matchId: matchId as any } }),
+      this.matchStatsRepository.find({ where: { matchId } }),
+      this.eventRepository.find({ where: { matchId } }),
     ]);
 
     const homeStats = stats.find((s) => s.teamId === match.homeTeamId);
@@ -85,7 +84,7 @@ export class StatsService {
     const awayStatsData = awayStats || new MatchTeamStatsEntity();
 
     const computeStats = (
-      teamId: string,
+      teamId: number,
       rawStats: MatchTeamStatsEntity,
     ): ComputedTeamStats => {
       const teamEvents = events.filter((e) => e.teamId === teamId);
@@ -133,7 +132,7 @@ export class StatsService {
    * Builds a zeroed MatchStatsResDto for matches that haven't started yet.
    * Lets the match page render basic info (teams, score 0–0) without a 404.
    */
-  private buildEmptyMatchStats(matchId: string): MatchStatsResDto {
+  private buildEmptyMatchStats(matchId: number): MatchStatsResDto {
     return {
       matchId,
       homeTeamStats: new MatchTeamStatsEntity(),
@@ -144,11 +143,11 @@ export class StatsService {
   }
 
   async getTeamSeasonStats(
-    teamId: string,
+    teamId: number,
     season: number,
   ): Promise<TeamStatsResDto> {
     const team = await this.teamRepository.findOne({
-      where: { id: teamId as any },
+      where: { id: teamId },
     });
     if (!team) {
       throw new NotFoundException(`Team with ID ${teamId} not found`);
@@ -216,7 +215,7 @@ export class StatsService {
   }
 
   async getLeaderboard(
-    leagueId: string,
+    leagueId: number,
     season: number,
     type: 'goals' | 'assists' | 'tackles',
     limit: number = 10,
@@ -226,7 +225,7 @@ export class StatsService {
       type === 'goals' ? 'goals' : type === 'assists' ? 'assists' : 'tackles';
 
     const stats = await this.competitionStatsRepo.find({
-      where: { leagueId: leagueId as any, season },
+      where: { leagueId, season },
       order: { [orderColumn]: 'DESC', playerId: 'ASC' },
       take: limit,
       skip: offset,
@@ -239,26 +238,32 @@ export class StatsService {
     // Get player and team info
     const playerIds = stats.map((s) => s.playerId);
     const players = await this.playerRepo.find({
-      where: { id: In(playerIds as any[]) },
+      where: { id: In(playerIds) },
     });
     const playerMap = new Map(players.map((p) => [p.id, p]));
 
-    const teamIds = [...new Set(players.map((p) => p.teamId).filter(Boolean))];
-    const teams = await this.teamRepository.find({
-      where: { id: In(teamIds as any[]) },
-    });
+    const teamIds = [
+      ...new Set(
+        players
+          .map((p) => p.teamId)
+          .filter((id): id is number => id != null),
+      ),
+    ];
+    const teams = teamIds.length
+      ? await this.teamRepository.find({
+          where: { id: In(teamIds) },
+        })
+      : [];
     const teamMap = new Map(teams.map((t) => [t.id, t]));
 
     const entries: CompetitionStatsEntryDto[] = stats.map((s) => {
       const player = playerMap.get(s.playerId);
-      const team = player?.teamId
-        ? teamMap.get(player.teamId as any)
-        : undefined;
+      const team = player?.teamId ? teamMap.get(player.teamId) : undefined;
 
       return {
         playerId: s.playerId,
         playerName: player?.name || 'Unknown',
-        teamId: player?.teamId || ('' as any),
+        teamId: player?.teamId ?? 0,
         teamName: team?.name || 'Unknown',
         goals: s.goals,
         assists: s.assists,
@@ -274,12 +279,12 @@ export class StatsService {
   }
 
   async getPlayerCompetitionStats(
-    playerId: string,
-    leagueId: string,
+    playerId: number,
+    leagueId: number,
     season: number,
   ): Promise<CompetitionStatsEntryDto | null> {
     const stats = await this.competitionStatsRepo.findOne({
-      where: { playerId: playerId as any, leagueId: leagueId as any, season },
+      where: { playerId, leagueId, season },
     });
 
     if (!stats) {
@@ -287,18 +292,18 @@ export class StatsService {
     }
 
     const player = await this.playerRepo.findOne({
-      where: { id: playerId as any },
+      where: { id: playerId },
     });
     const team = player?.teamId
       ? await this.teamRepository.findOne({
-          where: { id: player.teamId as any },
+          where: { id: player.teamId },
         })
       : undefined;
 
     return {
       playerId: stats.playerId,
       playerName: player?.name || 'Unknown',
-      teamId: player?.teamId || ('' as any),
+      teamId: player?.teamId ?? 0,
       teamName: team?.name || 'Unknown',
       goals: stats.goals,
       assists: stats.assists,
@@ -326,15 +331,14 @@ export class StatsService {
    * across page reloads without the FE having to re-sort.
    */
   async getPlayerSeasonStats(
-    playerId: string,
+    playerId: number,
   ): Promise<PlayerSeasonStatsResDto> {
-    const numericId = Number(playerId);
-    if (!Number.isFinite(numericId)) {
+    if (!Number.isFinite(playerId)) {
       throw new NotFoundException(`Invalid player id: ${playerId}`);
     }
 
     const player = await this.playerRepo.findOne({
-      where: { id: numericId as any },
+      where: { id: playerId },
     });
     if (!player) {
       throw new NotFoundException(`Player ${playerId} not found`);
@@ -342,7 +346,7 @@ export class StatsService {
 
     // 1. Pull every (league, season) row for this player.
     const rows = await this.competitionStatsRepo.find({
-      where: { playerId: numericId as any },
+      where: { playerId },
       order: { season: 'DESC', leagueId: 'ASC' },
     });
 
@@ -357,7 +361,7 @@ export class StatsService {
     // team-tracking is productised (likely tied to the transfer
     // history feature, not the stats card).
     const leagueIds = Array.from(
-      new Set(rows.map((r) => r.leagueId).filter((id): id is Uuid => !!id)),
+      new Set(rows.map((r) => r.leagueId).filter((id): id is number => id != null)),
     );
     const [leagues, currentTeam] = await Promise.all([
       leagueIds.length
@@ -368,13 +372,13 @@ export class StatsService {
         : Promise.resolve([] as LeagueEntity[]),
       player.teamId
         ? this.teamRepository.findOne({
-            where: { id: player.teamId as any },
+            where: { id: player.teamId },
             select: ['id', 'name'],
           })
         : Promise.resolve(null),
     ]);
     const leagueById = new Map(leagues.map((l) => [l.id, l.name]));
-    const teamId = (player.teamId as string | null) ?? '';
+    const teamId = player.teamId ?? 0;
     const teamName = currentTeam?.name ?? 'Unknown';
 
     // 3. Project rows to DTO entries.
@@ -435,7 +439,7 @@ export class StatsService {
     career.seasonsPlayed = rows.length;
 
     return {
-      playerId: numericId,
+      playerId,
       playerName: player.name,
       seasons,
       career,
@@ -478,7 +482,7 @@ export class StatsService {
                  WHERE kv.key NOT LIKE 'BENCH_%' AND kv.value = :pid)`,
         { pid: playerIdStr },
       )
-      .getRawMany<{ matchId: string }>();
+      .getRawMany<{ matchId: number }>();
 
     const subRows = await this.eventRepository
       .createQueryBuilder('e')
@@ -487,7 +491,7 @@ export class StatsService {
       .where('m.status = :status', { status: MatchStatus.COMPLETED })
       .andWhere('e.player_id = :playerId', { playerId })
       .andWhere("LOWER(e.type_name) = 'substitution'")
-      .getRawMany<{ matchId: string }>();
+      .getRawMany<{ matchId: number }>();
 
     const touched = await this.eventRepository
       .createQueryBuilder('e')
@@ -495,14 +499,14 @@ export class StatsService {
       .addSelect('COUNT(*)', 'eventCount')
       .where('e.player_id = :playerId', { playerId })
       .groupBy('e.match_id')
-      .getRawMany<{ matchId: string; eventCount: string }>();
+      .getRawMany<{ matchId: number; eventCount: string }>();
 
     const countByMatch = new Map(
-      touched.map((row) => [row.matchId, Number(row.eventCount)]),
+      touched.map((row) => [Number(row.matchId), Number(row.eventCount)]),
     );
-    const appearedIds = new Set<string>([
-      ...starterRows.map((r) => r.matchId),
-      ...subRows.map((r) => r.matchId),
+    const appearedIds = new Set<number>([
+      ...starterRows.map((r) => Number(r.matchId)),
+      ...subRows.map((r) => Number(r.matchId)),
     ]);
 
     if (appearedIds.size === 0) {
@@ -527,18 +531,18 @@ export class StatsService {
 
     // Match rating (2026-11-24): written once by the simulator at settlement
     // into `player_match_rating` (engine avgStars, 0-20+). Read only.
-    const ratingByMatch = new Map<string, number>();
+    const ratingByMatch = new Map<number, number>();
     if (page.length > 0) {
-      const rows: { matchId: string; rating: number | string }[] =
+      const rows: { matchId: number; rating: number | string }[] =
         await this.eventRepository.query(
           `SELECT match_id AS "matchId", rating
              FROM player_match_rating
-            WHERE player_id = $1 AND match_id = ANY($2::uuid[])`,
+            WHERE player_id = $1 AND match_id = ANY($2::int[])`,
           [playerId, page.map((m) => m.id)],
         );
       for (const row of rows) {
         const value = Number(row.rating);
-        if (Number.isFinite(value)) ratingByMatch.set(row.matchId, value);
+        if (Number.isFinite(value)) ratingByMatch.set(Number(row.matchId), value);
       }
     }
 

@@ -43,7 +43,7 @@ import {
  */
 interface RoundRobinOptions {
   /** Senior `league_id` the fixtures belong to. */
-  leagueId: string;
+  leagueId: number;
   /**
    * The Monday of week 1, at 00:00:00 UTC
    * (`computeSeasonWeekOneMonday` output). All
@@ -62,7 +62,7 @@ interface RoundRobinOptions {
    * league) keeps the round-robin pure and lets the spec
    * stub it without faking a real repo.
    */
-  stadiumIdByTeam: Map<string, string>;
+  stadiumIdByTeam: Map<number, number>;
 }
 
 @Injectable()
@@ -124,7 +124,7 @@ export class ScheduleGenerator {
     const stadiumRows = await this.stadiumRepo.find({
       select: ['id', 'teamId'],
     });
-    const stadiumIdByTeam = new Map<string, string>(
+    const stadiumIdByTeam = new Map<number, number>(
       stadiumRows.map((s) => [s.teamId, s.id]),
     );
     this.logger.info(
@@ -148,7 +148,7 @@ export class ScheduleGenerator {
   private async generateSeniorFixtures(options: {
     weekOneMonday: Date;
     season: number;
-    stadiumIdByTeam: Map<string, string>;
+    stadiumIdByTeam: Map<number, number>;
     onProgress?: (current: number, total: number, detail?: string) => void;
   }): Promise<number> {
     const leagues = await this.leagueRepo.find();
@@ -266,7 +266,7 @@ export class ScheduleGenerator {
    *               the first leg's dates.
    */
   private generateRoundRobin(
-    teamIds: string[],
+    teamIds: number[],
     options: RoundRobinOptions,
   ): Partial<MatchEntity>[] {
     // Step 1 — generate all pairings for all rounds upfront
@@ -326,7 +326,7 @@ export class ScheduleGenerator {
     // pre-`8baa766` code used and is covered by the
     // `handles an odd-team league (5 teams)` spec that
     // just asserts the match count, not the streak.
-    let haMatrix: Map<string, boolean[]>;
+    let haMatrix: Map<number, boolean[]>;
     try {
       haMatrix = thielenEHV({ teamIds, pairings });
     } catch (err) {
@@ -511,11 +511,11 @@ export class ScheduleGenerator {
  * shape `thielenEHV` returns so the caller can use it
  * as a drop-in replacement.
  */
-function perRoundParityHA(
-  pairings: Array<Array<[string, string]>>,
-  teamIds: string[],
-): Map<string, boolean[]> {
-  const teamIdx = new Map<string, number>();
+function perRoundParityHA<T extends string | number>(
+  pairings: Array<Array<[T, T]>>,
+  teamIds: T[],
+): Map<T, boolean[]> {
+  const teamIdx = new Map<T, number>();
   teamIds.forEach((id, i) => teamIdx.set(id, i));
   const teamHA: boolean[][] = teamIds.map(() => []);
   for (let r = 0; r < pairings.length; r++) {
@@ -530,7 +530,7 @@ function perRoundParityHA(
       teamHA[teamIdx.get(b)!].push(bHome);
     }
   }
-  const result = new Map<string, boolean[]>();
+  const result = new Map<T, boolean[]>();
   teamIds.forEach((id, i) => result.set(id, teamHA[i]));
   return result;
 }

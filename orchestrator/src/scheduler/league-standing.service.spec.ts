@@ -7,7 +7,6 @@ import {
   LeagueStandingEntity,
   SeasonResultEntity,
   TeamEntity,
-  Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
 
@@ -42,7 +41,7 @@ describe('LeagueStandingService', () => {
   };
 
   const TIER1_LEAGUE: Partial<LeagueEntity> = {
-    id: 'tier1-league-id' as Uuid,
+    id: 1,
     name: 'Tier 1 League',
     tier: 1,
     tierDivision: 1,
@@ -52,13 +51,13 @@ describe('LeagueStandingService', () => {
   };
 
   const createMockStanding = (
-    teamId: string,
+    teamId: number,
     position: number,
     points: number,
   ): Partial<LeagueStandingEntity> => ({
-    id: `standing-${teamId}` as Uuid,
-    teamId: teamId as Uuid,
-    leagueId: 'tier1-league-id' as Uuid,
+    id: teamId * 10,
+    teamId,
+    leagueId: 1,
     season: 1,
     position,
     played: 15,
@@ -69,7 +68,7 @@ describe('LeagueStandingService', () => {
     goalsFor: 20 + Math.floor(Math.random() * 20),
     goalsAgainst: 15 + Math.floor(Math.random() * 15),
     goalDifference: 5,
-    team: { id: teamId as Uuid, name: `Team ${teamId}` } as any,
+    team: { id: teamId, name: `Team ${teamId}` } as any,
     league: TIER1_LEAGUE as LeagueEntity,
   });
 
@@ -109,9 +108,9 @@ describe('LeagueStandingService', () => {
   describe('archiveSeasonFinalStandings', () => {
     it('should archive all standings for a season', async () => {
       const standings = [
-        createMockStanding('team-1', 1, 45),
-        createMockStanding('team-2', 2, 42),
-        createMockStanding('team-3', 3, 39),
+        createMockStanding(1, 1, 45),
+        createMockStanding(2, 2, 42),
+        createMockStanding(3, 3, 39),
       ];
 
       mockStandingRepository.find.mockResolvedValue(
@@ -132,13 +131,13 @@ describe('LeagueStandingService', () => {
     });
 
     it('should not create duplicate season results', async () => {
-      const standings = [createMockStanding('team-1', 1, 45)];
+      const standings = [createMockStanding(1, 1, 45)];
 
       mockStandingRepository.find.mockResolvedValue(
         standings as LeagueStandingEntity[],
       );
       mockSeasonResultRepository.findOne.mockResolvedValue({
-        id: 'existing-result',
+        id: 1,
       } as SeasonResultEntity);
 
       await service.archiveSeasonFinalStandings(1);
@@ -160,10 +159,10 @@ describe('LeagueStandingService', () => {
   describe('initNewSeasonStandings', () => {
     it('should create standings for all teams in a league for new season', async () => {
       const currentStandings = [
-        createMockStanding('team-1', 1, 45),
-        createMockStanding('team-2', 2, 42),
-        createMockStanding('team-3', 3, 39),
-        createMockStanding('team-4', 4, 36),
+        createMockStanding(1, 1, 45),
+        createMockStanding(2, 2, 42),
+        createMockStanding(3, 3, 39),
+        createMockStanding(4, 4, 36),
       ];
 
       mockLeagueRepository.find.mockResolvedValue([
@@ -171,10 +170,10 @@ describe('LeagueStandingService', () => {
       ]);
       // Mock teams in league (used by initNewSeasonStandings)
       mockTeamRepository.find.mockResolvedValue([
-        { id: 'team-1', name: 'Team team-1' },
-        { id: 'team-2', name: 'Team team-2' },
-        { id: 'team-3', name: 'Team team-3' },
-        { id: 'team-4', name: 'Team team-4' },
+        { id: 1, name: 'Team 1' },
+        { id: 2, name: 'Team 2' },
+        { id: 3, name: 'Team 3' },
+        { id: 4, name: 'Team 4' },
       ] as TeamEntity[]);
       mockStandingRepository.find.mockResolvedValue(
         currentStandings as LeagueStandingEntity[],
@@ -199,19 +198,19 @@ describe('LeagueStandingService', () => {
     });
 
     it('should not duplicate standings if they already exist for new season', async () => {
-      const currentStandings = [createMockStanding('team-1', 1, 45)];
+      const currentStandings = [createMockStanding(1, 1, 45)];
 
       mockLeagueRepository.find.mockResolvedValue([
         TIER1_LEAGUE as LeagueEntity,
       ]);
       mockTeamRepository.find.mockResolvedValue([
-        { id: 'team-1', name: 'Team team-1' },
+        { id: 1, name: 'Team 1' },
       ] as TeamEntity[]);
       mockStandingRepository.find.mockResolvedValue(
         currentStandings as LeagueStandingEntity[],
       );
       mockStandingRepository.findOne.mockResolvedValue({
-        id: 'existing-standing',
+        id: 1,
       } as LeagueStandingEntity); // Standing already exists for new season
 
       await service.initNewSeasonStandings(2);
@@ -228,10 +227,10 @@ describe('LeagueStandingService', () => {
         raw: [],
       });
 
-      await service.resetLeagueStandings('tier1-league-id', 1);
+      await service.resetLeagueStandings(1, 1);
 
       expect(mockStandingRepository.delete).toHaveBeenCalledWith({
-        leagueId: 'tier1-league-id',
+        leagueId: 1,
         season: 1,
       });
     });
@@ -240,19 +239,19 @@ describe('LeagueStandingService', () => {
   describe('getFinalStandings', () => {
     it('should return standings ordered by position', async () => {
       const standings = [
-        createMockStanding('team-1', 1, 45),
-        createMockStanding('team-2', 2, 42),
-        createMockStanding('team-3', 3, 39),
+        createMockStanding(1, 1, 45),
+        createMockStanding(2, 2, 42),
+        createMockStanding(3, 3, 39),
       ];
 
       mockStandingRepository.find.mockResolvedValue(
         standings as LeagueStandingEntity[],
       );
 
-      const result = await service.getFinalStandings('tier1-league-id', 1);
+      const result = await service.getFinalStandings(1, 1);
 
       expect(mockStandingRepository.find).toHaveBeenCalledWith({
-        where: { leagueId: 'tier1-league-id', season: 1 },
+        where: { leagueId: 1, season: 1 },
         relations: ['team'],
         order: { position: 'ASC' },
       });

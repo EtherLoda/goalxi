@@ -57,7 +57,7 @@ describe("competitionTypeForMatch", () => {
     expect(
       competitionTypeForMatch({
         type: "league",
-        youthLeagueId: "youth-league-uuid",
+        youthLeagueId: 101,
       }),
     ).toBe(CompetitionType.YOUTH);
   });
@@ -70,7 +70,7 @@ describe("competitionTypeForMatch", () => {
     expect(
       competitionTypeForMatch({
         type: "cup",
-        youthLeagueId: "youth-league-uuid",
+        youthLeagueId: 101,
       }),
     ).toBe(CompetitionType.YOUTH);
   });

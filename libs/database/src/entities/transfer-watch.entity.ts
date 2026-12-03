@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
@@ -15,15 +14,15 @@ export class TransferWatchEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_transfer_watch_id' })
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_transfer_watch_id' })
+  id!: number;
 
   @Index('ix_transfer_watch_team')
-  @Column({ name: 'team_id', type: 'uuid' })
-  teamId!: Uuid;
+  @Column({ name: 'team_id', type: 'int' })
+  teamId!: number;
 
-  @Column({ name: 'auction_id', type: 'uuid' })
-  auctionId!: Uuid;
+  @Column({ name: 'auction_id', type: 'int' })
+  auctionId!: number;
 
   @Column({ name: 'player_id', type: 'integer' })
   playerId!: number;

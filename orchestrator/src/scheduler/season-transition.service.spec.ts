@@ -16,7 +16,6 @@ import {
   MatchType,
   TeamEntity,
   LeagueEntity,
-  Uuid,
 } from '@goalxi/database';
 import { cronLockPassThrough } from '../test-utils/cron-lock-mock';
 
@@ -103,7 +102,7 @@ describe('SeasonTransitionService', () => {
       getRepository: jest.fn().mockReturnValue({
         findOne: jest
           .fn()
-          .mockResolvedValue({ id: 'lower-league-id', name: 'Lower League' }),
+          .mockResolvedValue({ id: 11, name: 'Lower League' }),
       }),
     },
   };
@@ -143,10 +142,10 @@ describe('SeasonTransitionService', () => {
   const createMockMatch = (
     overrides?: Partial<MatchEntity>,
   ): Partial<MatchEntity> => ({
-    id: 'match-id' as Uuid,
-    homeTeamId: 'home-team-id' as Uuid,
-    awayTeamId: 'away-team-id' as Uuid,
-    leagueId: 'league-id' as Uuid,
+    id: 100,
+    homeTeamId: 1,
+    awayTeamId: 2,
+    leagueId: 10,
     season: 1,
     week: PLAYOFF_TRIGGER_WEEK,
     scheduledAt: new Date(),
@@ -154,10 +153,10 @@ describe('SeasonTransitionService', () => {
     type: MatchType.LEAGUE,
     homeScore: 2,
     awayScore: 1,
-    homeTeam: { id: 'home-team-id' as Uuid, name: 'Home Team' } as TeamEntity,
-    awayTeam: { id: 'away-team-id' as Uuid, name: 'Away Team' } as TeamEntity,
-    league: { id: 'league-id' as Uuid, name: 'Test League' } as LeagueEntity,
-    lowerLeagueId: 'lower-league-id' as Uuid,
+    homeTeam: { id: 1, name: 'Home Team' } as TeamEntity,
+    awayTeam: { id: 2, name: 'Away Team' } as TeamEntity,
+    league: { id: 10, name: 'Test League' } as LeagueEntity,
+    lowerLeagueId: 11,
     ...overrides,
   });
 
@@ -395,21 +394,21 @@ describe('SeasonTransitionService', () => {
 
       // The Sunday swap never ran, so there is still an un-swapped
       // completed playoff waiting.
-      const homeTeam = { id: 'home-team-id', name: 'Upper FC' } as any;
-      const awayTeam = { id: 'away-team-id', name: 'Lower FC' } as any;
+      const homeTeam = { id: 1, name: 'Upper FC' } as any;
+      const awayTeam = { id: 2, name: 'Lower FC' } as any;
       mockMatchRepository.find.mockResolvedValue([
         {
-          id: 'playoff-1' as Uuid,
+          id: 201,
           season: 1,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
           homeScore: 0,
           awayScore: 2,
-          lowerLeagueId: 'lower-league-id',
+          lowerLeagueId: 11,
           homeTeam,
           awayTeam,
-          league: { id: 'upper-league-id', name: 'Upper League' },
+          league: { id: 10, name: 'Upper League' },
         } as any,
       ]);
       mockPromotionService.swapTeamLeague.mockResolvedValue(undefined);
@@ -431,7 +430,7 @@ describe('SeasonTransitionService', () => {
       // `update(criteria, partialEntity)` — the criteria is the bare
       // `In([...])` on `id`, not wrapped in a `where`.
       expect(mockMatchRepository.update).toHaveBeenCalledWith(
-        expect.objectContaining({ id: In(['playoff-1']) }),
+        expect.objectContaining({ id: In([201]) }),
         expect.objectContaining({ playoffSwappedAt: expect.any(Date) }),
       );
     });
@@ -597,12 +596,12 @@ describe('SeasonTransitionService', () => {
         .mockResolvedValueOnce(1) // total
         .mockResolvedValueOnce(1); // completed
 
-      const lowerLeague = { id: 'lower-league-id' } as any;
-      const homeTeam = { id: 'home-team-id', name: 'Upper FC' } as any;
-      const awayTeam = { id: 'away-team-id', name: 'Lower FC' } as any;
+      const lowerLeague = { id: 11 } as any;
+      const homeTeam = { id: 1, name: 'Upper FC' } as any;
+      const awayTeam = { id: 2, name: 'Lower FC' } as any;
       mockMatchRepository.find.mockResolvedValue([
         {
-          id: 'playoff-1' as Uuid,
+          id: 201,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
@@ -611,7 +610,7 @@ describe('SeasonTransitionService', () => {
           lowerLeagueId: lowerLeague.id,
           homeTeam,
           awayTeam,
-          league: { id: 'upper-league-id', name: 'Upper League' },
+          league: { id: 10, name: 'Upper League' },
         } as any,
       ]);
       mockPromotionService.swapTeamLeague.mockResolvedValue(undefined);
@@ -622,12 +621,12 @@ describe('SeasonTransitionService', () => {
       expect(mockPromotionService.swapTeamLeague).toHaveBeenCalledWith(
         homeTeam.id,
         awayTeam.id,
-        'upper-league-id',
+        10,
         lowerLeague.id,
       );
       // And the latch is stamped so a re-run is a no-op.
       expect(mockMatchRepository.update).toHaveBeenCalledWith(
-        { id: In(['playoff-1']) },
+        { id: In([201]) },
         expect.objectContaining({ playoffSwappedAt: expect.any(Date) }),
       );
     });
@@ -650,17 +649,17 @@ describe('SeasonTransitionService', () => {
     it('does not call swapTeamLeague when the home (upper) team won', async () => {
       mockMatchRepository.find.mockResolvedValue([
         {
-          id: 'playoff-home-won' as Uuid,
+          id: 202,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
           homeScore: 3,
           awayScore: 1,
-          lowerLeagueId: 'lower-league-id' as Uuid,
-          homeTeam: { id: 'home-team-id' as Uuid, name: 'Upper FC' } as any,
-          awayTeam: { id: 'away-team-id' as Uuid, name: 'Lower FC' } as any,
+          lowerLeagueId: 11,
+          homeTeam: { id: 1, name: 'Upper FC' } as any,
+          awayTeam: { id: 2, name: 'Lower FC' } as any,
           league: {
-            id: 'upper-league-id' as Uuid,
+            id: 10,
             name: 'Upper League',
           } as any,
         } as any,
@@ -678,17 +677,17 @@ describe('SeasonTransitionService', () => {
     it('swaps and stamps when the away (lower) team won', async () => {
       mockMatchRepository.find.mockResolvedValue([
         {
-          id: 'playoff-away-won' as Uuid,
+          id: 203,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
           homeScore: 0,
           awayScore: 2,
-          lowerLeagueId: 'lower-league-id' as Uuid,
-          homeTeam: { id: 'home-team-id' as Uuid, name: 'Upper FC' } as any,
-          awayTeam: { id: 'away-team-id' as Uuid, name: 'Lower FC' } as any,
+          lowerLeagueId: 11,
+          homeTeam: { id: 1, name: 'Upper FC' } as any,
+          awayTeam: { id: 2, name: 'Lower FC' } as any,
           league: {
-            id: 'upper-league-id' as Uuid,
+            id: 10,
             name: 'Upper League',
           } as any,
         } as any,
@@ -698,10 +697,10 @@ describe('SeasonTransitionService', () => {
       await service.processAfterPlayoffsComplete(1);
 
       expect(mockPromotionService.swapTeamLeague).toHaveBeenCalledWith(
-        'home-team-id',
-        'away-team-id',
-        'upper-league-id',
-        'lower-league-id',
+        1,
+        2,
+        10,
+        11,
       );
       expect(mockMatchRepository.update).toHaveBeenCalledTimes(1);
     });
@@ -713,16 +712,16 @@ describe('SeasonTransitionService', () => {
       // so the next tick skips it, but no swap is needed.
       mockMatchRepository.find.mockResolvedValue([
         {
-          id: 'playoff-no-lower' as Uuid,
+          id: 204,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
           homeScore: 2,
           awayScore: 1,
           lowerLeagueId: null,
-          homeTeam: { id: 'home-team-id' as Uuid, name: 'A' } as any,
-          awayTeam: { id: 'away-team-id' as Uuid, name: 'B' } as any,
-          league: { id: 'L' as Uuid, name: 'L' } as any,
+          homeTeam: { id: 1, name: 'A' } as any,
+          awayTeam: { id: 2, name: 'B' } as any,
+          league: { id: 10, name: 'L' } as any,
         } as any,
       ]);
 
@@ -736,28 +735,28 @@ describe('SeasonTransitionService', () => {
     it('batches the latch-stamp into a single update call across many matches', async () => {
       mockMatchRepository.find.mockResolvedValue([
         {
-          id: 'p1' as Uuid,
+          id: 301,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
           homeScore: 3,
           awayScore: 0,
-          lowerLeagueId: 'lower' as Uuid,
-          homeTeam: { id: 'h1' as Uuid } as any,
-          awayTeam: { id: 'a1' as Uuid } as any,
-          league: { id: 'L' as Uuid } as any,
+          lowerLeagueId: 11,
+          homeTeam: { id: 401 } as any,
+          awayTeam: { id: 402 } as any,
+          league: { id: 10 } as any,
         } as any,
         {
-          id: 'p2' as Uuid,
+          id: 302,
           week: SEASON_LAST_WEEK,
           type: MatchType.PLAYOFF,
           status: MatchStatus.COMPLETED,
           homeScore: 0,
           awayScore: 4,
-          lowerLeagueId: 'lower' as Uuid,
-          homeTeam: { id: 'h2' as Uuid } as any,
-          awayTeam: { id: 'a2' as Uuid } as any,
-          league: { id: 'L' as Uuid } as any,
+          lowerLeagueId: 11,
+          homeTeam: { id: 403 } as any,
+          awayTeam: { id: 404 } as any,
+          league: { id: 10 } as any,
         } as any,
       ]);
       mockPromotionService.swapTeamLeague.mockResolvedValue(undefined);
@@ -818,17 +817,17 @@ describe('SeasonTransitionService', () => {
   describe('updateStaySeasonExpectations', () => {
     it('updates staying human clubs only and skips promoted/relegated and BOT clubs', async () => {
       const fanStay = {
-        teamId: 'team-stay',
+        teamId: 1,
         seasonsInTier: 1,
         seasonExpectation: 1,
       };
       const fanChamp = {
-        teamId: 'team-champ',
+        teamId: 2,
         seasonsInTier: 3,
         seasonExpectation: 3,
       };
       const fanMoved = {
-        teamId: 'team-moved',
+        teamId: 3,
         seasonsInTier: 1,
         seasonExpectation: 2,
       };
@@ -836,28 +835,28 @@ describe('SeasonTransitionService', () => {
       const standingRepo = {
         find: jest.fn().mockResolvedValue([
           {
-            teamId: 'team-stay',
-            leagueId: 'L4-1',
+            teamId: 1,
+            leagueId: 41,
             position: 11,
-            team: { id: 'team-stay', isBot: false, leagueId: 'L4-1' },
+            team: { id: 1, isBot: false, leagueId: 41 },
           },
           {
-            teamId: 'team-champ',
-            leagueId: 'L1',
+            teamId: 2,
+            leagueId: 1,
             position: 1,
-            team: { id: 'team-champ', isBot: false, leagueId: 'L1' },
+            team: { id: 2, isBot: false, leagueId: 1 },
           },
           {
-            teamId: 'team-moved',
-            leagueId: 'L4-1',
+            teamId: 3,
+            leagueId: 41,
             position: 1,
-            team: { id: 'team-moved', isBot: false, leagueId: 'L3-1' }, // promoted!
+            team: { id: 3, isBot: false, leagueId: 31 }, // promoted!
           },
           {
-            teamId: 'team-bot',
-            leagueId: 'L4-1',
+            teamId: 4,
+            leagueId: 41,
             position: 8,
-            team: { id: 'team-bot', isBot: true, leagueId: 'L4-1' },
+            team: { id: 4, isBot: true, leagueId: 41 },
           },
         ]),
       };

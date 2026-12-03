@@ -1,8 +1,8 @@
 import type { MatchEvent } from '@/lib/api';
 import { buildSpecialtyImpact } from './specialty-impact';
 
-const homeTeamId = 'home-uuid';
-const awayTeamId = 'away-uuid';
+const homeTeamId = 1;
+const awayTeamId = 2;
 
 const rosterById = new Map<string, { name: string }>([
   ['10', { name: '张三' }],
@@ -14,7 +14,7 @@ const rosterById = new Map<string, { name: string }>([
 function mkEvent(overrides: Partial<MatchEvent>): MatchEvent {
   return {
     id: 'ev-1',
-    matchId: 'match-1',
+    matchId: 1,
     minute: 10,
     second: 0,
     type: 'goal',

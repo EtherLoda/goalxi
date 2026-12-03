@@ -4,14 +4,14 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 interface GameState {
   season: number
   week: number
-  teamId: string
+  teamId: number | null
   teamName: string
   /** `null` is now valid: during onboarding the user's team
    *  is being claimed asynchronously and `leagueId` may not
    *  be wired up yet. See `api/src/api/onboarding/`. */
-  leagueId: string | null
+  leagueId: number | null
   leagueName: string
-  viewTeamId: string | null
+  viewTeamId: number | null
   /**
    * IANA timezone string used by every `Intl.DateTimeFormat`
    * call on the client (see `web/src/lib/format-datetime.ts`).
@@ -26,12 +26,12 @@ interface GameState {
   setWeek: (week: number) => void
   setSeason: (season: number) => void
   setTeam: (team: {
-    teamId: string
+    teamId: number | null
     teamName: string
-    leagueId: string | null
+    leagueId: number | null
     leagueName: string
   }) => void
-  setViewTeam: (teamId: string | null) => void
+  setViewTeam: (teamId: number | null) => void
   clearViewTeam: () => void
   setTimezone: (timezone: string) => void
   clear: () => void
@@ -42,9 +42,9 @@ export const useGameStore = create<GameState>()(
     (set, get) => ({
       season: 1,
       week: 1,
-      teamId: '',
+      teamId: null,
       teamName: '',
-      leagueId: '',
+      leagueId: null,
       leagueName: '',
       viewTeamId: null,
       timezone: 'UTC',
@@ -70,9 +70,9 @@ export const useGameStore = create<GameState>()(
         set({
           season: 1,
           week: 1,
-          teamId: '',
+          teamId: null,
           teamName: '',
-          leagueId: '',
+          leagueId: null,
           leagueName: '',
           viewTeamId: null,
           timezone: 'UTC',

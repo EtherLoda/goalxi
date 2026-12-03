@@ -105,8 +105,8 @@ function PlayerIntroSheets({
   data: Record<string, unknown> | null | undefined;
   homeTeamName: string;
   awayTeamName: string;
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   homeColor?: string | null;
   awayColor?: string | null;
 }) {
@@ -140,7 +140,7 @@ function PlayerIntroSheets({
               {teamId && railCard ? (
                 <button
                   type="button"
-                  onClick={() => railCard.openTeam(teamId)}
+                  onClick={() => railCard.openTeam(Number(teamId))}
                   className="truncate rounded-sm text-left transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 >
                   {team}
@@ -195,8 +195,8 @@ export interface EventBubbleProps {
    * the old code treated that as away). Optional for backwards-compat
    * with any callers that only know the names.
    */
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   homeColor?: string | null;
   awayColor?: string | null;
   /**

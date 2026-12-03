@@ -23,7 +23,6 @@ import {
   TICKET_PRICE_MULTIPLIER,
   TransactionType,
   tryParsePlayerId,
-  Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Inject, Injectable, Optional } from '@nestjs/common';
@@ -84,7 +83,7 @@ export class MatchCompletionService {
     private readonly leagueCacheService?: LeagueCacheService,
   ) {}
 
-  async completeMatch(matchId: string): Promise<void> {
+  async completeMatch(matchId: number): Promise<void> {
     this.logger.info(`Completing match ${matchId}...`);
 
     // Fast-path dedup: a Redis key with a 24h TTL, checked BEFORE the DB
@@ -362,7 +361,7 @@ export class MatchCompletionService {
    */
   private async recalculateLeaguePositions(
     manager: EntityManager,
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<void> {
     const rows = await manager
@@ -430,8 +429,8 @@ export class MatchCompletionService {
    */
   private async getOrCreateStanding(
     manager: EntityManager,
-    leagueId: string,
-    teamId: string,
+    leagueId: number,
+    teamId: number,
     season: number,
   ): Promise<LeagueStandingEntity> {
     const repo = manager.getRepository(LeagueStandingEntity);
@@ -542,10 +541,10 @@ export class MatchCompletionService {
     // both rosters (defensive).
     const playerMinutes = new Map<
       number,
-      { teamId: string; minutes: number }
+      { teamId: number; minutes: number }
     >();
 
-    const record = (playerId: number, teamId: string, minutes: number) => {
+    const record = (playerId: number, teamId: number, minutes: number) => {
       if (minutes <= 0) return;
       const existing = playerMinutes.get(playerId);
       if (existing) {
@@ -608,7 +607,7 @@ export class MatchCompletionService {
    * stamp — a 300-appearance graduate keeps feeding the club's rating.
    */
   private async countAcademyStarts(
-    playerMinutes: Map<number, { teamId: string; minutes: number }>,
+    playerMinutes: Map<number, { teamId: number; minutes: number }>,
   ): Promise<void> {
     const ids = [...playerMinutes.entries()]
       .filter(([, data]) => data.minutes > 0)
@@ -619,7 +618,7 @@ export class MatchCompletionService {
     });
     if (players.length === 0) return;
 
-    const counts = new Map<string, number>();
+    const counts = new Map<number, number>();
     for (const player of players) {
       const teamId = playerMinutes.get(player.id)?.teamId ?? player.teamId;
       if (!teamId) continue;
@@ -665,11 +664,11 @@ export class MatchCompletionService {
       const txTeamRepo = manager.getRepository(TeamEntity);
 
       const homeTeam = await txTeamRepo.findOne({
-        where: { id: match.homeTeamId as Uuid },
+        where: { id: match.homeTeamId },
         lock: { mode: 'pessimistic_write' },
       });
       const awayTeam = await txTeamRepo.findOne({
-        where: { id: match.awayTeamId as Uuid },
+        where: { id: match.awayTeamId },
         lock: { mode: 'pessimistic_write' },
       });
       if (!homeTeam || !awayTeam) {
@@ -776,13 +775,13 @@ export class MatchCompletionService {
       const txTeamRepo = manager.getRepository(TeamEntity);
 
       // Deterministic lock order (id ASC) to prevent deadlocks under concurrent completions.
-      const orderedIds = [match.homeTeamId, match.awayTeamId].sort();
+      const orderedIds = [match.homeTeamId, match.awayTeamId].sort((a, b) => a - b);
       const first = await txTeamRepo.findOne({
-        where: { id: orderedIds[0] as Uuid },
+        where: { id: orderedIds[0] },
         lock: { mode: 'pessimistic_write' },
       });
       const second = await txTeamRepo.findOne({
-        where: { id: orderedIds[1] as Uuid },
+        where: { id: orderedIds[1] },
         lock: { mode: 'pessimistic_write' },
       });
 
@@ -952,9 +951,9 @@ export class MatchCompletionService {
     // reconciliation sweep re-run completion. Probe the ledger first so
     // the replay does not pay the gate twice.
     const alreadyPaid = await this.financeService.hasTransaction(
-      match.homeTeamId as Uuid,
+      match.homeTeamId,
       TransactionType.TICKET_INCOME,
-      match.id,
+      String(match.id),
     );
     if (alreadyPaid) {
       this.logger.warn(
@@ -1053,13 +1052,13 @@ export class MatchCompletionService {
 
     // Record ticket revenue
     await this.financeService.processTransaction(
-      match.homeTeamId as Uuid,
+      match.homeTeamId,
       ticketRevenue,
       TransactionType.TICKET_INCOME,
       match.season,
       match.week,
       `Match ticket revenue (${totalAttendance} attendance)`,
-      match.id,
+      String(match.id),
     );
 
     this.logger.debug(
@@ -1122,7 +1121,7 @@ export class MatchCompletionService {
       scored: number;
       conceded: number;
       opponent: string;
-      opponentId: string;
+      opponentId: number;
     }> = [
       {
         userId: homeUserId,
@@ -1130,7 +1129,7 @@ export class MatchCompletionService {
         scored: homeScore,
         conceded: awayScore,
         opponent: base.awayTeamName,
-        opponentId: match.awayTeamId as string,
+        opponentId: match.awayTeamId,
       },
       {
         userId: awayUserId,
@@ -1138,7 +1137,7 @@ export class MatchCompletionService {
         scored: awayScore,
         conceded: homeScore,
         opponent: base.homeTeamName,
-        opponentId: match.homeTeamId as string,
+        opponentId: match.homeTeamId,
       },
     ];
 
@@ -1193,15 +1192,15 @@ export class MatchCompletionService {
    * Bot players should not suffer from lingering injuries
    */
   private async recoverBotPlayerInjuries(match: MatchEntity): Promise<void> {
-    const botTeamIds: string[] = [];
+    const botTeamIds: number[] = [];
 
     // Check if home team is a bot
     if (match.homeTeam?.isBot) {
-      botTeamIds.push(match.homeTeamId as string);
+      botTeamIds.push(match.homeTeamId);
     }
     // Check if away team is a bot
     if (match.awayTeam?.isBot) {
-      botTeamIds.push(match.awayTeamId as string);
+      botTeamIds.push(match.awayTeamId);
     }
 
     if (botTeamIds.length === 0) {

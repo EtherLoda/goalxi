@@ -14,11 +14,11 @@ import { TeamEntity } from './team.entity';
 @Entity('tactics_preset')
 @Index(['teamId', 'isDefault'])
 export class TacticsPresetEntity extends BaseEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_tactics_preset_id' })
+    id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })

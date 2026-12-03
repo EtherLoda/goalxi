@@ -139,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTeam({
           id: onboardingState.team.id,
           name: onboardingState.team.name,
-          leagueId: onboardingState.team.leagueId ?? '',
+          leagueId: onboardingState.team.leagueId ?? null,
           isBot: onboardingState.team.isBot,
           jerseyColorPrimary: '#FF0000',
           jerseyColorSecondary: '#FFFFFF',

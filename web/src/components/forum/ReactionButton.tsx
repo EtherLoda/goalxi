@@ -5,7 +5,7 @@ import { useState } from "react";
 import { forumApi } from "@/lib/forum-api";
 
 interface ReactionButtonProps {
-  postId: string;
+  postId: number;
   initialCount: number;
   initialHasReacted?: boolean;
   onChange?: (count: number, hasReacted: boolean) => void;

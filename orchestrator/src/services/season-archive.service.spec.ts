@@ -16,7 +16,6 @@ import {
   TeamEntity,
   PlayerEventType,
   TransactionType,
-  Uuid,
 } from '@goalxi/database';
 
 describe('SeasonArchiveService', () => {
@@ -131,8 +130,8 @@ describe('SeasonArchiveService', () => {
       // Standings drive the seasonResult archive.
       mockStandingRepo.find.mockResolvedValue([
         {
-          teamId: 't-1' as Uuid,
-          leagueId: 'L-1' as Uuid,
+          teamId: 1,
+          leagueId: 1,
           season: 1,
           position: 1,
           points: 60,
@@ -142,17 +141,17 @@ describe('SeasonArchiveService', () => {
           goalsFor: 50,
           goalsAgainst: 30,
           goalDifference: 20,
-          team: { id: 't-1' as Uuid, name: 'Champions' } as TeamEntity,
+          team: { id: 1, name: 'Champions' } as TeamEntity,
           league: {
-            id: 'L-1' as Uuid,
+            id: 1,
             promotionSlots: 1,
             maxTeams: 16,
             relegationSlots: 4,
           } as LeagueEntity,
         },
         {
-          teamId: 't-16' as Uuid,
-          leagueId: 'L-1' as Uuid,
+          teamId: 16,
+          leagueId: 1,
           season: 1,
           position: 16,
           points: 12,
@@ -162,9 +161,9 @@ describe('SeasonArchiveService', () => {
           goalsFor: 18,
           goalsAgainst: 60,
           goalDifference: -42,
-          team: { id: 't-16' as Uuid, name: 'Relegated' } as TeamEntity,
+          team: { id: 16, name: 'Relegated' } as TeamEntity,
           league: {
-            id: 'L-1' as Uuid,
+            id: 1,
             promotionSlots: 1,
             maxTeams: 16,
             relegationSlots: 4,
@@ -175,7 +174,7 @@ describe('SeasonArchiveService', () => {
       mockPlayerStatsRepo.find.mockResolvedValue([
         {
           playerId: 1,
-          leagueId: 'L-1' as Uuid,
+          leagueId: 1,
           season: 1,
           goals: 20,
           assists: 5,
@@ -189,7 +188,7 @@ describe('SeasonArchiveService', () => {
       ]);
       mockTransactionRepo.find.mockResolvedValue([
         {
-          teamId: 't-1' as Uuid,
+          teamId: 1,
           season: 1,
           amount: 1_000_000,
           type: TransactionType.PRIZE_MONEY,
@@ -275,7 +274,7 @@ describe('SeasonArchiveService', () => {
       mockPlayerStatsRepo.find.mockResolvedValue([] as any);
       mockPlayerEventRepo.find.mockResolvedValue([] as any);
       const rows = Array.from({ length: rowCount }, (_, i) => ({
-        teamId: `team-${i}`,
+        teamId: i + 1,
         season: 1,
         amount: 1000,
         type: 'TICKET_INCOME',

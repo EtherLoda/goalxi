@@ -14,18 +14,18 @@ import {
 @Index(['season', 'leagueId', 'finalPosition'])
 @Index(['teamId', 'season'])
 export class ArchivedSeasonResultEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_archived_season_result_id' })
     id!: string;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
     team?: TeamEntity;
 
-    @Column({ name: 'league_id', type: 'uuid' })
-    leagueId!: string;
+    @Column({ name: 'league_id', type: 'int' })
+    leagueId!: number;
 
     @ManyToOne(() => LeagueEntity)
     @JoinColumn({ name: 'league_id' })

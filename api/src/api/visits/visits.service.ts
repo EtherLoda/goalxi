@@ -143,9 +143,14 @@ export class VisitsService {
       return new Set([id]);
     }
 
+    const numericId = this.parseIntSubjectId(id);
+    if (numericId === null) {
+      return new Set();
+    }
+
     if (type === 'team') {
       const owner = await this.teams.findOne({
-        where: { id: id as Uuid },
+        where: { id: numericId },
         select: { userId: true },
       });
       return new Set(owner?.userId ? [owner.userId] : []);
@@ -153,7 +158,7 @@ export class VisitsService {
 
     // League: everyone whose club plays in it.
     const members = await this.teams.find({
-      where: { leagueId: id as Uuid, userId: In(visitorIds as Uuid[]) },
+      where: { leagueId: numericId, userId: In(visitorIds as Uuid[]) },
       select: { userId: true },
     });
     return new Set(
@@ -176,10 +181,12 @@ export class VisitsService {
     userId: string,
   ): Promise<boolean> {
     if (type === 'user') return id === userId;
+    const numericId = this.parseIntSubjectId(id);
+    if (numericId === null) return false;
     if (type === 'team') {
       return (
         (await this.teams.count({
-          where: { id: id as Uuid, userId },
+          where: { id: numericId, userId },
         })) > 0
       );
     }
@@ -188,27 +195,40 @@ export class VisitsService {
     // division as visitors of their own division tells nobody anything.
     return (
       (await this.teams.count({
-        where: { leagueId: id as Uuid, userId },
+        where: { leagueId: numericId, userId },
       })) > 0
     );
   }
 
   /**
    * The ids arrive from a client, so they have to be checked against a
-   * real row — otherwise anyone could POST random UUIDs and make the API
+   * real row — otherwise anyone could POST random ids and make the API
    * create unbounded Redis keys.
    */
   private async subjectExists(
     type: VisitSubjectType,
     id: string,
   ): Promise<boolean> {
+    if (type === 'user') {
+      return (
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          id,
+        ) && (await this.users.count({ where: { id: id as Uuid } })) > 0
+      );
+    }
+    const numericId = this.parseIntSubjectId(id);
+    if (numericId === null) return false;
     switch (type) {
       case 'team':
-        return (await this.teams.count({ where: { id: id as Uuid } })) > 0;
+        return (await this.teams.count({ where: { id: numericId } })) > 0;
       case 'league':
-        return (await this.leagues.count({ where: { id: id as Uuid } })) > 0;
-      case 'user':
-        return (await this.users.count({ where: { id: id as Uuid } })) > 0;
+        return (await this.leagues.count({ where: { id: numericId } })) > 0;
     }
+  }
+
+  private parseIntSubjectId(raw: string): number | null {
+    if (!/^\d+$/.test(raw)) return null;
+    const n = Number(raw);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
   }
 }

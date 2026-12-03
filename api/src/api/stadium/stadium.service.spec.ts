@@ -24,8 +24,8 @@ describe('StadiumService — §5.3 summary & rename', () => {
 
   const mockStadium = (overrides: Partial<StadiumEntity> = {}): StadiumEntity =>
     ({
-      id: 'stadium-1',
-      teamId: 'team-1',
+      id: 1,
+      teamId: 1,
       capacity: 10000,
       isBuilt: true,
       name: 'Home Stadium',
@@ -36,7 +36,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
 
   const completedMatch = (attendance: number | null) =>
     ({
-      id: `match-${attendance}`,
+      id: (attendance ?? 0) + 100,
       scheduledAt: new Date('2026-10-01T12:00:00Z'),
       completedAt: new Date('2026-10-01T14:00:00Z'),
       homeScore: 2,
@@ -89,7 +89,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
           provide: getRepositoryToken(TeamEntity),
           useValue: {
             findOne: jest.fn().mockResolvedValue({
-              id: 'team-1',
+              id: 1,
               userId: OWNER,
               league: { tier: 2 },
             }),
@@ -114,7 +114,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
         mockStadium({ capacity: 10000 }),
       );
 
-      const summary = await service.getSummary('team-1');
+      const summary = await service.getSummary(1);
 
       // Tier 2 → ×1.25 on the base price (10 → 13), the same multiplier
       // `match-completion.service` uses when it settles TICKET_INCOME.
@@ -123,7 +123,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
       );
       expect(price).toBe(13);
       expect(summary).toMatchObject({
-        teamId: 'team-1',
+        teamId: 1,
         name: 'Home Stadium',
         capacity: 10000,
         isBuilt: true,
@@ -140,7 +140,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
     it('reports 0 estimated revenue and no fill rate before any match is played', async () => {
       stadiumRepository.findOne.mockResolvedValue(mockStadium());
 
-      const summary = await service.getSummary('team-1');
+      const summary = await service.getSummary(1);
 
       expect(summary?.currentSeasonAvgAttendance).toBeNull();
       expect(summary?.lastHomeFillRate).toBeNull();
@@ -157,7 +157,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
         completedMatch(9000),
       ]);
 
-      const summary = await service.getSummary('team-1');
+      const summary = await service.getSummary(1);
 
       const expectedPrice = Math.round(
         FINANCE_CONSTANTS.TICKET_PRICE * getTicketMultiplier(2),
@@ -171,12 +171,12 @@ describe('StadiumService — §5.3 summary & rename', () => {
     it('falls back to the base price when the team has no league', async () => {
       stadiumRepository.findOne.mockResolvedValue(mockStadium());
       teamRepository.findOne.mockResolvedValue({
-        id: 'team-1',
+        id: 1,
         userId: null,
         league: null,
       } as unknown as TeamEntity);
 
-      const summary = await service.getSummary('team-1');
+      const summary = await service.getSummary(1);
 
       expect(summary?.tier).toBeNull();
       expect(summary?.ticketPrice).toBe(FINANCE_CONSTANTS.TICKET_PRICE);
@@ -184,7 +184,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
 
     it('should return null for non-existent stadium', async () => {
       stadiumRepository.findOne.mockResolvedValue(null);
-      const summary = await service.getSummary('team-missing');
+      const summary = await service.getSummary(999);
       expect(summary).toBeNull();
     });
   });
@@ -196,7 +196,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
       );
       matchRepository.find.mockResolvedValue([completedMatch(null)]);
 
-      const [row] = await service.getRecentHomeMatches('team-1');
+      const [row] = await service.getRecentHomeMatches(1);
 
       expect(row.attendance).toBeNull();
       expect(row.fillRate).toBeNull();
@@ -211,7 +211,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
       stadiumRepository.findOne.mockResolvedValue(stadium);
       stadiumRepository.save.mockResolvedValue(stadium);
 
-      const result = await service.rename('team-1', 'Old Trafford', OWNER);
+      const result = await service.rename(1, 'Old Trafford', OWNER);
 
       expect(stadium.name).toBe('Old Trafford');
       expect(stadiumRepository.save).toHaveBeenCalledWith(stadium);
@@ -220,17 +220,17 @@ describe('StadiumService — §5.3 summary & rename', () => {
 
     it('should throw BadRequestException if stadium not found', async () => {
       stadiumRepository.findOne.mockResolvedValue(null);
-      await expect(service.rename('team-1', 'Foo', OWNER)).rejects.toThrow();
+      await expect(service.rename(1, 'Foo', OWNER)).rejects.toThrow();
     });
 
     it('rejects a caller who does not own the club', async () => {
       teamRepository.findOne.mockResolvedValue({
-        id: 'team-1',
+        id: 1,
         userId: 'someone-else',
       } as TeamEntity);
 
       await expect(
-        service.rename('team-1', 'Hijacked Arena', OWNER),
+        service.rename(1, 'Hijacked Arena', OWNER),
       ).rejects.toThrow(/only manage your own club/);
       expect(stadiumRepository.save).not.toHaveBeenCalled();
     });
@@ -240,7 +240,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
       stadiumRepository.findOne.mockResolvedValue(stadium);
       stadiumRepository.save.mockResolvedValue(stadium);
 
-      await service.rename('team-1', 'New Name', OWNER);
+      await service.rename(1, 'New Name', OWNER);
 
       const financeService = (
         service as unknown as {
@@ -248,7 +248,7 @@ describe('StadiumService — §5.3 summary & rename', () => {
         }
       ).financeService;
       expect(financeService.processTransaction).toHaveBeenCalledWith(
-        'team-1',
+        1,
         0,
         expect.anything(), // TransactionType
         expect.any(Number),

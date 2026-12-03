@@ -39,7 +39,6 @@ import {
   resolveMoraleModifiers,
   calculateMatchExperience,
   addExperience,
-  Uuid,
   competitionTypeForMatch,
   // RFC 0002 — Two-Axis Event Coding. The processor uses the
   // hot-path TS mirror (`getEventTwoAxis`) to look up the
@@ -75,7 +74,7 @@ import {
 } from '../notification/notification.service';
 
 interface SimulationJobData {
-  matchId: string;
+  matchId: number;
   homeForfeit?: boolean;
   awayForfeit?: boolean;
   weather?: string;
@@ -344,7 +343,7 @@ export class SimulationProcessor extends WorkerHost {
    */
   static assertAllEventsMapped(
     events: ReadonlyArray<{ type?: string | null }>,
-    matchId: string,
+    matchId: number | string,
     path: 'simulation' | 'forfeit',
   ): void {
     const unmapped = new Set<string>();
@@ -1571,7 +1570,7 @@ export class SimulationProcessor extends WorkerHost {
         await manager.query(
           `UPDATE "player"
            SET "suspended_matches" = GREATEST("suspended_matches" - 1, 0)
-           WHERE "team_id" = ANY($1::uuid[])
+           WHERE "team_id" = ANY($1::int[])
              AND "suspended_matches" > 0
              AND "deleted_at" IS NULL`,
           [[match.homeTeamId, match.awayTeamId]],
@@ -1721,7 +1720,7 @@ export class SimulationProcessor extends WorkerHost {
       // string severity to the int column, then hands off.
       const injuryItems: Array<{
         playerId: number;
-        matchId: string;
+        matchId: number;
         injuryType: 'muscle' | 'ligament' | 'joint' | 'head' | 'other';
         severity: 1 | 2;
         injuryValue: number;

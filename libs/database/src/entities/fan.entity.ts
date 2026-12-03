@@ -62,11 +62,11 @@ export function getFanCap(tier: number): number {
 
 @Entity('fan')
 export class FanEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_fan_id' })
+    id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     /** 球迷总数 */
     @Column({ name: 'total_fans', type: 'int', default: 10000 })

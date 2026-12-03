@@ -12,10 +12,10 @@ import {
 } from '@goalxi/database';
 
 export interface PlayoffMatchInfo {
-  homeTeamId: string;
-  awayTeamId: string;
-  homeLeagueId: string;
-  awayLeagueId: string;
+  homeTeamId: number;
+  awayTeamId: number;
+  homeLeagueId: number;
+  awayLeagueId: number;
   scheduledAt: Date;
   season: number;
   week: number;

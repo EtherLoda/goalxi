@@ -17,12 +17,12 @@ import { StaffEntity } from './staff.entity';
 @Entity('team_academy')
 @Index(['teamId'], { unique: true })
 export class TeamAcademyEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_team_academy_id' })
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_team_academy_id' })
+    id!: number;
 
     /** Parent senior club. Unique — an academy has no independent identity. */
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'team_id' })
@@ -49,8 +49,8 @@ export class TeamAcademyEntity extends AbstractEntity {
      * staff row's role must be `YOUTH_COACH`. Nullable so a club can run
      * the academy without a coach (weaker multiplier, no coach effect).
      */
-    @Column({ name: 'coach_staff_id', type: 'uuid', nullable: true })
-    coachStaffId!: string | null;
+    @Column({ name: 'coach_staff_id', type: 'int', nullable: true })
+    coachStaffId!: number | null;
 
     @ManyToOne(() => StaffEntity, { nullable: true, onDelete: 'SET NULL' })
     @JoinColumn({ name: 'coach_staff_id' })
@@ -88,8 +88,8 @@ export class TeamAcademyEntity extends AbstractEntity {
      * must be `YOUTH_SCOUT` and its level (1-3) is the weekly call budget.
      * Nullable: an academy with no scout cannot call at all.
      */
-    @Column({ name: 'scout_staff_id', type: 'uuid', nullable: true })
-    scoutStaffId!: string | null;
+    @Column({ name: 'scout_staff_id', type: 'int', nullable: true })
+    scoutStaffId!: number | null;
 
     @ManyToOne(() => StaffEntity, { nullable: true, onDelete: 'SET NULL' })
     @JoinColumn({ name: 'scout_staff_id' })
@@ -100,8 +100,8 @@ export class TeamAcademyEntity extends AbstractEntity {
      * `YOUTH_ANALYST`, level 1-3. Weekly observation points = 1 + level.
      * Nullable: no analyst means the base 1 point a week.
      */
-    @Column({ name: 'analyst_staff_id', type: 'uuid', nullable: true })
-    analystStaffId!: string | null;
+    @Column({ name: 'analyst_staff_id', type: 'int', nullable: true })
+    analystStaffId!: number | null;
 
     @ManyToOne(() => StaffEntity, { nullable: true, onDelete: 'SET NULL' })
     @JoinColumn({ name: 'analyst_staff_id' })

@@ -6,7 +6,6 @@ import {
   Get,
   Param,
   ParseIntPipe,
-  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -35,13 +34,13 @@ export class AcademyController {
 
   /** Public card of any academy, by academy id. Names only, no ability. */
   @Get('public/:academyId')
-  publicView(@Param('academyId', ParseUUIDPipe) academyId: string) {
+  publicView(@Param('academyId', ParseIntPipe) academyId: number) {
     return this.academyService.publicView(academyId);
   }
 
   /** Public card addressed by the parent club; `academy: null` if none. */
   @Get('public/team/:teamId')
-  publicViewByTeam(@Param('teamId', ParseUUIDPipe) teamId: string) {
+  publicViewByTeam(@Param('teamId', ParseIntPipe) teamId: number) {
     return this.academyService.publicViewByTeam(teamId);
   }
 
@@ -85,7 +84,7 @@ export class AcademyController {
   @Post('scouting/candidates/:id/sign')
   signCandidate(
     @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
     return this.academyService.signCandidate(userId, id);
   }
@@ -94,7 +93,7 @@ export class AcademyController {
   @Delete('scouting/candidates/:id')
   discardCandidate(
     @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
     return this.academyService.discardCandidate(userId, id);
   }
@@ -152,18 +151,25 @@ export class AcademyController {
   @Post('fixtures')
   createFixture(
     @CurrentUser('id') userId: Uuid,
-    @Body() body: { kind?: string; toTeamId?: string },
+    @Body() body: { kind?: string; toTeamId?: number | string },
   ) {
     if (body?.kind !== 'pool' && body?.kind !== 'invite') {
       throw new BadRequestException("kind must be 'pool' or 'invite'");
     }
-    return this.academyService.createRequest(userId, body.kind, body.toTeamId);
+    const toTeamId =
+      body.toTeamId !== undefined && body.toTeamId !== null && body.toTeamId !== ''
+        ? Number(body.toTeamId)
+        : undefined;
+    if (toTeamId !== undefined && (!Number.isInteger(toTeamId) || toTeamId <= 0)) {
+      throw new BadRequestException('toTeamId must be a positive integer');
+    }
+    return this.academyService.createRequest(userId, body.kind, toTeamId);
   }
 
   @Post('fixtures/:id/accept')
   accept(
     @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
     return this.academyService.acceptRequest(userId, id);
   }
@@ -171,7 +177,7 @@ export class AcademyController {
   @Post('fixtures/:id/decline')
   decline(
     @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
     return this.academyService.declineRequest(userId, id);
   }
@@ -179,7 +185,7 @@ export class AcademyController {
   @Delete('fixtures/:id')
   cancel(
     @CurrentUser('id') userId: Uuid,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
     return this.academyService.cancelRequest(userId, id);
   }

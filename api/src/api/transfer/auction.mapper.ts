@@ -32,7 +32,7 @@ export function toAuctionResDto(auction: AuctionEntity): AuctionResDto {
 
 export function toMyBidResDto(
   auction: AuctionEntity,
-  teamId: string,
+  teamId: number,
 ): MyBidResDto {
   const dto = plainToInstance(MyBidResDto, {
     ...auction,

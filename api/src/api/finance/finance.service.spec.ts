@@ -131,7 +131,7 @@ describe('FinanceService', () => {
 
   describe('createWallet', () => {
     it('should create a new finance record with default balance', async () => {
-      const teamId = 'team-uuid' as any;
+      const teamId = 1;
       const expectedFinance = { teamId, balance: 100000 };
       financeRepo.save?.mockResolvedValue(expectedFinance);
 
@@ -149,7 +149,7 @@ describe('FinanceService', () => {
 
   describe('getBalance', () => {
     it('should return the balance', async () => {
-      const teamId = 'team-uuid' as any;
+      const teamId = 1;
       const finance = { teamId, balance: 50000 };
       financeRepo.findOneBy?.mockResolvedValue(finance);
 
@@ -159,7 +159,7 @@ describe('FinanceService', () => {
     });
 
     it('should throw error if finance record not found', async () => {
-      const teamId = 'team-uuid' as any;
+      const teamId = 1;
       financeRepo.findOneBy?.mockResolvedValue(null as any);
 
       await expect(service.getBalance(teamId)).rejects.toThrow();

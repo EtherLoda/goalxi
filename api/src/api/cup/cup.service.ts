@@ -3,7 +3,6 @@ import {
   CupEntity,
   CupRoundEntity,
   TeamEntity,
-  type Uuid,
 } from '@goalxi/database';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -52,7 +51,7 @@ export class CupService {
     return cups.map((c) => this.toResDto(c));
   }
 
-  async findOne(id: Uuid): Promise<CupResDto> {
+  async findOne(id: number): Promise<CupResDto> {
     const cup = await this.cupRepo.findOne({ where: { id } });
     if (!cup) {
       throw new NotFoundException(`Cup ${id} not found`);
@@ -60,7 +59,7 @@ export class CupService {
     return this.toResDto(cup);
   }
 
-  async findBracket(id: Uuid): Promise<CupBracketResDto> {
+  async findBracket(id: number): Promise<CupBracketResDto> {
     const cup = await this.cupRepo.findOne({ where: { id } });
     if (!cup) {
       throw new NotFoundException(`Cup ${id} not found`);
@@ -77,7 +76,7 @@ export class CupService {
     // Fetch every team referenced by any slot in one query,
     // then index by id. Avoids N+1 (2000+ team lookups for
     // a 1024-slot round).
-    const teamIds = new Set<string>();
+    const teamIds = new Set<number>();
     for (const s of slots) {
       if (s.homeTeamId) teamIds.add(s.homeTeamId);
       if (s.awayTeamId) teamIds.add(s.awayTeamId);
@@ -87,12 +86,12 @@ export class CupService {
           where: { id: In(Array.from(teamIds)) },
         })
       : [];
-    const teamById = new Map<string, TeamEntity>(
+    const teamById = new Map<number, TeamEntity>(
       teamRows.map((t) => [t.id, t]),
     );
 
     // Bucket slots by round for the per-round grouping.
-    const slotsByRound = new Map<string, CupBracketSlotEntity[]>();
+    const slotsByRound = new Map<number, CupBracketSlotEntity[]>();
     for (const s of slots) {
       const list = slotsByRound.get(s.roundId) ?? [];
       list.push(s);
@@ -124,7 +123,7 @@ export class CupService {
    */
   private slotsToMatchDtos(
     slots: CupBracketSlotEntity[],
-    teamById: Map<string, TeamEntity>,
+    teamById: Map<number, TeamEntity>,
   ): CupMatchResDto[] {
     const matches: CupMatchResDto[] = [];
     for (let i = 0; i < slots.length; i += 2) {
@@ -155,7 +154,7 @@ export class CupService {
   private slotToMatchDto(
     slot: CupBracketSlotEntity,
     partner: CupBracketSlotEntity | null,
-    teamById: Map<string, TeamEntity>,
+    teamById: Map<number, TeamEntity>,
     isBye: boolean,
   ): CupMatchResDto {
     const home = slot.homeTeamId ? teamById.get(slot.homeTeamId) : null;

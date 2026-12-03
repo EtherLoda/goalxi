@@ -186,7 +186,7 @@ export class StadiumConstructionProcessor extends WorkerHost {
               season: processingWeek.season,
               week: processingWeek.week,
               description: `Stadium demolition completed (-${row.deltaSeats.toLocaleString()} �?${stadium.capacity.toLocaleString()})`,
-              relatedId: row.id,
+              relatedId: String(row.id),
             }),
           );
         } else {

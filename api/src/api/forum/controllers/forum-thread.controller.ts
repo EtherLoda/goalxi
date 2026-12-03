@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Post,
   Query,
   Req,
@@ -34,7 +35,7 @@ export class ForumThreadController {
   @Get('categories/:categoryId/threads')
   @HttpCode(HttpStatus.OK)
   async listByCategory(
-    @Param('categoryId') categoryId: Uuid,
+    @Param('categoryId', ParseIntPipe) categoryId: number,
     @Query() pageOptions: ListThreadsReqDto,
   ): Promise<{ data: ThreadResDto[]; pagination: OffsetPaginationDto }> {
     const sort = pageOptions.sort ?? ForumThreadSort.LATEST;
@@ -50,7 +51,7 @@ export class ForumThreadController {
   @Post('categories/:categoryId/threads')
   @HttpCode(HttpStatus.CREATED)
   async create(
-    @Param('categoryId') categoryId: Uuid,
+    @Param('categoryId', ParseIntPipe) categoryId: number,
     @Body() dto: CreateThreadReqDto,
     @Req() req: Request,
   ): Promise<{ data: ThreadResDto }> {
@@ -65,14 +66,19 @@ export class ForumThreadController {
   @Public()
   @Get('threads/:id')
   @HttpCode(HttpStatus.OK)
-  async getById(@Param('id') id: Uuid): Promise<{ data: ThreadResDto }> {
+  async getById(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<{ data: ThreadResDto }> {
     const data = await this.threadService.getById(id);
     return { data };
   }
 
   @Delete('threads/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('id') id: Uuid, @Req() req: Request): Promise<void> {
+  async delete(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ): Promise<void> {
     await this.threadService.softDelete(id, req['user'].id as Uuid);
   }
 }

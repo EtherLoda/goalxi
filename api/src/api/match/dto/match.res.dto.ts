@@ -6,13 +6,13 @@ import {
 } from '@goalxi/database';
 
 export class MatchResDto {
-  id!: string;
-  leagueId!: string;
+  id!: number;
+  leagueId!: number;
   season!: number;
   week!: number;
   round?: number;
-  homeTeamId!: string;
-  awayTeamId!: string;
+  homeTeamId!: number;
+  awayTeamId!: number;
   homeScore!: number | null;
   awayScore!: number | null;
   status!: MatchStatus;
@@ -20,14 +20,14 @@ export class MatchResDto {
   scheduledAt!: Date;
   simulationCompletedAt!: Date | null;
   homeTeam!: {
-    id: string;
+    id: number;
     name: string;
     logo: string | null;
     moraleLevel?: number;
     powerRating?: number;
   };
   awayTeam!: {
-    id: string;
+    id: number;
     name: string;
     logo: string | null;
     moraleLevel?: number;
@@ -77,7 +77,7 @@ export class MatchResDto {
    * happen in normal flow) the fields stay `null` and the FE
    * hides the "View bracket" link.
    */
-  cupId?: string | null;
+  cupId?: number | null;
   cupRound?: number | null;
 
   /** League display name, resolved from the loaded league relation. */
@@ -89,7 +89,7 @@ export class MatchResDto {
    * (`/stadium/:id`). Not derived from `homeTeamId`: a neutral-venue cup
    * final is played at a third club's ground.
    */
-  stadiumId?: string | null;
+  stadiumId?: number | null;
   /** Gate receipts credited to the home team at settlement. */
   ticketRevenue?: number | null;
 

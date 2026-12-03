@@ -344,14 +344,14 @@ describe('reducer — SET_DIMENSION', () => {
 
 describe('reducer — SET_PRESET', () => {
   it('updates activePresetId without marking dirty', () => {
-    const next = reducer(freshState(), { type: 'SET_PRESET', id: 'preset-123' });
-    expect(next.draft.activePresetId).toBe('preset-123');
+    const next = reducer(freshState(), { type: 'SET_PRESET', id: 123 });
+    expect(next.draft.activePresetId).toBe(123);
     expect(next.draft.isDirty).toBe(false);
   });
 
   it('clears with null', () => {
     let state = freshState();
-    state = reducer(state, { type: 'SET_PRESET', id: 'p1' });
+    state = reducer(state, { type: 'SET_PRESET', id: 1 });
     const next = reducer(state, { type: 'SET_PRESET', id: null });
     expect(next.draft.activePresetId).toBeNull();
   });
@@ -433,7 +433,7 @@ describe('reducer — submit lifecycle', () => {
 describe('reducer — APPLY_PRESET', () => {
   it('replaces draft with preset content and sets activePresetId', () => {
     const preset: PresetPayload = {
-      id: 'preset-A',
+      id: 1,
       name: 'Aggressive',
       isDefault: false,
       formation: '4-3-3',
@@ -444,7 +444,7 @@ describe('reducer — APPLY_PRESET', () => {
     const next = reducer(freshState(), { type: 'APPLY_PRESET', preset });
     expect(next.draft.lineup.CF).toBeUndefined();
     expect(next.draft.lineup.LW).toBe(ID_CF_1);
-    expect(next.draft.activePresetId).toBe('preset-A');
+    expect(next.draft.activePresetId).toBe(1);
     expect(next.draft.isDirty).toBe(false);
     expect(next.draft.events).toHaveLength(1);
   });
@@ -455,7 +455,7 @@ describe('reducer — APPLY_PRESET', () => {
     const next = reducer(state, {
       type: 'APPLY_PRESET',
       preset: {
-        id: 'p1', name: 'x', isDefault: false, formation: '4-4-2',
+        id: 2, name: 'x', isDefault: false, formation: '4-4-2',
         lineup: { GK: ID_GK },
         substitutions: null,
         instructions: null,

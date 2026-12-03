@@ -62,20 +62,20 @@
  * encodes the per-match HA as "is teamA the home
  * team?" (`true` / `false`).
  */
-export type RoundPairings = Array<[string, string]>;
+export type RoundPairings<T extends string | number = string> = Array<[T, T]>;
 
-export interface ThielenPairings {
+export interface ThielenPairings<T extends string | number = string> {
   /** Team ids in the order the circle method expects (the
    *  first id is the "fixed" team; the rest rotate). */
-  teamIds: string[];
+  teamIds: T[];
   /** `pairings[r]` is the list of matchups in round `r`
    *  (0-indexed). For a standard N-team round-robin
    *  there are N-1 rounds, each with `floor(N/2)`
    *  matchups. */
-  pairings: RoundPairings[];
+  pairings: RoundPairings<T>[];
 }
 
-export type ThielenHAMatrix = Map<string, boolean[]>;
+export type ThielenHAMatrix<T extends string | number = string> = Map<T, boolean[]>;
 
 /**
  * Compute the Thielen EHV (equitable home venue)
@@ -93,7 +93,9 @@ export type ThielenHAMatrix = Map<string, boolean[]>;
  * standard pyramid), but throwing beats a silent
  * fallback.
  */
-export function thielenEHV(input: ThielenPairings): ThielenHAMatrix {
+export function thielenEHV<T extends string | number = string>(
+  input: ThielenPairings<T>,
+): ThielenHAMatrix<T> {
   const { teamIds, pairings } = input;
   const N = teamIds.length;
   const numRounds = N - 1;
@@ -115,7 +117,7 @@ export function thielenEHV(input: ThielenPairings): ThielenHAMatrix {
   // position in `teamHA`. Done once at the top of the
   // CSP so the hot loop doesn't pay a Map.get per
   // backtrack step.
-  const teamIdx = new Map<string, number>();
+  const teamIdx = new Map<T, number>();
   teamIds.forEach((id, i) => teamIdx.set(id, i));
 
   // teamHA[i] grows to length numRounds as the
@@ -233,7 +235,7 @@ export function thielenEHV(input: ThielenPairings): ThielenHAMatrix {
     );
   }
 
-  const result: ThielenHAMatrix = new Map();
+  const result: ThielenHAMatrix<T> = new Map();
   teamIds.forEach((id, i) => result.set(id, teamHA[i]));
   return result;
 }
@@ -256,13 +258,15 @@ export function thielenEHV(input: ThielenPairings): ThielenHAMatrix {
  * floor(rotatingTeams.length / 2)` which handles the
  * "one team sits out" case automatically.
  */
-export function circleMethodPairings(teamIds: string[]): RoundPairings[] {
+export function circleMethodPairings<T extends string | number = string>(
+  teamIds: T[],
+): RoundPairings<T>[] {
   const N = teamIds.length;
   const numRounds = N - 1;
   const fixedTeam = teamIds[0];
   const rotatingTeams = teamIds.slice(1);
 
-  const pairings: RoundPairings[] = [];
+  const pairings: RoundPairings<T>[] = [];
   for (let r = 0; r < numRounds; r++) {
     const rotated = [...rotatingTeams];
     // Rotate by `r` positions so each round of the
@@ -271,7 +275,7 @@ export function circleMethodPairings(teamIds: string[]): RoundPairings[] {
       const last = rotated.pop()!;
       rotated.unshift(last);
     }
-    const roundPairings: RoundPairings = [];
+    const roundPairings: RoundPairings<T> = [];
     // Fixed team (always `teamIds[0]`) vs the rotated
     // slot's first element.
     roundPairings.push([fixedTeam, rotated[0]]);

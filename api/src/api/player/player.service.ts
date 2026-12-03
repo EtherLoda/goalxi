@@ -120,7 +120,7 @@ export class PlayerService {
         this.mapToResDto(
           player,
           DtoClass as any,
-          doctorLevels.get(player.teamId ?? '') ?? 0,
+          player.teamId ? (doctorLevels.get(player.teamId) ?? 0) : 0,
           seasonCards.get(player.id),
         ),
       ),
@@ -147,7 +147,7 @@ export class PlayerService {
     const [doctorLevels, seasonCards] = await Promise.all([
       player.teamId
         ? this.getDoctorLevels([player.teamId])
-        : Promise.resolve(new Map<string, number>()),
+        : Promise.resolve(new Map<number, number>()),
       this.getSeasonCards([player.id]),
     ]);
     const doctorLevel = player.teamId
@@ -288,7 +288,7 @@ export class PlayerService {
 
   async generateRandom(
     count: number = 1,
-    teamId?: string,
+    teamId?: number,
     nationality?: string,
   ): Promise<PlayerResDto[]> {
     if (teamId) {
@@ -336,7 +336,7 @@ export class PlayerService {
 
   /** Reject any roster-ingress path that would exceed the senior cap. */
   private async assertSquadCapacity(
-    teamId: string,
+    teamId: number,
     incoming: number = 1,
   ): Promise<void> {
     const current = await PlayerEntity.count({
@@ -442,10 +442,10 @@ export class PlayerService {
    * same recovery estimate the medical room shows.
    */
   private async getDoctorLevels(
-    teamIds: Array<string | null | undefined>,
-  ): Promise<Map<string, number>> {
+    teamIds: Array<number | null | undefined>,
+  ): Promise<Map<number, number>> {
     const uniqueTeamIds = [
-      ...new Set(teamIds.filter((teamId): teamId is string => !!teamId)),
+      ...new Set(teamIds.filter((teamId): teamId is number => teamId != null)),
     ];
     if (uniqueTeamIds.length === 0) return new Map();
 

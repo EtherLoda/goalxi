@@ -11,7 +11,7 @@ const MATCH_EVENTS_CACHE_VERSION = 2;
 // Plain object interface for caching (no TypeORM metadata)
 interface CachedMatchEvent {
   id: string;
-  matchId: string;
+  matchId: number;
   minute: number;
   second: number;
   // RFC 0002 Phase 3 — the legacy `type` int is dropped.
@@ -21,7 +21,7 @@ interface CachedMatchEvent {
   phase?: string;
   lane?: string;
   isHome?: boolean;
-  teamId?: string;
+  teamId?: number;
   playerId?: number;
   relatedPlayerId?: number;
   data?: Record<string, any>;
@@ -49,7 +49,7 @@ export class MatchCacheService {
 
   constructor(@Inject(CACHE_MANAGER) private cacheManager: Cache) {}
 
-  async getMatchEvents(matchId: string): Promise<MatchEventEntity[] | null> {
+  async getMatchEvents(matchId: number): Promise<MatchEventEntity[] | null> {
     try {
       const key = `match_events:v${MATCH_EVENTS_CACHE_VERSION}:${matchId}`;
       const cachedEvents = await this.cacheManager.get<CachedMatchEvent[]>(key);
@@ -69,7 +69,7 @@ export class MatchCacheService {
   }
 
   async cacheMatchEvents(
-    matchId: string,
+    matchId: number,
     events: MatchEventEntity[],
   ): Promise<void> {
     try {
@@ -112,7 +112,7 @@ export class MatchCacheService {
     }
   }
 
-  async invalidateMatchCache(matchId: string): Promise<void> {
+  async invalidateMatchCache(matchId: number): Promise<void> {
     try {
       const key = `match_events:v${MATCH_EVENTS_CACHE_VERSION}:${matchId}`;
       await this.cacheManager.del(key);
@@ -125,7 +125,7 @@ export class MatchCacheService {
     }
   }
 
-  async isMatchProcessed(matchId: string): Promise<boolean> {
+  async isMatchProcessed(matchId: number): Promise<boolean> {
     try {
       const key = `match_stats_processed:${matchId}`;
       const processed = await this.cacheManager.get(key);
@@ -150,7 +150,7 @@ export class MatchCacheService {
     }
   }
 
-  async setMatchProcessed(matchId: string): Promise<void> {
+  async setMatchProcessed(matchId: number): Promise<void> {
     try {
       const key = `match_stats_processed:${matchId}`;
       await this.cacheManager.set(key, true, this.CACHE_TTL);

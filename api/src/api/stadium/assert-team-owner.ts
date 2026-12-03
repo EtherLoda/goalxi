@@ -1,4 +1,4 @@
-import { TeamEntity, Uuid } from '@goalxi/database';
+import { TeamEntity } from '@goalxi/database';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 
@@ -9,7 +9,7 @@ import { Repository } from 'typeorm';
  * global `AuthGuard` only proves *who* is calling — not that the caller
  * owns that team. Without this check any signed-in manager could rename
  * another club's stadium or spend its balance on an expansion, simply by
- * pasting a different uuid into the URL.
+ * pasting a different team id into the URL.
  *
  * Runs before the mutation so a rejected caller never reaches the finance
  * ledger. Bot clubs have `userId = null` and are therefore unmanageable,
@@ -17,7 +17,7 @@ import { Repository } from 'typeorm';
  */
 export async function assertTeamOwner(
   teamRepository: Repository<TeamEntity>,
-  teamId: string,
+  teamId: number,
   userId: string | null | undefined,
 ): Promise<void> {
   if (!userId) {
@@ -25,7 +25,7 @@ export async function assertTeamOwner(
   }
 
   const team = await teamRepository.findOne({
-    where: { id: teamId as Uuid },
+    where: { id: teamId },
   });
   if (!team) {
     throw new NotFoundException(`Team ${teamId} not found`);

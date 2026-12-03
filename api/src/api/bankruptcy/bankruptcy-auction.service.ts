@@ -3,7 +3,6 @@ import {
   AuctionStatus,
   TransferTransactionEntity,
   TransferTransactionStatus,
-  Uuid,
 } from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -32,7 +31,7 @@ export class BankruptcyBusyError extends Error {
 export class BankruptcyAuctionService {
   async cancelForTeam(
     manager: EntityManager,
-    teamId: Uuid,
+    teamId: number,
   ): Promise<{ cancelled: number }> {
     const activeRows = await manager
       .getRepository(AuctionEntity)

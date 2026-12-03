@@ -4,16 +4,15 @@ import {
   ClassField,
   EnumField,
   NumberField,
-  UUIDField,
 } from '@/decorators/field.decorators';
 import { AuctionStatus, BidRecord } from '@goalxi/database';
 import { Exclude, Expose, Type } from 'class-transformer';
 
 @Exclude()
 export class AuctionResDto {
-  @UUIDField()
+  @NumberField({ int: true })
   @Expose()
-  id: string;
+  id: number;
 
   @ClassField(() => PlayerResDto)
   @Expose()

@@ -26,7 +26,7 @@ import { TransferCompareService } from './transfer-compare.service';
 describe('TransferCompareService', () => {
   const Y = 77;
   const TODAY = currentGameDay();
-  const MY_TEAM = 'my-team';
+  const MY_TEAM = 1;
   const USER = 'user-1';
 
   const skills = {
@@ -61,9 +61,9 @@ describe('TransferCompareService', () => {
       id: `sale-${++seq}`,
       playerId: 100 + seq,
       playerName: `Sold ${seq}`,
-      sellerTeamId: 's',
+      sellerTeamId: 2,
       sellerTeamName: 'Seller',
-      buyerTeamId: 'b',
+      buyerTeamId: 3,
       buyerTeamName: 'Buyer',
       price: 1_000_000,
       season: 1,
@@ -130,7 +130,7 @@ describe('TransferCompareService', () => {
 
     it('404s an auction that is not in flight', async () => {
       auctionRepo.findOne.mockResolvedValue(null);
-      await expect(service.compare(USER, { auctionId: 'a1' })).rejects.toBeInstanceOf(
+      await expect(service.compare(USER, { auctionId: 1 })).rejects.toBeInstanceOf(
         NotFoundException,
       );
       const where = auctionRepo.findOne.mock.calls[0][0].where;
@@ -138,7 +138,7 @@ describe('TransferCompareService', () => {
     });
 
     it("refuses another club's player that is not on the market", async () => {
-      playerRepo.findOneBy.mockResolvedValue(player({ teamId: 'other-team' } as never));
+      playerRepo.findOneBy.mockResolvedValue(player({ teamId: 99 } as never));
       await expect(service.compare(USER, { playerId: 1 })).rejects.toBeInstanceOf(
         ForbiddenException,
       );
@@ -146,8 +146,8 @@ describe('TransferCompareService', () => {
     });
 
     it('allows any viewer to compare an in-flight auction', async () => {
-      auctionRepo.findOne.mockResolvedValue({ id: 'a1', player: player({ teamId: 'other' } as never) });
-      const res = await service.compare(USER, { auctionId: 'a1' });
+      auctionRepo.findOne.mockResolvedValue({ id: 1, player: player({ teamId: 99 } as never) });
+      const res = await service.compare(USER, { auctionId: 1 });
       expect(res.sales.length).toBeGreaterThan(0);
     });
   });
@@ -197,7 +197,7 @@ describe('TransferCompareService', () => {
 
     it('checks access before reading the cache', async () => {
       await service.compare(USER, { playerId: 1 });
-      playerRepo.findOneBy.mockResolvedValue(player({ teamId: 'other-team' } as never));
+      playerRepo.findOneBy.mockResolvedValue(player({ teamId: 99 } as never));
       await expect(service.compare(USER, { playerId: 1 })).rejects.toBeInstanceOf(
         ForbiddenException,
       );
@@ -222,9 +222,9 @@ describe('TransferCompareService', () => {
 
   describe('marketTags', () => {
     const auction = (price: number) => ({
-      id: 'a1',
+      id: 1,
       currentPrice: price,
-      player: player({ teamId: 'other' } as never),
+      player: player({ teamId: 99 } as never),
     });
 
     it('tags against the live price but reuses cached stats', async () => {

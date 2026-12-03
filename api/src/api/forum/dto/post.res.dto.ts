@@ -3,10 +3,10 @@ import { AuthorRefResDto } from './thread.res.dto';
 
 export class PostResDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
-  threadId: string;
+  threadId: number;
 
   @Expose()
   authorId: string;

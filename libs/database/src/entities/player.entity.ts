@@ -90,8 +90,8 @@ export class PlayerEntity extends AbstractEntity {
     @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_player_id' })
     id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid', nullable: true })
-    teamId?: string | null;
+    @Column({ name: 'team_id', type: 'int', nullable: true })
+    teamId?: number | null;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
@@ -162,8 +162,8 @@ export class PlayerEntity extends AbstractEntity {
      * keeps `sellOnPct` percent of his next transfer fee until
      * `sellOnExpiresSeason`. All three are null for ordinary players.
      */
-    @Column({ name: 'sell_on_team_id', type: 'uuid', nullable: true })
-    sellOnTeamId?: string | null;
+    @Column({ name: 'sell_on_team_id', type: 'int', nullable: true })
+    sellOnTeamId?: number | null;
 
     @Column({ name: 'sell_on_pct', type: 'smallint', nullable: true })
     sellOnPct?: number | null;
@@ -184,16 +184,16 @@ export class PlayerEntity extends AbstractEntity {
      * academy promotion). Immutable across transfers; selling a player from
      * his mother club always qualifies for the 5% floor agent commission.
      */
-    @Column({ name: 'mother_club_id', type: 'uuid', nullable: true })
-    motherClubId?: string | null;
+    @Column({ name: 'mother_club_id', type: 'int', nullable: true })
+    motherClubId?: number | null;
 
     /** True when the player currently belongs to his mother club. */
     get isMotherClub(): boolean {
         return Boolean(this.motherClubId && this.teamId && this.motherClubId === this.teamId);
     }
 
-    @Column({ name: 'youth_league_id', type: 'uuid', nullable: true })
-    youthLeagueId?: string | null;
+    @Column({ name: 'youth_league_id', type: 'int', nullable: true })
+    youthLeagueId?: number | null;
 
     @ManyToOne(() => require('./youth-league.entity').YouthLeagueEntity, {
       nullable: true,

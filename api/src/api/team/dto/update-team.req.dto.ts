@@ -2,7 +2,6 @@ import {
   HexColorFieldOptional,
   NumberFieldOptional,
   StringFieldOptional,
-  UUIDFieldOptional,
 } from '@/decorators/field.decorators';
 
 /**
@@ -33,8 +32,8 @@ export class UpdateTeamReqDto {
   @StringFieldOptional({ minLength: 2, maxLength: 50 })
   name?: string;
 
-  @UUIDFieldOptional()
-  leagueId?: string;
+  @NumberFieldOptional({ int: true, min: 1 })
+  leagueId?: number;
 
   @StringFieldOptional()
   logoUrl?: string;

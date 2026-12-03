@@ -59,11 +59,11 @@ describe('StadiumEntity — §5.3 settings 字段', () => {
 
     it('should keep existing fields (regression)', () => {
         const stadium: StadiumEntity = new StadiumEntity();
-        stadium.teamId = '00000000-0000-0000-0000-000000000000';
+        stadium.teamId = 1001;
         stadium.capacity = 75000;
         stadium.isBuilt = true;
         stadium.name = 'Home Stadium';
-        expect(stadium.teamId).toBe('00000000-0000-0000-0000-000000000000');
+        expect(stadium.teamId).toBe(1001);
         expect(stadium.capacity).toBe(75000);
         expect(stadium.isBuilt).toBe(true);
     });

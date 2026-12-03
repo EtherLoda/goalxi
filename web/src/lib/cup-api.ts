@@ -21,7 +21,7 @@ export type CupRoundStatus = "pending" | "in_progress" | "completed";
 export type CupRoundKind = "qualifying" | "proper" | "knockout" | "final";
 
 export interface CupRef {
-  id: string;
+  id: number;
   season: number;
   type: string;
   name: string;
@@ -33,10 +33,10 @@ export interface CupRef {
 }
 
 export interface CupMatch {
-  matchId: string | null;
-  homeTeam: { id: string; name: string; tier: number } | null;
-  awayTeam: { id: string; name: string; tier: number } | null;
-  winnerTeamId: string | null;
+  matchId: number | null;
+  homeTeam: { id: number; name: string; tier: number } | null;
+  awayTeam: { id: number; name: string; tier: number } | null;
+  winnerTeamId: number | null;
   isBye: boolean;
   scheduledAt: string | null;
 }
@@ -110,7 +110,7 @@ export const cupApi = {
     return request<CupRef[]>(`/cups${qs ? `?${qs}` : ""}`);
   },
 
-  getCup: (id: string) => request<CupRef>(`/cups/${id}`),
+  getCup: (id: number | string) => request<CupRef>(`/cups/${id}`),
 
-  getBracket: (id: string) => request<CupBracket>(`/cups/${id}/bracket`),
+  getBracket: (id: number | string) => request<CupBracket>(`/cups/${id}/bracket`),
 };

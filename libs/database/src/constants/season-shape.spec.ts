@@ -127,12 +127,7 @@ const ALLOWED: Record<string, string[]> = {
   "bare matchweek literal in a week field": [],
   "total matchweek count": [],
   "season length arithmetic": [],
-  "bare game-days-per-season literal": [
-    // A historical migration. Frozen by definition — it records the
-    // schema as of that date, not the current season config, and
-    // rewriting it would corrupt the migration history.
-    "api/src/database/migrations/1721000000000-ReplaceBirthdayWithCreatedDay.ts",
-  ],
+  "bare game-days-per-season literal": [],
 };
 
 describe("season shape 16w2m → 11w3m (literal tripwire)", () => {

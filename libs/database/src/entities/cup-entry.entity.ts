@@ -7,7 +7,6 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Uuid } from '../types/common.type';
 import { CupEntity } from './cup.entity';
 import { TeamEntity } from './team.entity';
 import { LeagueEntity } from './league.entity';
@@ -37,18 +36,18 @@ import { LeagueEntity } from './league.entity';
 @Index(['cupId', 'teamId'], { unique: true })
 @Index(['cupId', 'entryRound'])
 export class CupEntryEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_cup_entry_id' })
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_cup_entry_id' })
+  id!: number;
 
-  @Column({ name: 'cup_id', type: 'uuid', nullable: false })
-  cupId!: Uuid;
+  @Column({ name: 'cup_id', type: 'int', nullable: false })
+  cupId!: number;
 
   @ManyToOne(() => CupEntity)
   @JoinColumn({ name: 'cup_id' })
   cup?: CupEntity;
 
-  @Column({ name: 'team_id', type: 'uuid', nullable: false })
-  teamId!: Uuid;
+  @Column({ name: 'team_id', type: 'int', nullable: false })
+  teamId!: number;
 
   @ManyToOne(() => TeamEntity)
   @JoinColumn({ name: 'team_id' })
@@ -65,8 +64,8 @@ export class CupEntryEntity extends AbstractEntity {
    * mid-cup — the team plays in the cup under the league they had
    * when the cup started.
    */
-  @Column({ name: 'source_league_id', type: 'uuid', nullable: true })
-  sourceLeagueId?: Uuid | null;
+  @Column({ name: 'source_league_id', type: 'int', nullable: true })
+  sourceLeagueId?: number | null;
 
   @ManyToOne(() => LeagueEntity)
   @JoinColumn({ name: 'source_league_id' })

@@ -87,7 +87,7 @@ export function estimateRecoveryDays(
 export interface ApplyInjuryInput {
     playerId: number;
     /** Optional — usually the match the injury happened in. */
-    matchId?: string | null;
+    matchId?: number | null;
     injuryType: 'muscle' | 'ligament' | 'joint' | 'head' | 'other';
     /** Post-2026-08-06 collapse: 1 = mild, 2 = severe. */
     severity: 1 | 2;

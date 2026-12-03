@@ -36,7 +36,7 @@ describe('WeatherSchedulerService', () => {
   describe('onApplicationBootstrap', () => {
     it("creates today's row when the table has none", async () => {
       mockWeatherService.ensureTodayWeather.mockResolvedValue({
-        id: '1',
+        id: 1,
         date: '2026-04-01',
         locationId: 'default',
         actualWeather: WeatherType.SUNNY,
@@ -64,7 +64,7 @@ describe('WeatherSchedulerService', () => {
   describe('generateDailyWeather', () => {
     it('should call weatherService.createOrUpdateTodayWeather', async () => {
       const mockWeather = {
-        id: '1',
+        id: 1,
         date: '2026-04-01',
         locationId: 'default',
         actualWeather: WeatherType.SUNNY,
@@ -86,7 +86,7 @@ describe('WeatherSchedulerService', () => {
 
     it('should log weather creation success', async () => {
       const mockWeather = {
-        id: '1',
+        id: 1,
         date: '2026-04-01',
         locationId: 'default',
         actualWeather: WeatherType.RAINY,
@@ -114,7 +114,7 @@ describe('WeatherSchedulerService', () => {
         { weather: WeatherType.RAINY, probability: 40 },
       ];
       const mockWeather = {
-        id: '1',
+        id: 1,
         date: '2026-04-01',
         locationId: 'default',
         actualWeather: WeatherType.SUNNY,

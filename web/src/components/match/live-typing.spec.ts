@@ -2,7 +2,7 @@ import { newestTypedEventId } from './live-typing';
 import type { MatchEvent } from '@/lib/api';
 
 const ev = (id: string, type: string): MatchEvent =>
-  ({ id, matchId: 'm1', minute: 10, second: 0, type, typeName: type }) as MatchEvent;
+  ({ id, matchId: 1, minute: 10, second: 0, type, typeName: type }) as MatchEvent;
 
 describe('newestTypedEventId', () => {
   it('returns the last event in arrival order', () => {
@@ -18,7 +18,7 @@ describe('newestTypedEventId', () => {
   });
 
   it('skips rows without an id', () => {
-    const missing = { matchId: 'm1', minute: 12, second: 0, type: 'shot', typeName: 'shot' } as MatchEvent;
+    const missing = { matchId: 1, minute: 12, second: 0, type: 'shot', typeName: 'shot' } as MatchEvent;
     expect(newestTypedEventId([ev('a', 'goal'), missing])).toBe('a');
   });
 

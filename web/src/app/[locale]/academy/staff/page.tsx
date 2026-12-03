@@ -211,7 +211,7 @@ function ScoutPitchDialog({
     // line's position, so one pitch reads the same on every re-render but
     // two candidates rarely sound alike.
     let seed = 0;
-    for (const ch of offer.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    for (const ch of String(offer.id)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     let slot = 0;
     const say = (key: string, values: Record<string, string | number>) => {
       const count = Number(t("scouting." + key + "Count")) || 1;

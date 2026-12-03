@@ -32,8 +32,9 @@ function ArchivedMatchesContent() {
   const { viewTeamId, setViewTeam, teamId: storeTeamId } = useGameStore();
 
   useEffect(() => {
-    const urlTeamId = searchParams.get("team");
-    if (!urlTeamId) return;
+    const raw = searchParams.get("team");
+    const urlTeamId = raw ? Number(raw) : null;
+    if (!urlTeamId || !Number.isFinite(urlTeamId)) return;
     if (urlTeamId !== useGameStore.getState().viewTeamId) {
       setViewTeam(urlTeamId);
     }

@@ -3502,7 +3502,7 @@
     "deleteConfirm": "Delete this conversation from your inbox? The other person will still see it.",
     "deleted": "Conversation deleted.",
     "reference": {
-      "hint": "Use @123 for a player or #<uuid> for a match.",
+      "hint": "Use @123 for a player or #456 for a match.",
       "invalid": "Player or match not found.",
       "limit": "Up to 10 references per message."
     },

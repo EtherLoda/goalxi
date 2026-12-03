@@ -49,7 +49,7 @@ export class NewsService {
    * how the deal was done — is on the payload.
    */
   async getLeagueNews(
-    leagueId: string,
+    leagueId: number,
     season?: number,
     limit = 20,
   ): Promise<LeagueNewsResDto> {
@@ -96,7 +96,7 @@ export class NewsService {
   }
 
   private async computeLeagueNews(
-    leagueId: string,
+    leagueId: number,
     season?: number,
     limit = 20,
   ): Promise<LeagueNewsResDto> {
@@ -206,7 +206,7 @@ export class NewsService {
    * keeps old ones at the bottom.
    */
   private async collectNewManagers(
-    leagueId: string,
+    leagueId: number,
     cutoffDate: Date,
   ): Promise<LeagueNewsItemDto[]> {
     const teams = await this.teamRepo.find({
@@ -242,8 +242,8 @@ export class NewsService {
    * newest-season-first), so an old promotion cannot resurface every season.
    */
   private async collectPromotions(
-    leagueId: string,
-    teamIds: string[],
+    leagueId: number,
+    teamIds: number[],
     cutoffDate: Date,
     season?: number,
   ): Promise<LeagueNewsItemDto[]> {
@@ -257,7 +257,7 @@ export class NewsService {
       order: { season: 'DESC' },
     });
 
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     const items: LeagueNewsItemDto[] = [];
 
     for (const row of rows) {

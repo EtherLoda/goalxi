@@ -1336,8 +1336,8 @@ export interface CommentaryContext {
    * event cache dropped it for a while, and every copy that branches on the
    * side (turnovers, corners, cards) then defaulted to home.
    */
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   locale?: 'zh' | 'en';
   rosterById?: Map<string, { name: string }>;
 }
@@ -1484,9 +1484,9 @@ export function formatEventCommentary(
       ? {
           ...event,
           isHome:
-            context?.homeTeamId != null && event.teamId === context.homeTeamId
+            context?.homeTeamId != null && String(event.teamId) === String(context.homeTeamId)
               ? true
-              : context?.awayTeamId != null && event.teamId === context.awayTeamId
+              : context?.awayTeamId != null && String(event.teamId) === String(context.awayTeamId)
                 ? false
                 : undefined,
         }

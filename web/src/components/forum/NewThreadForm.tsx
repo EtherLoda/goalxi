@@ -6,7 +6,7 @@ import { forumApi } from "@/lib/forum-api";
 import { useTranslations } from "next-intl";
 
 interface NewThreadFormProps {
-  categoryId: string;
+  categoryId: number;
   categorySlug: string;
   locale: string;
 }

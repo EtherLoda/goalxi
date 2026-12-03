@@ -1,7 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { VISIT_SUBJECT_TYPES, VisitSubjectType } from '../visit-subject.type';
+
+const SUBJECT_ID_RE =
+  /^(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export class RecordVisitReqDto {
   @ApiProperty({ enum: VISIT_SUBJECT_TYPES })
@@ -9,7 +12,11 @@ export class RecordVisitReqDto {
   subjectType!: VisitSubjectType;
 
   @ApiProperty()
-  @IsUUID()
+  @Transform(({ value }) =>
+    value === undefined || value === null ? value : String(value),
+  )
+  @IsString()
+  @Matches(SUBJECT_ID_RE)
   subjectId!: string;
 }
 
@@ -19,7 +26,11 @@ export class ListVisitsReqDto {
   subjectType!: VisitSubjectType;
 
   @ApiProperty()
-  @IsUUID()
+  @Transform(({ value }) =>
+    value === undefined || value === null ? value : String(value),
+  )
+  @IsString()
+  @Matches(SUBJECT_ID_RE)
   subjectId!: string;
 
   /**

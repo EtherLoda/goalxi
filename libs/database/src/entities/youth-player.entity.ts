@@ -32,8 +32,8 @@ export class YouthPlayerEntity extends AbstractEntity {
   })
   id!: number;
 
-  @Column({ name: 'academy_id', type: 'uuid', nullable: true })
-  academyId!: string | null;
+  @Column({ name: 'academy_id', type: 'int', nullable: true })
+  academyId!: number | null;
 
   @ManyToOne(() => TeamAcademyEntity, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'academy_id' })

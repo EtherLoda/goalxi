@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { PlayerMatchLogEntry } from '@/lib/api';
-import { Tooltip } from '@/components/ui/Tooltip';
 import { MatchRatingStars } from '@/components/player/MatchRatingStars';
 
 const RESULT_TONE: Record<PlayerMatchLogEntry['result'], string> = {
@@ -17,11 +16,6 @@ function dateLabel(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
-}
-
-/** The match id is a UUID; the short form is for reading, the full one for hover. */
-function shortId(id: string): string {
-  return id.slice(0, 8);
 }
 
 /**
@@ -71,11 +65,7 @@ export function PlayerMatchRow({ entry }: { entry: PlayerMatchLogEntry }) {
           <p className="truncate font-label text-kicker tabular-nums text-outline">
             S{entry.season}
             {entry.round ? ` · R${entry.round}` : ''} · {dateLabel(entry.scheduledAt)} ·{' '}
-            <Tooltip label={entry.matchId} wrap side="top" align="center">
-              <span className="underline decoration-dotted decoration-outline/60 underline-offset-2">
-                #{shortId(entry.matchId)}
-              </span>
-            </Tooltip>
+            <span>#{entry.matchId}</span>
           </p>
         </div>
 

@@ -28,7 +28,7 @@ describe('ScheduleGenerator — senior-only', () => {
     error: jest.fn(),
   };
 
-  const seniorLeague = (id: string): LeagueEntity =>
+  const seniorLeague = (id: number): LeagueEntity =>
     ({
       id,
       name: 'Pro Div 1',
@@ -37,7 +37,7 @@ describe('ScheduleGenerator — senior-only', () => {
       maxTeams: 16,
     }) as LeagueEntity;
 
-  const seniorTeam = (id: string, leagueId: string): TeamEntity =>
+  const seniorTeam = (id: number, leagueId: number): TeamEntity =>
     ({ id, name: `Team ${id}`, leagueId }) as TeamEntity;
 
   function build() {
@@ -49,15 +49,15 @@ describe('ScheduleGenerator — senior-only', () => {
     const teamRepo = { find: jest.fn() };
     const stadiumRepo = {
       // Default to "every team has a stadium with id
-      // `stadium-<teamId>`". Individual tests can
+      // `100 + teamId`". Individual tests can
       // override this to simulate missing or extra
       // stadium rows.
       find: jest.fn().mockImplementation(() =>
         Promise.resolve(
           // The test passes a 4-team league; back-fill
           // with a real-shaped StadiumEntity array.
-          (['T0', 'T1', 'T2', 'T3'] as const).map((id) => ({
-            id: `stadium-${id}`,
+          ([1, 2, 3, 4] as const).map((id) => ({
+            id: 100 + id,
             teamId: id,
           })),
         ),
@@ -86,7 +86,7 @@ describe('ScheduleGenerator — senior-only', () => {
   it('skips when season-1 matches already exist', async () => {
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(120);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     teamRepo.find.mockResolvedValue([]);
 
     await gen.generateSeason1Schedule(new Date('2026-09-09T00:00:00Z'));
@@ -100,10 +100,10 @@ describe('ScheduleGenerator — senior-only', () => {
   it('emits 30 rounds for a 16-team league and stamps the leagueId', async () => {
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 16; i++) {
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -116,7 +116,7 @@ describe('ScheduleGenerator — senior-only', () => {
     expect(saved).toHaveLength(240);
     // Every match is senior — no `youthLeagueId`.
     for (const m of saved) {
-      expect(m.leagueId).toBe('L-1');
+      expect(m.leagueId).toBe(1);
       expect((m as any).youthLeagueId ?? null).toBeNull();
     }
   });
@@ -124,8 +124,8 @@ describe('ScheduleGenerator — senior-only', () => {
   it('skips leagues with fewer than 4 teams', async () => {
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
-    teamRepo.find.mockResolvedValue([seniorTeam('T0', 'L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
+    teamRepo.find.mockResolvedValue([seniorTeam(0, 1)]);
     matchRepo.save.mockResolvedValue([]);
 
     await gen.generateSeason1Schedule(new Date('2026-09-09T00:00:00Z'));
@@ -149,13 +149,13 @@ describe('ScheduleGenerator — senior-only', () => {
     // to Tuesday.
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 4; i++) {
       // 4 teams → 3 rounds per leg, 6 matches per leg,
       // 12 matches total. Enough to cover rounds 0-3
       // without paying for the full 16-team pyramid.
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -188,10 +188,10 @@ describe('ScheduleGenerator — senior-only', () => {
     for (const teamCount of [17, 18]) {
       const { gen, matchRepo, leagueRepo, teamRepo } = build();
       matchRepo.count.mockResolvedValue(0);
-      leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+      leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
       const teams: TeamEntity[] = [];
       for (let i = 0; i < teamCount; i++)
-        teams.push(seniorTeam(`T${i}`, 'L-1'));
+        teams.push(seniorTeam(i + 1, 1));
       teamRepo.find.mockResolvedValue(teams);
       matchRepo.save.mockResolvedValue([]);
 
@@ -209,9 +209,9 @@ describe('ScheduleGenerator — senior-only', () => {
     // throw. See `constants/season-shape.spec.ts` for the arithmetic.
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
-    for (let i = 0; i < 16; i++) teams.push(seniorTeam(`T${i}`, 'L-1'));
+    for (let i = 0; i < 16; i++) teams.push(seniorTeam(i + 1, 1));
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
 
@@ -232,10 +232,10 @@ describe('ScheduleGenerator — senior-only', () => {
     // matchday of the week", not an absolute round.
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 4; i++) {
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -278,10 +278,10 @@ describe('ScheduleGenerator — senior-only', () => {
     // week 8 Wed (2026-11-04) which is 49 days later.
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 4; i++) {
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -318,10 +318,10 @@ describe('ScheduleGenerator — senior-only', () => {
     // spec makes the claim auditable.
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 5; i++) {
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -375,7 +375,7 @@ describe('ScheduleGenerator — senior-only', () => {
   // Helpers shared by the streak specs below.
   const perTeamHA = (
     matches: Partial<MatchEntity>[],
-    teamId: string,
+    teamId: number,
   ): Array<'H' | 'A'> => {
     return matches
       .filter((m) => m.homeTeamId === teamId || m.awayTeamId === teamId)
@@ -406,10 +406,10 @@ describe('ScheduleGenerator — senior-only', () => {
   const runInitForNTeams = async (n: number) => {
     const { gen, matchRepo, leagueRepo, teamRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague(`L-${n}`)]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(n)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < n; i++) {
-      teams.push(seniorTeam(`T${i}`, `L-${n}`));
+      teams.push(seniorTeam(i + 1, n));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -430,7 +430,7 @@ describe('ScheduleGenerator — senior-only', () => {
     // matches (double round-robin, one per leg).
     expect(saved).toHaveLength(240);
     for (let i = 0; i < 16; i++) {
-      const seq = perTeamHA(saved, `T${i}`);
+      const seq = perTeamHA(saved, i + 1);
       // 30 matches per team (every other team twice).
       expect(seq).toHaveLength(30);
       // Exactly 15 H and 15 A (mirror rule).
@@ -454,7 +454,7 @@ describe('ScheduleGenerator — senior-only', () => {
     // matches (double round-robin).
     expect(saved).toHaveLength(56);
     for (let i = 0; i < 8; i++) {
-      const seq = perTeamHA(saved, `T${i}`);
+      const seq = perTeamHA(saved, i + 1);
       // 14 matches per team.
       expect(seq).toHaveLength(14);
       expect(maxStreak(seq)).toBeLessThanOrEqual(2);
@@ -473,7 +473,7 @@ describe('ScheduleGenerator — senior-only', () => {
     // fail first (its leg 1 pattern is the longest
     // and most constrained).
     const saved = await runInitForNTeams(16);
-    const seq = perTeamHA(saved, 'T0');
+    const seq = perTeamHA(saved, 1);
     expect(seq).toHaveLength(30);
     // 15 H + 15 A — the per-pair "one home, one
     // away" contract is preserved by the Thielen
@@ -493,17 +493,17 @@ describe('ScheduleGenerator — senior-only', () => {
     // `generateRoundRobin` together preserve this
     // contract.
     const saved = await runInitForNTeams(8);
-    for (let a = 0; a < 8; a++) {
-      for (let b = a + 1; b < 8; b++) {
+    for (let a = 1; a <= 8; a++) {
+      for (let b = a + 1; b <= 8; b++) {
         const headToHead = saved.filter(
           (m) =>
-            (m.homeTeamId === `T${a}` && m.awayTeamId === `T${b}`) ||
-            (m.homeTeamId === `T${b}` && m.awayTeamId === `T${a}`),
+            (m.homeTeamId === a && m.awayTeamId === b) ||
+            (m.homeTeamId === b && m.awayTeamId === a),
         );
         expect(headToHead).toHaveLength(2);
         // One home for a, one home for b.
-        const homes = headToHead.map((m) => m.homeTeamId).sort();
-        expect(homes).toEqual([`T${a}`, `T${b}`]);
+        const homes = headToHead.map((m) => m.homeTeamId).sort((x, y) => (x ?? 0) - (y ?? 0));
+        expect(homes).toEqual([a, b]);
       }
     }
   });
@@ -639,10 +639,10 @@ describe('ScheduleGenerator — senior-only', () => {
   it("stamps `stadiumId` on every saved match row (home team's stadium)", async () => {
     const { gen, matchRepo, leagueRepo, teamRepo, stadiumRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 4; i++) {
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
     matchRepo.save.mockResolvedValue([]);
@@ -664,7 +664,7 @@ describe('ScheduleGenerator — senior-only', () => {
     // are teamIds (`T0`..`T3`) and the stadium id is
     // `stadium-<teamId>` per the default mock.
     for (const m of saved) {
-      expect(m.stadiumId).toBe(`stadium-${m.homeTeamId}`);
+      expect(m.stadiumId).toBe(100 + (m.homeTeamId as number));
     }
   });
 
@@ -676,16 +676,16 @@ describe('ScheduleGenerator — senior-only', () => {
     // behaviour the historical pre-migration rows get.
     const { gen, matchRepo, leagueRepo, teamRepo, stadiumRepo } = build();
     matchRepo.count.mockResolvedValue(0);
-    leagueRepo.find.mockResolvedValue([seniorLeague('L-1')]);
+    leagueRepo.find.mockResolvedValue([seniorLeague(1)]);
     const teams: TeamEntity[] = [];
     for (let i = 0; i < 4; i++) {
-      teams.push(seniorTeam(`T${i}`, 'L-1'));
+      teams.push(seniorTeam(i + 1, 1));
     }
     teamRepo.find.mockResolvedValue(teams);
-    // Only T0 and T1 have a stadium; T2 and T3 don't.
+    // Only team 1 and team 2 have a stadium; 3 and 4 don't.
     stadiumRepo.find.mockResolvedValue([
-      { id: 'stadium-T0', teamId: 'T0' },
-      { id: 'stadium-T1', teamId: 'T1' },
+      { id: 101, teamId: 1 },
+      { id: 102, teamId: 2 },
     ]);
     matchRepo.save.mockResolvedValue([]);
 
@@ -699,8 +699,8 @@ describe('ScheduleGenerator — senior-only', () => {
     // do assert the schema: stadiumId is either a real
     // id or null, never an unrelated string.
     for (const m of saved) {
-      if (m.homeTeamId === 'T0' || m.homeTeamId === 'T1') {
-        expect(m.stadiumId).toBe(`stadium-${m.homeTeamId}`);
+      if (m.homeTeamId === 1 || m.homeTeamId === 2) {
+        expect(m.stadiumId).toBe(100 + m.homeTeamId);
       } else {
         expect(m.stadiumId).toBeNull();
       }

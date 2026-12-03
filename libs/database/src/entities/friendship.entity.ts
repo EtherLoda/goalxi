@@ -35,8 +35,8 @@ export class FriendshipEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_friendship_id' })
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_friendship_id' })
+  id!: number;
 
   @Column({ name: 'user_low_id', type: 'uuid' })
   userLowId!: Uuid;

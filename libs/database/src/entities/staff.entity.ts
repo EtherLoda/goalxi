@@ -52,11 +52,11 @@ export enum StaffLevel {
 
 @Entity('staff')
 export class StaffEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_staff_id' })
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_staff_id' })
+    id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @Column()
     name!: string;

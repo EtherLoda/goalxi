@@ -13,7 +13,6 @@ import {
   MatchStatus,
   MatchType,
   StadiumEntity,
-  type Uuid,
   GAME_SETTINGS,
 } from '@goalxi/database';
 
@@ -200,7 +199,7 @@ export class CupSchedulerService {
     // venue (same as the historical pre-migration rows).
     const homeTeamIds = Array.from(
       new Set(
-        slots.map((s) => s.homeTeamId).filter((id): id is Uuid => id !== null),
+        slots.map((s) => s.homeTeamId).filter((id): id is number => id !== null),
       ),
     );
     const stadiumRows =
@@ -210,7 +209,7 @@ export class CupSchedulerService {
             select: ['id', 'teamId'],
           })
         : [];
-    const stadiumIdByTeam = new Map<string, string>(
+    const stadiumIdByTeam = new Map<number, number>(
       stadiumRows.map((s) => [s.teamId, s.id]),
     );
 

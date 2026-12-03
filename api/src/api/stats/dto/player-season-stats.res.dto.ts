@@ -14,7 +14,7 @@ import { Expose, Type } from 'class-transformer';
  */
 export class PlayerSeasonStatsEntryDto {
   @Expose()
-  leagueId!: string | null;
+  leagueId!: number | null;
 
   @Expose()
   leagueName!: string | null;
@@ -29,7 +29,7 @@ export class PlayerSeasonStatsEntryDto {
   season!: number;
 
   @Expose()
-  teamId!: string;
+  teamId!: number;
 
   @Expose()
   teamName!: string;

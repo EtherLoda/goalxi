@@ -7,7 +7,6 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Uuid } from '../types/common.type';
 import { CupEntity } from './cup.entity';
 import { CupRoundEntity } from './cup-round.entity';
 import { TeamEntity } from './team.entity';
@@ -40,18 +39,18 @@ import { MatchEntity } from './match.entity';
 @Index(['cupId', 'roundId', 'homeTeamId'])
 @Index(['cupId', 'roundId', 'awayTeamId'])
 export class CupBracketSlotEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_cup_bracket_slot_id' })
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_cup_bracket_slot_id' })
+  id!: number;
 
-  @Column({ name: 'cup_id', type: 'uuid', nullable: false })
-  cupId!: Uuid;
+  @Column({ name: 'cup_id', type: 'int', nullable: false })
+  cupId!: number;
 
   @ManyToOne(() => CupEntity)
   @JoinColumn({ name: 'cup_id' })
   cup?: CupEntity;
 
-  @Column({ name: 'round_id', type: 'uuid', nullable: false })
-  roundId!: Uuid;
+  @Column({ name: 'round_id', type: 'int', nullable: false })
+  roundId!: number;
 
   @ManyToOne(() => CupRoundEntity)
   @JoinColumn({ name: 'round_id' })
@@ -65,11 +64,11 @@ export class CupBracketSlotEntity extends AbstractEntity {
   @Column({ name: 'slot_index', type: 'int', nullable: false })
   slotIndex!: number;
 
-  @Column({ name: 'home_team_id', type: 'uuid', nullable: true })
-  homeTeamId?: Uuid | null;
+  @Column({ name: 'home_team_id', type: 'int', nullable: true })
+  homeTeamId?: number | null;
 
-  @Column({ name: 'away_team_id', type: 'uuid', nullable: true })
-  awayTeamId?: Uuid | null;
+  @Column({ name: 'away_team_id', type: 'int', nullable: true })
+  awayTeamId?: number | null;
 
   @ManyToOne(() => TeamEntity)
   @JoinColumn({ name: 'home_team_id' })
@@ -83,8 +82,8 @@ export class CupBracketSlotEntity extends AbstractEntity {
    * The match row for this slot. NULL while the round is PENDING
    * (match not yet generated) or when `isBye = true`.
    */
-  @Column({ name: 'match_id', type: 'uuid', nullable: true })
-  matchId?: Uuid | null;
+  @Column({ name: 'match_id', type: 'int', nullable: true })
+  matchId?: number | null;
 
   @ManyToOne(() => MatchEntity)
   @JoinColumn({ name: 'match_id' })
@@ -95,8 +94,8 @@ export class CupBracketSlotEntity extends AbstractEntity {
    * (or, for byes, until the slot is "resolved" by the generator
    * — which sets it immediately to the home team).
    */
-  @Column({ name: 'winner_team_id', type: 'uuid', nullable: true })
-  winnerTeamId?: Uuid | null;
+  @Column({ name: 'winner_team_id', type: 'int', nullable: true })
+  winnerTeamId?: number | null;
 
   /**
    * The slot in the previous round whose winner populated this
@@ -105,8 +104,8 @@ export class CupBracketSlotEntity extends AbstractEntity {
    * gives byes to top-tier teams, so a "previous round" doesn't
    * exist for them).
    */
-  @Column({ name: 'source_slot_id', type: 'uuid', nullable: true })
-  sourceSlotId?: Uuid | null;
+  @Column({ name: 'source_slot_id', type: 'int', nullable: true })
+  sourceSlotId?: number | null;
 
   @ManyToOne(() => CupBracketSlotEntity)
   @JoinColumn({ name: 'source_slot_id' })

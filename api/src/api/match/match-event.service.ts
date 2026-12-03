@@ -22,14 +22,14 @@ import { Repository } from 'typeorm';
 import { MatchCacheService } from './match-cache.service';
 
 export interface MatchEventsResponse {
-  matchId: string;
+  matchId: number;
   homeTeam: {
-    id: string;
+    id: number;
     name: string;
     logo: string | null;
   };
   awayTeam: {
-    id: string;
+    id: number;
     name: string;
     logo: string | null;
   };
@@ -63,7 +63,7 @@ export class MatchEventService {
   ) {}
 
   async getMatchEvents(
-    matchId: string,
+    matchId: number,
     userId?: string,
   ): Promise<MatchEventsResponse> {
     const match = await this.matchRepository.findOne({
@@ -264,7 +264,7 @@ export class MatchEventService {
   }
 
   private async mergeSnapshotBundle(
-    matchId: string,
+    matchId: number,
     events: MatchEventEntity[],
   ): Promise<MatchEventEntity[]> {
     const rows: { snapshots: MatchSnapshotBundle }[] =

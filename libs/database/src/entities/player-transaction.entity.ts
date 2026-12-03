@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { PlayerEntity } from './player.entity';
 import { TeamEntity } from './team.entity';
@@ -12,8 +11,8 @@ export class PlayerTransactionEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_player_transaction_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_player_transaction_id' })
+    id!: string;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
@@ -22,15 +21,15 @@ export class PlayerTransactionEntity extends AbstractEntity {
     @JoinColumn({ name: 'player_id' })
     player?: PlayerEntity;
 
-    @Column({ name: 'from_team_id', type: 'uuid' })
-    fromTeamId!: Uuid;
+    @Column({ name: 'from_team_id', type: 'int' })
+    fromTeamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'from_team_id' })
     fromTeam?: TeamEntity;
 
-    @Column({ name: 'to_team_id', type: 'uuid' })
-    toTeamId!: Uuid;
+    @Column({ name: 'to_team_id', type: 'int' })
+    toTeamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'to_team_id' })
@@ -60,8 +59,8 @@ export class PlayerTransactionEntity extends AbstractEntity {
     @Column({ name: 'transaction_date', type: 'timestamptz' })
     transactionDate!: Date;
 
-    @Column({ name: 'auction_id', type: 'uuid', nullable: true })
-    auctionId?: Uuid;
+    @Column({ name: 'auction_id', type: 'int', nullable: true })
+    auctionId?: number;
 
     @ManyToOne(() => AuctionEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'auction_id' })

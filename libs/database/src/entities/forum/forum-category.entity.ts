@@ -1,4 +1,3 @@
-import { Uuid } from '../../types/common.type';
 import {
   Column,
   DeleteDateColumn,
@@ -17,10 +16,11 @@ export class ForumCategoryEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'int',
     primaryKeyConstraintName: 'PK_forum_category_id',
   })
-  id!: Uuid;
+  id!: number;
 
   @Column({ length: 80 })
   @Index('UQ_forum_category_slug', {

@@ -3,8 +3,8 @@ import { DefensiveLine, PitchWidth } from '../types/tactical-dimensions';
 import { SubstitutionDto } from './substitution.dto';
 
 export class PresetResDto {
-  id!: string;
-  teamId!: string;
+  id!: number;
+  teamId!: number;
   name!: string;
   isDefault!: boolean;
   formation!: string;

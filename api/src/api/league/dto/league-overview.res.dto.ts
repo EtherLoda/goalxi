@@ -6,7 +6,7 @@ import { LeagueResDto } from './league.res.dto';
 
 export class LeagueMatchTeamRefDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
   name: string;
@@ -14,10 +14,10 @@ export class LeagueMatchTeamRefDto {
 
 export class LeagueMatchSummaryDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
-  leagueId: string;
+  leagueId: number;
 
   @Expose()
   season: number;

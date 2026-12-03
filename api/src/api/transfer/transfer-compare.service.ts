@@ -227,7 +227,7 @@ export class TransferCompareService {
 
   async compare(
     userId: string,
-    query: { auctionId?: string; playerId?: number },
+    query: { auctionId?: number; playerId?: number },
   ): Promise<TransferCompareResDto> {
     // Authorisation first: the cache is keyed by the player's signature,
     // never by the caller, so it must not be consulted before access is checked.
@@ -308,12 +308,12 @@ export class TransferCompareService {
   /** An in-flight auction, or one of the caller's own players (§4.1). */
   private async resolveTarget(
     userId: string,
-    query: { auctionId?: string; playerId?: number },
+    query: { auctionId?: number; playerId?: number },
   ): Promise<PlayerEntity> {
-    if (query.auctionId) {
+    if (query.auctionId !== undefined) {
       const auction = await this.auctionRepo.findOne({
         where: {
-          id: query.auctionId as never,
+          id: query.auctionId,
           status: In([AuctionStatus.ACTIVE, AuctionStatus.SETTLING]),
         },
         relations: ['player'],

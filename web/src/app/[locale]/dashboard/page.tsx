@@ -42,9 +42,10 @@ function DashboardPageContent() {
   // with a captured `viewTeamId`, so a navigation that only changed the query
   // (?team=A -> ?team=B, or browser back/forward) left the store pointing at
   // the previous club and the page looked frozen.
-  const urlTeamId = searchParams.get("team");
+  const urlTeamIdRaw = searchParams.get("team");
+  const urlTeamId = urlTeamIdRaw ? Number(urlTeamIdRaw) : null;
   useEffect(() => {
-    if (urlTeamId && urlTeamId !== useGameStore.getState().viewTeamId) {
+    if (urlTeamId && Number.isFinite(urlTeamId) && urlTeamId !== useGameStore.getState().viewTeamId) {
       setViewTeam(urlTeamId);
     }
   }, [urlTeamId, setViewTeam]);

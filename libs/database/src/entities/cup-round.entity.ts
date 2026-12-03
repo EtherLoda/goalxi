@@ -1,6 +1,5 @@
 import { AbstractEntity } from './abstract.entity';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { Uuid } from '../types/common.type';
 import { CupEntity } from './cup.entity';
 
 /**
@@ -52,11 +51,11 @@ export enum CupRoundStatus {
 @Entity('cup_round')
 @Index(['cupId', 'roundNumber'], { unique: true })
 export class CupRoundEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_cup_round_id' })
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_cup_round_id' })
+  id!: number;
 
-  @Column({ name: 'cup_id', type: 'uuid', nullable: false })
-  cupId!: Uuid;
+  @Column({ name: 'cup_id', type: 'int', nullable: false })
+  cupId!: number;
 
   @ManyToOne(() => CupEntity)
   @JoinColumn({ name: 'cup_id' })

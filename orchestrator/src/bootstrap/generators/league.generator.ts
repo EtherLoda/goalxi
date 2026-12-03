@@ -12,7 +12,7 @@ interface LeagueConfig {
   country: string;
   tier: number;
   tierDivision: number;
-  parentLeagueId?: string;
+  parentLeagueId?: number;
 }
 
 /**
@@ -77,7 +77,7 @@ export class LeagueGenerator {
     this.logger.info(`[LeagueGenerator] Created ${country} L1: ${l1.name}`);
 
     // L2: 4 leagues (II.1 .. II.4), each parent is I
-    const l2Ids: string[] = [];
+    const l2Ids: number[] = [];
     for (let d = 1; d <= 4; d++) {
       const league = await this.createLeague({
         country,
@@ -90,7 +90,7 @@ export class LeagueGenerator {
     this.logger.info(`[LeagueGenerator] Created ${country} L2: II.1..II.4`);
 
     // L3: 16 leagues (III.1 .. III.16), grouped under L2 divisions
-    const l3Ids: string[] = [];
+    const l3Ids: number[] = [];
     for (let d = 1; d <= 16; d++) {
       const l2Division = Math.ceil(d / 4);
       const league = await this.createLeague({

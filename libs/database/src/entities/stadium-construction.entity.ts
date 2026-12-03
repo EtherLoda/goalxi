@@ -7,7 +7,6 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Uuid } from '../types/common.type';
 import { TeamEntity } from './team.entity';
 
 /**
@@ -49,13 +48,14 @@ export enum StadiumConstructionStatus {
 @Index('IDX_stadium_construction_team_status', ['teamId', 'status'])
 @Index('IDX_stadium_construction_status_remaining', ['status', 'remainingWeeks'])
 export class StadiumConstructionEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'int',
     primaryKeyConstraintName: 'PK_stadium_construction_id',
   })
-  id!: Uuid;
+  id!: number;
 
-  @Column({ name: 'team_id', type: 'uuid' })
-  teamId!: Uuid;
+  @Column({ name: 'team_id', type: 'int' })
+  teamId!: number;
 
   @ManyToOne(() => TeamEntity)
   @JoinColumn({ name: 'team_id' })

@@ -17,9 +17,10 @@ describe('Match Automation E2E', () => {
   let dataSource: DataSource;
   let authToken: string;
   let userId: string;
-  let homeTeamId: string;
-  let awayTeamId: string;
-  let matchId: string;
+  let leagueId: number;
+  let homeTeamId: number;
+  let awayTeamId: number;
+  let matchId: number;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -55,6 +56,7 @@ describe('Match Automation E2E', () => {
         tier: 1,
         season: 1,
       });
+      leagueId = league.id;
 
       // Create home team
       const teamRepo = dataSource.getRepository(TeamEntity);
@@ -102,7 +104,7 @@ describe('Match Automation E2E', () => {
 
       const matchRepo = dataSource.getRepository(MatchEntity);
       const match = await matchRepo.save({
-        leagueId: 'test-league-id',
+        leagueId,
         season: 1,
         week: 1,
         homeTeamId,
@@ -218,7 +220,7 @@ describe('Match Automation E2E', () => {
 
       const matchRepo = dataSource.getRepository(MatchEntity);
       const match = await matchRepo.save({
-        leagueId: 'test-league-id',
+        leagueId,
         season: 1,
         week: 1,
         homeTeamId,

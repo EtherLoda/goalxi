@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import type { PlayerSkills } from './player.entity';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
@@ -43,15 +42,15 @@ export class TransferMarketSaleEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_transfer_market_sale_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_transfer_market_sale_id' })
+    id!: string;
 
     @Index('ux_tms_tx', { unique: true })
-    @Column({ name: 'transfer_transaction_id', type: 'uuid' })
-    transferTransactionId!: Uuid;
+    @Column({ name: 'transfer_transaction_id', type: 'bigint' })
+    transferTransactionId!: string;
 
-    @Column({ name: 'auction_id', type: 'uuid' })
-    auctionId!: Uuid;
+    @Column({ name: 'auction_id', type: 'int' })
+    auctionId!: number;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
@@ -59,14 +58,14 @@ export class TransferMarketSaleEntity extends AbstractEntity {
     @Column({ name: 'player_name', type: 'varchar' })
     playerName!: string;
 
-    @Column({ name: 'seller_team_id', type: 'uuid' })
-    sellerTeamId!: Uuid;
+    @Column({ name: 'seller_team_id', type: 'int' })
+    sellerTeamId!: number;
 
     @Column({ name: 'seller_team_name', type: 'varchar' })
     sellerTeamName!: string;
 
-    @Column({ name: 'buyer_team_id', type: 'uuid' })
-    buyerTeamId!: Uuid;
+    @Column({ name: 'buyer_team_id', type: 'int' })
+    buyerTeamId!: number;
 
     @Column({ name: 'buyer_team_name', type: 'varchar' })
     buyerTeamName!: string;

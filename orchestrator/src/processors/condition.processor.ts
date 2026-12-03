@@ -76,7 +76,7 @@ export class ConditionProcessor extends WorkerHost {
    * Reset it for every player on the team (senior, youth, BOT) with one
    * UPDATE instead of loading and saving every row.
    */
-  private async resetMatchMinutes(teamId: string): Promise<number> {
+  private async resetMatchMinutes(teamId: number): Promise<number> {
     const result = await this.playerRepo.update(
       { teamId, matchMinutes: Not(0) },
       { matchMinutes: 0 },

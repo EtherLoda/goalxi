@@ -10,7 +10,7 @@ import { clubHref } from "@/lib/team-view";
 
 interface TeamStatusTableProps {
   board: LeagueTeamStatusBoard | null;
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale?: string;
   isLoading?: boolean;
 }
@@ -38,7 +38,7 @@ export default function TeamStatusTable({
   const router = useRouter();
   const { viewTeamId, setViewTeam } = useGameStore();
 
-  const handleTeamClick = (teamId: string) => {
+  const handleTeamClick = (teamId: number) => {
     setViewTeam(teamId);
     router.push(clubHref(locale, teamId));
   };

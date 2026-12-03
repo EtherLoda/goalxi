@@ -48,8 +48,9 @@ export default function TeamPublicPage({ params }: PageProps) {
   useEffect(() => {
     // `myTeamId` is empty until AuthContext hydrates; guessing before then
     // would flag every page as "someone else's".
-    if (!teamId || !myTeamId) return;
-    const next = teamId === myTeamId ? null : teamId;
+    const numericTeamId = teamId ? Number(teamId) : null;
+    if (!numericTeamId || !Number.isFinite(numericTeamId) || !myTeamId) return;
+    const next = numericTeamId === myTeamId ? null : numericTeamId;
     if (useGameStore.getState().viewTeamId !== next) setViewTeam(next);
   }, [teamId, myTeamId, setViewTeam]);
 
@@ -57,7 +58,7 @@ export default function TeamPublicPage({ params }: PageProps) {
     id: string;
     data?: TeamSummary;
     visits?: VisitList | null;
-    academy?: { id: string; name: string } | null;
+    academy?: { id: number; name: string } | null;
     failed?: boolean;
   } | null>(null);
   const tAcademy = useTranslations('youth.academy.public');

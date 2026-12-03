@@ -982,7 +982,7 @@ async function printWeekSummary(
     if (standings.length === 0) continue;
 
     const top = standings
-      .map((s) => `${s.position}. ${s.teamId?.slice(0, 8)}... Pts:${s.points}`)
+      .map((s) => `${s.position}. #${s.teamId} Pts:${s.points}`)
       .join(' | ');
 
     console.log(`  ${league.name}: ${top}`);

@@ -25,6 +25,6 @@ export class CreateLeagueReqDto {
   @NumberField({ required: false, min: 0 })
   relegationSlots?: number;
 
-  @StringField({ required: false })
-  parentLeagueId?: string;
+  @NumberField({ required: false, int: true, min: 1 })
+  parentLeagueId?: number;
 }

@@ -22,8 +22,8 @@ export class CreateTeamReqDto {
   @StringFieldOptional({ maxLength: 64 })
   province?: string;
 
-  @UUIDField({ required: false })
-  leagueId?: string;
+  @NumberFieldOptional({ int: true, min: 1 })
+  leagueId?: number;
 
   @StringFieldOptional()
   logoUrl?: string;

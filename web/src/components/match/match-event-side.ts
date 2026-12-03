@@ -30,23 +30,23 @@ export type EventSide = 'home' | 'away' | 'neutral';
 interface EventWithSide {
   /** Backend-authoritative team side, if present. */
   isHome?: boolean;
-  /** Team identifier (opaque string), if present. */
-  teamId?: string;
+  /** Team identifier, if present. */
+  teamId?: number | string;
 }
 
 export function resolveSide(
   event: EventWithSide,
-  homeTeamId?: string | null,
-  awayTeamId?: string | null,
+  homeTeamId?: number | string | null,
+  awayTeamId?: number | string | null,
 ): EventSide {
   // Rule 1: explicit boolean wins. Trust the canonical answer.
   if (event.isHome === true) return 'home';
   if (event.isHome === false) return 'away';
 
   // Rule 2 + 3: fall back to teamId comparison when isHome is missing.
-  if (event.teamId) {
-    if (homeTeamId && event.teamId === homeTeamId) return 'home';
-    if (awayTeamId && event.teamId === awayTeamId) return 'away';
+  if (event.teamId != null && event.teamId !== '') {
+    if (homeTeamId != null && String(event.teamId) === String(homeTeamId)) return 'home';
+    if (awayTeamId != null && String(event.teamId) === String(awayTeamId)) return 'away';
     // Rule 4: known teamId but matches neither side. Caller doesn't
     // recognise this team (e.g. youth-league placeholder, post-hoc
     // rebrand). Returning 'neutral' is the honest answer — the

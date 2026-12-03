@@ -65,14 +65,14 @@ const ALL_FIELD_LIST: SummaryMagnitudeField[] = [
 
 /** Raw `SUM(amount) GROUP BY team_id, season, type` row from Postgres. */
 export interface RawSeasonTypeTotal {
-  teamId: string;
+  teamId: number | string;
   season: number | string;
   type: TransactionType;
   total: number | string;
 }
 
 export interface SeasonSummaryRow {
-  teamId: string;
+  teamId: number;
   season: number;
   totalIncome: number;
   totalExpense: number;
@@ -119,7 +119,7 @@ export function buildSeasonSummaryRows(
   const grouped = new Map<
     string,
     {
-      teamId: string;
+      teamId: number;
       season: number;
       magnitudes: Record<SummaryMagnitudeField, number>;
     }
@@ -138,11 +138,12 @@ export function buildSeasonSummaryRows(
       continue;
     }
 
-    const key = `${row.teamId}:${season}`;
+    const teamId = Number(row.teamId);
+    const key = `${teamId}:${season}`;
     let bucket = grouped.get(key);
     if (bucket == null) {
       bucket = {
-        teamId: row.teamId,
+        teamId,
         season,
         magnitudes: emptyMagnitudes(),
       };

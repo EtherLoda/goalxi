@@ -10,7 +10,7 @@ import type { HydratePayload } from '../use-tactics-state';
 export const RECENT_LINEUP_LIMIT = 5;
 
 export interface RecentLineup {
-  matchId: string;
+  matchId: number;
   /** Kickoff of the past match, used for the date label and the ordering. */
   playedAt: string;
   opponentName: string;
@@ -31,13 +31,13 @@ export interface RecentLineup {
  * one unreadable old match should not hide the other four.
  */
 export async function fetchRecentLineups(
-  teamId: string,
-  currentMatchId: string,
+  teamId: number,
+  currentMatchId: number | string,
   limit = RECENT_LINEUP_LIMIT,
 ): Promise<RecentLineup[]> {
   const res = await api.matches.getByTeam(teamId, { status: 'completed' });
   const past = res.data
-    .filter((m) => m.id !== currentMatchId)
+    .filter((m) => String(m.id) !== String(currentMatchId))
     // Newest first: the list endpoint makes no ordering promise.
     .sort((a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime())
     .slice(0, limit);

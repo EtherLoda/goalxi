@@ -22,7 +22,7 @@ import { useRailCardOptional } from './rail-card-context';
  */
 interface CardState {
   /** Which club the payload belongs to; guards against out-of-order fetches. */
-  readonly id: string;
+  readonly id: number;
   readonly team: TeamSummary | null;
   readonly failed: boolean;
 }

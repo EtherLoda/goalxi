@@ -72,7 +72,7 @@ export class MatchLiveScheduler {
     );
 
     // Group events by match
-    const byMatch = new Map<string, MatchEventEntity[]>();
+    const byMatch = new Map<number, MatchEventEntity[]>();
     for (const event of eventsToReveal) {
       if (!byMatch.has(event.matchId)) {
         byMatch.set(event.matchId, []);
@@ -116,14 +116,14 @@ export class MatchLiveScheduler {
 
     // Batch-fetch frozen per-match names so stripped live events hydrate
     // cleanly before being serialised onto the socket.
-    const namesByMatch = new Map<string, MatchFrozenNames>();
+    const namesByMatch = new Map<number, MatchFrozenNames>();
     if (matchIds.length > 0 && typeof this.eventRepository.query === 'function') {
       const nameRows = (await this.eventRepository.query(
-        `SELECT match_id AS "matchId", names FROM match_names WHERE match_id = ANY($1::uuid[])`,
+        `SELECT match_id AS "matchId", names FROM match_names WHERE match_id = ANY($1::int[])`,
         [matchIds],
-      )) as Array<{ matchId: string; names?: MatchFrozenNames }>;
+      )) as Array<{ matchId: number; names?: MatchFrozenNames }>;
       for (const row of nameRows ?? []) {
-        if (row?.names) namesByMatch.set(row.matchId, row.names);
+        if (row?.names) namesByMatch.set(Number(row.matchId), row.names);
       }
     }
 
@@ -381,9 +381,9 @@ export class MatchLiveScheduler {
    * linear without a guard.
    */
   private async getCumulativeMatchStats(
-    matchIds: string[],
-  ): Promise<Map<string, CumulativeMatchStats>> {
-    const result = new Map<string, CumulativeMatchStats>();
+    matchIds: number[],
+  ): Promise<Map<number, CumulativeMatchStats>> {
+    const result = new Map<number, CumulativeMatchStats>();
     if (matchIds.length === 0) {
       return result;
     }
@@ -406,13 +406,13 @@ export class MatchLiveScheduler {
       .andWhere('e.matchId IN (:...matchIds)', { matchIds })
       .groupBy('e.matchId')
       .getRawMany<{
-        matchId: string;
+        matchId: number | string;
         homeGoals: string;
         awayGoals: string;
       }>();
 
     for (const r of rows) {
-      result.set(r.matchId, {
+      result.set(Number(r.matchId), {
         homeScore: Number(r.homeGoals) || 0,
         awayScore: Number(r.awayGoals) || 0,
         maxMinute: 0,

@@ -49,11 +49,11 @@ export interface HydratePayload {
   penaltyTakerId?: number | null;
   substitutions: Array<{ minute: number; out: number; in: number; condition?: string }> | null;
   instructions: { moves?: Array<{ minute: number; player: number; position: string; condition?: string }> } | null;
-  presetId: string | null;
+  presetId: number | null;
 }
 
 export interface PresetPayload {
-  id: string;
+  id: number;
   name: string;
   isDefault: boolean;
   formation: string;
@@ -81,7 +81,7 @@ export type Action =
   | { type: 'SET_MATCH_ATTITUDE'; attitude: MatchAttitudeValue }
   | { type: 'SET_TEAM_TACTIC'; tactic: TeamTacticCodeValue | null }
   | { type: 'SET_SET_PIECE_TAKER'; role: 'freeKick' | 'penalty'; playerId: number | null }
-  | { type: 'SET_PRESET'; id: string | null }
+  | { type: 'SET_PRESET'; id: number | null }
   | { type: 'TICK_LOCK'; now: number; scheduledAt: string }
   | { type: 'SUBMIT_START' }
   | { type: 'SUBMIT_OK' }

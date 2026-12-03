@@ -51,10 +51,10 @@ describe('AuctionService — settlement enqueue ordering', () => {
   let insideTransaction = false;
 
   const expiredAuction = {
-    id: 'auction-1',
-    playerId: 'player-1',
-    teamId: 'seller-team',
-    currentBidderId: 'buyer-team',
+    id: 1,
+    playerId: 1,
+    teamId: 10,
+    currentBidderId: 20,
     currentPrice: 5_000_000,
     expiresAt: new Date(Date.now() - 1000),
     status: AuctionStatus.ACTIVE,

@@ -1,4 +1,3 @@
-import { Uuid } from '@/common/types/common.type';
 import {
   BadRequestException,
   Body,
@@ -8,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -54,7 +54,7 @@ export class LeagueController {
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   async findOne(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<LeagueResDto> {
     res.setHeader(
@@ -68,7 +68,7 @@ export class LeagueController {
   @Get(':id/overview')
   @HttpCode(HttpStatus.OK)
   async getOverview(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueOverviewResDto> {
@@ -86,7 +86,7 @@ export class LeagueController {
   @Get(':id/fixtures')
   @HttpCode(HttpStatus.OK)
   async getFixtures(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueFixturesResDto> {
@@ -104,7 +104,7 @@ export class LeagueController {
   @Get(':id/standings')
   @HttpCode(HttpStatus.OK)
   async getStandings(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueStandingResDto[]> {
@@ -123,7 +123,7 @@ export class LeagueController {
   // Backs the header's "◀ 48 | 49 of 64 | 50 ▶" strip and the up/down
   // tier steps. Public: the league pages are readable logged out.
   async getContext(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<LeagueContextResDto> {
     res.setHeader(
@@ -141,7 +141,7 @@ export class LeagueController {
   // the transfer window. Backs the 球队状态 tab. Public for the same reason
   // the standings are.
   async getTeamStatus(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueTeamStatusResDto> {
@@ -164,7 +164,7 @@ export class LeagueController {
   // `season` is optional: absent means "the season the game clock is in",
   // resolved server-side. Public like the standings it sits beside.
   async getLeagueStats(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
   ): Promise<LeagueStatsResDto> {
@@ -184,7 +184,7 @@ export class LeagueController {
   // standalone page scrolls, and is clamped server-side so the query cannot
   // be turned into a table dump.
   async getLeagueBoard(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Param('metric') metric: string,
     @Res({ passthrough: true }) res: Response,
     @Query('season') season?: string,
@@ -233,7 +233,7 @@ export class LeagueController {
   // league history page. Returns seasons sorted descending so
   // the FE's "select latest by default" UX is one line.
   async getPastSeasons(
-    @Param('id') id: Uuid,
+    @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ season: number }[]> {
     res.setHeader(
@@ -294,7 +294,7 @@ export class LeagueController {
   @Patch(':id')
   @HttpCode(HttpStatus.OK)
   async update(
-    @Param('id') id: Uuid,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateLeagueReqDto,
   ): Promise<LeagueResDto> {
     return this.leagueService.update(id, dto);
@@ -302,7 +302,7 @@ export class LeagueController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('id') id: Uuid): Promise<void> {
+  async delete(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.leagueService.delete(id);
   }
 }

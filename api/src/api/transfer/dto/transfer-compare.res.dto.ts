@@ -11,8 +11,8 @@ export interface TransferCompareSaleDto {
   id: string;
   playerId: number;
   playerName: string;
-  seller: { id: string; name: string };
-  buyer: { id: string; name: string };
+  seller: { id: number; name: string };
+  buyer: { id: number; name: string };
   price: number;
   gameDaysAgo: number;
   season: number;
@@ -46,7 +46,7 @@ export interface TransferCompareResDto {
 
 /** `GET /transfer/market-tags` — one entry per in-flight auction. */
 export interface MarketTagDto {
-  auctionId: string;
+  auctionId: number;
   /** Current price vs comparable sales; `unknown` when there are too few. */
   tag: 'below' | 'near' | 'above' | 'unknown';
   median: number | null;

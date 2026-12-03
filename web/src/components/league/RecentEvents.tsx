@@ -20,7 +20,7 @@ interface RecentEventsProps {
   /** Max items shown while collapsed. Defaults to RECENT_EVENTS_DEFAULT_MAX. */
   maxItems?: number;
   /** League id, for the "view all" link to the full news page. */
-  leagueId?: string;
+  leagueId?: number | string;
   /** Total items the server has, shown on the "view all" link. */
   total?: number;
   /** Non-blocking loading state while the feed is fetched in parallel. */

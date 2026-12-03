@@ -18,7 +18,7 @@ describe('ForumThreadService', () => {
   let categoryRepo: jest.Mocked<Repository<ForumCategoryEntity>>;
 
   const mockCategory = new ForumCategoryEntity({
-    id: 'cat-1' as Uuid,
+    id: 1,
     slug: 'general',
     name: 'General',
     description: null,
@@ -29,8 +29,8 @@ describe('ForumThreadService', () => {
   });
 
   const mockThread = new ForumThreadEntity({
-    id: 'thread-1' as Uuid,
-    categoryId: 'cat-1' as Uuid,
+    id: 10,
+    categoryId: 1,
     authorId: 'user-1' as Uuid,
     title: 'Hello world',
     body: 'This is a body of text for testing.',
@@ -77,7 +77,7 @@ describe('ForumThreadService', () => {
     it('throws F001 when category is missing or inactive', async () => {
       categoryRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.listByCategory('cat-1' as Uuid, {} as any),
+        service.listByCategory(1, {} as any),
       ).rejects.toBeInstanceOf(ValidationException);
     });
 
@@ -98,7 +98,7 @@ describe('ForumThreadService', () => {
       );
 
       const [data, pagination] = await service.listByCategory(
-        'cat-1' as Uuid,
+        1,
         { page: 1, limit: 10 } as any,
       );
       expect(qb.orderBy).toHaveBeenCalledWith('thread.is_pinned', 'DESC');
@@ -128,7 +128,7 @@ describe('ForumThreadService', () => {
       );
 
       await service.listByCategory(
-        'cat-1' as Uuid,
+        1,
         { page: 1, limit: 10 } as any,
         ForumThreadSort.HOT,
       );
@@ -139,17 +139,17 @@ describe('ForumThreadService', () => {
   describe('getById', () => {
     it('returns the thread with author', async () => {
       threadRepo.findOne.mockResolvedValue(mockThread);
-      const result = await service.getById('thread-1' as Uuid);
-      expect(result.id).toBe('thread-1');
+      const result = await service.getById(10);
+      expect(result.id).toBe(10);
       expect(threadRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'thread-1' },
+        where: { id: 10 },
         relations: ['author', 'lastReplyUser'],
       });
     });
 
     it('throws F002 when not found', async () => {
       threadRepo.findOne.mockResolvedValue(null);
-      await expect(service.getById('missing' as Uuid)).rejects.toBeInstanceOf(
+      await expect(service.getById(999)).rejects.toBeInstanceOf(
         ValidationException,
       );
     });
@@ -164,7 +164,7 @@ describe('ForumThreadService', () => {
       const dto: CreateThreadReqDto = {
         title: 'Hello world',
         body: 'This is a body of text for testing.',
-        categoryId: 'cat-1',
+        categoryId: 1,
       };
 
       const result = await service.create('user-1' as Uuid, dto);
@@ -174,7 +174,7 @@ describe('ForumThreadService', () => {
         'threadCount',
         1,
       );
-      expect(result.id).toBe('thread-1');
+      expect(result.id).toBe(10);
     });
 
     it('throws F001 when category does not exist', async () => {
@@ -183,7 +183,7 @@ describe('ForumThreadService', () => {
         service.create('user-1' as Uuid, {
           title: 'Hello world',
           body: 'This is a body of text.',
-          categoryId: 'cat-missing',
+          categoryId: 999,
         }),
       ).rejects.toBeInstanceOf(ValidationException);
     });
@@ -193,17 +193,17 @@ describe('ForumThreadService', () => {
     it('throws F002 when thread not found', async () => {
       threadRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.softDelete('missing' as Uuid, 'user-1' as Uuid),
+        service.softDelete(999, 'user-1' as Uuid),
       ).rejects.toBeInstanceOf(ValidationException);
     });
 
     it('throws F005 when requester is not the author', async () => {
       threadRepo.findOne.mockResolvedValue(mockThread);
       await expect(
-        service.softDelete('thread-1' as Uuid, 'other-user' as Uuid),
+        service.softDelete(10, 'other-user' as Uuid),
       ).rejects.toBeInstanceOf(ValidationException);
       try {
-        await service.softDelete('thread-1' as Uuid, 'other-user' as Uuid);
+        await service.softDelete(10, 'other-user' as Uuid);
       } catch (e: unknown) {
         expect((e as ValidationException).getResponse()).toMatchObject({
           errorCode: ErrorCode.F005,
@@ -213,7 +213,7 @@ describe('ForumThreadService', () => {
 
     it('soft-deletes when requester is author', async () => {
       threadRepo.findOne.mockResolvedValue(mockThread);
-      await service.softDelete('thread-1' as Uuid, 'user-1' as Uuid);
+      await service.softDelete(10, 'user-1' as Uuid);
       expect(threadRepo.softRemove).toHaveBeenCalledWith(mockThread);
     });
   });
@@ -229,7 +229,7 @@ describe('ForumThreadService', () => {
       threadRepo.save.mockImplementation(async (t) => t as any);
 
       await service.incrementReplyCounters(
-        'thread-1' as Uuid,
+        10,
         'user-2' as Uuid,
         new Date('2026-06-27T12:00:00Z'),
       );

@@ -173,12 +173,12 @@ describe('MatchSchedulerService', () => {
   });
 
   describe('getTeamTactics', () => {
-    const matchId = 'match-123';
-    const teamId = 'team-456';
+    const matchId = 123;
+    const teamId = 456;
 
     it('should return submitted tactics if found', async () => {
       const mockTactics = {
-        id: 'tactics-1',
+        id: '1',
         matchId,
         teamId,
         formation: '4-3-3',
@@ -198,7 +198,7 @@ describe('MatchSchedulerService', () => {
 
     it('should return default preset if no submitted tactics', async () => {
       const mockPreset = {
-        id: 'preset-1',
+        id: 1,
         teamId,
         isDefault: true,
         formation: '4-4-2',
@@ -236,8 +236,8 @@ describe('MatchSchedulerService', () => {
   describe('presetToMatchTactics', () => {
     it('should correctly convert preset to match tactics', async () => {
       const preset: Partial<TacticsPresetEntity> = {
-        id: 'preset-1',
-        teamId: 'team-1',
+        id: 1,
+        teamId: 1,
         formation: '3-5-2',
         // Legacy uuid columns stay empty; the converter now reads v2.
         lineup: {},
@@ -256,8 +256,8 @@ describe('MatchSchedulerService', () => {
         substitutions: null,
         substitutionsV2: [{ minute: 60, out: 5, in: 10 }],
       };
-      const matchId = 'match-1';
-      const teamId = 'team-1';
+      const matchId = 1;
+      const teamId = 1;
 
       const result = await service['presetToMatchTactics'](
         preset as TacticsPresetEntity,
@@ -267,7 +267,7 @@ describe('MatchSchedulerService', () => {
 
       expect(result.matchId).toBe(matchId);
       expect(result.teamId).toBe(teamId);
-      expect(result.presetId).toBe('preset-1');
+      expect(result.presetId).toBe(1);
       expect(result.formation).toBe('3-5-2');
       expect(result.lineupV2).toEqual(preset.lineupV2);
       expect(result.instructions).toEqual({ pressing: 'high' });
@@ -280,9 +280,9 @@ describe('MatchSchedulerService', () => {
     const buildInProgressMatch = (overrides: Partial<MatchEntity> = {}) => {
       const now = Date.now();
       return {
-        id: 'match-stuck',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 201,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeTeam: { name: 'Home' } as any,
         awayTeam: { name: 'Away' } as any,
         homeScore: 0,
@@ -317,7 +317,7 @@ describe('MatchSchedulerService', () => {
       const recoverCalls = simulationQueue.add.mock.calls.filter(
         (call) =>
           typeof call[2]?.jobId === 'string' &&
-          call[2].jobId.startsWith('recover-match-stuck-'),
+          call[2].jobId.startsWith('recover-201-'),
       );
       expect(recoverCalls.length).toBe(1);
       expect(recoverCalls[0][0]).toBe('simulate');
@@ -396,7 +396,7 @@ describe('MatchSchedulerService', () => {
       // un-advanced and league jobs were dropped with no standings,
       // ELO, or revenue. The two paths are now separate queues.
       const match = buildInProgressMatch({
-        id: 'match-cup',
+        id: 202,
         type: MatchType.CUP,
         scheduledAt: new Date(Date.now() - 60 * 60 * 1000),
       });
@@ -434,7 +434,7 @@ describe('MatchSchedulerService', () => {
       // queue must at least log loudly — and must not skip the
       // "match completed" log line.
       const match = buildInProgressMatch({
-        id: 'match-cup-fail',
+        id: 203,
         type: MatchType.CUP,
         scheduledAt: new Date(Date.now() - 60 * 60 * 1000),
       });
@@ -529,7 +529,7 @@ describe('MatchSchedulerService', () => {
 
     const completedUnsettled = (over: Partial<MatchEntity> = {}) =>
       ({
-        id: 'match-unsettled',
+        id: 204,
         type: MatchType.LEAGUE,
         status: MatchStatus.COMPLETED,
         settledAt: null,
@@ -632,9 +632,9 @@ describe('MatchSchedulerService', () => {
     it('locks SCHEDULED match and enqueues simulation', async () => {
       const now = Date.now();
       const scheduled = {
-        id: 'match-scheduled',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 205,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeTeam: { name: 'Home' } as any,
         awayTeam: { name: 'Away' } as any,
         homeForfeit: false,
@@ -685,9 +685,9 @@ describe('MatchSchedulerService', () => {
     it('skips enqueue when status-guard update reports 0 affected (race)', async () => {
       const now = Date.now();
       const scheduled = {
-        id: 'match-scheduled',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 205,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeTeam: { name: 'Home' } as any,
         awayTeam: { name: 'Away' } as any,
         homeForfeit: false,
@@ -721,9 +721,9 @@ describe('MatchSchedulerService', () => {
   describe('startMatches — happy path + race', () => {
     const buildTacticsLocked = (overrides: Partial<MatchEntity> = {}) =>
       ({
-        id: 'match-locked',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 206,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeTeam: { name: 'Home' } as any,
         awayTeam: { name: 'Away' } as any,
         homeScore: 0,
@@ -771,9 +771,9 @@ describe('MatchSchedulerService', () => {
     it('re-enqueues simulation for TACTICS_LOCKED matches whose scheduledAt is past', async () => {
       const now = Date.now();
       const stuckLockedMatch = {
-        id: 'match-stuck-locked',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 207,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeTeam: { name: 'Home' } as any,
         awayTeam: { name: 'Away' } as any,
         homeForfeit: false,
@@ -801,7 +801,7 @@ describe('MatchSchedulerService', () => {
       const recoverCalls = simulationQueue.add.mock.calls.filter(
         (call) =>
           typeof call[2]?.jobId === 'string' &&
-          call[2].jobId.startsWith('recover-match-stuck-locked-'),
+          call[2].jobId.startsWith('recover-207-'),
       );
       expect(recoverCalls.length).toBe(1);
       expect(recoverCalls[0][0]).toBe('simulate');
@@ -860,9 +860,9 @@ describe('MatchSchedulerService', () => {
       // rather than trusting the caller's filter.
       const now = Date.now();
       const simulatedButNotFinalised = {
-        id: 'match-simulated',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 208,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeForfeit: false,
         awayForfeit: false,
         type: MatchType.LEAGUE,
@@ -894,9 +894,9 @@ describe('MatchSchedulerService', () => {
       // `1186a0d6…` 0-1 → 2-1 pair) and emitting a second notification.
       const now = Date.now();
       const inFlight = {
-        id: 'match-in-flight',
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        id: 209,
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeForfeit: false,
         awayForfeit: false,
         type: MatchType.LEAGUE,

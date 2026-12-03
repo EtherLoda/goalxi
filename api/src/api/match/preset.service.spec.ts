@@ -55,7 +55,7 @@ describe('PresetService', () => {
 
   describe('create', () => {
     it('should create a preset', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       const dto: CreatePresetReqDto = {
         name: 'Preset 1',
         formation: '4-4-2',
@@ -91,21 +91,21 @@ describe('PresetService', () => {
       mockPresetRepository.findOne.mockResolvedValue(null); // No existing name
       mockPresetRepository.create.mockReturnValue({
         ...dto,
-        id: 'preset-id',
+        id: 10,
         teamId,
       });
       mockPresetRepository.save.mockResolvedValue({
         ...dto,
-        id: 'preset-id',
+        id: 10,
         teamId,
       });
 
       const result = await service.create(teamId, dto);
-      expect(result.id).toBe('preset-id');
+      expect(result.id).toBe(10);
     });
 
     it('should fail if name exists', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       const dto: CreatePresetReqDto = {
         name: 'Existing Name',
         formation: '4-4-2',
@@ -138,7 +138,7 @@ describe('PresetService', () => {
         { id: 1011, isGoalkeeper: false },
       ]);
 
-      mockPresetRepository.findOne.mockResolvedValue({ id: 'existing-id' });
+      mockPresetRepository.findOne.mockResolvedValue({ id: 99 });
 
       await expect(service.create(teamId, dto)).rejects.toThrow(
         BadRequestException,
@@ -173,7 +173,7 @@ describe('PresetService', () => {
       mockPlayerRepository.find.mockResolvedValue(roster);
       mockPresetRepository.findOne.mockResolvedValue(null);
       mockPresetRepository.create.mockImplementation(
-        (payload: Record<string, unknown>) => ({ id: 'preset-id', ...payload }),
+        (payload: Record<string, unknown>) => ({ id: 10, ...payload }),
       );
       mockPresetRepository.save.mockImplementation(
         (payload: Record<string, unknown>) => Promise.resolve(payload),
@@ -190,7 +190,7 @@ describe('PresetService', () => {
         teamTactic: TeamTacticCode.WINGS,
       };
 
-      const result = await service.create('team-id', dto);
+      const result = await service.create(1, dto);
 
       expect(result.pitchWidth).toBe(PitchWidth.WIDE);
       expect(result.defensiveLine).toBe(DefensiveLine.HIGH);
@@ -204,7 +204,7 @@ describe('PresetService', () => {
         lineup,
       };
 
-      const result = await service.create('team-id', dto);
+      const result = await service.create(1, dto);
 
       expect(result.pitchWidth).toBe(PitchWidth.BALANCED);
       expect(result.defensiveLine).toBe(DefensiveLine.MID);
@@ -219,7 +219,7 @@ describe('PresetService', () => {
         teamTactic: TeamTacticCode.CENTRAL,
       };
 
-      await expect(service.create('team-id', dto)).rejects.toThrow(
+      await expect(service.create(1, dto)).rejects.toThrow(
         BadRequestException,
       );
       expect(mockPresetRepository.save).not.toHaveBeenCalled();
@@ -227,8 +227,8 @@ describe('PresetService', () => {
 
     it('leaves stored parameters alone when an update omits them', async () => {
       mockPresetRepository.findOne.mockResolvedValue({
-        id: 'preset-id',
-        teamId: 'team-id',
+        id: 10,
+        teamId: 1,
         name: 'Wings',
         isDefault: false,
         pitchWidth: PitchWidth.WIDE,
@@ -237,7 +237,7 @@ describe('PresetService', () => {
         lineupV2: lineup,
       });
 
-      const result = await service.update('team-id', 'preset-id', {
+      const result = await service.update(1, 10, {
         isDefault: false,
       });
 
@@ -248,8 +248,8 @@ describe('PresetService', () => {
 
     it('clears the team tactic when null is sent explicitly', async () => {
       mockPresetRepository.findOne.mockResolvedValue({
-        id: 'preset-id',
-        teamId: 'team-id',
+        id: 10,
+        teamId: 1,
         name: 'Wings',
         isDefault: false,
         pitchWidth: PitchWidth.WIDE,
@@ -258,7 +258,7 @@ describe('PresetService', () => {
         lineupV2: lineup,
       });
 
-      const result = await service.update('team-id', 'preset-id', {
+      const result = await service.update(1, 10, {
         teamTactic: null,
       });
 
@@ -269,8 +269,8 @@ describe('PresetService', () => {
 
     it('rejects an update whose new lineup cannot field the stored tactic', async () => {
       mockPresetRepository.findOne.mockResolvedValue({
-        id: 'preset-id',
-        teamId: 'team-id',
+        id: 10,
+        teamId: 1,
         name: 'Wings',
         isDefault: false,
         pitchWidth: PitchWidth.BALANCED,
@@ -293,7 +293,7 @@ describe('PresetService', () => {
       ]);
 
       await expect(
-        service.update('team-id', 'preset-id', { lineup: wingless }),
+        service.update(1, 10, { lineup: wingless }),
       ).rejects.toThrow(BadRequestException);
       expect(mockPresetRepository.save).not.toHaveBeenCalled();
     });
@@ -301,8 +301,8 @@ describe('PresetService', () => {
 
   describe('delete', () => {
     it('should delete a preset', async () => {
-      const teamId = 'team-id';
-      const presetId = 'preset-id';
+      const teamId = 1;
+      const presetId = 10;
 
       mockPresetRepository.findOne.mockResolvedValue({
         id: presetId,
@@ -316,8 +316,8 @@ describe('PresetService', () => {
     });
 
     it('should fail if preset is default', async () => {
-      const teamId = 'team-id';
-      const presetId = 'preset-id';
+      const teamId = 1;
+      const presetId = 10;
 
       mockPresetRepository.findOne.mockResolvedValue({
         id: presetId,

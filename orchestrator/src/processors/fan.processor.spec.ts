@@ -50,19 +50,19 @@ describe('FanProcessor', () => {
   it('persists integer lastWeeklyChange and emits fanCountIncreased / fanCountDecreased news for human clubs (skips BOTs)', async () => {
     teamRepo.find.mockResolvedValue([
       {
-        id: 'team-grow',
+        id: 1,
         userId: 'user-grow',
         isBot: false,
         league: { tier: 4 },
       },
       {
-        id: 'team-shrink',
+        id: 2,
         userId: 'user-shrink',
         isBot: false,
         league: { tier: 1 },
       },
       {
-        id: 'team-bot',
+        id: 3,
         userId: null,
         isBot: true,
         league: { tier: 4 },
@@ -70,19 +70,19 @@ describe('FanProcessor', () => {
     ]);
 
     const growFan = {
-      teamId: 'team-grow',
+      teamId: 1,
       totalFans: 10_000,
       lastWeeklyChange: 0,
       fanEmotion: 80,
     };
     const shrinkFan = {
-      teamId: 'team-shrink',
+      teamId: 2,
       totalFans: 295_000,
       lastWeeklyChange: 0,
       fanEmotion: 5,
     };
     const botFan = {
-      teamId: 'team-bot',
+      teamId: 3,
       totalFans: 10_000,
       lastWeeklyChange: 0,
       fanEmotion: 50,
@@ -138,12 +138,12 @@ describe('FanProcessor', () => {
 
   it('continues updating remaining clubs when a notification write fails', async () => {
     teamRepo.find.mockResolvedValue([
-      { id: 't-1', userId: 'u-1', isBot: false, league: { tier: 4 } },
-      { id: 't-2', userId: 'u-2', isBot: false, league: { tier: 4 } },
+      { id: 1, userId: 'u-1', isBot: false, league: { tier: 4 } },
+      { id: 2, userId: 'u-2', isBot: false, league: { tier: 4 } },
     ]);
     fanRepo.findOne
-      .mockResolvedValueOnce({ teamId: 't-1', totalFans: 10_000, fanEmotion: 60 })
-      .mockResolvedValueOnce({ teamId: 't-2', totalFans: 10_000, fanEmotion: 60 });
+      .mockResolvedValueOnce({ teamId: 1, totalFans: 10_000, fanEmotion: 60 })
+      .mockResolvedValueOnce({ teamId: 2, totalFans: 10_000, fanEmotion: 60 });
     notificationService.create
       .mockRejectedValueOnce(new Error('redis blip'))
       .mockResolvedValueOnce({ id: 'n-2' });
@@ -155,16 +155,16 @@ describe('FanProcessor', () => {
 
   it('evaluates current league standing against 7-tier seasonExpectation', async () => {
     teamRepo.find.mockResolvedValue([
-      { id: 't-relegated', userId: 'u-1', isBot: false, league: { tier: 2 } },
-      { id: 't-promoted', userId: 'u-2', isBot: false, league: { tier: 2 } },
+      { id: 1, userId: 'u-1', isBot: false, league: { tier: 2 } },
+      { id: 2, userId: 'u-2', isBot: false, league: { tier: 2 } },
     ]);
     standingRepo.find.mockResolvedValue([
-      { teamId: 't-relegated', position: 9, played: 6 },
-      { teamId: 't-promoted', position: 9, played: 6 },
+      { teamId: 1, position: 9, played: 6 },
+      { teamId: 2, position: 9, played: 6 },
     ]);
 
     const relegatedFan = {
-      teamId: 't-relegated',
+      teamId: 1,
       totalFans: 130_000,
       lastWeeklyChange: 0,
       fanEmotion: 50,
@@ -172,7 +172,7 @@ describe('FanProcessor', () => {
       seasonsInTier: 1,
     };
     const promotedFan = {
-      teamId: 't-promoted',
+      teamId: 2,
       totalFans: 130_000,
       lastWeeklyChange: 0,
       fanEmotion: 50,

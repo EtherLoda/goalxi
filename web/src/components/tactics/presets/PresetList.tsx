@@ -10,7 +10,7 @@ import { PresetCard } from "./PresetCard";
 
 interface PresetListProps {
   presets: Preset[];
-  activePresetId: string | null;
+  activePresetId: number | null;
   disabled: boolean;
   onApply: (preset: Preset) => void;
   onDelete: (preset: Preset) => void;

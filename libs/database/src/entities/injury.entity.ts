@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import {
     Column,
@@ -15,8 +14,8 @@ export class InjuryEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_injury_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_injury_id' })
+    id!: number;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
@@ -25,8 +24,8 @@ export class InjuryEntity extends AbstractEntity {
     @JoinColumn({ name: 'player_id' })
     player?: import('./player.entity').PlayerEntity;
 
-    @Column({ name: 'match_id', type: 'uuid', nullable: true })
-    matchId?: string | null;
+    @Column({ name: 'match_id', type: 'int', nullable: true })
+    matchId?: number | null;
 
     @Column({ name: 'injury_type', type: 'varchar', length: 20 })
     injuryType!: 'muscle' | 'ligament' | 'joint' | 'head' | 'other';

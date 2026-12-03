@@ -25,11 +25,11 @@ import { MatchEventData, SpecialtyContribution } from '../types/match-event-data
 @Index(['matchId', 'eventScheduledTime'])
 @Index(['playerId', 'eventClassId'])
 export class MatchEventEntity extends BaseEntity {
-    @PrimaryGeneratedColumn('uuid')
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_match_event_id' })
     id!: string;
 
-    @Column({ name: 'match_id', type: 'uuid' })
-    matchId!: string;
+    @Column({ name: 'match_id', type: 'int' })
+    matchId!: number;
 
     @ManyToOne(() => MatchEntity)
     @JoinColumn({ name: 'match_id' })
@@ -80,8 +80,8 @@ export class MatchEventEntity extends BaseEntity {
     @Column({ type: 'varchar', length: 64, name: 'type_name' })
     typeName!: string;
 
-    @Column({ name: 'team_id', type: 'uuid', nullable: true })
-    teamId?: string;
+    @Column({ name: 'team_id', type: 'int', nullable: true })
+    teamId?: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })

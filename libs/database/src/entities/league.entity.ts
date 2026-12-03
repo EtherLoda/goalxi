@@ -1,12 +1,11 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { Column, DeleteDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('league')
 @Index('IDX_league_country_tier_division', ['country', 'tier', 'tierDivision'])
 export class LeagueEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_league_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_league_id' })
+    id!: number;
 
     /** Canonical league code: `I`, `II.1`..`II.4`, `III.1`..`III.16`, `IV.1`..`IV.64` */
     @Column({ type: 'varchar', nullable: false })
@@ -44,8 +43,8 @@ export class LeagueEntity extends AbstractEntity {
     status!: string;
 
     /** 所属的上级联赛 ID（如 L3 联赛属于哪个 L2） */
-    @Column({ name: 'parent_league_id', type: 'uuid', nullable: true })
-    parentLeagueId?: Uuid;
+    @Column({ name: 'parent_league_id', type: 'int', nullable: true })
+    parentLeagueId?: number;
 
     @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
     deletedAt?: Date | null;

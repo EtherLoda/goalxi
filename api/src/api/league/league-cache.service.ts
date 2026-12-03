@@ -50,28 +50,28 @@ export class LeagueCacheService {
     return `league:v${LEAGUE_CACHE_VERSION}:pyramid`;
   }
 
-  overviewKey(leagueId: string, season: number): string {
+  overviewKey(leagueId: number | string, season: number): string {
     return `league:v${LEAGUE_CACHE_VERSION}:overview:${leagueId}:s${season}`;
   }
 
-  fixturesKey(leagueId: string, season: number): string {
+  fixturesKey(leagueId: number | string, season: number): string {
     return `league:v${LEAGUE_CACHE_VERSION}:fixtures:${leagueId}:s${season}`;
   }
 
-  standingsKey(leagueId: string, season: number): string {
+  standingsKey(leagueId: number | string, season: number): string {
     return `league:v${LEAGUE_CACHE_VERSION}:standings:${leagueId}:s${season}`;
   }
 
-  teamStatusKey(leagueId: string, season: number): string {
+  teamStatusKey(leagueId: number | string, season: number): string {
     return `league:v${LEAGUE_CACHE_VERSION}:team-status:${leagueId}:s${season}`;
   }
 
-  statsKey(leagueId: string, season: number): string {
+  statsKey(leagueId: number | string, season: number): string {
     return `league:v${LEAGUE_CACHE_VERSION}:stats:${leagueId}:s${season}`;
   }
 
   boardKey(
-    leagueId: string,
+    leagueId: number | string,
     metric: LeagueBoardMetric,
     season: number,
     limit: number,
@@ -79,11 +79,11 @@ export class LeagueCacheService {
     return `league:v${LEAGUE_CACHE_VERSION}:board:${leagueId}:${metric}:s${season}:l${limit}`;
   }
 
-  pastSeasonsKey(leagueId: string): string {
+  pastSeasonsKey(leagueId: number | string): string {
     return `league:v${LEAGUE_CACHE_VERSION}:seasons:${leagueId}`;
   }
 
-  newsKey(leagueId: string, season: number | undefined, limit: number): string {
+  newsKey(leagueId: number | string, season: number | undefined, limit: number): string {
     return `league:v${LEAGUE_CACHE_VERSION}:news:${leagueId}:s${season ?? 'all'}:l${limit}`;
   }
 
@@ -138,7 +138,7 @@ export class LeagueCacheService {
   }
 
   async invalidateLeagueSeason(
-    leagueId: string,
+    leagueId: number | string,
     season: number,
   ): Promise<void> {
     const keys = [

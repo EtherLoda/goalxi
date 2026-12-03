@@ -5,13 +5,13 @@ import MatchweekResults from "./MatchweekResults";
 import type { LeagueNewsItem } from "@/lib/api";
 
 interface MatchResult {
-  id: string;
+  id: number;
   homeTeam: string;
   homeTeamShort: string;
-  homeTeamId?: string;
+  homeTeamId?: number;
   awayTeam: string;
   awayTeamShort: string;
-  awayTeamId?: string;
+  awayTeamId?: number;
   homeScore: number;
   awayScore: number;
   scheduledAt?: string;
@@ -24,14 +24,14 @@ interface LeftColumnProps {
   /** Season-wide item count, for the "view all" link. */
   newsTotal?: number;
   isNewsLoading?: boolean;
-  leagueId: string;
+  leagueId: number | string;
   /** Season round number of the last completed matchday, or null pre-kickoff. */
   lastRound: number | null;
   /** Season round number of the next scheduled matchday, or null when finished. */
   nextRound: number | null;
   lastRoundResults: MatchResult[];
   nextRoundMatches: MatchResult[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   /** Locale for the tactics entry href. */
   locale: string;
 }

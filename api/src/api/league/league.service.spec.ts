@@ -1,5 +1,4 @@
 import { GameStateService } from '@/api/game/game-state.service';
-import { Uuid } from '@/common/types/common.type';
 import {
   ArchivedSeasonResultEntity,
   LeagueEntity,
@@ -73,9 +72,7 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
       { season: 4 },
     ]);
 
-    const out = await service.getPastSeasons(
-      '11111111-1111-1111-1111-111111111111' as Uuid,
-    );
+    const out = await service.getPastSeasons(1);
 
     expect(out).toEqual([
       { season: 4 },
@@ -87,7 +84,7 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
     expect(repos.season).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          leagueId: '11111111-1111-1111-1111-111111111111',
+          leagueId: 1,
         }),
         select: ['season'],
       }),
@@ -95,7 +92,7 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
     expect(repos.archived).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          leagueId: '11111111-1111-1111-1111-111111111111',
+          leagueId: 1,
         }),
         select: ['season'],
       }),
@@ -106,22 +103,20 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
     repos.season.mockResolvedValueOnce([]);
     repos.archived.mockResolvedValueOnce([]);
 
-    const out = await service.getPastSeasons(
-      '22222222-2222-2222-2222-222222222222' as Uuid,
-    );
+    const out = await service.getPastSeasons(2);
     expect(out).toEqual([]);
   });
 
-  it('resolves a slug-style name to a UUID before querying', async () => {
-    // "premier-league" -> "Premier League" lookup -> resolved UUID.
+  it('resolves a slug-style name to an ID before querying', async () => {
+    // "premier-league" -> "Premier League" lookup -> resolved numeric ID.
     repos.league.mockResolvedValueOnce({
-      id: '11111111-1111-1111-1111-111111111111',
+      id: 1,
       name: 'Premier League',
     } as any);
     repos.season.mockResolvedValueOnce([{ season: 1 }]);
     repos.archived.mockResolvedValueOnce([]);
 
-    const out = await service.getPastSeasons('premier-league' as Uuid);
+    const out = await service.getPastSeasons('premier-league');
 
     expect(out).toEqual([{ season: 1 }]);
     expect(repos.league).toHaveBeenCalledWith(
@@ -129,7 +124,7 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
     );
     expect(repos.season).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { leagueId: '11111111-1111-1111-1111-111111111111' },
+        where: { leagueId: 1 },
       }),
     );
   });
@@ -138,7 +133,7 @@ describe('LeagueService.getPastSeasons (regression for #20)', () => {
     repos.league.mockResolvedValueOnce(null);
 
     await expect(
-      service.getPastSeasons('nope-not-a-league' as Uuid),
+      service.getPastSeasons('nope-not-a-league'),
     ).rejects.toThrow(/League "nope-not-a-league" not found/);
   });
 });
@@ -201,7 +196,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // league so the slug resolves to a UUID and the QueryBuilder
     // chain gets reached.
     jest.spyOn(LeagueEntity, 'findOne').mockResolvedValue({
-      id: '00000000-0000-0000-0000-000000000099',
+      id: 99,
     } as any);
   });
 
@@ -213,7 +208,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
   // every test after the first one in this block.
 
   it('builds the SQL with the canonical deterministic sort key', async () => {
-    await service.getStandings('some-league' as Uuid, 1);
+    await service.getStandings('some-league', 1);
 
     // Points first, then the computed goal-difference expression, then
     // goalsFor, then the deterministic tie-breaks. Any future contributor
@@ -251,7 +246,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // in rank order and we just stamp 1..3.
     qbChain.getMany.mockResolvedValueOnce([
       {
-        teamId: 'team-A',
+        teamId: 101,
         team: { name: 'A' } as any,
         points: 9,
         wins: 3,
@@ -262,7 +257,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
         position: 999, // garbage from DB; service must renumber
       },
       {
-        teamId: 'team-B',
+        teamId: 102,
         team: { name: 'B' } as any,
         points: 9,
         wins: 3,
@@ -273,7 +268,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
         position: 999,
       },
       {
-        teamId: 'team-C',
+        teamId: 103,
         team: { name: 'C' } as any,
         points: 6,
         wins: 2,
@@ -285,7 +280,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
       },
     ] as any);
 
-    const out = await service.getStandings('some-league' as Uuid, 1);
+    const out = await service.getStandings('some-league', 1);
 
     expect(out.map((r) => r.teamName)).toEqual(['A', 'B', 'C']);
     expect(out.map((r) => r.position)).toEqual([1, 2, 3]);
@@ -304,7 +299,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // trust the SQL sort, we don\'t re-sort).
     qbChain.getMany.mockResolvedValueOnce([
       {
-        teamId: 'high-gd',
+        teamId: 104,
         team: { name: 'HighGD' } as any,
         points: 6,
         wins: 2,
@@ -315,7 +310,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
         position: 999,
       },
       {
-        teamId: 'low-gd',
+        teamId: 105,
         team: { name: 'LowGD' } as any,
         points: 6,
         wins: 2,
@@ -327,7 +322,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
       },
     ] as any);
 
-    const out = await service.getStandings('some-league' as Uuid, 1);
+    const out = await service.getStandings('some-league', 1);
 
     expect(out.map((r) => r.teamName)).toEqual(['HighGD', 'LowGD']);
     expect(out[0].position).toBe(1);
@@ -347,7 +342,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // a row per participant, ranks with ROW_NUMBER() PARTITION BY team,
     // and keeps the top 5. These assertions pin that shape so a
     // regression back to a full-season load is caught.
-    await service.getStandings('some-league' as Uuid, 1);
+    await service.getStandings('some-league', 1);
 
     // A single FROM subquery, not the entity table.
     expect(rawQuery).toHaveBeenCalledTimes(1);
@@ -370,7 +365,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // Bounded to the top N per team, and N is a bound parameter.
     expect(sql).toContain('WHERE p.rn <= $3');
     expect(rawQuery.mock.calls[0][1]).toEqual([
-      '00000000-0000-0000-0000-000000000099',
+      99,
       1,
       5,
     ]);
@@ -393,15 +388,15 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // re-sorts each team's slice 鈥?the DTO's `recentMatches[0]` is
     // "last match" and must not depend on Postgres row order.
     rawQuery.mockResolvedValueOnce([
-      row('team-A', '2026-03-01T00:00:00Z'),
-      row('team-A', '2026-04-01T00:00:00Z'),
-      row('team-A', '2026-02-01T00:00:00Z'),
-      row('team-B', '2026-04-02T00:00:00Z'),
+      row(101, '2026-03-01T00:00:00Z'),
+      row(101, '2026-04-01T00:00:00Z'),
+      row(101, '2026-02-01T00:00:00Z'),
+      row(102, '2026-04-02T00:00:00Z'),
     ]);
 
     qbChain.getMany.mockResolvedValueOnce([
       {
-        teamId: 'team-A',
+        teamId: 101,
         team: { name: 'A' } as any,
         points: 3,
         wins: 1,
@@ -412,7 +407,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
         position: 1,
       },
       {
-        teamId: 'team-B',
+        teamId: 102,
         team: { name: 'B' } as any,
         points: 0,
         wins: 0,
@@ -424,9 +419,9 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
       },
     ]);
 
-    const out = await service.getStandings('some-league' as Uuid, 1);
+    const out = await service.getStandings('some-league', 1);
 
-    const teamA = out.find((r) => r.teamId === 'team-A')!;
+    const teamA = out.find((r) => r.teamId === 101)!;
     expect(teamA.recentMatches).toHaveLength(3);
     expect((teamA.recentMatches as any[]).map((m) => m.scheduledAt)).toEqual([
       '2026-04-01T00:00:00Z',
@@ -436,7 +431,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
 
     // A team with no rows at all gets an empty array, not undefined 鈥?    // the DTO declares `recentMatches` as a list, and `undefined` would
     // break any FE that maps over it.
-    const teamB = out.find((r) => r.teamId === 'team-B')!;
+    const teamB = out.find((r) => r.teamId === 102)!;
     expect(teamB.recentMatches).toHaveLength(1);
     expect((teamB.recentMatches as any[])[0].scheduledAt).toBe(
       '2026-04-02T00:00:00Z',
@@ -445,7 +440,7 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
     // And a standing whose teamId never appears in the result set.
     qbChain.getMany.mockResolvedValueOnce([
       {
-        teamId: 'team-Z',
+        teamId: 999,
         team: { name: 'Z' } as any,
         points: 0,
         wins: 0,
@@ -456,17 +451,18 @@ describe('LeagueService.getStandings (SQL sort regression)', () => {
         position: 1,
       },
     ]);
-    const out2 = await service.getStandings('some-league' as Uuid, 1);
+    const out2 = await service.getStandings('some-league', 1);
     expect(out2[0].recentMatches).toEqual([]);
   });
 });
 
 /** One raw recent-form row as the SQL aliases it. */
-function row(teamId: string, completedAtIso: string) {
+function row(teamId: number, completedAtIso: string) {
   return {
     teamId,
+    matchId: 500,
     homeTeamId: teamId,
-    awayTeamId: 'other',
+    awayTeamId: 9999,
     homeScore: 1,
     awayScore: 0,
     homeTeamName: 'Home',
@@ -478,26 +474,18 @@ function row(teamId: string, completedAtIso: string) {
 
 describe('LeagueService.getContext (pyramid navigation)', () => {
   interface LeagueRow {
-    id: string;
+    id: number;
     name: string;
     tier: number;
     tierDivision: number;
-    parentLeagueId?: string | null;
+    parentLeagueId?: number | null;
   }
 
-  /**
-   * Fixture ids must be UUID-SHAPED: `resolveLeagueId` treats anything
-   * else as a slug and looks it up by name, so a readable id like "L2-2"
-   * would never reach the graph walk these tests are about.
-   */
-  const uuid = (n: number) =>
-    `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
-  const L1 = uuid(1);
+  const L1 = 1;
   // tier 2 division d -> id
-  const L2 = (d: number) => uuid(10 + d);
+  const L2 = (d: number) => 10 + d;
   // tier 3 division d -> id
-  const L3 = (d: number) => uuid(20 + d);
+  const L3 = (d: number) => 20 + d;
 
   // A miniature pyramid: one league at tier 1, four at tier 2, four at
   // tier 3 hanging off each tier-2 division. Only the fields the service
@@ -568,7 +556,7 @@ describe('LeagueService.getContext (pyramid navigation)', () => {
   });
 
   it('steps sideways to the adjacent divisions of the same tier', async () => {
-    const context = await service.getContext(L2(2) as Uuid);
+    const context = await service.getContext(L2(2));
 
     expect(context.prev?.id).toBe(L2(1));
     expect(context.next?.id).toBe(L2(3));
@@ -577,42 +565,42 @@ describe('LeagueService.getContext (pyramid navigation)', () => {
   });
 
   it('has no previous division at the top of the tier', async () => {
-    const context = await service.getContext(L2(1) as Uuid);
+    const context = await service.getContext(L2(1));
 
     expect(context.prev).toBeNull();
     expect(context.next?.id).toBe(L2(2));
   });
 
   it('has no next division at the bottom of the tier', async () => {
-    const context = await service.getContext(L2(4) as Uuid);
+    const context = await service.getContext(L2(4));
 
     expect(context.next).toBeNull();
     expect(context.prev?.id).toBe(L2(3));
   });
 
   it('walks up to the parent league and down to the first child', async () => {
-    const context = await service.getContext(L2(2) as Uuid);
+    const context = await service.getContext(L2(2));
 
     expect(context.up?.id).toBe(L1);
     expect(context.down?.id).toBe(L3(2));
   });
 
   it('has no way up from the top flight', async () => {
-    const context = await service.getContext(L1 as Uuid);
+    const context = await service.getContext(L1);
 
     expect(context.up).toBeNull();
     expect(context.down?.id).toBe(L2(1));
   });
 
   it('has no way down from the bottom tier', async () => {
-    const context = await service.getContext(L3(3) as Uuid);
+    const context = await service.getContext(L3(3));
 
     expect(context.down).toBeNull();
     expect(context.up?.id).toBe(L2(3));
   });
 
   it('throws NotFound for a slug that matches no league', async () => {
-    await expect(service.getContext('no-such-league' as Uuid)).rejects.toThrow(
+    await expect(service.getContext('no-such-league')).rejects.toThrow(
       /not found/i,
     );
   });
@@ -625,18 +613,18 @@ describe('LeagueService.getContext (pyramid navigation)', () => {
  * hand the red-card rows to the injury counter.
  */
 describe('LeagueService.getTeamStatus (squad condition board)', () => {
-  const LEAGUE = '00000000-0000-4000-8000-000000000001';
-  const TEAM_A = '00000000-0000-4000-8000-0000000000a1';
-  const TEAM_B = '00000000-0000-4000-8000-0000000000b1';
+  const LEAGUE = 1;
+  const TEAM_A = 101;
+  const TEAM_B = 102;
 
   function build(data: {
-    ranked?: { teamId: string; teamName: string }[];
+    ranked?: { teamId: number; teamName: string }[];
     /** Season the game clock reports. Defaults to 1. */
     clockSeason?: number;
-    redCards?: { teamId: string; count: number }[];
-    injured?: { teamId: string; count: number }[];
-    listed?: { teamId: string; count: number }[];
-    transfers?: { teamId: string; joined: number; left: number }[];
+    redCards?: { teamId: number; count: number }[];
+    injured?: { teamId: number; count: number }[];
+    listed?: { teamId: number; count: number }[];
+    transfers?: { teamId: number; joined: number; left: number }[];
   }) {
     const calls: { sql: string; params: unknown[] }[] = [];
     const query = jest.fn(async (sql: string, params: unknown[] = []) => {
@@ -688,7 +676,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       transfers: [{ teamId: TEAM_B, joined: 4, left: 1 }],
     });
 
-    const result = await service.getTeamStatus(LEAGUE as Uuid, 1);
+    const result = await service.getTeamStatus(LEAGUE, 1);
 
     expect(result.items).toHaveLength(2);
     expect(result.items[0]).toMatchObject({
@@ -719,7 +707,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
-    const result = await service.getTeamStatus(LEAGUE as Uuid, 1);
+    const result = await service.getTeamStatus(LEAGUE, 1);
 
     expect(result.items[0]).toMatchObject({
       redCards: 0,
@@ -740,7 +728,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
-    const result = await service.getTeamStatus(LEAGUE as Uuid);
+    const result = await service.getTeamStatus(LEAGUE);
 
     expect(result.season).toBe(7);
     const standingsCall = calls.find((c) =>
@@ -756,7 +744,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
-    await service.getTeamStatus(LEAGUE as Uuid, 3);
+    await service.getTeamStatus(LEAGUE, 3);
 
     const standingsCall = calls.find((c) =>
       c.sql.includes('FROM league_standing s'),
@@ -768,7 +756,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
   it('returns an empty board when the league has no standings yet', async () => {
     const { service, calls } = build({ ranked: [] });
 
-    const result = await service.getTeamStatus(LEAGUE as Uuid, 1);
+    const result = await service.getTeamStatus(LEAGUE, 1);
 
     expect(result.items).toEqual([]);
     // The four counter queries must not fire at all — they take the team-id
@@ -781,7 +769,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
-    const result = await service.getTeamStatus(LEAGUE as Uuid, 1);
+    const result = await service.getTeamStatus(LEAGUE, 1);
 
     const transferCall = calls.find((c) =>
       c.sql.includes('transfer_transaction'),
@@ -799,7 +787,7 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
       ranked: [{ teamId: TEAM_A, teamName: 'Alpha' }],
     });
 
-    await service.getTeamStatus(LEAGUE as Uuid, 2);
+    await service.getTeamStatus(LEAGUE, 2);
 
     const redCall = calls.find((c) => c.sql.includes("type_name = 'red_card'"));
     expect(redCall?.params).toEqual([LEAGUE, 2, [TEAM_A]]);
@@ -824,9 +812,9 @@ describe('LeagueService.getTeamStatus (squad condition board)', () => {
 });
 
 describe('LeagueService.getLeagueBoard (full board for the see-all page)', () => {
-  const LEAGUE = '00000000-0000-4000-8000-00000000000b';
+  const LEAGUE = 11;
   const PLAYER = 100000001;
-  const TEAM = '00000000-0000-4000-8000-0000000000c1';
+  const TEAM = 121;
 
   function build(data: {
     entries?: { playerId: number; name: string; value: number }[];
@@ -886,7 +874,7 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
       total: 66,
     });
 
-    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'goals', 1, 5);
+    const board = await service.getLeagueBoard(LEAGUE, 'goals', 1, 5);
 
     expect(board.metric).toBe('goals');
     expect(board.total).toBe(66);
@@ -899,7 +887,7 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
   it('clamps the limit so a page cannot ask for the whole table', async () => {
     const { service, calls } = build({ entries: [], total: 0 });
 
-    await service.getLeagueBoard(LEAGUE as Uuid, 'assists', 1, 999_999);
+    await service.getLeagueBoard(LEAGUE, 'assists', 1, 999_999);
 
     const listCall = calls.find((c) => c.sql.includes('LIMIT $3'));
     // 100 is the ceiling: a division holds a few hundred players at most, and
@@ -913,7 +901,7 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
       total: 142,
     });
 
-    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'cards', 1, 10);
+    const board = await service.getLeagueBoard(LEAGUE, 'cards', 1, 10);
 
     expect(board.entries).toEqual([]);
     expect(board.cardEntries).toHaveLength(1);
@@ -926,7 +914,7 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
       total: 58,
     });
 
-    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'tackles', 1, 10);
+    const board = await service.getLeagueBoard(LEAGUE, 'tackles', 1, 10);
 
     expect(board.metric).toBe('tackles');
     expect(board.total).toBe(58);
@@ -940,7 +928,7 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
   it('falls back to the game clock when no season is given', async () => {
     const { service, calls } = build({ entries: [], total: 0, clockSeason: 3 });
 
-    const board = await service.getLeagueBoard(LEAGUE as Uuid, 'saves');
+    const board = await service.getLeagueBoard(LEAGUE, 'saves');
 
     expect(board.season).toBe(3);
     const listCall = calls.find((c) => c.sql.includes('LIMIT $3'));
@@ -949,9 +937,9 @@ describe('LeagueService.getLeagueBoard (full board for the see-all page)', () =>
 });
 
 describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', () => {
-  const LEAGUE = '00000000-0000-4000-8000-0000000000aa' as Uuid;
-  const HOME = '00000000-0000-4000-8000-0000000000b1';
-  const AWAY = '00000000-0000-4000-8000-0000000000b2';
+  const LEAGUE = 170;
+  const HOME = 201;
+  const AWAY = 202;
 
   afterEach(() => {
     jest.restoreAllMocks();
@@ -996,7 +984,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
       if (sql.includes('FROM "match" m')) {
         return [
           {
-            id: 'm-live',
+            id: 501,
             leagueId: LEAGUE,
             season: 2,
             week: 2,
@@ -1012,7 +1000,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
             awayTeamName: 'Beta',
           },
           {
-            id: 'm-next',
+            id: 502,
             leagueId: LEAGUE,
             season: 2,
             week: 3,
@@ -1030,7 +1018,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
         ];
       }
       if (sql.includes('FROM match_event e')) {
-        return [{ matchId: 'm-live', homeGoals: 1, awayGoals: 0 }];
+        return [{ matchId: 501, homeGoals: 1, awayGoals: 0 }];
       }
       return [];
     });
@@ -1079,13 +1067,13 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
     expect(overview.nextRound).toBe(7);
     expect(overview.lastMatchday).toHaveLength(1);
     expect(overview.lastMatchday[0]).toMatchObject({
-      id: 'm-live',
+      id: 501,
       homeScore: 1,
       awayScore: 0,
     });
     expect(typeof overview.lastMatchday[0].currentMinute).toBe('number');
     expect(overview.nextMatchday).toHaveLength(1);
-    expect(overview.nextMatchday[0].id).toBe('m-next');
+    expect(overview.nextMatchday[0].id).toBe(502);
   });
 
   it('builds overview between rounds with progress, last/next matchday, and no live match', async () => {
@@ -1117,7 +1105,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
       if (sql.includes('FROM "match" m')) {
         return [
           {
-            id: 'm-1',
+            id: 601,
             leagueId: LEAGUE,
             season: 2,
             week: 2,
@@ -1133,7 +1121,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
             awayTeamName: 'Beta',
           },
           {
-            id: 'm-2',
+            id: 602,
             leagueId: LEAGUE,
             season: 2,
             week: 2,
@@ -1218,7 +1206,7 @@ describe('LeagueService.getOverview & getFixtures (lightweight league feeds)', (
   it('returns lightweight fixtures scoped to league + season without leaking live scores', async () => {
     const query = jest.fn(async () => [
       {
-        id: 'm-live',
+        id: 701,
         leagueId: LEAGUE,
         season: 2,
         week: 2,

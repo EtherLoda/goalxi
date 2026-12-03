@@ -20,17 +20,17 @@ import {
   InjuryIcon,
 } from './commentary-icons';
 
-const home = '11111111-1111-1111-1111-111111111111';
-const away = '22222222-2222-2222-2222-222222222222';
+const home = 1;
+const away = 2;
 const roster = new Map<string, { name: string }>([
   ['101', { name: '李雷' }],
   ['202', { name: '韩梅梅' }],
   ['303', { name: 'Jim' }],
 ]);
 
-const ev = (overrides: Partial<MatchEvent> & { typeName: string; minute: number; teamId?: string; playerId?: number; data?: Record<string, unknown> }): MatchEvent => ({
+const ev = (overrides: Partial<MatchEvent> & { typeName: string; minute: number; teamId?: number; playerId?: number; data?: Record<string, unknown> }): MatchEvent => ({
   id: 'e',
-  matchId: 'm',
+  matchId: 1,
   // The override type requires `minute` and `typeName`, so they're
   // always supplied by the test — no dead defaults below.
   second: 0,

@@ -10,7 +10,6 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
-  type Uuid,
 } from '@goalxi/database';
 
 /**
@@ -35,7 +34,7 @@ describe('CupSchedulerService — materialize round', () => {
   function build() {
     const matchRepo = {
       create: jest.fn((d) => d),
-      save: jest.fn(async (d) => ({ id: 'match-id', ...d })),
+      save: jest.fn(async (d) => ({ id: 99, ...d })),
     };
     const cupRepo = {
       findOne: jest.fn(),
@@ -59,7 +58,7 @@ describe('CupSchedulerService — materialize round', () => {
         return Promise.resolve(
           (Array.isArray(ids) ? ids : [ids])
             .filter(Boolean)
-            .map((id) => ({ id: `stadium-${id}`, teamId: id })),
+            .map((id) => ({ id: 100 + Number(id), teamId: id })),
         );
       }),
     };
@@ -97,8 +96,8 @@ describe('CupSchedulerService — materialize round', () => {
   it('picks up pending rounds whose scheduledAt is in the past and materializes matches', async () => {
     const mocks = build();
     const round: CupRoundEntity = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 10,
+      cupId: 1,
       roundNumber: 0,
       roundName: 'Pre-Qualifying',
       kind: 'qualifying',
@@ -108,7 +107,7 @@ describe('CupSchedulerService — materialize round', () => {
       scheduledAt: new Date('2026-09-16T06:00:00Z'),
     } as CupRoundEntity;
     const cup: CupEntity = {
-      id: 'cup-1' as Uuid,
+      id: 1,
       season: 1,
       type: 'NATIONAL',
       name: 'National Cup 1',
@@ -119,12 +118,12 @@ describe('CupSchedulerService — materialize round', () => {
     // 4 slots = 2 pair-matches (slot 0/1 and slot 2/3)
     const slots: CupBracketSlotEntity[] = [
       {
-        id: 'slot-0' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 100,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 0,
-        homeTeamId: 'team-A' as Uuid,
+        homeTeamId: 1,
         awayTeamId: null,
         matchId: null,
         winnerTeamId: null,
@@ -132,25 +131,25 @@ describe('CupSchedulerService — materialize round', () => {
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-1' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 101,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 1,
         homeTeamId: null,
-        awayTeamId: 'team-B' as Uuid,
+        awayTeamId: 2,
         matchId: null,
         winnerTeamId: null,
         sourceSlotId: null,
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-2' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 102,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 2,
-        homeTeamId: 'team-C' as Uuid,
+        homeTeamId: 3,
         awayTeamId: null,
         matchId: null,
         winnerTeamId: null,
@@ -158,13 +157,13 @@ describe('CupSchedulerService — materialize round', () => {
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-3' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 103,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 3,
         homeTeamId: null,
-        awayTeamId: 'team-D' as Uuid,
+        awayTeamId: 4,
         matchId: null,
         winnerTeamId: null,
         sourceSlotId: null,
@@ -185,7 +184,7 @@ describe('CupSchedulerService — materialize round', () => {
 
     // Round CAS to in_progress happened
     expect(mocks.roundRepo.update).toHaveBeenCalledWith(
-      { id: 'round-1', status: 'pending' },
+      { id: 10, status: 'pending' },
       { status: 'in_progress' },
     );
     // 2 matches created
@@ -200,10 +199,10 @@ describe('CupSchedulerService — materialize round', () => {
       expect(match.season).toBe(1);
       expect(match.round).toBe(0);
     }
-    expect(matchCalls[0][0].homeTeamId).toBe('team-A');
-    expect(matchCalls[0][0].awayTeamId).toBe('team-B');
-    expect(matchCalls[1][0].homeTeamId).toBe('team-C');
-    expect(matchCalls[1][0].awayTeamId).toBe('team-D');
+    expect(matchCalls[0][0].homeTeamId).toBe(1);
+    expect(matchCalls[0][0].awayTeamId).toBe(2);
+    expect(matchCalls[1][0].homeTeamId).toBe(3);
+    expect(matchCalls[1][0].awayTeamId).toBe(4);
     // 4 slot updates (one per slot per match) — 2 matches * 2 slots
     expect(mocks.slotRepo.update).toHaveBeenCalledTimes(4);
   });
@@ -211,8 +210,8 @@ describe('CupSchedulerService — materialize round', () => {
   it('skips rounds that lose the CAS (another tick won the round)', async () => {
     const mocks = build();
     const round: CupRoundEntity = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 10,
+      cupId: 1,
       roundNumber: 0,
       status: CupRoundStatus.PENDING,
       slotCount: 0,
@@ -248,15 +247,15 @@ describe('CupSchedulerService — materialize round', () => {
   it('flips the cup to IN_PROGRESS on first round materialization', async () => {
     const mocks = build();
     const round: CupRoundEntity = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 10,
+      cupId: 1,
       roundNumber: 0,
       status: CupRoundStatus.PENDING,
       slotCount: 0,
       scheduledAt: new Date('2026-09-16T06:00:00Z'),
     } as CupRoundEntity;
     const cup: CupEntity = {
-      id: 'cup-1' as Uuid,
+      id: 1,
       season: 1,
       type: 'NATIONAL',
       status: CupStatus.PENDING,
@@ -269,7 +268,7 @@ describe('CupSchedulerService — materialize round', () => {
     await mocks.gen.scheduleDueCupRounds();
 
     // The cup status flip was attempted.
-    expect(mocks.cupRepo.update).toHaveBeenCalledWith('cup-1', {
+    expect(mocks.cupRepo.update).toHaveBeenCalledWith(1, {
       status: CupStatus.IN_PROGRESS,
     });
   });
@@ -291,8 +290,8 @@ describe('CupSchedulerService — materialize round', () => {
   it("stamps `stadiumId` on every cup match (home team's stadium)", async () => {
     const mocks = build();
     const round: CupRoundEntity = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 10,
+      cupId: 1,
       roundNumber: 0,
       roundName: 'Pre-Qualifying',
       kind: 'qualifying',
@@ -302,7 +301,7 @@ describe('CupSchedulerService — materialize round', () => {
       scheduledAt: new Date('2026-09-16T06:00:00Z'),
     } as CupRoundEntity;
     const cup: CupEntity = {
-      id: 'cup-1' as Uuid,
+      id: 1,
       season: 1,
       type: 'NATIONAL',
       name: 'National Cup 1',
@@ -312,12 +311,12 @@ describe('CupSchedulerService — materialize round', () => {
     } as CupEntity;
     const slots: CupBracketSlotEntity[] = [
       {
-        id: 'slot-0' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 100,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 0,
-        homeTeamId: 'team-A' as Uuid,
+        homeTeamId: 1,
         awayTeamId: null,
         matchId: null,
         winnerTeamId: null,
@@ -325,25 +324,25 @@ describe('CupSchedulerService — materialize round', () => {
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-1' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 101,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 1,
         homeTeamId: null,
-        awayTeamId: 'team-B' as Uuid,
+        awayTeamId: 2,
         matchId: null,
         winnerTeamId: null,
         sourceSlotId: null,
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-2' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 102,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 2,
-        homeTeamId: 'team-C' as Uuid,
+        homeTeamId: 3,
         awayTeamId: null,
         matchId: null,
         winnerTeamId: null,
@@ -351,13 +350,13 @@ describe('CupSchedulerService — materialize round', () => {
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-3' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 103,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 3,
         homeTeamId: null,
-        awayTeamId: 'team-D' as Uuid,
+        awayTeamId: 4,
         matchId: null,
         winnerTeamId: null,
         sourceSlotId: null,
@@ -375,11 +374,11 @@ describe('CupSchedulerService — materialize round', () => {
     expect(mocks.matchRepo.save).toHaveBeenCalledTimes(2);
     const savedRows = mocks.matchRepo.save.mock.calls.map((c) => c[0]);
     // First match: home = team-A.
-    expect(savedRows[0].homeTeamId).toBe('team-A');
-    expect(savedRows[0].stadiumId).toBe('stadium-team-A');
+    expect(savedRows[0].homeTeamId).toBe(1);
+    expect(savedRows[0].stadiumId).toBe(101);
     // Second match: home = team-C.
-    expect(savedRows[1].homeTeamId).toBe('team-C');
-    expect(savedRows[1].stadiumId).toBe('stadium-team-C');
+    expect(savedRows[1].homeTeamId).toBe(3);
+    expect(savedRows[1].stadiumId).toBe(103);
   });
 
   it('falls back to null stadiumId when the home team has no stadium row', async () => {
@@ -392,8 +391,8 @@ describe('CupSchedulerService — materialize round', () => {
     mocks.stadiumRepo.find.mockResolvedValue([]);
 
     const round: CupRoundEntity = {
-      id: 'round-1' as Uuid,
-      cupId: 'cup-1' as Uuid,
+      id: 10,
+      cupId: 1,
       roundNumber: 0,
       roundName: 'Pre-Qualifying',
       kind: 'qualifying',
@@ -403,7 +402,7 @@ describe('CupSchedulerService — materialize round', () => {
       scheduledAt: new Date('2026-09-16T06:00:00Z'),
     } as CupRoundEntity;
     const cup: CupEntity = {
-      id: 'cup-1' as Uuid,
+      id: 1,
       season: 1,
       type: 'NATIONAL',
       name: 'National Cup 1',
@@ -413,12 +412,12 @@ describe('CupSchedulerService — materialize round', () => {
     } as CupEntity;
     const slots: CupBracketSlotEntity[] = [
       {
-        id: 'slot-0' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 100,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 0,
-        homeTeamId: 'team-A' as Uuid,
+        homeTeamId: 1,
         awayTeamId: null,
         matchId: null,
         winnerTeamId: null,
@@ -426,13 +425,13 @@ describe('CupSchedulerService — materialize round', () => {
         isBye: false,
       } as CupBracketSlotEntity,
       {
-        id: 'slot-1' as Uuid,
-        cupId: 'cup-1' as Uuid,
-        roundId: 'round-1' as Uuid,
+        id: 101,
+        cupId: 1,
+        roundId: 10,
         roundNumber: 0,
         slotIndex: 1,
         homeTeamId: null,
-        awayTeamId: 'team-B' as Uuid,
+        awayTeamId: 2,
         matchId: null,
         winnerTeamId: null,
         sourceSlotId: null,
@@ -448,7 +447,7 @@ describe('CupSchedulerService — materialize round', () => {
 
     expect(mocks.matchRepo.save).toHaveBeenCalledTimes(1);
     const saved = mocks.matchRepo.save.mock.calls[0][0];
-    expect(saved.homeTeamId).toBe('team-A');
+    expect(saved.homeTeamId).toBe(1);
     expect(saved.stadiumId).toBeNull();
   });
 });

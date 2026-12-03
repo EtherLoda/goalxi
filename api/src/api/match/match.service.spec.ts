@@ -160,36 +160,36 @@ describe('MatchService', () => {
   describe('create', () => {
     it('should create a match', async () => {
       const dto: CreateMatchReqDto = {
-        leagueId: 'league-id',
+        leagueId: 1,
         season: 1,
         week: 1,
-        homeTeamId: 'home-id',
-        awayTeamId: 'away-id',
+        homeTeamId: 1,
+        awayTeamId: 2,
         scheduledAt: new Date(Date.now() + 86400000).toISOString(),
         type: MatchType.LEAGUE,
       };
 
-      mockTeamRepository.findOne.mockResolvedValue({ id: 'team-id' });
-      mockMatchRepository.create.mockReturnValue({ ...dto, id: 'match-id' });
-      mockMatchRepository.save.mockResolvedValue({ ...dto, id: 'match-id' });
+      mockTeamRepository.findOne.mockResolvedValue({ id: 1 });
+      mockMatchRepository.create.mockReturnValue({ ...dto, id: 1 });
+      mockMatchRepository.save.mockResolvedValue({ ...dto, id: 1 });
       mockMatchRepository.findOne.mockResolvedValue({
         ...dto,
-        id: 'match-id',
-        homeTeam: { id: 'home-id', name: 'Home' },
-        awayTeam: { id: 'away-id', name: 'Away' },
+        id: 1,
+        homeTeam: { id: 1, name: 'Home' },
+        awayTeam: { id: 2, name: 'Away' },
       });
 
       const result = await service.create(dto);
-      expect(result.id).toBe('match-id');
+      expect(result.id).toBe(1);
     });
 
     it('should fail if teams are same', async () => {
       const dto: CreateMatchReqDto = {
-        leagueId: 'league-id',
+        leagueId: 1,
         season: 1,
         week: 1,
-        homeTeamId: 'same-id',
-        awayTeamId: 'same-id',
+        homeTeamId: 1,
+        awayTeamId: 1,
         scheduledAt: new Date().toISOString(),
       };
 
@@ -199,10 +199,10 @@ describe('MatchService', () => {
 
   describe('submitTactics', () => {
     it('should submit tactics', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
-        teamId: 'team-id',
+        teamId: 1,
         formation: '4-4-2',
         lineup: {
           GK: 1001,
@@ -256,8 +256,8 @@ describe('MatchService', () => {
     });
 
     it('allows submitting tactics with a currently suspended player so managers can plan future matches', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
         teamId,
         formation: '4-4-2',
@@ -343,17 +343,17 @@ describe('MatchService', () => {
         isGoalkeeper: i === 0,
       }));
 
-    const stubFutureMatch = (teamId: string) =>
+    const stubFutureMatch = (teamId: number) =>
       mockMatchRepository.findOne.mockResolvedValue({
-        id: 'match-id',
+        id: 1,
         homeTeamId: teamId,
-        awayTeamId: 'other-id',
+        awayTeamId: 2,
         scheduledAt: new Date(Date.now() + 86400000),
         tacticsLocked: false,
       });
 
     it('rejects a team tactic the lineup cannot satisfy', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       mockTacticsRepository.findOne.mockResolvedValue(null);
@@ -362,7 +362,7 @@ describe('MatchService', () => {
       // Wing play needs 2 wingers + 2 full-backs; this lineup has the
       // full-backs but puts nobody on the wing.
       await expect(
-        service.submitTactics('match-id', teamId, {
+        service.submitTactics(1, teamId, {
           teamId,
           formation: '4-4-2',
           lineup: tacticLineup(),
@@ -374,7 +374,7 @@ describe('MatchService', () => {
     });
 
     it('accepts a team tactic the lineup satisfies and persists it', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       mockTacticsRepository.findOne.mockResolvedValue(null);
@@ -383,7 +383,7 @@ describe('MatchService', () => {
         Promise.resolve({ ...(row as object), id: 'tactics-id' }),
       );
 
-      await service.submitTactics('match-id', teamId, {
+      await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
         // LM/RM count as wingers, LB/RB as full-backs → 2 + 2.
@@ -403,12 +403,12 @@ describe('MatchService', () => {
     });
 
     it('keeps the current team tactic when the field is omitted', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       const existing = {
         id: 'tactics-id',
-        matchId: 'match-id',
+        matchId: 1,
         teamId,
         formation: '4-4-2',
         lineup: {},
@@ -420,7 +420,7 @@ describe('MatchService', () => {
         Promise.resolve(row),
       );
 
-      const result = await service.submitTactics('match-id', teamId, {
+      const result = await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
         lineup: tacticLineup(),
@@ -430,12 +430,12 @@ describe('MatchService', () => {
     });
 
     it('clears the team tactic when null is sent explicitly', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       const existing = {
         id: 'tactics-id',
-        matchId: 'match-id',
+        matchId: 1,
         teamId,
         formation: '4-4-2',
         lineup: {},
@@ -447,7 +447,7 @@ describe('MatchService', () => {
         Promise.resolve(row),
       );
 
-      const result = await service.submitTactics('match-id', teamId, {
+      const result = await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
         lineup: tacticLineup(),
@@ -458,7 +458,7 @@ describe('MatchService', () => {
     });
 
     it('applies all four tactical parameters from the preset', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       mockTacticsRepository.findOne.mockResolvedValue(null);
@@ -467,7 +467,7 @@ describe('MatchService', () => {
         Promise.resolve({ ...(row as object), id: 'tactics-id' }),
       );
       mockPresetRepository.findOne.mockResolvedValue({
-        id: 'preset-id',
+        id: 10,
         teamId,
         formation: '4-4-2',
         lineup: tacticLineup({
@@ -483,10 +483,10 @@ describe('MatchService', () => {
         teamTactic: TeamTacticCode.WINGS,
       });
 
-      const result = await service.submitTactics('match-id', teamId, {
+      const result = await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
-        presetId: 'preset-id',
+        presetId: 10,
         // LM/RM count as wingers, LB/RB as full-backs → 双翼齐飞 is legal.
         lineup: tacticLineup({
           CAM: undefined,
@@ -503,7 +503,7 @@ describe('MatchService', () => {
     });
 
     it('lets an explicit request field win over the preset', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       mockTacticsRepository.findOne.mockResolvedValue(null);
@@ -512,7 +512,7 @@ describe('MatchService', () => {
         Promise.resolve({ ...(row as object), id: 'tactics-id' }),
       );
       mockPresetRepository.findOne.mockResolvedValue({
-        id: 'preset-id',
+        id: 10,
         teamId,
         formation: '4-4-2',
         lineup: tacticLineup(),
@@ -523,10 +523,10 @@ describe('MatchService', () => {
         teamTactic: null,
       });
 
-      const result = await service.submitTactics('match-id', teamId, {
+      const result = await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
-        presetId: 'preset-id',
+        presetId: 10,
         lineup: tacticLineup(),
         defensiveLine: DefensiveLine.LOW,
       });
@@ -538,12 +538,12 @@ describe('MatchService', () => {
     });
 
     it('clears the team tactic when the applied preset carries none', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers());
       const existing = {
         id: 'tactics-id',
-        matchId: 'match-id',
+        matchId: 1,
         teamId,
         formation: '4-4-2',
         lineup: {},
@@ -557,7 +557,7 @@ describe('MatchService', () => {
         Promise.resolve(row),
       );
       mockPresetRepository.findOne.mockResolvedValue({
-        id: 'preset-id',
+        id: 10,
         teamId,
         formation: '4-4-2',
         lineup: tacticLineup(),
@@ -568,10 +568,10 @@ describe('MatchService', () => {
         teamTactic: null,
       });
 
-      const result = await service.submitTactics('match-id', teamId, {
+      const result = await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
-        presetId: 'preset-id',
+        presetId: 10,
         lineup: tacticLineup(),
       });
 
@@ -589,7 +589,7 @@ describe('MatchService', () => {
     // `SubstitutionDto` did not declare it. This test is the guard:
     // whatever the transport does, the value must reach the SQL row.
     it('persists the trigger condition on substitutions and moves', async () => {
-      const teamId = 'team-id';
+      const teamId = 1;
       stubFutureMatch(teamId);
       mockPlayerRepository.find.mockResolvedValue(stubPlayers(12));
       mockTacticsRepository.findOne.mockResolvedValue(null);
@@ -599,7 +599,7 @@ describe('MatchService', () => {
         Promise.resolve({ ...(row as object), id: 'tactics-id' }),
       );
 
-      await service.submitTactics('match-id', teamId, {
+      await service.submitTactics(1, teamId, {
         teamId,
         formation: '4-4-2',
         lineup: tacticLineup(),
@@ -627,10 +627,10 @@ describe('MatchService', () => {
     });
 
     it('should fail if deadline passed', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
-        teamId: 'team-id',
+        teamId: 1,
         formation: '4-4-2',
         lineup: {},
       };
@@ -648,10 +648,10 @@ describe('MatchService', () => {
     });
 
     it('should fail if tactics are locked', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
-        teamId: 'team-id',
+        teamId: 1,
         formation: '4-4-2',
         lineup: {},
       };
@@ -669,10 +669,10 @@ describe('MatchService', () => {
     });
 
     it('should fail if deadline is exactly at current time', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
-        teamId: 'team-id',
+        teamId: 1,
         formation: '4-4-2',
         lineup: {},
       };
@@ -692,10 +692,10 @@ describe('MatchService', () => {
     });
 
     it('should succeed if deadline is in the future', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
-        teamId: 'team-id',
+        teamId: 1,
         formation: '4-4-2',
         lineup: {
           GK: 1001,
@@ -762,8 +762,8 @@ describe('MatchService', () => {
      * so a future typo / stale FE build can't poison the row).
      */
     it('should forward substitution condition to substitutionsV2', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
         teamId,
         formation: '4-3-3',
@@ -837,8 +837,8 @@ describe('MatchService', () => {
      * which is the safe default.
      */
     it('should drop unknown substitution conditions instead of persisting them', async () => {
-      const matchId = 'match-id';
-      const teamId = 'team-id';
+      const matchId = 1;
+      const teamId = 1;
       const dto: SubmitTacticsReqDto = {
         teamId,
         formation: '4-3-3',
@@ -895,17 +895,17 @@ describe('MatchService', () => {
   describe('validateTeamOwnership', () => {
     it('should return true if user owns team', async () => {
       mockTeamRepository.findOne.mockResolvedValue({
-        id: 'team-id',
+        id: 1,
         userId: 'user-id',
       });
-      const result = await service.validateTeamOwnership('user-id', 'team-id');
+      const result = await service.validateTeamOwnership('user-id', 1);
       expect(result).toBe(true);
     });
 
     it('should throw ForbiddenException if user does not own team', async () => {
       mockTeamRepository.findOne.mockResolvedValue(null);
       await expect(
-        service.validateTeamOwnership('user-id', 'team-id'),
+        service.validateTeamOwnership('user-id', 1),
       ).rejects.toThrow(ForbiddenException);
     });
   });
@@ -958,27 +958,10 @@ describe('MatchService', () => {
   /**
    * Source-level tripwire. Every `matchId` / `id` path
    * param on `MatchController` must be wrapped with
-   * `ParseUUIDPipe`. Pre-fix, a non-uuid value
-   * (`"synthetic-id"` from a Playwright test placeholder
-   * URL `/en/matches/synthetic-id/tactics`) was passed
-   * straight to the SQL query, which PG rejected with
-   * `invalid input syntax for type uuid` and a 500.
-   *
-   * The fix uses Nest's built-in `ParseUUIDPipe` so a
-   * non-uuid param returns 400 BEFORE the SQL query.
-   * That's both the correct HTTP code and what the FE
-   * test expects ("the page will fail to load and
-   * show error state, which is OK" — see
-   * `web/test/tactics-editor.spec.ts:81`).
-   *
-   * Source-level because the alternative is a full
-   * e2e stack (the controller, the routing, the pipe)
-   * which the unit suite doesn't exercise; the contract
-   * is "every matchId-param endpoint is parseUUID'd"
-   * and a regex check on the file pins it.
+   * `ParseIntPipe`. Non-integer params return 400 BEFORE the SQL query.
    */
-  describe('source-level: matchId / id params are ParseUUIDPipe-validated', () => {
-    it('every @Param with matchId or id name is wrapped in ParseUUIDPipe', () => {
+  describe('source-level: matchId / id params are ParseIntPipe-validated', () => {
+    it('every @Param with matchId or id name is wrapped in ParseIntPipe', () => {
       const fs = require('fs');
       const path = require('path');
       const source = fs.readFileSync(
@@ -992,23 +975,14 @@ describe('MatchService', () => {
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/.*$/gm, '');
 
-      // Each `@Param('matchId'...)` or `@Param('id'...)`
-      // param must include `ParseUUIDPipe` as the second
-      // argument. We assert this for every match.
-      // The regex looks for `@Param('matchId', ParseUUIDPipe)`
-      // or `@Param('id', ParseUUIDPipe)`. The decorator
-      // might wrap multi-line; we collapse whitespace
-      // to be regex-safe.
       const normalised = code.replace(/\s+/g, ' ');
 
-      // Find every `@Param('matchId'...)` and `@Param('id'...)`
-      // occurrence and assert the pipe is there.
       const paramRegex = /@Param\(\s*['"](matchId|id)['"]\s*,?\s*([^)]*)\)/g;
       const matches = [...normalised.matchAll(paramRegex)];
       expect(matches.length).toBeGreaterThan(0);
       for (const m of matches) {
         const argList = m[2].trim();
-        expect(argList).toMatch(/ParseUUIDPipe/);
+        expect(argList).toMatch(/ParseIntPipe/);
       }
     });
   });
@@ -1016,50 +990,50 @@ describe('MatchService', () => {
   describe('morale, matchAttitude & 7-tier fanExpectation', () => {
     it('rejects non-normal matchAttitude on friendly or youth matches', async () => {
       const friendlyMatch = {
-        id: 'm-friendly',
+        id: 2,
         type: MatchType.FRIENDLY,
         isYouth: false,
         status: 'scheduled',
         scheduledAt: new Date(Date.now() + 3_600_000 * 4),
-        homeTeamId: 'team-1',
-        awayTeamId: 'team-2',
+        homeTeamId: 1,
+        awayTeamId: 2,
       } as unknown as MatchEntity;
       mockMatchRepository.findOne.mockResolvedValueOnce(friendlyMatch);
       mockTeamRepository.findOne.mockResolvedValueOnce({
-        id: 'team-1',
+        id: 1,
         userId: 'user-1',
       });
 
       const dto = {
-        teamId: 'team-1',
+        teamId: 1,
         formation: '4-4-2',
         lineup: { GK: 1 },
         matchAttitude: 'all_out',
       } as unknown as SubmitTacticsReqDto;
 
       await expect(
-        service.submitTactics('m-friendly', 'team-1', dto),
+        service.submitTactics(2, 1, dto),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('includes rounded powerRating, floors moraleLevel, and never exposes matchAttitude or raw float morale', () => {
       const baseMatch = {
-        id: 'm-1',
+        id: 1,
         type: MatchType.LEAGUE,
         isYouth: false,
         status: 'scheduled',
         scheduledAt: new Date(),
-        homeTeamId: 't-1',
-        awayTeamId: 't-2',
+        homeTeamId: 1,
+        awayTeamId: 2,
         homeTeam: {
-          id: 't-1',
+          id: 1,
           name: 'Home',
           morale: 7.89,
           rosterPower: 620,
           perfDelta: 20,
         },
         awayTeam: {
-          id: 't-2',
+          id: 2,
           name: 'Away',
           morale: 4.95,
           rosterPower: 500,

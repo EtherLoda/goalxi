@@ -92,9 +92,9 @@ export class Team {
     public name: string,
     public players: TacticalPlayer[],
     public doctorLevel: number = 0,
-    teamId: string = '',
+    teamId: number | string = '',
   ) {
-    this.teamId = teamId || name;
+    this.teamId = teamId ? String(teamId) : name;
     this.playerFitness = new Float32Array(players.length);
     // Initialize Fitness to starting Stamina
     for (let i = 0; i < players.length; i++) {

@@ -6,7 +6,6 @@ import {
   TransferMarketSaleEntity,
 } from '@goalxi/database';
 import 'reflect-metadata';
-import { randomUUID } from 'crypto';
 import { AppDataSource } from '../src/database/data-source';
 
 /**
@@ -57,12 +56,21 @@ async function main() {
         [MARKET_SALE_FLAGS.SEED],
       );
       if (ids.length) {
-        await AppDataSource.query(`DELETE FROM transfer_transaction WHERE id = ANY($1::uuid[])`, [
+        await AppDataSource.query(`DELETE FROM transfer_transaction WHERE id = ANY($1::bigint[])`, [
           ids.map((r) => r.transfer_transaction_id),
         ]);
       }
       console.log(`Cleared ${ids.length} seed sales.`);
     }
+
+    const auctions: Array<{ id: number }> = await AppDataSource.query(
+      `SELECT id FROM auction LIMIT 1`,
+    );
+    if (!auctions.length) {
+      console.error('Seed needs at least one auction row to hang placeholder transactions on.');
+      process.exit(1);
+    }
+    const anchorAuctionId = auctions[0].id;
 
     const players = await AppDataSource.getRepository(PlayerEntity)
       .createQueryBuilder('p')
@@ -90,8 +98,8 @@ async function main() {
       if (buyer.id === seller.id) buyer = teams.find((t) => t.id !== seller.id)!;
 
       const draft = buildMarketSale({
-        transferTransactionId: randomUUID(),
-        auction: { id: randomUUID(), startPrice: 0, bidHistory: [] },
+        transferTransactionId: '0',
+        auction: { id: anchorAuctionId, startPrice: 0, bidHistory: [] },
         player,
         seller,
         buyer,
@@ -111,28 +119,20 @@ async function main() {
       const bidders = 1 + Math.floor(Math.random() * 4);
       const startPrice = Math.round((price * (0.4 + Math.random() * 0.4)) / 1000) * 1000;
 
-      await AppDataSource.query(
+      const [{ id: txId }] = await AppDataSource.query(
         `INSERT INTO transfer_transaction
-           (id, auction_id, player_id, from_team_id, to_team_id, amount, type, status, settled_at, season)
-         SELECT $1, a.id, $2, $3, $4, $5, 'AUCTION_COMPLETE', 'COMPLETED', $6, 1
-           FROM auction a LIMIT 1`,
-        [draft.transferTransactionId, player.id, seller.id, buyer.id, price, draft.settledAt],
+           (auction_id, player_id, from_team_id, to_team_id, amount, type, status, settled_at, season)
+         VALUES ($1, $2, $3, $4, $5, 'AUCTION_COMPLETE', 'COMPLETED', $6, 1)
+         RETURNING id`,
+        [anchorAuctionId, player.id, seller.id, buyer.id, price, draft.settledAt],
       );
-      const [{ exists }] = await AppDataSource.query(
-        `SELECT EXISTS (SELECT 1 FROM transfer_transaction WHERE id = $1) AS exists`,
-        [draft.transferTransactionId],
-      );
-      if (!exists) {
-        console.error('Seed needs at least one auction row to hang placeholder transactions on.');
-        process.exit(1);
-      }
 
       const row = buildMarketSale({
-        transferTransactionId: draft.transferTransactionId,
+        transferTransactionId: String(txId),
         auction: {
           id: draft.auctionId,
           startPrice,
-          bidHistory: Array.from({ length: bidders * 2 }, (_, k) => ({ teamId: `t${k % bidders}` })),
+          bidHistory: Array.from({ length: bidders * 2 }, (_, k) => ({ teamId: (k % bidders) + 1 })),
         },
         player,
         seller,

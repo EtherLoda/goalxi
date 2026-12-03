@@ -7,11 +7,11 @@ import { PlayerEntity } from './player.entity';
 @Unique(['coachId', 'playerId'])
 @Unique('UQ_coach_player_assignment_player', ['playerId'])
 export class CoachPlayerAssignmentEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_coach_player_assignment_id' })
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_coach_player_assignment_id' })
+    id!: number;
 
-    @Column({ name: 'coach_id', type: 'uuid' })
-    coachId!: string;
+    @Column({ name: 'coach_id', type: 'int' })
+    coachId!: number;
 
     @ManyToOne(() => StaffEntity)
     @JoinColumn({ name: 'coach_id' })

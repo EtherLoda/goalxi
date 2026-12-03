@@ -8,25 +8,25 @@ describe('buildSeasonSummaryRows', () => {
   it('folds income and expense types into positive magnitudes', () => {
     const rows = buildSeasonSummaryRows([
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.TICKET_INCOME,
         total: '1000',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.SPONSORSHIP,
         total: '500',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.WAGES,
         total: '-300',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.STAFF_EXPENSES,
         total: '-50',
@@ -35,7 +35,7 @@ describe('buildSeasonSummaryRows', () => {
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      teamId: 'team-1',
+      teamId: 1,
       season: 1,
       ticketIncome: 1000,
       sponsorship: 500,
@@ -50,19 +50,19 @@ describe('buildSeasonSummaryRows', () => {
   it('splits the same season across teams and keeps seasons separate', () => {
     const rows = buildSeasonSummaryRows([
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.PRIZE_MONEY,
         total: '6000000',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 2,
         type: TransactionType.PRIZE_MONEY,
         total: '3600000',
       },
       {
-        teamId: 'team-2',
+        teamId: 2,
         season: 1,
         type: TransactionType.TRANSFER_IN,
         total: '200000',
@@ -71,7 +71,7 @@ describe('buildSeasonSummaryRows', () => {
 
     expect(rows).toHaveLength(3);
     const team1Season2 = rows.find(
-      (row) => row.teamId === 'team-1' && row.season === 2,
+      (row) => row.teamId === 1 && row.season === 2,
     );
     expect(team1Season2?.net).toBe(3600000);
   });
@@ -79,19 +79,19 @@ describe('buildSeasonSummaryRows', () => {
   it('clamps mis-signed and unknown types instead of leaking them', () => {
     const rows = buildSeasonSummaryRows([
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.OTHER_EXPENSE,
         total: '250',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.OTHER_INCOME,
         total: '-100',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: 'NOT_A_REAL_TYPE' as TransactionType,
         total: '999',
@@ -144,13 +144,13 @@ describe('FinanceSeasonSummaryService', () => {
   it('aggregates seasons up to and including the completed season', async () => {
     const qb = makeQb([
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 2,
         type: TransactionType.TICKET_INCOME,
         total: '400',
       },
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 2,
         type: TransactionType.WAGES,
         total: '-100',
@@ -170,7 +170,7 @@ describe('FinanceSeasonSummaryService', () => {
     expect(conflictPaths).toEqual(['teamId', 'season']);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      teamId: 'team-1',
+      teamId: 1,
       season: 2,
       totalIncome: 400,
       totalExpense: 100,
@@ -191,7 +191,7 @@ describe('FinanceSeasonSummaryService', () => {
   it('is idempotent on the (teamId, season) key', async () => {
     const raw = [
       {
-        teamId: 'team-1',
+        teamId: 1,
         season: 1,
         type: TransactionType.SPONSORSHIP,
         total: '80000',
@@ -206,7 +206,7 @@ describe('FinanceSeasonSummaryService', () => {
     expect(summaryRepo.upsert).toHaveBeenCalledTimes(2);
     for (const [rows, conflictPaths] of summaryRepo.upsert.mock.calls) {
       expect(conflictPaths).toEqual(['teamId', 'season']);
-      expect(rows[0]).toMatchObject({ teamId: 'team-1', season: 1 });
+      expect(rows[0]).toMatchObject({ teamId: 1, season: 1 });
     }
   });
 });

@@ -17,7 +17,6 @@ import {
   TransferTransactionEntity,
   TransferMarketSaleEntity,
   TransferTransactionStatus,
-  Uuid,
 } from '@goalxi/database';
 
 /**
@@ -45,10 +44,10 @@ import {
  * `manager.getRepository(...)`.
  */
 describe('TransferProcessor', () => {
-  const TX_ID = 'tx-1' as Uuid;
-  const AUCTION_ID = 'auction-1' as Uuid;
-  const BUYER = 'buyer-team' as Uuid;
-  const SELLER = 'seller-team' as Uuid;
+  const TX_ID = '1';
+  const AUCTION_ID = 10;
+  const BUYER = 1;
+  const SELLER = 2;
   const PLAYER_ID = 42;
   const FEE = 1_000_000;
 
@@ -61,15 +60,15 @@ describe('TransferProcessor', () => {
   let repos: Record<string, any>;
   let managerCreate: jest.Mock;
   let managerSave: jest.Mock;
-  let priorTrades: Array<{ sellerTeamId: string; buyerTeamId: string; gameDay: number }>;
+  let priorTrades: Array<{ sellerTeamId: number; buyerTeamId: number; gameDay: number }>;
   let financeQuery: { where: jest.Mock; setLock: jest.Mock; getOne: jest.Mock };
   let rows: Record<string, any>;
   let txCalls: number;
   /** When set, the settlement transaction (call 1) throws. */
   let settlementError: Error | null;
 
-  const finance = (teamId: string, balance: number) => ({
-    id: `fin-${teamId}`,
+  const finance = (teamId: number, balance: number) => ({
+    id: teamId * 100,
     teamId,
     balance,
   });
@@ -104,10 +103,10 @@ describe('TransferProcessor', () => {
     rows = {
       buyerTeam: { id: BUYER, userId: 'buyer-user', lockedCash: 0 },
       sellerTeam: { id: SELLER, userId: 'seller-user' },
-      'team:buyer-team': { id: BUYER, name: 'Buyer FC', userId: 'buyer-user', lockedCash: 0 },
-      'team:seller-team': { id: SELLER, name: 'Seller FC', userId: 'seller-user' },
-      'finance:buyer-team': finance(BUYER, 5_000_000),
-      'finance:seller-team': finance(SELLER, 1_000_000),
+      'team:1': { id: BUYER, name: 'Buyer FC', userId: 'buyer-user', lockedCash: 0 },
+      'team:2': { id: SELLER, name: 'Seller FC', userId: 'seller-user' },
+      'finance:1': finance(BUYER, 5_000_000),
+      'finance:2': finance(SELLER, 1_000_000),
       player: {
         id: PLAYER_ID,
         name: 'Test Player',
@@ -136,7 +135,7 @@ describe('TransferProcessor', () => {
         startPrice: 500_000,
         bidHistory: [
           { teamId: BUYER, amount: 600_000, timestamp: 't1' },
-          { teamId: 'other', amount: 800_000, timestamp: 't2' },
+          { teamId: 99, amount: 800_000, timestamp: 't2' },
           { teamId: BUYER, amount: FEE, timestamp: 't3' },
         ],
       },
@@ -371,26 +370,26 @@ describe('TransferProcessor', () => {
 
   describe('balance safety', () => {
     it('throws when the buyer team is missing', async () => {
-      rows['team:buyer-team'] = null;
+      rows['team:1'] = null;
       await expect(processor.process(job())).rejects.toThrow(/Buyer team/);
     });
 
     it('throws when the buyer has no finance row', async () => {
-      rows['finance:buyer-team'] = null;
+      rows['finance:1'] = null;
       await expect(processor.process(job())).rejects.toThrow(
         /Buyer finance record not found/,
       );
     });
 
     it('throws when the seller has no finance row', async () => {
-      rows['finance:seller-team'] = null;
+      rows['finance:2'] = null;
       await expect(processor.process(job())).rejects.toThrow(
         /Seller finance record not found/,
       );
     });
 
     it('rejects a buyer whose balance is short', async () => {
-      rows['finance:buyer-team'] = finance(BUYER, FEE - 1);
+      rows['finance:1'] = finance(BUYER, FEE - 1);
       await expect(processor.process(job())).rejects.toThrow(
         /insufficient balance/,
       );
@@ -400,12 +399,12 @@ describe('TransferProcessor', () => {
       // £2m on hand but £2m committed to active bids, so a £1m fee is
       // not affordable. This is what stops a club over-committing across
       // concurrent auctions.
-      rows['team:buyer-team'] = {
+      rows['team:1'] = {
         id: BUYER,
         userId: 'buyer-user',
         lockedCash: 2_000_000,
       };
-      rows['finance:buyer-team'] = finance(BUYER, 2_000_000);
+      rows['finance:1'] = finance(BUYER, 2_000_000);
 
       await expect(processor.process(job())).rejects.toThrow(
         /insufficient balance/,
@@ -426,8 +425,8 @@ describe('TransferProcessor', () => {
       await processor.process(job());
 
       const expectedAgentFee = Math.round(FEE * 0.05);
-      expect(rows['finance:buyer-team'].balance).toBe(5_000_000 - FEE);
-      expect(rows['finance:seller-team'].balance).toBe(
+      expect(rows['finance:1'].balance).toBe(5_000_000 - FEE);
+      expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - expectedAgentFee,
       );
     });
@@ -456,7 +455,7 @@ describe('TransferProcessor', () => {
       // Case 1: Day-0 flip (15%)
       rows.player.joinedTeamDay = today;
       await processor.process(job());
-      expect(rows['finance:seller-team'].balance).toBe(
+      expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - 150_000,
       );
       // Buyer starts fresh tenure on the sale day.
@@ -472,7 +471,7 @@ describe('TransferProcessor', () => {
       };
       rows.player.joinedTeamDay = today - 132;
       await processor.process(job());
-      expect(rows['finance:seller-team'].balance).toBe(
+      expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - 92_857,
       );
 
@@ -486,7 +485,7 @@ describe('TransferProcessor', () => {
       };
       rows.player.joinedTeamDay = today - 300;
       await processor.process(job());
-      expect(rows['finance:seller-team'].balance).toBe(
+      expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - 50_000,
       );
     });
@@ -500,7 +499,7 @@ describe('TransferProcessor', () => {
       await processor.process(job());
 
       // Mother club overrides day-0 15% rate down to fixed 5%.
-      expect(rows['finance:seller-team'].balance).toBe(
+      expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - 50_000,
       );
       const ledger = createdWith('TransactionEntity');
@@ -513,7 +512,7 @@ describe('TransferProcessor', () => {
     it('deducts both tenure agent commission and sell-on clause cleanly from seller proceeds', async () => {
       const { currentGameDay } = jest.requireActual('@goalxi/database');
       const today = currentGameDay();
-      const ACADEMY_CLUB = 'academy-team' as Uuid;
+      const ACADEMY_CLUB = 3;
       rows[`finance:${ACADEMY_CLUB}`] = finance(ACADEMY_CLUB, 200_000);
       rows.player.joinedTeamDay = today - 77; // 1 season -> 11.6667% -> 116,667
       rows.player.sellOnTeamId = ACADEMY_CLUB;
@@ -524,11 +523,11 @@ describe('TransferProcessor', () => {
 
       const expectedAgentFee = Math.round(FEE * (0.05 + (0.1 * 2) / 3));
       const expectedSellOn = Math.round(FEE * 0.15);
-      expect(rows['finance:buyer-team'].balance).toBe(5_000_000 - FEE);
-      expect(rows['finance:academy-team'].balance).toBe(
+      expect(rows['finance:1'].balance).toBe(5_000_000 - FEE);
+      expect(rows['finance:3'].balance).toBe(
         200_000 + expectedSellOn,
       );
-      expect(rows['finance:seller-team'].balance).toBe(
+      expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - expectedAgentFee - expectedSellOn,
       );
     });
@@ -704,7 +703,7 @@ describe('TransferProcessor', () => {
 
       // Resolves, not rejects: the money already moved.
       await expect(processor.process(job())).resolves.toBeUndefined();
-      expect(rows['finance:buyer-team'].balance).toBe(5_000_000 - FEE);
+      expect(rows['finance:1'].balance).toBe(5_000_000 - FEE);
     });
   });
   describe('transfer-compare snapshot', () => {

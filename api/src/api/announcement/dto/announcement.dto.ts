@@ -108,8 +108,10 @@ export class UpsertAnnouncementReqDto {
 }
 
 export class AnnouncementIdParamDto {
-  @IsString()
-  id!: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  id!: number;
 }
 
 export class AnnouncementSlugParamDto {
@@ -121,6 +123,7 @@ export class AnnouncementSlugParamDto {
 export class MarkAnnouncementsReadReqDto {
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
-  ids?: string[];
+  @Type(() => Number)
+  @IsInt({ each: true })
+  ids?: number[];
 }

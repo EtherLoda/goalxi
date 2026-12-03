@@ -183,9 +183,9 @@ describe('AuctionService', () => {
         durationHours: 24,
       };
 
-      const mockTeam = { id: 'team-1', userId };
-      const mockPlayer = { id: 'player-1', teamId: 'team-1' };
-      const mockAuction = { id: 'auction-1', ...dto };
+      const mockTeam = { id: 1, userId };
+      const mockPlayer = { id: 1, teamId: 1 };
+      const mockAuction = { id: 1, ...dto };
 
       teamRepo.findOneBy.mockResolvedValue(mockTeam);
       playerRepo.findOneBy.mockResolvedValue(mockPlayer);
@@ -223,7 +223,7 @@ describe('AuctionService', () => {
         durationHours: 24,
       };
 
-      const mockTeam = { id: 'team-1', userId };
+      const mockTeam = { id: 1, userId };
       teamRepo.findOneBy.mockResolvedValue(mockTeam);
       playerRepo.findOneBy.mockResolvedValue(null);
 
@@ -241,8 +241,8 @@ describe('AuctionService', () => {
         durationHours: 24,
       };
 
-      const mockTeam = { id: 'team-1', userId };
-      const mockPlayer = { id: 'player-1', teamId: 'team-2' };
+      const mockTeam = { id: 1, userId };
+      const mockPlayer = { id: 1, teamId: 2 };
 
       teamRepo.findOneBy.mockResolvedValue(mockTeam);
       playerRepo.findOneBy.mockResolvedValue(mockPlayer);
@@ -261,9 +261,9 @@ describe('AuctionService', () => {
         durationHours: 24,
       };
 
-      const mockTeam = { id: 'team-1', userId };
-      const mockPlayer = { id: 'player-1', teamId: 'team-1' };
-      const existingAuction = { id: 'auction-1', status: AuctionStatus.ACTIVE };
+      const mockTeam = { id: 1, userId };
+      const mockPlayer = { id: 1, teamId: 1 };
+      const existingAuction = { id: 1, status: AuctionStatus.ACTIVE };
 
       teamRepo.findOneBy.mockResolvedValue(mockTeam);
       playerRepo.findOneBy.mockResolvedValue(mockPlayer);
@@ -283,8 +283,8 @@ describe('AuctionService', () => {
         durationHours: 24,
       };
 
-      const mockTeam = { id: 'team-1', userId };
-      const mockPlayer = { id: 'player-1', teamId: 'team-1' };
+      const mockTeam = { id: 1, userId };
+      const mockPlayer = { id: 1, teamId: 1 };
 
       teamRepo.findOneBy.mockResolvedValue(mockTeam);
       playerRepo.findOneBy.mockResolvedValue(mockPlayer);

@@ -2,9 +2,9 @@ import {
   BooleanField,
   DateField,
   NumberField,
+  NumberFieldOptional,
   StringField,
   StringFieldOptional,
-  UUIDFieldOptional,
 } from '@/decorators/field.decorators';
 import { Exclude, Expose, Transform } from 'class-transformer';
 
@@ -14,13 +14,13 @@ export class PlayerPublicResDto {
   @Expose()
   id: number;
 
-  @UUIDFieldOptional()
+  @NumberFieldOptional({ int: true })
   @Expose()
-  teamId?: string | null;
+  teamId?: number | null;
 
-  @UUIDFieldOptional()
+  @NumberFieldOptional({ int: true })
   @Expose()
-  motherClubId?: string | null;
+  motherClubId?: number | null;
 
   @BooleanField()
   @Expose()

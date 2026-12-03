@@ -31,7 +31,7 @@ export class FanService {
   /**
    * 获取球队球迷（附带 7 档赛季期待展示元信息，不暴露内部目标排名常量）
    */
-  async getByTeamId(teamId: string): Promise<FanWithExpectationDto | null> {
+  async getByTeamId(teamId: number): Promise<FanWithExpectationDto | null> {
     const fan = await this.fanRepository.findOne({ where: { teamId } });
     if (!fan) return null;
     const tier = getSeasonExpectationTier(
@@ -50,7 +50,7 @@ export class FanService {
   /**
    * 创建球迷记录
    */
-  async create(teamId: string): Promise<FanEntity> {
+  async create(teamId: number): Promise<FanEntity> {
     const existing = await this.fanRepository.findOne({ where: { teamId } });
     if (existing) {
       return existing;
@@ -116,7 +116,7 @@ export class FanService {
    * 更新单场比赛后的球迷情绪（基于 TeamPowerRating 预期得分与净胜球）
    */
   async updateAfterMatchByPower(
-    teamId: string,
+    teamId: number,
     actualScore: 0 | 0.5 | 1,
     expectedScore: number,
     goalDiff: number,
@@ -152,7 +152,7 @@ export class FanService {
    * 更新单场比赛后的球迷士气（legacy ELO 接口，保留兼容）
    */
   async updateAfterMatch(
-    teamId: string,
+    teamId: number,
     actualPoints: number,
     expectedPoints: number,
     result: 'W' | 'D' | 'L',

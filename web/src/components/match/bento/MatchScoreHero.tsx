@@ -31,7 +31,7 @@ import { useRailCardOptional } from '../rail-card-context';
 
 export interface MatchScoreHeroProps {
   locale: string;
-  matchId: string;
+  matchId: number | string;
   homeTeamName: string;
   awayTeamName: string;
   /**
@@ -39,8 +39,8 @@ export interface MatchScoreHeroProps {
    * Optional: the hero is also rendered where no card context exists, and a
    * name is a plain label then.
    */
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   homeScore: number | null;
   awayScore: number | null;
   currentMinute: number;
@@ -83,9 +83,10 @@ export function MatchScoreHero({
   // Both names open the club card in the rail when the page has one (the
   // match pages do). Without a provider they stay plain labels.
   const railCard = useRailCardOptional();
-  const openTeamCard = (teamId?: string | null) => {
-    if (!teamId || !railCard) return undefined;
-    return () => railCard.openTeam(teamId);
+  const openTeamCard = (teamId?: number | string | null) => {
+    const num = teamId != null ? Number(teamId) : NaN;
+    if (!Number.isInteger(num) || num <= 0 || !railCard) return undefined;
+    return () => railCard.openTeam(num);
   };
   const homeOpen = openTeamCard(homeTeamId);
   const awayOpen = openTeamCard(awayTeamId);

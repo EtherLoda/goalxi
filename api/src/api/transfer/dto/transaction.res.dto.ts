@@ -4,7 +4,7 @@ import {
   ClassField,
   EnumField,
   NumberField,
-  UUIDField,
+  NumberFieldOptional,
 } from '@/decorators/field.decorators';
 import {
   TransferTransactionStatus,
@@ -14,13 +14,13 @@ import { Exclude, Expose, Transform } from 'class-transformer';
 
 @Exclude()
 export class TransactionResDto {
-  @UUIDField()
+  @ClassField(() => String)
   @Expose()
   id: string;
 
-  @UUIDField()
+  @NumberFieldOptional({ int: true })
   @Expose()
-  auctionId: string;
+  auctionId: number | null;
 
   @ClassField(() => PlayerResDto)
   @Expose()

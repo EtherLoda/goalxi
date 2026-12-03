@@ -45,18 +45,18 @@ describe('MatchCacheService.isMatchProcessed (fail-CLOSED)', () => {
 
   it('returns true when the cache flag is set', async () => {
     cacheGet.mockResolvedValue(true);
-    await expect(service.isMatchProcessed('match-A')).resolves.toBe(true);
-    expect(cacheGet).toHaveBeenCalledWith('match_stats_processed:match-A');
+    await expect(service.isMatchProcessed(1)).resolves.toBe(true);
+    expect(cacheGet).toHaveBeenCalledWith('match_stats_processed:1');
   });
 
   it('returns false when the cache flag is missing', async () => {
     cacheGet.mockResolvedValue(undefined);
-    await expect(service.isMatchProcessed('match-B')).resolves.toBe(false);
+    await expect(service.isMatchProcessed(2)).resolves.toBe(false);
   });
 
   it('returns false when the cache flag is explicitly falsy', async () => {
     cacheGet.mockResolvedValue(null);
-    await expect(service.isMatchProcessed('match-C')).resolves.toBe(false);
+    await expect(service.isMatchProcessed(3)).resolves.toBe(false);
   });
 
   // The behavioural test for the fix. A Redis blip during dedup
@@ -65,12 +65,12 @@ describe('MatchCacheService.isMatchProcessed (fail-CLOSED)', () => {
   // player stat in production.
   it('returns true (fail-CLOSED) when the cache throws', async () => {
     cacheGet.mockRejectedValue(new Error('Redis ECONNREFUSED'));
-    await expect(service.isMatchProcessed('match-D')).resolves.toBe(true);
+    await expect(service.isMatchProcessed(4)).resolves.toBe(true);
     // The error must be logged loudly so the operator notices the
     // dedup bypass rather than silently skipping matches.
     expect(loggerErrorSpy).toHaveBeenCalled();
     const logged = loggerErrorSpy.mock.calls[0][0] as string;
-    expect(logged).toMatch(/match-D/);
+    expect(logged).toMatch(/4/);
     expect(logged).toMatch(/CLOSED/);
   });
 
@@ -80,6 +80,6 @@ describe('MatchCacheService.isMatchProcessed (fail-CLOSED)', () => {
     // this test a future refactor could over-broaden the catch and
     // skip processing for every match.
     cacheGet.mockResolvedValue(undefined);
-    await expect(service.isMatchProcessed('match-E')).resolves.toBe(false);
+    await expect(service.isMatchProcessed(5)).resolves.toBe(false);
   });
 });

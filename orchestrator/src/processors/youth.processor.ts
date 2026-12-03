@@ -48,7 +48,7 @@ const LINEUP_SIZE = 11;
 const FULL_MATCH_MINUTES = 90;
 
 interface Side {
-  teamId: string;
+  teamId: number;
   starters: number[];
   squad: YouthPlayerEntity[];
   strength: number;
@@ -56,7 +56,7 @@ interface Side {
 
 /** A youth who aged out this tick; carried out of the transaction for the inbox. */
 interface Retiree {
-  teamId: string;
+  teamId: number;
   userId: string | null;
   academyName: string;
   playerName: string;
@@ -66,7 +66,7 @@ interface PlannedFixture {
   home: Side;
   away: Side;
   kind: YouthMatchKind;
-  requestIds: string[];
+  requestIds: number[];
 }
 
 function skillStrength(player: YouthPlayerEntity): number {
@@ -204,7 +204,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     const players = await manager.getRepository(YouthPlayerEntity).find({
       where: { academyId: In(academyIds) },
     });
-    const squadByTeam = new Map<string, YouthPlayerEntity[]>();
+    const squadByTeam = new Map<number, YouthPlayerEntity[]>();
     for (const player of players) {
       if (!player.academyId) continue;
       const owner = academies.find((row) => row.id === player.academyId);
@@ -233,7 +233,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     }
     if (healing.length > 0) await manager.getRepository(YouthPlayerEntity).save(healing);
 
-    const sides = new Map<string, Side>();
+    const sides = new Map<number, Side>();
     for (const academy of academies) {
       const squad = squadByTeam.get(academy.teamId) ?? [];
       const slotIds = academy.slotPlayerIds ?? [];
@@ -258,7 +258,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
 
     let trained = 0;
     const winners = new Set<TeamAcademyEntity>();
-    const wonThisWeek = new Set<string>();
+    const wonThisWeek = new Set<number>();
     for (const fixture of fixtures) {
       const simulated = simulateYouthMatch({
         homeStrength: fixture.home.strength,
@@ -344,14 +344,14 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
   private async planFixtures(
     manager: EntityManager,
     academies: TeamAcademyEntity[],
-    academyByTeam: Map<string, TeamAcademyEntity>,
-    sides: Map<string, Side>,
+    academyByTeam: Map<number, TeamAcademyEntity>,
+    sides: Map<number, Side>,
     botTeams: TeamEntity[],
     season: number,
     week: number,
   ): Promise<PlannedFixture[]> {
     const fixtures: PlannedFixture[] = [];
-    const booked = new Set<string>();
+    const booked = new Set<number>();
     const requestRepo = manager.getRepository(YouthFixtureRequestEntity);
     const requests = await requestRepo.find({ where: { season, week } });
 
@@ -368,7 +368,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
 
     for (const invite of acceptedInvites) {
       const homeId = invite.fromTeamId;
-      const awayId = invite.toTeamId as string;
+      const awayId = invite.toTeamId!;
       if (booked.has(homeId) || booked.has(awayId)) continue;
       const home = sides.get(homeId);
       const away = sides.get(awayId);
@@ -413,7 +413,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       });
     }
 
-    const sparringIds = new Set<string>();
+    const sparringIds = new Set<number>();
     for (const academy of academies) {
       if (booked.has(academy.teamId)) continue;
       const home = sides.get(academy.teamId);
@@ -652,7 +652,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       where: { id: In([...new Set(academies.map((academy) => academy.teamId))]) },
       select: ['id', 'name', 'userId'],
     });
-    const teamById = new Map<string, TeamEntity>(teams.map((team) => [team.id as string, team]));
+    const teamById = new Map<number, TeamEntity>(teams.map((team) => [team.id, team]));
     const academyById = new Map(academies.map((academy) => [academy.id, academy]));
 
     for (const academy of academies) {
@@ -665,10 +665,10 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     }
 
     return leaving.map((player) => {
-      const academy = academyById.get(player.academyId as string);
+      const academy = player.academyId ? academyById.get(player.academyId) : undefined;
       const team = academy ? teamById.get(academy.teamId) : undefined;
       return {
-        teamId: academy?.teamId ?? '',
+        teamId: academy?.teamId ?? 0,
         userId: team?.userId ?? null,
         academyName: academy?.name || (team?.name ?? '') + ' Academy',
         playerName: player.name,

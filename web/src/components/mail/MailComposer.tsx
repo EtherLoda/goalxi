@@ -14,7 +14,7 @@ interface MailRecipient {
 
 interface MailComposerProps {
   recipient: MailRecipient;
-  onSent: (threadId: string) => void;
+  onSent: (threadId: number) => void;
   onCancel?: () => void;
 }
 

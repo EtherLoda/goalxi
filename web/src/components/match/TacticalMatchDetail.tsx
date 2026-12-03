@@ -41,15 +41,15 @@ import { ChanceDistribution } from './ChanceDistribution';
 import { SpecialtyImpactPanel } from './SpecialtyImpactPanel';
 
 interface TacticalMatchDetailProps {
-  matchId: string;
+  matchId: number | string;
   match: {
     /** `league | cup | playoff | tournament | friendly | national_team` —
      *  drives the competition label in the info card. */
     type?: string | null;
     /** Competition row id — the info card's title links to it. */
-    leagueId?: string | null;
+    leagueId?: number | null;
     /** Cup bracket id, for the title link on cup ties. */
-    cupId?: string | null;
+    cupId?: number | null;
     leagueName?: string | null;
     /** Season number, rendered next to the matchday in the info card. */
     season?: number | null;
@@ -62,11 +62,11 @@ interface TacticalMatchDetailProps {
     /** Gate receipts (home fixtures only). */
     ticketRevenue?: number | null;
     /** The venue stadium's own id — the venue link target. */
-    stadiumId?: string | null;
+    stadiumId?: number | null;
     homeScore?: number | null;
     awayScore?: number | null;
-    homeTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number; powerRating?: number };
-    awayTeam?: { id?: string; name?: string; logo?: string | null; moraleLevel?: number; powerRating?: number };
+    homeTeam?: { id?: number; name?: string; logo?: string | null; moraleLevel?: number; powerRating?: number };
+    awayTeam?: { id?: number; name?: string; logo?: string | null; moraleLevel?: number; powerRating?: number };
     status?: string;
     scheduledAt?: string | Date;
     homeForfeit?: boolean;

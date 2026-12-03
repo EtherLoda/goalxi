@@ -72,7 +72,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const t = useTranslations("tactics");
   const locale = useLocale();
   const { team } = useAuth();
-  const teamId = team?.id ?? "";
+  const teamId = team?.id ?? 0;
 
   // ---------------------------------------------------------------------
   // Server data
@@ -839,7 +839,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
  * flag, and the default sorts first — same order as `PresetService.findAll`
  * (`order: { isDefault: 'DESC', createdAt: 'DESC' }`).
  */
-function withDefault(presets: Preset[], defaultId: string): Preset[] {
+function withDefault(presets: Preset[], defaultId: number): Preset[] {
   return presets
     .map((preset) =>
       preset.id === defaultId

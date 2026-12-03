@@ -33,19 +33,19 @@ describe('SimulationProcessor', () => {
   let mockLogger: { warn: jest.Mock; info: jest.Mock; error: jest.Mock; log: jest.Mock; debug: jest.Mock };
 
   const mockMatch = {
-    id: 'match-1',
-    homeTeamId: 'team-1',
-    awayTeamId: 'team-2',
+    id: 1,
+    homeTeamId: 1,
+    awayTeamId: 2,
     type: MatchType.LEAGUE,
     status: MatchStatus.TACTICS_LOCKED,
-    homeTeam: { id: 'team-1', name: 'HomeFC', benchConfig: {} },
-    awayTeam: { id: 'team-2', name: 'AwayFC', benchConfig: {} },
+    homeTeam: { id: 1, name: 'HomeFC', benchConfig: {} },
+    awayTeam: { id: 2, name: 'AwayFC', benchConfig: {} },
     scheduledAt: new Date('2026-03-30T15:00:00Z'),
   };
 
   const mockJob = {
     data: {
-      matchId: 'match-1',
+      matchId: 1,
       homeTactics: {
         formation: '4-4-2',
         lineup: [{ playerId: 'p1' }],
@@ -63,8 +63,8 @@ describe('SimulationProcessor', () => {
 
   const mockHomeTactics = {
     id: 'htact-1',
-    matchId: 'match-1',
-    teamId: 'team-1',
+    matchId: 1,
+    teamId: 1,
     formation: '4-4-2',
     lineup: {},
     lineupV2: {
@@ -86,8 +86,8 @@ describe('SimulationProcessor', () => {
 
   const mockAwayTactics = {
     id: 'atact-1',
-    matchId: 'match-1',
-    teamId: 'team-2',
+    matchId: 1,
+    teamId: 2,
     formation: '4-3-3',
     lineup: {},
     lineupV2: {
@@ -107,8 +107,8 @@ describe('SimulationProcessor', () => {
     instructions: {},
   };
 
-  const mockHomeTeam = { id: 'team-1', name: 'HomeFC', benchConfig: {} };
-  const mockAwayTeam = { id: 'team-2', name: 'AwayFC', benchConfig: {} };
+  const mockHomeTeam = { id: 1, name: 'HomeFC', benchConfig: {} };
+  const mockAwayTeam = { id: 2, name: 'AwayFC', benchConfig: {} };
 
   const mockPlayers = Array.from({ length: 22 }, (_, i) => ({
     id: i + 1,
@@ -147,7 +147,7 @@ describe('SimulationProcessor', () => {
       // `manager.query` powers the atomic claim in process() — the default
       // returns a one-row array so the happy-path tests still pass. Tests
       // that want to simulate a losing claim override this per-test.
-      query: jest.fn().mockResolvedValue([{ id: 'match-1' }]),
+      query: jest.fn().mockResolvedValue([{ id: 1 }]),
       // `manager.findOne` is used by the player career-stats and competition-
       // stats paths inside runSimulation. Default to null so those branches
       // fall back to "create new row" without a 500.
@@ -307,13 +307,13 @@ describe('SimulationProcessor', () => {
     // Default mocks for successful simulation
     matchRepository.findOne.mockResolvedValue(mockMatch as any);
     tacticsRepository.findOne.mockImplementation(async ({ where }: any) => {
-      if (where?.teamId === 'team-1') return mockHomeTactics as any;
-      if (where?.teamId === 'team-2') return mockAwayTactics as any;
+      if (where?.teamId === 1) return mockHomeTactics as any;
+      if (where?.teamId === 2) return mockAwayTactics as any;
       return null;
     });
     teamRepository.findOne.mockImplementation(async ({ where }: any) => {
-      if (where?.id === 'team-1') return mockHomeTeam as any;
-      if (where?.id === 'team-2') return mockAwayTeam as any;
+      if (where?.id === 1) return mockHomeTeam as any;
+      if (where?.id === 2) return mockAwayTeam as any;
       return null;
     });
     playerRepository.find.mockResolvedValue(mockPlayers as any[]);
@@ -436,13 +436,13 @@ describe('SimulationProcessor', () => {
     it('should warn only for genuinely missing player ids', async () => {
       // Mix in two unknown ids into the home lineup.
       tacticsRepository.findOne.mockImplementation(async ({ where }: any) => {
-        if (where?.teamId === 'team-1') {
+        if (where?.teamId === 1) {
           return {
             ...mockHomeTactics,
             lineupV2: { ...mockHomeTactics.lineupV2, CB: 9999, LB: 9998 },
           } as any;
         }
-        if (where?.teamId === 'team-2') return mockAwayTactics as any;
+        if (where?.teamId === 2) return mockAwayTactics as any;
         return null;
       });
 

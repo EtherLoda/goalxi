@@ -24,7 +24,7 @@ export class ComputedTeamStats {
 }
 
 export class MatchStatsResDto {
-  matchId!: string;
+  matchId!: number;
   homeTeamStats!: MatchTeamStatsEntity;
   awayTeamStats!: MatchTeamStatsEntity;
   homeComputed!: ComputedTeamStats;

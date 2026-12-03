@@ -109,7 +109,7 @@ export class PlayerDeclineProcessor extends WorkerHost implements OnModuleInit {
     );
 
     const dirtyPlayers: PlayerEntity[] = [];
-    const teamDeclineUpdates = new Map<string, PlayerTrainingChange[]>();
+    const teamDeclineUpdates = new Map<number, PlayerTrainingChange[]>();
     let playersDeclined = 0;
     let hitFloorCount = 0;
 

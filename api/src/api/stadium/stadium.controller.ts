@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -46,7 +47,7 @@ export class StadiumController {
   @Public()
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getStadium(@Param('teamId') teamId: Uuid) {
+  async getStadium(@Param('teamId', ParseIntPipe) teamId: number) {
     return this.stadiumService.getByTeamId(teamId);
   }
 
@@ -54,7 +55,7 @@ export class StadiumController {
   @Public()
   @Get('summary')
   @HttpCode(HttpStatus.OK)
-  async getStadiumSummary(@Param('teamId') teamId: Uuid) {
+  async getStadiumSummary(@Param('teamId', ParseIntPipe) teamId: number) {
     return this.stadiumService.getSummary(teamId);
   }
 
@@ -63,7 +64,7 @@ export class StadiumController {
   @Get('recent-matches')
   @HttpCode(HttpStatus.OK)
   async getRecentHomeMatches(
-    @Param('teamId') teamId: Uuid,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @Query('limit') limit?: string,
   ) {
     const parsed = limit ? Number.parseInt(limit, 10) : 6;
@@ -76,7 +77,7 @@ export class StadiumController {
   @Patch()
   @HttpCode(HttpStatus.OK)
   async renameStadium(
-    @Param('teamId') teamId: Uuid,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @Body() dto: RenameStadiumReqDto,
     @CurrentUser('id') userId: Uuid,
   ) {
@@ -87,7 +88,7 @@ export class StadiumController {
   // List active + recently completed projects for a team (Stadium page UI).
   @Get('constructions')
   @HttpCode(HttpStatus.OK)
-  async listConstructions(@Param('teamId') teamId: Uuid) {
+  async listConstructions(@Param('teamId', ParseIntPipe) teamId: number) {
     return this.constructionService.listForTeam(teamId);
   }
 
@@ -97,7 +98,7 @@ export class StadiumController {
   @Post('constructions')
   @HttpCode(HttpStatus.CREATED)
   async startConstruction(
-    @Param('teamId') teamId: Uuid,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @Body() dto: StartConstructionReqDto,
     @CurrentUser('id') userId: Uuid,
   ) {
@@ -111,7 +112,7 @@ export class StadiumController {
   @Post('upgrade')
   @HttpCode(HttpStatus.CREATED)
   async upgradeStadium(
-    @Param('teamId') teamId: Uuid,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @CurrentUser('id') userId: Uuid,
   ) {
     return this.constructionService.upgrade(teamId, userId);

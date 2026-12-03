@@ -109,21 +109,16 @@ export class MatchService {
       .where('match.isYouth = false');
 
     if (leagueId) {
-      let actualLeagueId = leagueId;
-      const uuidRegex =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (!uuidRegex.test(leagueId)) {
+      let actualLeagueId: number;
+      if (/^\d+$/.test(leagueId)) {
+        actualLeagueId = Number(leagueId);
+      } else {
         const name = leagueId
           .split('-')
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
           .join(' ');
         const league = await LeagueEntity.findOne({ where: { name } });
-        if (league) {
-          actualLeagueId = league.id;
-        } else {
-          // Start of dummy UUID to ensure no results found if slug is invalid
-          actualLeagueId = '00000000-0000-0000-0000-000000000000';
-        }
+        actualLeagueId = league ? league.id : -1;
       }
       query.andWhere('match.leagueId = :leagueId', {
         leagueId: actualLeagueId,
@@ -191,20 +186,16 @@ export class MatchService {
 
         // Apply additional filters if they exist
         if (leagueId) {
-          let actualLeagueId = leagueId;
-          const uuidRegex =
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-          if (!uuidRegex.test(leagueId)) {
+          let actualLeagueId: number;
+          if (/^\d+$/.test(leagueId)) {
+            actualLeagueId = Number(leagueId);
+          } else {
             const name = leagueId
               .split('-')
               .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
               .join(' ');
             const league = await LeagueEntity.findOne({ where: { name } });
-            if (league) {
-              actualLeagueId = league.id;
-            } else {
-              actualLeagueId = '00000000-0000-0000-0000-000000000000';
-            }
+            actualLeagueId = league ? league.id : -1;
           }
           tacticsQuery.andWhere('match.leagueId = :leagueId', {
             leagueId: actualLeagueId,
@@ -247,7 +238,7 @@ export class MatchService {
     };
   }
 
-  async findOne(id: string): Promise<MatchResDto> {
+  async findOne(id: number): Promise<MatchResDto> {
     // `v5`: adds rounded team `powerRating` and stops revealing post-match
     // `matchAttitude` to spectators/opponents.
     const cacheKey = `match:v5:${id}`;
@@ -271,11 +262,11 @@ export class MatchService {
     // share the same `matchId`, so one row is enough. We only do
     // this on the single-match fetch (findOne) — list responses
     // don't need it because the FE filter just keys off `type`.
-    let cupId: string | null = null;
+    let cupId: number | null = null;
     let cupRound: number | null = null;
     if (match.type === MatchType.CUP) {
       const slot = await this.cupSlotRepository.findOne({
-        where: { matchId: id as any },
+        where: { matchId: id },
         select: ['cupId', 'roundNumber'],
       });
       cupId = slot?.cupId ?? null;
@@ -301,8 +292,8 @@ export class MatchService {
     }
 
     const [homeTeam, awayTeam] = await Promise.all([
-      this.teamRepository.findOne({ where: { id: dto.homeTeamId as any } }),
-      this.teamRepository.findOne({ where: { id: dto.awayTeamId as any } }),
+      this.teamRepository.findOne({ where: { id: dto.homeTeamId } }),
+      this.teamRepository.findOne({ where: { id: dto.awayTeamId } }),
     ]);
 
     if (!homeTeam) {
@@ -334,7 +325,7 @@ export class MatchService {
     return this.findOne(savedMatch.id);
   }
 
-  async update(id: string, dto: UpdateMatchReqDto): Promise<MatchResDto> {
+  async update(id: number, dto: UpdateMatchReqDto): Promise<MatchResDto> {
     const match = await this.matchRepository.findOne({ where: { id } });
 
     if (!match) {
@@ -352,7 +343,7 @@ export class MatchService {
     return this.findOne(id);
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: number): Promise<void> {
     const match = await this.matchRepository.findOne({ where: { id } });
 
     if (!match) {
@@ -372,8 +363,8 @@ export class MatchService {
    * @returns Status of the queued job
    */
   async queueSimulation(
-    matchId: string,
-  ): Promise<{ status: string; matchId: string }> {
+    matchId: number,
+  ): Promise<{ status: string; matchId: number }> {
     const match = await this.matchRepository.findOne({
       where: { id: matchId },
       relations: ['homeTeam', 'awayTeam'],
@@ -429,7 +420,7 @@ export class MatchService {
   }
 
   async getTactics(
-    matchId: string,
+    matchId: number,
     user: JwtPayloadType,
   ): Promise<{
     homeTactics: TacticsResDto | null;
@@ -468,18 +459,18 @@ export class MatchService {
               select: ['id'],
             }),
       ]);
-      const ownedSet = new Set(ownedTeams.map((t) => t.id as string));
+      const ownedSet = new Set(ownedTeams.map((t) => t.id));
       return {
         homeTactics: homeTactics
           ? this.mapTacticsToResDto(
               homeTactics,
-              isAdmin || ownedSet.has(match.homeTeamId as string),
+              isAdmin || ownedSet.has(match.homeTeamId),
             )
           : null,
         awayTactics: awayTactics
           ? this.mapTacticsToResDto(
               awayTactics,
-              isAdmin || ownedSet.has(match.awayTeamId as string),
+              isAdmin || ownedSet.has(match.awayTeamId),
             )
           : null,
       };
@@ -492,10 +483,10 @@ export class MatchService {
       where: { userId, id: In([match.homeTeamId, match.awayTeamId]) },
       select: ['id'],
     });
-    const ownedTeamIds = new Set(ownedTeams.map((t) => t.id as string));
+    const ownedTeamIds = new Set(ownedTeams.map((t) => t.id));
 
-    const canSeeHome = ownedTeamIds.has(match.homeTeamId as string);
-    const canSeeAway = ownedTeamIds.has(match.awayTeamId as string);
+    const canSeeHome = ownedTeamIds.has(match.homeTeamId);
+    const canSeeAway = ownedTeamIds.has(match.awayTeamId);
 
     const [homeTactics, awayTactics] = await Promise.all([
       canSeeHome
@@ -517,8 +508,8 @@ export class MatchService {
   }
 
   async submitTactics(
-    matchId: string,
-    teamId: string,
+    matchId: number,
+    teamId: number,
     dto: SubmitTacticsReqDto,
   ): Promise<TacticsResDto> {
     const match = await this.matchRepository.findOne({
@@ -835,10 +826,10 @@ export class MatchService {
 
   async validateTeamOwnership(
     userId: string,
-    teamId: string,
+    teamId: number,
   ): Promise<boolean> {
     const team = await this.teamRepository.findOne({
-      where: { id: teamId as any, userId },
+      where: { id: teamId, userId },
     });
     if (!team) {
       throw new ForbiddenException('User does not own this team');
@@ -882,11 +873,15 @@ export class MatchService {
       })
       .andWhere('e.isRevealed = :revealed', { revealed: true })
       .groupBy('e.matchId')
-      .getRawMany<{ matchId: string; homeGoals: string; awayGoals: string }>();
+      .getRawMany<{
+        matchId: number | string;
+        homeGoals: string;
+        awayGoals: string;
+      }>();
 
     const scoreByMatch = new Map(
       rows.map((row) => [
-        row.matchId,
+        Number(row.matchId),
         { home: Number(row.homeGoals), away: Number(row.awayGoals) },
       ]),
     );
@@ -905,7 +900,7 @@ export class MatchService {
   private mapToResDto(
     match: MatchEntity,
     extra: {
-      cupId: string | null;
+      cupId: number | null;
       cupRound: number | null;
     } = {
       cupId: null,

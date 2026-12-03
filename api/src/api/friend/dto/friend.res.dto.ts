@@ -9,23 +9,23 @@ export interface FriendManagerDto {
 }
 
 export interface FriendTeamDto {
-  id: string;
+  id: number;
   name: string;
   shortCode: string;
   logoUrl: string | null;
-  leagueId: string | null;
+  leagueId: number | null;
   leagueName: string | null;
 }
 
 export interface FriendItemResDto {
-  friendshipId: Uuid;
+  friendshipId: number;
   since: Date;
   manager: FriendManagerDto;
   team: FriendTeamDto | null;
 }
 
 export interface FriendRequestItemResDto {
-  id: Uuid;
+  id: number;
   note: string | null;
   createdAt: Date;
   manager: FriendManagerDto;
@@ -48,5 +48,5 @@ export type FriendStatusValue =
 
 export interface FriendStatusResDto {
   status: FriendStatusValue;
-  requestId?: Uuid;
+  requestId?: number;
 }

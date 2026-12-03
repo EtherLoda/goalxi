@@ -61,7 +61,7 @@ export interface SnapshotSourceRow {
   phase: string;
   lane?: string | null;
   isHome?: boolean | null;
-  teamId?: string | null;
+  teamId?: number | null;
   playerId?: number | null;
   relatedPlayerId?: number | null;
   data?: unknown;

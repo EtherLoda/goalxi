@@ -272,14 +272,14 @@ export function SectionTitle({ icon, children, count, right }: { icon: MaterialI
   );
 }
 
-/** The academy's public id, shortened for display; click copies the full id. */
-export function AcademyIdChip({ id }: { id: string }) {
+/** The academy's public id; click copies the numeric id. */
+export function AcademyIdChip({ id }: { id: number | string }) {
   const t = useTranslations("youth.academy");
   const [copied, setCopied] = useState(false);
-  const short = id.replace(/-/g, "").slice(0, 8).toUpperCase();
+  const raw = String(id);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(id);
+      await navigator.clipboard.writeText(raw);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -290,11 +290,11 @@ export function AcademyIdChip({ id }: { id: string }) {
     <button
       type="button"
       onClick={copy}
-      title={id}
+      title={raw}
       aria-label={t("academyId.copy")}
       className="inline-flex items-center gap-1 rounded-full border border-outline-variant/25 px-2 py-0.5 align-middle font-label text-kicker tabular-nums text-outline transition-colors hover:border-primary/40 hover:text-primary"
     >
-      <span>{"Y-" + short}</span>
+      <span>{"Y-" + raw}</span>
       {copied ? <AppIcon name="check_circle" className="text-[11px] text-primary" /> : null}
     </button>
   );

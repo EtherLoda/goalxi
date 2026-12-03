@@ -14,6 +14,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
   Query,
   UseGuards,
@@ -74,11 +75,11 @@ export class TransferController {
           select: ['auctionId', 'pwi', 'ageDays'],
         })
       : [];
-    const byAuction = new Map(snaps.map((s) => [s.auctionId as string, s]));
+    const byAuction = new Map(snaps.map((s) => [s.auctionId, s]));
     const DPY = GAME_SETTINGS.DAYS_PER_YEAR;
     return rows.map((r) => {
       const dto = plainToInstance(TransactionResDto, r);
-      const snap = byAuction.get(r.auctionId as string);
+      const snap = r.auctionId != null ? byAuction.get(r.auctionId) : undefined;
       const when = r.settledAt ?? r.createdAt;
       const days =
         snap?.ageDays ??
@@ -102,9 +103,15 @@ export class TransferController {
     @Query('auctionId') auctionId?: string,
     @Query('playerId') playerId?: string,
   ): Promise<TransferCompareResDto> {
-    const parsed = playerId !== undefined ? Number.parseInt(playerId, 10) : undefined;
+    const parsedAuctionId =
+      auctionId !== undefined ? Number.parseInt(auctionId, 10) : undefined;
+    const parsed =
+      playerId !== undefined ? Number.parseInt(playerId, 10) : undefined;
     return this.compareService.compare(userId, {
-      auctionId,
+      auctionId:
+        parsedAuctionId !== undefined && Number.isFinite(parsedAuctionId)
+          ? parsedAuctionId
+          : undefined,
       playerId: parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
     });
   }
@@ -143,7 +150,7 @@ export class TransferController {
   @ApiOperation({ summary: 'Add an auction to my interest list' })
   async addWatch(
     @CurrentUser('id') userId: Uuid,
-    @Param('auctionId') auctionId: string,
+    @Param('auctionId', ParseIntPipe) auctionId: number,
   ): Promise<TransferWatchDto> {
     return this.watchService.add(userId, auctionId);
   }
@@ -158,7 +165,7 @@ export class TransferController {
   @ApiOperation({ summary: 'Remove an auction from my interest list' })
   async removeWatch(
     @CurrentUser('id') userId: Uuid,
-    @Param('auctionId') auctionId: string,
+    @Param('auctionId', ParseIntPipe) auctionId: number,
   ): Promise<void> {
     await this.watchService.remove(userId, auctionId);
   }
@@ -259,7 +266,7 @@ export class TransferController {
   @ApiOperation({ summary: 'Place a bid on an auction' })
   async placeBid(
     @CurrentUser('id') userId: Uuid,
-    @Param('id') auctionId: Uuid,
+    @Param('id', ParseIntPipe) auctionId: number,
     @Body() dto: PlaceBidReqDto,
   ): Promise<PlaceBidResDto> {
     const result = await this.auctionService.placeBid(userId, auctionId, dto);
@@ -273,7 +280,7 @@ export class TransferController {
   @ApiOperation({ summary: 'Buy out an auction immediately at buyout price' })
   async buyout(
     @CurrentUser('id') userId: Uuid,
-    @Param('id') auctionId: Uuid,
+    @Param('id', ParseIntPipe) auctionId: number,
   ): Promise<BuyoutResDto> {
     return this.auctionService.buyout(userId, auctionId);
   }

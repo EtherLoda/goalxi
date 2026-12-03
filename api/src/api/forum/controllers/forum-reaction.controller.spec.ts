@@ -38,8 +38,8 @@ describe('ForumReactionController', () => {
       service.toggle.mockResolvedValue(summary);
       const req = { user: { id: 'user-1' } } as any;
 
-      const result = await controller.toggle('post-1' as any, req);
-      expect(service.toggle).toHaveBeenCalledWith('post-1', 'user-1');
+      const result = await controller.toggle(1, req);
+      expect(service.toggle).toHaveBeenCalledWith(1, 'user-1');
       expect(result.data).toEqual(summary);
     });
   });
@@ -48,7 +48,7 @@ describe('ForumReactionController', () => {
     it('returns the list', async () => {
       const list: ReactionListResDto = { users: [], count: 0 };
       service.listForPost.mockResolvedValue(list);
-      const result = await controller.list('post-1' as any);
+      const result = await controller.list(1);
       expect(result.data).toEqual(list);
     });
   });

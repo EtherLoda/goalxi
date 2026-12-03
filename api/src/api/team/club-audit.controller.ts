@@ -1,5 +1,11 @@
-import { Uuid } from '@/common/types/common.type';
-import { Controller, Get, HttpCode, HttpStatus, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ClubAuditEntry, ClubAuditService } from './club-audit.service';
 
@@ -13,7 +19,9 @@ export class TeamAuditController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getRecent(@Param('teamId') teamId: Uuid): Promise<ClubAuditEntry[]> {
+  async getRecent(
+    @Param('teamId', ParseIntPipe) teamId: number,
+  ): Promise<ClubAuditEntry[]> {
     return this.auditService.getRecent(teamId);
   }
 }

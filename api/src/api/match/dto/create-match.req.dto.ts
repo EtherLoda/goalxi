@@ -1,16 +1,18 @@
 import { MatchType } from '@goalxi/database';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsEnum,
   IsInt,
   IsOptional,
-  IsUUID,
   Min,
 } from 'class-validator';
 
 export class CreateMatchReqDto {
-  @IsUUID()
-  leagueId!: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  leagueId!: number;
 
   @IsInt()
   @Min(1)
@@ -20,11 +22,15 @@ export class CreateMatchReqDto {
   @Min(1)
   week!: number;
 
-  @IsUUID()
-  homeTeamId!: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  homeTeamId!: number;
 
-  @IsUUID()
-  awayTeamId!: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  awayTeamId!: number;
 
   @IsDateString()
   scheduledAt!: string;

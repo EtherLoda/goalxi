@@ -33,7 +33,7 @@ describe('OnboardingProcessor', () => {
       manager: {
         getRepository: jest.fn().mockReturnValue({
           findOneByOrFail: jest.fn().mockResolvedValue({
-            id: 'team-1',
+            id: 1,
             nationality: 'CN',
           }),
         }),
@@ -68,7 +68,7 @@ describe('OnboardingProcessor', () => {
   it('returns a result shape with teamId / reused / durationMs on success', async () => {
     const { processor, dataSource } = makeProcessor();
     const claimSpy = jest.spyOn(OnboardingAssigner, 'claim').mockResolvedValue({
-      team: { id: 'team-1' } as TeamEntity,
+      team: { id: 1 } as TeamEntity,
       reused: false,
       appliedName: 'Test Club',
     });
@@ -82,7 +82,7 @@ describe('OnboardingProcessor', () => {
     expect(claimSpy).toHaveBeenCalledWith(dataSource, 'u-1');
     expect(result).toMatchObject({
       userId: 'u-1',
-      teamId: 'team-1',
+      teamId: 1,
       reused: false,
     });
     expect(typeof result.durationMs).toBe('number');
@@ -91,7 +91,7 @@ describe('OnboardingProcessor', () => {
   it('forwards v3 club profile fields (province, bio, country) to OnboardingAssigner.claim', async () => {
     const { processor, dataSource } = makeProcessor();
     const claimSpy = jest.spyOn(OnboardingAssigner, 'claim').mockResolvedValue({
-      team: { id: 'team-2' } as TeamEntity,
+      team: { id: 2 } as TeamEntity,
       reused: false,
       appliedName: 'Shanghai FC',
     });
@@ -116,7 +116,7 @@ describe('OnboardingProcessor', () => {
     });
     expect(result).toMatchObject({
       userId: 'u-2',
-      teamId: 'team-2',
+      teamId: 2,
       reused: false,
     });
   });

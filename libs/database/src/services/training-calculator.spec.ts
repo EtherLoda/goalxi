@@ -24,8 +24,8 @@ import { PlayerSkills, TrainingCategory } from "../entities/player.entity";
 describe("TrainingCalculator", () => {
   const createStaff = (role: StaffRole, level: number): StaffEntity =>
     ({
-      id: `staff-${role}`,
-      teamId: "team-1",
+      id: 1,
+      teamId: 1,
       name: "Test Staff",
       role,
       level: level as StaffLevel,

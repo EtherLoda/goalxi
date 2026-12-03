@@ -14,12 +14,10 @@ import {
   StaffEntity,
   TeamEntity,
   UserEntity,
-  Uuid,
   createTeam,
 } from '@goalxi/database';
 import 'reflect-metadata';
 import { Repository } from 'typeorm';
-import { v4 as uuidv4 } from 'uuid';
 import { AppDataSource } from '../src/database/data-source';
 
 /**
@@ -240,8 +238,8 @@ function calculateTeamOvr(players: PlayerEntity[]): number {
  * Create MatchTacticsEntity for a team using auto-lineup generator
  */
 async function createTeamTactics(
-  matchId: string,
-  teamId: string,
+  matchId: number,
+  teamId: number,
   players: PlayerEntity[],
   formation: FormationKey = '4-4-2',
 ): Promise<MatchTacticsEntity> {
@@ -381,11 +379,9 @@ async function createLeaguePyramid() {
   const leagues: LeagueEntity[] = [];
 
   // L1: Elite League
-  const l1Id = uuidv4();
-  let l1League = await leagueRepo.findOneBy({ id: l1Id as any });
+  let l1League = await leagueRepo.findOneBy({ name: 'Elite League' });
   if (!l1League) {
     l1League = new LeagueEntity({
-      id: l1Id as any,
       name: 'Elite League',
       tier: 1,
       tierDivision: 1,
@@ -403,12 +399,11 @@ async function createLeaguePyramid() {
 
   // L2: 4 Professional Divisions
   for (let d = 1; d <= 4; d++) {
-    const l2Id = uuidv4();
-    let l2League = await leagueRepo.findOneBy({ id: l2Id as any });
+    const l2Name = `Professional League Div ${d}`;
+    let l2League = await leagueRepo.findOneBy({ name: l2Name });
     if (!l2League) {
       l2League = new LeagueEntity({
-        id: l2Id as any,
-        name: `Professional League Div ${d}`,
+        name: l2Name,
         tier: 2,
         tierDivision: d,
         maxTeams: 16,
@@ -416,7 +411,7 @@ async function createLeaguePyramid() {
         playoffSlots: 4,
         relegationSlots: 4,
         status: 'active',
-        parentLeagueId: l1Id as Uuid,
+        parentLeagueId: l1League.id,
       });
       await leagueRepo.save(l2League);
     }
@@ -439,7 +434,6 @@ async function createLeaguePyramid() {
       let team1 = await teamRepo.findOne({ where: { userId: testUser1.id } });
       if (!team1) {
         team1 = new TeamEntity({
-          id: uuidv4() as any,
           userId: testUser1.id,
           name: 'Team 1',
           shortCode: await generateFreshShortCode(teamRepo),
@@ -457,7 +451,6 @@ async function createLeaguePyramid() {
       let team2 = await teamRepo.findOne({ where: { userId: testUser2.id } });
       if (!team2) {
         team2 = new TeamEntity({
-          id: uuidv4() as any,
           userId: testUser2.id,
           name: 'Team 2',
           shortCode: await generateFreshShortCode(teamRepo),
@@ -505,7 +498,7 @@ async function createLeaguePyramid() {
     // shortCode) are NOT touched — the shared function's
     // `upsertTeam` only mutates ownership + name + nationality.
     await createTeam(AppDataSource.manager, {
-      leagueId: team.leagueId as Uuid,
+      leagueId: team.leagueId,
       name: team.name,
       nationality: team.nationality ?? 'CN',
       isBot,
@@ -532,7 +525,6 @@ async function createLeaguePyramid() {
       if (team) continue;
 
       team = new TeamEntity({
-        id: uuidv4() as any,
         userId: botUser.id,
         name: teamName,
         shortCode: await generateFreshShortCode(teamRepo),
@@ -568,7 +560,7 @@ async function createLeaguePyramid() {
       where: teamsInLeague.map((t) => ({ teamId: t.id })),
       select: ['id', 'teamId'],
     });
-    const stadiumByTeam = new Map<string, string>(
+    const stadiumByTeam = new Map<number, number>(
       stadiumRows.map((s) => [s.teamId, s.id]),
     );
 
@@ -620,7 +612,6 @@ async function createLeaguePyramid() {
         });
 
         const match = new MatchEntity({
-          id: uuidv4() as any,
           leagueId: league.id,
           season: SEASON,
           week,
@@ -675,7 +666,6 @@ async function createLeaguePyramid() {
         });
 
         const match = new MatchEntity({
-          id: uuidv4() as any,
           leagueId: league.id,
           season: SEASON,
           week,

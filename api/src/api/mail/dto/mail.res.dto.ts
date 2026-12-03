@@ -18,7 +18,7 @@ export interface MailParticipantDto extends MailUserDto {
 }
 
 export interface MailThreadSummaryDto {
-  id: string;
+  id: number;
   kind: MailThreadKind;
   severity: MailSeverity;
   subject: string;
@@ -40,7 +40,7 @@ export interface MailReferenceDto {
 
 export interface MailMessageDto {
   id: string;
-  threadId: string;
+  threadId: number;
   senderId: string | null;
   senderRole: MailSenderRole;
   sender: MailUserDto | null;
@@ -70,7 +70,7 @@ export interface MailThreadDetailResponseDto {
 }
 
 export interface CreateThreadResponseDto {
-  threadId: string;
+  threadId: number;
   messageId: string;
   created: boolean;
 }
@@ -85,7 +85,7 @@ export interface MailUnreadCountResponseDto {
 }
 
 export interface MailMarkReadResponseDto {
-  threadId: string;
+  threadId: number;
   unreadCount: number;
 }
 

@@ -1,14 +1,14 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 export interface BidRecord {
-  teamId: string;
+  teamId: number;
   amount: number;
   timestamp: string;
 }
 
 export interface AuctionRedisState {
   currentBid: number;
-  currentBidder: string | null;
+  currentBidder: number | null;
   lockAmount: number;
   bidHistory: BidRecord[];
   expiresAt: string;
@@ -22,7 +22,7 @@ export class AuctionRedisRepository implements OnModuleDestroy {
 
   constructor(@Inject('REDIS_AUCTION_CLIENT') private readonly redis: any) {}
 
-  private buildKey(auctionId: string, suffix: string): string {
+  private buildKey(auctionId: number | string, suffix: string): string {
     return `auction:${auctionId}:${suffix}`;
   }
 
@@ -37,7 +37,10 @@ export class AuctionRedisRepository implements OnModuleDestroy {
   /**
    * Initialize Redis state for a new auction
    */
-  async initializeAuction(auctionId: string, expiresAt: Date): Promise<void> {
+  async initializeAuction(
+    auctionId: number | string,
+    expiresAt: Date,
+  ): Promise<void> {
     const ttl = this.calculateTTL(expiresAt);
     const pipeline = this.redis.pipeline();
 
@@ -60,11 +63,11 @@ export class AuctionRedisRepository implements OnModuleDestroy {
    * Returns the previous bidder info for releasing their lock
    */
   async placeBid(
-    auctionId: string,
-    teamId: string,
+    auctionId: number | string,
+    teamId: number | string,
     amount: number,
     expiresAt: Date,
-  ): Promise<{ previousBidder: string | null; previousLockAmount: number }> {
+  ): Promise<{ previousBidder: number | null; previousLockAmount: number }> {
     const ttl = this.calculateTTL(expiresAt);
 
     // Get previous bidder info before updating
@@ -83,12 +86,12 @@ export class AuctionRedisRepository implements OnModuleDestroy {
 
     // Update current state
     multi.setex(this.buildKey(auctionId, 'currentBid'), ttl, amount.toString());
-    multi.setex(this.buildKey(auctionId, 'bidder'), ttl, teamId);
+    multi.setex(this.buildKey(auctionId, 'bidder'), ttl, String(teamId));
     multi.setex(this.buildKey(auctionId, 'lockAmount'), ttl, amount.toString());
 
     // Push bid to history list
     const bidRecord: BidRecord = {
-      teamId,
+      teamId: Number(teamId),
       amount,
       timestamp: new Date().toISOString(),
     };
@@ -98,7 +101,7 @@ export class AuctionRedisRepository implements OnModuleDestroy {
     await multi.exec();
 
     return {
-      previousBidder: previousBidder || null,
+      previousBidder: previousBidder ? Number(previousBidder) : null,
       previousLockAmount,
     };
   }
@@ -106,7 +109,9 @@ export class AuctionRedisRepository implements OnModuleDestroy {
   /**
    * Get the full state of an auction from Redis
    */
-  async getAuctionState(auctionId: string): Promise<AuctionRedisState | null> {
+  async getAuctionState(
+    auctionId: number | string,
+  ): Promise<AuctionRedisState | null> {
     const [currentBidStr, bidder, lockAmountStr, expiresAt, bidsJson] =
       await Promise.all([
         this.redis.get(this.buildKey(auctionId, 'currentBid')),
@@ -120,11 +125,14 @@ export class AuctionRedisRepository implements OnModuleDestroy {
       return null; // Auction not in Redis
     }
 
-    const bidHistory: BidRecord[] = bidsJson.map((json) => JSON.parse(json));
+    const bidHistory: BidRecord[] = bidsJson.map((json) => {
+      const parsed = JSON.parse(json) as BidRecord;
+      return { ...parsed, teamId: Number(parsed.teamId) };
+    });
 
     return {
       currentBid: parseInt(currentBidStr || '0', 10),
-      currentBidder: bidder || null,
+      currentBidder: bidder ? Number(bidder) : null,
       lockAmount: parseInt(lockAmountStr || '0', 10),
       bidHistory,
       expiresAt: expiresAt || '',
@@ -134,21 +142,24 @@ export class AuctionRedisRepository implements OnModuleDestroy {
   /**
    * Get bid history for an auction
    */
-  async getBidHistory(auctionId: string): Promise<BidRecord[]> {
+  async getBidHistory(auctionId: number | string): Promise<BidRecord[]> {
     const bidsJson = await this.redis.lrange(
       this.buildKey(auctionId, 'bids'),
       0,
       -1,
     );
-    return bidsJson.map((json) => JSON.parse(json));
+    return bidsJson.map((json) => {
+      const parsed = JSON.parse(json) as BidRecord;
+      return { ...parsed, teamId: Number(parsed.teamId) };
+    });
   }
 
   /**
    * Get current bid info (currentPrice and currentBidderId)
    */
   async getCurrentBid(
-    auctionId: string,
-  ): Promise<{ currentBid: number; currentBidder: string | null }> {
+    auctionId: number | string,
+  ): Promise<{ currentBid: number; currentBidder: number | null }> {
     const [currentBidStr, bidder] = await Promise.all([
       this.redis.get(this.buildKey(auctionId, 'currentBid')),
       this.redis.get(this.buildKey(auctionId, 'bidder')),
@@ -156,14 +167,17 @@ export class AuctionRedisRepository implements OnModuleDestroy {
 
     return {
       currentBid: parseInt(currentBidStr || '0', 10),
-      currentBidder: bidder || null,
+      currentBidder: bidder ? Number(bidder) : null,
     };
   }
 
   /**
    * Update auction expiresAt (for time extensions)
    */
-  async updateExpiresAt(auctionId: string, expiresAt: Date): Promise<void> {
+  async updateExpiresAt(
+    auctionId: number | string,
+    expiresAt: Date,
+  ): Promise<void> {
     const ttl = this.calculateTTL(expiresAt);
     await this.redis.setex(
       this.buildKey(auctionId, 'expiresAt'),
@@ -175,7 +189,7 @@ export class AuctionRedisRepository implements OnModuleDestroy {
   /**
    * Check if auction exists in Redis
    */
-  async exists(auctionId: string): Promise<boolean> {
+  async exists(auctionId: number | string): Promise<boolean> {
     const exists = await this.redis.exists(
       this.buildKey(auctionId, 'currentBid'),
     );
@@ -186,36 +200,40 @@ export class AuctionRedisRepository implements OnModuleDestroy {
    * Track that a team has bid on an auction (for findMyBids queries)
    */
   async addTeamBid(
-    auctionId: string,
-    teamId: string,
+    auctionId: number | string,
+    teamId: number | string,
     expiresAt: Date,
   ): Promise<void> {
     const ttl = this.calculateTTL(expiresAt);
     const key = `team:${teamId}:bids`;
-    await this.redis.sadd(key, auctionId);
+    await this.redis.sadd(key, String(auctionId));
     await this.redis.expire(key, ttl);
   }
 
   /**
    * Get all auction IDs that a team has bid on
    */
-  async getTeamBidAuctions(teamId: string): Promise<string[]> {
+  async getTeamBidAuctions(teamId: number | string): Promise<number[]> {
     const key = `team:${teamId}:bids`;
-    return this.redis.smembers(key);
+    const ids = await this.redis.smembers(key);
+    return ids.map(Number).filter(Number.isFinite);
   }
 
   /**
    * Remove auction from team's bid set (cleanup)
    */
-  async removeTeamBid(auctionId: string, teamId: string): Promise<void> {
+  async removeTeamBid(
+    auctionId: number | string,
+    teamId: number | string,
+  ): Promise<void> {
     const key = `team:${teamId}:bids`;
-    await this.redis.srem(key, auctionId);
+    await this.redis.srem(key, String(auctionId));
   }
 
   /**
    * Cleanup all Redis data for an auction (after settlement)
    */
-  async cleanupAuction(auctionId: string): Promise<void> {
+  async cleanupAuction(auctionId: number | string): Promise<void> {
     const keys = [
       this.buildKey(auctionId, 'bids'),
       this.buildKey(auctionId, 'currentBid'),
@@ -238,8 +256,8 @@ export class AuctionRedisRepository implements OnModuleDestroy {
    * showed the (now-ended) auction in `findMyBids` until TTL.
    */
   async cleanupAuctionWithBids(
-    auctionId: string,
-    teamIds: string[],
+    auctionId: number | string,
+    teamIds: Array<number | string>,
   ): Promise<void> {
     const pipeline = this.redis.pipeline();
     pipeline.del(
@@ -250,7 +268,7 @@ export class AuctionRedisRepository implements OnModuleDestroy {
       this.buildKey(auctionId, 'expiresAt'),
     );
     for (const teamId of teamIds) {
-      pipeline.srem(`team:${teamId}:bids`, auctionId);
+      pipeline.srem(`team:${teamId}:bids`, String(auctionId));
     }
     await pipeline.exec();
     this.logger.debug(
@@ -262,7 +280,7 @@ export class AuctionRedisRepository implements OnModuleDestroy {
    * Acquire a distributed lock for auction settlement
    */
   async acquireSettlementLock(
-    auctionId: string,
+    auctionId: number | string,
     ttlSeconds: number = 300,
   ): Promise<boolean> {
     const lockKey = `auction:${auctionId}:settlement:lock`;
@@ -273,7 +291,7 @@ export class AuctionRedisRepository implements OnModuleDestroy {
   /**
    * Release settlement lock
    */
-  async releaseSettlementLock(auctionId: string): Promise<void> {
+  async releaseSettlementLock(auctionId: number | string): Promise<void> {
     const lockKey = `auction:${auctionId}:settlement:lock`;
     await this.redis.del(lockKey);
   }

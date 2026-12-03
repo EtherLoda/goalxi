@@ -4,8 +4,8 @@ import { LeagueEntity } from "./league.entity";
 
 @Entity("youth_league")
 export class YouthLeagueEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn("uuid")
-  id!: string;
+  @PrimaryGeneratedColumn("increment", { type: "int", primaryKeyConstraintName: "PK_youth_league_id" })
+  id!: number;
 
   @Column()
   name!: string;
@@ -29,8 +29,8 @@ export class YouthLeagueEntity extends AbstractEntity {
    * deleted. The column and the migration that added it are kept so
    * the pyramid can be rebuilt without a data migration.
    */
-  @Column({ name: "senior_league_id", type: "uuid", nullable: true })
-  seniorLeagueId?: string | null;
+  @Column({ name: "senior_league_id", type: "int", nullable: true })
+  seniorLeagueId?: number | null;
 
   @ManyToOne(() => LeagueEntity, { nullable: true })
   @JoinColumn({ name: "senior_league_id" })

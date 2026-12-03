@@ -24,8 +24,8 @@ export type YouthFixtureRequestStatus = 'open' | 'accepted' | 'declined' | 'matc
 @Index(['season', 'week', 'status'])
 @Index(['season', 'week', 'fromTeamId'], { unique: true })
 export class YouthFixtureRequestEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_youth_fixture_request_id' })
-  id!: string;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_youth_fixture_request_id' })
+  id!: number;
 
   @Column({ type: 'int' })
   season!: number;
@@ -33,15 +33,15 @@ export class YouthFixtureRequestEntity extends AbstractEntity {
   @Column({ type: 'int' })
   week!: number;
 
-  @Column({ name: 'from_team_id', type: 'uuid' })
-  fromTeamId!: string;
+  @Column({ name: 'from_team_id', type: 'int' })
+  fromTeamId!: number;
 
   @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'from_team_id' })
   fromTeam?: TeamEntity;
 
-  @Column({ name: 'to_team_id', type: 'uuid', nullable: true })
-  toTeamId!: string | null;
+  @Column({ name: 'to_team_id', type: 'int', nullable: true })
+  toTeamId!: number | null;
 
   @ManyToOne(() => TeamEntity, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'to_team_id' })

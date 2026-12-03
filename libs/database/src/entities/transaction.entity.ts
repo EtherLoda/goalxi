@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { AbstractEntity } from './abstract.entity';
 import { TeamEntity } from './team.entity';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
@@ -19,11 +18,11 @@ export class TransactionEntity extends AbstractEntity {
         Object.assign(this, data);
     }
 
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_transaction_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_transaction_id' })
+    id!: string;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: Uuid;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
@@ -44,6 +43,6 @@ export class TransactionEntity extends AbstractEntity {
     @Column({ type: 'varchar', nullable: true })
     description?: string;
 
-    @Column({ name: 'related_id', type: 'uuid', nullable: true })
+    @Column({ name: 'related_id', type: 'varchar', length: 64, nullable: true })
     relatedId?: string;
 }

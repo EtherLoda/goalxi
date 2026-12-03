@@ -6,7 +6,6 @@ import {
   PlayerEntity,
   StaffEntity,
   StaffRole,
-  Uuid,
   applyDailyInjuryRecovery,
 } from '@goalxi/database';
 import {
@@ -132,7 +131,7 @@ export class InjuryRecoveryService {
     // 2. Filter non-bot players and build the doctorByTeam map
     // (single doctor find covers all teams — was: N per team).
     const eligiblePlayers: PlayerEntity[] = [];
-    const activeTeamIds = new Set<Uuid>();
+    const activeTeamIds = new Set<number>();
     for (const p of injuredPlayers) {
       const team = p.team;
       if (!team || team.isBot) {
@@ -142,10 +141,12 @@ export class InjuryRecoveryService {
         continue;
       }
       eligiblePlayers.push(p);
-      activeTeamIds.add(p.teamId as Uuid);
+      if (p.teamId != null) {
+        activeTeamIds.add(p.teamId);
+      }
     }
 
-    const doctorLevelByTeam = new Map<Uuid, number>();
+    const doctorLevelByTeam = new Map<number, number>();
     if (activeTeamIds.size > 0) {
       const doctors = await this.staffRepository.find({
         where: {
@@ -155,7 +156,7 @@ export class InjuryRecoveryService {
         },
       });
       for (const d of doctors) {
-        doctorLevelByTeam.set(d.teamId as Uuid, d.level ?? 0);
+        doctorLevelByTeam.set(d.teamId, d.level ?? 0);
       }
     }
 

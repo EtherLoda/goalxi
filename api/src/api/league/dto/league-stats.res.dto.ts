@@ -19,7 +19,7 @@ export class LeagueBoardEntryDto {
 
   /** Current club. Null for a free agent who scored earlier in the season. */
   @Expose()
-  teamId: string | null;
+  teamId: number | null;
 
   @Expose()
   teamName: string | null;
@@ -59,7 +59,7 @@ export class LeagueCardEntryDto {
   position: string | null;
 
   @Expose()
-  teamId: string | null;
+  teamId: number | null;
 
   @Expose()
   teamName: string | null;
@@ -85,7 +85,7 @@ export class LeagueCardEntryDto {
  */
 export class LeagueTeamStatsRowDto {
   @Expose()
-  teamId: string;
+  teamId: number;
 
   @Expose()
   name: string;
@@ -134,7 +134,7 @@ export class LeagueTeamStatsRowDto {
 /** A match that holds a record, with the names needed to read it at a glance. */
 export class LeagueRecordMatchDto {
   @Expose()
-  matchId: string;
+  matchId: number;
 
   @Expose()
   homeTeamName: string;
@@ -158,7 +158,7 @@ export class LeagueAttendanceRecordDto extends LeagueRecordMatchDto {
 /** Fastest / latest goal: who scored it and when. */
 export class LeagueGoalRecordDto {
   @Expose()
-  matchId: string;
+  matchId: number;
 
   @Expose()
   playerName: string;

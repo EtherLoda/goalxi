@@ -31,7 +31,7 @@ export interface SendAutomatedMailInput {
 }
 
 export interface SendAutomatedMailResult extends SendSystemMailResponseDto {
-  threadIds: string[];
+  threadIds: number[];
 }
 
 @Injectable()
@@ -117,7 +117,7 @@ export class MailSystemService {
     let sent = 0;
     let skipped = 0;
     const failed: Array<{ userId: string; reason: string }> = [];
-    const threadIds: string[] = [];
+    const threadIds: number[] = [];
 
     for (const userId of userIds) {
       // BOT managers are not people and must never receive mail.
@@ -145,7 +145,7 @@ export class MailSystemService {
 
       try {
         await this.dataSource.transaction(async (manager) => {
-          const inserted: Array<{ id: string }> = await manager.query(
+          const inserted: Array<{ id: number }> = await manager.query(
             `INSERT INTO "mail_thread"
                ("kind", "subject", "sent_by_user_id", "dedupe_key",
                 "last_message_at", "last_message_preview", "message_count",
@@ -167,7 +167,7 @@ export class MailSystemService {
             throw new DuplicateSystemMailError();
           }
 
-          const threadId = inserted[0].id;
+          const threadId = Number(inserted[0].id);
           threadIds.push(threadId);
 
           await manager.query(
@@ -183,7 +183,7 @@ export class MailSystemService {
           );
 
           const message = await manager.save(MailMessageEntity, {
-            threadId: threadId as Uuid,
+            threadId,
             senderId: null,
             senderRole: 'SYSTEM',
             body,

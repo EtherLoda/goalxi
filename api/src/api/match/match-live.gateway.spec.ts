@@ -477,9 +477,9 @@ describe('MatchLiveGateway — handleJoinMatch (B8)', () => {
     };
     eventRepository.createQueryBuilder.mockReturnValue(qb);
     matchEventService.getMatchEvents.mockResolvedValue({
-      matchId: 'match-1',
-      homeTeam: { id: 'team-1', name: 'Home', logo: null },
-      awayTeam: { id: 'team-2', name: 'Away', logo: null },
+      matchId: 1,
+      homeTeam: { id: 1, name: 'Home', logo: null },
+      awayTeam: { id: 2, name: 'Away', logo: null },
       scheduledAt: new Date(),
       currentMinute: 12,
       totalMinutes: 95,
@@ -490,9 +490,9 @@ describe('MatchLiveGateway — handleJoinMatch (B8)', () => {
     });
 
     const client = mkClient();
-    await join(client, 'match-1');
+    await join(client, 1 as any);
 
-    expect(client._joined).toEqual(['match:match-1']);
+    expect(client._joined).toEqual(['match:1']);
     const emitted = client._emitted.map((e) => e.event);
     expect(emitted).toContain('match_state');
     expect(emitted).toContain('match_events');

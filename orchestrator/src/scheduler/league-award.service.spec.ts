@@ -15,7 +15,6 @@ import {
   LeagueEntity,
   TransactionEntity,
   TransactionType,
-  Uuid,
 } from '@goalxi/database';
 import { cronLockPassThrough } from '../test-utils/cron-lock-mock';
 
@@ -166,7 +165,7 @@ describe('LeagueAwardService', () => {
         select: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
-        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 'league-1' }]),
+        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 1 }]),
       });
       // The championship has already been awarded in a prior tick.
       // This is now a scoped query-builder lookup, not `findOne`.
@@ -196,11 +195,11 @@ describe('LeagueAwardService', () => {
       // leagues got any award per season. This test mocked a single
       // league, which is why it never caught it.
       const LEAGUES = [
-        'league-1',
-        'league-2',
-        'league-3',
-        'league-4',
-        'league-5',
+        1,
+        2,
+        3,
+        4,
+        5,
       ];
       mockMatchRepo.manager.createQueryBuilder.mockReturnValue({
         select: jest.fn().mockReturnThis(),
@@ -239,21 +238,21 @@ describe('LeagueAwardService', () => {
       mockPlayerEventRepo.create.mockImplementation((p) => p);
       mockPlayerEventRepo.save.mockImplementation(async (p: any) => {
         if (p?.eventType === PlayerEventType.CHAMPIONSHIP_TITLE) {
-          writtenLeagueIds.push(p.details.leagueId);
+          writtenLeagueIds.push(String(p.details.leagueId));
         }
         return p;
       });
 
       mockStandingRepo.find.mockResolvedValue([] as any);
       mockStandingRepo.findOne.mockResolvedValue({
-        leagueId: 'league-1' as Uuid,
-        teamId: 'champion-team' as Uuid,
+        leagueId: 1,
+        teamId: 1,
         position: 1,
-        team: { id: 'champion-team' as Uuid, name: 'T1' } as TeamEntity,
+        team: { id: 1, name: 'T1' } as TeamEntity,
       } as any);
       mockPlayerRepo.find.mockResolvedValue([] as any);
       mockLeagueRepo.findOne.mockResolvedValue({
-        id: 'league-1' as Uuid,
+        id: 1,
         tier: 1,
       } as LeagueEntity);
       mockStatsRepo.findOne.mockResolvedValue({
@@ -272,7 +271,7 @@ describe('LeagueAwardService', () => {
       // AND each probe must be scoped to that league. Without the
       // `details->>'leagueId' = :leagueId` predicate the query would
       // answer "already awarded" for every league after the first.
-      expect(probedLeagueIds).toEqual(LEAGUES);
+      expect(probedLeagueIds).toEqual(LEAGUES.map(String));
     });
 
     it('awards champion title, golden boot, assists leader, tackles leader, and prize money', async () => {
@@ -281,19 +280,19 @@ describe('LeagueAwardService', () => {
         select: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
-        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 'league-1' }]),
+        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 1 }]),
       });
 
       // No prior championship event — processLeagueAwards should run.
       mockPlayerEventRepo.createQueryBuilder.mockReturnValue(makeQB([]));
 
-      const championTeamId = 'champion-team' as Uuid;
+      const championTeamId = 1;
       const standings = Array.from({ length: 8 }, (_, i) => ({
-        leagueId: 'league-1' as Uuid,
-        teamId: (i === 0 ? championTeamId : `team-${i + 1}`) as Uuid,
+        leagueId: 1,
+        teamId: i === 0 ? championTeamId : i + 1,
         position: i + 1,
         team: {
-          id: (i === 0 ? championTeamId : `team-${i + 1}`) as Uuid,
+          id: i === 0 ? championTeamId : i + 1,
           name: `T${i + 1}`,
         } as TeamEntity,
       }));
@@ -311,7 +310,7 @@ describe('LeagueAwardService', () => {
 
       // League lookup for prize tier.
       mockLeagueRepo.findOne.mockResolvedValue({
-        id: 'league-1' as Uuid,
+        id: 1,
         name: 'Tier 1 League',
         tier: 1,
       } as LeagueEntity);
@@ -328,7 +327,7 @@ describe('LeagueAwardService', () => {
       mockStatsRepo.findOne
         .mockResolvedValueOnce({
           playerId: 10,
-          leagueId: 'league-1' as Uuid,
+          leagueId: 1,
           season: 1,
           goals: 20,
           assists: 0,
@@ -336,7 +335,7 @@ describe('LeagueAwardService', () => {
         } as any) // golden boot
         .mockResolvedValueOnce({
           playerId: 11,
-          leagueId: 'league-1' as Uuid,
+          leagueId: 1,
           season: 1,
           goals: 0,
           assists: 12,
@@ -344,7 +343,7 @@ describe('LeagueAwardService', () => {
         } as any) // assists leader
         .mockResolvedValueOnce({
           playerId: 12,
-          leagueId: 'league-1' as Uuid,
+          leagueId: 1,
           season: 1,
           goals: 0,
           assists: 0,
@@ -356,15 +355,15 @@ describe('LeagueAwardService', () => {
       mockPlayerRepo.findOne.mockImplementation(async (opts: any) => {
         const id = opts.where.id;
         return {
-          10: { id: 10, teamId: 'team-boot' as Uuid },
-          11: { id: 11, teamId: 'team-assist' as Uuid },
-          12: { id: 12, teamId: 'team-tackle' as Uuid },
+          10: { id: 10, teamId: 10 },
+          11: { id: 11, teamId: 11 },
+          12: { id: 12, teamId: 12 },
         }[id];
       });
       // The transaction re-reads the balance under a write lock.
       mockTxFinanceRepo.findOne.mockResolvedValue({
-        id: 'fin-1',
-        teamId: 'champion-team' as Uuid,
+        id: 1,
+        teamId: 1,
         balance: 1_000_000,
       } as any);
       mockTxFinanceRepo.save.mockResolvedValue({} as any);
@@ -424,14 +423,14 @@ describe('LeagueAwardService', () => {
         select: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
-        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 'league-1' }]),
+        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 1 }]),
       });
       mockPlayerEventRepo.createQueryBuilder.mockReturnValue(makeQB([]));
       mockStandingRepo.find.mockResolvedValue([] as any);
       mockStandingRepo.findOne.mockResolvedValue(null as any);
       mockPlayerRepo.find.mockResolvedValue([] as any);
       mockLeagueRepo.findOne.mockResolvedValue({
-        id: 'league-1' as Uuid,
+        id: 1,
         tier: 1,
       } as LeagueEntity);
       mockStatsRepo.findOne
@@ -455,16 +454,16 @@ describe('LeagueAwardService', () => {
         } as any);
       // Each award winner is on a real team with a finance row.
       mockPlayerRepo.findOne.mockImplementation(async (opts: any) => ({
-        teamId: `team-${opts.where.id}`,
+        teamId: opts.where.id,
       }));
       mockFinanceRepo.findOne.mockResolvedValue({
-        id: 'fin-1',
-        teamId: 'team-10',
+        id: 1,
+        teamId: 10,
         balance: 0,
       } as any);
       mockTxFinanceRepo.findOne.mockResolvedValue({
-        id: 'fin-1',
-        teamId: 'team-10',
+        id: 1,
+        teamId: 10,
         balance: 0,
       } as any);
       mockTxTransactionRepo.create.mockImplementation((t: any) => t);
@@ -482,7 +481,7 @@ describe('LeagueAwardService', () => {
         expect(row.amount).toBe(100_000);
         expect(row.season).toBe(1);
         expect(row.description).toEqual(expect.any(String));
-        expect(row.teamId).toEqual(expect.any(String));
+        expect(row.teamId).toEqual(expect.any(Number));
       }
     });
 
@@ -492,7 +491,7 @@ describe('LeagueAwardService', () => {
         select: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
-        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 'league-1' }]),
+        getRawMany: jest.fn().mockResolvedValue([{ leagueId: 1 }]),
       });
       mockPlayerEventRepo.createQueryBuilder.mockReturnValue(makeQB([]));
 

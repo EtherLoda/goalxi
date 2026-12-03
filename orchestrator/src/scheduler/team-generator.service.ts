@@ -59,7 +59,7 @@ export class TeamGeneratorService {
    * only ever creates one bot per call.
    */
   async generateTeam(
-    leagueId: string,
+    leagueId: number,
     teamName?: string,
     isBot = true,
     botLevel = 5,
@@ -73,7 +73,7 @@ export class TeamGeneratorService {
     });
     return {
       params: {
-        leagueId: leagueId as CreateTeamParams['leagueId'],
+        leagueId,
         name,
         nationality: 'CN',
         isBot,

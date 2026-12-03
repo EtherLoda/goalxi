@@ -1,13 +1,13 @@
 import type { MatchEvent, MatchStatsRes } from '@/lib/api';
 import { buildStatRows } from './match-stats-rows';
 
-const HOME = 'team-home';
-const AWAY = 'team-away';
+const HOME = 1;
+const AWAY = 2;
 
 function ev(partial: Partial<MatchEvent> & { type: string }): MatchEvent {
   return {
     id: partial.id ?? `${partial.type}-${Math.random().toString(36).slice(2)}`,
-    matchId: 'm1',
+    matchId: 1,
     minute: partial.minute ?? 10,
     second: 0,
     typeName: partial.typeName ?? partial.type,
@@ -22,8 +22,8 @@ function stats(overrides: {
 }): MatchStatsRes {
   const base = {
     id: 's',
-    matchId: 'm1',
-    teamId: 't',
+    matchId: 1,
+    teamId: 99,
     possession: 50,
     possessionPercentage: '50.00',
     shots: 0,
@@ -37,7 +37,7 @@ function stats(overrides: {
     score: 0,
   };
   return {
-    matchId: 'm1',
+    matchId: 1,
     homeTeamStats: { ...base, teamId: HOME, ...overrides.home },
     awayTeamStats: { ...base, teamId: AWAY, ...overrides.away },
     homeComputed: {} as MatchStatsRes['homeComputed'],

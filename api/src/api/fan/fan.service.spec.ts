@@ -149,7 +149,7 @@ describe('FanService', () => {
   describe('getByTeamId', () => {
     it('enriches fan row with 7-tier seasonExpectationTier metadata without internal targetPosition', async () => {
       const fan = {
-        teamId: 'team-1',
+        teamId: 1,
         totalFans: 25_000,
         fanEmotion: 60,
         seasonExpectation: 7,
@@ -157,7 +157,7 @@ describe('FanService', () => {
       } as unknown as FanEntity;
       (fanRepository.findOne as jest.Mock).mockResolvedValueOnce(fan);
 
-      const res = await service.getByTeamId('team-1');
+      const res = await service.getByTeamId(1);
       expect(res).not.toBeNull();
       expect(res!.seasonExpectationTier).toEqual({
         level: 7,
@@ -172,12 +172,12 @@ describe('FanService', () => {
   describe('updateAfterMatchByPower', () => {
     it('gives a larger emotion lift for an underdog upset than a heavy favorite win', async () => {
       const underdogFan = {
-        teamId: 'team-underdog',
+        teamId: 2,
         fanEmotion: 50,
         recentForm: '',
       } as unknown as FanEntity;
       const favoriteFan = {
-        teamId: 'team-favorite',
+        teamId: 3,
         fanEmotion: 50,
         recentForm: '',
       } as unknown as FanEntity;
@@ -188,14 +188,14 @@ describe('FanService', () => {
       (fanRepository.save as jest.Mock).mockImplementation(async (f) => f);
 
       const resUnderdog = await service.updateAfterMatchByPower(
-        'team-underdog',
+        2,
         1,
         0.15,
         1,
         'W',
       );
       const resFavorite = await service.updateAfterMatchByPower(
-        'team-favorite',
+        3,
         1,
         0.85,
         1,
@@ -208,7 +208,7 @@ describe('FanService', () => {
 
     it('clamps fanEmotion within [0, 100]', async () => {
       const fan = {
-        teamId: 'team-low',
+        teamId: 4,
         fanEmotion: 2,
         recentForm: 'LLLL',
       } as unknown as FanEntity;
@@ -216,7 +216,7 @@ describe('FanService', () => {
       (fanRepository.save as jest.Mock).mockImplementation(async (f) => f);
 
       const res = await service.updateAfterMatchByPower(
-        'team-low',
+        4,
         0,
         0.9,
         -4,

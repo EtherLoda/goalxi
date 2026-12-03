@@ -1,4 +1,4 @@
-import { PlayerEventEntity, PlayerEventType, Uuid } from '@goalxi/database';
+import { PlayerEventEntity, PlayerEventType } from '@goalxi/database';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
@@ -51,12 +51,12 @@ export class PlayerEventService {
     playerId: number,
     eventType: PlayerEventType,
     season: number,
-    matchId?: Uuid,
+    matchId?: number,
   ): Promise<PlayerEventResDto | null> {
     // Check if event already exists for this player/match
     if (matchId) {
       const existing = await this.eventRepo.findOne({
-        where: { playerId, eventType, matchId: matchId as Uuid },
+        where: { playerId, eventType, matchId },
       });
       if (existing) {
         return plainToInstance(PlayerEventResDto, existing);

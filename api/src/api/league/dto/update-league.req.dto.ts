@@ -28,6 +28,6 @@ export class UpdateLeagueReqDto {
   @NumberFieldOptional({ min: 0 })
   relegationSlots?: number;
 
-  @StringFieldOptional()
-  parentLeagueId?: string;
+  @NumberFieldOptional({ int: true, min: 1 })
+  parentLeagueId?: number;
 }

@@ -1,4 +1,3 @@
-import { Uuid } from '@/common/types/common.type';
 import {
   FinanceEntity,
   MatchEntity,
@@ -73,7 +72,7 @@ export class StadiumConstructionService {
    * computed weeks for the UI to show "completes in N weeks".
    */
   async start(
-    teamId: string,
+    teamId: number,
     kind: StadiumConstructionKind,
     delta: number,
     userId: string,
@@ -82,12 +81,11 @@ export class StadiumConstructionService {
     weeks: number;
     cost: number;
   }> {
-    const teamUuid = teamId as Uuid;
     await assertTeamOwner(this.teamRepo, teamId, userId);
     this.validateDelta(delta);
 
     const stadium = await this.stadiumRepo.findOne({
-      where: { teamId: teamUuid },
+      where: { teamId },
     });
     if (!stadium) {
       throw new NotFoundException(`Stadium not found for team ${teamId}`);
@@ -113,7 +111,7 @@ export class StadiumConstructionService {
 
     const existing = await this.constructionRepo.findOne({
       where: {
-        teamId: teamUuid,
+        teamId,
         status: StadiumConstructionStatus.IN_PROGRESS,
       },
     });
@@ -161,7 +159,7 @@ export class StadiumConstructionService {
         const financeRepo = manager.getRepository(FinanceEntity);
         const transactionRepo = manager.getRepository(TransactionEntity);
         const finance = await financeRepo.findOne({
-          where: { teamId: teamUuid },
+          where: { teamId },
           lock: { mode: 'pessimistic_write' },
         });
         if (!finance) {
@@ -184,7 +182,7 @@ export class StadiumConstructionService {
             season,
             week,
             description: `Stadium expansion queued (+${delta.toLocaleString()} → ${endingCapacity.toLocaleString()})`,
-            relatedId: saved.id,
+            relatedId: String(saved.id),
           }),
         );
       }
@@ -213,18 +211,17 @@ export class StadiumConstructionService {
    * slot instead of running alongside it.
    */
   async upgrade(
-    teamId: string,
+    teamId: number,
     userId: string,
   ): Promise<{
     construction: StadiumConstructionEntity;
     weeks: number;
     cost: number;
   }> {
-    const teamUuid = teamId as Uuid;
     await assertTeamOwner(this.teamRepo, teamId, userId);
 
     const stadium = await this.stadiumRepo.findOne({
-      where: { teamId: teamUuid },
+      where: { teamId },
     });
     if (!stadium) {
       throw new NotFoundException(`Stadium not found for team ${teamId}`);
@@ -248,7 +245,7 @@ export class StadiumConstructionService {
 
     const existing = await this.constructionRepo.findOne({
       where: {
-        teamId: teamUuid,
+        teamId,
         status: StadiumConstructionStatus.IN_PROGRESS,
       },
     });
@@ -284,7 +281,7 @@ export class StadiumConstructionService {
       const financeRepo = manager.getRepository(FinanceEntity);
       const transactionRepo = manager.getRepository(TransactionEntity);
       const finance = await financeRepo.findOne({
-        where: { teamId: teamUuid },
+        where: { teamId },
         lock: { mode: 'pessimistic_write' },
       });
       if (!finance) {
@@ -305,7 +302,7 @@ export class StadiumConstructionService {
           season,
           week,
           description: `Stadium upgrade to level ${targetLevel} queued`,
-          relatedId: saved.id,
+          relatedId: String(saved.id),
         }),
       );
 
@@ -323,17 +320,16 @@ export class StadiumConstructionService {
    * Return active projects first, then the most recent completed rows so the
    * Stadium page can render a "Recently completed" strip.
    */
-  async listForTeam(teamId: string): Promise<StadiumConstructionEntity[]> {
-    const teamUuid = teamId as Uuid;
+  async listForTeam(teamId: number): Promise<StadiumConstructionEntity[]> {
     const inProgress = await this.constructionRepo.find({
       where: {
-        teamId: teamUuid,
+        teamId,
         status: StadiumConstructionStatus.IN_PROGRESS,
       },
       order: { createdAt: 'DESC' },
     });
     const completed = await this.constructionRepo.find({
-      where: { teamId: teamUuid, status: StadiumConstructionStatus.COMPLETED },
+      where: { teamId, status: StadiumConstructionStatus.COMPLETED },
       order: { completedAt: 'DESC' },
       take: 10,
     });

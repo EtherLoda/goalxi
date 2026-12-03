@@ -3,13 +3,13 @@ import { Expose, Type } from 'class-transformer';
 
 export class TeamResDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
   userId: string;
 
   @Expose()
-  leagueId: string | null;
+  leagueId: number | null;
 
   @Expose()
   name: string;

@@ -12,7 +12,7 @@ import type { RecentLineupsStatus } from "./use-recent-lineups";
 
 interface LoadStepProps {
   presets: Preset[];
-  activePresetId: string | null;
+  activePresetId: number | null;
   disabled: boolean;
   onApplyPreset: (preset: Preset) => void;
   onDeletePreset: (preset: Preset) => void;

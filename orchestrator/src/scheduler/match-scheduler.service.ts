@@ -347,7 +347,7 @@ export class MatchSchedulerService {
       }),
       match.leagueId
         ? this.leagueRepository.findOne({
-            where: { id: match.leagueId as Uuid },
+            where: { id: match.leagueId },
           })
         : Promise.resolve(null),
     ]);
@@ -480,7 +480,7 @@ export class MatchSchedulerService {
    * job.data — re-enqueueing with just matchId would silently turn a forfeit
    * match into a real one.
    */
-  private async enqueueSimulationRecovery(matchId: string): Promise<void> {
+  private async enqueueSimulationRecovery(matchId: number): Promise<void> {
     const bucket = Math.floor(Date.now() / RECOVERY_JOBID_BUCKET_MS);
     const jobId = `recover-${matchId}-${bucket}`;
 
@@ -917,8 +917,8 @@ export class MatchSchedulerService {
    * 获取球队阵容：优先使用比赛提交的战术，其次尝试默认阵型预设
    */
   private async getTeamTactics(
-    matchId: string,
-    teamId: string,
+    matchId: number,
+    teamId: number,
   ): Promise<MatchTacticsEntity | null> {
     // 1. 查找比赛提交的战术
     const matchTactics = await this.tacticsRepository.findOne({
@@ -948,8 +948,8 @@ export class MatchSchedulerService {
    */
   private async presetToMatchTactics(
     preset: TacticsPresetEntity,
-    matchId: string,
-    teamId: string,
+    matchId: number,
+    teamId: number,
   ): Promise<MatchTacticsEntity> {
     const tactics = new MatchTacticsEntity();
     tactics.matchId = matchId;

@@ -9,7 +9,6 @@ import {
   StadiumEntity,
   TeamEntity,
   TransactionType,
-  Uuid,
   getTicketMultiplier,
   scheduleSeasonWeek,
   stadiumCapacityCap,
@@ -38,8 +37,8 @@ import { assertTeamOwner } from './assert-team-owner';
  */
 export interface StadiumSummary {
   /** The stadium's own id — how the FE addresses this ground. */
-  id: string;
-  teamId: string;
+  id: number;
+  teamId: number;
   name: string;
   capacity: number;
   isBuilt: boolean;
@@ -81,17 +80,17 @@ export interface StadiumSummary {
 }
 
 export interface RecentHomeMatch {
-  id: string;
+  id: number;
   scheduledAt: Date;
   /**
    * Both sides, not just the visitor: the stadium page draws a scoreline
    * (`home 1 : 3 away`), and a row that only names the opponent cannot say
    * which way round the result went.
    */
-  homeTeamId: string;
+  homeTeamId: number;
   homeTeamName: string;
   homeTeamLogoUrl: string | null;
-  awayTeamId: string;
+  awayTeamId: number;
   awayTeamName: string;
   awayTeamLogoUrl: string | null;
   /** @deprecated Kept for older clients; equals `awayTeamName`. */
@@ -147,9 +146,9 @@ export class StadiumService {
    * 球队所在联赛级别。决定票价系数 —— 与 `match-completion.service.ts`
    * 结算真实门票收入时用的是同一个系数，两处必须一致。
    */
-  private async getTier(teamId: string): Promise<number | null> {
+  private async getTier(teamId: number): Promise<number | null> {
     const team = await this.teamRepository.findOne({
-      where: { id: teamId as Uuid },
+      where: { id: teamId },
       relations: { league: true },
     });
     return team?.league?.tier ?? null;
@@ -158,14 +157,14 @@ export class StadiumService {
   /**
    * 获取球队球场
    */
-  async getByTeamId(teamId: string): Promise<StadiumEntity | null> {
+  async getByTeamId(teamId: number): Promise<StadiumEntity | null> {
     return this.stadiumRepository.findOne({ where: { teamId } });
   }
 
   /**
    * §5.3 获取球场摘要(容量 + 真实平均上座率 + 最近一场 fillRate + 收入区间)
    */
-  async getSummary(teamId: string): Promise<StadiumSummary | null> {
+  async getSummary(teamId: number): Promise<StadiumSummary | null> {
     const stadium = await this.getByTeamId(teamId);
     if (!stadium) {
       return null;
@@ -182,7 +181,7 @@ export class StadiumService {
    * (neutral-venue cup finals are played at a third club's ground).
    */
   async getSummaryByStadiumId(
-    stadiumId: string,
+    stadiumId: number,
   ): Promise<StadiumSummary | null> {
     const stadium = await this.stadiumRepository.findOne({
       where: { id: stadiumId },
@@ -317,7 +316,7 @@ export class StadiumService {
    * 获取最近 N 场主场比赛,带 attendance 与上座率
    */
   async getRecentHomeMatches(
-    teamId: string,
+    teamId: number,
     limit = 6,
   ): Promise<RecentHomeMatch[]> {
     const stadium = await this.getByTeamId(teamId);
@@ -387,7 +386,7 @@ export class StadiumService {
    * The classifier in club-audit.service.ts keys on "Stadium rename" prefix.
    */
   async rename(
-    teamId: string,
+    teamId: number,
     name: string,
     userId: string,
   ): Promise<StadiumEntity> {
@@ -403,7 +402,7 @@ export class StadiumService {
 
     const { season, week } = await this.getCurrentSeasonAndWeek();
     await this.financeService.processTransaction(
-      teamId as Uuid,
+      teamId,
       0,
       TransactionType.OTHER_EXPENSE,
       season,

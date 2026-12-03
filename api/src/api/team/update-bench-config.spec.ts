@@ -1,4 +1,3 @@
-import type { Uuid } from '@/common/types/common.type';
 import {
   BenchConfig,
   PlayerEntity,
@@ -30,8 +29,8 @@ import { TeamService } from './team.service';
  * stub that lets the test supply a transaction callback directly.
  */
 describe('TeamService.updateBenchConfig', () => {
-  const teamId = 'team-uuid-1' as Uuid;
-  const otherTeamId = 'team-uuid-2' as Uuid;
+  const teamId = 1;
+  const otherTeamId = 2;
 
   let service: TeamService;
   let dataSource: { transaction: jest.Mock };

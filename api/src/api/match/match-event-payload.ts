@@ -15,9 +15,9 @@ import type { MatchEventEntity } from '@goalxi/database';
 export interface MatchEventPayload {
   /** Legacy `type` int is gone (RFC 0002 Phase 3); this is `typeName`. */
   type: string;
-  matchId: string;
+  matchId: number;
   minute: number;
-  teamId?: string;
+  teamId?: number;
   playerId?: number;
   /**
    * The second player an event names — the assister on a goal, the

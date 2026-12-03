@@ -25,8 +25,8 @@ describe('StadiumConstructionService', () => {
 
   const mockStadium = (overrides: Record<string, unknown> = {}) =>
     ({
-      id: 'stadium-1',
-      teamId: 'team-1',
+      id: 1,
+      teamId: 1,
       capacity: 10_000,
       isBuilt: true,
       name: 'Home Stadium',
@@ -37,8 +37,8 @@ describe('StadiumConstructionService', () => {
     overrides: Partial<StadiumConstructionEntity> = {},
   ): StadiumConstructionEntity =>
     ({
-      id: 'construction-1',
-      teamId: 'team-1' as any,
+      id: 1,
+      teamId: 1,
       kind: StadiumConstructionKind.EXPAND,
       deltaSeats: 5_000,
       startingCapacity: 10_000,
@@ -107,7 +107,7 @@ describe('StadiumConstructionService', () => {
             // rejection path.
             findOne: jest
               .fn()
-              .mockResolvedValue({ id: 'team-1', userId: OWNER }),
+              .mockResolvedValue({ id: 1, userId: OWNER }),
           },
         },
         { provide: DataSource, useValue: dataSource },
@@ -127,24 +127,24 @@ describe('StadiumConstructionService', () => {
   describe('start — ownership', () => {
     it('rejects a caller who does not own the team', async () => {
       teamRepo.findOne.mockResolvedValue({
-        id: 'team-1',
+        id: 1,
         userId: 'someone-else',
       } as TeamEntity);
 
       await expect(
-        service.start('team-1', StadiumConstructionKind.EXPAND, 5_000, OWNER),
+        service.start(1, StadiumConstructionKind.EXPAND, 5_000, OWNER),
       ).rejects.toThrow(/only manage your own club/);
       expect(stadiumRepo.findOne).not.toHaveBeenCalled();
     });
 
     it('rejects a bot team, which has no owner', async () => {
       teamRepo.findOne.mockResolvedValue({
-        id: 'team-1',
+        id: 1,
         userId: null,
       } as unknown as TeamEntity);
 
       await expect(
-        service.start('team-1', StadiumConstructionKind.EXPAND, 5_000, OWNER),
+        service.start(1, StadiumConstructionKind.EXPAND, 5_000, OWNER),
       ).rejects.toThrow(/only manage your own club/);
     });
   });
@@ -155,7 +155,7 @@ describe('StadiumConstructionService', () => {
       async (delta) => {
         await expect(
           service.start(
-            'team-1',
+            1,
             StadiumConstructionKind.EXPAND,
             delta as number,
             OWNER,
@@ -168,7 +168,7 @@ describe('StadiumConstructionService', () => {
       stadiumRepo.findOne.mockResolvedValue(null);
       await expect(
         service.start(
-          'team-missing',
+          999,
           StadiumConstructionKind.EXPAND,
           5_000,
           OWNER,
@@ -179,14 +179,14 @@ describe('StadiumConstructionService', () => {
     it('rejects expand that pushes capacity past the 200k ceiling', async () => {
       stadiumRepo.findOne.mockResolvedValue(mockStadium({ capacity: 195_000 }));
       await expect(
-        service.start('team-1', StadiumConstructionKind.EXPAND, 10_000, OWNER),
+        service.start(1, StadiumConstructionKind.EXPAND, 10_000, OWNER),
       ).rejects.toThrow(/Cannot expand past/);
     });
 
     it('rejects demolish that drops capacity below 1 000', async () => {
       stadiumRepo.findOne.mockResolvedValue(mockStadium({ capacity: 1_500 }));
       await expect(
-        service.start('team-1', StadiumConstructionKind.DEMOLISH, 1_000, OWNER),
+        service.start(1, StadiumConstructionKind.DEMOLISH, 1_000, OWNER),
       ).rejects.toThrow(/at least 1,000/);
     });
 
@@ -194,7 +194,7 @@ describe('StadiumConstructionService', () => {
       stadiumRepo.findOne.mockResolvedValue(mockStadium());
       constructionRepo.findOne.mockResolvedValue(mockConstruction());
       await expect(
-        service.start('team-1', StadiumConstructionKind.EXPAND, 5_000, OWNER),
+        service.start(1, StadiumConstructionKind.EXPAND, 5_000, OWNER),
       ).rejects.toThrow(/already has a construction/);
     });
 
@@ -229,7 +229,7 @@ describe('StadiumConstructionService', () => {
 
       // 5,000 seats × STADIUM_COST_PER_SEAT = 50,000 > 1,000.
       await expect(
-        service.start('team-1', StadiumConstructionKind.EXPAND, 5_000, OWNER),
+        service.start(1, StadiumConstructionKind.EXPAND, 5_000, OWNER),
       ).rejects.toThrow(/Insufficient funds/);
 
       expect(financeRepo.save).not.toHaveBeenCalled();
@@ -269,7 +269,7 @@ describe('StadiumConstructionService', () => {
       );
 
       const result = await service.start(
-        'team-1',
+        1,
         StadiumConstructionKind.EXPAND,
         5_000,
         OWNER,
@@ -305,7 +305,7 @@ describe('StadiumConstructionService', () => {
       );
 
       const result = await service.start(
-        'team-1',
+        1,
         StadiumConstructionKind.DEMOLISH,
         10_000,
         OWNER,
@@ -318,10 +318,10 @@ describe('StadiumConstructionService', () => {
 
   describe('listForTeam', () => {
     it('returns active first, then completed (capped at 10)', async () => {
-      const active = [mockConstruction({ id: 'a' as any })];
+      const active = [mockConstruction({ id: 1 })];
       const completed = Array.from({ length: 12 }, (_, i) =>
         mockConstruction({
-          id: `c${i}` as any,
+          id: i + 10,
           status: StadiumConstructionStatus.COMPLETED,
         }),
       );
@@ -329,11 +329,11 @@ describe('StadiumConstructionService', () => {
         .mockResolvedValueOnce(active)
         .mockResolvedValueOnce(completed.slice(0, 10));
 
-      const result = await service.listForTeam('team-1');
+      const result = await service.listForTeam(1);
 
       expect(result).toHaveLength(11);
-      expect(result[0].id).toBe('a');
-      expect(result[1].id).toBe('c0');
+      expect(result[0].id).toBe(1);
+      expect(result[1].id).toBe(10);
     });
   });
 });

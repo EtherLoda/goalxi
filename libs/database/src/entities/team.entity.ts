@@ -1,4 +1,3 @@
-import { Uuid } from '../types/common.type';
 import { TeamFinancialStatus } from '../constants/bankruptcy.constants';
 import { AbstractEntity } from './abstract.entity';
 import { UserEntity } from './user.entity';
@@ -35,8 +34,8 @@ export interface BenchConfig {
     where: `"financial_status" <> 'healthy'`,
 })
 export class TeamEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_team_id' })
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_team_id' })
+    id!: number;
 
     @Column({ name: 'user_id', type: 'uuid', nullable: true })
     userId: string | null;
@@ -60,8 +59,8 @@ export class TeamEntity extends AbstractEntity {
     @OneToOne('FinanceEntity', (finance: any) => finance.team)
     finance: FinanceEntity;
 
-    @Column({ name: 'league_id', type: 'uuid', nullable: true })
-    leagueId: string | null;
+    @Column({ name: 'league_id', type: 'int', nullable: true })
+    leagueId: number | null;
 
     @ManyToOne(() => LeagueEntity)
     @JoinColumn({ name: 'league_id' })

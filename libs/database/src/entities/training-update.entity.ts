@@ -100,11 +100,11 @@ export function mergePlayerTrainingChanges(
 @Unique('UQ_training_update_team_season_week', ['teamId', 'season', 'week'])
 @Index('IDX_training_update_team_id', ['teamId'])
 export class TrainingUpdateEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_training_update_id' })
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_training_update_id' })
     id!: string;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })

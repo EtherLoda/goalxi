@@ -41,8 +41,8 @@ export interface TransferAgentFeeResult {
  * club or academy that promoted him).
  */
 export function isSellingFromMotherClub(
-  player: { motherClubId?: string | null },
-  sellerTeamId?: string | null,
+  player: { motherClubId?: number | string | null },
+  sellerTeamId?: number | string | null,
 ): boolean {
   return Boolean(
     player.motherClubId &&

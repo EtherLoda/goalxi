@@ -5,8 +5,8 @@ import {
 
 describe("sidebar-nav", () => {
   const baseTeam = {
-    leagueId: "league-1",
-    stadiumId: "stadium-1",
+    leagueId: 1,
+    stadiumId: 1,
     userId: "user-1",
   };
 
@@ -14,7 +14,7 @@ describe("sidebar-nav", () => {
     const groups = buildSidebarNavGroups({
       locale: "zh",
       myTeam: true,
-      currentTeamId: "team-1",
+      currentTeamId: 1,
       displayTeam: baseTeam,
       ownUserId: "user-1",
       hasAcademy: true,
@@ -55,11 +55,11 @@ describe("sidebar-nav", () => {
     const groups = buildSidebarNavGroups({
       locale: "zh",
       myTeam: false,
-      currentTeamId: "team-2",
+      currentTeamId: 2,
       displayTeam: baseTeam,
       ownUserId: "user-1",
       hasAcademy: true,
-      viewedAcademyId: "acad-2",
+      viewedAcademyId: 2,
     });
 
     expect(groups.map((g) => g.titleKey)).toEqual([
@@ -78,14 +78,14 @@ describe("sidebar-nav", () => {
       "matches",
       "league",
     ]);
-    expect(groups[1].items[0].href).toBe("/zh/teams/squad?team=team-2");
-    expect(groups[1].items[1].href).toBe("/zh/matches?team=team-2");
-    expect(groups[1].items[2].href).toBe("/zh/league/league-1?team=team-2");
+    expect(groups[1].items[0].href).toBe("/zh/teams/squad?team=2");
+    expect(groups[1].items[1].href).toBe("/zh/matches?team=2");
+    expect(groups[1].items[2].href).toBe("/zh/league/1?team=2");
 
     expect(groups[2].items).toEqual([
       {
         labelKey: "overview",
-        href: "/zh/academy/public/acad-2",
+        href: "/zh/academy/public/2",
         icon: "school",
       },
     ]);
@@ -95,7 +95,7 @@ describe("sidebar-nav", () => {
     const groups = buildSidebarNavGroups({
       locale: "en",
       myTeam: false,
-      currentTeamId: "bot-1",
+      currentTeamId: 99,
       displayTeam: {
         leagueId: null,
         stadiumId: null,
@@ -111,7 +111,7 @@ describe("sidebar-nav", () => {
       "clubProfile",
       "stadium",
     ]);
-    expect(groups[0].items[1].href).toBe("/en/club/stadium?team=bot-1");
+    expect(groups[0].items[1].href).toBe("/en/club/stadium?team=99");
     expect(groups[1].items.map((i) => i.labelKey)).toEqual([
       "squad",
       "matches",
@@ -122,8 +122,8 @@ describe("sidebar-nav", () => {
     const groups = buildSidebarNavGroups({
       locale: "zh",
       myTeam: false,
-      currentTeamId: "team-2",
-      displayTeam: { leagueId: "l1", stadiumId: null, userId: null },
+      currentTeamId: 2,
+      displayTeam: { leagueId: 1, stadiumId: null, userId: null },
       hasAcademy: null,
       viewedAcademyId: null,
     });

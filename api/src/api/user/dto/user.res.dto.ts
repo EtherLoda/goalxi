@@ -1,6 +1,7 @@
 import {
   ClassField,
   NumberField,
+  NumberFieldOptional,
   StringField,
   StringFieldOptional,
 } from '@/decorators/field.decorators';
@@ -33,17 +34,17 @@ export class UserResDto {
   @Expose()
   avatar?: string;
 
-  @StringFieldOptional()
+  @NumberFieldOptional({ int: true })
   @Expose()
-  teamId?: string;
+  teamId?: number;
 
   @StringFieldOptional()
   @Expose()
   teamName?: string;
 
-  @StringFieldOptional()
+  @NumberFieldOptional({ int: true })
   @Expose()
-  leagueId?: string;
+  leagueId?: number;
 
   @NumberField()
   @Expose()

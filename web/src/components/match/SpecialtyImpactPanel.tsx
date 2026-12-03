@@ -15,8 +15,8 @@ export interface SpecialtyImpactPanelProps {
   awayRoster: Player[];
   homeTeamName: string;
   awayTeamName: string;
-  homeTeamId?: string | null;
-  awayTeamId?: string | null;
+  homeTeamId?: number | string | null;
+  awayTeamId?: number | string | null;
   selectedEventId?: string | null;
   onSelectEvent?: (eventId: string, minute: number) => void;
 }

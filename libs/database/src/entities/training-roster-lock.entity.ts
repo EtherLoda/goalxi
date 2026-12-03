@@ -25,11 +25,11 @@ import { AbstractEntity } from './abstract.entity';
 ])
 @Index('IDX_training_roster_lock_team_id', ['teamId'])
 export class TrainingRosterLockEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_training_roster_lock_id' })
+  id: number;
 
-  @Column({ name: 'team_id', type: 'uuid' })
-  teamId: string;
+  @Column({ name: 'team_id', type: 'int' })
+  teamId: number;
 
   @Column({ type: 'int' })
   season: number;
@@ -58,7 +58,7 @@ export class TrainingRosterLockEntity extends AbstractEntity {
 
 export interface TrainingRosterLockEntry {
   playerId: number;
-  coachId: string;
+  coachId: number;
   coachName: string;
   coachLevel: number;
   trainingCategory: string;

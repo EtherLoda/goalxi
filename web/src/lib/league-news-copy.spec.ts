@@ -23,8 +23,8 @@ function transfer(overrides: Partial<LeagueNewsItem> = {}): LeagueNewsItem {
     season: 1,
     playerId: 42,
     playerName: 'Israel Allberry',
-    fromTeam: { id: 't-1', name: '山东泰山' } as LeagueNewsItem['fromTeam'],
-    toTeam: { id: 't-2', name: '苏州麒麟' } as LeagueNewsItem['toTeam'],
+    fromTeam: { id: 1, name: '山东泰山' } as LeagueNewsItem['fromTeam'],
+    toTeam: { id: 2, name: '苏州麒麟' } as LeagueNewsItem['toTeam'],
     amount: 420_000,
     transferKind: 'buyout',
     ...overrides,
@@ -54,8 +54,8 @@ describe('transferCopy', () => {
     const copy = transferCopy(transfer(), 'zh', FALLBACKS);
 
     expect(copy.playerHref).toBe('/zh/players/42');
-    expect(copy.fromHref).toBe('/zh/teams/t-1');
-    expect(copy.toHref).toBe('/zh/teams/t-2');
+    expect(copy.fromHref).toBe('/zh/teams/1');
+    expect(copy.toHref).toBe('/zh/teams/2');
   });
 
   it('formats the fee in the reader’s locale', () => {

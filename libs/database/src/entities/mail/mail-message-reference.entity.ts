@@ -1,4 +1,3 @@
-import { Uuid } from '../../types/common.type';
 import {
   Check,
   Column,
@@ -32,13 +31,14 @@ export class MailMessageReferenceEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
     primaryKeyConstraintName: 'PK_mail_message_reference_id',
   })
-  id!: Uuid;
+  id!: string;
 
-  @Column({ name: 'message_id', type: 'uuid' })
-  messageId: Uuid;
+  @Column({ name: 'message_id', type: 'bigint' })
+  messageId: string;
 
   @ManyToOne(() => MailMessageEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'message_id' })

@@ -27,10 +27,11 @@ export type AnnouncementTone = 'primary' | 'tertiary' | 'error';
  */
 @Entity('announcement')
 export class AnnouncementEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'int',
     primaryKeyConstraintName: 'PK_announcement_id',
   })
-  id!: string;
+  id!: number;
 
   /** URL segment: `/announcements/{slug}`. Unique once backfilled. */
   @Index('UQ_announcement_slug', { unique: true })

@@ -299,7 +299,7 @@ export class OnboardingAssigner {
       // lands on `/dashboard` with a club name they recognize
       // — no separate rename step required.
       const created = await createTeam(manager, {
-        leagueId: fresh.leagueId as Uuid,
+        leagueId: fresh.leagueId as number,
         name: appliedName,
         nationality: appliedCountry ?? fresh.country ?? fresh.nationality,
         country: appliedCountry ?? fresh.country ?? fresh.nationality,
@@ -386,7 +386,7 @@ export class OnboardingAssigner {
     // pyramid) is small enough that the GROUP BY is essentially
     // free.
     const rows: Array<{
-      leagueId: string;
+      leagueId: number;
       total: string;
       players: string;
     }> = await manager
@@ -419,12 +419,7 @@ export class OnboardingAssigner {
 
     const stats: LeagueBotStats[] = rows
       .map((r) => {
-        // `LeagueEntity.id` is the branded `Uuid` type while
-        // `r.leagueId` from the raw query is a plain `string`.
-        // The brand is structural — Uuid IS a string at runtime
-        // — so the cast is safe and we don't need to plumb
-        // generics through the Map.
-        const league = leagueById.get(r.leagueId as Uuid);
+        const league = leagueById.get(Number(r.leagueId));
         if (!league) return null;
         const total = Number(r.total);
         const players = Number(r.players);

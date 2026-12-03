@@ -8,7 +8,7 @@ import { clsx } from "clsx";
 import { formatLockCountdown, getMatchLockInfo } from "@/lib/match-lock";
 
 interface TacticsEntryButtonProps {
-  matchId: string;
+  matchId: number | string;
   matchStatus: string;
   scheduledAt: string;
   /** Render as a small "icon-only" button (for list rows) or full CTA. */

@@ -41,8 +41,8 @@ export class SeasonSchedulerService {
    * matching senior-only implementation.
    */
   async generateSeasonSchedule(
-    leagueId: string,
-    teamIds: string[],
+    leagueId: number,
+    teamIds: number[],
     season: number,
     startDate: Date,
   ): Promise<MatchEntity[]> {
@@ -281,8 +281,8 @@ export class SeasonSchedulerService {
    * Aligning the two anchors would be a behaviour change, not a cleanup.
    */
   private generateDoubleRoundRobin(
-    teamIds: string[],
-    leagueId: string,
+    teamIds: number[],
+    leagueId: number,
     season: number,
     startDate: Date,
   ): Partial<MatchEntity>[] {
@@ -299,7 +299,7 @@ export class SeasonSchedulerService {
     // already throws on `teamIds.length < 4` so the
     // catch is a defensive guard for the N=4 / N=5
     // edge cases the user-facing path never reaches.
-    let haMatrix: Map<string, boolean[]>;
+    let haMatrix: Map<number, boolean[]>;
     try {
       haMatrix = thielenEHV({ teamIds, pairings });
     } catch (err) {
@@ -497,7 +497,7 @@ export class SeasonSchedulerService {
     return dates;
   }
 
-  async getCurrentSeasonWeek(leagueId: string): Promise<number> {
+  async getCurrentSeasonWeek(leagueId: number): Promise<number> {
     const latestMatch = await this.matchRepository.findOne({
       where: { leagueId },
       order: { week: 'DESC' },
@@ -507,7 +507,7 @@ export class SeasonSchedulerService {
   }
 
   async isSeasonScheduleComplete(
-    leagueId: string,
+    leagueId: number,
     season: number,
     maxTeams: number = 16,
   ): Promise<boolean> {
@@ -518,7 +518,7 @@ export class SeasonSchedulerService {
     return matchCount >= expectedMatchCount;
   }
 
-  async getTeamMatchesPlayed(teamId: string, season: number): Promise<number> {
+  async getTeamMatchesPlayed(teamId: number, season: number): Promise<number> {
     // RFC 0002: senior appearances only — youth fixtures share the table.
     const homeMatches = await this.matchRepository.count({
       where: {
@@ -563,11 +563,11 @@ export class SeasonSchedulerService {
  * shape `thielenEHV` returns so the caller can use it
  * as a drop-in replacement.
  */
-function perRoundParityHA(
-  pairings: Array<Array<[string, string]>>,
-  teamIds: string[],
-): Map<string, boolean[]> {
-  const teamIdx = new Map<string, number>();
+function perRoundParityHA<T extends string | number>(
+  pairings: Array<Array<[T, T]>>,
+  teamIds: T[],
+): Map<T, boolean[]> {
+  const teamIdx = new Map<T, number>();
   teamIds.forEach((id, i) => teamIdx.set(id, i));
   const teamHA: boolean[][] = teamIds.map(() => []);
   for (let r = 0; r < pairings.length; r++) {
@@ -582,7 +582,7 @@ function perRoundParityHA(
       teamHA[teamIdx.get(b)!].push(bHome);
     }
   }
-  const result = new Map<string, boolean[]>();
+  const result = new Map<T, boolean[]>();
   teamIds.forEach((id, i) => result.set(id, teamHA[i]));
   return result;
 }

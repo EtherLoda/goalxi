@@ -5,7 +5,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUUID,
   Max,
   Min,
 } from 'class-validator';
@@ -15,9 +14,11 @@ export class ListMatchesReqDto {
   @IsOptional()
   leagueId?: string;
 
-  @IsUUID()
+  @IsInt()
+  @Min(1)
   @IsOptional()
-  teamId?: string;
+  @Type(() => Number)
+  teamId?: number;
 
   @IsInt()
   @IsOptional()

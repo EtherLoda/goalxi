@@ -18,13 +18,13 @@ import { DataSource } from 'typeorm';
  */
 
 interface FakeRow {
-  leagueId: string;
+  leagueId: number;
   total: number;
   players: number;
 }
 
 interface FakeLeague {
-  id: string;
+  id: number;
   tier: number;
   tierDivision: number;
 }
@@ -215,7 +215,7 @@ describe('OnboardingAssigner.claim', () => {
  * module-level fixture leaks state between tests and makes later ones
  * fail with a spurious `OnboardingClaimRaceError`.
  */
-const botTeam = (id: string) =>
+const botTeam = (id: number) =>
   ({
     id,
     isBot: true,
@@ -235,7 +235,7 @@ const botTeam = (id: string) =>
 
   it('reuses an existing ownership without re-claiming', async () => {
     const existingTeam = {
-      id: 'team-existing',
+      id: 99,
       isBot: false,
       userId,
     } as unknown as TeamEntity;
@@ -246,26 +246,26 @@ const botTeam = (id: string) =>
     });
     const result = await OnboardingAssigner.claim(dataSource, userId);
     expect(result.reused).toBe(true);
-    expect(result.team.id).toBe('team-existing');
+    expect(result.team.id).toBe(99);
   });
 
   it('claims a BOT in a low-ratio league first (Phase 1)', async () => {
     const { dataSource } = makeFakeDataSource({
-      // league L1 at 20%, league L2 at 60% — Phase 1 should
+      // league 1 at 20%, league 2 at 60% — Phase 1 should
       // pick L1 (under 50%) even though L2 has more teams.
       rows: [
-        { leagueId: 'L1', total: 10, players: 2 }, // 20%
-        { leagueId: 'L2', total: 10, players: 6 }, // 60% (Phase 2)
+        { leagueId: 1, total: 10, players: 2 }, // 20%
+        { leagueId: 2, total: 10, players: 6 }, // 60% (Phase 2)
       ],
       leagues: [
-        { id: 'L1', tier: 1, tierDivision: 1 },
-        { id: 'L2', tier: 2, tierDivision: 1 },
+        { id: 1, tier: 1, tierDivision: 1 },
+        { id: 2, tier: 2, tierDivision: 1 },
       ],
-      pickedTeam: botTeam('team-1'),
+      pickedTeam: botTeam(101),
     });
     const result = await OnboardingAssigner.claim(dataSource, userId);
     expect(result.reused).toBe(false);
-    expect(result.team.id).toBe('team-1');
+    expect(result.team.id).toBe(101);
   });
 
   it('locks the user row before picking a BOT', async () => {
@@ -273,9 +273,9 @@ const botTeam = (id: string) =>
     // *different* BOT row, so neither blocks the other and the user
     // ends up owning two clubs.
     const { dataSource, userLockQb } = makeFakeDataSource({
-      rows: [{ leagueId: 'L1', total: 10, players: 2 }],
-      leagues: [{ id: 'L1', tier: 1, tierDivision: 1 }],
-      pickedTeam: botTeam('team-1'),
+      rows: [{ leagueId: 1, total: 10, players: 2 }],
+      leagues: [{ id: 1, tier: 1, tierDivision: 1 }],
+      pickedTeam: botTeam(101),
     });
 
     await OnboardingAssigner.claim(dataSource, userId);
@@ -290,9 +290,9 @@ const botTeam = (id: string) =>
     // The fast path outside the transaction is not authoritative; the
     // authoritative check has to happen under the user lock.
     const { dataSource, teamOwnedQb } = makeFakeDataSource({
-      rows: [{ leagueId: 'L1', total: 10, players: 2 }],
-      leagues: [{ id: 'L1', tier: 1, tierDivision: 1 }],
-      pickedTeam: botTeam('team-1'),
+      rows: [{ leagueId: 1, total: 10, players: 2 }],
+      leagues: [{ id: 1, tier: 1, tierDivision: 1 }],
+      pickedTeam: botTeam(101),
     });
 
     await OnboardingAssigner.claim(dataSource, userId);
@@ -308,23 +308,23 @@ const botTeam = (id: string) =>
     // the user lock. The re-check must short-circuit to `reused`
     // WITHOUT picking or claiming a second BOT.
     const winnersTeam = {
-      id: 'team-won-by-sibling',
+      id: 202,
       isBot: false,
       userId,
       name: 'Sibling FC',
     } as unknown as TeamEntity;
 
     const { dataSource, teamPickQb, manager } = makeFakeDataSource({
-      rows: [{ leagueId: 'L1', total: 10, players: 2 }],
-      leagues: [{ id: 'L1', tier: 1, tierDivision: 1 }],
-      pickedTeam: botTeam('team-1'),
+      rows: [{ leagueId: 1, total: 10, players: 2 }],
+      leagues: [{ id: 1, tier: 1, tierDivision: 1 }],
+      pickedTeam: botTeam(101),
       ownedTeamInTransaction: winnersTeam,
     });
 
     const result = await OnboardingAssigner.claim(dataSource, userId);
 
     expect(result.reused).toBe(true);
-    expect(result.team.id).toBe('team-won-by-sibling');
+    expect(result.team.id).toBe(202);
     expect(result.appliedName).toBe('Sibling FC');
     // The BOT pick must never have run.
     expect(teamPickQb.getOne).not.toHaveBeenCalled();
@@ -335,9 +335,9 @@ const botTeam = (id: string) =>
     // Locking a row that is not there locks nothing, so the
     // serialisation guarantee would silently not apply.
     const { dataSource } = makeFakeDataSource({
-      rows: [{ leagueId: 'L1', total: 10, players: 2 }],
-      leagues: [{ id: 'L1', tier: 1, tierDivision: 1 }],
-      pickedTeam: botTeam('team-1'),
+      rows: [{ leagueId: 1, total: 10, players: 2 }],
+      leagues: [{ id: 1, tier: 1, tierDivision: 1 }],
+      pickedTeam: botTeam(101),
       userExists: false,
     });
 
@@ -348,9 +348,9 @@ const botTeam = (id: string) =>
 
   it('rejects a claim while the bankruptcy cooldown is active', async () => {
     const { dataSource } = makeFakeDataSource({
-      rows: [{ leagueId: 'L1', total: 10, players: 2 }],
-      leagues: [{ id: 'L1', tier: 1, tierDivision: 1 }],
-      pickedTeam: botTeam('team-1'),
+      rows: [{ leagueId: 1, total: 10, players: 2 }],
+      leagues: [{ id: 1, tier: 1, tierDivision: 1 }],
+      pickedTeam: botTeam(101),
       lockedUser: {
         id: userId,
         bankruptcyUntil: new Date(Date.now() + 60_000),
@@ -375,18 +375,18 @@ const botTeam = (id: string) =>
     // non-reused result without throwing.
     const { dataSource } = makeFakeDataSource({
       rows: [
-        { leagueId: 'L1', total: 10, players: 6 }, // 60%
-        { leagueId: 'L2', total: 10, players: 5 }, // 50%
+        { leagueId: 1, total: 10, players: 6 }, // 60%
+        { leagueId: 2, total: 10, players: 5 }, // 50%
       ],
       leagues: [
-        { id: 'L1', tier: 1, tierDivision: 1 },
-        { id: 'L2', tier: 2, tierDivision: 1 },
+        { id: 1, tier: 1, tierDivision: 1 },
+        { id: 2, tier: 2, tierDivision: 1 },
       ],
-      pickedTeam: botTeam('team-from-l1'),
+      pickedTeam: botTeam(102),
     });
     const result = await OnboardingAssigner.claim(dataSource, userId);
     expect(result.reused).toBe(false);
-    expect(result.team.id).toBe('team-from-l1');
+    expect(result.team.id).toBe(102);
   });
 });
 

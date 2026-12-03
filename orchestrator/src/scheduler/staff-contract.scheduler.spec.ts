@@ -75,8 +75,8 @@ describe('StaffContractSchedulerService', () => {
     jest.useFakeTimers().setSystemTime(now);
 
     const renewing = {
-      id: 'staff-renew',
-      teamId: 'team-1',
+      id: 10,
+      teamId: 1,
       name: 'Coach Renew',
       role: StaffRole.STRENGTH_COACH,
       level: StaffLevel.LEVEL_2,
@@ -86,8 +86,8 @@ describe('StaffContractSchedulerService', () => {
       contractExpiry: new Date('2026-11-12T00:00:00.000Z'),
     } as StaffEntity;
     const leaving = {
-      id: 'staff-exit',
-      teamId: 'team-1',
+      id: 11,
+      teamId: 1,
       name: 'Scout Exit',
       role: StaffRole.YOUTH_SCOUT,
       level: StaffLevel.LEVEL_1,
@@ -97,7 +97,7 @@ describe('StaffContractSchedulerService', () => {
       contractExpiry: new Date('2026-11-11T00:00:00.000Z'),
     } as StaffEntity;
     staffRepo.find.mockResolvedValue([renewing, leaving]);
-    teamRepo.find.mockResolvedValue([{ id: 'team-1', userId: 'user-1' }]);
+    teamRepo.find.mockResolvedValue([{ id: 1, userId: 'user-1' }]);
 
     const result = await scheduler.processExpiredContracts();
 
@@ -108,7 +108,7 @@ describe('StaffContractSchedulerService', () => {
     expect(renewing.isActive).toBe(true);
     expect(leaving.isActive).toBe(false);
     expect(assignmentRepo.delete).toHaveBeenCalledWith({
-      coachId: 'staff-exit',
+      coachId: 11,
     });
     expect(staffRepo.save).toHaveBeenCalledTimes(2);
     expect(notificationService.create).toHaveBeenCalledTimes(2);
@@ -118,7 +118,7 @@ describe('StaffContractSchedulerService', () => {
       NotificationType.STAFF_RENEWED,
       'notification.staffRenewed',
       expect.objectContaining({
-        staffId: 'staff-renew',
+        staffId: 10,
         staffName: 'Coach Renew',
         staffRole: StaffRole.STRENGTH_COACH,
         level: StaffLevel.LEVEL_2,
@@ -132,7 +132,7 @@ describe('StaffContractSchedulerService', () => {
       NotificationType.STAFF_CONTRACT_EXPIRED,
       'notification.staffContractExpired',
       expect.objectContaining({
-        staffId: 'staff-exit',
+        staffId: 11,
         staffName: 'Scout Exit',
         staffRole: StaffRole.YOUTH_SCOUT,
         level: StaffLevel.LEVEL_1,
@@ -147,8 +147,8 @@ describe('StaffContractSchedulerService', () => {
 
     staffRepo.find.mockResolvedValue([
       {
-        id: 'bot-staff',
-        teamId: 'team-bot',
+        id: 12,
+        teamId: 2,
         name: 'Bot Coach',
         role: StaffRole.FITNESS_COACH,
         level: StaffLevel.LEVEL_1,
@@ -158,8 +158,8 @@ describe('StaffContractSchedulerService', () => {
         contractExpiry: new Date('2026-11-12T00:00:00.000Z'),
       } as StaffEntity,
       {
-        id: 'human-staff',
-        teamId: 'team-human',
+        id: 13,
+        teamId: 3,
         name: 'Human Coach',
         role: StaffRole.FITNESS_COACH,
         level: StaffLevel.LEVEL_1,
@@ -170,8 +170,8 @@ describe('StaffContractSchedulerService', () => {
       } as StaffEntity,
     ]);
     teamRepo.find.mockResolvedValue([
-      { id: 'team-bot', userId: null },
-      { id: 'team-human', userId: 'user-human' },
+      { id: 2, userId: null },
+      { id: 3, userId: 'user-human' },
     ]);
     notificationService.create.mockRejectedValue(new Error('redis down'));
 
@@ -184,7 +184,7 @@ describe('StaffContractSchedulerService', () => {
       'user-human',
       NotificationType.STAFF_CONTRACT_EXPIRED,
       'notification.staffContractExpired',
-      expect.objectContaining({ staffId: 'human-staff' }),
+      expect.objectContaining({ staffId: 13 }),
     );
   });
 

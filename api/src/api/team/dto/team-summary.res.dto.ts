@@ -16,7 +16,7 @@ import { Expose, Type } from 'class-transformer';
 export class TeamSummaryLeagueDto {
   @Expose()
   @ApiProperty()
-  id: string;
+  id: number;
 
   @Expose()
   @ApiProperty()
@@ -110,11 +110,11 @@ export class TeamSummaryStandingDto {
 export class TeamSummaryMatchDto {
   @Expose()
   @ApiProperty()
-  id: string;
+  id: number;
 
   @Expose()
   @ApiProperty()
-  opponentId: string;
+  opponentId: number;
 
   @Expose()
   @ApiProperty()
@@ -144,7 +144,7 @@ export class TeamSummaryMatchDto {
 export class TeamSummaryResDto {
   @Expose()
   @ApiProperty()
-  id: string;
+  id: number;
 
   @Expose()
   @ApiProperty()

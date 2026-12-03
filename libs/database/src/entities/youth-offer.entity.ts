@@ -25,11 +25,11 @@ export enum YouthOfferStatus {
 @Index(['teamId', 'status'])
 @Index(['playerId'], { unique: true })
 export class YouthOfferEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_youth_offer_id' })
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_youth_offer_id' })
+    id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'team_id' })

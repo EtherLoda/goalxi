@@ -8,7 +8,7 @@ import { api, type TransferCompare } from "@/lib/api";
 import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 
 interface Props {
-  query: { auctionId: string } | { playerId: number };
+  query: { auctionId: number | string } | { playerId: number };
   /** Current auction price; draws the "below / near / above market" marker. */
   currentPrice?: number;
   formatCurrency: (value: number) => string;

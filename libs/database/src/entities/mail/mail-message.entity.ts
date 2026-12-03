@@ -33,13 +33,14 @@ export class MailMessageEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
     primaryKeyConstraintName: 'PK_mail_message_id',
   })
-  id!: Uuid;
+  id!: string;
 
-  @Column({ name: 'thread_id', type: 'uuid' })
-  threadId: Uuid;
+  @Column({ name: 'thread_id', type: 'int' })
+  threadId: number;
 
   @ManyToOne(() => MailThreadEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thread_id' })

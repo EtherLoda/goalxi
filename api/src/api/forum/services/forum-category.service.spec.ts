@@ -1,6 +1,6 @@
 import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
-import { ForumCategoryEntity, Uuid } from '@goalxi/database';
+import { ForumCategoryEntity } from '@goalxi/database';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -12,7 +12,7 @@ describe('ForumCategoryService', () => {
   let repo: jest.Mocked<Repository<ForumCategoryEntity>>;
 
   const mockCategory = new ForumCategoryEntity({
-    id: 'cat-1' as Uuid,
+    id: 1,
     slug: 'announcements',
     name: 'Announcements',
     description: 'Official news',
@@ -94,13 +94,13 @@ describe('ForumCategoryService', () => {
   describe('getById', () => {
     it('returns the category when found', async () => {
       repo.findOne.mockResolvedValue(mockCategory);
-      const result = await service.getById('cat-1' as Uuid);
-      expect(result.id).toBe('cat-1');
+      const result = await service.getById(1);
+      expect(result.id).toBe(1);
     });
 
     it('throws F001 when not found', async () => {
       repo.findOne.mockResolvedValue(null);
-      await expect(service.getById('missing' as Uuid)).rejects.toBeInstanceOf(
+      await expect(service.getById(999)).rejects.toBeInstanceOf(
         ValidationException,
       );
     });

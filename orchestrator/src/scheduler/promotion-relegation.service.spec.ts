@@ -8,7 +8,6 @@ import {
   TeamEntity,
   SeasonResultEntity,
   FanEntity,
-  Uuid,
 } from '@goalxi/database';
 import { LOGGER_SERVICE_PROVIDER } from '../test-utils/test-logger';
 
@@ -47,7 +46,7 @@ describe('PromotionRelegationService', () => {
   };
 
   const TIER1_LEAGUE: Partial<LeagueEntity> = {
-    id: 'tier1-league-id' as Uuid,
+    id: 1,
     name: 'Tier 1 League',
     tier: 1,
     tierDivision: 1,
@@ -58,7 +57,7 @@ describe('PromotionRelegationService', () => {
   };
 
   const TIER2_LEAGUE_L1: Partial<LeagueEntity> = {
-    id: 'tier2-league-l1-id' as Uuid,
+    id: 2,
     name: 'Tier 2 League L1',
     tier: 2,
     tierDivision: 1,
@@ -69,7 +68,7 @@ describe('PromotionRelegationService', () => {
   };
 
   const TIER2_LEAGUE_L2: Partial<LeagueEntity> = {
-    id: 'tier2-league-l2-id' as Uuid,
+    id: 3,
     name: 'Tier 2 League L2',
     tier: 2,
     tierDivision: 2,
@@ -80,7 +79,7 @@ describe('PromotionRelegationService', () => {
   };
 
   const TIER3_LEAGUE: Partial<LeagueEntity> = {
-    id: 'tier3-league-id' as Uuid,
+    id: 4,
     name: 'Tier 3 League',
     tier: 3,
     tierDivision: 1,
@@ -90,10 +89,10 @@ describe('PromotionRelegationService', () => {
     relegationSlots: 4,
   };
 
-  const createMockTeam = (id: string, name: string): Partial<TeamEntity> => ({
-    id: id as Uuid,
+  const createMockTeam = (id: number, name: string): Partial<TeamEntity> => ({
+    id,
     name,
-    leagueId: 'some-league-id' as Uuid,
+    leagueId: 999,
   });
 
   beforeEach(async () => {
@@ -152,33 +151,33 @@ describe('PromotionRelegationService', () => {
 
       // T1 standings: team at position 1 (promote), positions 13-16 (relegate)
       const t1Standing1 = {
-        teamId: 't1-team-1',
+        teamId: 1,
         position: 1,
-        team: createMockTeam('t1-team-1', 'T1 First Place'),
+        team: createMockTeam(1, 'T1 First Place'),
       };
       const t1Standing13 = {
-        teamId: 't1-team-13',
+        teamId: 13,
         position: 13,
-        team: createMockTeam('t1-team-13', 'T1 13th'),
+        team: createMockTeam(13, 'T1 13th'),
       };
       const t1Standing14 = {
-        teamId: 't1-team-14',
+        teamId: 14,
         position: 14,
-        team: createMockTeam('t1-team-14', 'T1 14th'),
+        team: createMockTeam(14, 'T1 14th'),
       };
       const t1Standing15 = {
-        teamId: 't1-team-15',
+        teamId: 15,
         position: 15,
-        team: createMockTeam('t1-team-15', 'T1 15th'),
+        team: createMockTeam(15, 'T1 15th'),
       };
       const t1Standing16 = {
-        teamId: 't1-team-16',
+        teamId: 16,
         position: 16,
-        team: createMockTeam('t1-team-16', 'T1 16th'),
+        team: createMockTeam(16, 'T1 16th'),
       };
 
       mockStandingRepository.find.mockImplementation(async (options: any) => {
-        if (options.where.leagueId === 'tier1-league-id') {
+        if (options.where.leagueId === 1) {
           return [
             t1Standing1,
             t1Standing13,
@@ -192,7 +191,7 @@ describe('PromotionRelegationService', () => {
 
       // T1 is top tier, no upper league
       mockTeamRepository.findOne.mockResolvedValue(
-        createMockTeam('t1-team-1', 'T1 First Place') as TeamEntity,
+        createMockTeam(1, 'T1 First Place') as TeamEntity,
       );
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
       mockSeasonResultRepository.findOne.mockResolvedValue(null);
@@ -229,12 +228,12 @@ describe('PromotionRelegationService', () => {
       // column: a leg whose team already sits in its target league is
       // skipped, so on a re-run BOTH legs no-op.
       const upperTeam = {
-        ...createMockTeam('upper-team-id', 'Upper Team'),
-        leagueId: 'upper-league-id' as Uuid,
+        ...createMockTeam(101, 'Upper Team'),
+        leagueId: 1,
       } as TeamEntity;
       const lowerTeam = {
-        ...createMockTeam('lower-team-id', 'Lower Team'),
-        leagueId: 'lower-league-id' as Uuid,
+        ...createMockTeam(102, 'Lower Team'),
+        leagueId: 2,
       } as TeamEntity;
 
       mockTeamRepository.findOne
@@ -243,11 +242,11 @@ describe('PromotionRelegationService', () => {
         // Second call: the rows now read back post-swap.
         .mockResolvedValueOnce({
           ...upperTeam,
-          leagueId: 'lower-league-id',
+          leagueId: 2,
         } as TeamEntity)
         .mockResolvedValueOnce({
           ...lowerTeam,
-          leagueId: 'upper-league-id',
+          leagueId: 1,
         } as TeamEntity);
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
       const fanSpy = jest
@@ -263,20 +262,20 @@ describe('PromotionRelegationService', () => {
         .mockResolvedValue(undefined);
 
       await service.swapTeamLeague(
-        'upper-team-id',
-        'lower-team-id',
-        'upper-league-id',
-        'lower-league-id',
+        101,
+        102,
+        1,
+        2,
       );
       expect(mockTeamRepository.save).toHaveBeenCalledTimes(2);
 
       // Re-run: both teams are already in their target leagues.
       mockTeamRepository.save.mockClear();
       await service.swapTeamLeague(
-        'upper-team-id',
-        'lower-team-id',
-        'upper-league-id',
-        'lower-league-id',
+        101,
+        102,
+        1,
+        2,
       );
 
       expect(mockTeamRepository.save).not.toHaveBeenCalled();
@@ -286,11 +285,11 @@ describe('PromotionRelegationService', () => {
 
     it('should swap leagueIds when lowerTeamId is provided', async () => {
       const upperTeam = createMockTeam(
-        'upper-team-id',
+        101,
         'Upper Team',
       ) as TeamEntity;
       const lowerTeam = createMockTeam(
-        'lower-team-id',
+        102,
         'Lower Team',
       ) as TeamEntity;
 
@@ -300,32 +299,32 @@ describe('PromotionRelegationService', () => {
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
 
       await service.swapTeamLeague(
-        'upper-team-id',
-        'lower-team-id',
-        'upper-league-id',
-        'lower-league-id',
+        101,
+        102,
+        1,
+        2,
       );
 
       // Upper team should move to lower league
       expect(mockTeamRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'upper-team-id',
-          leagueId: 'lower-league-id',
+          id: 101,
+          leagueId: 2,
         }),
       );
 
       // Lower team should move to upper league
       expect(mockTeamRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'lower-team-id',
-          leagueId: 'upper-league-id',
+          id: 102,
+          leagueId: 1,
         }),
       );
     });
 
     it('should only update upper team when lowerTeamId is null', async () => {
       const upperTeam = createMockTeam(
-        'upper-team-id',
+        101,
         'Upper Team',
       ) as TeamEntity;
 
@@ -333,18 +332,18 @@ describe('PromotionRelegationService', () => {
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
 
       await service.swapTeamLeague(
-        'upper-team-id',
+        101,
         null,
-        'upper-league-id',
-        'lower-league-id',
+        1,
+        2,
       );
 
       // Should only be called once (for upper team)
       expect(mockTeamRepository.save).toHaveBeenCalledTimes(1);
       expect(mockTeamRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'upper-team-id',
-          leagueId: 'lower-league-id',
+          id: 101,
+          leagueId: 2,
         }),
       );
     });
@@ -353,11 +352,11 @@ describe('PromotionRelegationService', () => {
       // The `upperTeamId` argument is the *relegated* team (moves to
       // the lower league). The fan reward path should fire for them.
       const upperTeam = createMockTeam(
-        'relegated-team-id',
+        201,
         'Relegated FC',
       ) as TeamEntity;
       const fan = {
-        teamId: 'relegated-team-id',
+        teamId: 201,
         totalFans: 10_000,
         fanEmotion: 50,
         recentForm: 'WWDLL',
@@ -369,10 +368,10 @@ describe('PromotionRelegationService', () => {
       mockFanRepository.save.mockResolvedValue(fan);
 
       await service.swapTeamLeague(
-        'relegated-team-id',
+        201,
         null,
-        'upper-league-id',
-        'lower-league-id',
+        1,
+        2,
       );
 
       // Relegation: -10% fans, -20 emotion, recentForm cleared.
@@ -387,21 +386,21 @@ describe('PromotionRelegationService', () => {
       // the upper league). The fan reward path should fire for them
       // while the upper team gets the relegation reward.
       const upperTeam = createMockTeam(
-        'relegated-team-id',
+        201,
         'Relegated FC',
       ) as TeamEntity;
       const lowerTeam = createMockTeam(
-        'promoted-team-id',
+        202,
         'Promoted FC',
       ) as TeamEntity;
       const upperFan = {
-        teamId: 'relegated-team-id',
+        teamId: 201,
         totalFans: 20_000,
         fanEmotion: 80,
         recentForm: 'LLDLW',
       } as FanEntity;
       const lowerFan = {
-        teamId: 'promoted-team-id',
+        teamId: 202,
         totalFans: 5_000,
         fanEmotion: 60,
         recentForm: 'WWWWW',
@@ -417,10 +416,10 @@ describe('PromotionRelegationService', () => {
       mockFanRepository.save.mockResolvedValue({} as FanEntity);
 
       await service.swapTeamLeague(
-        'relegated-team-id',
-        'promoted-team-id',
-        'upper-league-id',
-        'lower-league-id',
+        201,
+        202,
+        1,
+        2,
       );
 
       // Relegated team: -10% / -20 / cleared
@@ -441,7 +440,7 @@ describe('PromotionRelegationService', () => {
       // in beforeEach already covers this — we just assert the team
       // save still happens and the fan repo is left alone.
       const upperTeam = createMockTeam(
-        'relegated-team-id',
+        201,
         'Relegated FC',
       ) as TeamEntity;
 
@@ -449,10 +448,10 @@ describe('PromotionRelegationService', () => {
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
 
       await service.swapTeamLeague(
-        'relegated-team-id',
+        201,
         null,
-        'upper-league-id',
-        'lower-league-id',
+        1,
+        2,
       );
 
       // Team save happened.
@@ -468,9 +467,9 @@ describe('PromotionRelegationService', () => {
       // means #1 swaps with the upper tier's #13 (the
       // tierDivision=1 mapping).
       const ourChampionStanding = {
-        teamId: 'team-1',
+        teamId: 1,
         position: 1,
-        team: createMockTeam('team-1', 'First Place'),
+        team: createMockTeam(1, 'First Place'),
       };
       mockStandingRepository.find.mockResolvedValue([
         ourChampionStanding,
@@ -486,17 +485,17 @@ describe('PromotionRelegationService', () => {
       // standingRepository.findOne: upper's #13 standing (the team that
       // gets swapped down into TIER2_LEAGUE_L1).
       mockStandingRepository.findOne.mockResolvedValueOnce({
-        teamId: 'upper-13',
+        teamId: 313,
         position: 13,
-        team: createMockTeam('upper-13', 'Upper 13th'),
+        team: createMockTeam(313, 'Upper 13th'),
       } as any);
 
       // swapTeamLeague does two team lookups (upper side then lower side)
       // and two saves. saveSeasonResult is called twice (one for the
       // promoted, one for the relegated) — each does a findOne first.
       mockTeamRepository.findOne
-        .mockResolvedValueOnce(createMockTeam('upper-13', 'Upper 13th'))
-        .mockResolvedValueOnce(createMockTeam('team-1', 'First Place'));
+        .mockResolvedValueOnce(createMockTeam(313, 'Upper 13th'))
+        .mockResolvedValueOnce(createMockTeam(1, 'First Place'));
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
       mockSeasonResultRepository.findOne.mockResolvedValue(null);
       mockSeasonResultRepository.create.mockReturnValue(
@@ -515,24 +514,24 @@ describe('PromotionRelegationService', () => {
     it('should relegate teams at positions 13-16', async () => {
       const standings = [
         {
-          teamId: 'team-13',
+          teamId: 13,
           position: 13,
-          team: createMockTeam('team-13', '13th Place'),
+          team: createMockTeam(13, '13th Place'),
         },
         {
-          teamId: 'team-14',
+          teamId: 14,
           position: 14,
-          team: createMockTeam('team-14', '14th Place'),
+          team: createMockTeam(14, '14th Place'),
         },
         {
-          teamId: 'team-15',
+          teamId: 15,
           position: 15,
-          team: createMockTeam('team-15', '15th Place'),
+          team: createMockTeam(15, '15th Place'),
         },
         {
-          teamId: 'team-16',
+          teamId: 16,
           position: 16,
-          team: createMockTeam('team-16', '16th Place'),
+          team: createMockTeam(16, '16th Place'),
         },
       ];
 
@@ -542,7 +541,7 @@ describe('PromotionRelegationService', () => {
       mockLeagueRepository.findOne.mockResolvedValue(null);
 
       mockTeamRepository.findOne.mockResolvedValue(
-        createMockTeam('team-13', '13th Place') as TeamEntity,
+        createMockTeam(13, '13th Place') as TeamEntity,
       );
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
       mockSeasonResultRepository.findOne.mockResolvedValue(null);
@@ -570,14 +569,14 @@ describe('PromotionRelegationService', () => {
 
   describe('processPlayoffResultsAndExecuteSwaps', () => {
     it('should not swap when the upper team won (stays in upper league)', async () => {
-      const upperTeam = createMockTeam('upper', 'Upper') as TeamEntity;
-      const lowerTeam = createMockTeam('lower', 'Lower') as TeamEntity;
+      const upperTeam = createMockTeam(101, 'Upper') as TeamEntity;
+      const lowerTeam = createMockTeam(102, 'Lower') as TeamEntity;
       const upperLeague = {
-        id: 'upper-league',
+        id: 1,
         name: 'Upper League',
       } as LeagueEntity;
       const lowerLeague = {
-        id: 'lower-league',
+        id: 2,
         name: 'Lower League',
       } as LeagueEntity;
 
@@ -599,14 +598,14 @@ describe('PromotionRelegationService', () => {
     });
 
     it('should swap leagueIds when the lower team won the playoff', async () => {
-      const upperTeam = createMockTeam('upper', 'Upper FC') as TeamEntity;
-      const lowerTeam = createMockTeam('lower', 'Lower FC') as TeamEntity;
+      const upperTeam = createMockTeam(101, 'Upper FC') as TeamEntity;
+      const lowerTeam = createMockTeam(102, 'Lower FC') as TeamEntity;
       const upperLeague = {
-        id: 'upper-league',
+        id: 1,
         name: 'Premier',
       } as LeagueEntity;
       const lowerLeague = {
-        id: 'lower-league',
+        id: 2,
         name: 'Championship',
       } as LeagueEntity;
 
@@ -628,26 +627,26 @@ describe('PromotionRelegationService', () => {
       // Upper team is relegated to the lower league.
       expect(mockTeamRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'upper',
-          leagueId: 'lower-league',
+          id: 101,
+          leagueId: 2,
         }),
       );
       // Lower team is promoted to the upper league.
       expect(mockTeamRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'lower',
-          leagueId: 'upper-league',
+          id: 102,
+          leagueId: 1,
         }),
       );
     });
 
     it('should handle a mix of won and lost playoffs in one batch', async () => {
-      const upperA = createMockTeam('A-upper', 'A Upper') as TeamEntity;
-      const lowerA = createMockTeam('A-lower', 'A Lower') as TeamEntity;
-      const upperB = createMockTeam('B-upper', 'B Upper') as TeamEntity;
-      const lowerB = createMockTeam('B-lower', 'B Lower') as TeamEntity;
-      const leagueA = { id: 'L1', name: 'L1' } as LeagueEntity;
-      const leagueB = { id: 'L2', name: 'L2' } as LeagueEntity;
+      const upperA = createMockTeam(501, 'A Upper') as TeamEntity;
+      const lowerA = createMockTeam(502, 'A Lower') as TeamEntity;
+      const upperB = createMockTeam(503, 'B Upper') as TeamEntity;
+      const lowerB = createMockTeam(504, 'B Lower') as TeamEntity;
+      const leagueA = { id: 1, name: 'L1' } as LeagueEntity;
+      const leagueB = { id: 2, name: 'L2' } as LeagueEntity;
 
       // Only the "lower wins" playoff needs team fetches.
       mockTeamRepository.findOne
@@ -677,9 +676,9 @@ describe('PromotionRelegationService', () => {
       // Exactly the swap-pair was saved (2 saves).
       const saved = mockTeamRepository.save.mock.calls.map((c) => c[0]);
       const savedIds = saved.map((s: TeamEntity) => s.id);
-      expect(savedIds).toEqual(expect.arrayContaining(['B-upper', 'B-lower']));
-      expect(savedIds).not.toContain('A-upper');
-      expect(savedIds).not.toContain('A-lower');
+      expect(savedIds).toEqual(expect.arrayContaining([503, 504]));
+      expect(savedIds).not.toContain(501);
+      expect(savedIds).not.toContain(502);
     });
 
     it('should be a no-op for an empty playoff list', async () => {

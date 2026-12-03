@@ -3,7 +3,7 @@ import { VisitsService } from './visits.service';
 
 const VISITOR = '00000000-0000-4000-8000-000000000001';
 const OUTSIDER = '00000000-0000-4000-8000-000000000002';
-const TEAM = '00000000-0000-4000-8000-0000000000aa';
+const TEAM = '101';
 
 /** A moment that is always "today" for the UTC-day filter under test. */
 function recently(): Date {

@@ -10,10 +10,10 @@ export class AuthorRefResDto {
 
 export class ThreadResDto {
   @Expose()
-  id: string;
+  id: number;
 
   @Expose()
-  categoryId: string;
+  categoryId: number;
 
   @Expose()
   authorId: string;

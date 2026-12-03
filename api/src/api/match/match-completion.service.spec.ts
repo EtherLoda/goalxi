@@ -258,9 +258,9 @@ describe('MatchCompletionService data-flow review', () => {
 
   const makeStanding = (over: Partial<LeagueStandingEntity> = {}) =>
     ({
-      id: 'standing-uuid',
-      leagueId: 'league-uuid',
-      teamId: 'team-uuid',
+      id: 1,
+      leagueId: 1,
+      teamId: 1,
       season: 1,
       position: 0,
       played: 0,
@@ -288,12 +288,12 @@ describe('MatchCompletionService data-flow review', () => {
 
     const buildEloMatch = () =>
       ({
-        id: 'match-elo',
+        id: 101,
         type: 'league',
-        leagueId: 'league-uuid',
+        leagueId: 1,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 3,
         awayScore: 0,
         status: MatchStatus.COMPLETED,
@@ -325,12 +325,12 @@ describe('MatchCompletionService data-flow review', () => {
       // deliberately different from anything on the `match` object.
       mockTeamRepo.findOne
         .mockResolvedValueOnce({
-          id: 'team-home',
+          id: 10,
           name: 'Home',
           eloRating: 1600,
         })
         .mockResolvedValueOnce({
-          id: 'team-away',
+          id: 20,
           name: 'Away',
           eloRating: 1400,
         });
@@ -350,7 +350,7 @@ describe('MatchCompletionService data-flow review', () => {
       // stale relation. Home won 3-0; expected was 1/(1+10^(-200/400)) =
       // 0.757, so the gain is round(32 * (1 - 0.757)) = +8.
       const homeWrite = mockTeamRepo.update.mock.calls.find(
-        (c: any[]) => c[0]?.id === 'team-home',
+        (c: any[]) => c[0]?.id === 10,
       );
       expect(homeWrite?.[1].eloRating).toBe(1608);
     });
@@ -360,7 +360,7 @@ describe('MatchCompletionService data-flow review', () => {
       matchRepository.findOne.mockResolvedValue(match);
       wireUpToElo();
       mockTeamRepo.findOne
-        .mockResolvedValueOnce({ id: 'team-home', eloRating: 1500 })
+        .mockResolvedValueOnce({ id: 10, eloRating: 1500 })
         .mockResolvedValueOnce(null);
 
       await expect(service.completeMatch(match.id)).resolves.toBeUndefined();
@@ -379,12 +379,12 @@ describe('MatchCompletionService data-flow review', () => {
 
     const buildMatch = (over: Partial<Record<string, unknown>> = {}) =>
       ({
-        id: 'match-receipt',
+        id: 103,
         type: 'league',
-        leagueId: 'league-uuid',
+        leagueId: 1,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 1,
         awayScore: 0,
         status: MatchStatus.COMPLETED,
@@ -395,7 +395,7 @@ describe('MatchCompletionService data-flow review', () => {
     /** Minimal happy-path wiring so `completeMatch` runs to the end. */
     const wireHappyPath = () => {
       standingRepository.findOne.mockImplementation(async (opts: any) =>
-        makeStanding({ teamId: opts?.where?.teamId ?? 'team-uuid' }),
+        makeStanding({ teamId: opts?.where?.teamId ?? 1 }),
       );
       standingRepository.createQueryBuilder.mockReturnValue({
         where: jest.fn().mockReturnThis(),
@@ -448,8 +448,8 @@ describe('MatchCompletionService data-flow review', () => {
 
     it('does not re-credit ticket income already present in the ledger', async () => {
       const match = buildMatch({
-        homeTeam: { id: 'team-home', name: 'Home', eloRating: 1500 },
-        awayTeam: { id: 'team-away', name: 'Away', eloRating: 1500 },
+        homeTeam: { id: 10, name: 'Home', eloRating: 1500 },
+        awayTeam: { id: 20, name: 'Away', eloRating: 1500 },
         league: { tier: 1 },
       });
       matchRepository.findOne.mockResolvedValue(match);
@@ -470,9 +470,9 @@ describe('MatchCompletionService data-flow review', () => {
       await service.completeMatch(match.id);
 
       expect(financeService.hasTransaction).toHaveBeenCalledWith(
-        'team-home',
+        10,
         'TICKET_INCOME',
-        'match-receipt',
+        '103',
       );
       expect(financeService.processTransaction).not.toHaveBeenCalled();
     });
@@ -502,7 +502,7 @@ describe('MatchCompletionService data-flow review', () => {
     it('still honours the Redis fast path before touching the DB', async () => {
       cacheService.isMatchProcessed.mockResolvedValue(true);
 
-      await service.completeMatch('match-receipt');
+      await service.completeMatch(103);
 
       expect(matchRepository.findOne).not.toHaveBeenCalled();
     });
@@ -530,12 +530,12 @@ describe('MatchCompletionService data-flow review', () => {
   describe('updateLeagueStandings type guard', () => {
     it('skips the standing upsert + position recalc for cup matches (leagueId=null)', async () => {
       const cupMatch = {
-        id: 'match-cup-1',
+        id: 104,
         type: 'cup',
         leagueId: null,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 2,
         awayScore: 1,
         status: MatchStatus.COMPLETED,
@@ -555,13 +555,13 @@ describe('MatchCompletionService data-flow review', () => {
 
     it('skips for youth matches (leagueId=null, type=youth_league)', async () => {
       const youthMatch = {
-        id: 'match-youth-1',
+        id: 105,
         type: 'youth_league',
         leagueId: null,
-        youthLeagueId: 'youth-league-uuid',
+        youthLeagueId: 3,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 1,
         awayScore: 1,
         status: MatchStatus.COMPLETED,
@@ -577,12 +577,12 @@ describe('MatchCompletionService data-flow review', () => {
       for (const type of ['friendly', 'national_team', 'tournament']) {
         jest.clearAllMocks();
         const match = {
-          id: `match-${type}-1`,
+          id: 200,
           type,
           leagueId: null,
           season: 1,
-          homeTeamId: 'team-home',
-          awayTeamId: 'team-away',
+          homeTeamId: 10,
+          awayTeamId: 20,
           homeScore: 0,
           awayScore: 0,
           status: MatchStatus.COMPLETED,
@@ -608,13 +608,13 @@ describe('MatchCompletionService data-flow review', () => {
       // *began*). Both fixed together — if you ever remove the PLAYOFF
       // guard, expect 84 phantom rows per season.
       const playoffMatch = {
-        id: 'match-playoff-1',
+        id: 106,
         type: 'playoff',
-        leagueId: 'upper-league-uuid',
-        lowerLeagueId: 'lower-league-uuid',
+        leagueId: 1,
+        lowerLeagueId: 2,
         season: 1,
-        homeTeamId: 'upper-team-9th',
-        awayTeamId: 'lower-team-2nd',
+        homeTeamId: 9,
+        awayTeamId: 2,
         homeScore: 1,
         awayScore: 2,
         status: MatchStatus.COMPLETED,
@@ -629,25 +629,25 @@ describe('MatchCompletionService data-flow review', () => {
 
     it('DOES update standings for LEAGUE matches (positive control)', async () => {
       const leagueMatch = {
-        id: 'match-league-1',
+        id: 107,
         type: 'league',
-        leagueId: 'league-uuid',
+        leagueId: 1,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 3,
         awayScore: 1,
         status: MatchStatus.COMPLETED,
       } as unknown as MatchEntity;
 
       const homeStanding = makeStanding({
-        teamId: 'team-home',
+        teamId: 10,
         points: 0,
         goalsFor: 0,
         goalsAgainst: 0,
       });
       const awayStanding = makeStanding({
-        teamId: 'team-away',
+        teamId: 20,
         points: 0,
         goalsFor: 0,
         goalsAgainst: 0,
@@ -705,10 +705,10 @@ describe('MatchCompletionService data-flow review', () => {
       // losses / points / goals). The home team won 3-1, so the home
       // standing should be 1 win, 0 loss, 3 pts.
       const perTeamRows = standingRepository.save.mock.calls[0][0] as any[];
-      const homeRow = perTeamRows.find((r: any) => r.teamId === 'team-home');
+      const homeRow = perTeamRows.find((r: any) => r.teamId === 10);
       expect(homeRow.wins).toBe(1);
       expect(homeRow.points).toBe(3);
-      const awayRow = perTeamRows.find((r: any) => r.teamId === 'team-away');
+      const awayRow = perTeamRows.find((r: any) => r.teamId === 20);
       expect(awayRow.losses).toBe(1);
       expect(awayRow.points).toBe(0);
     });
@@ -728,19 +728,19 @@ describe('MatchCompletionService data-flow review', () => {
       // contract. Raising it — the obvious throughput fix — would have
       // silently corrupted the table.
       const leagueMatch = {
-        id: 'match-lock',
+        id: 108,
         type: 'league',
-        leagueId: 'league-uuid',
+        leagueId: 1,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 1,
         awayScore: 0,
         status: MatchStatus.COMPLETED,
       } as unknown as MatchEntity;
 
       standingRepository.findOne.mockResolvedValue(
-        makeStanding({ teamId: 'team-home', points: 0 }),
+        makeStanding({ teamId: 10, points: 0 }),
       );
       standingRepository.createQueryBuilder.mockReturnValue({
         where: jest.fn().mockReturnThis(),
@@ -797,13 +797,13 @@ describe('MatchCompletionService data-flow review', () => {
       // fixed together — if you ever remove the PLAYOFF guard, expect
       // 84 phantom standings rows per season.
       const playoffMatch = {
-        id: 'match-playoff-1',
+        id: 106,
         type: 'playoff',
-        leagueId: 'upper-league-uuid',
-        lowerLeagueId: 'lower-league-uuid',
+        leagueId: 1,
+        lowerLeagueId: 2,
         season: 1,
-        homeTeamId: 'upper-team-9th',
-        awayTeamId: 'lower-team-2nd',
+        homeTeamId: 9,
+        awayTeamId: 2,
         homeScore: 1,
         awayScore: 2,
         status: MatchStatus.COMPLETED,
@@ -825,12 +825,12 @@ describe('MatchCompletionService data-flow review', () => {
       // source of truth for the archive pipeline; the DTO path in
       // league.service.ts getStandings still recomputes in memory.
       const leagueMatch = {
-        id: 'match-gd-1',
+        id: 109,
         type: 'league',
-        leagueId: 'league-uuid',
+        leagueId: 1,
         season: 1,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 3,
         awayScore: 1,
         status: MatchStatus.COMPLETED,
@@ -845,7 +845,7 @@ describe('MatchCompletionService data-flow review', () => {
       // been naively += homeScore - awayScore on the away row).
       standingRepository.findOne.mockResolvedValueOnce(
         makeStanding({
-          teamId: 'team-home',
+          teamId: 10,
           goalsFor: 5,
           goalsAgainst: 3,
           goalDifference: 0,
@@ -853,7 +853,7 @@ describe('MatchCompletionService data-flow review', () => {
       );
       standingRepository.findOne.mockResolvedValueOnce(
         makeStanding({
-          teamId: 'team-away',
+          teamId: 20,
           goalsFor: 4,
           goalsAgainst: 9,
           goalDifference: 0,
@@ -872,8 +872,8 @@ describe('MatchCompletionService data-flow review', () => {
       await (service as any).updateLeagueStandings(leagueMatch);
 
       const perTeamRows = standingRepository.save.mock.calls[0][0] as any[];
-      const homeRow = perTeamRows.find((r: any) => r.teamId === 'team-home');
-      const awayRow = perTeamRows.find((r: any) => r.teamId === 'team-away');
+      const homeRow = perTeamRows.find((r: any) => r.teamId === 10);
+      const awayRow = perTeamRows.find((r: any) => r.teamId === 20);
       // home: GF 5 + 3 = 8, GA 3 + 1 = 4 -> GD = +4
       expect(homeRow.goalDifference).toBe(4);
       // away: GF 4 + 1 = 5, GA 9 + 3 = 12 -> GD = -7
@@ -883,10 +883,10 @@ describe('MatchCompletionService data-flow review', () => {
       // the write path doesn't leave stale GD on a draw.
       jest.clearAllMocks();
       standingRepository.findOne.mockResolvedValueOnce(
-        makeStanding({ teamId: 'team-home', goalsFor: 8, goalsAgainst: 4 }),
+        makeStanding({ teamId: 10, goalsFor: 8, goalsAgainst: 4 }),
       );
       standingRepository.findOne.mockResolvedValueOnce(
-        makeStanding({ teamId: 'team-away', goalsFor: 5, goalsAgainst: 12 }),
+        makeStanding({ teamId: 20, goalsFor: 5, goalsAgainst: 12 }),
       );
       const qb2 = {
         where: jest.fn().mockReturnThis(),
@@ -899,17 +899,17 @@ describe('MatchCompletionService data-flow review', () => {
       standingRepository.save.mockResolvedValue([] as any);
       const draw = {
         ...leagueMatch,
-        id: 'match-gd-2',
+        id: 110,
         homeScore: 0,
         awayScore: 0,
       } as unknown as MatchEntity;
       await (service as any).updateLeagueStandings(draw);
       const drawRows = standingRepository.save.mock.calls[0][0] as any[];
       expect(
-        drawRows.find((r: any) => r.teamId === 'team-home').goalDifference,
+        drawRows.find((r: any) => r.teamId === 10).goalDifference,
       ).toBe(4);
       expect(
-        drawRows.find((r: any) => r.teamId === 'team-away').goalDifference,
+        drawRows.find((r: any) => r.teamId === 20).goalDifference,
       ).toBe(-7);
     });
   });
@@ -938,24 +938,24 @@ describe('MatchCompletionService data-flow review', () => {
         addOrderBy: jest.fn().mockReturnThis(),
         getMany: jest.fn().mockResolvedValue([
           makeStanding({
-            id: 's-b',
-            teamId: 'team-b',
+            id: 2,
+            teamId: 2,
             position: 1,
             points: 9,
             goalsFor: 7,
             goalsAgainst: 2,
           }),
           makeStanding({
-            id: 's-a',
-            teamId: 'team-a',
+            id: 1,
+            teamId: 1,
             position: 2,
             points: 9,
             goalsFor: 5,
             goalsAgainst: 3,
           }),
           makeStanding({
-            id: 's-c',
-            teamId: 'team-c',
+            id: 3,
+            teamId: 3,
             position: 3,
             points: 6,
             goalsFor: 4,
@@ -967,7 +967,7 @@ describe('MatchCompletionService data-flow review', () => {
 
       await (service as any).recalculateLeaguePositions(
         dataSource._txManager,
-        'league-uuid',
+        1,
         1,
       );
 
@@ -1000,24 +1000,24 @@ describe('MatchCompletionService data-flow review', () => {
         // team-c jumped from 3rd to 1st; team-a/b shifted down one.
         getMany: jest.fn().mockResolvedValue([
           makeStanding({
-            id: 's-c',
-            teamId: 'team-c',
+            id: 3,
+            teamId: 3,
             position: 3,
             points: 12,
             goalsFor: 9,
             goalsAgainst: 1,
           }),
           makeStanding({
-            id: 's-b',
-            teamId: 'team-b',
+            id: 2,
+            teamId: 2,
             position: 1,
             points: 9,
             goalsFor: 7,
             goalsAgainst: 2,
           }),
           makeStanding({
-            id: 's-a',
-            teamId: 'team-a',
+            id: 1,
+            teamId: 1,
             position: 2,
             points: 9,
             goalsFor: 5,
@@ -1029,7 +1029,7 @@ describe('MatchCompletionService data-flow review', () => {
 
       await (service as any).recalculateLeaguePositions(
         dataSource._txManager,
-        'league-uuid',
+        1,
         1,
       );
 
@@ -1156,7 +1156,7 @@ describe('MatchCompletionService data-flow review', () => {
         secondHalfInjuryTime: 3,
       } as unknown as MatchEntity;
       const tactic = {
-        teamId: 'team-home',
+        teamId: 10,
         lineupV2: {
           GK: 1,
           LB: 2,
@@ -1193,7 +1193,7 @@ describe('MatchCompletionService data-flow review', () => {
         secondHalfInjuryTime: 5,
       } as unknown as MatchEntity;
       const tactic = {
-        teamId: 'team-home',
+        teamId: 10,
         lineupV2: {
           GK: 1,
           LB: 2,
@@ -1243,7 +1243,7 @@ describe('MatchCompletionService data-flow review', () => {
         secondHalfInjuryTime: 4,
       } as unknown as MatchEntity;
       const tactic = {
-        teamId: 'team-home',
+        teamId: 10,
         lineupV2: {
           GK: 1,
           LB: 2,
@@ -1291,7 +1291,7 @@ describe('MatchCompletionService data-flow review', () => {
         secondHalfInjuryTime: 3,
       } as unknown as MatchEntity;
       const tactic = {
-        teamId: 'team-home',
+        teamId: 10,
         lineupV2: {
           GK: 1,
           LB: 2,
@@ -1326,7 +1326,7 @@ describe('MatchCompletionService data-flow review', () => {
         secondHalfInjuryTime: undefined,
       } as unknown as MatchEntity;
       const tactic = {
-        teamId: 'team-home',
+        teamId: 10,
         lineupV2: { GK: 1 },
         substitutionsV2: [],
       } as unknown as MatchTacticsEntity;
@@ -1343,7 +1343,7 @@ describe('MatchCompletionService data-flow review', () => {
   describe('notifyMatchResult', () => {
     const buildMatch = (overrides: Record<string, unknown> = {}) =>
       ({
-        id: 'match-1',
+        id: 1,
         season: 1,
         week: 7,
         round: 7,
@@ -1366,7 +1366,7 @@ describe('MatchCompletionService data-flow review', () => {
       expect(homeCall.type).toBe('MATCH_RESULT_WIN');
       expect(homeCall.messageKey).toBe('notification.matchResult');
       expect(homeCall.data).toMatchObject({
-        matchId: 'match-1',
+        matchId: 1,
         season: 1,
         week: 7,
         round: 7,
@@ -1382,7 +1382,7 @@ describe('MatchCompletionService data-flow review', () => {
         ticketRevenue: 143072,
       });
       // A retried completion must not append a second scoreline.
-      expect(homeCall.dedupeKey).toBe('match-result:match-1:home-user');
+      expect(homeCall.dedupeKey).toBe('match-result:1:home-user');
 
       const awayCall = (notificationRedis.create as jest.Mock).mock.calls[1][0];
       expect(awayCall.userId).toBe('away-user');
@@ -1394,7 +1394,7 @@ describe('MatchCompletionService data-flow review', () => {
     it('skips teams without a manager', async () => {
       await (service as any).notifyMatchResult(
         buildMatch({
-          awayTeam: { id: 'away-team', name: 'Bots', userId: null },
+          awayTeam: { id: 2, name: 'Bots', userId: null },
         }),
         1000,
         10000,
@@ -1420,13 +1420,13 @@ describe('MatchCompletionService data-flow review', () => {
   describe('updateTeamMoraleAndPerf & fan emotion by power', () => {
     it('updates morale & perfDelta under deterministic write locks and boosts underdog upsets more than favorite wins', async () => {
       const match = {
-        id: 'match-morale-1',
+        id: 111,
         type: 'league',
         isYouth: false,
         homeForfeit: false,
         awayForfeit: false,
-        homeTeamId: 'team-z',
-        awayTeamId: 'team-a',
+        homeTeamId: 9,
+        awayTeamId: 1,
         homeScore: 2,
         awayScore: 0,
         homePowerSnapshot: 400,
@@ -1441,14 +1441,14 @@ describe('MatchCompletionService data-flow review', () => {
       // Deterministic id ASC lock order: team-a first, then team-z
       mockTeamRepo.findOne
         .mockResolvedValueOnce({
-          id: 'team-a',
+          id: 1,
           isBot: false,
           morale: 5.5,
           rosterPower: 800,
           perfDelta: 0,
         })
         .mockResolvedValueOnce({
-          id: 'team-z',
+          id: 9,
           isBot: false,
           morale: 5.5,
           rosterPower: 400,
@@ -1457,15 +1457,15 @@ describe('MatchCompletionService data-flow review', () => {
 
       const expected = await (service as any).updateTeamMoraleAndPerf(match);
       expect(expected).not.toBeNull();
-      // Lock order must be sorted ASC ('team-a' before 'team-z')
-      expect(mockTeamRepo.findOne.mock.calls[0][0].where.id).toBe('team-a');
-      expect(mockTeamRepo.findOne.mock.calls[1][0].where.id).toBe('team-z');
+      // Lock order must be sorted ASC (1 before 9)
+      expect(mockTeamRepo.findOne.mock.calls[0][0].where.id).toBe(1);
+      expect(mockTeamRepo.findOne.mock.calls[1][0].where.id).toBe(9);
 
       const underdogWrite = mockTeamRepo.update.mock.calls.find(
-        (c: any[]) => c[0]?.id === 'team-z',
+        (c: any[]) => c[0]?.id === 9,
       );
       const favoriteWrite = mockTeamRepo.update.mock.calls.find(
-        (c: any[]) => c[0]?.id === 'team-a',
+        (c: any[]) => c[0]?.id === 1,
       );
       // Underdog winning 2-0 should gain substantial morale and positive perfDelta
       expect(underdogWrite?.[1].morale).toBeGreaterThan(6.1);
@@ -1477,15 +1477,15 @@ describe('MatchCompletionService data-flow review', () => {
 
     it('skips BOT teams and skips friendlies / youth / forfeits', async () => {
       const friendlyMatch = {
-        id: 'match-friendly',
+        id: 112,
         type: 'friendly',
         isYouth: false,
-        homeTeamId: 'team-home',
-        awayTeamId: 'team-away',
+        homeTeamId: 10,
+        awayTeamId: 20,
         homeScore: 2,
         awayScore: 1,
-        homeTeam: { id: 'team-home', eloRating: 1500 },
-        awayTeam: { id: 'team-away', eloRating: 1500 },
+        homeTeam: { id: 10, eloRating: 1500 },
+        awayTeam: { id: 20, eloRating: 1500 },
       } as unknown as MatchEntity;
 
       const res = await (service as any).updateTeamMoraleAndPerf(friendlyMatch);

@@ -27,7 +27,7 @@ export type ShortlistOutcome =
   | 'ended';
 
 export interface ShortlistRow {
-  auctionId: string;
+  auctionId: number;
   playerId: number;
   name: string;
   age: number;
@@ -42,9 +42,9 @@ export interface ShortlistRow {
   /** My highest bid on this auction, if any. */
   myBid: number | null;
   /** Leading bidder while live, buyer once sold. */
-  leaderTeamId: string | null;
+  leaderTeamId: number | null;
   leaderTeamName: string | null;
-  sellerTeamId: string;
+  sellerTeamId: number;
   sellerTeamName: string | null;
   expiresAt: string;
   /** Set once the auction left ACTIVE/SETTLING. */
@@ -86,14 +86,14 @@ export class TransferShortlistService {
   async getShortlist(userId: Uuid, now = new Date()): Promise<ShortlistResDto> {
     const team = await this.teamRepo.findOneBy({ userId });
     if (!team) throw new NotFoundException('User has no team');
-    const teamId = team.id as string;
+    const teamId = team.id;
     const since = new Date(now.getTime() - SHORTLIST_RETENTION_MS);
 
     const watches = await this.watchRepo.find({ where: { teamId: team.id } });
-    const watchedIds = new Set(watches.map((w) => w.auctionId as string));
+    const watchedIds = new Set(watches.map((w) => w.auctionId));
     const redisBidIds = await this.auctionRedisRepo
       .getTeamBidAuctions(teamId)
-      .catch(() => [] as string[]);
+      .catch(() => [] as number[]);
 
     const qb = this.auctionRepo
       .createQueryBuilder('a')
@@ -130,7 +130,7 @@ export class TransferShortlistService {
     const auctions = await qb.getMany();
 
     // Live bid history lives in Redis; fall back to the persisted copy.
-    const histories = new Map<string, BidRecord[]>();
+    const histories = new Map<number, BidRecord[]>();
     for (const a of auctions) {
       let history: BidRecord[] = a.bidHistory ?? [];
       if (LIVE.includes(a.status)) {
@@ -218,7 +218,7 @@ export class TransferShortlistService {
       startPrice: a.startPrice,
       bidCount: history.length,
       myBid,
-      leaderTeamId: (leader?.id as string) ?? null,
+      leaderTeamId: leader?.id ?? null,
       leaderTeamName: leader?.name ?? null,
       sellerTeamId: a.teamId,
       sellerTeamName: a.team?.name ?? null,

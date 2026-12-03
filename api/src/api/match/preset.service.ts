@@ -26,7 +26,7 @@ export class PresetService {
     private readonly playerRepository: Repository<PlayerEntity>,
   ) {}
 
-  async findAll(teamId: string): Promise<PresetResDto[]> {
+  async findAll(teamId: number): Promise<PresetResDto[]> {
     const presets = await this.presetRepository.find({
       where: { teamId },
       order: { isDefault: 'DESC', createdAt: 'DESC' },
@@ -35,7 +35,7 @@ export class PresetService {
     return presets.map((preset) => this.mapToResDto(preset));
   }
 
-  async findOne(teamId: string, presetId: string): Promise<PresetResDto> {
+  async findOne(teamId: number, presetId: number): Promise<PresetResDto> {
     const preset = await this.presetRepository.findOne({
       where: { id: presetId, teamId },
     });
@@ -47,7 +47,7 @@ export class PresetService {
     return this.mapToResDto(preset);
   }
 
-  async create(teamId: string, dto: CreatePresetReqDto): Promise<PresetResDto> {
+  async create(teamId: number, dto: CreatePresetReqDto): Promise<PresetResDto> {
     // Validate lineup
     const teamPlayers = await this.playerRepository.find({
       where: { teamId },
@@ -139,8 +139,8 @@ export class PresetService {
   }
 
   async update(
-    teamId: string,
-    presetId: string,
+    teamId: number,
+    presetId: number,
     dto: UpdatePresetReqDto,
   ): Promise<PresetResDto> {
     const preset = await this.presetRepository.findOne({
@@ -252,7 +252,7 @@ export class PresetService {
     return this.mapToResDto(updatedPreset);
   }
 
-  async delete(teamId: string, presetId: string): Promise<void> {
+  async delete(teamId: number, presetId: number): Promise<void> {
     const preset = await this.presetRepository.findOne({
       where: { id: presetId, teamId },
     });

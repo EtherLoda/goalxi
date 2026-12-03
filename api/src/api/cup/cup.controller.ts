@@ -1,4 +1,3 @@
-import { Uuid } from '@/common/types/common.type';
 import { Public } from '@/decorators/public.decorator';
 import {
   Controller,
@@ -41,7 +40,7 @@ export class CupController {
   @Public()
   @Get(':id')
   @HttpCode(HttpStatus.OK)
-  async findOne(@Param('id') id: Uuid): Promise<CupResDto> {
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<CupResDto> {
     return this.cupService.findOne(id);
   }
 
@@ -55,7 +54,9 @@ export class CupController {
   @Public()
   @Get(':id/bracket')
   @HttpCode(HttpStatus.OK)
-  async findBracket(@Param('id') id: Uuid): Promise<CupBracketResDto> {
+  async findBracket(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<CupBracketResDto> {
     return this.cupService.findBracket(id);
   }
 
@@ -68,7 +69,7 @@ export class CupController {
   @Get(':id/rounds/:round/matches')
   @HttpCode(HttpStatus.OK)
   async findRoundMatches(
-    @Param('id') id: Uuid,
+    @Param('id', ParseIntPipe) id: number,
     @Param('round', ParseIntPipe) round: number,
   ): Promise<CupBracketResDto> {
     const bracket = await this.cupService.findBracket(id);

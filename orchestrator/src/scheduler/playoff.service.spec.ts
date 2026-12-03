@@ -38,7 +38,7 @@ describe('PlayoffService', () => {
 
   // Pyramid fixtures (1 + 4 + 16 + 64).
   const TIER1: Partial<LeagueEntity> = {
-    id: 'tier1-id' as any,
+    id: 1,
     name: 'Tier 1',
     tier: 1,
     tierDivision: 1,
@@ -50,7 +50,7 @@ describe('PlayoffService', () => {
   };
 
   const TIER2_D1: Partial<LeagueEntity> = {
-    id: 'tier2-d1-id' as any,
+    id: 2,
     name: 'Tier 2 D1',
     tier: 2,
     tierDivision: 1,
@@ -58,35 +58,35 @@ describe('PlayoffService', () => {
     promotionSlots: 1,
     playoffSlots: 4,
     relegationSlots: 4,
-    parentLeagueId: 'tier1-id' as any,
+    parentLeagueId: 1,
   };
 
   const TIER2_D2: Partial<LeagueEntity> = {
-    id: 'tier2-d2-id' as any,
+    id: 3,
     name: 'Tier 2 D2',
     tier: 2,
     tierDivision: 2,
     maxTeams: 16,
-    parentLeagueId: 'tier1-id' as any,
+    parentLeagueId: 1,
   };
 
   const TIER3_D1: Partial<LeagueEntity> = {
-    id: 'tier3-d1-id' as any,
+    id: 4,
     name: 'Tier 3 D1',
     tier: 3,
     tierDivision: 1,
     maxTeams: 16,
-    parentLeagueId: 'tier2-d1-id' as any,
+    parentLeagueId: 2,
   };
 
   // L2-D2's only child used in one regression.
   const TIER3_D5: Partial<LeagueEntity> = {
-    id: 'tier3-d5-id' as any,
+    id: 5,
     name: 'Tier 3 D5',
     tier: 3,
     tierDivision: 5,
     maxTeams: 16,
-    parentLeagueId: 'tier2-d2-id' as any,
+    parentLeagueId: 3,
   };
 
   beforeEach(async () => {
@@ -151,17 +151,17 @@ describe('PlayoffService', () => {
         .mockResolvedValueOnce([]);
 
       const t1Standings = [
-        { teamId: 't1-9', position: 9, team: { id: 't1-9', name: 'T1-9' } },
-        { teamId: 't1-13', position: 13, team: { id: 't1-13', name: 'T1-13' } },
+        { teamId: 109, position: 9, team: { id: 109, name: 'T1-9' } },
+        { teamId: 113, position: 13, team: { id: 113, name: 'T1-13' } },
       ];
       const l2d1Standings = [
-        { teamId: 'l2d1-2', position: 2, team: { id: 'l2d1-2', name: 'A' } },
-        { teamId: 'l2d1-9', position: 9, team: { id: 'l2d1-9', name: 'B' } },
+        { teamId: 202, position: 2, team: { id: 202, name: 'A' } },
+        { teamId: 209, position: 9, team: { id: 209, name: 'B' } },
       ];
       const l3d1Standing2 = {
-        teamId: 'l3d1-2',
+        teamId: 302,
         position: 2,
-        team: { id: 'l3d1-2', name: 'E' },
+        team: { id: 302, name: 'E' },
       };
 
       // standings.find order: T1 first, then L2-D1.
@@ -177,7 +177,7 @@ describe('PlayoffService', () => {
       //   T1 lower-boundary:       (1) L2-D1 #2 → l2d1-2
       //   L2-D1 lower-boundary:     (2) L3-D1 #2 → l3d1Standing2
       const findOneQueue: any[] = [
-        { teamId: 'l2d1-2', position: 2, team: { id: 'l2d1-2', name: 'A' } }, // (1)
+        { teamId: 202, position: 2, team: { id: 202, name: 'A' } }, // (1)
         l3d1Standing2, // (2)
       ];
       let findOneIdx = 0;
@@ -203,26 +203,26 @@ describe('PlayoffService', () => {
       // (a) T1 lower-boundary: T1 #9 (home) vs L2-D1 #2 (away)
       const t1Lower = result.find(
         (m) =>
-          m.homeLeagueId === 'tier1-id' &&
-          m.homeTeamId === 't1-9' &&
-          m.awayTeamId === 'l2d1-2',
+          m.homeLeagueId === 1 &&
+          m.homeTeamId === 109 &&
+          m.awayTeamId === 202,
       );
       expect(t1Lower).toMatchObject({
-        homeLeagueId: 'tier1-id',
-        awayLeagueId: 'tier2-d1-id',
+        homeLeagueId: 1,
+        awayLeagueId: 2,
         week: GAME_SETTINGS.SEASON_LENGTH_WEEKS,
       });
 
       // (b) L2-D1 lower-boundary: L2-D1 #9 (home) vs L3-D1 #2 (away)
       const l2d1Lower = result.find(
         (m) =>
-          m.homeLeagueId === 'tier2-d1-id' &&
-          m.homeTeamId === 'l2d1-9' &&
-          m.awayTeamId === 'l3d1-2',
+          m.homeLeagueId === 2 &&
+          m.homeTeamId === 209 &&
+          m.awayTeamId === 302,
       );
       expect(l2d1Lower).toMatchObject({
-        homeLeagueId: 'tier2-d1-id',
-        awayLeagueId: 'tier3-d1-id',
+        homeLeagueId: 2,
+        awayLeagueId: 4,
         week: GAME_SETTINGS.SEASON_LENGTH_WEEKS,
       });
     });

@@ -27,7 +27,7 @@ import {
 interface ProjectionRow {
   playerId: number;
   playerName: string;
-  coachId: string;
+  coachId: number;
   coachName: string;
   coachRole: string;
   trainedSkill: string | null;
@@ -341,23 +341,23 @@ function TrainingPageContent() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [trainingPreview, setTrainingPreview] = useState<TrainingPlayer[]>([]);
   const [rosterLock, setRosterLock] = useState<TrainingRosterLock | null>(null);
-  const [assignments, setAssignments] = useState<Map<string, CoachAssignment[]>>(new Map());
+  const [assignments, setAssignments] = useState<Map<number, CoachAssignment[]>>(new Map());
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [editingTrainedSkillCoachId, setEditingTrainedSkillCoachId] = useState<string | null>(null);
+  const [editingTrainedSkillCoachId, setEditingTrainedSkillCoachId] = useState<number | null>(null);
   const [newTrainedSkill, setNewTrainedSkill] = useState<string>("");
   const [isUpdatingSkill, setIsUpdatingSkill] = useState(false);
 
   const [draggedPlayer, setDraggedPlayer] = useState<{ playerId: number; playerName: string; isGoalkeeper: boolean } | null>(null);
-  const [dragOverCoachId, setDragOverCoachId] = useState<string | null>(null);
+  const [dragOverCoachId, setDragOverCoachId] = useState<number | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [sort, setSort] = useState<SquadSort>(DEFAULT_SQUAD_SORT);
   const [workspaceView, setWorkspaceView] = useState<"assign" | "projection">("assign");
 
-  const [pendingAssignments, setPendingAssignments] = useState<Map<string, Set<number>>>(new Map());
+  const [pendingAssignments, setPendingAssignments] = useState<Map<number, Set<number>>>(new Map());
   const [pendingRemovals, setPendingRemovals] = useState<
-    Map<string, { coachId: string; playerId: number }>
+    Map<string, { coachId: number; playerId: number }>
   >(new Map());
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [latestUpdate, setLatestUpdate] = useState<TrainingUpdate | null>(null);
@@ -367,7 +367,7 @@ function TrainingPageContent() {
   const [availableUpdates, setAvailableUpdates] = useState<{ season: number; week: number }[]>([]);
   const [currentGame, setCurrentGame] = useState<{ season: number; week: number }>({ season: 1, week: 1 });
 
-  const pendingKey = (coachId: string, playerId: number) => `${coachId}::${playerId}`;
+  const pendingKey = (coachId: number, playerId: number) => `${coachId}::${playerId}`;
 
   const getMaxWeekForSeason = (season: number): number => {
     if (season === currentGame.season) return currentGame.week;
@@ -415,7 +415,7 @@ function TrainingPageContent() {
         const coachIds = staff.map((member) => member.id);
         Promise.all(coachIds.map((id) => api.staff.getAssignments(id))).then((assignmentLists) => {
           if (cancelled) return;
-          const map = new Map<string, CoachAssignment[]>();
+          const map = new Map<number, CoachAssignment[]>();
           coachIds.forEach((id, index) => map.set(id, assignmentLists[index]));
           setAssignments(map);
         });
@@ -453,7 +453,7 @@ function TrainingPageContent() {
 
   // What the roster rail shows next to a player: committed or pending.
   const playerCoachMap = useMemo(() => {
-    const map = new Map<number, { coachId: string; coachName: string; coachRole: string; pending: boolean }>();
+    const map = new Map<number, { coachId: number; coachName: string; coachRole: string; pending: boolean }>();
     assignments.forEach((list, coachId) => {
       const coach = staffList.find((member) => member.id === coachId);
       list.forEach((assignment) => {
@@ -502,7 +502,7 @@ function TrainingPageContent() {
   const totalSlots = specializedCoaches.length * MAX_PLAYERS_PER_COACH;
 
   const getDisplayedPlayers = useCallback(
-    (coachId: string): CoachPlayerWithGK[] => {
+    (coachId: number): CoachPlayerWithGK[] => {
       const current = assignments.get(coachId) || [];
       const pendingAddIds = pendingAssignments.get(coachId) || new Set<number>();
       const currentAfterRemovals: CoachPlayerWithGK[] = current
@@ -528,7 +528,7 @@ function TrainingPageContent() {
         const preview = trainingPreview.find((player) => player.playerId === playerId);
         const roster = players.find((player) => player.id === playerId);
         return {
-          id: `pending-${playerId}`,
+          id: -playerId,
           playerId,
           coachId,
           playerName: preview?.playerName ?? roster?.name ?? String(playerId),
@@ -557,7 +557,7 @@ function TrainingPageContent() {
     addPendingAssignment(coach.id, selectedPlayer.id, selectedPlayer.isGoalkeeper);
   };
 
-  const addPendingAssignment = (coachId: string, playerId: number, isGoalkeeper: boolean) => {
+  const addPendingAssignment = (coachId: number, playerId: number, isGoalkeeper: boolean) => {
     const coach = staffList.find((member) => member.id === coachId);
     if (!coach) return;
 
@@ -634,20 +634,20 @@ function TrainingPageContent() {
     setDragOverCoachId(null);
   };
 
-  const handleDragOver = (event: React.DragEvent, coachId: string) => {
+  const handleDragOver = (event: React.DragEvent, coachId: number) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     setDragOverCoachId(coachId);
   };
 
-  const handleDrop = (event: React.DragEvent, coachId: string) => {
+  const handleDrop = (event: React.DragEvent, coachId: number) => {
     event.preventDefault();
     if (!draggedPlayer) return;
     addPendingAssignment(coachId, draggedPlayer.playerId, draggedPlayer.isGoalkeeper);
     handleDragEnd();
   };
 
-  const handleUnassign = (coachId: string, playerId: number) => {
+  const handleUnassign = (coachId: number, playerId: number) => {
     const isPendingAdd = pendingAssignments.get(coachId)?.has(playerId) || false;
     if (isPendingAdd) {
       setPendingAssignments((prev) => {
@@ -685,7 +685,7 @@ function TrainingPageContent() {
 
       const coachIds = staffList.map((member) => member.id);
       const assignmentLists = await Promise.all(coachIds.map((id) => api.staff.getAssignments(id)));
-      const map = new Map<string, CoachAssignment[]>();
+      const map = new Map<number, CoachAssignment[]>();
       coachIds.forEach((id, index) => map.set(id, assignmentLists[index]));
       setAssignments(map);
       setPendingAssignments(new Map());
@@ -707,7 +707,7 @@ function TrainingPageContent() {
     setPendingRemovals(new Map());
   };
 
-  const handleUpdateTrainedSkill = async (coachId: string, coachRole: string) => {
+  const handleUpdateTrainedSkill = async (coachId: number, coachRole: string) => {
     const skillToSave = newTrainedSkill || COACH_SKILLS[coachRole]?.[0]?.value;
     if (!skillToSave) return;
     setIsUpdatingSkill(true);

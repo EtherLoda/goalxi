@@ -12,7 +12,7 @@ import {
   DEFAULT_OVR_MAX,
   ACTIVE_SPECIALTIES,
 } from '../index';
-import type { LeagueEntity, TeamEntity, Uuid } from '../index';
+import type { LeagueEntity, TeamEntity } from '../index';
 import type { EntityManager } from 'typeorm';
 
 /**
@@ -78,7 +78,7 @@ const noopEntityManager = (): any => {
 };
 
 const sampleLeague = {
-  id: 'league-1' as Uuid,
+  id: 1,
   tier: 4,
   tierDivision: 1,
   maxTeams: 16,
@@ -404,7 +404,7 @@ describe('createTeam — isBot vs manager difference', () => {
 
 describe('createTeam — existingTeamId (onboarding claim)', () => {
   it('preserves the existing team id and mutates only ownership + name', async () => {
-    const existingId = 'preserved-uuid' as Uuid;
+    const existingId = 42;
     const existingTeam = {
       id: existingId,
       name: 'Bot Original',
@@ -470,7 +470,7 @@ describe('createTeam — existingTeamId (onboarding claim)', () => {
         nationality: 'CN',
         isBot: false,
         userId: 'user-mgr',
-        existingTeamId: 'nonexistent' as Uuid,
+        existingTeamId: 999999,
       }),
     ).rejects.toThrow(/existingTeamId/);
   });
@@ -482,7 +482,7 @@ describe('createTeam — existingTeamId (onboarding claim)', () => {
    * city-based name from the init `enrichAllTeams` pass.
    */
   it('auto-renames the new stadium to `${teamName} Stadium` on claim', async () => {
-    const existingId = 'preserved-uuid' as Uuid;
+    const existingId = 42;
     const existingTeam = {
       id: existingId,
       name: 'Bot Original',
@@ -560,7 +560,7 @@ describe('createTeam — existingTeamId (onboarding claim)', () => {
    * the dashboard's 30 historical-match TBD column.
    */
   it('re-links the team\'s historical matches to the new stadium', async () => {
-    const existingId = 'preserved-uuid' as Uuid;
+    const existingId = 42;
     const existingTeam = {
       id: existingId,
       name: 'Bot Original',

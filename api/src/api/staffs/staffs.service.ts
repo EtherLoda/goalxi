@@ -131,7 +131,7 @@ export class StaffsService implements OnModuleInit {
    * the MAX_STAFF_PER_TEAM cap, so they must not appear in (or count toward)
    * the senior list, the senior cost summary or the senior training board.
    */
-  async findByTeam(teamId: string): Promise<StaffEntity[]> {
+  async findByTeam(teamId: number): Promise<StaffEntity[]> {
     const staff = await this.staffRepo.find({
       where: { teamId, isActive: true },
       order: { role: 'ASC' },
@@ -143,7 +143,7 @@ export class StaffsService implements OnModuleInit {
    * Get the active team doctor for a team, if any.
    * Returns the highest-level active doctor; null when the team has none.
    */
-  async findDoctorByTeam(teamId: string): Promise<StaffEntity | null> {
+  async findDoctorByTeam(teamId: number): Promise<StaffEntity | null> {
     return this.staffRepo.findOne({
       where: {
         teamId,
@@ -155,7 +155,7 @@ export class StaffsService implements OnModuleInit {
   }
 
   /** Get single staff */
-  async findOne(id: string): Promise<StaffEntity> {
+  async findOne(id: number): Promise<StaffEntity> {
     const staff = await this.staffRepo.findOne({ where: { id } });
     if (!staff) throw new NotFoundException('Staff not found');
     return staff;
@@ -163,7 +163,7 @@ export class StaffsService implements OnModuleInit {
 
   /** Sign a new staff contract */
   async hire(
-    teamId: string,
+    teamId: number,
     role: StaffRole,
     level: StaffLevel,
     userId: string,
@@ -238,7 +238,7 @@ export class StaffsService implements OnModuleInit {
       }
     }
 
-    const team = await this.teamRepo.findOne({ where: { id: teamId as Uuid } });
+    const team = await this.teamRepo.findOne({ where: { id: teamId } });
     if (!team) throw new NotFoundException('Team not found');
 
     // Contract is one season long, in real days.
@@ -301,7 +301,7 @@ export class StaffsService implements OnModuleInit {
   }
 
   /** Fire a staff member - pay termination fee */
-  async fire(staffId: string, userId: string): Promise<void> {
+  async fire(staffId: number, userId: string): Promise<void> {
     const staff = await this.findOne(staffId);
     if (!staff.isActive)
       throw new BadRequestException('Staff already inactive');
@@ -344,7 +344,7 @@ export class StaffsService implements OnModuleInit {
     }
 
     const finance = await this.financeRepo.findOne({
-      where: { teamId: staff.teamId as Uuid },
+      where: { teamId: staff.teamId },
     });
     if (!finance || finance.balance < terminationFee) {
       throw new BadRequestException('Insufficient funds for termination fee');
@@ -357,13 +357,13 @@ export class StaffsService implements OnModuleInit {
     // Record termination fee transaction (non-critical, staff already deactivated)
     try {
       await this.financeService.processTransaction(
-        staff.teamId as Uuid,
+        staff.teamId,
         -terminationFee,
         TransactionType.STAFF_EXPENSES,
         season,
         week,
         `Termination fee for ${staff.name} (${staff.role})`,
-        staff.id,
+        String(staff.id),
       );
     } catch (error) {
       this.logger.error('Failed to record termination fee transaction', error);
@@ -387,7 +387,7 @@ export class StaffsService implements OnModuleInit {
 
   /** Toggle auto-renewal */
   async setAutoRenew(
-    staffId: string,
+    staffId: number,
     autoRenew: boolean,
   ): Promise<StaffEntity> {
     const staff = await this.findOne(staffId);
@@ -402,7 +402,7 @@ export class StaffsService implements OnModuleInit {
    * `['pace', 'strength']`). FITNESS_COACH and TEAM_DOCTOR are not
    * assignable and therefore accept no trained skill. */
   async updateTrainedSkill(
-    staffId: string,
+    staffId: number,
     trainedSkill: string | null,
   ): Promise<StaffEntity> {
     const staff = await this.findOne(staffId);
@@ -430,7 +430,7 @@ export class StaffsService implements OnModuleInit {
    * one coach assignment; assigning a new coach replaces the old one.
    */
   async assignPlayer(
-    coachId: string,
+    coachId: number,
     playerId: number,
   ): Promise<CoachPlayerAssignmentEntity> {
     const coach = await this.findOne(coachId);
@@ -518,7 +518,7 @@ export class StaffsService implements OnModuleInit {
   }
 
   /** Unassign a player from a coach */
-  async unassignPlayer(coachId: string, playerId: number): Promise<void> {
+  async unassignPlayer(coachId: number, playerId: number): Promise<void> {
     const assignment = await this.assignmentRepo.findOne({
       where: { coachId, playerId },
     });
@@ -530,7 +530,7 @@ export class StaffsService implements OnModuleInit {
 
   /** Get all assignments for a coach */
   async getAssignmentsByCoach(
-    coachId: string,
+    coachId: number,
   ): Promise<CoachPlayerAssignmentEntity[]> {
     return this.assignmentRepo.find({
       where: { coachId },
@@ -549,7 +549,7 @@ export class StaffsService implements OnModuleInit {
   }
 
   /** Get assignment count for a coach */
-  async getAssignmentCount(coachId: string): Promise<number> {
+  async getAssignmentCount(coachId: number): Promise<number> {
     return this.assignmentRepo.count({ where: { coachId } });
   }
 

@@ -1,13 +1,13 @@
 import type { MatchEvent } from "@/lib/api";
 import { buildChanceBreakdown } from "./chance-breakdown";
 
-const HOME = "team-home";
-const AWAY = "team-away";
+const HOME = 1;
+const AWAY = 2;
 
 function ev(partial: Partial<MatchEvent> & { type: string }): MatchEvent {
   return {
     id: partial.id ?? `${partial.type}-${Math.random().toString(36).slice(2)}`,
-    matchId: "m1",
+    matchId: 1,
     minute: partial.minute ?? 10,
     second: 0,
     typeName: partial.typeName ?? partial.type,
@@ -158,7 +158,7 @@ describe("buildChanceBreakdown", () => {
     const events = [
       ev({ type: "save", teamId: HOME, data: { lane: "right", shot: {} } }),
       ev({ type: "save", teamId: AWAY, data: { lane: "right", shot: {} } }),
-      ev({ type: "save", teamId: "someone-else", data: { lane: "right", shot: {} } }),
+      ev({ type: "save", teamId: 99, data: { lane: "right", shot: {} } }),
       ev({ type: "save", data: { lane: "right", shot: {} } }),
     ];
 

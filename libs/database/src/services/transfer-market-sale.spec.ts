@@ -16,11 +16,11 @@ const potential: PlayerSkills = {
 };
 
 const input = (over: Partial<MarketSaleInput> = {}): MarketSaleInput => ({
-  transferTransactionId: "tx-1",
+  transferTransactionId: "1",
   auction: {
-    id: "auction-1",
+    id: 1,
     startPrice: 500_000,
-    bidHistory: [{ teamId: "a" }, { teamId: "b" }, { teamId: "a" }],
+    bidHistory: [{ teamId: 10 }, { teamId: 20 }, { teamId: 10 }],
   },
   player: {
     id: 42,
@@ -35,8 +35,8 @@ const input = (over: Partial<MarketSaleInput> = {}): MarketSaleInput => ({
     experience: 3.5,
     currentInjuryValue: 0,
   },
-  seller: { id: "seller", name: "Shanghai" },
-  buyer: { id: "buyer", name: "Beijing" },
+  seller: { id: 1, name: "Shanghai" },
+  buyer: { id: 2, name: "Beijing" },
   price: 1_200_000,
   season: 4,
   gameDay: 1000 + 21 * 77 + 30,
@@ -74,7 +74,7 @@ describe("buildMarketSale", () => {
   it("flags no competition, start-price sales and injuries", () => {
     const row = buildMarketSale(
       input({
-        auction: { id: "auction-1", startPrice: 1_200_000, bidHistory: [{ teamId: "a" }] },
+        auction: { id: 1, startPrice: 1_200_000, bidHistory: [{ teamId: 10 }] },
         player: { ...input().player, currentInjuryValue: 3 },
       }),
     );

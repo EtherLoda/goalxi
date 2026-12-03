@@ -56,7 +56,7 @@ export class TrainingService implements OnModuleInit {
    * number actually applied to the player in the Friday 12:00 UTC tick.
    */
   async getWeeklyTrainingPreview(
-    teamId: string,
+    teamId: number,
     staminaIntensity: number,
   ): Promise<TrainingPreviewDto[]> {
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
@@ -88,7 +88,7 @@ export class TrainingService implements OnModuleInit {
     const playerAssignments = new Map<
       number,
       Array<{
-        coachId: string;
+        coachId: number;
         coachName: string;
         coachLevel: number;
         trainedSkill?: string | null;
@@ -99,7 +99,7 @@ export class TrainingService implements OnModuleInit {
       for (const entry of lock.entries ?? []) {
         const list = playerAssignments.get(entry.playerId) ?? [];
         list.push({
-          coachId: entry.coachId,
+          coachId: Number(entry.coachId),
           coachName: entry.coachName,
           coachLevel: entry.coachLevel,
           trainedSkill: entry.trainedSkill,
@@ -132,7 +132,7 @@ export class TrainingService implements OnModuleInit {
 
       const myAssignments = playerAssignments.get(player.id) ?? [];
       const coachInputs: CoachAssignmentInput[] = [];
-      let firstCoachId: string | undefined;
+      let firstCoachId: number | undefined;
       let firstCoachName: string | undefined;
       let firstCoachTrainedSkill: string | null = null;
       for (const assignment of myAssignments) {
@@ -214,7 +214,7 @@ export class TrainingService implements OnModuleInit {
    * Friday 10:00 UTC; after it the preview is driven by the frozen
    * snapshot instead of the live assignment table.
    */
-  async getRosterLock(teamId: string): Promise<TrainingRosterLockDto> {
+  async getRosterLock(teamId: number): Promise<TrainingRosterLockDto> {
     const { season, week } = currentSeasonWeek(new Date(), this.gameStart);
     const lock = await this.rosterLockRepo.findOne({
       where: { teamId, season, week },
@@ -308,7 +308,7 @@ export class TrainingService implements OnModuleInit {
    * Get the latest training update for a team
    */
   async getLatestTrainingUpdate(
-    teamId: string,
+    teamId: number,
   ): Promise<TrainingUpdateEntity | null> {
     const update = await this.trainingUpdateRepo.findOne({
       where: { teamId },
@@ -321,7 +321,7 @@ export class TrainingService implements OnModuleInit {
    * Get training update for a team by season and week
    */
   async getTrainingUpdateBySeasonWeek(
-    teamId: string,
+    teamId: number,
     season: number,
     week: number,
   ): Promise<TrainingUpdateEntity | null> {
@@ -335,7 +335,7 @@ export class TrainingService implements OnModuleInit {
    * Get all training update seasons/weeks available for a team
    */
   async getAvailableTrainingUpdates(
-    teamId: string,
+    teamId: number,
   ): Promise<{ season: number; week: number }[]> {
     const updates = await this.trainingUpdateRepo
       .createQueryBuilder('tu')
@@ -359,7 +359,7 @@ export interface TrainingSkillDto {
 export interface TrainingPreviewDto {
   playerId: number;
   playerName: string;
-  assignedCoachId?: string;
+  assignedCoachId?: number;
   assignedCoachName?: string;
   /** Fixed target skill for the assigned coach; null/undefined means random. */
   trainedSkill?: string | null;

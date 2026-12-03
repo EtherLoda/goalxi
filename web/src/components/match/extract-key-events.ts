@@ -201,8 +201,8 @@ function classifyEvent(ev: MatchEvent): EventCategory {
 export function extractKeyEvents(
   events: MatchEvent[],
   rosterById: Map<string, { name: string }>,
-  homeTeamId?: string | null,
-  awayTeamId?: string | null,
+  homeTeamId?: number | string | null,
+  awayTeamId?: number | string | null,
   locale: 'zh' | 'en' = 'zh',
 ): EventEntry[] {
   const entries: EventEntry[] = [];

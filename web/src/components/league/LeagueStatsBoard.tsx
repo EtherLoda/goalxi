@@ -20,9 +20,9 @@ import type {
 interface LeagueStatsBoardProps {
   stats: LeagueStats;
   locale: string;
-  leagueId: string;
+  leagueId: number | string;
   /** Rows belonging to the viewer's club get a tint — they are the reason to look. */
-  userTeamId?: string;
+  userTeamId?: number | null;
 }
 
 /**
@@ -184,9 +184,9 @@ function LeaderboardCard({
   title: string;
   rows: (LeagueBoardEntry | LeagueCardEntry)[];
   isCards: boolean;
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale: string;
-  leagueId: string;
+  leagueId: number | string;
   metric: LeagueBoardMetric;
 }) {
   const t = useTranslations("league.stats");
@@ -293,7 +293,7 @@ function ClubTable({
   locale,
 }: {
   rows: LeagueTeamStatsRow[];
-  userTeamId?: string;
+  userTeamId?: number | null;
   locale: string;
 }) {
   const t = useTranslations("league.stats");

@@ -36,8 +36,8 @@ export default function Sidebar() {
   // shown for one frame after leaving view mode.
   const [fetchedViewTeam, setFetchedViewTeam] = useState<Team | null>(null);
   const [fetchedViewAcademy, setFetchedViewAcademy] = useState<{
-    teamId: string;
-    academyId: string | null;
+    teamId: number;
+    academyId: number | null;
   } | null>(null);
   const viewingOther = !myTeam && Boolean(viewTeamId);
 

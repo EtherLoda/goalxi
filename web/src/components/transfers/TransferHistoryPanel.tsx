@@ -9,7 +9,7 @@ import { playerInitials } from "@/lib/player-name";
 import { TeamViewLink } from "@/components/transfers/TeamViewLink";
 
 interface TransferHistoryPanelProps {
-  team: { id: string; name: string } | null;
+  team: { id: number; name: string } | null | undefined;
   locale: string;
 }
 

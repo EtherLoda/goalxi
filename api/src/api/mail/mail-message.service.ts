@@ -33,7 +33,7 @@ export class MailMessageService {
 
   async sendMessage(
     userId: Uuid,
-    threadId: Uuid,
+    threadId: number,
     dto: SendMessageReqDto,
   ): Promise<SendMessageResponseDto> {
     const body = dto.body.trim();
@@ -115,7 +115,7 @@ export class MailMessageService {
 
   async markRead(
     userId: Uuid,
-    threadId: Uuid,
+    threadId: number,
   ): Promise<MailMarkReadResponseDto> {
     await this.threadService.getThreadContext(userId, threadId);
 

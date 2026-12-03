@@ -7,15 +7,15 @@ import type { MailReference } from "@/lib/api";
 
 /**
  * Matches the server-side reference grammar:
- *   @123                       → PLAYER
- *   #550e8400-e29b-41d4-a716-446655440000 → MATCH
+ *   @123 → PLAYER
+ *   #456 → MATCH
  *
- * The lookbehind keeps e-mail addresses (`foo@123`) and already-linked
- * fragments from being re-tokenised. Keep this in sync with
+ * The lookbehind keeps e-mail addresses (`foo@123`), URL fragments (`/page#123`),
+ * and hex color codes from being re-tokenised. Keep this in sync with
  * `api/src/api/mail/mail.constants.ts`.
  */
 const TOKEN_RE =
-  /(?<![\w@#/])(?:@([1-9]\d{0,9})|#([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))/g;
+  /(?<![\w@#/])(?:@([1-9]\d{0,9})|#([1-9]\d{0,9}))\b/g;
 
 interface MailReferenceTextProps {
   body: string;
@@ -29,10 +29,7 @@ export function MailReferenceText({
 }: MailReferenceTextProps) {
   const locale = useLocale();
   const byKey = new Map(
-    references.map((ref) => [
-      `${ref.type}:${ref.type === "MATCH" ? ref.id.toLowerCase() : ref.id}`,
-      ref,
-    ]),
+    references.map((ref) => [`${ref.type}:${ref.id}`, ref]),
   );
 
   const nodes: ReactNode[] = [];
@@ -48,13 +45,11 @@ export function MailReferenceText({
     const matchId = match[2];
     const type = playerId ? "PLAYER" : "MATCH";
     const id = playerId ?? matchId ?? "";
-    const ref = byKey.get(
-      `${type}:${type === "MATCH" ? id.toLowerCase() : id}`,
-    );
+    const ref = byKey.get(`${type}:${id}`);
     const href =
       type === "PLAYER"
         ? `/${locale}/players/${id}`
-        : `/${locale}/matches/${id.toLowerCase()}`;
+        : `/${locale}/matches/${id}`;
     const label = ref?.label ?? match[0];
 
     nodes.push(

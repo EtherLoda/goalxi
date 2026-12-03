@@ -44,7 +44,7 @@ function baseDraft(overrides: Partial<TacticsDraft> = {}): TacticsDraft {
     bench: { BENCH_CB: ID_BENCH_1 },
     pitchWidth: 'wide',
     defensiveLine: 'high',
-    activePresetId: 'preset-1',
+    activePresetId: 1,
     isDirty: true,
     ...overrides,
   };
@@ -116,13 +116,13 @@ describe('flattenLineup', () => {
 describe('serializeTactics', () => {
   it('produces a complete SubmitTacticsPayload', () => {
     const draft = baseDraft();
-    const result = serializeTactics('match-1', 'team-1', draft);
-    expect(result._matchId).toBe('match-1');
-    expect(result.teamId).toBe('team-1');
+    const result = serializeTactics(1, 1, draft);
+    expect(result._matchId).toBe(1);
+    expect(result.teamId).toBe(1);
     expect(result.formation).toBe('4-3-3');
     expect(result.pitchWidth).toBe('wide');
     expect(result.defensiveLine).toBe('high');
-    expect(result.presetId).toBe('preset-1');
+    expect(result.presetId).toBe(1);
     expect(result.lineup['GK']).toBe(ID_GK);
     expect(result.lineup['BENCH_CB']).toBe(ID_BENCH_1);
   });
@@ -131,7 +131,7 @@ describe('serializeTactics', () => {
     const draft = baseDraft({
       events: [{ kind: 'sub', minute: 60, outId: ID_CMF_1, inId: ID_BENCH_1 }],
     });
-    const result = serializeTactics('m', 't', draft);
+    const result = serializeTactics(1, 2, draft);
     expect(result.substitutions).toEqual([{ minute: 60, out: ID_CMF_1, in: ID_BENCH_1 }]);
   });
 
@@ -139,7 +139,7 @@ describe('serializeTactics', () => {
     const draft = baseDraft({
       events: [{ kind: 'move', minute: 70, playerId: ID_CMF_1, toSlot: 'CAML' }],
     });
-    const result = serializeTactics('m', 't', draft);
+    const result = serializeTactics(1, 2, draft);
     expect(result.instructions.moves).toEqual([
       { minute: 70, player: ID_CMF_1, position: 'CAML' },
     ]);
@@ -152,7 +152,7 @@ describe('serializeTactics', () => {
         { kind: 'move', minute: 70, playerId: 3, toSlot: 'CF', condition: 'trailing' },
       ],
     });
-    const result = serializeTactics('m', 't', draft);
+    const result = serializeTactics(1, 2, draft);
     expect(result.substitutions[0]).toEqual({
       minute: 60, out: 1, in: 2, condition: 'leading',
     });
@@ -167,19 +167,19 @@ describe('serializeTactics', () => {
         { kind: 'sub', minute: 60, outId: 1, inId: 2, condition: 'always' },
       ],
     });
-    const result = serializeTactics('m', 't', draft);
+    const result = serializeTactics(1, 2, draft);
     expect(result.substitutions[0]).not.toHaveProperty('condition');
   });
 
   it('produces empty arrays when no events', () => {
-    const result = serializeTactics('m', 't', baseDraft());
+    const result = serializeTactics(1, 2, baseDraft());
     expect(result.substitutions).toEqual([]);
     expect(result.instructions.moves).toEqual([]);
   });
 
   it('passes through null presetId', () => {
     const draft = baseDraft({ activePresetId: null });
-    const result = serializeTactics('m', 't', draft);
+    const result = serializeTactics(1, 2, draft);
     expect(result.presetId).toBeNull();
   });
 });
@@ -229,12 +229,12 @@ describe('hydrateTactics', () => {
       defensiveLine: 'low' as const,
       substitutions: [{ minute: 60, out: 1, in: 2 }],
       instructions: { moves: [{ minute: 70, player: 3, position: 'CF' }] },
-      presetId: 'preset-x',
+      presetId: 2,
     };
     const result = hydrateTactics(server);
     expect(result.lineup).toEqual({ GK: ID_GK, LB: ID_LB });
     expect(result.pitchWidth).toBe('narrow');
-    expect(result.presetId).toBe('preset-x');
+    expect(result.presetId).toBe(2);
   });
 
   it('returns an empty payload when tactics is null', () => {
@@ -253,7 +253,7 @@ describe('hydrateTactics', () => {
 describe('hydratePreset', () => {
   it('passes through all preset fields', () => {
     const preset = {
-      id: 'p1',
+      id: 1,
       name: 'Defensive 5-4-1',
       isDefault: true,
       formation: '5-4-1',
@@ -274,7 +274,7 @@ describe('hydratePreset', () => {
 
   it('preserves designated freeKickTakerId and penaltyTakerId', () => {
     const preset = {
-      id: 'p2',
+      id: 2,
       name: 'Set-Piece 4-4-2',
       isDefault: false,
       formation: '4-4-2',

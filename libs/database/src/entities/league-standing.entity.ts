@@ -15,22 +15,22 @@ import {
 @Unique(['leagueId', 'teamId', 'season'])
 @Index(['leagueId', 'season', 'position'])
 export class LeagueStandingEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_league_standing_id' })
+    id: number;
 
     @ManyToOne(() => LeagueEntity)
     @JoinColumn({ name: 'league_id' })
     league: LeagueEntity;
 
-    @Column({ name: 'league_id' })
-    leagueId: string;
+    @Column({ name: 'league_id', type: 'int' })
+    leagueId: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })
     team: TeamEntity;
 
-    @Column({ name: 'team_id' })
-    teamId: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId: number;
 
     @Column({ type: 'int', nullable: false, default: 1 })
     season: number;

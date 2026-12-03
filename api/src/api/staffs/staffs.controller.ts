@@ -78,7 +78,7 @@ export class StaffsController {
   @Public()
   @Get('team/:teamId/doctor')
   async getTeamDoctor(
-    @Param('teamId') teamId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
   ): Promise<TeamDoctorDto | null> {
     const doctor = await this.staffsService.findDoctorByTeam(teamId);
     if (!doctor) return null;
@@ -87,7 +87,7 @@ export class StaffsController {
 
   /** Get single staff */
   @Get(':id')
-  async getOne(@Param('id') id: string): Promise<StaffDto> {
+  async getOne(@Param('id', ParseIntPipe) id: number): Promise<StaffDto> {
     const staff = await this.staffsService.findOne(id);
     return mapStaffToDto(staff);
   }
@@ -114,7 +114,7 @@ export class StaffsController {
   /** Fire a staff member */
   @Post(':id/fire')
   async fire(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @CurrentUser('id') userId: Uuid,
   ): Promise<{ success: boolean }> {
     await this.staffsService.fire(id, userId);
@@ -124,7 +124,7 @@ export class StaffsController {
   /** Assign a player to a coach */
   @Post(':coachId/assign')
   async assignPlayer(
-    @Param('coachId') coachId: string,
+    @Param('coachId', ParseIntPipe) coachId: number,
     @Body() body: AssignPlayerDto,
   ): Promise<AssignmentDto> {
     const assignment = await this.staffsService.assignPlayer(
@@ -137,7 +137,7 @@ export class StaffsController {
   /** Unassign a player from a coach */
   @Post(':coachId/unassign')
   async unassignPlayer(
-    @Param('coachId') coachId: string,
+    @Param('coachId', ParseIntPipe) coachId: number,
     @Body() body: UnassignPlayerDto,
   ): Promise<{ success: boolean }> {
     await this.staffsService.unassignPlayer(coachId, body.playerId);
@@ -147,7 +147,7 @@ export class StaffsController {
   /** Get assignments for a coach */
   @Get(':coachId/assignments')
   async getCoachAssignments(
-    @Param('coachId') coachId: string,
+    @Param('coachId', ParseIntPipe) coachId: number,
   ): Promise<AssignmentDto[]> {
     const assignments = await this.staffsService.getAssignmentsByCoach(coachId);
     return assignments.map(mapAssignmentToDto);
@@ -166,7 +166,7 @@ export class StaffsController {
   /** Toggle auto-renewal */
   @Post(':id/auto-renew')
   async setAutoRenew(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() body: SetAutoRenewDto,
   ): Promise<StaffDto> {
     const staff = await this.staffsService.setAutoRenew(id, body.autoRenew);
@@ -176,7 +176,7 @@ export class StaffsController {
   /** Update a coach's trained skill */
   @Patch(':id/trained-skill')
   async updateTrainedSkill(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateTrainedSkillDto,
   ): Promise<StaffDto> {
     const staff = await this.staffsService.updateTrainedSkill(
@@ -204,7 +204,7 @@ export interface UpdateTrainedSkillDto {
 }
 
 export interface StaffDto {
-  id: string;
+  id: number;
   name: string;
   role: string;
   level: number;
@@ -235,16 +235,16 @@ export interface UnassignPlayerDto {
 }
 
 export interface AssignmentDto {
-  id: string;
-  coachId: string;
-  playerId: string;
+  id: number;
+  coachId: number;
+  playerId: number;
   playerName?: string;
   trainingCategory: string;
   assignedAt: string;
 }
 
 export interface TeamDoctorDto {
-  id: string;
+  id: number;
   name: string;
   level: number;
   /** Multiplier applied to daily injury recovery (1 + level × 0.1). */

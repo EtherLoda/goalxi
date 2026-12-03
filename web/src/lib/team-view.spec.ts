@@ -66,27 +66,27 @@ describe("team-view and gameStore viewTeamId normalization", () => {
   describe("useGameStore normalization", () => {
     it("normalizes setViewTeam(ownTeamId) to null", () => {
       useGameStore.getState().setTeam({
-        teamId: "own-1",
+        teamId: 1,
         teamName: "Own FC",
-        leagueId: "l-1",
+        leagueId: 1,
         leagueName: "Div 1",
       });
 
-      useGameStore.getState().setViewTeam("other-2");
-      expect(useGameStore.getState().viewTeamId).toBe("other-2");
+      useGameStore.getState().setViewTeam(2);
+      expect(useGameStore.getState().viewTeamId).toBe(2);
 
-      useGameStore.getState().setViewTeam("own-1");
+      useGameStore.getState().setViewTeam(1);
       expect(useGameStore.getState().viewTeamId).toBeNull();
     });
 
     it("clears viewTeamId if setTeam hydrates with the matching id", () => {
-      useGameStore.getState().setViewTeam("own-1");
-      expect(useGameStore.getState().viewTeamId).toBe("own-1");
+      useGameStore.getState().setViewTeam(1);
+      expect(useGameStore.getState().viewTeamId).toBe(1);
 
       useGameStore.getState().setTeam({
-        teamId: "own-1",
+        teamId: 1,
         teamName: "Own FC",
-        leagueId: "l-1",
+        leagueId: 1,
         leagueName: "Div 1",
       });
 

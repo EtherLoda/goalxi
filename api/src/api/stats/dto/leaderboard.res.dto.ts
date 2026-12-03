@@ -8,7 +8,7 @@ export class CompetitionStatsEntryDto {
   playerName!: string;
 
   @Expose()
-  teamId!: string;
+  teamId!: number;
 
   @Expose()
   teamName!: string;
@@ -37,7 +37,7 @@ export class CompetitionStatsEntryDto {
 
 export class LeaderboardResDto {
   @Expose()
-  leagueId!: string;
+  leagueId!: number;
 
   @Expose()
   season!: number;

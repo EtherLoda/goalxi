@@ -1,6 +1,5 @@
-import { Uuid } from '@/common/types/common.type';
 import { Public } from '@/decorators/public.decorator';
-import { Controller, Get, HttpCode, HttpStatus, Param } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { FanService } from './fan.service';
 
@@ -15,7 +14,7 @@ export class FanController {
   @Public()
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getFans(@Param('teamId') teamId: Uuid) {
+  async getFans(@Param('teamId', ParseIntPipe) teamId: number) {
     return this.fanService.getByTeamId(teamId);
   }
 }

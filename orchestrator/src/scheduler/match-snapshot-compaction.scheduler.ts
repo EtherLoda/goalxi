@@ -151,7 +151,7 @@ export class MatchSnapshotCompactionSchedulerService {
       `DELETE FROM match_event
         WHERE match_id = $1
           AND type_name = $2
-          AND id = ANY($3::uuid[])`,
+          AND id = ANY($3::bigint[])`,
       [matchId, SNAPSHOT_EVENT_TYPE_NAME, bundle.items.map((i) => i.id)],
     );
 

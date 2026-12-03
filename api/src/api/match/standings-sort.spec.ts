@@ -107,7 +107,7 @@ describe('standings sort key (contract)', () => {
   describe('STANDINGS_SORT_SQL and compareStandings agree', () => {
     // A representative team. `id` doubles as `teamId`.
     const team = (
-      id: string,
+      id: number,
       points: number,
       goalsFor: number,
       goalsAgainst: number,
@@ -121,22 +121,22 @@ describe('standings sort key (contract)', () => {
     });
 
     it('ranks by points first', () => {
-      const a = team('a', 10, 5, 5, 3);
-      const b = team('b', 9, 30, 0, 3);
+      const a = team(1, 10, 5, 5, 3);
+      const b = team(2, 9, 30, 0, 3);
       expect(compareStandings(a, b)).toBeLessThan(0);
       expect(STANDINGS_SORT_SQL[0]).toBe('points DESC');
     });
 
     it('breaks a points tie on goal difference', () => {
-      const better = team('a', 10, 8, 2, 3); // GD +6
-      const worse = team('b', 10, 4, 4, 3); // GD 0
+      const better = team(1, 10, 8, 2, 3); // GD +6
+      const worse = team(2, 10, 4, 4, 3); // GD 0
       expect(compareStandings(better, worse)).toBeLessThan(0);
       expect(STANDINGS_SORT_SQL[1]).toBe('(goals_for - goals_against) DESC');
     });
 
     it('breaks a GD tie on goals for', () => {
-      const better = team('a', 10, 6, 4, 1); // GD +2, GF 6
-      const worse = team('b', 10, 5, 3, 3); // GD +2, GF 5
+      const better = team(1, 10, 6, 4, 1); // GD +2, GF 6
+      const worse = team(2, 10, 5, 3, 3); // GD +2, GF 5
       expect(compareStandings(better, worse)).toBeLessThan(0);
       expect(STANDINGS_SORT_SQL[2]).toBe('goals_for DESC');
     });
@@ -145,44 +145,44 @@ describe('standings sort key (contract)', () => {
       // Previously a total tie on the first three keys fell through to
       // database row order, so promotion / relegation / playoff
       // qualification / prize money were decided arbitrarily.
-      const moreWins = team('a', 10, 5, 3, 4); // GD +2, GF 5
-      const fewerWins = team('b', 10, 5, 3, 1); // GD +2, GF 5
+      const moreWins = team(1, 10, 5, 3, 4); // GD +2, GF 5
+      const fewerWins = team(2, 10, 5, 3, 1); // GD +2, GF 5
       expect(compareStandings(fewerWins, moreWins)).toBeGreaterThan(0);
       expect(STANDINGS_SORT_SQL[3]).toBe('wins DESC');
     });
 
     it('REGRESSION: breaks a (points, GD, GF, wins) tie on goals against', () => {
-      const betterDefence = team('a', 10, 5, 3, 2); // GA 3
-      const worseDefence = team('b', 10, 5, 3, 2); // GA 3 — equal
-      const leaky = team('c', 10, 5, 3, 2);
+      const betterDefence = team(1, 10, 5, 3, 2); // GA 3
+      const worseDefence = team(2, 10, 5, 3, 2); // GA 3 — equal
+      const leaky = team(3, 10, 5, 3, 2);
       // Make GA differ while keeping the first four keys equal.
       const a2 = { ...betterDefence, goalsAgainst: 3 };
       const b2 = { ...worseDefence, goalsAgainst: 9 };
       expect(compareStandings(a2, b2)).toBeLessThan(0);
       expect(STANDINGS_SORT_SQL[4]).toBe('goals_against ASC');
-      expect(leaky.teamId).toBe('c');
+      expect(leaky.teamId).toBe(3);
     });
 
     it('REGRESSION: a total tie is broken by teamId, deterministically', () => {
       // This is the property that makes promotion reproducible: two teams
       // with identical records must always rank the same way, in every
       // reader, on every re-run.
-      const a = team('aaa', 10, 5, 3, 2);
-      const b = team('bbb', 10, 5, 3, 2);
+      const a = team(1, 10, 5, 3, 2);
+      const b = team(2, 10, 5, 3, 2);
       expect(compareStandings(a, b)).toBeLessThan(0);
       expect(compareStandings(b, a)).toBeGreaterThan(0);
       expect(STANDINGS_SORT_SQL[5]).toBe('team_id ASC');
 
       // Anti-symmetric and never 0 for distinct teams.
       const rows = [
-        team('t3', 10, 5, 3, 2),
-        team('t1', 10, 5, 3, 2),
-        team('t2', 10, 5, 3, 2),
+        team(3, 10, 5, 3, 2),
+        team(1, 10, 5, 3, 2),
+        team(2, 10, 5, 3, 2),
       ];
       expect([...rows].sort(compareStandings).map((r) => r.teamId)).toEqual([
-        't1',
-        't2',
-        't3',
+        1,
+        2,
+        3,
       ]);
     });
   });

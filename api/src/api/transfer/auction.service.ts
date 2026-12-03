@@ -38,10 +38,10 @@ import { PlaceBidReqDto } from './dto/place-bid.req.dto';
 interface TransferSettlementJobData {
   type: 'BUYOUT' | 'AUCTION_COMPLETE';
   transactionId: string;
-  auctionId: string;
+  auctionId: number;
   playerId: number;
-  buyerTeamId: string;
-  sellerTeamId: string;
+  buyerTeamId: number;
+  sellerTeamId: number;
   amount: number;
   season: number;
   timestamp: number;
@@ -184,7 +184,7 @@ export class AuctionService implements OnModuleInit {
         this.logger.log(`Auction ${auction.id} settlement failed, resetting`);
         if (auction.bidLockAmount && auction.currentBidderId) {
           await this.teamRepo.decrement(
-            { id: auction.currentBidderId as Uuid },
+            { id: auction.currentBidderId },
             'lockedCash',
             auction.bidLockAmount,
           );
@@ -460,7 +460,7 @@ export class AuctionService implements OnModuleInit {
 
         auction.bidHistory = redisState.bidHistory.map((bid) => ({
           ...bid,
-          teamName: teamMap.get(bid.teamId as Uuid) || 'Unknown Team',
+          teamName: teamMap.get(bid.teamId) || 'Unknown Team',
         }));
       } else {
         auction.bidHistory = [];
@@ -481,7 +481,7 @@ export class AuctionService implements OnModuleInit {
     return auctions;
   }
 
-  async findMyBids(teamId: Uuid) {
+  async findMyBids(teamId: number) {
     // Get auction IDs that this team has bid on from Redis
     const auctionIds = await this.auctionRedisRepo.getTeamBidAuctions(teamId);
 
@@ -506,7 +506,7 @@ export class AuctionService implements OnModuleInit {
     return this.enrichAuctions(auctions);
   }
 
-  async findMyListings(teamId: Uuid) {
+  async findMyListings(teamId: number) {
     // Find auctions where this team listed the player
     const auctions = await this.auctionRepo.find({
       where: [
@@ -539,7 +539,7 @@ export class AuctionService implements OnModuleInit {
 
         auction.bidHistory = redisState.bidHistory.map((bid) => ({
           ...bid,
-          teamName: teamMap.get(bid.teamId as Uuid) || 'Unknown Team',
+          teamName: teamMap.get(bid.teamId) || 'Unknown Team',
         }));
       } else {
         auction.bidHistory = [];
@@ -637,7 +637,7 @@ export class AuctionService implements OnModuleInit {
 
   async placeBid(
     userId: Uuid,
-    auctionId: Uuid,
+    auctionId: number,
     dto: PlaceBidReqDto,
   ): Promise<{ auction: AuctionEntity; lockedAmount: number }> {
     this.logger.log(
@@ -760,7 +760,7 @@ export class AuctionService implements OnModuleInit {
       // never decrement the actually-locked team.
       if (auction.currentBidderId && auction.bidLockAmount) {
         await teamRepo.decrement(
-          { id: auction.currentBidderId as Uuid },
+          { id: auction.currentBidderId },
           'lockedCash',
           auction.bidLockAmount,
         );
@@ -799,7 +799,7 @@ export class AuctionService implements OnModuleInit {
       // holds the live history but is wiped after settlement, so without
       // this the shortlist could not find "auctions I bid on and lost".
       await manager.query(
-        `UPDATE "auction" SET "bid_history" = COALESCE("bid_history", '[]'::jsonb) || jsonb_build_array(jsonb_build_object('teamId', $2::text, 'amount', $3::int, 'timestamp', $4::text)) WHERE "id" = $1`,
+        `UPDATE "auction" SET "bid_history" = COALESCE("bid_history", '[]'::jsonb) || jsonb_build_array(jsonb_build_object('teamId', $2::int, 'amount', $3::int, 'timestamp', $4::text)) WHERE "id" = $1`,
         [auction.id, bidderTeam.id, dto.amount, now.toISOString()],
       );
 
@@ -830,13 +830,13 @@ export class AuctionService implements OnModuleInit {
     try {
       await this.auctionRedisRepo.placeBid(
         auctionId,
-        txResult.auction.currentBidderId as string,
+        txResult.auction.currentBidderId!,
         dto.amount,
         txResult.newExpiresAt,
       );
       await this.auctionRedisRepo.addTeamBid(
         auctionId,
-        txResult.auction.currentBidderId as string,
+        txResult.auction.currentBidderId!,
         txResult.newExpiresAt,
       );
       if (txResult.newExpiresAt !== txResult.auction.expiresAt) {
@@ -860,7 +860,7 @@ export class AuctionService implements OnModuleInit {
     if (txResult.previousBidderId) {
       try {
         const previousTeam = await this.teamRepo.findOne({
-          where: { id: txResult.previousBidderId as Uuid },
+          where: { id: txResult.previousBidderId },
           relations: ['user'],
         });
         const player = await this.playerRepo.findOne({
@@ -908,7 +908,7 @@ export class AuctionService implements OnModuleInit {
 
   async buyout(
     userId: Uuid,
-    auctionId: Uuid,
+    auctionId: number,
   ): Promise<{
     success: boolean;
     transactionId: string;
@@ -998,7 +998,7 @@ export class AuctionService implements OnModuleInit {
         auction.bidLockAmount
       ) {
         await teamRepo.decrement(
-          { id: auction.currentBidderId as Uuid },
+          { id: auction.currentBidderId },
           'lockedCash',
           auction.bidLockAmount,
         );
@@ -1336,7 +1336,7 @@ export class AuctionService implements OnModuleInit {
   }
 
   async findMyPurchases(
-    teamId: Uuid,
+    teamId: number,
     date?: string,
     season?: number,
     page = 1,
@@ -1427,7 +1427,7 @@ export class AuctionService implements OnModuleInit {
   }
 
   async findMySales(
-    teamId: Uuid,
+    teamId: number,
     date?: string,
     season?: number,
     page = 1,

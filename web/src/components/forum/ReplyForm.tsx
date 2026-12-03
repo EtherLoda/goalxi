@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 export interface ReplyTarget {
-  postId: string;
+  postId: number;
   authorUsername: string;
   body: string;
   createdAt: string;

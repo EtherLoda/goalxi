@@ -21,21 +21,21 @@ describe('MatchEventService', () => {
   let matchCacheService: jest.Mocked<MatchCacheService>;
 
   const mockMatch = {
-    id: 'match-1',
-    homeTeamId: 'team-1',
-    awayTeamId: 'team-2',
+    id: 1,
+    homeTeamId: 1,
+    awayTeamId: 2,
     scheduledAt: new Date(Date.now() - 60 * 60 * 1000), // 1 hour ago
     status: MatchStatus.COMPLETED,
     firstHalfInjuryTime: 3,
     secondHalfInjuryTime: 4,
     hasExtraTime: false,
     homeTeam: {
-      id: 'team-1',
+      id: 1,
       name: 'Home Team',
       logoUrl: 'home-logo.png',
     },
     awayTeam: {
-      id: 'team-2',
+      id: 2,
       name: 'Away Team',
       logoUrl: null,
     },
@@ -108,7 +108,7 @@ describe('MatchEventService', () => {
       matchRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.getMatchEvents('invalid-match', 'user-1'),
+        service.getMatchEvents(999, 'user-1'),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -117,12 +117,12 @@ describe('MatchEventService', () => {
     it.skip('should throw ForbiddenException if user does not own either team', async () => {
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-3', userId: 'user-1' } as any,
+        { id: 3, userId: 'user-1' } as any,
       ]);
       // Mock eventRepository to prevent undefined events
       eventRepository.find.mockResolvedValue([]);
 
-      await expect(service.getMatchEvents('match-1', 'user-1')).rejects.toThrow(
+      await expect(service.getMatchEvents(1, 'user-1')).rejects.toThrow(
         ForbiddenException,
       );
     });
@@ -130,13 +130,13 @@ describe('MatchEventService', () => {
     it('should return match events for authorized user', async () => {
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-1', userId: 'user-1' } as any,
+        { id: 1, userId: 'user-1' } as any,
       ]);
 
       const mockEvents = [
         {
           id: 'event-1',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 10,
           second: 30,
           // RFC 0002 Phase 3 — the legacy `type` int is gone.
@@ -144,11 +144,11 @@ describe('MatchEventService', () => {
           typeName: 'goal',
           eventClassId: 3,
           outcomeId: 1,
-          teamId: 'team-1',
+          teamId: 1,
         },
         {
           id: 'event-2',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 45,
           second: 0,
           type: 13, // HALF_TIME
@@ -159,19 +159,19 @@ describe('MatchEventService', () => {
       eventRepository.find.mockResolvedValue(mockEvents as any);
       statsRepository.findOne
         .mockResolvedValueOnce({
-          matchId: 'match-1',
-          teamId: 'team-1',
+          matchId: 1,
+          teamId: 1,
           possession: 55,
         } as any)
         .mockResolvedValueOnce({
-          matchId: 'match-1',
-          teamId: 'team-2',
+          matchId: 1,
+          teamId: 2,
           possession: 45,
         } as any);
 
-      const result = await service.getMatchEvents('match-1', 'user-1');
+      const result = await service.getMatchEvents(1, 'user-1');
 
-      expect(result.matchId).toBe('match-1');
+      expect(result.matchId).toBe(1);
       expect(result.events).toHaveLength(2);
       expect(result.currentScore).toEqual({ home: 1, away: 0 });
       expect(result.homeTeam.name).toBe('Home Team');
@@ -182,8 +182,8 @@ describe('MatchEventService', () => {
     it('re-inserts compacted snapshots from match_snapshot_bundle in original order', async () => {
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       eventRepository.find.mockResolvedValue([
-        { id: 'k', matchId: 'match-1', minute: 0, second: 0, typeName: 'kickoff' },
-        { id: 'sh', matchId: 'match-1', minute: 46, second: 0, typeName: 'second_half' },
+        { id: 'k', matchId: 1, minute: 0, second: 0, typeName: 'kickoff' },
+        { id: 'sh', matchId: 1, minute: 46, second: 0, typeName: 'second_half' },
       ] as any);
       eventRepository.query.mockImplementation(async (sql: string) => {
         if (sql.includes('match_snapshot_bundle')) {
@@ -204,22 +204,22 @@ describe('MatchEventService', () => {
       });
       statsRepository.findOne.mockResolvedValue(null);
 
-      const result = await service.getMatchEvents('match-1');
+      const result = await service.getMatchEvents(1);
 
       expect(eventRepository.query).toHaveBeenCalledWith(
         expect.stringMatching(/FROM match_snapshot_bundle/),
-        ['match-1'],
+        [1],
       );
       expect(result.events.map((e) => e.id)).toEqual(['s46a', 'k', 's0', 'sh', 's46b']);
       const s0 = result.events.find((e) => e.id === 's0')!;
       expect(s0.typeName).toBe('snapshot');
-      expect(s0.matchId).toBe('match-1');
+      expect(s0.matchId).toBe(1);
       expect(s0.eventClassId).toBe(17);
       expect(s0.data).toEqual({ h: {}, a: {} });
       expect(s0.eventScheduledTime).toBeInstanceOf(Date);
       // The expanded list is what gets cached.
       expect(matchCacheService.cacheMatchEvents).toHaveBeenCalledWith(
-        'match-1',
+        1,
         result.events,
       );
     });
@@ -231,7 +231,7 @@ describe('MatchEventService', () => {
       } as any);
       eventRepository.find.mockResolvedValue([]);
 
-      await service.getMatchEvents('match-1');
+      await service.getMatchEvents(1);
 
       expect(eventRepository.query).not.toHaveBeenCalledWith(
         expect.stringMatching(/FROM match_snapshot_bundle/),
@@ -244,7 +244,7 @@ describe('MatchEventService', () => {
       eventRepository.find.mockResolvedValue([
         {
           id: 'intro',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 0,
           second: 0,
           typeName: 'player_introduction',
@@ -252,7 +252,7 @@ describe('MatchEventService', () => {
         },
         {
           id: 'save-1',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 12,
           second: 0,
           typeName: 'save',
@@ -269,7 +269,7 @@ describe('MatchEventService', () => {
         },
         {
           id: 'sub-1',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 60,
           second: 0,
           typeName: 'substitution',
@@ -294,7 +294,7 @@ describe('MatchEventService', () => {
       });
       statsRepository.findOne.mockResolvedValue(null);
 
-      const result = await service.getMatchEvents('match-1');
+      const result = await service.getMatchEvents(1);
       const intro = result.events[0].data as any;
       expect(intro.homeTeam).toBe('Home FC');
       expect(intro.awayTeam).toBe('Away FC');
@@ -325,7 +325,7 @@ describe('MatchEventService', () => {
       eventRepository.find.mockResolvedValue([
         {
           id: 's0',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 0,
           second: 0,
           typeName: 'snapshot',
@@ -336,7 +336,7 @@ describe('MatchEventService', () => {
         },
         {
           id: 's5',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 5,
           second: 0,
           typeName: 'snapshot',
@@ -347,7 +347,7 @@ describe('MatchEventService', () => {
         },
       ] as any);
 
-      const result = await service.getMatchEvents('match-1');
+      const result = await service.getMatchEvents(1);
       expect((result.events[1].data as any).h.ps[0]).toEqual({
         id: 1,
         p: 'GK',
@@ -361,7 +361,7 @@ describe('MatchEventService', () => {
     it('should calculate correct score from events', async () => {
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-1', userId: 'user-1' } as any,
+        { id: 1, userId: 'user-1' } as any,
       ]);
 
       const mockEvents = [
@@ -371,28 +371,28 @@ describe('MatchEventService', () => {
         {
           eventClassId: 3,
           outcomeId: 1,
-          teamId: 'team-1',
+          teamId: 1,
           minute: 10,
           second: 0,
         }, // Home goal
         {
           eventClassId: 3,
           outcomeId: 1,
-          teamId: 'team-2',
+          teamId: 2,
           minute: 20,
           second: 0,
         }, // Away goal
         {
           eventClassId: 3,
           outcomeId: 1,
-          teamId: 'team-1',
+          teamId: 1,
           minute: 30,
           second: 0,
         }, // Home goal
         {
           eventClassId: 3,
           outcomeId: 2,
-          teamId: 'team-1',
+          teamId: 1,
           minute: 40,
           second: 0,
         }, // Save (not a goal)
@@ -401,7 +401,7 @@ describe('MatchEventService', () => {
       eventRepository.find.mockResolvedValue(mockEvents as any);
       statsRepository.findOne.mockResolvedValue({} as any);
 
-      const result = await service.getMatchEvents('match-1', 'user-1');
+      const result = await service.getMatchEvents(1, 'user-1');
 
       expect(result.currentScore).toEqual({ home: 2, away: 1 });
     });
@@ -415,11 +415,11 @@ describe('MatchEventService', () => {
 
       matchRepository.findOne.mockResolvedValue(ongoingMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-1', userId: 'user-1' } as any,
+        { id: 1, userId: 'user-1' } as any,
       ]);
       eventRepository.find.mockResolvedValue([]);
 
-      const result = await service.getMatchEvents('match-1', 'user-1');
+      const result = await service.getMatchEvents(1, 'user-1');
 
       expect(result.stats).toBeNull();
       expect(result.isComplete).toBe(false);
@@ -433,7 +433,7 @@ describe('MatchEventService', () => {
     it('RFC 0002: counts SHOT+GOAL tuple as a goal (new path)', async () => {
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-1', userId: 'user-1' } as any,
+        { id: 1, userId: 'user-1' } as any,
       ]);
 
       const mockEvents = [
@@ -442,7 +442,7 @@ describe('MatchEventService', () => {
           eventClassId: 3,
           outcomeId: 1,
           outcomeCode: 'GOAL',
-          teamId: 'team-1',
+          teamId: 1,
           minute: 10,
           second: 0,
         },
@@ -450,7 +450,7 @@ describe('MatchEventService', () => {
           eventClassId: 3,
           outcomeId: 1,
           outcomeCode: 'GOAL',
-          teamId: 'team-2',
+          teamId: 2,
           minute: 20,
           second: 0,
         },
@@ -458,7 +458,7 @@ describe('MatchEventService', () => {
           eventClassId: 3,
           outcomeId: 2,
           outcomeCode: 'SAVE',
-          teamId: 'team-1',
+          teamId: 1,
           minute: 30,
           second: 0,
         }, // not a goal
@@ -467,7 +467,7 @@ describe('MatchEventService', () => {
       eventRepository.find.mockResolvedValue(mockEvents as any);
       statsRepository.findOne.mockResolvedValue({} as any);
 
-      const result = await service.getMatchEvents('match-1', 'user-1');
+      const result = await service.getMatchEvents(1, 'user-1');
 
       expect(result.currentScore).toEqual({ home: 1, away: 1 });
     });
@@ -479,7 +479,7 @@ describe('MatchEventService', () => {
       // the new tuple is the single source of truth.
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-1', userId: 'user-1' } as any,
+        { id: 1, userId: 'user-1' } as any,
       ]);
 
       const mockEvents = [
@@ -491,14 +491,14 @@ describe('MatchEventService', () => {
         {
           eventClassId: null,
           outcomeId: null,
-          teamId: 'team-1',
+          teamId: 1,
           minute: 10,
           second: 0,
         },
         {
           eventClassId: 3,
           outcomeId: 2,
-          teamId: 'team-2',
+          teamId: 2,
           minute: 20,
           second: 0,
         }, // Save (not a goal)
@@ -507,7 +507,7 @@ describe('MatchEventService', () => {
       eventRepository.find.mockResolvedValue(mockEvents as any);
       statsRepository.findOne.mockResolvedValue({} as any);
 
-      const result = await service.getMatchEvents('match-1', 'user-1');
+      const result = await service.getMatchEvents(1, 'user-1');
 
       expect(result.currentScore).toEqual({ home: 0, away: 0 });
     });
@@ -519,7 +519,7 @@ describe('MatchEventService', () => {
       // code only counted `type === GOAL`. If own goals are
       // ever re-introduced, the "credit the OTHER team" logic
       // belongs here, NOT in the engine.
-      const ev: any = { type: 29, eventClassId: 11, teamId: 'team-1' };
+      const ev: any = { type: 29, eventClassId: 11, teamId: 1 };
       const isGoalByNew = ev.eventClassId === 3 && (ev as any).outcomeId === 1;
       const isGoalByLegacy = ev.type === 2; // GOAL
       expect(isGoalByNew || isGoalByLegacy).toBe(false);
@@ -536,22 +536,22 @@ describe('MatchEventService', () => {
     it('does NOT mutate isRevealed or invalidate the event cache (scheduler owns the write path)', async () => {
       matchRepository.findOne.mockResolvedValue(mockMatch as any);
       teamRepository.find.mockResolvedValue([
-        { id: 'team-1', userId: 'user-1' } as any,
+        { id: 1, userId: 'user-1' } as any,
       ]);
       eventRepository.find.mockResolvedValue([
         {
           id: 'e1',
-          matchId: 'match-1',
+          matchId: 1,
           minute: 12,
           type: 2,
           typeName: 'goal',
-          teamId: 'team-1',
+          teamId: 1,
           eventScheduledTime: new Date(Date.now() - 60_000),
           isRevealed: false, // not yet picked up by the scheduler
         },
       ] as any);
 
-      await service.getMatchEvents('match-1', 'user-1');
+      await service.getMatchEvents(1, 'user-1');
 
       // The visibleEvents filter (eventScheduledTime <= now) still
       // returns the event in the response — visibility is decoupled

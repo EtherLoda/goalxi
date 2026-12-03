@@ -17,7 +17,7 @@ const STADIUM_MIN_CAPACITY = 1_000;
 
 interface ConstructionDialogProps {
   kind: "expand" | "demolish";
-  teamId: string;
+  teamId: number | string;
   currentCapacity: number;
   /** Cost per seat for EXPAND (mirrors `StadiumSummary.seatAdjustCost`). */
   costPerSeat: number;

@@ -95,7 +95,7 @@ export interface TimelineMarker {
    */
   minuteLabel: string;
   /** Team id, used by the marker to pick the home/away color side. */
-  teamId?: string;
+  teamId?: number;
   /** Whether the event belongs to the home side (set when known). */
   isHome?: boolean;
   /**

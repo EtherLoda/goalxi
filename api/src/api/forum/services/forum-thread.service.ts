@@ -26,7 +26,7 @@ export class ForumThreadService {
   ) {}
 
   async listByCategory(
-    categoryId: Uuid,
+    categoryId: number,
     pageOptions: PageOptionsDto,
     sort: ForumThreadSort = ForumThreadSort.LATEST,
   ): Promise<[ThreadResDto[], OffsetPaginationDto]> {
@@ -59,7 +59,7 @@ export class ForumThreadService {
     return [dtos, pagination];
   }
 
-  async getById(id: Uuid): Promise<ThreadResDto> {
+  async getById(id: number): Promise<ThreadResDto> {
     const thread = await this.threadRepo.findOne({
       where: { id },
       relations: ['author', 'lastReplyUser'],
@@ -73,7 +73,7 @@ export class ForumThreadService {
   async create(authorId: Uuid, dto: CreateThreadReqDto): Promise<ThreadResDto> {
     // Verify category exists and is active
     const category = await this.categoryRepo.findOne({
-      where: { id: dto.categoryId as Uuid, isActive: true },
+      where: { id: dto.categoryId, isActive: true },
     });
     if (!category) {
       throw new ValidationException(ErrorCode.F001);
@@ -81,7 +81,7 @@ export class ForumThreadService {
 
     const now = new Date();
     const thread = new ForumThreadEntity({
-      categoryId: dto.categoryId as Uuid,
+      categoryId: dto.categoryId,
       authorId,
       title: dto.title,
       body: dto.body,
@@ -104,7 +104,7 @@ export class ForumThreadService {
     return this.getById(saved.id);
   }
 
-  async softDelete(id: Uuid, requesterId: Uuid): Promise<void> {
+  async softDelete(id: number, requesterId: Uuid): Promise<void> {
     const thread = await this.threadRepo.findOne({ where: { id } });
     if (!thread) {
       throw new ValidationException(ErrorCode.F002);
@@ -121,7 +121,7 @@ export class ForumThreadService {
    * Always called from the post service; do not expose via a controller.
    */
   async incrementReplyCounters(
-    threadId: Uuid,
+    threadId: number,
     lastReplyUserId: Uuid,
     now: Date,
   ): Promise<void> {
@@ -139,7 +139,7 @@ export class ForumThreadService {
     await this.threadRepo.save(thread);
   }
 
-  async decrementReplyCounters(threadId: Uuid, now: Date): Promise<void> {
+  async decrementReplyCounters(threadId: number, now: Date): Promise<void> {
     const thread = await this.threadRepo.findOne({ where: { id: threadId } });
     if (!thread) return;
     thread.replyCount = Math.max(0, thread.replyCount - 1);

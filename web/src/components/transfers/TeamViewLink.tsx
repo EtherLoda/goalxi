@@ -14,7 +14,7 @@ export function TeamViewLink({
   name,
   className = "",
 }: {
-  teamId: string | null | undefined;
+  teamId: number | null | undefined;
   name: string | null | undefined;
   className?: string;
 }) {

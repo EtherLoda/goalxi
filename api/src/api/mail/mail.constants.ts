@@ -30,10 +30,11 @@ export type MailPermissionReason =
 export const PLAYER_REF_SOURCE = String.raw`(?<![\w@#/])@([1-9]\d{0,9})\b`;
 
 /**
- * `#<uuid>` — match ids are UUIDs. The lookbehind keeps URL fragments
- * (`/page#uuid`) from being treated as references.
+ * `#<matchId>` — match ids are positive integers without leading zeros.
+ * The lookbehind keeps URL fragments (`/page#123`) and color codes
+ * from being treated as references.
  */
-export const MATCH_REF_SOURCE = String.raw`(?<![\w@#/])#([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\b`;
+export const MATCH_REF_SOURCE = String.raw`(?<![\w@#/])#([1-9]\d{0,9})\b`;
 
 export const MAIL_RATE_LIMIT = {
   NEW_THREAD_PER_DAY: 10,

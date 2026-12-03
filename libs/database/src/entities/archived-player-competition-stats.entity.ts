@@ -1,5 +1,4 @@
 import { AbstractEntity } from './abstract.entity';
-import { Uuid } from '../types/common.type';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { type CompetitionType } from '../constants/competition-type';
 
@@ -8,8 +7,8 @@ import { type CompetitionType } from '../constants/competition-type';
 @Index(['leagueId', 'season', 'goals'])
 @Index(['leagueId', 'season', 'assists'])
 export class ArchivedPlayerCompetitionStatsEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid')
-    id!: Uuid;
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_archived_player_competition_stats_id' })
+    id!: string;
 
     @Column({ name: 'player_id', type: 'int' })
     playerId!: number;
@@ -19,8 +18,8 @@ export class ArchivedPlayerCompetitionStatsEntity extends AbstractEntity {
     // live table to this archive at season end) doesn't blow up on cup/
     // youth rows that have leagueId = null. Same PG UNIQUE-nulls-distinct
     // semantics apply.
-    @Column({ name: 'league_id', type: 'uuid', nullable: true })
-    leagueId?: Uuid | null;
+    @Column({ name: 'league_id', type: 'int', nullable: true })
+    leagueId?: number | null;
 
     @Column({ type: 'int' })
     season!: number;

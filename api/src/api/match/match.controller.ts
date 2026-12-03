@@ -11,7 +11,7 @@ import {
   Delete,
   Get,
   Param,
-  ParseUUIDPipe,
+  ParseIntPipe,
   Patch,
   Post,
   Put,
@@ -59,15 +59,9 @@ export class MatchController {
   @Public()
   @Post(':matchId/simulate')
   async triggerSimulation(
-    // `ParseUUIDPipe` rejects non-uuid matchId params
-    // with a 400 BEFORE the SQL query — the pre-fix code
-    // passed `"synthetic-id"` (a Playwright test placeholder)
-    // straight to the DB and got a 500 from PG's uuid
-    // parser. A 400 is what a manual `curl /matches/foo`
-    // by a curious user would surface anyway, and it's
-    // the right code for the FE's tactics-editor test that
-    // drives this URL with a non-uuid.
-    @Param('matchId', ParseUUIDPipe) matchId: string,
+    // `ParseIntPipe` rejects non-integer matchId params
+    // with a 400 BEFORE the SQL query.
+    @Param('matchId', ParseIntPipe) matchId: number,
   ) {
     return this.matchService.queueSimulation(matchId);
   }
@@ -77,7 +71,7 @@ export class MatchController {
   @Public()
   @Get(':matchId/events')
   async getMatchEvents(
-    @Param('matchId', ParseUUIDPipe) matchId: string,
+    @Param('matchId', ParseIntPipe) matchId: number,
     @CurrentUser() user?: JwtPayloadType,
   ) {
     return this.matchEventService.getMatchEvents(matchId, user?.id);
@@ -87,7 +81,7 @@ export class MatchController {
 
   @Public()
   @Get(':id')
-  async getMatch(@Param('id', ParseUUIDPipe) id: string): Promise<MatchResDto> {
+  async getMatch(@Param('id', ParseIntPipe) id: number): Promise<MatchResDto> {
     return this.matchService.findOne(id);
   }
 
@@ -107,7 +101,7 @@ export class MatchController {
   @Roles(UserRole.ADMIN)
   @UseGuards(AuthGuard, RolesGuard)
   async updateMatch(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateMatchReqDto,
   ): Promise<MatchResDto> {
     return this.matchService.update(id, dto);
@@ -118,7 +112,7 @@ export class MatchController {
   // and the engine's lock. Was unguarded before.
   @Roles(UserRole.ADMIN)
   @UseGuards(AuthGuard, RolesGuard)
-  async deleteMatch(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  async deleteMatch(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.matchService.delete(id);
   }
 
@@ -129,7 +123,7 @@ export class MatchController {
   // tactics to expose based on team ownership / admin role — see
   // `MatchService.getTactics`. Was `@Public` + a TODO before.
   async getTactics(
-    @Param('matchId', ParseUUIDPipe) matchId: string,
+    @Param('matchId', ParseIntPipe) matchId: number,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<{
     homeTactics: TacticsResDto | null;
@@ -143,7 +137,7 @@ export class MatchController {
   // Previously `@Public` + commented-out `validateTeamOwnership` —
   // any logged-in user could submit tactics for any team.
   async submitTactics(
-    @Param('matchId', ParseUUIDPipe) matchId: string,
+    @Param('matchId', ParseIntPipe) matchId: number,
     @Body() dto: SubmitTacticsReqDto,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<TacticsResDto> {
@@ -156,7 +150,7 @@ export class MatchController {
   @Put(':matchId/tactics')
   // Same ownership rule as POST.
   async updateTactics(
-    @Param('matchId', ParseUUIDPipe) matchId: string,
+    @Param('matchId', ParseIntPipe) matchId: number,
     @Body() dto: SubmitTacticsReqDto,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<TacticsResDto> {
@@ -170,7 +164,7 @@ export class MatchController {
 
   @Get('teams/:teamId/presets')
   async listPresets(
-    @Param('teamId') teamId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<PresetResDto[]> {
     await this.matchService.validateTeamOwnership(user.id, teamId);
@@ -179,8 +173,8 @@ export class MatchController {
 
   @Get('teams/:teamId/presets/:presetId')
   async getPreset(
-    @Param('teamId') teamId: string,
-    @Param('presetId') presetId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
+    @Param('presetId', ParseIntPipe) presetId: number,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<PresetResDto> {
     await this.matchService.validateTeamOwnership(user.id, teamId);
@@ -189,7 +183,7 @@ export class MatchController {
 
   @Post('teams/:teamId/presets')
   async createPreset(
-    @Param('teamId') teamId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @Body() dto: CreatePresetReqDto,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<PresetResDto> {
@@ -199,8 +193,8 @@ export class MatchController {
 
   @Put('teams/:teamId/presets/:presetId')
   async updatePreset(
-    @Param('teamId') teamId: string,
-    @Param('presetId') presetId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
+    @Param('presetId', ParseIntPipe) presetId: number,
     @Body() dto: UpdatePresetReqDto,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<PresetResDto> {
@@ -210,8 +204,8 @@ export class MatchController {
 
   @Delete('teams/:teamId/presets/:presetId')
   async deletePreset(
-    @Param('teamId') teamId: string,
-    @Param('presetId') presetId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
+    @Param('presetId', ParseIntPipe) presetId: number,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<void> {
     await this.matchService.validateTeamOwnership(user.id, teamId);

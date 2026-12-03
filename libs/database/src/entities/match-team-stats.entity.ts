@@ -13,18 +13,18 @@ import { TeamEntity } from './team.entity';
 
 @Entity('match_team_stats')
 export class MatchTeamStatsEntity extends BaseEntity {
-    @PrimaryGeneratedColumn('uuid')
+    @PrimaryGeneratedColumn('increment', { type: 'bigint', primaryKeyConstraintName: 'PK_match_team_stats_id' })
     id!: string;
 
-    @Column({ name: 'match_id', type: 'uuid' })
-    matchId!: string;
+    @Column({ name: 'match_id', type: 'int' })
+    matchId!: number;
 
     @ManyToOne(() => MatchEntity)
     @JoinColumn({ name: 'match_id' })
     match?: MatchEntity;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @ManyToOne(() => TeamEntity)
     @JoinColumn({ name: 'team_id' })

@@ -45,8 +45,7 @@ if (process.env.DATABASE_TYPE === undefined) {
 import { MatchEntity, MatchStatus, PlayerEntity } from '@goalxi/database';
 import { AppDataSource } from '../src/database/data-source';
 
-const DEV_MATCH_ID =
-  process.env.DEV_MATCH_ID ?? 'd7b7a708-edc9-4afa-8638-0bdf295cb105';
+const DEV_MATCH_ID = Number(process.env.DEV_MATCH_ID ?? 1);
 const API_BASE = process.env.API_BASE ?? 'http://localhost:3000/api/v1';
 const API_TOKEN = process.env.API_TOKEN; // optional; required only for
 // authenticated endpoints (PATCH /matches/:id, POST /matches/:id/tactics).
@@ -92,7 +91,7 @@ async function fetchJson<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 async function patchMatchScheduledAt(
-  matchId: string,
+  matchId: number,
   iso: string,
 ): Promise<void> {
   await fetchJson(`${API_BASE}/matches/${matchId}`, {
@@ -101,7 +100,7 @@ async function patchMatchScheduledAt(
   });
 }
 
-async function postSimulate(matchId: string): Promise<{ status: string }> {
+async function postSimulate(matchId: number): Promise<{ status: string }> {
   return fetchJson(`${API_BASE}/matches/${matchId}/simulate`, {
     method: 'POST',
   });
@@ -116,8 +115,8 @@ async function postSimulate(matchId: string): Promise<{ status: string }> {
  * so the simulator and the API agree on what's persisted.
  */
 async function postTactics(
-  matchId: string,
-  teamId: string,
+  matchId: number,
+  teamId: number,
   formation: string,
   lineup: Record<string, string | null>,
 ): Promise<void> {
@@ -136,7 +135,7 @@ async function postTactics(
 }
 
 async function getMatch(
-  matchId: string,
+  matchId: number,
 ): Promise<{ status: string; homeScore?: number; awayScore?: number }> {
   return fetchJson(`${API_BASE}/matches/${matchId}`);
 }

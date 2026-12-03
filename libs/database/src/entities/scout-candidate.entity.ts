@@ -30,11 +30,11 @@ export interface ScoutCandidatePlayerData {
 
 @Entity('scout_candidate')
 export class ScoutCandidateEntity extends AbstractEntity {
-    @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_scout_candidate_id' })
-    id!: string;
+    @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_scout_candidate_id' })
+    id!: number;
 
-    @Column({ name: 'team_id', type: 'uuid' })
-    teamId!: string;
+    @Column({ name: 'team_id', type: 'int' })
+    teamId!: number;
 
     @Column({ name: 'player_data', type: 'jsonb' })
     playerData!: ScoutCandidatePlayerData;

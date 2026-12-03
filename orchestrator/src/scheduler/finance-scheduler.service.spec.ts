@@ -77,9 +77,9 @@ describe('FinanceSchedulerService', () => {
 
   it('enqueues one job per non-bot team, none for bot teams', async () => {
     teamRepo.find.mockResolvedValueOnce([
-      { id: 'real-1' },
-      { id: 'real-2' },
-      { id: 'real-3' },
+      { id: 1 },
+      { id: 2 },
+      { id: 3 },
     ] as TeamEntity[]);
     service = await buildService();
 
@@ -90,7 +90,7 @@ describe('FinanceSchedulerService', () => {
     // the queue sees exactly the three non-bot rows.
     expect(queue.add).toHaveBeenCalledTimes(3);
     const teamIds = queue.add.mock.calls.map((c) => c[1].teamId);
-    expect(teamIds).toEqual(['real-1', 'real-2', 'real-3']);
+    expect(teamIds).toEqual([1, 2, 3]);
   });
 
   it('emits a business-key jobId anchored to (season, week) — not Date.now()', async () => {
@@ -101,8 +101,8 @@ describe('FinanceSchedulerService', () => {
     // (teamId, season, week) guard — it unconditionally credits
     // sponsorship and wages — so a double fire paid twice from nothing.
     teamRepo.find.mockResolvedValueOnce([
-      { id: 'real-1' },
-      { id: 'real-2' },
+      { id: 1 },
+      { id: 2 },
     ] as TeamEntity[]);
     service = await buildService();
 
@@ -112,12 +112,12 @@ describe('FinanceSchedulerService', () => {
     // Unique per team.
     expect(new Set(jobIds).size).toBe(2);
     for (const id of jobIds) {
-      expect(id).toMatch(/^finance-weekly-real-\d+-\d+-week\d+$/);
+      expect(id).toMatch(/^finance-weekly-\d+-\d+-week\d+$/);
     }
     // The season/week suffix must be identical across teams so a
     // second fire in the SAME week dedups.
     const suffixes = jobIds.map((id) =>
-      id.replace(/^finance-weekly-real-\d+-/, ''),
+      id.replace(/^finance-weekly-\d+-/, ''),
     );
     expect(new Set(suffixes).size).toBe(1);
 
@@ -129,7 +129,7 @@ describe('FinanceSchedulerService', () => {
   });
 
   it('REGRESSION: a second cron fire in the same week produces the same jobIds', async () => {
-    teamRepo.find.mockResolvedValue([{ id: 'real-1' }] as TeamEntity[]);
+    teamRepo.find.mockResolvedValue([{ id: 1 }] as TeamEntity[]);
     service = await buildService();
 
     await service.processWeeklyFinanceSettlement();
@@ -142,9 +142,9 @@ describe('FinanceSchedulerService', () => {
 
   it('does not throw when the queue rejects a single team job', async () => {
     teamRepo.find.mockResolvedValueOnce([
-      { id: 'a' },
-      { id: 'b' },
-      { id: 'c' },
+      { id: 1 },
+      { id: 2 },
+      { id: 3 },
     ] as TeamEntity[]);
     // First call (a) blows up; b and c still get queued.
     queue.add

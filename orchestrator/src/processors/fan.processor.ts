@@ -70,7 +70,7 @@ export class FanProcessor extends WorkerHost {
 
       // Batch-load current-season standings (played > 0) so we can evaluate
       // league position against each club's 7-tier season expectation in O(1).
-      const positionByTeamId = new Map<string, number>();
+      const positionByTeamId = new Map<number, number>();
       const season = job.data?.season;
       if (this.standingRepo && typeof season === 'number' && season >= 1) {
         const standings = await this.standingRepo.find({

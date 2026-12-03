@@ -35,7 +35,7 @@ async function load(force = false): Promise<WatchEntry[]> {
   return inflight;
 }
 
-export function useTransferWatchlist(teamId: string | undefined) {
+export function useTransferWatchlist(teamId: number | string | null | undefined) {
   const [list, setList] = useState<WatchEntry[]>(cache ?? []);
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function useTransferWatchlist(teamId: string | undefined) {
   }, [teamId]);
 
   const isWatched = useCallback(
-    (auctionId: string) => list.some((e) => e.auctionId === auctionId),
+    (auctionId: number) => list.some((e) => e.auctionId === auctionId),
     [list],
   );
 
@@ -70,7 +70,7 @@ export function useTransferWatchlist(teamId: string | undefined) {
     }
   }, []);
 
-  const remove = useCallback(async (auctionId: string) => {
+  const remove = useCallback(async (auctionId: number) => {
     const current = cache ?? [];
     publish(current.filter((e) => e.auctionId !== auctionId));
     try {

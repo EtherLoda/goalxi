@@ -37,13 +37,14 @@ import {
   where: `"mail_status" IN ('pending', 'failed')`,
 })
 export class BankruptcyEventEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'bigint',
     primaryKeyConstraintName: 'PK_bankruptcy_event_id',
   })
-  id!: Uuid;
+  id!: string;
 
-  @Column({ name: 'team_id', type: 'uuid' })
-  teamId!: Uuid;
+  @Column({ name: 'team_id', type: 'int' })
+  teamId!: number;
 
   @ManyToOne(() => TeamEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'team_id' })
@@ -88,8 +89,8 @@ export class BankruptcyEventEntity extends AbstractEntity {
   })
   mailStatus!: BankruptcyMailStatus;
 
-  @Column({ name: 'mail_thread_id', type: 'uuid', nullable: true })
-  mailThreadId: Uuid | null;
+  @Column({ name: 'mail_thread_id', type: 'int', nullable: true })
+  mailThreadId: number | null;
 
   @Column({ name: 'mail_error', type: 'text', nullable: true })
   mailError: string | null;

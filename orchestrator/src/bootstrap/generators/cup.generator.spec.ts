@@ -7,7 +7,7 @@ import {
   CupRoundEntity,
   TeamEntity,
   LeagueEntity,
-  type CupStatus,
+  CupStatus,
   type CupRoundKind,
   type CupRoundStatus,
 } from '@goalxi/database';
@@ -40,14 +40,14 @@ describe('CupGenerator — bootstrap', () => {
       findOne: jest.fn().mockResolvedValue(null),
       create: jest.fn((d) => d),
       save: jest.fn(async (d) => ({
-        id: 'cup-id',
+        id: 100,
         ...d,
       })),
     };
     const roundRepo = {
       create: jest.fn((d) => d),
       save: jest.fn(async (rows) =>
-        rows.map((r: any, i: number) => ({ id: `round-${i}`, ...r })),
+        rows.map((r: any, i: number) => ({ id: i + 1, ...r })),
       ),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
@@ -108,8 +108,8 @@ describe('CupGenerator — bootstrap', () => {
       { length: count },
       (_, i) =>
         ({
-          id: `t${tier}-${i}`,
-          leagueId: `L${tier}`,
+          id: tier * 100 + i,
+          leagueId: tier,
           eloRating: 2000 - i * 10, // descending ELO
         }) as unknown as TeamEntity,
     );
@@ -118,8 +118,8 @@ describe('CupGenerator — bootstrap', () => {
     // 2 tiers: L1 (16 teams, 1 league) + L2 (8 teams, 1 league).
     // ELOs descend within tier, so seedRank 1 = top of tier.
     mocks.leagueRepo.find.mockResolvedValue([
-      { id: 'L1', tier: 1 } as LeagueEntity,
-      { id: 'L2', tier: 2 } as LeagueEntity,
+      { id: 1, tier: 1 } as LeagueEntity,
+      { id: 2, tier: 2 } as LeagueEntity,
     ]);
     // The generator calls createQueryBuilder twice per tier:
     // once for getCount (tier count) and once for getMany (tier teams).
@@ -157,7 +157,7 @@ describe('CupGenerator — bootstrap', () => {
   it('is a no-op when a cup for the season already exists', async () => {
     const mocks = build();
     mocks.cupRepo.findOne.mockResolvedValue({
-      id: 'existing',
+      id: 99,
       season: 1,
       type: 'NATIONAL',
     } as CupEntity);
@@ -198,7 +198,7 @@ describe('CupGenerator — bootstrap', () => {
       season: 1,
       type: 'NATIONAL',
       name: 'National Cup 1',
-      status: 'pending' satisfies CupStatus,
+      status: CupStatus.PENDING,
     });
 
     // Round rows: L1+L2 → 2 tiers → ceil(log2(2))=1 merge round.
@@ -240,8 +240,8 @@ describe('CupGenerator — bootstrap', () => {
     const slots = mocks.slotRepo.save.mock.calls[0][0] as any[];
     expect(slots).toHaveLength(16);
     // Snake pairing: slot 0 is home=seed1, slot 1 is away=seed16
-    expect(slots[0].homeTeamId).toBe('t1-0');
-    expect(slots[1].awayTeamId).toBe('t1-15');
+    expect(slots[0].homeTeamId).toBe(100);
+    expect(slots[1].awayTeamId).toBe(115);
     // All R0 slots have roundNumber=0 and isBye=false (no byes here)
     for (const s of slots) {
       expect(s.roundNumber).toBe(0);
@@ -253,8 +253,8 @@ describe('CupGenerator — bootstrap', () => {
     const mocks = build();
     // Only L1 has teams; L2 league exists but has no teams.
     mocks.leagueRepo.find.mockResolvedValue([
-      { id: 'L1', tier: 1 } as LeagueEntity,
-      { id: 'L2-empty', tier: 2 } as LeagueEntity,
+      { id: 1, tier: 1 } as LeagueEntity,
+      { id: 2, tier: 2 } as LeagueEntity,
     ]);
     let currentTier: number | null = null;
     mocks.teamQb.where.mockImplementation((_clause: any, params: any) => {
@@ -280,7 +280,7 @@ describe('CupGenerator — bootstrap', () => {
     const mocks = build();
     // 1-tier test: only L1 with 5 teams (odd). Snake pairing gives 1 bye.
     mocks.leagueRepo.find.mockResolvedValue([
-      { id: 'L1', tier: 1 } as LeagueEntity,
+      { id: 1, tier: 1 } as LeagueEntity,
     ]);
     let currentTier: number | null = null;
     mocks.teamQb.where.mockImplementation((_clause: any, params: any) => {
@@ -297,9 +297,9 @@ describe('CupGenerator — bootstrap', () => {
     expect(slots).toHaveLength(5);
     const byes = slots.filter((s) => s.isBye);
     expect(byes).toHaveLength(1);
-    expect(byes[0].homeTeamId).toBe('t1-0'); // top seed gets the bye
+    expect(byes[0].homeTeamId).toBe(100); // top seed gets the bye
     expect(byes[0].awayTeamId).toBeNull();
-    expect(byes[0].winnerTeamId).toBe('t1-0'); // bye resolves immediately
+    expect(byes[0].winnerTeamId).toBe(100); // bye resolves immediately
   });
 
   it('sets round.scheduledAt when initDate is provided (anchored to GAME_SETTINGS.MATCH_KICKOFF_HOUR_UTC)', async () => {

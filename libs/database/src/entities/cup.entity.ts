@@ -1,6 +1,5 @@
 import { AbstractEntity } from './abstract.entity';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import { Uuid } from '../types/common.type';
 
 /**
  * Status of a single cup competition (e.g. "National Cup 2026/27").
@@ -30,8 +29,8 @@ export enum CupStatus {
 @Entity('cup')
 @Index(['season', 'type'], { unique: true })
 export class CupEntity extends AbstractEntity {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_cup_id' })
-  id!: Uuid;
+  @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_cup_id' })
+  id!: number;
 
   /** Season number — matches `match.season`. */
   @Column({ type: 'int', nullable: false })

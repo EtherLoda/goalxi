@@ -27,7 +27,7 @@ export class StatsController {
   @Public()
   @Get('matches/:matchId')
   async getMatchStats(
-    @Param('matchId') matchId: string,
+    @Param('matchId', ParseIntPipe) matchId: number,
   ): Promise<MatchStatsResDto> {
     return this.statsService.getMatchStats(matchId);
   }
@@ -35,7 +35,7 @@ export class StatsController {
   @Public()
   @Get('teams/:teamId/season/:season')
   async getTeamSeasonStats(
-    @Param('teamId') teamId: string,
+    @Param('teamId', ParseIntPipe) teamId: number,
     @Param('season', ParseIntPipe) season: number,
   ): Promise<TeamStatsResDto> {
     return this.statsService.getTeamSeasonStats(teamId, season);
@@ -44,7 +44,7 @@ export class StatsController {
   @Public()
   @Get('leaderboard/:leagueId/:type')
   async getLeaderboard(
-    @Param('leagueId') leagueId: string,
+    @Param('leagueId', ParseIntPipe) leagueId: number,
     @Param('type') type: 'goals' | 'assists' | 'tackles',
     @Query('season', ParseIntPipe) season: number,
     @Query('limit') limit?: number,
@@ -62,8 +62,8 @@ export class StatsController {
   @Public()
   @Get('player/:playerId/competition')
   async getPlayerCompetitionStats(
-    @Param('playerId') playerId: string,
-    @Query('leagueId') leagueId: string,
+    @Param('playerId', ParseIntPipe) playerId: number,
+    @Query('leagueId', ParseIntPipe) leagueId: number,
     @Query('season', ParseIntPipe) season: number,
   ) {
     return this.statsService.getPlayerCompetitionStats(
@@ -80,7 +80,7 @@ export class StatsController {
   @Public()
   @Get('player/:playerId/seasons')
   async getPlayerSeasonStats(
-    @Param('playerId') playerId: string,
+    @Param('playerId', ParseIntPipe) playerId: number,
   ): Promise<PlayerSeasonStatsResDto> {
     return this.statsService.getPlayerSeasonStats(playerId);
   }

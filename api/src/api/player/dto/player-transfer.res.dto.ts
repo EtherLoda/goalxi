@@ -10,6 +10,6 @@ export interface PlayerTransferResDto {
   /** Exact age at the time of sale: whole years + leftover days (0..76). */
   ageYears: number | null;
   ageDays: number | null;
-  fromTeam: { id: string; name: string | null };
-  toTeam: { id: string; name: string | null };
+  fromTeam: { id: number | null; name: string | null };
+  toTeam: { id: number | null; name: string | null };
 }

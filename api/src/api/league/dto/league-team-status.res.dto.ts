@@ -12,7 +12,7 @@ import { Expose, Type } from 'class-transformer';
  */
 export class LeagueTeamStatusDto {
   @Expose()
-  teamId: string;
+  teamId: number;
 
   @Expose()
   teamName: string;

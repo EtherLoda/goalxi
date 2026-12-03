@@ -101,9 +101,10 @@ export default function GlobalHeader({ locale }: GlobalHeaderProps) {
   // The URL owns "whose dashboard is this" — react to query changes, not just
   // the first mount, or a ?team=A -> ?team=B navigation leaves the header
   // showing the previous club.
-  const urlTeamId = searchParams.get("team");
+  const urlTeamIdRaw = searchParams.get("team");
+  const urlTeamId = urlTeamIdRaw ? Number(urlTeamIdRaw) : null;
   useEffect(() => {
-    if (urlTeamId) {
+    if (urlTeamId && Number.isFinite(urlTeamId)) {
       setViewTeam(urlTeamId);
     }
   }, [urlTeamId, setViewTeam]);

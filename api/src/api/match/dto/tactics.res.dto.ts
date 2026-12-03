@@ -3,8 +3,8 @@ import { DefensiveLine, PitchWidth } from '../types/tactical-dimensions';
 
 export class TacticsResDto {
   id!: string;
-  matchId!: string;
-  teamId!: string;
+  matchId!: number;
+  teamId!: number;
   formation!: string;
   // Player ids are int (post-PlayerIdToNumeric migration). The legacy
   // `lineup` / `substitutions` jsonb columns on `match_tactics` were wiped
@@ -23,7 +23,7 @@ export class TacticsResDto {
     condition?: string;
   }> | null;
   submittedAt!: Date;
-  presetId!: string | null;
+  presetId!: number | null;
   pitchWidth!: PitchWidth;
   defensiveLine!: DefensiveLine;
   /**

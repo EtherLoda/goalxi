@@ -8,16 +8,16 @@ import { Expose } from 'class-transformer';
  */
 export class CupMatchResDto {
   @Expose()
-  matchId: string | null;
+  matchId: number | null;
 
   @Expose()
-  homeTeam: { id: string; name: string; tier: number } | null;
+  homeTeam: { id: number; name: string; tier: number } | null;
 
   @Expose()
-  awayTeam: { id: string; name: string; tier: number } | null;
+  awayTeam: { id: number; name: string; tier: number } | null;
 
   @Expose()
-  winnerTeamId: string | null;
+  winnerTeamId: number | null;
 
   @Expose()
   isBye: boolean;

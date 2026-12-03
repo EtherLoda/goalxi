@@ -12,7 +12,7 @@
  * status board, the transfer card, search) cannot drift apart again.
  */
 
-export function dashboardTeamHref(locale: string, teamId: string): string {
+export function dashboardTeamHref(locale: string, teamId: number | string): string {
   return `/${locale}/dashboard?team=${teamId}`;
 }
 
@@ -29,18 +29,18 @@ export function ownDashboardHref(locale: string): string {
  * panel and your bank balance. A club name in a table means "who is this",
  * so it points at the public page.
  */
-export function clubHref(locale: string, teamId: string): string {
+export function clubHref(locale: string, teamId: number | string): string {
   return `/${locale}/teams/${teamId}`;
 }
 
 export function isViewingOwnTeam(params: {
-  viewTeamId: string | null;
-  ownTeamId: string | null | undefined;
+  viewTeamId: number | string | null;
+  ownTeamId: number | string | null | undefined;
   authLoading?: boolean;
-  urlTeamId?: string | null;
+  urlTeamId?: number | string | null;
 }): boolean {
   const effectiveTeamId = params.urlTeamId || params.viewTeamId;
   if (!effectiveTeamId) return true;
   if (!params.ownTeamId) return Boolean(params.authLoading);
-  return effectiveTeamId === params.ownTeamId;
+  return String(effectiveTeamId) === String(params.ownTeamId);
 }

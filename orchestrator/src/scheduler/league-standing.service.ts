@@ -110,7 +110,7 @@ export class LeagueStandingService {
   /**
    * 重置指定联赛的排行榜
    */
-  async resetLeagueStandings(leagueId: string, season: number): Promise<void> {
+  async resetLeagueStandings(leagueId: number, season: number): Promise<void> {
     await this.standingRepository.delete({ leagueId, season });
 
     this.logger.info(`Reset standings for league ${leagueId} season ${season}`);
@@ -120,7 +120,7 @@ export class LeagueStandingService {
    * 获取指定联赛的最终排名
    */
   async getFinalStandings(
-    leagueId: string,
+    leagueId: number,
     season: number,
   ): Promise<LeagueStandingEntity[]> {
     return this.standingRepository.find({

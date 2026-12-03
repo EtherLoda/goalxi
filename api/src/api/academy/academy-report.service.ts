@@ -153,14 +153,14 @@ export class AcademyReportService implements OnModuleInit {
 
   private async matchRow(
     match: MatchEntity | undefined,
-    teamId: string,
+    teamId: number,
   ): Promise<{ opponent: string; homeGoals: number; awayGoals: number } | null> {
     if (!match) return null;
-    const opponentId = (match.homeTeamId as Uuid) === (teamId as Uuid)
+    const opponentId = match.homeTeamId === teamId
       ? match.awayTeamId
       : match.homeTeamId;
     const opponent = await this.teamRepo.findOne({
-      where: { id: opponentId as Uuid },
+      where: { id: opponentId },
     });
     return {
       opponent: opponent?.name ?? 'Opponent',

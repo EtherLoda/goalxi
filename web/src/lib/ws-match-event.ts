@@ -17,12 +17,12 @@ import type { MatchEvent } from '@/lib/api';
 
 export interface WsMatchEventLike {
   id?: string;
-  matchId: string;
+  matchId: string | number;
   minute: number;
   second?: number;
   type: string;
   typeName?: string;
-  teamId?: string;
+  teamId?: string | number;
   playerId?: string | number;
   relatedPlayerId?: string | number;
   data?: Record<string, unknown>;
@@ -46,12 +46,12 @@ export function mapWsEventToApiEvent(wsEvent: WsMatchEventLike): MatchEvent {
     id:
       wsEvent.id ??
       `${wsEvent.type}-${wsEvent.minute}-${wsEvent.playerId ?? ''}-${wsEvent.teamId ?? ''}`,
-    matchId: wsEvent.matchId,
+    matchId: Number(wsEvent.matchId),
     minute: wsEvent.minute,
     second: wsEvent.second ?? 0,
     type: wsEvent.type,
     typeName: wsEvent.typeName ?? wsEvent.type,
-    teamId: wsEvent.teamId,
+    teamId: toNumberOrUndefined(wsEvent.teamId),
     playerId,
     relatedPlayerId: toNumberOrUndefined(wsEvent.relatedPlayerId),
     data: wsEvent.data,

@@ -44,10 +44,11 @@ export class MailThreadEntity extends AbstractEntity {
     Object.assign(this, data);
   }
 
-  @PrimaryGeneratedColumn('uuid', {
+  @PrimaryGeneratedColumn('increment', {
+    type: 'int',
     primaryKeyConstraintName: 'PK_mail_thread_id',
   })
-  id!: Uuid;
+  id!: number;
 
   @Column({ name: 'kind', type: 'varchar', length: 16 })
   kind: MailThreadKind;

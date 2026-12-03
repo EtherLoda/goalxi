@@ -112,31 +112,31 @@ export interface AcademyTrainingState {
 /** `GET /academy/public/:id` — another club's academy, names only. */
 export interface AcademyPublicView {
   academy: {
-    id: string;
+    id: number;
     name: string;
     rating: number;
     capacity: number;
     foundedWeek: number;
     season: { promotions: number; wins: number };
   } | null;
-  team?: { id: string; name: string; logoUrl: string | null } | null;
+  team?: { id: number; name: string; logoUrl: string | null } | null;
   roster?: { id: number; name: string; latinName?: string | null; age: number; ageDays: number; position: string | null }[];
   recent?: AcademyFixtureResult[];
 }
 
 export interface AcademyFixtureRequest {
-  id: string;
+  id: number;
   season: number;
   week: number;
   kind: "invite" | "pool";
   status: "open" | "accepted" | "declined" | "matched";
-  fromTeamId: string;
-  toTeamId: string | null;
+  fromTeamId: number;
+  toTeamId: number | null;
 }
 
 export interface AcademyOverview {
   academy: {
-    id: string;
+    id: number;
     name: string;
     rating: number;
     capacity: number;
@@ -184,7 +184,7 @@ export interface AcademyOverview {
 }
 
 export interface AcademyFixtureResult {
-  id: string;
+  id: number;
   season: number;
   week: number;
   kind: "academy" | "sparring" | null;
@@ -202,7 +202,7 @@ export interface AcademyFixturesState {
 }
 
 export interface AcademyOffer {
-  id: string;
+  id: number;
   playerId: number;
   name: string;
   latinName?: string | null;
@@ -220,7 +220,7 @@ export interface AcademyOffer {
 }
 
 export interface AcademyStaff {
-  id: string;
+  id: number;
   role: string;
   name: string;
   level: number;
@@ -287,15 +287,15 @@ interface RegisterResponse {
 }
 
 interface OnboardingTeamSummary {
-  id: string;
+  id: number;
   name: string;
   shortCode: string;
-  leagueId: string | null;
+  leagueId: number | null;
   isBot: boolean;
   eloRating: number;
   botLevel: number;
   /** The club's ground — the id `/stadium/:id` is addressed by. */
-  stadiumId: string | null;
+  stadiumId: number | null;
   /** Crest art, already uploaded to object storage. */
   logoUrl?: string | null;
   moraleLevel?: number;
@@ -369,9 +369,9 @@ interface UpdateMyProfilePayload {
 }
 
 interface Team {
-  id: string;
+  id: number;
   name: string;
-  leagueId: string;
+  leagueId: number | null;
   isBot: boolean;
   jerseyColorPrimary: string;
   jerseyColorSecondary: string;
@@ -393,7 +393,7 @@ interface Team {
    * Only the onboarding payload carries it (the team row has no such column —
    * it is read from `stadium.team_id`), so it is optional everywhere else.
    */
-  stadiumId?: string | null;
+  stadiumId?: number | null;
   /** Visible integer morale tier (0–10); backend never exposes raw float morale. */
   moraleLevel?: number;
   /** Rounded dynamic team power rating. */
@@ -424,7 +424,7 @@ export interface VisitList {
 }
 
 export interface TeamSummary {
-  id: string;
+  id: number;
   name: string;
   shortCode: string;
   country: string;
@@ -436,14 +436,14 @@ export interface TeamSummary {
   jerseyColorSecondary: string;
   jerseyColorTertiary: string;
   league: {
-    id: string;
+    id: number;
     name: string;
     country?: string;
     tier: number;
     tierDivision: number;
   } | null;
   manager: {
-    id: string;
+    id: number;
     name: string | null;
     avatarUrl: string | null;
   } | null;
@@ -464,8 +464,8 @@ export interface TeamSummary {
     points: number;
   } | null;
   recentMatches: Array<{
-    id: string;
-    opponentId: string;
+    id: number;
+    opponentId: number;
     opponentName: string;
     isHome: boolean;
     goalsFor: number;
@@ -476,8 +476,8 @@ export interface TeamSummary {
 }
 
 interface Fan {
-  id: string;
-  teamId: string;
+  id: number;
+  teamId: number;
   totalFans: number;
   /** Signed weekly supporter delta from the latest Thursday settlement (e.g. +23 / -15). */
   lastWeeklyChange?: number;
@@ -487,8 +487,8 @@ interface Fan {
 
 interface StadiumSummary {
   /** The stadium's own id — the address the FE links to (`/stadium/:id`). */
-  id: string;
-  teamId: string;
+  id: number;
+  teamId: number;
   name: string;
   capacity: number;
   isBuilt: boolean;
@@ -522,13 +522,13 @@ interface StadiumSummary {
 }
 
 interface RecentHomeMatch {
-  id: string;
+  id: number;
   scheduledAt: string;
   /** Both sides: the card draws `home 1 : 3 away`, not just the visitor. */
-  homeTeamId: string;
+  homeTeamId: number;
   homeTeamName: string;
   homeTeamLogoUrl: string | null;
-  awayTeamId: string;
+  awayTeamId: number;
   awayTeamName: string;
   awayTeamLogoUrl: string | null;
   /** @deprecated Same as `awayTeamName`; kept for the older payload shape. */
@@ -554,8 +554,8 @@ interface RecentHomeMatch {
  * `remainingWeeks / totalWeeks`.
  */
 interface StadiumConstruction {
-  id: string;
-  teamId: string;
+  id: number;
+  teamId: number;
   kind: "EXPAND" | "DEMOLISH";
   deltaSeats: number;
   startingCapacity: number;
@@ -617,7 +617,7 @@ interface TacticsInstructions {
 }
 
 interface SubmitTacticsPayload {
-  teamId: string;
+  teamId: number;
   formation: string;
   lineup: Record<string, number>;
   pitchWidth: PitchWidthValue;
@@ -633,13 +633,13 @@ interface SubmitTacticsPayload {
   penaltyTakerId?: number | null;
   substitutions: TacticsSubstitution[];
   instructions: TacticsInstructions;
-  presetId: string | null;
+  presetId: number | null;
 }
 
 interface Tactics {
   id: string;
-  matchId: string;
-  teamId: string;
+  matchId: number;
+  teamId: number;
   formation: string;
   lineup: Record<string, number>;
   pitchWidth: PitchWidthValue;
@@ -652,7 +652,7 @@ interface Tactics {
   substitutions: TacticsSubstitution[] | null;
   instructions: TacticsInstructions | null;
   submittedAt: string;
-  presetId: string | null;
+  presetId: number | null;
 }
 
 interface TacticsResponse {
@@ -661,8 +661,8 @@ interface TacticsResponse {
 }
 
 interface Preset {
-  id: string;
-  teamId: string;
+  id: number;
+  teamId: number;
   name: string;
   isDefault: boolean;
   formation: string;
@@ -690,7 +690,7 @@ interface CreatePresetPayload {
 }
 
 interface League {
-  id: string;
+  id: number;
   name: string;
   country?: string;
   tier: number;
@@ -704,7 +704,7 @@ interface League {
 
 /** One step in the league pyramid navigation strip. */
 export interface LeagueNeighbour {
-  id: string;
+  id: number;
   name: string;
   country?: string;
   tier: number;
@@ -747,7 +747,7 @@ export interface LeagueSlots {
  * above whom.
  */
 export interface LeagueTeamStatus {
-  teamId: string;
+  teamId: number;
   teamName: string;
   position: number;
   /** Red cards shown this season (not the live suspension count). */
@@ -782,7 +782,7 @@ export interface LeagueBoardEntry {
   playerId: number;
   name: string;
   position: string | null;
-  teamId: string | null;
+  teamId: number | null;
   teamName: string | null;
   value: number;
   appearances: number;
@@ -804,7 +804,7 @@ export interface LeagueCardEntry extends Omit<LeagueBoardEntry, "value"> {
  * There is no pass accuracy here: the engine does not count passes.
  */
 export interface LeagueTeamStatsRow {
-  teamId: string;
+  teamId: number;
   name: string;
   played: number;
   goalsFor: number;
@@ -822,7 +822,7 @@ export interface LeagueTeamStatsRow {
 }
 
 export interface LeagueRecordMatch {
-  matchId: string;
+  matchId: number;
   homeTeamName: string;
   awayTeamName: string;
   homeScore: number;
@@ -834,7 +834,7 @@ export interface LeagueAttendanceRecord extends LeagueRecordMatch {
 }
 
 export interface LeagueGoalRecord {
-  matchId: string;
+  matchId: number;
   playerName: string;
   minute: number;
   second: number;
@@ -880,13 +880,13 @@ export type LeagueBoardMetric =
  * the list the caller is not seeing when `limit` is smaller.
  */
 export interface LeagueMatchTeamRef {
-  id: string;
+  id: number;
   name: string;
 }
 
 export interface LeagueMatchSummary {
-  id: string;
-  leagueId: string;
+  id: number;
+  leagueId: number;
   season: number;
   week: number;
   round: number | null;
@@ -947,7 +947,7 @@ interface PlayerSkills {
 
 interface Player {
   id: number;
-  teamId: string | null;
+  teamId: number | null;
   name: string;
   /** Romanized / Pinyin name for non-Latin players (e.g. "Zhang Weihao"). */
   latinName?: string | null;
@@ -1024,19 +1024,19 @@ export interface PlayerInjuryStatus {
 }
 
 export interface InjuryHistoryEntry {
-  id: string;
+  id: number;
   injuryType: string;
   severity: number;
   estimatedDays: number;
   occurredAt: string;
   recoveredAt?: string;
   isRecovered: boolean;
-  matchId?: string | null;
+  matchId?: number | null;
   opponentName?: string | null;
 }
 
 export interface TeamDoctor {
-  id: string;
+  id: number;
   name: string;
   level: number;
   recoveryBonus: number;
@@ -1062,13 +1062,13 @@ interface PlayerEvent {
   eventType: string;
   icon?: string;
   titleKey?: string;
-  matchId?: string;
+  matchId?: number;
   titleData?: Record<string, any>;
   details?: any;
 }
 
 export interface PlayerMatchLogEntry {
-  matchId: string;
+  matchId: number;
   season: number;
   round: number | null;
   scheduledAt: string;
@@ -1106,7 +1106,7 @@ export interface PlayerMatchLog {
  * competition structure.
  */
 export interface PlayerSeasonStatsEntry {
-  leagueId: string | null;
+  leagueId: number | null;
   leagueName: string | null;
   // Explicit league/cup/youth/other discriminator. The
   // API returns it explicitly so the FE never has to
@@ -1115,7 +1115,7 @@ export interface PlayerSeasonStatsEntry {
   // /migrations and `CompetitionType` in `@goalxi/database`.
   competitionType: "LEAGUE" | "CUP" | "YOUTH" | "OTHER";
   season: number;
-  teamId: string;
+  teamId: number;
   teamName: string;
   goals: number;
   assists: number;
@@ -1149,7 +1149,7 @@ export interface PlayerSeasonStats {
 }
 
 interface MatchTeam {
-  id: string;
+  id: number;
   name: string;
   logo: string | null;
   moraleLevel?: number;
@@ -1181,9 +1181,9 @@ export const MATCH_STATUS = {
 export type MatchStatus = (typeof MATCH_STATUS)[keyof typeof MATCH_STATUS];
 
 interface Match {
-  id: string;
-  homeTeamId: string;
-  awayTeamId: string;
+  id: number;
+  homeTeamId: number;
+  awayTeamId: number;
   homeTeam: MatchTeam;
   awayTeam: MatchTeam;
   homeScore: number | null;
@@ -1204,7 +1204,7 @@ interface Match {
    * card so a league fixture doesn't fall back to the generic "League" label.
    */
   leagueName?: string | null;
-  leagueId: string;
+  leagueId: number;
   season: number;
   week: number;
   venue: string | null;
@@ -1213,14 +1213,14 @@ interface Match {
   /** [RFC 0001] Discriminator: league | youth_league | etc. */
   type?: string;
   /** [RFC 0001] Youth league id when type === youth_league. */
-  youthLeagueId?: string | null;
+  youthLeagueId?: number | null;
   /**
    * Cup context, populated by `GET /matches/:id` only when
    * `type === 'cup'`. `null` for league matches and for list
    * responses. The FE uses this to render the "View bracket"
    * link on the cup match detail page.
    */
-  cupId?: string | null;
+  cupId?: number | null;
   cupRound?: number | null;
   /**
    * Forfeit flags — set when the match never simulated (e.g. one team
@@ -1245,7 +1245,7 @@ interface Match {
    * stadium row, so a neutral-venue final links to the host club's ground
    * rather than to either finalist.
    */
-  stadiumId?: string | null;
+  stadiumId?: number | null;
   /** Gate receipts for this match (home fixtures only). */
   ticketRevenue?: number | null;
   /** Match-day attendance (home crowd). Only meaningful for completed
@@ -1258,7 +1258,7 @@ interface Match {
 
 interface MatchEvent {
   id: string;
-  matchId: string;
+  matchId: number;
   /**
    * Engine simulation tick. Per-half: 1H ticks 1..45, 2H ticks
    * 46..90 (with the 2H kickoff landing at `46` by engine
@@ -1291,7 +1291,7 @@ interface MatchEvent {
   clockSeconds?: number;
   type: string;
   typeName: string;
-  teamId?: string;
+  teamId?: number;
   /**
    * Numeric player id (matches the `int` column on `match_event.player_id`).
    * The previous `string` typing lied to consumers; the engine's
@@ -1383,8 +1383,8 @@ export interface SpecialtyContribution {
 
 interface MatchTeamStats {
   id: string;
-  matchId: string;
-  teamId: string;
+  matchId: number;
+  teamId: number;
   possession: number | null;
   shots: number;
   shotsOnTarget: number;
@@ -1423,7 +1423,7 @@ interface ComputedStats {
 }
 
 interface MatchStatsRes {
-  matchId: string;
+  matchId: number;
   homeTeamStats: MatchTeamStats;
   awayTeamStats: MatchTeamStats;
   homeComputed: ComputedStats;
@@ -1431,7 +1431,7 @@ interface MatchStatsRes {
 }
 
 interface MatchEventsResponse {
-  matchId: string;
+  matchId: number;
   currentMinute: number;
   totalMinutes: number;
   isComplete: boolean;
@@ -1452,7 +1452,7 @@ interface MatchListResponse {
 
 interface RecentMatch {
   /** The match row id, so the form chips can open the report. */
-  matchId: string;
+  matchId: number;
   result: "W" | "D" | "L";
   homeScore: number;
   awayScore: number;
@@ -1463,9 +1463,9 @@ interface RecentMatch {
 
 interface Standing {
   position: number;
-  teamId: string;
+  teamId: number;
   teamName: string;
-  leagueId: string;
+  leagueId: number;
   season: number;
   played: number;
   points: number;
@@ -1753,7 +1753,7 @@ export interface MailParticipant extends MailUser {
 
 export interface MailReference {
   type: MailReferenceType;
-  /** Player id (numeric string) or match uuid. */
+  /** Player id (numeric string) or match id (numeric string). */
   id: string;
   label: string;
   ordinal: number;
@@ -1761,7 +1761,7 @@ export interface MailReference {
 
 export interface MailMessage {
   id: string;
-  threadId: string;
+  threadId: number;
   senderId: string | null;
   senderRole: MailSenderRole;
   sender: MailUser | null;
@@ -1771,7 +1771,7 @@ export interface MailMessage {
 }
 
 export interface MailThreadSummary {
-  id: string;
+  id: number;
   kind: MailThreadKind;
   severity: MailSeverity;
   subject: string;
@@ -1806,7 +1806,7 @@ export interface MailThreadDetailResponse {
 }
 
 export interface MailCreateThreadResponse {
-  threadId: string;
+  threadId: number;
   messageId: string;
   /** false when an existing 1:1 thread was reused. */
   created: boolean;
@@ -1822,7 +1822,7 @@ export interface MailUnreadCountResponse {
 }
 
 export interface MailMarkReadResponse {
-  threadId: string;
+  threadId: number;
   unreadCount: number;
 }
 
@@ -1995,10 +1995,10 @@ export const api = {
   },
 
   teams: {
-    getById: async (id: string): Promise<Team> => {
+    getById: async (id: number | string): Promise<Team> => {
       return request<Team>(`/teams/${id}`);
     },
-    getSummary: async (id: string): Promise<TeamSummary> => {
+    getSummary: async (id: number | string): Promise<TeamSummary> => {
       return request<TeamSummary>(`/teams/${id}/summary`);
     },
     getByUser: async (
@@ -2011,7 +2011,7 @@ export const api = {
       );
     },
     update: async (
-      id: string,
+      id: number | string,
       data: Partial<
         Pick<
           Team,
@@ -2059,7 +2059,7 @@ export const api = {
       });
     },
     updateBenchConfig: async (
-      id: string,
+      id: number | string,
       benchConfig: NonNullable<Team["benchConfig"]>,
     ): Promise<Team> => {
       // benchConfig uses number player ids to match the int player.id column.
@@ -2106,13 +2106,13 @@ export const api = {
      * (a freshly seeded team may not have a fan record until a match
      * completes). Matches the backend FanEntity shape.
      */
-    getByTeam: async (teamId: string): Promise<Fan | null> => {
+    getByTeam: async (teamId: number | string): Promise<Fan | null> => {
       return request<Fan | null>(`/teams/${teamId}/fans`);
     },
   },
 
   stadium: {
-    getSummary: async (teamId: string): Promise<StadiumSummary | null> => {
+    getSummary: async (teamId: number | string): Promise<StadiumSummary | null> => {
       return request<StadiumSummary | null>(`/teams/${teamId}/stadium/summary`);
     },
     /**
@@ -2120,19 +2120,19 @@ export const api = {
      * Same payload as `getSummary`, so callers can swap one for the other.
      */
     getSummaryById: async (
-      stadiumId: string,
+      stadiumId: number | string,
     ): Promise<StadiumSummary | null> => {
       return request<StadiumSummary | null>(`/stadiums/${stadiumId}`);
     },
     getRecentHomeMatches: async (
-      teamId: string,
+      teamId: number | string,
       limit = 6,
     ): Promise<RecentHomeMatch[]> => {
       return request<RecentHomeMatch[]>(
         `/teams/${teamId}/stadium/recent-matches?limit=${limit}`,
       );
     },
-    rename: async (teamId: string, name: string): Promise<unknown> => {
+    rename: async (teamId: number | string, name: string): Promise<unknown> => {
       return request(`/teams/${teamId}/stadium`, {
         method: "PATCH",
         body: JSON.stringify({ name }),
@@ -2146,7 +2146,7 @@ export const api = {
      * charged the same 50 per seat but skipped the waiting time.
      */
     startConstruction: async (
-      teamId: string,
+      teamId: number | string,
       params: { kind: "expand" | "demolish"; delta: number },
     ): Promise<{
       construction: StadiumConstruction;
@@ -2170,7 +2170,7 @@ export const api = {
      * time, same as an expansion.
      */
     upgradeStadium: async (
-      teamId: string,
+      teamId: number | string,
     ): Promise<{
       construction: StadiumConstruction;
       weeks: number;
@@ -2187,7 +2187,7 @@ export const api = {
      * Drives the "Active projects" card on the Stadium page.
      */
     listConstructions: async (
-      teamId: string,
+      teamId: number | string,
     ): Promise<StadiumConstruction[]> => {
       return request<StadiumConstruction[]>(
         `/teams/${teamId}/stadium/constructions`,
@@ -2203,12 +2203,12 @@ export const api = {
      * is omitted at the api level).
      */
     list: async (params?: {
-      teamId?: string;
+      teamId?: number | string;
       isYouth?: boolean;
       detailed?: boolean;
     }): Promise<{ items: Player[]; meta: any }> => {
       const search = new URLSearchParams();
-      if (params?.teamId) search.set("teamId", params.teamId);
+      if (params?.teamId) search.set("teamId", String(params.teamId));
       if (params?.isYouth !== undefined)
         search.set("isYouth", String(params.isYouth));
       if (params?.detailed !== undefined)
@@ -2240,10 +2240,10 @@ export const api = {
       );
     },
     getByTeam: async (
-      teamId: string,
+      teamId: number | string,
       detailed?: boolean,
     ): Promise<{ items: Player[]; meta: any }> => {
-      const params = new URLSearchParams({ teamId });
+      const params = new URLSearchParams({ teamId: String(teamId) });
       if (detailed !== undefined) params.set("detailed", String(detailed));
       const response = await request<any>(
         `/players?${params.toString()}&limit=100`,
@@ -2336,11 +2336,11 @@ export const api = {
   },
 
   leagues: {
-    getById: async (id: string): Promise<League> => {
+    getById: async (id: number | string): Promise<League> => {
       return request<League>(`/leagues/${id}`);
     },
     getOverview: async (
-      leagueId: string,
+      leagueId: number | string,
       params?: { season?: number },
     ): Promise<LeagueOverview> => {
       const qs =
@@ -2350,7 +2350,7 @@ export const api = {
       return request<LeagueOverview>(`/leagues/${leagueId}/overview${qs}`);
     },
     getFixtures: async (
-      leagueId: string,
+      leagueId: number | string,
       params?: { season?: number },
     ): Promise<LeagueFixtures> => {
       const qs =
@@ -2365,7 +2365,7 @@ export const api = {
      * up/down links depend on `parent_league_id`, which no list endpoint
      * exposes.
      */
-    getContext: async (leagueId: string): Promise<LeagueContext> => {
+    getContext: async (leagueId: number | string): Promise<LeagueContext> => {
       return request<LeagueContext>(`/leagues/${leagueId}/context`);
     },
     /**
@@ -2376,7 +2376,7 @@ export const api = {
      * season 1 does not open on an empty board.
      */
     getTeamStatus: async (
-      leagueId: string,
+      leagueId: number | string,
       params?: { season?: number },
     ): Promise<LeagueTeamStatusBoard> => {
       const qs =
@@ -2388,7 +2388,7 @@ export const api = {
       );
     },
     getStandings: async (
-      leagueId: string,
+      leagueId: number | string,
       params?: { season?: number },
     ): Promise<Standing[]> => {
       const qs =
@@ -2403,7 +2403,7 @@ export const api = {
      * the FE can default-select the most recent. Backs the
      * `LeagueHistory` season filter.
      */
-    getPastSeasons: async (leagueId: string): Promise<{ season: number }[]> => {
+    getPastSeasons: async (leagueId: number | string): Promise<{ season: number }[]> => {
       return request<{ season: number }[]>(`/leagues/${leagueId}/seasons`);
     },
     /**
@@ -2414,7 +2414,7 @@ export const api = {
      * freshly promoted division still opens on the right season.
      */
     getStats: async (
-      leagueId: string,
+      leagueId: number | string,
       params?: { season?: number },
     ): Promise<LeagueStats> => {
       const qs =
@@ -2430,7 +2430,7 @@ export const api = {
      * it is showing out of how many.
      */
     getStatsBoard: async (
-      leagueId: string,
+      leagueId: number | string,
       metric: LeagueBoardMetric,
       params?: { season?: number; limit?: number },
     ): Promise<LeagueBoard> => {
@@ -2445,7 +2445,7 @@ export const api = {
   },
 
   injuries: {
-    getTeamInjured: async (teamId: string): Promise<PlayerInjuryStatus[]> => {
+    getTeamInjured: async (teamId: number | string): Promise<PlayerInjuryStatus[]> => {
       return request<PlayerInjuryStatus[]>(
         `/injuries/team/${teamId}/injured-players`,
       );
@@ -2458,7 +2458,7 @@ export const api = {
       );
     },
     getTeamHistory: async (
-      teamId: string,
+      teamId: number | string,
       options?: { limit?: number; days?: number },
     ): Promise<InjuryHistoryEntry[]> => {
       const params = new URLSearchParams();
@@ -2472,29 +2472,29 @@ export const api = {
   },
 
   matches: {
-    getById: async (matchId: string): Promise<Match> => {
+    getById: async (matchId: number | string): Promise<Match> => {
       return request<Match>(`/matches/${matchId}`);
     },
     getByTeam: async (
-      teamId: string,
+      teamId: number | string,
       filters?: {
         status?: MatchStatus;
         week?: number;
         season?: number;
-        leagueId?: string;
+        leagueId?: number | string;
         type?: string;
       },
     ): Promise<MatchListResponse> => {
-      const params = new URLSearchParams({ teamId });
+      const params = new URLSearchParams({ teamId: String(teamId) });
       if (filters?.status) params.append("status", filters.status);
       if (filters?.week) params.append("week", String(filters.week));
       if (filters?.season) params.append("season", String(filters.season));
-      if (filters?.leagueId) params.append("leagueId", filters.leagueId);
+      if (filters?.leagueId) params.append("leagueId", String(filters.leagueId));
       if (filters?.type) params.append("type", filters.type);
       return request<MatchListResponse>(`/matches?${params.toString()}`);
     },
     getByLeague: async (
-      leagueId: string,
+      leagueId: number | string,
       filters?: {
         status?: MatchStatus;
         week?: number;
@@ -2503,7 +2503,7 @@ export const api = {
         type?: string;
       },
     ): Promise<MatchListResponse> => {
-      const params = new URLSearchParams({ leagueId });
+      const params = new URLSearchParams({ leagueId: String(leagueId) });
       if (filters?.status) params.append("status", filters.status);
       if (filters?.week) params.append("week", String(filters.week));
       if (filters?.round !== undefined)
@@ -2513,17 +2513,17 @@ export const api = {
       params.append("limit", "500");
       return request<MatchListResponse>(`/matches?${params.toString()}`);
     },
-    getEvents: async (matchId: string): Promise<MatchEventsResponse> => {
+    getEvents: async (matchId: number | string): Promise<MatchEventsResponse> => {
       return request<MatchEventsResponse>(`/matches/${matchId}/events`);
     },
-    getStats: async (matchId: string): Promise<MatchStatsRes> => {
+    getStats: async (matchId: number | string): Promise<MatchStatsRes> => {
       return request<MatchStatsRes>(`/stats/matches/${matchId}`);
     },
-    getTactics: async (matchId: string): Promise<TacticsResponse> => {
+    getTactics: async (matchId: number | string): Promise<TacticsResponse> => {
       return request<TacticsResponse>(`/matches/${matchId}/tactics`);
     },
     submitTactics: async (
-      matchId: string,
+      matchId: number | string,
       payload: SubmitTacticsPayload,
     ): Promise<Tactics> => {
       return request<Tactics>(`/matches/${matchId}/tactics`, {
@@ -2534,14 +2534,14 @@ export const api = {
   },
 
   presets: {
-    list: async (teamId: string): Promise<Preset[]> => {
+    list: async (teamId: number | string): Promise<Preset[]> => {
       return request<Preset[]>(`/matches/teams/${teamId}/presets`);
     },
-    get: async (teamId: string, presetId: string): Promise<Preset> => {
+    get: async (teamId: number | string, presetId: number | string): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets/${presetId}`);
     },
     create: async (
-      teamId: string,
+      teamId: number | string,
       payload: CreatePresetPayload,
     ): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets`, {
@@ -2552,8 +2552,8 @@ export const api = {
     // PATCH-shaped update: the API DTO is a PartialType of the create payload,
     // so flipping a single flag (e.g. `isDefault`) is a valid body.
     update: async (
-      teamId: string,
-      presetId: string,
+      teamId: number | string,
+      presetId: number | string,
       payload: Partial<CreatePresetPayload>,
     ): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets/${presetId}`, {
@@ -2561,7 +2561,7 @@ export const api = {
         body: JSON.stringify(payload),
       });
     },
-    remove: async (teamId: string, presetId: string): Promise<void> => {
+    remove: async (teamId: number | string, presetId: number | string): Promise<void> => {
       await request<void>(`/matches/teams/${teamId}/presets/${presetId}`, {
         method: "DELETE",
       });
@@ -2580,7 +2580,7 @@ export const api = {
         options ? { signal: options.signal } : undefined,
       ),
     compare: async (
-      query: { auctionId: string } | { playerId: number },
+      query: { auctionId: number | string } | { playerId: number },
       options?: { signal?: AbortSignal },
     ): Promise<TransferCompare> => {
       const qs =
@@ -2620,7 +2620,7 @@ export const api = {
       });
     },
     placeBid: async (
-      auctionId: string,
+      auctionId: number | string,
       amount: number,
     ): Promise<PlaceBidResponse> => {
       return request<PlaceBidResponse>(`/transfer/auction/${auctionId}/bid`, {
@@ -2628,7 +2628,7 @@ export const api = {
         body: JSON.stringify({ amount }),
       });
     },
-    buyout: async (auctionId: string): Promise<BuyoutResponse> => {
+    buyout: async (auctionId: number | string): Promise<BuyoutResponse> => {
       return request<BuyoutResponse>(`/transfer/auction/${auctionId}/buyout`, {
         method: "POST",
       });
@@ -2640,9 +2640,9 @@ export const api = {
     watch: {
       list: async (): Promise<TransferWatchItem[]> =>
         request<TransferWatchItem[]>("/transfer/watch"),
-      add: async (auctionId: string): Promise<TransferWatchItem> =>
+      add: async (auctionId: number | string): Promise<TransferWatchItem> =>
         request<TransferWatchItem>(`/transfer/watch/${auctionId}`, { method: "POST" }),
-      remove: async (auctionId: string): Promise<void> => {
+      remove: async (auctionId: number | string): Promise<void> => {
         await request<void>(`/transfer/watch/${auctionId}`, { method: "DELETE" });
       },
       clearEnded: async (): Promise<{ removed: number }> =>
@@ -2798,7 +2798,7 @@ export const api = {
         body: JSON.stringify({ role, level, trainedSkill }),
       });
     },
-    fire: async (staffId: string): Promise<{ success: boolean }> => {
+    fire: async (staffId: number | string): Promise<{ success: boolean }> => {
       return request<{ success: boolean }>(`/staffs/${staffId}/fire`, {
         method: "POST",
       });
@@ -2807,7 +2807,7 @@ export const api = {
       return request<StaffCostSummary>("/staffs/cost-summary");
     },
     setAutoRenew: async (
-      staffId: string,
+      staffId: number | string,
       autoRenew: boolean,
     ): Promise<Staff> => {
       return request<Staff>(`/staffs/${staffId}/auto-renew`, {
@@ -2819,11 +2819,11 @@ export const api = {
      * Get the active team doctor for any team. Used by the Medical Room
      * to show the recovery bonus (1 + level × 0.1).
      */
-    getDoctor: async (teamId: string): Promise<TeamDoctor | null> => {
+    getDoctor: async (teamId: number | string): Promise<TeamDoctor | null> => {
       return request<TeamDoctor | null>(`/staffs/team/${teamId}/doctor`);
     },
     assignPlayer: async (
-      coachId: string,
+      coachId: number | string,
       playerId: number,
     ): Promise<CoachAssignment> => {
       return request<CoachAssignment>(`/staffs/${coachId}/assign`, {
@@ -2832,7 +2832,7 @@ export const api = {
       });
     },
     unassignPlayer: async (
-      coachId: string,
+      coachId: number | string,
       playerId: number,
     ): Promise<{ success: boolean }> => {
       return request<{ success: boolean }>(`/staffs/${coachId}/unassign`, {
@@ -2840,11 +2840,11 @@ export const api = {
         body: JSON.stringify({ playerId }),
       });
     },
-    getAssignments: async (coachId: string): Promise<CoachAssignment[]> => {
+    getAssignments: async (coachId: number | string): Promise<CoachAssignment[]> => {
       return request<CoachAssignment[]>(`/staffs/${coachId}/assignments`);
     },
     updateTrainedSkill: async (
-      staffId: string,
+      staffId: number | string,
       trainedSkill: string,
     ): Promise<Staff> => {
       return request<Staff>(`/staffs/${staffId}/trained-skill`, {
@@ -2930,7 +2930,7 @@ export const api = {
     },
 
     getThread: async (
-      threadId: string,
+      threadId: number | string,
       params: { limit?: number; before?: string } = {},
     ): Promise<MailThreadDetailResponse> => {
       const search = new URLSearchParams();
@@ -2954,7 +2954,7 @@ export const api = {
     },
 
     sendMessage: async (
-      threadId: string,
+      threadId: number | string,
       body: string,
     ): Promise<MailSendMessageResponse> => {
       return request<MailSendMessageResponse>(
@@ -2963,7 +2963,7 @@ export const api = {
       );
     },
 
-    markRead: async (threadId: string): Promise<MailMarkReadResponse> => {
+    markRead: async (threadId: number | string): Promise<MailMarkReadResponse> => {
       return request<MailMarkReadResponse>(
         `/mail/threads/${encodeURIComponent(threadId)}/read`,
         { method: "POST" },
@@ -3004,7 +3004,7 @@ export const api = {
       return request<MailBlocksResponse>("/mail/blocks");
     },
 
-    deleteThread: async (threadId: string): Promise<{ ok: boolean }> => {
+    deleteThread: async (threadId: number | string): Promise<{ ok: boolean }> => {
       return request<{ ok: boolean }>(
         `/mail/threads/${encodeURIComponent(threadId)}`,
         { method: "DELETE" },
@@ -3035,7 +3035,7 @@ export const api = {
     unreadCount: async (): Promise<{ count: number }> => {
       return request<{ count: number }>("/announcements/unread-count");
     },
-    markRead: async (id: string): Promise<{ ok: boolean }> => {
+    markRead: async (id: number | string): Promise<{ ok: boolean }> => {
       return request<{ ok: boolean }>(`/announcements/${id}/read`, {
         method: "POST",
         body: JSON.stringify({}),
@@ -3050,7 +3050,7 @@ export const api = {
 
   news: {
     getLeagueNews: async (
-      leagueId: string,
+      leagueId: number | string,
       params?: { season?: number | "current"; limit?: number },
     ): Promise<LeagueNewsResponse> => {
       const searchParams = new URLSearchParams();
@@ -3084,10 +3084,10 @@ export const api = {
         body: JSON.stringify({ name }),
       });
     },
-    publicView: async (academyId: string): Promise<AcademyPublicView> => {
+    publicView: async (academyId: number | string): Promise<AcademyPublicView> => {
       return request<AcademyPublicView>("/academy/public/" + academyId);
     },
-    publicViewByTeam: async (teamId: string): Promise<AcademyPublicView> => {
+    publicViewByTeam: async (teamId: number | string): Promise<AcademyPublicView> => {
       return request<AcademyPublicView>("/academy/public/team/" + teamId);
     },
     /** Close the academy. Irreversible: staff let go, roster removed. */
@@ -3128,24 +3128,24 @@ export const api = {
     },
     requestFixture: async (
       kind: "pool" | "invite",
-      toTeamId?: string,
+      toTeamId?: number | string,
     ): Promise<AcademyFixtureRequest> => {
       return request<AcademyFixtureRequest>("/academy/fixtures", {
         method: "POST",
         body: JSON.stringify({ kind, toTeamId }),
       });
     },
-    acceptFixture: async (id: string): Promise<AcademyFixtureRequest> => {
+    acceptFixture: async (id: number | string): Promise<AcademyFixtureRequest> => {
       return request<AcademyFixtureRequest>("/academy/fixtures/" + id + "/accept", {
         method: "POST",
       });
     },
-    declineFixture: async (id: string): Promise<{ success: boolean }> => {
+    declineFixture: async (id: number | string): Promise<{ success: boolean }> => {
       return request<{ success: boolean }>("/academy/fixtures/" + id + "/decline", {
         method: "POST",
       });
     },
-    cancelFixture: async (id: string): Promise<{ success: boolean }> => {
+    cancelFixture: async (id: number | string): Promise<{ success: boolean }> => {
       return request<{ success: boolean }>("/academy/fixtures/" + id, {
         method: "DELETE",
       });
@@ -3168,12 +3168,12 @@ export const api = {
     callScout: async (): Promise<AcademyScoutingState> => {
       return request<AcademyScoutingState>("/academy/scouting/call", { method: "POST" });
     },
-    signCandidate: async (id: string): Promise<AcademyScoutingState> => {
+    signCandidate: async (id: number | string): Promise<AcademyScoutingState> => {
       return request<AcademyScoutingState>("/academy/scouting/candidates/" + id + "/sign", {
         method: "POST",
       });
     },
-    discardCandidate: async (id: string): Promise<AcademyScoutingState> => {
+    discardCandidate: async (id: number | string): Promise<AcademyScoutingState> => {
       return request<AcademyScoutingState>("/academy/scouting/candidates/" + id, {
         method: "DELETE",
       });
@@ -3235,20 +3235,20 @@ export const api = {
   search: {
     teams: async (
       q: string,
-      leagueId?: string,
+      leagueId?: number | string,
       limit = 10,
     ): Promise<SearchTeamResult[]> => {
       const params = new URLSearchParams({ q, limit: String(limit) });
-      if (leagueId) params.append("leagueId", leagueId);
+      if (leagueId) params.append("leagueId", String(leagueId));
       return request<SearchTeamResult[]>(`/search/teams?${params.toString()}`);
     },
     players: async (
       q: string,
-      leagueId?: string,
+      leagueId?: number | string,
       limit = 10,
     ): Promise<SearchPlayerResult[]> => {
       const params = new URLSearchParams({ limit: String(limit) });
-      if (leagueId) params.append("leagueId", leagueId);
+      if (leagueId) params.append("leagueId", String(leagueId));
       // Backend supports exact playerId lookup (9 digits).
       if (/^\d{9}$/.test(q)) {
         params.append("playerId", q);
@@ -3310,17 +3310,17 @@ export const api = {
         body: JSON.stringify({ targetUserId, ...(note ? { note } : {}) }),
       });
     },
-    acceptRequest: async (id: string): Promise<FriendStatusResponse> => {
+    acceptRequest: async (id: number | string): Promise<FriendStatusResponse> => {
       return request<FriendStatusResponse>(`/friends/requests/${id}/accept`, {
         method: "POST",
       });
     },
-    declineRequest: async (id: string): Promise<void> => {
+    declineRequest: async (id: number | string): Promise<void> => {
       return request<void>(`/friends/requests/${id}/decline`, {
         method: "POST",
       });
     },
-    cancelRequest: async (id: string): Promise<void> => {
+    cancelRequest: async (id: number | string): Promise<void> => {
       return request<void>(`/friends/requests/${id}`, {
         method: "DELETE",
       });
@@ -3334,7 +3334,7 @@ export const api = {
 };
 
 interface TransferAuction {
-  id: string;
+  id: number;
   player: Player;
   team: Team;
   startPrice: number;
@@ -3354,7 +3354,7 @@ export type ShortlistOutcome =
   | "bought" | "lost" | "sold" | "unsold" | "ended";
 
 export interface ShortlistRow {
-  auctionId: string;
+  auctionId: number;
   playerId: number;
   name: string;
   age: number;
@@ -3366,9 +3366,9 @@ export interface ShortlistRow {
   startPrice: number;
   bidCount: number;
   myBid: number | null;
-  leaderTeamId: string | null;
+  leaderTeamId: number | null;
   leaderTeamName: string | null;
-  sellerTeamId: string;
+  sellerTeamId: number;
   sellerTeamName: string | null;
   expiresAt: string;
   endedAt: string | null;
@@ -3386,7 +3386,7 @@ export interface TransferShortlist {
 }
 
 export interface TransferWatchItem {
-  auctionId: string;
+  auctionId: number;
   playerId: number;
   name: string;
   age: number;
@@ -3424,12 +3424,12 @@ interface BuyoutResponse {
 
 interface TransferTransaction {
   id: string;
-  auctionId: string;
+  auctionId: number;
   player: Player;
   fromTeam: Team;
-  fromTeamId?: string;
+  fromTeamId?: number;
   toTeam: Team;
-  toTeamId?: string;
+  toTeamId?: number;
   amount: number;
   type: "BUYOUT" | "AUCTION_COMPLETE";
   status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
@@ -3443,7 +3443,7 @@ interface TransferTransaction {
 }
 
 interface BidRecord {
-  teamId: string;
+  teamId: number;
   teamName: string;
   amount: number;
   timestamp: string;
@@ -3553,7 +3553,7 @@ interface LeagueNewsItem {
   managerId?: string;
   managerName?: string;
   /** Where the club came from. `PROMOTION` / `RELEGATION` only. */
-  fromLeagueId?: string;
+  fromLeagueId?: number;
   fromLeagueName?: string;
   fromLeagueTier?: number;
 }
@@ -3573,7 +3573,7 @@ export type AnnouncementTone = "primary" | "tertiary" | "error";
  * `content` as Markdown and `isRead` for the unread dot.
  */
 interface Announcement {
-  id: string;
+  id: number;
   slug: string | null;
   type: AnnouncementType;
   tone: AnnouncementTone;
@@ -3659,7 +3659,7 @@ export interface TransferCompare {
 }
 
 export interface TransferMarketTag {
-  auctionId: string;
+  auctionId: number;
   tag: "below" | "near" | "above" | "unknown";
   median: number | null;
   confidence: TransferCompareConfidence;
@@ -3680,7 +3680,7 @@ export interface TransferMarketIndex {
 
 
 export interface YouthPlayer {
-  id: string;
+  id: number;
   name: string;
   age: number;
   createdDay: number;
@@ -3702,17 +3702,17 @@ export interface YouthPlayer {
 
 
 interface YouthMatchTeamSummary {
-  id: string;
+  id: number;
   name: string;
 }
 
 export interface YouthMatch {
-  id: string;
-  youthLeagueId: string;
+  id: number;
+  youthLeagueId: number;
   season: number;
   week: number;
-  homeYouthTeamId: string;
-  awayYouthTeamId: string;
+  homeYouthTeamId: number;
+  awayYouthTeamId: number;
   homeScore: number | null;
   awayScore: number | null;
   status: MatchStatus;
@@ -3742,9 +3742,9 @@ interface YouthTacticsLineupEntry {
 }
 
 export interface YouthTactics {
-  id: string;
-  youthMatchId: string;
-  teamId: string;
+  id: number;
+  youthMatchId: number;
+  teamId: number;
   formation: string;
   lineup: Record<string, string>;
   instructions?: Record<string, unknown> | null;
@@ -3753,13 +3753,13 @@ export interface YouthTactics {
 }
 
 export interface YouthMatchEvent {
-  id: string;
-  youthMatchId: string;
+  id: number;
+  youthMatchId: number;
   minute: number;
   second: number;
   type: number;
   typeName: string;
-  teamId?: string;
+  teamId?: number;
   playerId?: string;
   relatedPlayerId?: number;
   phase: string;
@@ -3769,7 +3769,7 @@ export interface YouthMatchEvent {
 }
 
 interface Staff {
-  id: string;
+  id: number;
   name: string;
   role: string;
   level: number;
@@ -3791,8 +3791,8 @@ interface StaffCostSummary {
 }
 
 interface CoachAssignment {
-  id: string;
-  coachId: string;
+  id: number;
+  coachId: number;
   playerId: number;
   playerName: string;
   trainingCategory: string;
@@ -3810,7 +3810,7 @@ interface TrainingSkill {
 interface TrainingPlayer {
   playerId: number;
   playerName: string;
-  assignedCoachId?: string;
+  assignedCoachId?: number;
   assignedCoachName?: string;
   trainedSkill?: string | null;
   weeksToNextLevel?: number | null;
@@ -3850,7 +3850,7 @@ interface TrainingUpdatePlayer {
 
 interface TrainingUpdate {
   id: string;
-  teamId: string;
+  teamId: number;
   season: number;
   week: number;
   playerUpdates: TrainingUpdatePlayer[];
@@ -3858,23 +3858,23 @@ interface TrainingUpdate {
 }
 
 interface SearchTeamResult {
-  id: string;
+  id: number;
   name: string;
-  leagueId: string | null;
+  leagueId: number | null;
   logoUrl: string;
 }
 
 interface SearchPlayerResult {
   id: number;
   name: string;
-  teamId: string | null;
+  teamId: number | null;
   teamName?: string;
-  leagueId?: string;
+  leagueId?: number;
   isGoalkeeper: boolean;
 }
 
 interface SearchLeagueResult {
-  id: string;
+  id: number;
   name: string;
   tier: number;
   tierDivision: number;
@@ -3889,23 +3889,23 @@ export interface FriendManager {
 }
 
 export interface FriendTeam {
-  id: string;
+  id: number;
   name: string;
   shortCode: string;
   logoUrl: string | null;
-  leagueId: string | null;
+  leagueId: number | null;
   leagueName: string | null;
 }
 
 export interface FriendItem {
-  friendshipId: string;
+  friendshipId: number;
   since: string;
   manager: FriendManager;
   team: FriendTeam | null;
 }
 
 export interface FriendRequestItem {
-  id: string;
+  id: number;
   note: string | null;
   createdAt: string;
   manager: FriendManager;
@@ -3928,7 +3928,7 @@ export type FriendRelationStatus =
 
 export interface FriendStatusResponse {
   status: FriendRelationStatus;
-  requestId?: string;
+  requestId?: number;
 }
 
 export type {

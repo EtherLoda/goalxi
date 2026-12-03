@@ -3,7 +3,7 @@ import { MatchEntity, PlayerEntity } from '@goalxi/database';
 import { Repository } from 'typeorm';
 import { MailReferenceService } from './mail-reference.service';
 
-const MATCH_ID = '67633dcd-2e1c-4642-9c1c-2a57c55624ed';
+const MATCH_ID = 42;
 
 function createService() {
   const playerRepository = {
@@ -34,7 +34,7 @@ describe('MailReferenceService', () => {
     });
 
     const result = await service.resolve(
-      `Check @100000001 and #${MATCH_ID.toUpperCase()}`,
+      `Check @100000001 and #${MATCH_ID}`,
     );
 
     expect(result.references).toEqual([
@@ -48,10 +48,10 @@ describe('MailReferenceService', () => {
       },
       {
         type: 'MATCH',
-        id: MATCH_ID,
+        id: String(MATCH_ID),
         label: 'Home FC vs Away FC',
         ordinal: 1,
-        raw: `#${MATCH_ID.toUpperCase()}`,
+        raw: `#${MATCH_ID}`,
         index: 21,
       },
     ]);
@@ -74,10 +74,10 @@ describe('MailReferenceService', () => {
   it('leaves malformed tokens untouched', async () => {
     const { service, playerRepository, matchRepository } = createService();
 
-    const result = await service.resolve('@abc #123 #not-a-uuid');
+    const result = await service.resolve('@abc #0 #not-a-match');
 
     expect(result.references).toEqual([]);
-    expect(result.preview).toBe('@abc #123 #not-a-uuid');
+    expect(result.preview).toBe('@abc #0 #not-a-match');
     expect(playerRepository.findOne).not.toHaveBeenCalled();
     expect(matchRepository.findOne).not.toHaveBeenCalled();
   });

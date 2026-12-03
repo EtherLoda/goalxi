@@ -95,8 +95,8 @@ function laneOf(event: MatchEvent): ChanceLane | null {
  */
 export function buildChanceBreakdown(
   events: readonly MatchEvent[],
-  homeTeamId?: string | null,
-  awayTeamId?: string | null,
+  homeTeamId?: number | string | null,
+  awayTeamId?: number | string | null,
 ): ChanceBreakdown {
   const rows: ChanceRow[] = CHANCE_LANES.map((lane) => ({
     lane,

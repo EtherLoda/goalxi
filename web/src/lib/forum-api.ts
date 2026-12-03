@@ -10,7 +10,7 @@ export interface AuthorRef {
 }
 
 export interface ForumCategory {
-  id: string;
+  id: number;
   slug: string;
   name: string;
   description: string | null;
@@ -21,8 +21,8 @@ export interface ForumCategory {
 }
 
 export interface ForumThread {
-  id: string;
-  categoryId: string;
+  id: number;
+  categoryId: number;
   authorId: string;
   author: AuthorRef | null;
   title: string;
@@ -38,8 +38,8 @@ export interface ForumThread {
 }
 
 export interface ForumPost {
-  id: string;
-  threadId: string;
+  id: number;
+  threadId: number;
   authorId: string;
   author: AuthorRef | null;
   body: string;
@@ -111,7 +111,7 @@ export const forumApi = {
     request<ForumCategory>(`/forum/categories/${slug}`),
 
   listThreads: (
-    categoryId: string,
+    categoryId: number | string,
     params?: { page?: number; limit?: number; sort?: ThreadSort },
   ) => {
     const sp = new URLSearchParams();
@@ -124,10 +124,10 @@ export const forumApi = {
     );
   },
 
-  getThread: (id: string) =>
+  getThread: (id: number | string) =>
     request<{ data: ForumThread }>(`/forum/threads/${id}`).then((r) => r.data),
 
-  createThread: (categoryId: string, body: { title: string; body: string }) =>
+  createThread: (categoryId: number | string, body: { title: string; body: string }) =>
     request<{ data: ForumThread }>(
       `/forum/categories/${categoryId}/threads`,
       {
@@ -136,11 +136,11 @@ export const forumApi = {
       },
     ).then((r) => r.data),
 
-  deleteThread: (id: string) =>
+  deleteThread: (id: number | string) =>
     request<void>(`/forum/threads/${id}`, { method: "DELETE" }),
 
   listPosts: (
-    threadId: string,
+    threadId: number | string,
     params?: { page?: number; limit?: number; sort?: PostSort },
   ) => {
     const sp = new URLSearchParams();
@@ -153,16 +153,16 @@ export const forumApi = {
     );
   },
 
-  createPost: (threadId: string, body: { body: string }) =>
+  createPost: (threadId: number | string, body: { body: string }) =>
     request<{ data: ForumPost }>(`/forum/threads/${threadId}/posts`, {
       method: "POST",
       body: JSON.stringify(body),
     }).then((r) => r.data),
 
-  deletePost: (id: string) =>
+  deletePost: (id: number | string) =>
     request<void>(`/forum/posts/${id}`, { method: "DELETE" }),
 
-  toggleReaction: (postId: string) =>
+  toggleReaction: (postId: number | string) =>
     request<{ data: ReactionSummary }>(`/forum/posts/${postId}/reactions`, {
       method: "POST",
     }).then((r) => r.data),
