@@ -10,7 +10,7 @@
  * 公式 (确定性,无随机浮动):
  *   sigmoid = base + amplitude / (1 + exp(k × (age - midpoint)))
  *   dailyRecovery = round(sigmoid × 10 × doctorBonus) / 10
- *   doctorBonus = 1 + doctorLevel × 0.1
+ *   doctorBonus = 1 + doctorLevel × 0.2  (满级 5 级 = 2.0 倍，加快恢复 100%)
  *   estimatedDays = ceil(currentInjuryValue / dailyRecovery)
  *
  * 数值参考 (无队医):
@@ -30,8 +30,11 @@ const RECOVERY_STEEPNESS = 0.25;
 const RECOVERY_BASE = 3;
 const RECOVERY_AMPLITUDE = 9;
 
-/** 每级队医 +10% 恢复速率 */
-const DOCTOR_BONUS_PER_LEVEL = 0.1;
+/** 每级队医 +20% 恢复速率（满级 5 级 +100%，即 2.0 倍） */
+export const DOCTOR_BONUS_PER_LEVEL = 0.2;
+
+/** 每级体能教练降低 8% 比赛受伤率（满级 5 级降低 40%） */
+export const FITNESS_COACH_INJURY_REDUCTION_PER_LEVEL = 0.08;
 
 /**
  * 计算单日恢复值。

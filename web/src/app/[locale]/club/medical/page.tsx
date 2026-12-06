@@ -15,6 +15,10 @@ import {
 import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
 import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
 import { playerInitials } from "@/lib/player-name";
+import {
+  FITNESS_COACH_INJURY_REDUCTION_PCT_PER_LEVEL,
+  SENIOR_COACH_BONUS_PCT_PER_LEVEL,
+} from "@/lib/staff-effect";
 import StaminaIntensitySlider from "@/components/club/StaminaIntensitySlider";
 
 const INJURY_TYPE_ICONS: Record<string, MaterialIconName> = {
@@ -351,10 +355,15 @@ function MedicalPageContent() {
                   <div className="mt-0.5 text-[10px] font-black uppercase tracking-widest text-primary/75">
                     {t("fitness.coach")}
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="mt-3 grid grid-cols-3 gap-3">
                     <MiniStat
                       label={t("fitness.trainingBonus")}
-                      value={`+${Math.round(fitnessCoach.level * 5)}%`}
+                      value={`+${Math.round(fitnessCoach.level * SENIOR_COACH_BONUS_PCT_PER_LEVEL)}%`}
+                      tone="primary"
+                    />
+                    <MiniStat
+                      label={t("fitness.injuryReduction")}
+                      value={`-${Math.round(fitnessCoach.level * FITNESS_COACH_INJURY_REDUCTION_PCT_PER_LEVEL)}%`}
                       tone="primary"
                     />
                     <MiniStat

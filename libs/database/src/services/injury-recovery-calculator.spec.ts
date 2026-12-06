@@ -1,6 +1,10 @@
 import {
   applyDailyInjuryRecovery,
   applyInjuryBatch,
+  calculateDailyRecovery,
+  DOCTOR_BONUS_PER_LEVEL,
+  estimateRecoveryDays,
+  FITNESS_COACH_INJURY_REDUCTION_PER_LEVEL,
 } from './injury-recovery-calculator';
 import { InjuryEntity } from '../entities/injury.entity';
 import { PlayerEntity } from '../entities/player.entity';
@@ -52,6 +56,25 @@ const makePlayer = (overrides: Partial<PlayerEntity> = {}): PlayerEntity =>
     getExactAge: () => [25, 0] as [number, number],
     ...overrides,
   }) as unknown as PlayerEntity;
+
+describe('calculateDailyRecovery & doctor bonus', () => {
+  it('increases daily recovery by +20% per doctor level (+100% at level 5)', () => {
+    expect(DOCTOR_BONUS_PER_LEVEL).toBe(0.2);
+    expect(FITNESS_COACH_INJURY_REDUCTION_PER_LEVEL).toBe(0.08);
+
+    // At age 28 (midpoint), sigmoid = 3 + 9 / 2 = 7.5
+    expect(calculateDailyRecovery(28, 0)).toBe(7.5);
+    expect(calculateDailyRecovery(28, 1)).toBe(9); // 7.5 * 1.2
+    expect(calculateDailyRecovery(28, 3)).toBe(12); // 7.5 * 1.6
+    expect(calculateDailyRecovery(28, 5)).toBe(15); // 7.5 * 2.0 (+100%)
+  });
+
+  it('halves estimated recovery days at max doctor level', () => {
+    // 60 points at age 28: 60 / 7.5 = 8 days without doctor; 60 / 15 = 4 days with Lv5 doctor
+    expect(estimateRecoveryDays(60, 28, 0)).toBe(8);
+    expect(estimateRecoveryDays(60, 28, 5)).toBe(4);
+  });
+});
 
 describe('applyInjuryBatch', () => {
   it('returns an empty array and makes no DB calls when given no items', async () => {

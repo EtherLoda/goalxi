@@ -16,12 +16,14 @@ import { AcademyFoundPanel } from "@/components/academy/AcademyFound";
 import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
 import { AcademyLoading, Toast } from "@/components/academy/AcademyUi";
 import { buildCoachTrainingNote } from "@/components/academy/coach-training-note";
+import { ExposureRing } from "@/components/training/ExposureRing";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
 
 const SLOT_COUNT = 3;
+const YOUTH_FULL_MATCH_MINUTES = 90;
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 const TRAINING_FOCUSES: readonly YouthTrainingFocus[] = [
   "physical",
@@ -54,6 +56,7 @@ function TrainingPage() {
 
 function TrainingInner() {
   const t = useTranslations("youth.academy");
+  const tSeniorTraining = useTranslations("training");
   const tSkills = useTranslations("squad.skills");
   const locale = useLocale();
   const { isOwnTeam } = useOwnTeamAccess();
@@ -273,6 +276,29 @@ function TrainingInner() {
   const activeNoteEntry =
     latestUpdate?.entries.find((entry) => entry.playerId === activeNotePlayerId) ?? null;
 
+  const currentWeekMinutesByPlayer = new Map<number, number>();
+  if (state) {
+    const currentWeekGroup = state.history.find(
+      (group) => group.season === state.season && group.week === state.week,
+    );
+    if (currentWeekGroup) {
+      for (const row of currentWeekGroup.rows) {
+        currentWeekMinutesByPlayer.set(row.playerId, row.exposureMinutes);
+      }
+    }
+    if (
+      latestUpdate &&
+      latestUpdate.season === state.season &&
+      latestUpdate.week === state.week
+    ) {
+      for (const entry of latestUpdate.entries) {
+        if (!currentWeekMinutesByPlayer.has(entry.playerId)) {
+          currentWeekMinutesByPlayer.set(entry.playerId, entry.exposureMinutes);
+        }
+      }
+    }
+  }
+
   const openNote = (playerId: number) => {
     setActiveNotePlayerId((current) => (current === playerId ? null : playerId));
     setReadNoteIds((prev) => {
@@ -327,7 +353,7 @@ function TrainingInner() {
                     />
                     {at >= 0 ? (
                       <span className="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2 rounded bg-primary/15 px-1.5 py-0.5 font-label text-[9px] font-semibold uppercase tracking-wide text-primary">
-                        {t("training.inSlot", { n: at + 1 })}
+                        {t("training.assigned")}
                       </span>
                     ) : null}
                   </div>
@@ -484,7 +510,7 @@ function TrainingInner() {
                   </span>
                 </div>
 
-                {/* 3 training slots */}
+                {/* 3 training slots — mirrors senior training slot cards */}
                 <div className="mt-3 grid flex-1 grid-cols-3 gap-2">
                   {draft.map((id, slot) => {
                     const player = id !== null ? byId.get(id) : undefined;
@@ -500,12 +526,9 @@ function TrainingInner() {
                             event.dataTransfer.dropEffect = "move";
                           }}
                           onDrop={(event) => handleDropOnSlot(event, slot)}
-                          className="flex min-h-[144px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
+                          className="flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
                         >
                           <AppIcon name="add" className="text-lg" />
-                          <span className="font-label text-[9px] uppercase tracking-[0.12em]">
-                            {t("training.slotN", { n: slot + 1 })}
-                          </span>
                           <span className="px-1 text-[9px] leading-tight">
                             {selectedId !== null ? t("training.assignSelected") : t("training.emptySlot")}
                           </span>
@@ -513,6 +536,8 @@ function TrainingInner() {
                       );
                     }
                     const incompatible = !isEligibleForFocus(player, trainingFocus);
+                    const exposureMinutes = currentWeekMinutesByPlayer.get(player.id) ?? 0;
+                    const exposure = Math.min(1, exposureMinutes / YOUTH_FULL_MATCH_MINUTES);
                     return (
                       <div
                         key={slot}
@@ -523,7 +548,7 @@ function TrainingInner() {
                         }}
                         onDrop={(event) => handleDropOnSlot(event, slot)}
                         className={clsx(
-                          "group relative flex min-h-[144px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors",
+                          "group relative flex min-h-[120px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors",
                           incompatible
                             ? "border-error/45 bg-error/10"
                             : changed
@@ -532,12 +557,9 @@ function TrainingInner() {
                           selectedId !== null && selectedId !== player.id && "cursor-pointer hover:border-accent/35",
                         )}
                       >
-                        <span className="font-label text-[9px] uppercase tracking-[0.12em] text-outline">
-                          {t("training.slotN", { n: slot + 1 })}
-                        </span>
                         <span
                           className={clsx(
-                            "mt-1.5 flex h-14 w-14 items-center justify-center rounded-lg font-headline text-title font-bold",
+                            "flex h-14 w-14 items-center justify-center rounded-lg font-headline text-title font-bold",
                             incompatible
                               ? "bg-error/20 text-error"
                               : changed
@@ -547,19 +569,21 @@ function TrainingInner() {
                         >
                           {initialsOf(player.name, player.latinName)}
                         </span>
-                        <span className="mt-1 w-full truncate text-[11px] font-semibold text-on-surface">{player.name}</span>
-                        <span className="mt-0.5 font-label text-[9px] uppercase tracking-[0.08em] text-on-surface-variant/70">
-                          {(player.position ?? "—") + " · " + player.age}
+                        <span className="mt-1 w-full truncate text-[10px] font-semibold text-on-surface">
+                          {displayPlayerName(player, language)}
                         </span>
                         {incompatible ? (
-                          <span className="mt-1.5 rounded bg-error/20 px-1.5 py-0.5 font-label text-[9px] font-semibold text-error">
+                          <span className="mt-2 rounded bg-error/20 px-1.5 py-0.5 font-label text-[9px] font-semibold text-error">
                             {t("training.focusIncompatible")}
                           </span>
-                        ) : player.lastTraining?.skillKey ? (
-                          <span className="mt-1.5 rounded bg-accent/10 px-1.5 py-0.5 font-label text-[9px] text-accent">
-                            {tSkills(player.lastTraining.skillKey)} +{player.lastTraining.tp.toFixed(1)}
-                          </span>
-                        ) : null}
+                        ) : (
+                          <ExposureRing
+                            exposure={exposure}
+                            minutes={exposureMinutes}
+                            maxMinutes={YOUTH_FULL_MATCH_MINUTES}
+                            label={tSeniorTraining("progressShort")}
+                          />
+                        )}
                         <button
                           type="button"
                           onClick={(event) => {

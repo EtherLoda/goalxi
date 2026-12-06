@@ -17,12 +17,11 @@ import {
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { getSkillTierLabel } from "@/lib/skill-tier";
 import { getSpecialtyLabel, getSpecialtyTierLabel } from "@/lib/specialties";
+import { type AcademyRole, getAcademyStaffEffect } from "@/lib/staff-effect";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
-
-type AcademyRole = "coach" | "scout" | "analyst";
 
 const ROLE_ICONS: Record<AcademyRole, "school" | "visibility" | "analytics"> = {
   coach: "school",
@@ -41,6 +40,25 @@ function formatMoney(value: number): string {
   return "$" + value.toLocaleString();
 }
 
+function formatAcademyEffect(
+  role: AcademyRole,
+  level: number,
+  t: ReturnType<typeof useTranslations<"youth.academy">>,
+): string {
+  const effect = getAcademyStaffEffect(role, level);
+  switch (effect.kind) {
+    case "coach":
+      return t("staff.effectCoach", { percent: effect.percent });
+    case "scout":
+      return t("staff.effectScout", { count: effect.calls });
+    case "analyst":
+      return t("staff.effectAnalyst", {
+        bonus: effect.bonus,
+        total: effect.total,
+      });
+  }
+}
+
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -57,7 +75,6 @@ function StaffCard({
   callsLeft = 0,
   callsTotal = 0,
   recruitedThisWeek = false,
-  observationNextWeek = 1,
   onCall,
   onHire,
   onFire,
@@ -68,8 +85,6 @@ function StaffCard({
   callsLeft?: number;
   callsTotal?: number;
   recruitedThisWeek?: boolean;
-  /** Analyst card: next week's observation budget. */
-  observationNextWeek?: number;
   onCall?: () => void;
   onHire: (role: AcademyRole) => void;
   onFire: (role: AcademyRole, staff: AcademyStaff) => void;
@@ -137,24 +152,19 @@ function StaffCard({
       <div className="flex flex-1 flex-col p-4">
         <div className="truncate font-headline text-base font-bold text-on-surface">{staff.name}</div>
         <div className="mt-1 text-xs font-medium text-primary">{roleLabel}</div>
+        <div className="mt-3 rounded-xl border border-primary/20 bg-primary/8 px-2.5 py-2">
+          <div className="font-label text-[9px] font-bold uppercase tracking-[0.14em] text-on-surface-variant">
+            {t("staff.effectLabel")}
+          </div>
+          <div className="mt-0.5 text-[11px] font-semibold leading-snug text-primary">
+            {formatAcademyEffect(role, staff.level, t)}
+          </div>
+        </div>
         <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
           <DetailRow label={t("staff.salary")} value={formatMoney(staff.salary) + " / " + t("staff.week")} />
-          <DetailRow
-            label={
-              role === "scout"
-                ? t("scouting.callsLeft")
-                : role === "analyst"
-                  ? t("staff.observationWeekly")
-                  : t("staff.levelLabel")
-            }
-            value={
-              role === "scout"
-                ? callsLeft + "/" + callsTotal
-                : role === "analyst"
-                  ? t("staff.observationValue", { points: observationNextWeek })
-                  : coachLevelLabel(staff.level)
-            }
-          />
+          {role === "scout" ? (
+            <DetailRow label={t("scouting.callsLeft")} value={callsLeft + "/" + callsTotal} />
+          ) : null}
           <DetailRow label={t("staff.contractExpiry")} value={formatDate(staff.contractExpiry)} />
         </div>
         <div className="mt-auto flex items-center gap-2 pt-3">
@@ -212,16 +222,15 @@ function ScoutPitchDialog({
     // two candidates rarely sound alike.
     let seed = 0;
     for (const ch of String(offer.id)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-    let slot = 0;
+    const lines: string[] = [];
     const say = (key: string, values: Record<string, string | number>) => {
       const count = Number(t("scouting." + key + "Count")) || 1;
-      const index = (seed + slot * 7919) % count;
-      slot += 1;
+      const index = (seed + lines.length * 7919) % count;
       return t("scouting." + key + "_" + index, values);
     };
-    const lines: string[] = [
+    lines.push(
       say("pitchIntro", { name: offer.name, age: offer.age, days: offer.ageDays }),
-    ];
+    );
     const known = offer.skills.filter((skill) => skill.current !== null);
     const ceilings = offer.skills.filter(
       (skill) => skill.current === null && skill.potential !== null,
@@ -537,7 +546,6 @@ function AcademyStaffContent() {
             role="analyst"
             staff={state?.analyst ?? null}
             busy={busy}
-            observationNextWeek={state?.observationNextWeek ?? 1}
             onHire={openHire}
             onFire={(role, staff) => setFireTarget({ role, staff })}
           />
@@ -590,6 +598,12 @@ function AcademyStaffContent() {
             </div>
 
             <div className="mt-4 space-y-2 rounded-xl bg-surface-container-low p-4 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-on-surface-variant">{t("staff.effectLabel")}</span>
+                <span className="font-semibold text-primary">
+                  {formatAcademyEffect(hiring, pickedLevel, t)}
+                </span>
+              </div>
               <DetailRow label={t("staff.weeklySalary")} value={formatMoney(salaryForLevel)} />
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-on-surface-variant">

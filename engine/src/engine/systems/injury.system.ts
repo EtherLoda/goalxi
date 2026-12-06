@@ -1,4 +1,7 @@
-import { estimateRecoveryDays } from '@goalxi/database';
+import {
+  estimateRecoveryDays,
+  FITNESS_COACH_INJURY_REDUCTION_PER_LEVEL,
+} from '@goalxi/database';
 
 export type InjuryType = 'muscle' | 'ligament' | 'joint' | 'head' | 'other';
 /**
@@ -122,7 +125,7 @@ export class InjurySystem {
    * @param playerAge - Player's age (not used for injury chance anymore, kept for signature)
    * @param playerStamina - Player's stamina level [1-6]
    * @param isHomeMatch - Whether the match is at home
-   * @param doctorLevel - Team doctor level (0 = no doctor)
+   * @param fitnessCoachLevel - Fitness coach level (0 = no fitness coach, -8% injury chance per level)
    * @param injuryState - Player's current injury state ('minor' increases risk)
    * @param injuryMult - v2 specialty multiplier on injury chance. 1.0
    *   by default; < 1.0 for robust specialties (PHYSICAL_BEAST 0.86-0.93
@@ -136,7 +139,7 @@ export class InjurySystem {
     playerAge: number,
     playerStamina: number,
     isHomeMatch: boolean = true,
-    doctorLevel: number = 0,
+    fitnessCoachLevel: number = 0,
     injuryState?: 'minor' | 'severe' | null,
     injuryMult: number = 1.0,
   ): number {
@@ -163,9 +166,12 @@ export class InjurySystem {
       chance *= 0.9;
     }
 
-    // Team doctor reduces injury chance by 10% per level
-    if (doctorLevel > 0) {
-      chance *= 1 - 0.1 * doctorLevel;
+    // Fitness coach reduces injury chance by 8% per level (up to -40% at Lv 5)
+    if (fitnessCoachLevel > 0) {
+      chance *= Math.max(
+        0,
+        1 - FITNESS_COACH_INJURY_REDUCTION_PER_LEVEL * fitnessCoachLevel,
+      );
     }
 
     // v3 specialty robustness — applied last so the multiplier
@@ -240,8 +246,10 @@ export class InjurySystem {
         actionType: 'tackle' | 'sprint' | 'jump' | 'collision' | 'other';
         playerAge: number;
         doctorLevel: number;
+        fitnessCoachLevel: number;
       },
     ) => void,
+    fitnessCoachLevel: number = 0,
   ): InjuryResult {
     // Base chance varies by action type
     const actionChance: Record<string, number> = {
@@ -257,7 +265,7 @@ export class InjurySystem {
       playerAge,
       playerStamina,
       isHomeMatch,
-      doctorLevel,
+      fitnessCoachLevel,
       injuryState,
       injuryMult,
     );
@@ -294,7 +302,12 @@ export class InjurySystem {
     };
 
     if (onInjury) {
-      onInjury(result, { actionType, playerAge, doctorLevel });
+      onInjury(result, {
+        actionType,
+        playerAge,
+        doctorLevel,
+        fitnessCoachLevel,
+      });
     }
 
     return result;

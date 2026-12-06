@@ -517,25 +517,33 @@ export class SimulationProcessor extends WorkerHost {
     const homeBenchConfig = homeTeamEntity?.benchConfig || null;
     const awayBenchConfig = awayTeamEntity?.benchConfig || null;
 
-    // Fetch team doctors for injury calculation
-    const [homeDoctors, awayDoctors] = await Promise.all([
+    // Fetch team doctors & fitness coaches for injury probability and recovery estimates
+    const [homeInjuryStaff, awayInjuryStaff] = await Promise.all([
       this.staffRepository.find({
         where: {
           teamId: match.homeTeamId,
-          role: StaffRole.TEAM_DOCTOR,
+          role: In([StaffRole.TEAM_DOCTOR, StaffRole.FITNESS_COACH]),
           isActive: true,
         },
       }),
       this.staffRepository.find({
         where: {
           teamId: match.awayTeamId,
-          role: StaffRole.TEAM_DOCTOR,
+          role: In([StaffRole.TEAM_DOCTOR, StaffRole.FITNESS_COACH]),
           isActive: true,
         },
       }),
     ]);
-    const homeDoctorLevel = homeDoctors[0]?.level || 0;
-    const awayDoctorLevel = awayDoctors[0]?.level || 0;
+    const homeDoctorLevel =
+      homeInjuryStaff.find((s) => s.role === StaffRole.TEAM_DOCTOR)?.level || 0;
+    const awayDoctorLevel =
+      awayInjuryStaff.find((s) => s.role === StaffRole.TEAM_DOCTOR)?.level || 0;
+    const homeFitnessCoachLevel =
+      homeInjuryStaff.find((s) => s.role === StaffRole.FITNESS_COACH)?.level ||
+      0;
+    const awayFitnessCoachLevel =
+      awayInjuryStaff.find((s) => s.role === StaffRole.FITNESS_COACH)?.level ||
+      0;
 
     // 3. Fetch Players
     // After the player id uuid→int migration we read the new
@@ -864,12 +872,14 @@ export class SimulationProcessor extends WorkerHost {
       homeTacticalPlayers,
       homeDoctorLevel,
       match.homeTeamId,
+      homeFitnessCoachLevel,
     );
     const tB = new Team(
       match.awayTeam.name,
       awayTacticalPlayers,
       awayDoctorLevel,
       match.awayTeamId,
+      awayFitnessCoachLevel,
     );
 
     // Team Morale + Match Attitude + Home Advantage (competitive senior matches only).

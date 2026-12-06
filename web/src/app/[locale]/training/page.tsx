@@ -10,6 +10,7 @@ import { KickerLabel } from "@/components/ui/KickerLabel";
 import { SquadPlayerList } from "@/components/squad/SquadPlayerList";
 import { SquadPlayerRow } from "@/components/squad/SquadPlayerRow";
 import { DEFAULT_SQUAD_SORT, type SquadSort } from "@/components/squad/squad-sort";
+import { ExposureRing } from "@/components/training/ExposureRing";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
 import { conditionLabel } from "@/lib/condition-tone";
 import { getSkillTierLabel } from "@/lib/skill-tier";
@@ -1107,25 +1108,11 @@ function TrainingPageContent() {
                               <span className="mt-1 w-full truncate text-[10px] font-semibold text-on-surface">
                                 {player.playerName}
                               </span>
-                              <span
-                                className="mt-1.5 w-full px-0.5"
-                                title={`${player.recentMatchMinutes ?? 0} / 180 min`}
-                              >
-                                <span className="flex items-baseline justify-between gap-1">
-                                  <span className="text-[8px] font-semibold uppercase tracking-[0.1em] text-on-surface-variant/55">
-                                    {t("training.progressShort")}
-                                  </span>
-                                  <span className={`text-[11px] font-bold tabular-nums ${(player.exposure ?? 0.2) >= 0.8 ? "text-accent" : (player.exposure ?? 0.2) >= 0.5 ? "text-signal-lime" : "text-signal-amber"}`}>
-                                    {Math.round((player.exposure ?? 0.2) * 100)}%
-                                  </span>
-                                </span>
-                                <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                                  <span
-                                    className={`block h-full rounded-full transition-[width] duration-300 ${(player.exposure ?? 0.2) >= 0.8 ? "bg-accent" : (player.exposure ?? 0.2) >= 0.5 ? "bg-signal-lime" : "bg-signal-amber"}`}
-                                    style={{ width: `${Math.round((player.exposure ?? 0.2) * 100)}%` }}
-                                  />
-                                </span>
-                              </span>
+                              <ExposureRing
+                                exposure={player.exposure ?? 0.2}
+                                minutes={player.recentMatchMinutes ?? 0}
+                                label={t("training.progressShort")}
+                              />
                               <button
                                 onClick={() => handleUnassign(coach.id, player.playerId)}
                                 className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-error/30 bg-surface-container text-error opacity-0 transition-opacity group-hover:opacity-100"

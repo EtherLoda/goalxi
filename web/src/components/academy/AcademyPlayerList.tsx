@@ -115,7 +115,7 @@ export function AcademyPlayerRow({
               <SpecialtyIcon
                 code={player.specialty.code}
                 tier={(player.specialty.tier ?? undefined) as SpecialtyTier | undefined}
-                size="lg"
+                size="md"
                 tooltipSide="bottom"
               />
             </span>

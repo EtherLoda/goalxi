@@ -492,8 +492,8 @@
         "fireTitle": "Confirm dismissal",
         "fireBody": "The post becomes vacant and weekly salary stops immediately. Continue?",
         "noScout": "No scout yet",
-        "coachHint": "The youth coach scales the whole academy weekly training: +4% per level, +12% at level 3.",
-        "scoutHint": "The scout decides how many candidates you can call per week: 1 at level 1, 2 at level 2, 3 at level 3.",
+        "coachHint": "Boosts academy training efficiency",
+        "scoutHint": "Discover young talent",
         "capHint": "Youth coach, scout and analyst do not use any of the five first-team staff seats.",
         "hireHint": "No signing fee. Weekly salary is deducted each week; changing level takes effect immediately.",
         "upgradeHint": "Takes effect as soon as you pick a level.",
@@ -511,9 +511,13 @@
         "loadFailed": "Could not load the academy staff",
         "rolesTitle": "Roles",
         "analyst": "Youth analyst",
-        "analystHint": "The analyst sets the weekly observation budget: 1 point base, +1 per level (2 / 3 / 4 at levels 1-3). A mid-week hire takes effect next week.",
+        "analystHint": "Evaluate player ability & potential",
         "observationWeekly": "Weekly observation",
-        "observationValue": "{points} pts"
+        "observationValue": "{points} pts",
+        "effectLabel": "Current effect",
+        "effectCoach": "Youth training +{percent}%",
+        "effectScout": "{count, plural, one {# scout call / wk} other {# scout calls / wk}}",
+        "effectAnalyst": "Observation +{bonus} / wk ({total} total)"
       },
       "scouting": {
         "title": "Scouting",
@@ -641,6 +645,7 @@
         "pickPlayer": "Pick a player on the left first",
         "remove": "Remove from slot",
         "inSlot": "Slot {n}",
+        "assigned": "Training",
         "dirty": "Unsaved changes",
         "reset": "Reset",
         "coachCard": "Youth coach",
@@ -1893,7 +1898,7 @@
     "reportHint": "Only full-band changes are shown",
     "goToStaff": "Go to staff page to hire",
     "trainingProgress": "Training progress",
-    "progressShort": "Training",
+    "progressShort": "Progress",
     "weeksToUpgrade": "{weeks}w",
     "skillMaxed": "Max",
     "randomTraining": "Random",
@@ -1957,7 +1962,7 @@
       "youth_analyst": "Youth Analyst"
     },
     "roleEffects": {
-      "fitness_coach": "Improves squad stamina recovery.",
+      "fitness_coach": "Improves squad stamina recovery and lowers match injury risk.",
       "strength_coach": "Specialist training for pace and strength.",
       "psychology_coach": "Specialist training for positioning and composure.",
       "technical_coach": "Specialist training for finishing, passing, dribbling and defending.",
@@ -1967,6 +1972,20 @@
       "tactical_assistant": "This role has no gameplay effect yet.",
       "finance_director": "This role has no gameplay effect yet.",
       "psychology_expert": "Helps maintain high team morale and speeds recovery when morale is low."
+    },
+    "effectLabel": "Current effect",
+    "effectValues": {
+      "fitness_coach": "Stamina recovery +{percent}%",
+      "strength_coach": "Physical training +{percent}%",
+      "technical_coach": "Technical training +{percent}%",
+      "psychology_coach": "Mental training +{percent}%",
+      "set_piece_coach": "Set-piece training +{percent}%",
+      "goalkeeper_coach": "GK training +{percent}%",
+      "team_doctor": "Injury recovery +{percent}%",
+      "psychology_expert_decay": "High-morale decay -{percent}%",
+      "psychology_expert_recovery": "Low-morale recovery +{percent}%",
+      "none": "No effect yet",
+      "fitness_coach_injury": "Injury risk -{percent}%"
     }
   },
   "notification": {
@@ -3127,7 +3146,8 @@
       "saveFailed": "Couldn't save. Try again.",
       "weeklyLockedShort": "Adjusted",
       "weeklyLocked": "Already adjusted this week. Next change available {date}.",
-      "unsaved": "Unsaved"
+      "unsaved": "Unsaved",
+      "injuryReduction": "Injury risk"
     },
     "summary": {
       "total": "Injured",

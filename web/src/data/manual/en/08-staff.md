@@ -43,7 +43,7 @@ Every coach has one of **5 levels**:**S / A / B / C / D** (S highest, D lowest).
 
 | Role | Function | Quantity limit |
 |---|---|---|
-| **Fitness coach** | whole-team stamina recovery (not assigned to players) | 1 |
+| **Fitness coach** | whole-team stamina recovery (+5%/lv) and lower match injury risk (-8%/lv) | 1 |
 | **Strength coach** | trains 2 physical skills: pace / strength | max 2 specialised (total) |
 | **Technical coach** | trains 4 skills: finishing / passing / dribbling / defending | max 2 specialised (total) |
 | **Psychology coach** | trains 2 skills: positioning / composure | ↑ |
@@ -128,11 +128,11 @@ Each specialised coach can take **up to 3 players**. The detailed mechanics are 
 
 | Doctor level | Recovery bonus |
 |---|---|
-| D | 1.1× |
-| C | 1.2× |
-| B | 1.3× |
-| A | 1.4× |
-| S | 1.5× |
+| D | 1.2× (+20%) |
+| C | 1.4× (+40%) |
+| B | 1.6× (+60%) |
+| A | 1.8× (+80%) |
+| S | 2.0× (+100%) |
 
 > No doctor? You can still play, but injuries recover at the **base rate** (1.0×, slower).
 

@@ -93,6 +93,7 @@ export class Team {
     public players: TacticalPlayer[],
     public doctorLevel: number = 0,
     teamId: number | string = '',
+    public fitnessCoachLevel: number = 0,
   ) {
     this.teamId = teamId ? String(teamId) : name;
     this.playerFitness = new Float32Array(players.length);

@@ -1,4 +1,5 @@
 import {
+  DOCTOR_BONUS_PER_LEVEL,
   FinanceEntity,
   StaffEntity,
   StaffLevel,
@@ -247,7 +248,7 @@ export interface TeamDoctorDto {
   id: number;
   name: string;
   level: number;
-  /** Multiplier applied to daily injury recovery (1 + level × 0.1). */
+  /** Multiplier applied to daily injury recovery (1 + level × 0.2). */
   recoveryBonus: number;
   contractExpiry: string;
   nationality?: string;
@@ -289,7 +290,7 @@ function mapDoctorToDto(s: StaffEntity): TeamDoctorDto {
     id: s.id,
     name: s.name,
     level: s.level,
-    recoveryBonus: 1 + s.level * 0.1,
+    recoveryBonus: 1 + s.level * DOCTOR_BONUS_PER_LEVEL,
     contractExpiry: s.contractExpiry.toISOString(),
     nationality: s.nationality,
   };

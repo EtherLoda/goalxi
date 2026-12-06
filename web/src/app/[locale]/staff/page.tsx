@@ -5,6 +5,7 @@ import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNot
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type Staff, type StaffCostSummary } from "@/lib/api";
 import { coachLevelColorClass, coachLevelLabel } from "@/lib/coach-level";
+import { getSeniorStaffEffect } from "@/lib/staff-effect";
 import { useTranslations } from "next-intl";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -128,7 +129,91 @@ function StaffPageContent() {
     [staff],
   );
 
+  const formatEffectLines = (
+    roleValue: string,
+    level: number,
+  ): { lines: string[]; isNone: boolean } => {
+    const effect = getSeniorStaffEffect(roleValue, level);
+    switch (effect.kind) {
+      case "fitness_coach":
+        return {
+          lines: [
+            t("effectValues.fitness_coach", {
+              percent: effect.recoveryPercent,
+            }),
+            t("effectValues.fitness_coach_injury", {
+              percent: effect.injuryReductionPercent,
+            }),
+          ],
+          isNone: false,
+        };
+      case "team_doctor":
+        return {
+          lines: [t("effectValues.team_doctor", { percent: effect.percent })],
+          isNone: false,
+        };
+      case "specialist_coach":
+        switch (effect.role) {
+          case "strength_coach":
+            return {
+              lines: [
+                t("effectValues.strength_coach", { percent: effect.percent }),
+              ],
+              isNone: false,
+            };
+          case "technical_coach":
+            return {
+              lines: [
+                t("effectValues.technical_coach", { percent: effect.percent }),
+              ],
+              isNone: false,
+            };
+          case "psychology_coach":
+            return {
+              lines: [
+                t("effectValues.psychology_coach", { percent: effect.percent }),
+              ],
+              isNone: false,
+            };
+          case "set_piece_coach":
+            return {
+              lines: [
+                t("effectValues.set_piece_coach", { percent: effect.percent }),
+              ],
+              isNone: false,
+            };
+          case "goalkeeper_coach":
+            return {
+              lines: [
+                t("effectValues.goalkeeper_coach", { percent: effect.percent }),
+              ],
+              isNone: false,
+            };
+        }
+      case "psychology_expert":
+        return {
+          lines: [
+            t("effectValues.psychology_expert_decay", {
+              percent: effect.decayPercent,
+            }),
+            t("effectValues.psychology_expert_recovery", {
+              percent: effect.recoveryPercent,
+            }),
+          ],
+          isNone: false,
+        };
+      case "none":
+        return {
+          lines: [t("effectValues.none")],
+          isNone: true,
+        };
+    }
+  };
+
+  const selectedRoleEffect = formatEffectLines(selectedRole, selectedLevel);
+
   const selectHireRole = (roleValue: string) => {
+    if (NO_EFFECT_ROLES.has(roleValue)) return;
     setSelectedRole(roleValue);
     const skills = ROLE_TRAINED_SKILLS[roleValue];
     setSelectedTrainedSkill(skills?.[0] ?? "");
@@ -136,7 +221,7 @@ function StaffPageContent() {
 
   const openHireModal = () => {
     const firstAvailable = ROLE_ORDER.find(
-      (role) => !activeRoles.has(role.value),
+      (role) => !activeRoles.has(role.value) && !NO_EFFECT_ROLES.has(role.value),
     );
     if (!firstAvailable) return;
     selectHireRole(firstAvailable.value);
@@ -285,7 +370,7 @@ function StaffPageContent() {
             }
 
             const role = ROLE_ORDER.find((item) => item.value === member.role);
-            const noEffect = NO_EFFECT_ROLES.has(member.role);
+            const effect = formatEffectLines(member.role, member.level);
 
             return (
               <div
@@ -332,21 +417,26 @@ function StaffPageContent() {
                     {t(`roles.${member.role}`)}
                   </p>
 
-                  {ROLE_TRAINED_SKILLS[member.role] && (
-                    <span className="mt-2 w-fit rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      {t("trainedSkill")}:{" "}
-                      {tSkills(
-                        member.trainedSkill ??
-                          ROLE_TRAINED_SKILLS[member.role][0],
-                      )}
-                    </span>
-                  )}
-
-                  {noEffect && (
-                    <span className="mt-2 w-fit rounded-full border border-signal-amber/25 bg-signal-amber/10 px-2 py-0.5 text-[10px] font-semibold text-signal-amber">
-                      {t("noEffectBadge")}
-                    </span>
-                  )}
+                  <div
+                    className={`mt-3 rounded-xl border px-2.5 py-2 ${
+                      effect.isNone
+                        ? "border-signal-amber/20 bg-signal-amber/5"
+                        : "border-primary/20 bg-primary/8"
+                    }`}
+                  >
+                    <div className="font-label text-[9px] font-bold uppercase tracking-[0.14em] text-on-surface-variant">
+                      {t("effectLabel")}
+                    </div>
+                    <div
+                      className={`mt-0.5 space-y-0.5 text-[11px] font-semibold leading-snug ${
+                        effect.isNone ? "text-signal-amber" : "text-primary"
+                      }`}
+                    >
+                      {effect.lines.map((line) => (
+                        <div key={line}>{line}</div>
+                      ))}
+                    </div>
+                  </div>
 
                   <div className="mt-3 space-y-1.5 border-t border-outline-variant/10 pt-3 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
@@ -426,15 +516,17 @@ function StaffPageContent() {
             <div className="grid gap-2 sm:grid-cols-2">
               {ROLE_ORDER.map((role) => {
                 const hired = activeRoles.has(role.value);
-                const selected = selectedRole === role.value;
+                const unimplemented = NO_EFFECT_ROLES.has(role.value);
+                const unavailable = hired || unimplemented;
+                const selected = !unavailable && selectedRole === role.value;
                 return (
                   <button
                     key={role.value}
                     type="button"
-                    disabled={hired}
+                    disabled={unavailable}
                     onClick={() => selectHireRole(role.value)}
                     className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
-                      hired
+                      unavailable
                         ? "cursor-not-allowed border-outline-variant/10 bg-surface-container/40 opacity-45"
                         : selected
                           ? "border-primary bg-primary/10"
@@ -453,7 +545,7 @@ function StaffPageContent() {
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-on-surface">
                         {t(`roles.${role.value}`)}
-                        {NO_EFFECT_ROLES.has(role.value) && (
+                        {unimplemented && (
                           <span className="rounded-full border border-signal-amber/25 px-1.5 py-0.5 text-[9px] font-bold text-signal-amber">
                             {t("noEffectBadge")}
                           </span>
@@ -519,6 +611,20 @@ function StaffPageContent() {
             </div>
 
             <div className="mt-5 space-y-2 rounded-xl bg-surface-container-low p-4 text-sm">
+              <div className="flex items-start justify-between gap-4">
+                <span className="text-on-surface-variant">
+                  {t("effectLabel")}
+                </span>
+                <span
+                  className={`text-right font-semibold ${
+                    selectedRoleEffect.isNone
+                      ? "text-signal-amber"
+                      : "text-primary"
+                  }`}
+                >
+                  {selectedRoleEffect.lines.join(" · ")}
+                </span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">
                   {t("weeklySalary")}
@@ -541,7 +647,11 @@ function StaffPageContent() {
               <button
                 type="button"
                 onClick={() => void handleHire()}
-                disabled={isHiring || activeRoles.has(selectedRole)}
+                disabled={
+                  isHiring ||
+                  activeRoles.has(selectedRole) ||
+                  NO_EFFECT_ROLES.has(selectedRole)
+                }
                 className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isHiring ? t("hiring") : t("hire")}

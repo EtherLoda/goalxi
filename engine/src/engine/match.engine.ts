@@ -4072,10 +4072,11 @@ export class MatchEngine {
       this.logger
         ? (result, ctx) => {
             this.logger?.debug(
-              `[MatchEngine] injury triggered player=${player.id} (${player.name}) team=${team.name} type=${result.injuryType} severity=${result.severity} value=${result.injuryValue} days=${result.estimatedDays} actionType=${ctx.actionType} age=${ctx.playerAge.toFixed(2)} doctorLevel=${ctx.doctorLevel}`,
+              `[MatchEngine] injury triggered player=${player.id} (${player.name}) team=${team.name} type=${result.injuryType} severity=${result.severity} value=${result.injuryValue} days=${result.estimatedDays} actionType=${ctx.actionType} age=${ctx.playerAge.toFixed(2)} doctorLevel=${ctx.doctorLevel} fitnessCoachLevel=${ctx.fitnessCoachLevel}`,
             );
           }
         : undefined,
+      team.fitnessCoachLevel,
     );
 
     if (

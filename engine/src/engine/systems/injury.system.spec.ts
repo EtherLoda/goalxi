@@ -39,28 +39,28 @@ describe('InjurySystem', () => {
       expect(highRisk).toBeGreaterThan(lowRisk);
     });
 
-    it('should reduce injury chance when team doctor is present', () => {
-      const withoutDoctor = InjurySystem.calculateInjuryChance(
+    it('should reduce injury chance when fitness coach is present', () => {
+      const withoutFitnessCoach = InjurySystem.calculateInjuryChance(
         0.02,
         25,
         4,
         true,
         0,
       );
-      const withDoctor = InjurySystem.calculateInjuryChance(
+      const withFitnessCoach = InjurySystem.calculateInjuryChance(
         0.02,
         25,
         4,
         true,
         5,
       );
-      expect(withDoctor).toBeLessThan(withoutDoctor);
-      // Level 5 doctor reduces by 50% (1 - 0.1 * 5 = 0.5)
-      expect(withDoctor).toBeCloseTo(withoutDoctor * 0.5, 5);
+      expect(withFitnessCoach).toBeLessThan(withoutFitnessCoach);
+      // Level 5 fitness coach reduces injury chance by 40% (1 - 0.08 * 5 = 0.6)
+      expect(withFitnessCoach).toBeCloseTo(withoutFitnessCoach * 0.6, 5);
     });
 
-    it('should reduce injury chance by 10% per doctor level', () => {
-      const withoutDoctor = InjurySystem.calculateInjuryChance(
+    it('should reduce injury chance by 8% per fitness coach level', () => {
+      const withoutFitnessCoach = InjurySystem.calculateInjuryChance(
         0.02,
         25,
         4,
@@ -69,8 +69,8 @@ describe('InjurySystem', () => {
       );
       const level1 = InjurySystem.calculateInjuryChance(0.02, 25, 4, true, 1);
       const level3 = InjurySystem.calculateInjuryChance(0.02, 25, 4, true, 3);
-      expect(level1).toBeCloseTo(withoutDoctor * 0.9, 5);
-      expect(level3).toBeCloseTo(withoutDoctor * 0.7, 5);
+      expect(level1).toBeCloseTo(withoutFitnessCoach * 0.92, 5);
+      expect(level3).toBeCloseTo(withoutFitnessCoach * 0.76, 5);
     });
   });
 
@@ -316,10 +316,11 @@ describe('InjurySystem', () => {
       expect(young).toBeLessThan(old);
     });
 
-    it('should recover faster with a higher-level team doctor', () => {
-      const noDoctor = InjurySystem.estimateRecoveryDays(100, 25, 0);
-      const level5Doctor = InjurySystem.estimateRecoveryDays(100, 25, 5);
-      expect(level5Doctor).toBeLessThan(noDoctor);
+    it('should recover faster with a higher-level team doctor (+20% per level, +100% at Lv 5)', () => {
+      const noDoctor = InjurySystem.estimateRecoveryDays(60, 28, 0);
+      const level5Doctor = InjurySystem.estimateRecoveryDays(60, 28, 5);
+      expect(noDoctor).toBe(8);
+      expect(level5Doctor).toBe(4);
     });
   });
 });

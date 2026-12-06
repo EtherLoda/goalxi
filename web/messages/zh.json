@@ -492,8 +492,8 @@
         "fireTitle": "确认解雇",
         "fireBody": "解雇后停止发放周薪，职位会空出来。确定吗？",
         "noScout": "还没有球探",
-        "coachHint": "青训教练按等级放大全学院的周训练量：1 级 +4%，3 级 +12%。",
-        "scoutHint": "球探决定每周能叫来几名候选：1 级 1 名、2 级 2 名、3 级 3 名。",
+        "coachHint": "提升青训球员训练效率",
+        "scoutHint": "发掘青年才俊",
         "capHint": "青训教练、球探和分析师不占用一线队的 5 个职员名额。",
         "hireHint": "无签约费，按周结算周薪；更换等级立即生效。",
         "upgradeHint": "选定等级后立即生效。",
@@ -511,9 +511,13 @@
         "loadFailed": "读取青训职员失败",
         "rolesTitle": "岗位说明",
         "analyst": "青训分析师",
-        "analystHint": "分析师决定每周观察点：基础 1 点，每级 +1（1 级 2 点、2 级 3 点、3 级 4 点）。周中聘用从下周起生效。",
+        "analystHint": "评估球员实力与潜力",
         "observationWeekly": "每周观察点",
-        "observationValue": "{points} 点"
+        "observationValue": "{points} 点",
+        "effectLabel": "当前效果",
+        "effectCoach": "青训训练效率 +{percent}%",
+        "effectScout": "每周招募电话 {count} 次",
+        "effectAnalyst": "每周观察点 +{bonus}（共 {total} 点）"
       },
       "scouting": {
         "title": "球探发掘",
@@ -641,6 +645,7 @@
         "pickPlayer": "先在左侧选一名球员",
         "remove": "移出名额",
         "inSlot": "名额 {n}",
+        "assigned": "训练中",
         "dirty": "有未保存的改动",
         "reset": "还原",
         "coachCard": "青训教练",
@@ -1893,7 +1898,7 @@
     "reportHint": "只显示整数档位变化",
     "goToStaff": "前往职员页签约",
     "trainingProgress": "训练进度",
-    "progressShort": "训练",
+    "progressShort": "进度",
     "weeksToUpgrade": "{weeks}周",
     "skillMaxed": "已满",
     "randomTraining": "随机",
@@ -1957,7 +1962,7 @@
       "youth_analyst": "青训分析师"
     },
     "roleEffects": {
-      "fitness_coach": "提升全队体能恢复。",
+      "fitness_coach": "提升全队体能恢复，并降低比赛受伤率。",
       "strength_coach": "专项训练速度与力量。",
       "psychology_coach": "专项训练跑位与沉着。",
       "technical_coach": "专项训练射门、传球、盘带、防守。",
@@ -1967,6 +1972,20 @@
       "tactical_assistant": "该岗位暂未实装游戏效果。",
       "finance_director": "该岗位暂未实装游戏效果。",
       "psychology_expert": "减缓高士气自然回落，并在低士气时加快每日恢复。"
+    },
+    "effectLabel": "当前效果",
+    "effectValues": {
+      "fitness_coach": "体能恢复速度 +{percent}%",
+      "strength_coach": "身体训练效率 +{percent}%",
+      "technical_coach": "技术训练效率 +{percent}%",
+      "psychology_coach": "心理训练效率 +{percent}%",
+      "set_piece_coach": "定位球训练效率 +{percent}%",
+      "goalkeeper_coach": "门将训练效率 +{percent}%",
+      "team_doctor": "伤病恢复速度 +{percent}%",
+      "psychology_expert_decay": "高士气衰减 -{percent}%",
+      "psychology_expert_recovery": "低士气恢复 +{percent}%",
+      "none": "暂未实装",
+      "fitness_coach_injury": "受伤率 -{percent}%"
     }
   },
   "notification": {
@@ -3127,7 +3146,8 @@
       "saveFailed": "保存失败，请稍后重试",
       "weeklyLockedShort": "本周已调整",
       "weeklyLocked": "本周已调整过，{date} 后可再次修改",
-      "unsaved": "未保存"
+      "unsaved": "未保存",
+      "injuryReduction": "受伤率"
     },
     "summary": {
       "total": "伤员",
