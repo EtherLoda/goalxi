@@ -158,13 +158,16 @@
   --color-positive-soft: #6ee7b7;
 
   /* -------------------------------------------------------------------------
-     TYPOGRAPHY — Font families. The `--font-space-grotesk` /
-     `--font-inter` variables are injected on <html> by next/font (see
-     layout.tsx); these tokens are what components should reference.
+     TYPOGRAPHY — Font families. The `--font-barlow`, `--font-inter`, and
+     `--font-jetbrains-mono` variables are injected on <html> by next/font
+     (see layout.tsx); these tokens are what components should reference.
+     CJK glyphs fall through to the system Chinese stack so zh pages stay
+     crisp without bundling multi-megabyte CJK webfonts.
   ------------------------------------------------------------------------- */
-  --font-headline: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-body: var(--font-inter), system-ui, sans-serif;
-  --font-label: var(--font-inter), system-ui, sans-serif;
+  --font-headline: var(--font-barlow), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-body: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-label: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* -------------------------------------------------------------------------
      MOTION — The timing scale.

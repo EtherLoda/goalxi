@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Barlow, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 /**
@@ -9,21 +9,28 @@ import "./globals.css";
  * visitor to. The CSS variables are consumed by the `--font-*` tokens
  * in globals.css, so utility classes stay font-agnostic.
  *
- * Only `latin` is loaded. Neither family carries CJK glyphs, so the
- * zh UI has always rendered through the system-ui fallback — this
- * keeps that behaviour and keeps the payload small.
+ * Only `latin` is loaded. None of these families carry CJK glyphs, so the
+ * zh UI falls through to the CJK system stack in globals.css — keeping
+ * the payload small. `Inter` and `JetBrains_Mono` load as variable fonts
+ * so `font-extrabold` / `font-black` weights render natively without
+ * synthetic bolding; `Barlow` is static on Google Fonts and loads 400–900.
  */
-const spaceGrotesk = Space_Grotesk({
+const barlow = Barlow({
     subsets: ["latin"],
-    weight: ["300", "400", "500", "600", "700"],
-    variable: "--font-space-grotesk",
+    weight: ["400", "500", "600", "700", "800", "900"],
+    variable: "--font-barlow",
     display: "swap",
 });
 
 const inter = Inter({
     subsets: ["latin"],
-    weight: ["300", "400", "500", "600", "700"],
     variable: "--font-inter",
+    display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+    subsets: ["latin"],
+    variable: "--font-jetbrains-mono",
     display: "swap",
 });
 
@@ -83,7 +90,7 @@ export default function RootLayout({
     return (
         <html
             lang="en"
-            className={`dark ${spaceGrotesk.variable} ${inter.variable}`}
+            className={`dark ${barlow.variable} ${inter.variable} ${jetbrainsMono.variable}`}
             suppressHydrationWarning
         >
             <body
