@@ -33,8 +33,11 @@ export default function UserProfileForm({ user, onSaved }: UserProfileFormProps)
     const [success, setSuccess] = useState(false);
 
     useEffect(() => {
-        setState(stateFromUser(user));
-    }, [user]);
+        setState({
+            nickname: user.nickname ?? "",
+            bio: user.bio ?? "",
+        });
+    }, [user.id, user.nickname, user.bio]);
 
     const trimmedNickname = state.nickname.trim();
     const bioValid = state.bio.length <= MAX_BIO;
@@ -58,7 +61,7 @@ export default function UserProfileForm({ user, onSaved }: UserProfileFormProps)
         try {
             const updated = await api.users.updateMe({
                 nickname: trimmedNickname,
-                bio: state.bio || null,
+                bio: state.bio.trim() || null,
             });
             setSuccess(true);
             onSaved?.(updated);

@@ -40,6 +40,13 @@ export class UpdateMyProfileReqDto {
   @StringFieldOptional({ minLength: 4, maxLength: 20 })
   nickname?: string;
 
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.trim().length === 0
+        ? null
+        : value.trim()
+      : value,
+  )
   @StringFieldOptional({ maxLength: 2000, nullable: true })
   bio?: string | null;
 
@@ -48,6 +55,13 @@ export class UpdateMyProfileReqDto {
   // plain string field is enough here. If a stricter server-side
   // check is needed later, add a `@IsHttpsUrl()` decorator; for
   // now the pattern mirrors `UpdateTeamReqDto.logoUrl`.
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.trim().length === 0
+        ? null
+        : value.trim()
+      : value,
+  )
   @StringFieldOptional({ maxLength: 500, nullable: true })
   avatar?: string | null;
 

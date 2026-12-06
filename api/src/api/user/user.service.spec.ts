@@ -2,7 +2,10 @@ import { SessionEntity, UserEntity, verifyPassword } from '@goalxi/database';
 import { UnauthorizedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { ChangePasswordReqDto } from './dto/change-password.req.dto';
+import { UpdateMyProfileReqDto } from './dto/update-my-profile.req.dto';
 import { UserService } from './user.service';
 
 jest.mock('@goalxi/database', () => ({
@@ -125,5 +128,40 @@ describe('UserService.changePassword', () => {
     });
     expect(user.squadSort).toBeNull();
     expect(cleared.squadSort).toBeNull();
+  });
+
+  it('writes empty string instead of null when clearing NOT NULL bio and avatar columns', async () => {
+    const user = buildUser({
+      nickname: 'OldName',
+      bio: 'Old bio',
+      avatar: 'https://example.com/a.webp',
+    });
+    userRepo.findOneByOrFail.mockResolvedValueOnce(user);
+
+    const saved = await service.updateMe('u-1' as any, {
+      nickname: 'NewName',
+      bio: null,
+      avatar: null,
+    });
+
+    expect(user.nickname).toBe('NewName');
+    expect(user.bio).toBe('');
+    expect(user.avatar).toBe('');
+    expect(saved.bio).toBe('');
+    expect(saved.avatar).toBe('');
+  });
+
+  it('accepts empty, whitespace, and null bio/avatar values in UpdateMyProfileReqDto', async () => {
+    for (const payload of [
+      { nickname: 'Manager01', bio: '' },
+      { nickname: 'Manager01', bio: '   ' },
+      { nickname: 'Manager01', bio: null },
+      { avatar: '' },
+      { avatar: null },
+    ]) {
+      const dto = plainToInstance(UpdateMyProfileReqDto, payload);
+      const errors = await validate(dto);
+      expect(errors).toEqual([]);
+    }
   });
 });

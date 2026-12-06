@@ -61,7 +61,7 @@ export class UserService {
       username,
       email,
       password,
-      bio,
+      bio: bio ?? '',
     });
 
     let savedUser: UserEntity;
@@ -141,7 +141,9 @@ export class UserService {
   async update(id: Uuid, updateUserDto: UpdateUserReqDto) {
     const user = await this.userRepository.findOneByOrFail({ id });
 
-    user.bio = updateUserDto.bio;
+    if (updateUserDto.bio !== undefined) {
+      user.bio = updateUserDto.bio ?? '';
+    }
 
     await this.userRepository.save(user);
   }
@@ -158,9 +160,10 @@ export class UserService {
    * exposes `role` or `supporterLevel`, the service will still
    * refuse to write them.
    *
-   * `null` is a valid value for the nullable columns (bio, avatar)
-   * so callers can clear them; for everything else we treat
-   * `undefined` as "no change" and skip the assignment.
+   * `null` (or empty string normalized to `null` by the DTO) clears
+   * `bio` / `avatar` to `''` (both columns are `NOT NULL DEFAULT ''`
+   * in Postgres) and clears nullable `squadSort` to `null`; `undefined`
+   * means "no change" and skips the assignment.
    */
   async updateMe(
     userId: Uuid,
@@ -169,8 +172,8 @@ export class UserService {
     const user = await this.userRepository.findOneByOrFail({ id: userId });
 
     if (dto.nickname !== undefined) user.nickname = dto.nickname;
-    if (dto.bio !== undefined) user.bio = dto.bio ?? null;
-    if (dto.avatar !== undefined) user.avatar = dto.avatar ?? null;
+    if (dto.bio !== undefined) user.bio = dto.bio ?? '';
+    if (dto.avatar !== undefined) user.avatar = dto.avatar ?? '';
     if (dto.preferredLanguage !== undefined) {
       user.preferredLanguage = dto.preferredLanguage;
     }
