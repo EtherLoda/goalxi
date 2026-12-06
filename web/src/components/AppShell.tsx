@@ -32,7 +32,13 @@ export default function AppShell({ locale, children }: AppShellProps) {
 
   return (
     <>
-      <Sidebar />
+      <Suspense
+        fallback={
+          <aside className="fixed left-0 top-0 h-screen w-64 bg-surface-container-low border-r border-white/5 z-40" />
+        }
+      >
+        <Sidebar />
+      </Suspense>
       <div className="fixed top-0 left-64 right-0 z-50">
         <Suspense fallback={<div className="h-16 bg-surface/70" />}>
           <GlobalHeader locale={locale} />

@@ -11,6 +11,8 @@ import {
   MatchStatus,
   MatchTacticsEntity,
   PlayerEntity,
+  YouthPlayerEntity,
+  YouthMatchKind,
   PlayerEventEntity,
   PlayerEventType,
   PlayerCompetitionStatsEntity,
@@ -24,6 +26,11 @@ import {
   // MatchEventType.INJURY int is gone in Phase 3).
   EventClassId,
   toSimulationPlayer,
+  toSimulationYouthPlayerFromAcademy,
+  buildYouthSparringSquad,
+  isYouthSparringPlayerId,
+  calculateYouthMatchExperience,
+  SimulationPlayer,
   applyInjuryBatch,
   StaffEntity,
   StaffRole,
@@ -302,6 +309,9 @@ export class SimulationProcessor extends WorkerHost {
     @Optional()
     @InjectRepository(StadiumEntity)
     private readonly stadiumRepository?: Repository<StadiumEntity>,
+    @Optional()
+    @InjectRepository(YouthPlayerEntity)
+    private readonly youthPlayerRepository?: Repository<YouthPlayerEntity>,
   ) {
     super();
   }
@@ -603,9 +613,52 @@ export class SimulationProcessor extends WorkerHost {
         ...awaySubIds,
       ]),
     );
-    const allPlayers = await this.playerRepository.find({
-      where: { id: In(allPlayerIds) },
-    });
+    const isYouthMatch = Boolean(match.isYouth);
+    const allPlayers: PlayerEntity[] = isYouthMatch
+      ? []
+      : await this.playerRepository.find({
+          where: { id: In(allPlayerIds) },
+        });
+    const youthEntities: YouthPlayerEntity[] = isYouthMatch
+      ? await (this.youthPlayerRepository
+          ? this.youthPlayerRepository.find({
+              where: { id: In(allPlayerIds.filter((id) => id > 0)) },
+            })
+          : this.dataSource.getRepository(YouthPlayerEntity).find({
+              where: { id: In(allPlayerIds.filter((id) => id > 0)) },
+            }))
+      : [];
+    const sparringSquad =
+      isYouthMatch && match.youthKind === YouthMatchKind.SPARRING
+        ? buildYouthSparringSquad(match.awayTeamId)
+        : null;
+
+    const simPlayerById = new Map<number, SimulationPlayer>();
+    const isGkById = new Map<number, boolean>();
+    const playerNameById = new Map<number, string>();
+    const youthEntityById = new Map<number, YouthPlayerEntity>();
+
+    if (isYouthMatch) {
+      for (const yp of youthEntities) {
+        youthEntityById.set(yp.id, yp);
+        simPlayerById.set(yp.id, toSimulationYouthPlayerFromAcademy(yp));
+        isGkById.set(yp.id, yp.isGoalkeeper);
+        playerNameById.set(yp.id, yp.name);
+      }
+      if (sparringSquad) {
+        for (const sp of sparringSquad.players) {
+          simPlayerById.set(sp.id, sp);
+          isGkById.set(sp.id, sp.position === 'GK');
+          playerNameById.set(sp.id, sp.name);
+        }
+      }
+    } else {
+      for (const p of allPlayers) {
+        simPlayerById.set(p.id, toSimulationPlayer(p));
+        isGkById.set(p.id, p.isGoalkeeper);
+        playerNameById.set(p.id, p.name);
+      }
+    }
 
     // 3. Map Instructions
     /**
@@ -707,7 +760,7 @@ export class SimulationProcessor extends WorkerHost {
     // NOTE: this is a combined lookup of starters + subs from BOTH teams (built
     // above as `allPlayers`), not just the home side. The variable name is
     // kept on the home side for historical reasons.
-    const knownPlayerIds = new Set(allPlayers.map((p) => p.id));
+    const knownPlayerIds = new Set<number>(simPlayerById.keys());
     const missingHome = homeStarterIds.filter(
       (pid) => !knownPlayerIds.has(pid),
     );
@@ -727,8 +780,14 @@ export class SimulationProcessor extends WorkerHost {
       !match.isYouth && match.type !== MatchType.FRIENDLY;
 
     const playersById = new Map(allPlayers.map((p) => [p.id, p]));
-    const isSuspendedForMatch = (pid: number): boolean =>
-      isCompetitiveSenior && ((playersById.get(pid)?.suspendedMatches ?? 0) > 0);
+    const isSuspendedForMatch = (pid: number): boolean => {
+      if (isYouthMatch) {
+        return (youthEntityById.get(pid)?.injuryWeeks ?? 0) > 0;
+      }
+      return (
+        isCompetitiveSenior && ((playersById.get(pid)?.suspendedMatches ?? 0) > 0)
+      );
+    };
 
     const slotKeyFor = (
       lineup: Record<string, number> | null | undefined,
@@ -758,7 +817,7 @@ export class SimulationProcessor extends WorkerHost {
         const slotKey = slotKeyFor(lineup, pid);
         if (!isSuspendedForMatch(pid)) {
           starters.push({
-            player: toSimulationPlayer(playersById.get(pid)),
+            player: simPlayerById.get(pid)!,
             positionKey: normalizePositionKey(slotKey),
             lineupSlotKey: slotKey,
           });
@@ -766,21 +825,21 @@ export class SimulationProcessor extends WorkerHost {
         }
 
         this.jobLog.warn(
-          `[Simulator] ${sideLabel} starter ${pid} (${slotKey}) is suspended and excluded from match ${match.id}`,
+          `[Simulator] ${sideLabel} starter ${pid} (${slotKey}) is unavailable and excluded from match ${match.id}`,
         );
         const needGk = slotKey === 'GK';
         const replacement = benchEntries.find((b) => {
           if (usedIds.has(b.id) || !knownPlayerIds.has(b.id)) return false;
           if (isSuspendedForMatch(b.id)) return false;
           const isBenchGk =
-            b.slot === 'BENCH_GK' || Boolean(playersById.get(b.id)?.isGoalkeeper);
+            b.slot === 'BENCH_GK' || Boolean(isGkById.get(b.id));
           return needGk ? isBenchGk : !isBenchGk;
         });
         if (replacement) {
           usedIds.add(replacement.id);
           promotedBenchIds.add(replacement.id);
           starters.push({
-            player: toSimulationPlayer(playersById.get(replacement.id)),
+            player: simPlayerById.get(replacement.id)!,
             positionKey: normalizePositionKey(slotKey),
             lineupSlotKey: slotKey,
           });
@@ -858,10 +917,10 @@ export class SimulationProcessor extends WorkerHost {
       ) {
         continue;
       }
-      const entity = playersById.get(pid);
-      if (entity) {
+      const simPlayer = simPlayerById.get(pid);
+      if (simPlayer) {
         subMap.set(pid, {
-          player: toSimulationPlayer(entity),
+          player: simPlayer,
           positionKey: 'SUB',
         });
       }
@@ -1202,10 +1261,7 @@ export class SimulationProcessor extends WorkerHost {
     // linear scans per match (one for the playerId, one for the
     // relatedPlayerId, per event). micro-bench: 1.37× speedup
     // on this pattern alone.
-    const playerById = new Map<number, string>();
-    for (const p of allPlayers) {
-      playerById.set(p.id, p.name);
-    }
+    const playerById = playerNameById;
 
     let alreadyApplied = false;
     await this.dataSource.transaction(async (manager) => {
@@ -1239,26 +1295,28 @@ export class SimulationProcessor extends WorkerHost {
       // Get match report from engine for settlement
       const matchReport = engine.getMatchReport();
 
-      // Record hat-trick events
-      for (const hatTrick of matchReport.hatTricks) {
-        const playerEvent = manager.create(PlayerEventEntity, {
-          playerId: hatTrick.playerId,
-          season: match.season,
-          date: new Date(),
-          eventType: PlayerEventType.HAT_TRICK,
-          icon: 'sports_kabaddi',
-          titleKey: 'player_events.hat_trick',
-          matchId: match.id,
-          titleData: { goals: hatTrick.goals, minute: hatTrick.minute },
-          details: {
+      // Record hat-trick events (senior players only — PlayerEventEntity has FK to player)
+      if (!isYouthMatch) {
+        for (const hatTrick of matchReport.hatTricks) {
+          const playerEvent = manager.create(PlayerEventEntity, {
+            playerId: hatTrick.playerId,
+            season: match.season,
+            date: new Date(),
+            eventType: PlayerEventType.HAT_TRICK,
+            icon: 'sports_kabaddi',
+            titleKey: 'player_events.hat_trick',
             matchId: match.id,
-            homeTeam: match.homeTeam.name,
-            awayTeam: match.awayTeam.name,
-            homeScore: engine.homeScore,
-            awayScore: engine.awayScore,
-          },
-        });
-        await manager.save(playerEvent);
+            titleData: { goals: hatTrick.goals, minute: hatTrick.minute },
+            details: {
+              matchId: match.id,
+              homeTeam: match.homeTeam.name,
+              awayTeam: match.awayTeam.name,
+              homeScore: engine.homeScore,
+              awayScore: engine.awayScore,
+            },
+          });
+          await manager.save(playerEvent);
+        }
       }
 
       // Update Match - DON'T change status, let scheduler handle it
@@ -1703,14 +1761,16 @@ export class SimulationProcessor extends WorkerHost {
         player.experience = expResult.experienceAfter;
       }
 
-      // Save all updated players
-      await manager.save(
-        allPlayers.filter(
-          (p) =>
-            playerStatsMap.has(p.id) &&
-            playerStatsMap.get(p.id).minutesPlayed > 0,
-        ),
-      );
+      // Save all updated senior players
+      if (!isYouthMatch) {
+        await manager.save(
+          allPlayers.filter(
+            (p) =>
+              playerStatsMap.has(p.id) &&
+              playerStatsMap.get(p.id).minutesPlayed > 0,
+          ),
+        );
+      }
 
       // Per-match average rating (2026-11-24). `avgStars` is the engine's
       // mean of the snapshot power rating (`sr`, 0-20+) over the minutes
@@ -1732,6 +1792,47 @@ export class SimulationProcessor extends WorkerHost {
            ON CONFLICT ("match_id", "player_id") DO UPDATE SET "rating" = EXCLUDED."rating"`,
           params,
         );
+      }
+
+      if (isYouthMatch) {
+        // Youth matches never touch senior `player`, `player_competition_stats`,
+        // or senior `injury` tables. Instead, grant youth match XP and record
+        // youth injuries directly onto `youth_player`.
+        const dirtyYouth = new Set<YouthPlayerEntity>();
+        for (const yp of youthEntities) {
+          const stats = playerStatsMap.get(yp.id);
+          if (!stats || stats.minutesPlayed <= 0) continue;
+          const xp = calculateYouthMatchExperience(stats.minutesPlayed);
+          if (xp > 0) {
+            yp.experience = Math.round(((yp.experience ?? 0) + xp) * 1000) / 1000;
+            dirtyYouth.add(yp);
+          }
+        }
+        for (const e of events) {
+          if (e.type !== 'injury') continue;
+          const injuryData = (e.data as any)?.injuryData;
+          const pid = Number(injuryData?.playerId);
+          if (!Number.isInteger(pid) || isYouthSparringPlayerId(pid)) continue;
+          const yp = youthEntityById.get(pid);
+          if (!yp) continue;
+          const isSevere = injuryData.severity === 'severe';
+          yp.injuryState = isSevere ? 'severe' : 'minor';
+          yp.injuryType = injuryData.injuryType || 'other';
+          yp.injuryWeeks = isSevere
+            ? Math.max(
+                2,
+                Math.min(
+                  4,
+                  Math.ceil(Number(injuryData.estimatedRecoveryDays ?? 14) / 7),
+                ),
+              )
+            : 1;
+          dirtyYouth.add(yp);
+        }
+        if (dirtyYouth.size > 0) {
+          await manager.getRepository(YouthPlayerEntity).save([...dirtyYouth]);
+        }
+        return;
       }
 
       // Update Player Competition Stats

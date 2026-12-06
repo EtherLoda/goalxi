@@ -6,6 +6,8 @@
  */
 
 import { PlayerEntity } from '../entities/player.entity';
+import { YouthPlayerEntity } from '../entities/youth-player.entity';
+import { GAME_SETTINGS } from '../constants/game.constants';
 
 // Field path: how to access each attribute inside PlayerSkills JSONB
 const FIELD_MAP = {
@@ -167,7 +169,9 @@ export function toSimulationPlayer(entity: PlayerEntity): SimulationPlayer {
     // kept above for backwards compat but new code should read this.
     if (entity.coreSpecialty != null) {
         attributes.coreSpecialty = entity.coreSpecialty;
-        attributes.coreSpecialtyTier = entity.coreSpecialtyTier ?? 'SILVER';
+        attributes.coreSpecialtyTier =
+            (entity.coreSpecialtyTier as 'DIAMOND' | 'GOLD' | 'SILVER' | null) ??
+            'SILVER';
     }
 
     return {
@@ -223,21 +227,179 @@ export function toSimulationYouthPlayer(entity: PlayerEntity): SimulationPlayer 
     // v2 core specialty (same as toSimulationPlayer)
     if (entity.coreSpecialty != null) {
         attributes.coreSpecialty = entity.coreSpecialty;
-        attributes.coreSpecialtyTier = entity.coreSpecialtyTier ?? 'SILVER';
+        attributes.coreSpecialtyTier =
+            (entity.coreSpecialtyTier as 'DIAMOND' | 'GOLD' | 'SILVER' | null) ??
+            'SILVER';
     }
 
-    // Youth players use defaults for stamina/form/experience
+    // Youth players have fixed stamina & form = 6 (never fluctuate with training)
 
     return {
         id: entity.id,
         name: entity.name,
         position: entity.isGoalkeeper ? 'GK' : 'ST',
         attributes,
-        currentStamina: 4.5, // default
-        form: 5.0, // default
-        experience: 5, // default
+        currentStamina: YOUTH_FIXED_STAMINA,
+        form: YOUTH_FIXED_FORM,
+        experience: entity.experience ?? 5,
         overall: computeOverall(skills),
         exactAge,
-        injuryPenalty: 1.0, // Youth players have no injury penalty
+        injuryPenalty: 1.0,
+    };
+}
+
+/** Fixed stamina and form for every youth academy player in match simulation. */
+export const YOUTH_FIXED_STAMINA = 6;
+export const YOUTH_FIXED_FORM = 6;
+
+/**
+ * Convert an RFC 0002 `YouthPlayerEntity` (from `youth_player`) into the
+ * flat `SimulationPlayer` expected by `MatchEngine`.
+ *
+ * Stamina and form are pinned to 6 — youth players do not carry training-driven
+ * stamina or form columns and never fluctuate.
+ */
+export function toSimulationYouthPlayerFromAcademy(
+    entity: YouthPlayerEntity,
+): SimulationPlayer {
+    const skills = entity.currentSkills ?? {};
+    const age = entity.age;
+    const ageDays = Math.max(0, entity.daysAlive - age * GAME_SETTINGS.DAYS_PER_YEAR);
+    const exactAge: [number, number] = [age, ageDays];
+
+    const attributes: SimulationPlayerAttributes = {
+        pace: getIn(skills, FIELD_MAP.pace),
+        strength: getIn(skills, FIELD_MAP.strength),
+        positioning: getIn(skills, FIELD_MAP.positioning),
+        composure: getIn(skills, FIELD_MAP.composure),
+        freeKicks: getIn(skills, FIELD_MAP.freeKicks),
+        penalties: getIn(skills, FIELD_MAP.penalties),
+        finishing: getIn(skills, FIELD_MAP.finishing),
+        passing: getIn(skills, FIELD_MAP.passing),
+        dribbling: getIn(skills, FIELD_MAP.dribbling),
+        defending: getIn(skills, FIELD_MAP.defending),
+    };
+
+    if (entity.isGoalkeeper) {
+        (attributes as any).gk_reflexes = getIn(skills, FIELD_MAP.gk_reflexes);
+        (attributes as any).gk_handling = getIn(skills, FIELD_MAP.gk_handling);
+        (attributes as any).gk_aerial = getIn(skills, FIELD_MAP.gk_aerial);
+    }
+
+    if (entity.coreSpecialty != null) {
+        attributes.coreSpecialty = entity.coreSpecialty;
+        attributes.coreSpecialtyTier =
+            (entity.coreSpecialtyTier as 'DIAMOND' | 'GOLD' | 'SILVER' | null) ??
+            'SILVER';
+    }
+
+    return {
+        id: entity.id,
+        name: entity.name,
+        position: entity.isGoalkeeper ? 'GK' : (entity.position || 'ST'),
+        attributes,
+        currentStamina: YOUTH_FIXED_STAMINA,
+        form: YOUTH_FIXED_FORM,
+        experience: entity.experience ?? 10,
+        overall: computeOverall(skills),
+        exactAge,
+        injuryPenalty: (entity.injuryWeeks ?? 0) > 0 ? 0 : 1.0,
+    };
+}
+
+/**
+ * Negative ID namespace for synthetic BOT sparring youth squads so they can
+ * run through the full `MatchEngine` and `match_names` pipeline without ever
+ * colliding with real `youth_player.id` rows (which are positive ints).
+ */
+export const YOUTH_SPARRING_ID_PREFIX = -100000;
+
+export function isYouthSparringPlayerId(id: number): boolean {
+    return Number.isInteger(id) && id <= YOUTH_SPARRING_ID_PREFIX;
+}
+
+const SPARRING_SLOTS: ReadonlyArray<{
+    slot: string;
+    isGk: boolean;
+    zhName: string;
+    latinName: string;
+}> = [
+    { slot: 'GK', isGk: true, zhName: '陪练门将 1号', latinName: 'Sparring GK 1' },
+    { slot: 'LB', isGk: false, zhName: '陪练后卫 2号', latinName: 'Sparring DEF 2' },
+    { slot: 'CBL', isGk: false, zhName: '陪练后卫 3号', latinName: 'Sparring DEF 3' },
+    { slot: 'CB', isGk: false, zhName: '陪练后卫 4号', latinName: 'Sparring DEF 4' },
+    { slot: 'RB', isGk: false, zhName: '陪练后卫 5号', latinName: 'Sparring DEF 5' },
+    { slot: 'LM', isGk: false, zhName: '陪练中场 6号', latinName: 'Sparring MID 6' },
+    { slot: 'CML', isGk: false, zhName: '陪练中场 7号', latinName: 'Sparring MID 7' },
+    { slot: 'CM', isGk: false, zhName: '陪练中场 8号', latinName: 'Sparring MID 8' },
+    { slot: 'RM', isGk: false, zhName: '陪练中场 9号', latinName: 'Sparring MID 9' },
+    { slot: 'CFL', isGk: false, zhName: '陪练前锋 10号', latinName: 'Sparring FWD 10' },
+    { slot: 'CFR', isGk: false, zhName: '陪练前锋 11号', latinName: 'Sparring FWD 11' },
+    { slot: 'BENCH_GK', isGk: true, zhName: '陪练门将 12号', latinName: 'Sparring GK 12' },
+    { slot: 'BENCH_CB', isGk: false, zhName: '陪练后卫 13号', latinName: 'Sparring DEF 13' },
+    { slot: 'BENCH_FB', isGk: false, zhName: '陪练边卫 14号', latinName: 'Sparring FB 14' },
+    { slot: 'BENCH_CM', isGk: false, zhName: '陪练中场 15号', latinName: 'Sparring MID 15' },
+    { slot: 'BENCH_FW', isGk: false, zhName: '陪练前锋 16号', latinName: 'Sparring FWD 16' },
+];
+
+export interface YouthSparringSquad {
+    formation: string;
+    lineupV2: Record<string, number>;
+    players: SimulationPlayer[];
+    frozenNames: Record<string, { name: string; latinName: string }>;
+}
+
+/**
+ * Deterministic 11+5 sparring youth squad for BOT opponents paired against
+ * odd-man-out pool academies. Ordinary ~6.5 skills so an academy starter XI
+ * gets a competitive match without needing real BOT `youth_player` rows.
+ */
+export function buildYouthSparringSquad(botTeamId: number): YouthSparringSquad {
+    const baseOffset = YOUTH_SPARRING_ID_PREFIX - Math.abs(botTeamId) * 20;
+    const lineupV2: Record<string, number> = {};
+    const players: SimulationPlayer[] = [];
+    const frozenNames: Record<string, { name: string; latinName: string }> = {};
+
+    SPARRING_SLOTS.forEach((entry, idx) => {
+        const id = baseOffset - (idx + 1);
+        lineupV2[entry.slot] = id;
+        frozenNames[String(id)] = {
+            name: entry.zhName,
+            latinName: entry.latinName,
+        };
+        const attributes: SimulationPlayerAttributes = {
+            pace: 6.5,
+            strength: 6.5,
+            positioning: 6.5,
+            composure: 6.5,
+            freeKicks: 6.0,
+            penalties: 6.0,
+            finishing: 6.5,
+            passing: 6.5,
+            dribbling: 6.5,
+            defending: 6.5,
+            ...(entry.isGk
+                ? { gk_reflexes: 6.5, gk_handling: 6.5, gk_aerial: 6.5 }
+                : {}),
+        };
+        players.push({
+            id,
+            name: entry.zhName,
+            position: entry.isGk ? 'GK' : entry.slot,
+            attributes,
+            currentStamina: YOUTH_FIXED_STAMINA,
+            form: YOUTH_FIXED_FORM,
+            experience: 15,
+            overall: 6.5,
+            exactAge: [16, 30],
+            injuryPenalty: 1.0,
+        });
+    });
+
+    return {
+        formation: '4-4-2',
+        lineupV2,
+        players,
+        frozenNames,
     };
 }

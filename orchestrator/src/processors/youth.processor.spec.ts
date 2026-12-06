@@ -1,11 +1,12 @@
-import { FindOperator, In } from 'typeorm';
+import { FindOperator } from 'typeorm';
 import {
   MatchEntity,
+  MatchEventEntity,
   MatchStatus,
+  MatchTacticsEntity,
   MatchType,
   TeamAcademyEntity,
   TeamEntity,
-  YouthFixtureRequestEntity,
   YouthMatchKind,
   YouthPlayerEntity,
   YouthTrainingLogEntity,
@@ -88,16 +89,25 @@ interface Harness {
   players: any[];
 }
 
-function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean } = {}): Harness {
+function buildHarness(
+  options: {
+    playerAges?: number[];
+    existingLogs?: boolean;
+    withCompletedMatch?: boolean;
+  } = {},
+): Harness {
   const teamId = 1;
   const academy = {
     id: 1,
     teamId,
     rating: 3,
+    ratingPoints: 150,
     capacity: 16,
     coachStaffId: null,
     slotPlayerIds: [1, 2, 3],
     trainingFocus: 'physical',
+    seasonYouthWins: 0,
+    weekSeniorApps: 0,
   } as unknown as TeamAcademyEntity;
 
   const ages = options.playerAges ?? [16, 16, 16, 15, 16];
@@ -112,16 +122,57 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
     potentialSkills: skillsAt(18),
     experience: 12,
     youthFog: { skills: {}, fullMatches: 0 },
+    injuryWeeks: 0,
   }));
 
   const bot = { id: 2, isBot: true } as unknown as TeamEntity;
+
+  const completedMatches = options.withCompletedMatch
+    ? [
+        {
+          id: 101,
+          leagueId: null,
+          season: 1,
+          week: 1,
+          isYouth: true,
+          youthKind: YouthMatchKind.ACADEMY,
+          type: MatchType.FRIENDLY,
+          status: MatchStatus.COMPLETED,
+          homeTeamId: 1,
+          awayTeamId: 2,
+          homeScore: 2,
+          awayScore: 1,
+          homeForfeit: false,
+          awayForfeit: false,
+          secondHalfInjuryTime: 0,
+          hasExtraTime: false,
+        },
+      ]
+    : [];
+  const tacticsRows = options.withCompletedMatch
+    ? [
+        {
+          id: '1',
+          matchId: 101,
+          teamId: 1,
+          lineupV2: {
+            GK: 1,
+            LB: 2,
+            CB: 3,
+            CM: 4,
+            CF: 5,
+          },
+        },
+      ]
+    : [];
 
   const repos = new Map<any, FakeRepo>();
   repos.set(TeamAcademyEntity, new FakeRepo([academy]));
   repos.set(YouthPlayerEntity, new FakeRepo(players));
   repos.set(TeamEntity, new FakeRepo([bot]));
-  repos.set(MatchEntity, new FakeRepo([]));
-  repos.set(YouthFixtureRequestEntity, new FakeRepo([]));
+  repos.set(MatchEntity, new FakeRepo(completedMatches));
+  repos.set(MatchTacticsEntity, new FakeRepo(tacticsRows));
+  repos.set(MatchEventEntity, new FakeRepo([]));
   repos.set(
     YouthTrainingLogEntity,
     new FakeRepo(
@@ -146,8 +197,8 @@ function buildHarness(options: { playerAges?: number[]; existingLogs?: boolean }
 }
 
 describe('YouthSettlementProcessor', () => {
-  it('plays one sparring fixture and trains only the three slots', async () => {
-    const harness = buildHarness();
+  it('settles training from a completed Wednesday youth match and trains only the three slots', async () => {
+    const harness = buildHarness({ withCompletedMatch: true });
     const result = await (harness.processor as any).settleWeek(
       { getRepository: (target: any) => harness.repos.get(target) },
       1,
@@ -156,18 +207,6 @@ describe('YouthSettlementProcessor', () => {
 
     expect(result.fixtures).toBe(1);
     expect(result.trained).toBe(3);
-
-    const matches = harness.repos.get(MatchEntity)!.rows;
-    expect(matches).toHaveLength(1);
-    expect(matches[0]).toMatchObject({
-      leagueId: null,
-      isYouth: true,
-      youthKind: YouthMatchKind.SPARRING,
-      type: MatchType.FRIENDLY,
-      status: MatchStatus.COMPLETED,
-      homeTeamId: 1,
-      awayTeamId: 2,
-    });
 
     const logs = harness.repos.get(YouthTrainingLogEntity)!.rows;
     expect(logs).toHaveLength(harness.players.length);
@@ -197,12 +236,24 @@ describe('YouthSettlementProcessor', () => {
     expect(benchedWithReveal[0].breakdown.revealedDetails).toHaveLength(1);
     expect(['current', 'potential']).toContain(benchedWithReveal[0].breakdown.revealedDetails[0].side);
 
-    // All 5 players started the 90-minute youth match and earned +0.1 XP each,
-    // and full-match mental fog tracking is no longer incremented.
-    const savedPlayers = harness.repos.get(YouthPlayerEntity)!.rows;
-    for (const p of savedPlayers) {
-      expect(p.experience).toBeCloseTo(12.1, 3);
-      expect(p.youthFog.fullMatches ?? 0).toBe(0);
+    // Academy win was credited from the completed 2-1 match
+    expect(harness.academy.seasonYouthWins).toBe(1);
+  });
+
+  it('grants 0 exposure and 0 TP when an academy skipped this week (no completed match)', async () => {
+    const harness = buildHarness({ withCompletedMatch: false });
+    const result = await (harness.processor as any).settleWeek(
+      { getRepository: (target: any) => harness.repos.get(target) },
+      1,
+      1,
+    );
+
+    expect(result.fixtures).toBe(0);
+    expect(result.trained).toBe(0);
+    const logs = harness.repos.get(YouthTrainingLogEntity)!.rows;
+    for (const row of logs) {
+      expect(row.exposureMinutes).toBe(0);
+      expect(row.tpGranted).toBe(0);
     }
   });
 

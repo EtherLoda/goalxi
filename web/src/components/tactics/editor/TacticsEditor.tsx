@@ -9,7 +9,7 @@ import React, {
   useRef,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { api, type Match, type Player, type Preset } from "@/lib/api";
+import { api, type AcademyPlayer, type Match, type Player, type Preset } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   computeLockState,
@@ -67,11 +67,36 @@ interface TacticsEditorProps {
  *  - Drag-and-drop glue (pitch + bench slot drops)
  *  - The Bento grid of sections
  */
+function academyPlayerToEditorPlayer(p: AcademyPlayer, teamId: number): Player {
+  return {
+    id: p.id,
+    name: p.name,
+    latinName: p.latinName ?? null,
+    age: p.age,
+    ageDays: p.ageDays,
+    position: p.position ?? undefined,
+    isGoalkeeper: p.isGoalkeeper,
+    isYouth: true,
+    teamId,
+    overall: 0,
+    stamina: 6,
+    form: 6,
+    experience: 0,
+    currentSkills: {},
+    coreSpecialty: p.specialty?.code ?? null,
+    coreSpecialtyTier: (p.specialty?.tier as Player["coreSpecialtyTier"]) ?? null,
+    injuryState: p.injury?.state ?? null,
+    injuryType: p.injury?.type ?? null,
+    suspendedMatches: 0,
+  } as Player;
+}
+
 export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const t = useTranslations("tactics");
   const locale = useLocale();
   const { team } = useAuth();
   const teamId = team?.id ?? 0;
+  const isYouth = Boolean(match.isYouth);
 
   // ---------------------------------------------------------------------
   // Server data
@@ -109,9 +134,30 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     let cancelled = false;
     (async () => {
       try {
+        if (isYouth) {
+          const [tacticsRes, presetList, youthPlayers] = await Promise.all([
+            api.matches.getTactics(matchId),
+            api.presets.list(teamId, { isYouth: true }),
+            api.academy.players(),
+          ]);
+          if (cancelled) return;
+          setPresets(presetList);
+          setPlayers(
+            youthPlayers.map((yp) => academyPlayerToEditorPlayer(yp, teamId)),
+          );
+          const myTactics =
+            tacticsRes.homeTactics?.teamId === teamId
+              ? tacticsRes.homeTactics
+              : tacticsRes.awayTactics?.teamId === teamId
+                ? tacticsRes.awayTactics
+                : null;
+          dispatch({ type: "HYDRATE", payload: hydrateTactics(myTactics) });
+          setDataReady(true);
+          return;
+        }
         const [tacticsRes, presetList, playerList] = await Promise.all([
           api.matches.getTactics(matchId),
-          api.presets.list(teamId),
+          api.presets.list(teamId, { isYouth: false }),
           api.players.getByTeam(teamId, true),
         ]);
         if (cancelled) return;
@@ -134,7 +180,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
     return () => {
       cancelled = true;
     };
-  }, [matchId, teamId, dispatch]);
+  }, [matchId, teamId, isYouth, dispatch]);
 
   // ---------------------------------------------------------------------
   // Lock countdown
@@ -194,6 +240,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   }, [players]);
 
   const isCompetitiveSenior =
+    !isYouth &&
     match.type !== "friendly" &&
     match.type !== "youth_league" &&
     !match.youthLeagueId;
@@ -220,7 +267,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const [tab, setTab] = useUrlTab();
   // Only fires when 加载 is actually opened — the fast path (阵容 straight to
   // submit) must not pay for five per-match tactics lookups.
-  const recent = useRecentLineups(teamId, matchId, tab === "load");
+  const recent = useRecentLineups(teamId, matchId, tab === "load", isYouth);
   const drag = useEditorDrag();
   const resetDrag = drag.reset;
   const getDraggingFrom = drag.getDraggingFrom;
@@ -296,6 +343,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // Dimension change
   // ---------------------------------------------------------------------
   const isAttitudeRestricted =
+    isYouth ||
     match.type === "friendly" ||
     match.type === "youth_league" ||
     Boolean(match.youthLeagueId);
@@ -421,10 +469,45 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const handleApplyPreset = useCallback(
     (preset: Preset) => {
       if (state.lock.isLocked) return;
-      dispatch({ type: "APPLY_PRESET", preset: hydratePreset(preset) });
+      const hydrated = hydratePreset(preset);
+      // Drop players no longer on the current roster (e.g. promoted/graduated youth
+      // or transferred senior players) so applying an older preset never leaves
+      // ghost slots on the pitch.
+      const filteredLineup: Record<string, number> = {};
+      for (const [slot, pid] of Object.entries(hydrated.lineup)) {
+        if (teamPlayerIds.has(pid)) filteredLineup[slot] = pid;
+      }
+      const filteredSubs =
+        hydrated.substitutions?.filter(
+          (s) => teamPlayerIds.has(s.out) && teamPlayerIds.has(s.in),
+        ) ?? null;
+      const filteredMoves =
+        hydrated.instructions?.moves?.filter((m) =>
+          teamPlayerIds.has(m.player),
+        ) ?? [];
+      const filteredTacticChanges = hydrated.instructions?.tacticChanges;
+      const filteredInstructions =
+        filteredMoves.length > 0 || (filteredTacticChanges?.length ?? 0) > 0
+          ? {
+              ...(filteredMoves.length > 0 ? { moves: filteredMoves } : {}),
+              ...(filteredTacticChanges?.length
+                ? { tacticChanges: filteredTacticChanges }
+                : {}),
+            }
+          : null;
+      dispatch({
+        type: "APPLY_PRESET",
+        preset: {
+          ...hydrated,
+          lineup: filteredLineup,
+          substitutions: filteredSubs?.length ? filteredSubs : null,
+          instructions: filteredInstructions,
+        },
+      });
       showToast("success", t("submitSuccess"), preset.name);
+      setTab("lineup");
     },
-    [state.lock.isLocked, dispatch, t],
+    [state.lock.isLocked, teamPlayerIds, dispatch, setTab, t],
   );
 
   /**
@@ -435,11 +518,51 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const handleApplyRecent = useCallback(
     (lineup: RecentLineup) => {
       if (state.lock.isLocked) return;
-      dispatch({ type: "APPLY_LOADOUT", loadout: lineup.payload });
+      const filteredLineup: Record<string, number> = {};
+      for (const [slot, pid] of Object.entries(lineup.payload.lineup)) {
+        if (teamPlayerIds.has(pid)) filteredLineup[slot] = pid;
+      }
+      const filteredSubs =
+        lineup.payload.substitutions?.filter(
+          (s) => teamPlayerIds.has(s.out) && teamPlayerIds.has(s.in),
+        ) ?? null;
+      const filteredMoves =
+        lineup.payload.instructions?.moves?.filter((m) =>
+          teamPlayerIds.has(m.player),
+        ) ?? [];
+      const filteredTacticChanges = lineup.payload.instructions?.tacticChanges;
+      const filteredInstructions =
+        filteredMoves.length > 0 || (filteredTacticChanges?.length ?? 0) > 0
+          ? {
+              ...(filteredMoves.length > 0 ? { moves: filteredMoves } : {}),
+              ...(filteredTacticChanges?.length
+                ? { tacticChanges: filteredTacticChanges }
+                : {}),
+            }
+          : null;
+      dispatch({
+        type: "APPLY_LOADOUT",
+        loadout: {
+          ...lineup.payload,
+          lineup: filteredLineup,
+          substitutions: filteredSubs?.length ? filteredSubs : null,
+          instructions: filteredInstructions,
+          matchAttitude: isAttitudeRestricted
+            ? "normal"
+            : lineup.payload.matchAttitude,
+        },
+      });
       showToast("success", t("load.applied"), lineup.opponentName);
       setTab("lineup");
     },
-    [state.lock.isLocked, dispatch, setTab, t],
+    [
+      state.lock.isLocked,
+      teamPlayerIds,
+      isAttitudeRestricted,
+      dispatch,
+      setTab,
+      t,
+    ],
   );
 
   const handleDeletePreset = useCallback(
@@ -468,9 +591,14 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           name,
           isDefault,
           stateRef.current.draft,
+          isYouth,
         );
         const created = await api.presets.create(teamId, payload);
-        setPresets((prev) => [created, ...prev]);
+        setPresets((prev) =>
+          created.isDefault
+            ? withDefault([created, ...prev], created.id)
+            : [created, ...prev],
+        );
         setShowSaveDialog(false);
         showToast("success", t("presets.save"), name);
       } catch (err) {
@@ -481,7 +609,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         );
       }
     },
-    [teamId, t],
+    [teamId, isYouth, t],
   );
 
   /**
@@ -498,6 +626,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           preset.name,
           preset.isDefault,
           stateRef.current.draft,
+          isYouth,
         );
         const updated = await api.presets.update(teamId, preset.id, payload);
         setPresets((prev) =>
@@ -512,7 +641,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         );
       }
     },
-    [state.lock.isLocked, teamId, t],
+    [state.lock.isLocked, teamId, isYouth, t],
   );
 
   /**
@@ -538,13 +667,13 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
         );
         // Pull the server truth back so a rejected default cannot linger.
         try {
-          setPresets(await api.presets.list(teamId));
+          setPresets(await api.presets.list(teamId, { isYouth }));
         } catch {
           // Ignore: the toast already reported the failure.
         }
       }
     },
-    [state.lock.isLocked, teamId, t],
+    [state.lock.isLocked, teamId, isYouth, t],
   );
 
   // ---------------------------------------------------------------------
@@ -657,13 +786,14 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   // tactical dimensions are edited in 阵容 / 球队指示, so repeating them up
   // here only competed with the header's one loud element (发出指令).
   const competitionLabel = useMemo(() => {
+    if (isYouth) return t("competition.youth");
     if (match.type === "cup" || match.cupId) return t("competition.cup");
     if (match.type === "playoff") return t("competition.playoff");
     if (match.type === "friendly") return t("competition.friendly");
     if (match.type === "tournament") return t("competition.tournament");
     if (match.type === "national_team") return t("competition.nationalTeam");
     return match.leagueName ?? t("competition.league");
-  }, [match.type, match.cupId, match.leagueName, t]);
+  }, [isYouth, match.type, match.cupId, match.leagueName, t]);
 
   // ---------------------------------------------------------------------
   // Loading / error
@@ -716,7 +846,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
       <EditorHeader
         homeTeamName={match.homeTeam?.name ?? "—"}
         awayTeamName={match.awayTeam?.name ?? "—"}
-        matchType={match.type}
+        matchType={isYouth ? "youth" : match.type}
         cupRound={match.cupRound ?? null}
         competitionLabel={competitionLabel}
         scheduledAt={match.scheduledAt}
@@ -802,6 +932,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           onDensityChange={setDensity}
           isDragging={drag.isDragging}
           isLocked={state.lock.isLocked}
+          isYouth={isYouth}
           onPitchDrop={handlePitchDrop}
           onBenchDrop={handleBenchDrop}
           onRemovePitch={(slot) => dispatch({ type: "REMOVE", slot })}

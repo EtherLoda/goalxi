@@ -102,6 +102,13 @@ type Props = {
    * scroll container and never becomes visible.
    */
   tooltipSide?: "top" | "bottom";
+  /**
+   * Horizontal alignment of the hover tooltip relative to the icon.
+   * Use `"right"` when the icon sits flush against the right edge of a
+   * card or scroll container so the tooltip opens inward without clipping
+   * or triggering a horizontal scrollbar.
+   */
+  tooltipAlign?: "center" | "right" | "left";
 };
 
 /**
@@ -323,6 +330,7 @@ export function SpecialtyIcon({
   noSpec,
   showTooltip = true,
   tooltipSide = "top",
+  tooltipAlign = "center",
 }: Props) {
   // i18n — read tier labels from the active locale. "specialty"
   // namespace was added in messages/{zh,en}.json alongside
@@ -420,8 +428,13 @@ export function SpecialtyIcon({
         <span
           aria-hidden
           className={clsx(
-            "pointer-events-none invisible absolute left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-lg border border-current bg-ink-850/95 px-2.5 py-1.5 font-headline text-xs font-bold opacity-0 shadow-xl shadow-black/40 backdrop-blur-sm transition-all duration-base ease-entrance",
+            "pointer-events-none invisible absolute z-50 whitespace-nowrap rounded-lg border border-current bg-ink-850/95 px-2.5 py-1.5 font-headline text-xs font-bold opacity-0 shadow-xl shadow-black/40 backdrop-blur-sm transition-all duration-base ease-entrance",
             "group-hover/specialty:visible group-hover/specialty:opacity-100",
+            tooltipAlign === "right"
+              ? "right-0"
+              : tooltipAlign === "left"
+                ? "left-0"
+                : "left-1/2 -translate-x-1/2",
             isTop
               ? "bottom-full mb-2 translate-y-1 group-hover/specialty:-translate-y-0.5"
               : "top-full mt-2 -translate-y-1 group-hover/specialty:translate-y-0.5",
@@ -433,7 +446,12 @@ export function SpecialtyIcon({
           {/* Arrow pointing back at the icon. */}
           <span
             className={clsx(
-              "absolute left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-current bg-ink-850/95",
+              "absolute h-2 w-2 rotate-45 border-current bg-ink-850/95",
+              tooltipAlign === "right"
+                ? "right-1.5"
+                : tooltipAlign === "left"
+                  ? "left-1.5"
+                  : "left-1/2 -translate-x-1/2",
               isTop
                 ? "top-full -mt-px border-r border-b"
                 : "bottom-full -mb-px border-l border-t",

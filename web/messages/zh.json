@@ -411,7 +411,7 @@
         "subtitle": "每周一场青训比赛：加入匹配池，或主动邀请一支球队。",
         "thisWeek": "本周",
         "pool": "匹配池",
-        "poolHint": "加入匹配池，系统会给你分配一个对手。",
+        "poolHint": "加入匹配池，系统每小时自动匹配一次，开赛前 24 小时截止；落单将自动分配陪练。",
         "invite": "邀请对手",
         "searchPlaceholder": "搜索球队名",
         "send": "发送",
@@ -451,7 +451,19 @@
         "resultD": "平",
         "resultL": "负",
         "kindAcademy": "青训赛",
-        "inviteHint": "按球队名搜索，向对方发出本周比赛邀请。"
+        "inviteHint": "按球队名搜索，向对方发出本周比赛邀请。",
+        "scheduled": "本周比赛已确定",
+        "scheduledBannerTitle": "本周已安排青训赛",
+        "scheduledOpponent": "对手：{team}",
+        "scheduledHint": "将于本周三 14:00（UTC 06:00）开赛，开赛前 30 分钟截止布阵。",
+        "scheduledThisClub": "本周已确定与该青训队进行比赛，可前往排兵布阵或观赛。",
+        "kickoffAt": "开赛时间：{time}（赛前 30 分钟锁阵）",
+        "liveNow": "比赛进行中",
+        "setLineup": "排兵布阵",
+        "viewMatch": "比赛详情",
+        "watchLive": "观看直播",
+        "incomingRowFrom": "{team} 邀请你本周比赛",
+        "waitingTarget": "已向 {team} 发出邀请，对方接受后本周比赛即确定。"
       },
       "awareness": "已探明 {n} 项",
       "skills": "能力",
@@ -748,6 +760,7 @@
       "playoff": "附加赛",
       "friendly": "友谊赛",
       "national": "国家队",
+      "youth": "青训赛",
       "match": "比赛"
     },
     "detail": {
@@ -779,7 +792,8 @@
       "round": "第 {round} 轮",
       "match": "比赛",
       "league": "联赛",
-      "seasonLine": "第 {season} 赛季 · 第 {round} 轮"
+      "seasonLine": "第 {season} 赛季 · 第 {round} 轮",
+      "seasonWeekLine": "第 {season} 赛季 · 第 {week} 周"
     },
     "verdict": {
       "title": "比赛结论",
@@ -2034,7 +2048,9 @@
     "staffRenewed": "{role} {staff}（Lv.{level}）的合同已自动续约一个赛季。",
     "staffContractExpired": "{role} {staff}（Lv.{level}）合同到期未续约，已离开球队。",
     "friendRequestReceived": "{manager} 向你发送了好友申请。",
-    "friendRequestAccepted": "{manager} 同意了你的好友申请。"
+    "friendRequestAccepted": "{manager} 同意了你的好友申请。",
+    "youthFixtureInvite": "{team} 向你的青训队发出了第 {season} 赛季第 {week} 周的比赛邀请。",
+    "youthFixtureAccepted": "{team} 接受了你的第 {season} 赛季第 {week} 周青训比赛邀请，比赛将于本周三 14:00 开赛，现在可以前去布阵。"
   },
   "commentary": {
     "goal": {
@@ -2612,7 +2628,8 @@
       "playoff": "附加赛",
       "friendly": "友谊赛",
       "tournament": "锦标赛",
-      "nationalTeam": "国家队"
+      "nationalTeam": "国家队",
+      "youth": "青训赛"
     },
     "tabs": {
       "label": "战术编辑器步骤",

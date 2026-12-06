@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, Not, IsNull } from 'typeorm';
 import {
@@ -7,7 +7,10 @@ import {
   SENIOR_POTENTIAL_BANDS,
   GAME_SETTINGS,
   MatchEntity,
+  MatchStatus,
+  MatchType,
   PlayerEntity,
+  YouthMatchKind,
   YouthPlayerEntity,
   SCOUT_ABILITY_CHANCE,
   SCOUT_ABILITY_POOL,
@@ -18,6 +21,7 @@ import {
   StaffEntity,
   StaffLevel,
   StaffRole,
+  TacticsPresetEntity,
   TeamAcademyEntity,
   TeamEntity,
   Uuid,
@@ -55,6 +59,10 @@ import {
   revealCurrent,
   revealPotential,
   youthReadiness,
+  youthMatchKickoffAt,
+  youthPoolCutoffAt,
+  youthTacticsDeadlineAt,
+  buildDefaultYouthLineup,
 } from '@goalxi/database';
 import type { PlayerSkills } from '@goalxi/database';
 import { getRandomNameByNationality } from '../../constants/name-database';
@@ -169,6 +177,9 @@ export class AcademyService implements OnModuleInit {
     private readonly staffRepo: Repository<StaffEntity>,
     private readonly staffs: StaffsService,
     private readonly notifications: NotificationRedisService,
+    @Optional()
+    @InjectRepository(TacticsPresetEntity)
+    private readonly presetRepo?: Repository<TacticsPresetEntity>,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
   }
@@ -224,7 +235,8 @@ export class AcademyService implements OnModuleInit {
     const existing = await this.findAcademy(team);
     if (!existing) {
       const academy = await this.createAcademy(team, trimmed);
-      await this.seedStarterSquad(team, academy);
+      const savedPlayers = await this.seedStarterSquad(team, academy);
+      await this.seedDefaultYouthPreset(team, savedPlayers);
     }
     return this.overview(userId);
   }
@@ -284,7 +296,7 @@ export class AcademyService implements OnModuleInit {
   private async seedStarterSquad(
     team: TeamEntity,
     academy: TeamAcademyEntity,
-  ): Promise<void> {
+  ): Promise<YouthPlayerEntity[]> {
     // One shared set so the founding eleven never repeats a name.
     const takenNames = new Set<string>();
     const players = STARTER_SQUAD_LAYOUT.map((position) => {
@@ -300,7 +312,45 @@ export class AcademyService implements OnModuleInit {
       player.specialtyRevealed = true;
       return player;
     });
-    await this.youthRepo.save(players);
+    return this.youthRepo.save(players);
+  }
+
+  /**
+   * Create an initial default youth preset ("默认阵型", 4-4-2) right when the
+   * academy is founded so the manager can load/edit it immediately in tactics
+   * and matches have a valid youth default from week 1.
+   */
+  private async seedDefaultYouthPreset(
+    team: TeamEntity,
+    savedPlayers: YouthPlayerEntity[],
+  ): Promise<void> {
+    if (!this.presetRepo) return;
+    const existing = await this.presetRepo.findOne({
+      where: { teamId: team.id, isYouth: true, isDefault: true },
+      select: ['id'],
+    });
+    if (existing) return;
+
+    const defaultLineup = buildDefaultYouthLineup(savedPlayers, []);
+    if (!defaultLineup) return;
+
+    const preset = this.presetRepo.create({
+      teamId: team.id,
+      isYouth: true,
+      isDefault: true,
+      name: '默认阵型',
+      formation: defaultLineup.formation,
+      lineup: {} as Record<string, never>,
+      lineupV2: defaultLineup.lineupV2,
+      instructions: null,
+      substitutions: null,
+      pitchWidth: 'balanced',
+      defensiveLine: 'mid',
+      teamTactic: null,
+      freeKickTakerId: null,
+      penaltyTakerId: null,
+    });
+    await this.presetRepo.save(preset);
   }
 
   async overview(userId: Uuid) {
@@ -333,17 +383,12 @@ export class AcademyService implements OnModuleInit {
       (r, i) => r.band === 'ready' && players[i].age >= YOUTH_PROMOTION_MIN_AGE,
     ).length;
     const caution = readiness.filter((r) => r.band === 'caution').length;
-    const request = await this.requestRepo.findOneBy({
-      season,
-      week,
-      fromTeamId: team.id,
-    });
+    const request = await this.findActiveRequest(team.id, season, week);
     const incoming = await this.requestRepo.find({
       where: { season, week, toTeamId: team.id, status: 'open' },
     });
-    const played = await this.matchRepo.exists({
-      where: { season, week, isYouth: true, homeTeamId: team.id },
-    });
+    const requestTeams = await this.requestTeamSummaries([request, ...incoming]);
+    const played = await this.hasPlayedYouthMatch(team.id, season, week);
     const coach = academy.coachStaffId
       ? await this.staffSummary(academy.coachStaffId)
       : null;
@@ -392,8 +437,8 @@ export class AcademyService implements OnModuleInit {
       },
       thisWeek: {
         played,
-        request: request ? this.requestDto(request) : null,
-        incoming: await Promise.all(incoming.map((row) => this.requestDto(row))),
+        request: request ? this.requestDto(request, requestTeams) : null,
+        incoming: incoming.map((row) => this.requestDto(row, requestTeams)),
       },
     };
   }
@@ -655,12 +700,11 @@ export class AcademyService implements OnModuleInit {
       where: { academyId: academy.id },
       select: ['id', 'name', 'position', 'isGoalkeeper', 'createdDay'],
     });
-    const recent = await this.matchRepo.find({
-      where: { isYouth: true, homeTeamId: academy.teamId },
-      order: { scheduledAt: 'DESC' },
-      take: 5,
-    });
-    const opponents = await this.teamSummaries(recent.map((m) => m.awayTeamId));
+    const { season, week } = this.seasonWeek();
+    const [recent, upcoming] = await Promise.all([
+      this.recentYouthMatches(academy.teamId),
+      this.upcomingYouthMatch(academy.teamId, season, week),
+    ]);
     const order = ['GK', 'LB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
     const rank = (pos: string | null) => {
       const at = pos ? order.indexOf(pos) : -1;
@@ -691,15 +735,8 @@ export class AcademyService implements OnModuleInit {
       },
       team: team ? { id: team.id, name: team.name, logoUrl: team.logoUrl ?? null } : null,
       roster,
-      recent: recent.map((match) => ({
-        id: match.id,
-        season: match.season,
-        week: match.week,
-        kind: match.youthKind,
-        opponent: opponents.get(match.awayTeamId) ?? null,
-        homeScore: match.homeScore,
-        awayScore: match.awayScore,
-      })),
+      upcoming,
+      recent,
     };
   }
 
@@ -776,39 +813,26 @@ export class AcademyService implements OnModuleInit {
     const team = await this.ownedTeam(userId);
     await this.requireAcademy(team);
     const { season, week } = this.seasonWeek();
-    const request = await this.requestRepo.findOneBy({
-      season,
-      week,
-      fromTeamId: team.id,
+    const request = await this.findActiveRequest(team.id, season, week);
+    const incoming = await this.requestRepo.find({
+      where: { season, week, toTeamId: team.id, status: 'open' },
     });
-    const recent = await this.matchRepo.find({
-      where: { isYouth: true, homeTeamId: team.id },
-      order: { scheduledAt: 'DESC' },
-      take: 5,
-    });
-    const opponents = await this.teamSummaries(
-      recent.map((match) => match.awayTeamId),
-    );
+    const requestTeams = await this.requestTeamSummaries([request, ...incoming]);
+    const [recent, upcoming] = await Promise.all([
+      this.recentYouthMatches(team.id),
+      this.upcomingYouthMatch(team.id, season, week),
+    ]);
+    const kickoffAt = youthMatchKickoffAt(season, week, this.gameStart);
+    const poolCutoffAt = youthPoolCutoffAt(season, week, this.gameStart);
     return {
       season,
       week,
-      request: request ? this.requestDto(request) : null,
-      incoming: await Promise.all(
-        (
-          await this.requestRepo.find({
-            where: { season, week, toTeamId: team.id, status: 'open' },
-          })
-        ).map((row) => this.requestDto(row)),
-      ),
-      recent: recent.map((match) => ({
-        id: match.id,
-        season: match.season,
-        week: match.week,
-        kind: match.youthKind,
-        opponent: opponents.get(match.awayTeamId) ?? null,
-        homeScore: match.homeScore,
-        awayScore: match.awayScore,
-      })),
+      nextKickoffAt: kickoffAt.toISOString(),
+      poolCutoffAt: poolCutoffAt.toISOString(),
+      upcoming,
+      request: request ? this.requestDto(request, requestTeams) : null,
+      incoming: incoming.map((row) => this.requestDto(row, requestTeams)),
+      recent,
     };
   }
 
@@ -818,23 +842,44 @@ export class AcademyService implements OnModuleInit {
     toTeamId?: number,
   ) {
     const team = await this.ownedTeam(userId);
-    await this.requireAcademy(team);
+    const academy = await this.requireAcademy(team);
     const { season, week } = this.seasonWeek();
-    const played = await this.matchRepo.exists({
-      where: { season, week, isYouth: true, homeTeamId: team.id },
-    });
-    if (played) throw new BadRequestException('Your academy already played this week');
+    const now = new Date();
+    const poolCutoff = youthPoolCutoffAt(season, week, this.gameStart);
+    const tacticsDeadline = youthTacticsDeadlineAt(season, week, this.gameStart);
+    if (kind === 'pool' && now >= poolCutoff) {
+      throw new BadRequestException(
+        'Pool registration closes 24 hours before kickoff',
+      );
+    }
+    if (kind === 'invite' && now >= tacticsDeadline) {
+      throw new BadRequestException(
+        'This week’s youth match booking window has closed',
+      );
+    }
+    const booked = await this.hasBookedYouthMatch(team.id, season, week);
+    if (booked) throw new BadRequestException('Your academy already has a match this week');
+    let target: TeamEntity | null = null;
     if (kind === 'invite') {
       if (!toTeamId) throw new BadRequestException('An invite needs a target team');
       if (toTeamId === team.id) throw new BadRequestException('You cannot invite yourself');
-      const target = await this.teamRepo.findOneBy({ id: toTeamId });
+      target = await this.teamRepo.findOneBy({ id: toTeamId });
       if (!target) throw new NotFoundException('Team not found');
       const targetAcademy = await this.academyRepo.findOneBy({ teamId: toTeamId });
       if (!targetAcademy) {
         throw new BadRequestException('That club has no academy');
       }
+      const targetBooked = await this.hasBookedYouthMatch(toTeamId, season, week);
+      const targetActive = await this.findActiveRequest(toTeamId, season, week);
+      if (
+        targetBooked ||
+        targetActive?.status === 'accepted' ||
+        targetActive?.status === 'matched'
+      ) {
+        throw new BadRequestException('That academy already has a fixture scheduled this week');
+      }
     }
-    const existing = await this.requestRepo.findOneBy({ season, week, fromTeamId: team.id });
+    const existing = await this.findActiveRequest(team.id, season, week);
     if (existing) throw new BadRequestException('You already have a request this week');
     const created = this.requestRepo.create({
       season,
@@ -842,14 +887,20 @@ export class AcademyService implements OnModuleInit {
       fromTeamId: team.id,
       toTeamId: kind === 'invite' ? toTeamId : null,
       kind,
-      status: kind === 'invite' ? 'open' : 'open',
+      status: 'open',
+      matchId: null,
     });
     const saved = await this.requestRepo.save(created);
-    return this.requestDto(saved);
+    if (kind === 'invite' && target?.userId) {
+      await this.notifyFixtureInvite(target.userId, team, academy, saved);
+    }
+    const requestTeams = await this.requestTeamSummaries([saved]);
+    return this.requestDto(saved, requestTeams);
   }
 
   async acceptRequest(userId: Uuid, id: number) {
     const team = await this.ownedTeam(userId);
+    const academy = await this.requireAcademy(team);
     const request = await this.requestRepo.findOneBy({ id });
     if (!request) throw new NotFoundException('Request not found');
     if (request.toTeamId !== team.id) throw new ForbiddenException('Not your invite');
@@ -858,11 +909,51 @@ export class AcademyService implements OnModuleInit {
     if (request.season !== season || request.week !== week) {
       throw new BadRequestException('That invite has expired');
     }
-    const mine = await this.requestRepo.findOneBy({ season, week, fromTeamId: team.id });
-    if (mine) throw new BadRequestException('You already have a request this week');
+    const now = new Date();
+    const tacticsDeadline = youthTacticsDeadlineAt(season, week, this.gameStart);
+    if (now >= tacticsDeadline) {
+      throw new BadRequestException(
+        'This week’s youth match booking window has closed',
+      );
+    }
+    const [myBooked, senderBooked] = await Promise.all([
+      this.hasBookedYouthMatch(team.id, season, week),
+      this.hasBookedYouthMatch(request.fromTeamId, season, week),
+    ]);
+    if (myBooked) throw new BadRequestException('Your academy already has a match this week');
+    if (senderBooked) {
+      throw new BadRequestException('That academy already has a fixture scheduled this week');
+    }
+    const existing = await this.findActiveRequest(team.id, season, week);
+    if (existing && existing.status !== 'declined') {
+      throw new BadRequestException('You already have a request this week');
+    }
+
+    const scheduledAt = youthMatchKickoffAt(season, week, this.gameStart);
+    const createdMatch = this.matchRepo.create({
+      leagueId: null,
+      season,
+      week,
+      homeTeamId: request.fromTeamId,
+      awayTeamId: team.id,
+      scheduledAt,
+      status: MatchStatus.SCHEDULED,
+      type: MatchType.FRIENDLY,
+      isYouth: true,
+      youthKind: YouthMatchKind.ACADEMY,
+    });
+    const savedMatch = await this.matchRepo.save(createdMatch);
+
     request.status = 'accepted';
+    request.matchId = savedMatch.id;
     await this.requestRepo.save(request);
-    return this.requestDto(request);
+
+    const fromTeam = await this.teamRepo.findOneBy({ id: request.fromTeamId });
+    if (fromTeam?.userId) {
+      await this.notifyFixtureAccepted(fromTeam.userId, team, academy, request);
+    }
+    const requestTeams = await this.requestTeamSummaries([request]);
+    return this.requestDto(request, requestTeams);
   }
 
   async declineRequest(userId: Uuid, id: number) {
@@ -1739,7 +1830,206 @@ export class AcademyService implements OnModuleInit {
     };
   }
 
-  private requestDto(row: YouthFixtureRequestEntity) {
+  private hasPlayedYouthMatch(
+    teamId: number,
+    season: number,
+    week: number,
+  ): Promise<boolean> {
+    return this.matchRepo.exists({
+      where: [
+        { season, week, isYouth: true, status: MatchStatus.COMPLETED, homeTeamId: teamId },
+        { season, week, isYouth: true, status: MatchStatus.COMPLETED, awayTeamId: teamId },
+      ],
+    });
+  }
+
+  private hasBookedYouthMatch(
+    teamId: number,
+    season: number,
+    week: number,
+  ): Promise<boolean> {
+    return this.matchRepo.exists({
+      where: [
+        { season, week, isYouth: true, status: Not(MatchStatus.CANCELLED), homeTeamId: teamId },
+        { season, week, isYouth: true, status: Not(MatchStatus.CANCELLED), awayTeamId: teamId },
+      ],
+    });
+  }
+
+  private async upcomingYouthMatch(
+    teamId: number,
+    season: number,
+    week: number,
+  ) {
+    const matches = await this.matchRepo.find({
+      where: [
+        {
+          season,
+          week,
+          isYouth: true,
+          status: In([MatchStatus.SCHEDULED, MatchStatus.TACTICS_LOCKED, MatchStatus.IN_PROGRESS]),
+          homeTeamId: teamId,
+        },
+        {
+          season,
+          week,
+          isYouth: true,
+          status: In([MatchStatus.SCHEDULED, MatchStatus.TACTICS_LOCKED, MatchStatus.IN_PROGRESS]),
+          awayTeamId: teamId,
+        },
+      ],
+      order: { scheduledAt: 'ASC' },
+      take: 1,
+    });
+    const match = matches[0];
+    if (!match) return null;
+    const isHome = match.homeTeamId === teamId;
+    const opponentId = isHome ? match.awayTeamId : match.homeTeamId;
+    const teams = await this.teamSummaries([match.homeTeamId, match.awayTeamId]);
+    return {
+      id: match.id,
+      season: match.season,
+      week: match.week,
+      type: match.type,
+      isYouth: true,
+      kind: match.youthKind,
+      status: match.status,
+      scheduledAt: match.scheduledAt ? match.scheduledAt.toISOString() : null,
+      tacticsLocked: Boolean(match.tacticsLocked),
+      isHome,
+      homeTeamId: match.homeTeamId,
+      awayTeamId: match.awayTeamId,
+      homeTeam: teams.get(match.homeTeamId) ?? null,
+      awayTeam: teams.get(match.awayTeamId) ?? null,
+      opponent: teams.get(opponentId) ?? null,
+      homeScore: isHome ? (match.homeScore ?? null) : (match.awayScore ?? null),
+      awayScore: isHome ? (match.awayScore ?? null) : (match.homeScore ?? null),
+    };
+  }
+
+  private async findActiveRequest(
+    teamId: number,
+    season: number,
+    week: number,
+  ): Promise<YouthFixtureRequestEntity | null> {
+    const rows = await this.requestRepo.find({
+      where: [
+        { season, week, fromTeamId: teamId },
+        { season, week, toTeamId: teamId, status: In(['accepted', 'matched']) },
+      ],
+    });
+    if (rows.length === 0) return null;
+    return (
+      rows.find((row) => row.status === 'accepted' || row.status === 'matched') ??
+      rows.find((row) => row.status === 'open') ??
+      rows[0]
+    );
+  }
+
+  private async recentYouthMatches(teamId: number, take = 5) {
+    const recent = await this.matchRepo.find({
+      where: [
+        { isYouth: true, status: MatchStatus.COMPLETED, homeTeamId: teamId },
+        { isYouth: true, status: MatchStatus.COMPLETED, awayTeamId: teamId },
+      ],
+      order: { scheduledAt: 'DESC' },
+      take,
+    });
+    const teamIds: number[] = [];
+    for (const match of recent) {
+      teamIds.push(match.homeTeamId, match.awayTeamId);
+    }
+    const teams = await this.teamSummaries(teamIds);
+    return recent.map((match) => {
+      const isHome = match.homeTeamId === teamId;
+      const opponentId = isHome ? match.awayTeamId : match.homeTeamId;
+      return {
+        id: match.id,
+        season: match.season,
+        week: match.week,
+        kind: match.youthKind,
+        scheduledAt: match.scheduledAt ? match.scheduledAt.toISOString() : null,
+        isHome,
+        homeTeamId: match.homeTeamId,
+        awayTeamId: match.awayTeamId,
+        homeTeam: teams.get(match.homeTeamId) ?? null,
+        awayTeam: teams.get(match.awayTeamId) ?? null,
+        rawHomeScore: match.homeScore,
+        rawAwayScore: match.awayScore,
+        opponent: teams.get(opponentId) ?? null,
+        homeScore: isHome ? match.homeScore : match.awayScore,
+        awayScore: isHome ? match.awayScore : match.homeScore,
+      };
+    });
+  }
+
+  private async notifyFixtureInvite(
+    targetUserId: string,
+    fromTeam: TeamEntity,
+    fromAcademy: TeamAcademyEntity,
+    request: YouthFixtureRequestEntity,
+  ) {
+    try {
+      await this.notifications.create({
+        userId: targetUserId,
+        type: NotificationType.YOUTH_FIXTURE_INVITE,
+        messageKey: 'notification.youthFixtureInvite',
+        data: {
+          requestId: request.id,
+          fromTeamId: fromTeam.id,
+          teamName: fromTeam.name,
+          academyName: fromAcademy.name ?? fromTeam.name + ' Academy',
+          season: request.season,
+          week: request.week,
+        },
+      });
+    } catch {
+      // Inbox is best-effort; the invite itself already succeeded.
+    }
+  }
+
+  private async notifyFixtureAccepted(
+    targetUserId: string,
+    accepterTeam: TeamEntity,
+    accepterAcademy: TeamAcademyEntity,
+    request: YouthFixtureRequestEntity,
+  ) {
+    try {
+      await this.notifications.create({
+        userId: targetUserId,
+        type: NotificationType.YOUTH_FIXTURE_ACCEPTED,
+        messageKey: 'notification.youthFixtureAccepted',
+        data: {
+          requestId: request.id,
+          matchId: request.matchId ?? null,
+          fromTeamId: accepterTeam.id,
+          teamName: accepterTeam.name,
+          academyName: accepterAcademy.name ?? accepterTeam.name + ' Academy',
+          season: request.season,
+          week: request.week,
+        },
+      });
+    } catch {
+      // Inbox is best-effort; acceptance already succeeded.
+    }
+  }
+
+  private async requestTeamSummaries(
+    rows: Array<YouthFixtureRequestEntity | null | undefined>,
+  ) {
+    const ids: number[] = [];
+    for (const row of rows) {
+      if (!row) continue;
+      ids.push(row.fromTeamId);
+      if (row.toTeamId) ids.push(row.toTeamId);
+    }
+    return this.teamSummaries(ids);
+  }
+
+  private requestDto(
+    row: YouthFixtureRequestEntity,
+    teams?: Map<number, { id: number; name: string }>,
+  ) {
     return {
       id: row.id,
       season: row.season,
@@ -1748,6 +2038,9 @@ export class AcademyService implements OnModuleInit {
       status: row.status,
       fromTeamId: row.fromTeamId,
       toTeamId: row.toTeamId,
+      matchId: row.matchId ?? null,
+      fromTeam: teams?.get(row.fromTeamId) ?? null,
+      toTeam: row.toTeamId ? (teams?.get(row.toTeamId) ?? null) : null,
     };
   }
 

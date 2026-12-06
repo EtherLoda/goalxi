@@ -217,7 +217,7 @@ describe('MatchSchedulerService', () => {
       expect(result?.teamId).toBe(teamId);
       expect(mockTacticsRepository.findOne).toHaveBeenCalled();
       expect(mockPresetRepository.findOne).toHaveBeenCalledWith({
-        where: { teamId, isDefault: true },
+        where: { teamId, isYouth: false, isDefault: true },
       });
     });
 

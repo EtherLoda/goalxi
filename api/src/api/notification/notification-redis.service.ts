@@ -58,9 +58,11 @@ export enum NotificationType {
   // Stadium
   STADIUM_CONSTRUCTION_COMPLETED = 'STADIUM_CONSTRUCTION_COMPLETED',
 
-  // Youth academy (orchestrator youth-settlement)
+  // Youth academy (orchestrator youth-settlement & api academy fixtures)
   YOUTH_RETIRED = 'YOUTH_RETIRED',
   YOUTH_PROMOTED = 'YOUTH_PROMOTED',
+  YOUTH_FIXTURE_INVITE = 'YOUTH_FIXTURE_INVITE',
+  YOUTH_FIXTURE_ACCEPTED = 'YOUTH_FIXTURE_ACCEPTED',
 
   // Fans (orchestrator fan-settlement)
   FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',

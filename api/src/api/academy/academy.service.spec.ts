@@ -58,6 +58,23 @@ function buildHarness() {
     count: jest.fn(async () => 0),
     save: jest.fn(async (row: any) => row),
   });
+  const savedPresets: any[] = [];
+  const presetRepo = {
+    findOne: jest.fn(async (opts: any) =>
+      savedPresets.find(
+        (p) =>
+          p.teamId === opts?.where?.teamId &&
+          p.isYouth === opts?.where?.isYouth &&
+          p.isDefault === opts?.where?.isDefault,
+      ) ?? null,
+    ),
+    create: jest.fn((row: any) => row),
+    save: jest.fn(async (row: any) => {
+      const saved = { id: savedPresets.length + 1, ...row };
+      savedPresets.push(saved);
+      return saved;
+    }),
+  };
   const service = new AcademyService(
     academyRepo as any,
     playerRepo as any,
@@ -70,12 +87,14 @@ function buildHarness() {
     staffRepo as any,
     { hire: jest.fn(), fire: jest.fn() } as any,
     { create: jest.fn() } as any, // notifications
+    presetRepo as any,
   );
   return {
     service,
     academyRepo,
     staffRepo,
     savedYouth,
+    savedPresets,
     getStored: () => stored,
     setStored: (row: any) => {
       stored = row;
@@ -120,11 +139,32 @@ describe('AcademyService founding (2026-11-17)', () => {
   });
 
   it('is idempotent: a second founding adds no players', async () => {
-    const { service, savedYouth } = buildHarness();
+    const { service, savedYouth, savedPresets } = buildHarness();
     await service.found('user-1' as any, 'Test Youth');
     const afterFirst = savedYouth.length;
     await service.found('user-1' as any, 'Test Youth');
     expect(savedYouth).toHaveLength(afterFirst);
+    expect(savedPresets).toHaveLength(1);
+  });
+
+  it('creates an initial default 4-4-2 youth preset on founding', async () => {
+    const { service, savedYouth, savedPresets } = buildHarness();
+    await service.found('user-1' as any, 'Test Youth');
+
+    expect(savedPresets).toHaveLength(1);
+    const preset = savedPresets[0];
+    expect(preset.isYouth).toBe(true);
+    expect(preset.isDefault).toBe(true);
+    expect(preset.formation).toBe('4-4-2');
+    expect(preset.name).toBe('默认阵型');
+    const starterIds = Object.values(preset.lineupV2);
+    expect(starterIds).toHaveLength(11);
+    const youthIds = new Set(savedYouth.map((p) => p.id));
+    for (const id of starterIds) {
+      expect(youthIds.has(id)).toBe(true);
+    }
+    const keeper = savedYouth.find((p) => p.isGoalkeeper);
+    expect(preset.lineupV2.GK).toBe(keeper.id);
   });
 });
 
@@ -191,5 +231,215 @@ describe('AcademyService observation budget (D23 analyst)', () => {
     await (service as any).refillObservationBudget(academy);
     expect(academy.obsPoints).toBe(0);
     expect(academy.obsMax).toBe(1);
+  });
+});
+
+describe('AcademyService fixtures & notifications', () => {
+  function buildFixtureHarness() {
+    const teams: Record<number, any> = {
+      353: { id: 353, name: '紫金山巅', userId: 'user-353', nationality: 'CN' },
+      337: { id: 337, name: '白玉京', userId: 'user-337', nationality: 'CN' },
+      400: { id: 400, name: '第三队', userId: 'user-400', nationality: 'CN' },
+    };
+    const academies: Record<number, any> = {
+      353: { id: 2, teamId: 353, name: '紫金山巅 Youth', rating: 1, capacity: 16, slotPlayerIds: [] },
+      337: { id: 1, teamId: 337, name: '小白玉京', rating: 1, capacity: 16, slotPlayerIds: [] },
+      400: { id: 3, teamId: 400, name: '第三队青训', rating: 1, capacity: 16, slotPlayerIds: [] },
+    };
+    const requests: any[] = [];
+    const matches: any[] = [];
+    let nextReqId = 1;
+
+    const matchCondition = (row: any, cond: any) =>
+      Object.entries(cond).every(([k, v]: [string, any]) => {
+        if (v && typeof v === 'object' && '_type' in v) {
+          if (v._type === 'in') {
+            return Array.isArray(v._value) && v._value.includes(row[k]);
+          }
+          if (v._type === 'not') {
+            return row[k] !== v._value;
+          }
+        }
+        return row[k] === v;
+      });
+    const matchWhere = (row: any, where: any) =>
+      Array.isArray(where)
+        ? where.some((c) => matchCondition(row, c))
+        : matchCondition(row, where);
+
+    const academyRepo = {
+      findOneBy: jest.fn(async (w: any) => academies[w.teamId] ?? null),
+      create: jest.fn((row: any) => row),
+      save: jest.fn(async (row: any) => row),
+    };
+    const teamRepo = {
+      findOneBy: jest.fn(async (w: any) => {
+        if (w.userId) return Object.values(teams).find((t) => t.userId === w.userId) ?? null;
+        return teams[w.id] ?? null;
+      }),
+      find: jest.fn(async ({ where }: any) => {
+        const ids: number[] = where?.id?._value ?? [];
+        return ids.map((id) => teams[id]).filter(Boolean);
+      }),
+    };
+    const requestRepo = {
+      create: jest.fn((row: any) => ({ ...row })),
+      save: jest.fn(async (row: any) => {
+        if (!row.id) {
+          row.id = nextReqId++;
+          requests.push(row);
+        } else {
+          const idx = requests.findIndex((r) => r.id === row.id);
+          if (idx >= 0) requests[idx] = row;
+        }
+        return row;
+      }),
+      find: jest.fn(async ({ where }: any) => requests.filter((r) => matchWhere(r, where))),
+      findOneBy: jest.fn(async (where: any) => requests.find((r) => matchWhere(r, where)) ?? null),
+    };
+    let nextMatchId = 500;
+    const matchRepo = {
+      create: jest.fn((row: any) => ({ ...row })),
+      save: jest.fn(async (row: any) => {
+        if (!row.id) {
+          row.id = nextMatchId++;
+          matches.push(row);
+        }
+        return row;
+      }),
+      find: jest.fn(async ({ where }: any) => matches.filter((m) => matchWhere(m, where))),
+      exists: jest.fn(async ({ where }: any) => matches.some((m) => matchWhere(m, where))),
+    };
+    const emptyRepo = () => ({
+      find: jest.fn(async () => []),
+      findOneBy: jest.fn(async () => null),
+      exists: jest.fn(async () => false),
+      count: jest.fn(async () => 0),
+      save: jest.fn(async (row: any) => row),
+    });
+    const notifications = { create: jest.fn(async () => ({ id: 'notif-1' })) };
+
+    const service = new AcademyService(
+      academyRepo as any,
+      emptyRepo() as any,
+      emptyRepo() as any,
+      teamRepo as any,
+      emptyRepo() as any,
+      requestRepo as any,
+      matchRepo as any,
+      emptyRepo() as any,
+      { find: jest.fn(async () => []), findOne: jest.fn(async () => null) } as any,
+      { hire: jest.fn(), fire: jest.fn() } as any,
+      notifications as any,
+    );
+    // Anchor gameStart to a future Monday so booking window is always open in tests.
+    const nextMonday = new Date();
+    const daysUntilMon = ((8 - nextMonday.getUTCDay()) % 7) || 7;
+    nextMonday.setUTCDate(nextMonday.getUTCDate() + daysUntilMon);
+    nextMonday.setUTCHours(0, 0, 0, 0);
+    (service as any).gameStart = nextMonday;
+
+    return { service, requests, matches, notifications };
+  }
+
+  it('creates a scheduled match on accept, notifies both sides, and shows it to acceptor', async () => {
+    const { service, matches, notifications } = buildFixtureHarness();
+
+    const created = await service.createRequest('user-353' as any, 'invite', 337);
+    expect(created.status).toBe('open');
+    expect(created.fromTeam).toEqual({ id: 353, name: '紫金山巅' });
+    expect(created.toTeam).toEqual({ id: 337, name: '白玉京' });
+    expect(notifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-337',
+        type: 'YOUTH_FIXTURE_INVITE',
+        messageKey: 'notification.youthFixtureInvite',
+        data: expect.objectContaining({
+          requestId: created.id,
+          fromTeamId: 353,
+          teamName: '紫金山巅',
+          academyName: '紫金山巅 Youth',
+        }),
+      }),
+    );
+
+    // Accepting creates a real scheduled Wednesday match, notifies inviter, and exposes matchId
+    const accepted = await service.acceptRequest('user-337' as any, created.id);
+    expect(accepted.status).toBe('accepted');
+    expect(accepted.matchId).toBe(500);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({
+      id: 500,
+      homeTeamId: 353,
+      awayTeamId: 337,
+      isYouth: true,
+      youthKind: 'academy',
+      status: 'scheduled',
+    });
+    expect(matches[0].scheduledAt.getUTCDay()).toBe(3); // Wednesday
+    expect(matches[0].scheduledAt.getUTCHours()).toBe(6); // 06:00 UTC
+
+    expect(notifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-353',
+        type: 'YOUTH_FIXTURE_ACCEPTED',
+        messageKey: 'notification.youthFixtureAccepted',
+        data: expect.objectContaining({
+          requestId: created.id,
+          matchId: 500,
+          fromTeamId: 337,
+          teamName: '白玉京',
+          academyName: '小白玉京',
+        }),
+      }),
+    );
+
+    const acceptorFixtures = await service.fixtures('user-337' as any);
+    expect(acceptorFixtures.request?.id).toBe(created.id);
+    expect(acceptorFixtures.request?.status).toBe('accepted');
+    expect(acceptorFixtures.request?.matchId).toBe(500);
+    expect(acceptorFixtures.upcoming?.id).toBe(500);
+    expect(acceptorFixtures.upcoming?.opponent).toEqual({ id: 353, name: '紫金山巅' });
+    expect(acceptorFixtures.incoming).toHaveLength(0);
+
+    // Acceptor cannot double-book into pool or invite another club
+    await expect(service.createRequest('user-337' as any, 'pool')).rejects.toThrow();
+    // Third team cannot invite an already-booked academy
+    await expect(service.createRequest('user-400' as any, 'invite', 337)).rejects.toThrow();
+  });
+
+  it('includes completed away youth matches in recent history with flipped score and opponent', async () => {
+    const { service, matches } = buildFixtureHarness();
+    matches.push({
+      id: 99,
+      season: 1,
+      week: 1,
+      isYouth: true,
+      youthKind: 'academy',
+      status: 'completed',
+      homeTeamId: 353,
+      awayTeamId: 337,
+      homeScore: 1,
+      awayScore: 3,
+      scheduledAt: new Date(),
+    });
+
+    const awayFixtures = await service.fixtures('user-337' as any);
+    expect(awayFixtures.recent).toHaveLength(1);
+    expect(awayFixtures.recent[0]).toMatchObject({
+      id: 99,
+      opponent: { id: 353, name: '紫金山巅' },
+      homeScore: 3,
+      awayScore: 1,
+    });
+
+    const homeFixtures = await service.fixtures('user-353' as any);
+    expect(homeFixtures.recent).toHaveLength(1);
+    expect(homeFixtures.recent[0]).toMatchObject({
+      id: 99,
+      opponent: { id: 337, name: '白玉京' },
+      homeScore: 1,
+      awayScore: 3,
+    });
   });
 });

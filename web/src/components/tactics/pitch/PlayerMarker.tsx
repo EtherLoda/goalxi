@@ -38,6 +38,7 @@ interface PlayerMarkerProps {
    * the player can tell a drop will SWAP rather than do nothing.
    */
   isDropTarget?: boolean;
+  isYouth?: boolean;
   snapshotFitness?: number;
   snapshotStarRating?: number;
 }
@@ -59,6 +60,7 @@ export function PlayerMarker({
   isDragging = false,
   isSubstitute = false,
   isDropTarget = false,
+  isYouth = false,
   onClick,
   onRemove,
   onDragStart,
@@ -72,8 +74,11 @@ export function PlayerMarker({
   const isLiveMatch = snapshotFitness !== undefined || snapshotStarRating !== undefined;
   const onPitch = isPitchSlot(slot);
   const slotRating = useMemo(
-    () => (!isLiveMatch && onPitch ? calculateFullStaminaSlotRating(player, slot) : null),
-    [isLiveMatch, onPitch, player, slot],
+    () =>
+      !isLiveMatch && !isYouth && onPitch
+        ? calculateFullStaminaSlotRating(player, slot)
+        : null,
+    [isLiveMatch, isYouth, onPitch, player, slot],
   );
   const drag = usePlayerDrag(player.id, {
     onStart: onDragStart,
@@ -132,19 +137,25 @@ export function PlayerMarker({
       onClick={onClick}
       role="button"
       tabIndex={0}
-      aria-label={`${player.name} (${player.position}) — stamina ${player.stamina}, form`}
+      aria-label={
+        isYouth
+          ? `${player.name}${player.position ? ` (${player.position})` : ''}`
+          : `${player.name} (${player.position}) — stamina ${player.stamina}, form`
+      }
     >
       <div className="relative flex items-center justify-center">
-        {/* Form — 4 half-step dots on the LEFT of the avatar, shown on hover */}
-        <div className="pointer-events-none absolute -left-3.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-base group-hover:opacity-100 group-focus-visible:opacity-100">
-          <FormDots
-            value={player.form}
-            orientation="vertical"
-            dotSize={7}
-            label={formLabel}
-            data-testid="pitch-marker-status"
-          />
-        </div>
+        {/* Form — 4 half-step dots on the LEFT of the avatar, shown on hover (hidden for youth) */}
+        {!isYouth && (
+          <div className="pointer-events-none absolute -left-3.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-base group-hover:opacity-100 group-focus-visible:opacity-100">
+            <FormDots
+              value={player.form}
+              orientation="vertical"
+              dotSize={7}
+              label={formLabel}
+              data-testid="pitch-marker-status"
+            />
+          </div>
+        )}
 
         {/* Avatar */}
         <div
@@ -170,16 +181,18 @@ export function PlayerMarker({
           )}
         </div>
 
-        {/* Right side: hover-revealed stamina battery + always-visible specialty below it */}
+        {/* Right side: hover-revealed stamina battery (hidden for youth) + always-visible specialty below it */}
         <div className="absolute -right-[18px] top-1/2 flex -translate-y-1/2 flex-col items-center gap-[3px]">
-          <div className="pointer-events-none opacity-0 transition-opacity duration-base group-hover:opacity-100 group-focus-visible:opacity-100">
-            <StaminaBattery
-              value={player.stamina}
-              orientation="vertical"
-              label={`${staminaLabel} (${player.stamina}/8)`}
-              data-testid="pitch-marker-status"
-            />
-          </div>
+          {!isYouth && (
+            <div className="pointer-events-none opacity-0 transition-opacity duration-base group-hover:opacity-100 group-focus-visible:opacity-100">
+              <StaminaBattery
+                value={player.stamina}
+                orientation="vertical"
+                label={`${staminaLabel} (${player.stamina}/8)`}
+                data-testid="pitch-marker-status"
+              />
+            </div>
+          )}
           {player.coreSpecialty ? (
             <SpecialtyIcon
               code={player.coreSpecialty}
@@ -198,7 +211,7 @@ export function PlayerMarker({
             <span className="font-headline font-bold text-kicker text-on-surface truncate max-w-[76px]">
               {shortName}
             </span>
-            <MatchRatingStars rating={slotRating} variant="pitch" />
+            {!isYouth && <MatchRatingStars rating={slotRating} variant="pitch" />}
           </>
         ) : (
           <>

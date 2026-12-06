@@ -67,6 +67,7 @@ interface EditorWorkspaceProps {
   // State
   isDragging: boolean;
   isLocked: boolean;
+  isYouth?: boolean;
   // Handlers
   onPitchDrop: (
     toSlot: PitchSlot,
@@ -149,6 +150,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     onDensityChange,
     isDragging,
     isLocked,
+    isYouth = false,
     onPitchDrop,
     onBenchDrop,
     onRemovePitch,
@@ -202,12 +204,14 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
           onDragEnd={onDragEnd}
           selectedPlayerId={selectedPlayerId}
           onSelectPlayer={handleSelectPlayer}
+          isYouth={isYouth}
         />
       </div>
       <BenchStrip
         bench={bench}
         playersById={playersById}
         isDragging={isDragging}
+        isYouth={isYouth}
         onDrop={onBenchDrop}
         onRemove={onRemoveBench}
         onDragStart={onDragStart}
@@ -226,6 +230,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
         onMatchAttitudeChange={onMatchAttitudeChange}
         disabled={isLocked}
         attitudeRestricted={attitudeRestricted}
+        hideAttitude={isYouth}
       />
       <GlassPanel size="md">
         <div className="mb-3 flex items-center gap-1.5">
@@ -270,17 +275,20 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
 
   const lineupRail = (
     <div className="flex flex-col gap-gutter lg:max-h-[calc(100vh-2rem)]">
-      <LaneStrengthPreview
-        lineup={lineup}
-        playersById={playersById}
-        pitchWidth={pitchWidth}
-        teamTactic={teamTactic}
-      />
+      {!isYouth && (
+        <LaneStrengthPreview
+          lineup={lineup}
+          playersById={playersById}
+          pitchWidth={pitchWidth}
+          teamTactic={teamTactic}
+        />
+      )}
       <PlayerRoster
         players={players}
         assignedPlayerIds={assignedPlayerIds}
         density={density}
         onDensityChange={onDensityChange}
+        isYouth={isYouth}
         selectedPlayerId={selectedPlayerId}
         onSelectPlayer={handleSelectPlayer}
         onDragStart={onRosterDragStart}

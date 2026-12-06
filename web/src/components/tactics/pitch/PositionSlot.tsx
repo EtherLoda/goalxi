@@ -25,6 +25,7 @@ interface PositionSlotProps {
   isDropTarget?: boolean;
   /** True when the roster rail has this slot's player selected. */
   isSelected?: boolean;
+  isYouth?: boolean;
   onSelect?: () => void;
   onDrop: (playerId: number) => void;
   onRemove: () => void;
@@ -48,6 +49,7 @@ export function PositionSlot({
   counterScaleX = 1,
   isDropTarget = false,
   isSelected = false,
+  isYouth = false,
   onSelect,
   onDrop,
   onRemove,
@@ -118,6 +120,7 @@ export function PositionSlot({
             isGkSlot={isGkSlot}
             isDropTarget={isDropTarget}
             isSelected={isSelected}
+            isYouth={isYouth}
             onClick={onSelect}
             onRemove={onRemove}
             onDragStart={onDragStart}

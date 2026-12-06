@@ -12,7 +12,7 @@ import {
 import { TeamEntity } from './team.entity';
 
 @Entity('tactics_preset')
-@Index(['teamId', 'isDefault'])
+@Index(['teamId', 'isYouth', 'isDefault'])
 export class TacticsPresetEntity extends BaseEntity {
     @PrimaryGeneratedColumn('increment', { type: 'int', primaryKeyConstraintName: 'PK_tactics_preset_id' })
     id!: number;
@@ -29,6 +29,10 @@ export class TacticsPresetEntity extends BaseEntity {
 
     @Column({ name: 'is_default', type: 'boolean', default: false })
     isDefault!: boolean;
+
+    /** Separates youth academy tactics presets from senior team presets. */
+    @Column({ name: 'is_youth', type: 'boolean', default: false })
+    isYouth!: boolean;
 
     @Column({ type: 'varchar', length: 10 })
     formation!: string;

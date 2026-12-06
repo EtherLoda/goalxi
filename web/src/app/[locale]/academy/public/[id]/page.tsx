@@ -1,11 +1,19 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { api, type AcademyPublicView, type TeamSummary } from "@/lib/api";
+import { FixtureTicket } from "@/components/match/FixtureTicket";
+import {
+  api,
+  type AcademyPublicView,
+  type Match,
+  type MatchStatus,
+  type TeamSummary,
+} from "@/lib/api";
 import { useGameStore } from "@/stores/gameStore";
 import { AcademyProfileSection } from "@/components/academy/AcademyProfileSection";
 import { AcademyInvitePanel } from "@/components/academy/AcademyInvitePanel";
@@ -21,6 +29,7 @@ import { displayPlayerName, playerInitials } from "@/lib/player-name";
  */
 export default function AcademyPublicPage() {
   const t = useTranslations("youth.academy");
+  const tm = useTranslations("matches");
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const params = useParams<{ id: string }>();
@@ -28,6 +37,7 @@ export default function AcademyPublicPage() {
   const [data, setData] = useState<AcademyPublicView | null>(null);
   const [teamSummary, setTeamSummary] = useState<TeamSummary | null>(null);
   const [failed, setFailed] = useState(false);
+  const [now] = useState(() => Date.now());
   const myTeamId = useGameStore((s) => s.teamId);
   const setViewTeam = useGameStore((s) => s.setViewTeam);
 
@@ -95,6 +105,54 @@ export default function AcademyPublicPage() {
   const academy = data.academy;
   const roster = data.roster ?? [];
   const recent = data.recent ?? [];
+  const upcoming = data.upcoming ?? null;
+  const upcomingTicketMatch: Match | null = upcoming
+    ? {
+        id: upcoming.id,
+        season: upcoming.season,
+        week: upcoming.week,
+        type: upcoming.type ?? "friendly",
+        isYouth: true,
+        youthKind: upcoming.kind,
+        status: upcoming.status as MatchStatus,
+        scheduledAt: upcoming.scheduledAt ?? new Date(now).toISOString(),
+        tacticsLocked: upcoming.tacticsLocked,
+        leagueId: 0,
+        venue: null,
+        homeTeamId:
+          upcoming.homeTeamId ??
+          (upcoming.isHome ? (data.team?.id ?? 0) : (upcoming.opponent?.id ?? 0)),
+        awayTeamId:
+          upcoming.awayTeamId ??
+          (upcoming.isHome ? (upcoming.opponent?.id ?? 0) : (data.team?.id ?? 0)),
+        homeTeam: {
+          id:
+            upcoming.homeTeam?.id ??
+            upcoming.homeTeamId ??
+            (upcoming.isHome ? (data.team?.id ?? 0) : (upcoming.opponent?.id ?? 0)),
+          name:
+            upcoming.homeTeam?.name ??
+            (upcoming.isHome
+              ? (data.team?.name ?? "")
+              : (upcoming.opponent?.name ?? t("fixtures.sparring"))),
+          logo: null,
+        },
+        awayTeam: {
+          id:
+            upcoming.awayTeam?.id ??
+            upcoming.awayTeamId ??
+            (upcoming.isHome ? (upcoming.opponent?.id ?? 0) : (data.team?.id ?? 0)),
+          name:
+            upcoming.awayTeam?.name ??
+            (upcoming.isHome
+              ? (upcoming.opponent?.name ?? t("fixtures.sparring"))
+              : (data.team?.name ?? "")),
+          logo: null,
+        },
+        homeScore: upcoming.homeScore,
+        awayScore: upcoming.awayScore,
+      }
+    : null;
 
   const seniorTeam = teamSummary
     ? {
@@ -137,6 +195,33 @@ export default function AcademyPublicPage() {
             manager={manager}
             observation={null}
           />
+
+          {upcomingTicketMatch && upcoming && (
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="font-headline text-sm font-bold text-on-surface flex items-center gap-2">
+                  <AppIcon name="event" className="text-base text-primary" />
+                  {tm("sections.upcomingFixtures")}
+                </h2>
+                {seniorTeam && (
+                  <Link
+                    href={`/${locale}/academy/matches?team=${seniorTeam.id}`}
+                    className="flex items-center gap-1 text-[10px] font-label font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-colors"
+                  >
+                    {tm("sections.viewAllResults")}
+                    <AppIcon name="chevron_right" className="text-base" />
+                  </Link>
+                )}
+              </div>
+              <FixtureTicket
+                match={upcomingTicketMatch}
+                isHome={upcoming.isHome}
+                locale={locale}
+                now={now}
+                showTactics={false}
+              />
+            </section>
+          )}
 
           <GlassPanel className="border border-white/[0.06]">
             <SectionTitle icon="groups" count={roster.length}>
@@ -186,9 +271,20 @@ export default function AcademyPublicPage() {
           )}
 
           <GlassPanel className="border border-white/[0.06]">
-            <SectionTitle icon="history" count={recent.length}>
-              {t("fixtures.recent")}
-            </SectionTitle>
+            <div className="flex items-center justify-between gap-2">
+              <SectionTitle icon="history" count={recent.length}>
+                {t("fixtures.recent")}
+              </SectionTitle>
+              {seniorTeam && (
+                <Link
+                  href={`/${locale}/academy/matches?team=${seniorTeam.id}`}
+                  className="mb-3 flex items-center gap-0.5 text-[10px] font-label font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-colors"
+                >
+                  {tm("sections.viewAllResults")}
+                  <AppIcon name="chevron_right" className="text-sm" />
+                </Link>
+              )}
+            </div>
             {recent.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/25 bg-surface-container-low/40 px-6 py-10 text-center">
                 <AppIcon name="history" className="text-3xl text-on-surface-variant/30" />
@@ -204,42 +300,48 @@ export default function AcademyPublicPage() {
                         ? "D"
                         : "L";
                   return (
-                    <li
-                      key={row.id}
-                      className="flex items-center gap-3 rounded-xl bg-surface-container/60 p-2.5"
-                    >
-                      <span
-                        className={clsx(
-                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-headline text-xs font-black",
-                          result === "W" && "border-primary bg-primary text-on-primary",
-                          result === "D" && "border-white/10 bg-white/5 text-on-surface-variant",
-                          result === "L" && "border-error/30 bg-error/10 text-error",
-                        )}
+                    <li key={row.id}>
+                      <Link
+                        href={`/${locale}/matches/${row.id}?youth=1`}
+                        className="group flex items-center gap-3 rounded-xl border border-transparent bg-surface-container/60 p-2.5 transition-all hover:border-white/15 hover:bg-surface-container-high/70"
                       >
-                        {result === "W"
-                          ? t("fixtures.resultW")
-                          : result === "D"
-                            ? t("fixtures.resultD")
-                            : t("fixtures.resultL")}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">
-                          {t("overview.week", { season: row.season, week: row.week })}
+                        <span
+                          className={clsx(
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-headline text-xs font-black",
+                            result === "W" && "border-primary bg-primary text-on-primary",
+                            result === "D" && "border-white/10 bg-white/5 text-on-surface-variant",
+                            result === "L" && "border-error/30 bg-error/10 text-error",
+                          )}
+                        >
+                          {result === "W"
+                            ? t("fixtures.resultW")
+                            : result === "D"
+                              ? t("fixtures.resultD")
+                              : t("fixtures.resultL")}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">
+                            {t("overview.week", { season: row.season, week: row.week })}
+                          </div>
+                          <div className="truncate font-headline text-sm font-bold text-on-surface">
+                            {row.opponent?.name ?? t("fixtures.sparring")}
+                          </div>
                         </div>
-                        <div className="truncate font-headline text-sm font-bold text-on-surface">
-                          {row.opponent?.name ?? t("fixtures.sparring")}
-                        </div>
-                      </div>
-                      <span
-                        className={clsx(
-                          "shrink-0 font-headline text-base font-black tabular-nums",
-                          result === "W" && "text-primary",
-                          result === "L" && "text-error",
-                          result === "D" && "text-on-surface",
-                        )}
-                      >
-                        {row.homeScore} - {row.awayScore}
-                      </span>
+                        <span
+                          className={clsx(
+                            "shrink-0 font-headline text-base font-black tabular-nums",
+                            result === "W" && "text-primary",
+                            result === "L" && "text-error",
+                            result === "D" && "text-on-surface",
+                          )}
+                        >
+                          {row.homeScore} - {row.awayScore}
+                        </span>
+                        <AppIcon
+                          name="chevron_right"
+                          className="shrink-0 text-sm text-on-surface-variant/40 group-hover:text-primary transition-colors"
+                        />
+                      </Link>
                     </li>
                   );
                 })}

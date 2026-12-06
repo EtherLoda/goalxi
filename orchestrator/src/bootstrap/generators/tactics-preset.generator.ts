@@ -75,7 +75,11 @@ export class TacticsPresetGenerator {
     // an index (`@Index(['teamId', 'isDefault'])` on
     // the entity) so the lookup is O(log n) per team.
     const existing = await this.presetRepo.find({
-      where: { teamId: In(teams.map((t) => t.id)), isDefault: true },
+      where: {
+        teamId: In(teams.map((t) => t.id)),
+        isYouth: false,
+        isDefault: true,
+      },
       select: ['id', 'teamId'],
     });
     const existingTeamIds = new Set(existing.map((p) => p.teamId));

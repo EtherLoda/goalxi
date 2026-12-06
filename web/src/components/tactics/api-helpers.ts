@@ -72,6 +72,7 @@ export interface CreatePresetPayload {
   formation: string;
   lineup: Record<string, number>;
   isDefault: boolean;
+  isYouth?: boolean;
   teamTactic?: TeamTacticCodeValue | null;
   freeKickTakerId?: number | null;
   penaltyTakerId?: number | null;
@@ -184,6 +185,7 @@ export function serializePreset(
   name: string,
   isDefault: boolean,
   draft: TacticsDraft,
+  isYouth = false,
 ): CreatePresetPayload {
   const { substitutions, moves, tacticChanges } = flattenEvents(draft.events);
   const instructions: InstructionsPayload | null =
@@ -198,6 +200,8 @@ export function serializePreset(
     formation: computeFormation(draft.lineup),
     lineup: flattenLineup(draft),
     isDefault,
+    ...(isYouth ? { isYouth: true } : {}),
+    ...(draft.teamTactic !== undefined ? { teamTactic: draft.teamTactic } : {}),
     ...(draft.freeKickTakerId != null ? { freeKickTakerId: draft.freeKickTakerId } : {}),
     ...(draft.penaltyTakerId != null ? { penaltyTakerId: draft.penaltyTakerId } : {}),
     substitutions: substitutions.length > 0 ? substitutions : null,

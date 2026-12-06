@@ -1,5 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { AbstractEntity } from './abstract.entity';
+import { MatchEntity } from './match.entity';
 import { TeamEntity } from './team.entity';
 
 export type YouthFixtureRequestKind = 'invite' | 'pool';
@@ -52,4 +53,12 @@ export class YouthFixtureRequestEntity extends AbstractEntity {
 
   @Column({ type: 'varchar', length: 16, default: 'open' })
   status!: YouthFixtureRequestStatus;
+
+  /** Match row created once this invite is accepted or pool entry is paired. */
+  @Column({ name: 'match_id', type: 'int', nullable: true })
+  matchId!: number | null;
+
+  @ManyToOne(() => MatchEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'match_id' })
+  match?: MatchEntity | null;
 }

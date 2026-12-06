@@ -122,6 +122,7 @@ export interface AcademyPublicView {
   } | null;
   team?: { id: number; name: string; logoUrl: string | null } | null;
   roster?: { id: number; name: string; latinName?: string | null; age: number; ageDays: number; position: string | null }[];
+  upcoming?: AcademyUpcomingMatch | null;
   recent?: AcademyFixtureResult[];
 }
 
@@ -133,6 +134,9 @@ export interface AcademyFixtureRequest {
   status: "open" | "accepted" | "declined" | "matched";
   fromTeamId: number;
   toTeamId: number | null;
+  matchId?: number | null;
+  fromTeam?: { id: number; name: string } | null;
+  toTeam?: { id: number; name: string } | null;
 }
 
 export interface AcademyOverview {
@@ -190,17 +194,62 @@ export interface AcademyFixtureResult {
   season: number;
   week: number;
   kind: "academy" | "sparring" | null;
-  opponent: { id: string; name: string } | null;
+  scheduledAt?: string | null;
+  isHome?: boolean;
+  homeTeamId?: number;
+  awayTeamId?: number;
+  homeTeam?: { id: number; name: string } | null;
+  awayTeam?: { id: number; name: string } | null;
+  rawHomeScore?: number | null;
+  rawAwayScore?: number | null;
+  opponent: { id: number | string; name: string } | null;
   homeScore: number;
   awayScore: number;
+}
+
+export interface AcademyUpcomingMatch {
+  id: number;
+  season: number;
+  week: number;
+  type?: string;
+  isYouth?: boolean;
+  kind: "academy" | "sparring" | null;
+  status: string;
+  scheduledAt: string | null;
+  tacticsLocked: boolean;
+  isHome: boolean;
+  homeTeamId?: number;
+  awayTeamId?: number;
+  homeTeam?: { id: number; name: string } | null;
+  awayTeam?: { id: number; name: string } | null;
+  opponent: { id: number; name: string } | null;
+  homeScore: number | null;
+  awayScore: number | null;
 }
 
 export interface AcademyFixturesState {
   season: number;
   week: number;
+  nextKickoffAt?: string;
+  poolCutoffAt?: string;
+  upcoming?: AcademyUpcomingMatch | null;
   request: AcademyFixtureRequest | null;
   incoming: AcademyFixtureRequest[];
   recent: AcademyFixtureResult[];
+}
+
+export interface YouthMatchRosterPlayer {
+  id: number;
+  name: string;
+  latinName: string | null;
+  position: string | null;
+  isGoalkeeper: boolean;
+  age: number;
+  ageDays: number;
+  teamId: number;
+  teamName: string;
+  isSparring: boolean;
+  specialty: { code: string; tier: string | null } | null;
 }
 
 export interface AcademyOffer {
@@ -708,6 +757,7 @@ interface Preset {
   teamId: number;
   name: string;
   isDefault: boolean;
+  isYouth?: boolean;
   formation: string;
   lineup: Record<string, number>;
   /** `null` = the preset also stores "no team tactic". */
@@ -725,6 +775,7 @@ interface CreatePresetPayload {
   formation: string;
   lineup: Record<string, number>;
   isDefault: boolean;
+  isYouth?: boolean;
   teamTactic?: TeamTacticCodeValue | null;
   freeKickTakerId?: number | null;
   penaltyTakerId?: number | null;
@@ -1255,6 +1306,9 @@ interface Match {
   tacticsLocked?: boolean;
   /** [RFC 0001] Discriminator: league | youth_league | etc. */
   type?: string;
+  /** True for RFC 0002 youth academy matches. */
+  isYouth?: boolean;
+  youthKind?: "academy" | "sparring" | null;
   /** [RFC 0001] Youth league id when type === youth_league. */
   youthLeagueId?: number | null;
   /**
@@ -2529,6 +2583,7 @@ export const api = {
         season?: number;
         leagueId?: number | string;
         type?: string;
+        isYouth?: boolean;
       },
     ): Promise<MatchListResponse> => {
       const params = new URLSearchParams({ teamId: String(teamId) });
@@ -2537,6 +2592,9 @@ export const api = {
       if (filters?.season) params.append("season", String(filters.season));
       if (filters?.leagueId) params.append("leagueId", String(filters.leagueId));
       if (filters?.type) params.append("type", filters.type);
+      if (filters?.isYouth !== undefined) {
+        params.append("isYouth", String(filters.isYouth));
+      }
       return request<MatchListResponse>(`/matches?${params.toString()}`);
     },
     getByLeague: async (
@@ -2562,6 +2620,13 @@ export const api = {
     getEvents: async (matchId: number | string): Promise<MatchEventsResponse> => {
       return request<MatchEventsResponse>(`/matches/${matchId}/events`);
     },
+    getYouthRoster: async (
+      matchId: number | string,
+    ): Promise<{ home: YouthMatchRosterPlayer[]; away: YouthMatchRosterPlayer[] }> => {
+      return request<{ home: YouthMatchRosterPlayer[]; away: YouthMatchRosterPlayer[] }>(
+        `/matches/${matchId}/youth-roster`,
+      );
+    },
     getStats: async (matchId: number | string): Promise<MatchStatsRes> => {
       return request<MatchStatsRes>(`/stats/matches/${matchId}`);
     },
@@ -2580,8 +2645,12 @@ export const api = {
   },
 
   presets: {
-    list: async (teamId: number | string): Promise<Preset[]> => {
-      return request<Preset[]>(`/matches/teams/${teamId}/presets`);
+    list: async (
+      teamId: number | string,
+      options?: { isYouth?: boolean },
+    ): Promise<Preset[]> => {
+      const qs = options?.isYouth ? "?isYouth=true" : "";
+      return request<Preset[]>(`/matches/teams/${teamId}/presets${qs}`);
     },
     get: async (teamId: number | string, presetId: number | string): Promise<Preset> => {
       return request<Preset>(`/matches/teams/${teamId}/presets/${presetId}`);

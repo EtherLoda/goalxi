@@ -2,11 +2,14 @@ import {
   isTeamTacticCode,
   PlayerEntity,
   TacticsPresetEntity,
+  TeamAcademyEntity,
+  YouthPlayerEntity,
 } from '@goalxi/database';
 import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -22,15 +25,46 @@ export class PresetService {
     private readonly presetRepository: Repository<TacticsPresetEntity>,
     @InjectRepository(PlayerEntity)
     private readonly playerRepository: Repository<PlayerEntity>,
+    @Optional()
+    @InjectRepository(TeamAcademyEntity)
+    private readonly academyRepository?: Repository<TeamAcademyEntity>,
+    @Optional()
+    @InjectRepository(YouthPlayerEntity)
+    private readonly youthPlayerRepository?: Repository<YouthPlayerEntity>,
   ) {}
 
-  async findAll(teamId: number): Promise<PresetResDto[]> {
+  async findAll(teamId: number, isYouth = false): Promise<PresetResDto[]> {
     const presets = await this.presetRepository.find({
-      where: { teamId },
+      where: { teamId, isYouth },
       order: { isDefault: 'DESC', createdAt: 'DESC' },
     });
 
     return presets.map((preset) => this.mapToResDto(preset));
+  }
+
+  private async loadSquadForValidation(
+    teamId: number,
+    isYouth: boolean,
+  ): Promise<Array<{ id: number; isGoalkeeper: boolean }>> {
+    if (!isYouth) {
+      return this.playerRepository.find({
+        where: { teamId },
+        select: ['id', 'isGoalkeeper'],
+      });
+    }
+    const academy = this.academyRepository
+      ? await this.academyRepository.findOne({ where: { teamId } })
+      : null;
+    if (!academy) {
+      throw new BadRequestException('Academy has not been founded yet');
+    }
+    if (!this.youthPlayerRepository) {
+      return [];
+    }
+    return this.youthPlayerRepository.find({
+      where: { academyId: academy.id },
+      select: ['id', 'isGoalkeeper'],
+    });
   }
 
   async findOne(teamId: number, presetId: number): Promise<PresetResDto> {
@@ -46,11 +80,10 @@ export class PresetService {
   }
 
   async create(teamId: number, dto: CreatePresetReqDto): Promise<PresetResDto> {
-    // Validate lineup
-    const teamPlayers = await this.playerRepository.find({
-      where: { teamId },
-      select: ['id', 'isGoalkeeper'],
-    });
+    const isYouth = Boolean(dto.isYouth);
+
+    // Validate lineup against senior roster or academy youth roster
+    const teamPlayers = await this.loadSquadForValidation(teamId, isYouth);
     const teamPlayerIds = teamPlayers.map((p) => p.id);
 
     // Build the playerId -> isGoalkeeper map so the validator can reject a
@@ -71,9 +104,9 @@ export class PresetService {
       throw new BadRequestException(validation.errors.join(', '));
     }
 
-    // Check name uniqueness
+    // Check name uniqueness within the same squad scope (senior vs youth)
     const existingPreset = await this.presetRepository.findOne({
-      where: { teamId, name: dto.name },
+      where: { teamId, isYouth, name: dto.name },
     });
 
     if (existingPreset) {
@@ -82,10 +115,10 @@ export class PresetService {
       );
     }
 
-    // If isDefault is true, unset other defaults
+    // If isDefault is true, unset other defaults within the same squad scope
     if (dto.isDefault) {
       await this.presetRepository.update(
-        { teamId, isDefault: true },
+        { teamId, isYouth, isDefault: true },
         { isDefault: false },
       );
     }
@@ -93,6 +126,7 @@ export class PresetService {
     const normalisedLineup = this.normaliseLineup(dto.lineup);
     const preset = this.presetRepository.create({
       teamId,
+      isYouth,
       name: dto.name,
       formation: dto.formation,
       // Persist into the v2 (int-keyed) columns. The legacy jsonb columns
@@ -140,12 +174,11 @@ export class PresetService {
       throw new NotFoundException(`Preset with ID ${presetId} not found`);
     }
 
+    const isYouth = Boolean(preset.isYouth);
+
     // Validate lineup if provided
     if (dto.lineup) {
-      const teamPlayers = await this.playerRepository.find({
-        where: { teamId },
-        select: ['id', 'isGoalkeeper'],
-      });
+      const teamPlayers = await this.loadSquadForValidation(teamId, isYouth);
       const teamPlayerIds = teamPlayers.map((p) => p.id);
 
       // Build the playerId -> isGoalkeeper map so the validator can catch
@@ -165,10 +198,10 @@ export class PresetService {
       }
     }
 
-    // Check name uniqueness if name is being changed
+    // Check name uniqueness if name is being changed (within same squad scope)
     if (dto.name && dto.name !== preset.name) {
       const existingPreset = await this.presetRepository.findOne({
-        where: { teamId, name: dto.name },
+        where: { teamId, isYouth, name: dto.name },
       });
 
       if (existingPreset) {
@@ -178,15 +211,16 @@ export class PresetService {
       }
     }
 
-    // If isDefault is being set to true, unset other defaults
+    // If isDefault is being set to true, unset other defaults in the same scope
     if (dto.isDefault && !preset.isDefault) {
       await this.presetRepository.update(
-        { teamId, isDefault: true },
+        { teamId, isYouth, isDefault: true },
         { isDefault: false },
       );
     }
 
     Object.assign(preset, dto);
+    preset.isYouth = isYouth;
     // Re-apply v2 normalisation on every update so the int-keyed columns
     // stay in sync regardless of what `Object.assign` wrote to the legacy
     // placeholder columns. This keeps `create` and `update` symmetric.
@@ -276,6 +310,7 @@ export class PresetService {
       teamId: preset.teamId,
       name: preset.name,
       isDefault: preset.isDefault,
+      isYouth: Boolean(preset.isYouth),
       formation: preset.formation,
       lineup,
       instructions: preset.instructions,

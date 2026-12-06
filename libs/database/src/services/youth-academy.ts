@@ -570,3 +570,145 @@ export function rollYouthInjury(random: () => number = Math.random): YouthInjury
   return { state: severe ? 'severe' : 'minor', type, weeks };
 }
 
+/* ------------------------------------------------------------------ */
+/* Weekly youth match schedule & default lineup (2026-12)              */
+/* ------------------------------------------------------------------ */
+
+/** Youth fixtures kick off every Wednesday (Monday + 2 days) at 06:00 UTC (14:00 Beijing). */
+export const YOUTH_MATCH_WEEKDAY_OFFSET = 2;
+export const YOUTH_MATCH_KICKOFF_HOUR_UTC = 6;
+/** Pool matchmaking closes 24h before kickoff (Tuesday 06:00 UTC / 14:00 Beijing). */
+export const YOUTH_POOL_CUTOFF_HOURS = 24;
+
+const MS_PER_HOUR = 60 * 60 * 1000;
+const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+/**
+ * Exact kickoff timestamp (UTC) for a `(season, week)` youth match,
+ * anchored to the opening Monday `gameStart`.
+ */
+export function youthMatchKickoffAt(
+  season: number,
+  week: number,
+  gameStart: Date,
+): Date {
+  const weekOffset =
+    (Math.max(1, season) - 1) * GAME_SETTINGS.SEASON_LENGTH_WEEKS +
+    (Math.max(1, week) - 1);
+  const mondayMs = gameStart.getTime() + weekOffset * 7 * MS_PER_DAY;
+  return new Date(
+    mondayMs +
+      YOUTH_MATCH_WEEKDAY_OFFSET * MS_PER_DAY +
+      YOUTH_MATCH_KICKOFF_HOUR_UTC * MS_PER_HOUR,
+  );
+}
+
+/** Final pool matchmaking cutoff: 24 hours before Wednesday kickoff (Tuesday 06:00 UTC). */
+export function youthPoolCutoffAt(
+  season: number,
+  week: number,
+  gameStart: Date,
+): Date {
+  return new Date(
+    youthMatchKickoffAt(season, week, gameStart).getTime() -
+      YOUTH_POOL_CUTOFF_HOURS * MS_PER_HOUR,
+  );
+}
+
+/** Tactics lock deadline for the `(season, week)` youth match (30 min before kickoff). */
+export function youthTacticsDeadlineAt(
+  season: number,
+  week: number,
+  gameStart: Date,
+): Date {
+  return new Date(
+    youthMatchKickoffAt(season, week, gameStart).getTime() -
+      GAME_SETTINGS.MATCH_TACTICS_DEADLINE_MINUTES * 60 * 1000,
+  );
+}
+
+const DEFAULT_YOUTH_OUTFIELD_SLOTS = [
+  'LB', 'CBL', 'CB', 'RB',
+  'LM', 'CML', 'CM', 'RM',
+  'CFL', 'CFR',
+] as const;
+
+const DEFAULT_YOUTH_BENCH_OUTFIELD_SLOTS = [
+  'BENCH_CB', 'BENCH_FB', 'BENCH_W', 'BENCH_CM', 'BENCH_FW',
+] as const;
+
+export interface YouthLineupCandidate {
+  id: number;
+  isGoalkeeper: boolean;
+  injuryWeeks?: number | null;
+  currentSkills?: PlayerSkills;
+}
+
+/**
+ * Deterministic fallback 4-4-2 lineup when a club did not submit tactics
+ * before the 30-minute lock deadline:
+ *  - Only healthy youth (`injuryWeeks <= 0`) are eligible.
+ *  - Picks a GK for the `GK` slot (preferring a training-slot GK if present).
+ *  - Forces healthy outfield training-slot holders into the starting X, then
+ *    fills the rest by total current skills (tie-break id ASC).
+ *  - Places up to 6 remaining healthy youths onto canonical bench slots.
+ * Returns `null` if the club cannot field the minimum 9 players (including 1 GK).
+ */
+export function buildDefaultYouthLineup(
+  squad: readonly YouthLineupCandidate[],
+  slotIds: readonly number[] = [],
+): { formation: string; lineupV2: Record<string, number> } | null {
+  const fit = squad.filter((p) => (p.injuryWeeks ?? 0) <= 0);
+  const slotSet = new Set(slotIds);
+  const skillSum = (p: YouthLineupCandidate): number => {
+    const s = p.currentSkills as unknown as Record<string, Record<string, number>> | undefined;
+    if (!s) return 0;
+    let total = 0;
+    for (const group of Object.values(s)) {
+      if (group && typeof group === 'object') {
+        for (const val of Object.values(group)) {
+          if (typeof val === 'number' && Number.isFinite(val)) total += val;
+        }
+      }
+    }
+    return total;
+  };
+  const compareCandidates = (a: YouthLineupCandidate, b: YouthLineupCandidate) => {
+    const aSlot = slotSet.has(a.id) ? 1 : 0;
+    const bSlot = slotSet.has(b.id) ? 1 : 0;
+    if (aSlot !== bSlot) return bSlot - aSlot;
+    return skillSum(b) - skillSum(a) || a.id - b.id;
+  };
+
+  const gks = fit.filter((p) => p.isGoalkeeper).sort(compareCandidates);
+  const outfielders = fit.filter((p) => !p.isGoalkeeper).sort(compareCandidates);
+
+  if (gks.length === 0 || outfielders.length < 8) {
+    return null;
+  }
+
+  const lineupV2: Record<string, number> = {
+    GK: gks[0].id,
+  };
+  const starterOutfield = outfielders.slice(0, DEFAULT_YOUTH_OUTFIELD_SLOTS.length);
+  starterOutfield.forEach((p, idx) => {
+    lineupV2[DEFAULT_YOUTH_OUTFIELD_SLOTS[idx]] = p.id;
+  });
+
+  if (gks.length > 1) {
+    lineupV2.BENCH_GK = gks[1].id;
+  }
+  const benchOutfield = outfielders.slice(
+    DEFAULT_YOUTH_OUTFIELD_SLOTS.length,
+    DEFAULT_YOUTH_OUTFIELD_SLOTS.length + DEFAULT_YOUTH_BENCH_OUTFIELD_SLOTS.length,
+  );
+  benchOutfield.forEach((p, idx) => {
+    lineupV2[DEFAULT_YOUTH_BENCH_OUTFIELD_SLOTS[idx]] = p.id;
+  });
+
+  return {
+    formation: '4-4-2',
+    lineupV2,
+  };
+}
+

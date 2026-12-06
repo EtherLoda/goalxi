@@ -7,6 +7,7 @@ export class PresetResDto {
   teamId!: number;
   name!: string;
   isDefault!: boolean;
+  isYouth!: boolean;
   formation!: string;
   // Player ids are int (post-PlayerIdToNumeric migration). See
   // TacticsResDto.lineup for the legacy/v2 column story.

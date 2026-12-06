@@ -1,6 +1,7 @@
 import { MatchStatus, MatchType } from '@goalxi/database';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -42,6 +43,13 @@ export class ListMatchesReqDto {
   @IsEnum(MatchType)
   @IsOptional()
   type?: MatchType;
+
+  @IsBoolean()
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined ? undefined : value === true || value === 'true',
+  )
+  isYouth?: boolean;
 
   @IsInt()
   @Min(1)

@@ -13,8 +13,10 @@ import {
   PlayerEntity,
   StadiumEntity,
   TacticsPresetEntity,
+  TeamAcademyEntity,
   TeamEntity,
   YouthLeagueEntity,
+  YouthPlayerEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { BullModule } from '@nestjs/bullmq';
@@ -73,6 +75,8 @@ import { PresetService } from './preset.service';
       // and the entity has to be registered. Same reason
       // `StadiumEntity` is listed above.
       YouthLeagueEntity,
+      TeamAcademyEntity,
+      YouthPlayerEntity,
       FanEntity,
       LeagueStandingEntity,
       InjuryEntity,

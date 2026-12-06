@@ -18,16 +18,21 @@ import { EDITOR_TABS } from './use-url-tab';
 interface StepNavProps {
   active: EditorTab;
   onChange: (tab: EditorTab) => void;
+  tabs?: readonly EditorTab[];
 }
 
-export function EditorStepNav({ active, onChange }: StepNavProps) {
+export function EditorStepNav({
+  active,
+  onChange,
+  tabs = EDITOR_TABS,
+}: StepNavProps) {
   const t = useTranslations('tactics');
-  const index = EDITOR_TABS.indexOf(active);
+  const index = tabs.indexOf(active);
 
   return (
     <nav aria-label={t('stepper.label')} className="shrink-0">
       <ol className="flex items-stretch gap-1">
-        {EDITOR_TABS.map((tab, i) => {
+        {tabs.map((tab, i) => {
           const current = i === index;
           const done = i < index;
           return (
@@ -79,21 +84,22 @@ interface ActionBarProps extends StepNavProps {
 export function EditorActionBar({
   active,
   onChange,
+  tabs = EDITOR_TABS,
   onSubmit,
   canSubmit,
   isSubmitting,
 }: ActionBarProps) {
   const t = useTranslations('tactics');
-  const index = EDITOR_TABS.indexOf(active);
-  const isFirst = index === 0;
-  const isLast = index === EDITOR_TABS.length - 1;
+  const index = tabs.indexOf(active);
+  const isFirst = index <= 0;
+  const isLast = index === tabs.length - 1;
 
   const goTo = useCallback(
     (next: number) => {
-      const clamped = Math.min(EDITOR_TABS.length - 1, Math.max(0, next));
-      onChange(EDITOR_TABS[clamped]);
+      const clamped = Math.min(tabs.length - 1, Math.max(0, next));
+      onChange(tabs[clamped]);
     },
-    [onChange],
+    [onChange, tabs],
   );
 
   return (

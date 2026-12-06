@@ -77,6 +77,14 @@ export class MatchController {
     return this.matchEventService.getMatchEvents(matchId, user?.id);
   }
 
+  @Public()
+  @Get(':matchId/youth-roster')
+  async getYouthMatchRoster(
+    @Param('matchId', ParseIntPipe) matchId: number,
+  ) {
+    return this.matchService.getYouthMatchRoster(matchId);
+  }
+
   // ==================== Generic Match CRUD (must be after specific routes) ====================
 
   @Public()
@@ -165,10 +173,11 @@ export class MatchController {
   @Get('teams/:teamId/presets')
   async listPresets(
     @Param('teamId', ParseIntPipe) teamId: number,
+    @Query('isYouth') isYouthRaw: string | undefined,
     @CurrentUser() user: JwtPayloadType,
   ): Promise<PresetResDto[]> {
     await this.matchService.validateTeamOwnership(user.id, teamId);
-    return this.presetService.findAll(teamId);
+    return this.presetService.findAll(teamId, isYouthRaw === 'true');
   }
 
   @Get('teams/:teamId/presets/:presetId')

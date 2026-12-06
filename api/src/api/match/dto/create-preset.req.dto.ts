@@ -58,6 +58,10 @@ export class CreatePresetReqDto {
   @IsOptional()
   isDefault?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  isYouth?: boolean;
+
   // The three tactical parameters. A preset is a complete tactical snapshot,
   // so these are stored on the preset and copied onto the match row when the
   // request names this preset — see `MatchService.submitTactics`.

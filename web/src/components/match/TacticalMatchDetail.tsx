@@ -15,6 +15,7 @@ import {
   type WeatherForecastEntry,
   type WeatherForecastRes,
   type WeatherType,
+  type YouthMatchRosterPlayer,
 } from '@/lib/api';
 import { weatherLabel } from '@/lib/weather-labels';
 import { MatchPitch, type MatchSnapshot } from './MatchPitch';
@@ -46,6 +47,8 @@ interface TacticalMatchDetailProps {
     /** `league | cup | playoff | tournament | friendly | national_team` —
      *  drives the competition label in the info card. */
     type?: string | null;
+    isYouth?: boolean;
+    youthKind?: 'academy' | 'sparring' | null;
     /** Competition row id — the info card's title links to it. */
     leagueId?: number | null;
     /** Cup bracket id, for the title link on cup ties. */
@@ -229,6 +232,9 @@ export function TacticalMatchDetail({
   const [awayTactics, setAwayTactics] = useState<Tactics | null>(null);
   const [homeRoster, setHomeRoster] = useState<Player[]>([]);
   const [awayRoster, setAwayRoster] = useState<Player[]>([]);
+  const [youthRosterById, setYouthRosterById] = useState<Map<number, YouthMatchRosterPlayer>>(
+    () => new Map(),
+  );
 
   // Pre-match only: predicted weather for the kickoff date. We don't need
   // to fetch this once the match has started (the simulator reveals the
@@ -279,10 +285,49 @@ export function TacticalMatchDetail({
     };
   }, [forecastDate]);
 
+  const isYouthMatch = Boolean(match.isYouth);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        if (isYouthMatch) {
+          const [tactics, youthRoster] = await Promise.all([
+            api.matches.getTactics(matchId),
+            api.matches.getYouthRoster(matchId),
+          ]);
+          if (cancelled) return;
+          setHomeTactics(tactics.homeTactics);
+          setAwayTactics(tactics.awayTactics);
+          const toPlayer = (p: YouthMatchRosterPlayer): Player =>
+            ({
+              id: p.id,
+              name: p.name,
+              latinName: p.latinName,
+              age: p.age,
+              ageDays: p.ageDays,
+              position: p.position ?? undefined,
+              isGoalkeeper: p.isGoalkeeper,
+              isYouth: true,
+              teamId: p.teamId,
+              teamName: p.teamName,
+              overall: 0,
+              stamina: 6,
+              form: 6,
+              experience: 0,
+              currentSkills: {},
+              coreSpecialty: p.specialty?.code ?? null,
+              coreSpecialtyTier: (p.specialty?.tier as Player['coreSpecialtyTier']) ?? null,
+            }) as Player;
+          setHomeRoster(youthRoster.home.map(toPlayer));
+          setAwayRoster(youthRoster.away.map(toPlayer));
+          const map = new Map<number, YouthMatchRosterPlayer>();
+          for (const p of [...youthRoster.home, ...youthRoster.away]) {
+            map.set(p.id, p);
+          }
+          setYouthRosterById(map);
+          return;
+        }
         const tacticsPromise = api.matches.getTactics(matchId);
         const homeRosterPromise = homeTeamId
           ? api.players.getByTeam(homeTeamId)
@@ -300,6 +345,7 @@ export function TacticalMatchDetail({
         setAwayTactics(tactics.awayTactics);
         setHomeRoster(homeRosterRes.items ?? []);
         setAwayRoster(awayRosterRes.items ?? []);
+        setYouthRosterById(new Map());
       } catch {
         // Swallow
       }
@@ -307,7 +353,7 @@ export function TacticalMatchDetail({
     return () => {
       cancelled = true;
     };
-  }, [matchId, homeTeamId, awayTeamId]);
+  }, [matchId, homeTeamId, awayTeamId, isYouthMatch]);
 
 
   // String-keyed roster map for the MatchKeyEvents panel. MatchKeyEvents
@@ -433,6 +479,8 @@ export function TacticalMatchDetail({
     return (
       <MatchPage
         mode="report"
+        isYouthMatch={isYouthMatch}
+        youthPlayersById={youthRosterById}
         hero={hero}
         main={
           <div className="relative w-full border border-white/5 bg-ink-750">
@@ -463,7 +511,7 @@ export function TacticalMatchDetail({
                   reads as the fixture's calendar entry and after it gains the
                   crowd. */}
               <MatchInfoPanel
-                showPowerRating
+                showPowerRating={!isYouthMatch}
                 match={{
                   ...match,
                   weather: resolvedWeather,
@@ -528,6 +576,8 @@ export function TacticalMatchDetail({
   return (
     <MatchPage
       mode="report"
+      isYouthMatch={isYouthMatch}
+      youthPlayersById={youthRosterById}
       hero={hero}
       main={
         <div className="space-y-3">
@@ -575,6 +625,7 @@ export function TacticalMatchDetail({
                   awayRoster={awayRoster}
                   activeSnapshot={activeSnapshot}
                   mode={pitchMode}
+                  hideCondition={isYouthMatch}
                   homeForfeit={match.homeForfeit ?? false}
                   awayForfeit={match.awayForfeit ?? false}
                   homeTeamName={homeName}

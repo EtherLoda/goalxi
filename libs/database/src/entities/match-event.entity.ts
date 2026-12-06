@@ -90,14 +90,14 @@ export class MatchEventEntity extends BaseEntity {
     @Column({ name: 'player_id', type: 'int', nullable: true })
     playerId?: number;
 
-    @ManyToOne(() => PlayerEntity)
+    @ManyToOne(() => PlayerEntity, { createForeignKeyConstraints: false })
     @JoinColumn({ name: 'player_id' })
     player?: PlayerEntity;
 
     @Column({ name: 'related_player_id', type: 'int', nullable: true })
     relatedPlayerId?: number;
 
-    @ManyToOne(() => PlayerEntity)
+    @ManyToOne(() => PlayerEntity, { createForeignKeyConstraints: false })
     @JoinColumn({ name: 'related_player_id' })
     relatedPlayer?: PlayerEntity;
 

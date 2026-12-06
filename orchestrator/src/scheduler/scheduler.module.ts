@@ -30,6 +30,8 @@ import {
   CupRoundEntity,
   CupBracketSlotEntity,
   TeamAcademyEntity,
+  YouthPlayerEntity,
+  YouthFixtureRequestEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { LeagueAwardService } from './league-award.service';
@@ -55,6 +57,7 @@ import { SeasonTransitionService } from './season-transition.service';
 import { SeasonArchiveService } from '../services/season-archive.service';
 import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 import { AcademySeasonService } from '../services/academy-season.service';
+import { YouthPoolSchedulerService } from './youth-pool.scheduler';
 import { MarketSaleRetentionSchedulerService } from './market-sale-retention.scheduler';
 import { MatchSnapshotCompactionSchedulerService } from './match-snapshot-compaction.scheduler';
 import { ScheduledTicksService } from './scheduled-ticks.service';
@@ -154,6 +157,8 @@ import { NotificationModule } from '../notification/notification.module';
       CupRoundEntity,
       CupBracketSlotEntity,
       TeamAcademyEntity,
+      YouthPlayerEntity,
+      YouthFixtureRequestEntity,
     ]),
     NotificationModule,
   ],
@@ -182,6 +187,7 @@ import { NotificationModule } from '../notification/notification.module';
     SeasonArchiveService,
     FinanceSeasonSummaryService,
     AcademySeasonService,
+    YouthPoolSchedulerService,
     MarketSaleRetentionSchedulerService,
     MatchSnapshotCompactionSchedulerService,
     ScheduledTicksService,
@@ -212,6 +218,7 @@ import { NotificationModule } from '../notification/notification.module';
     SeasonArchiveService,
     FinanceSeasonSummaryService,
     AcademySeasonService,
+    YouthPoolSchedulerService,
     MarketSaleRetentionSchedulerService,
     MatchSnapshotCompactionSchedulerService,
     ScheduledTicksService,

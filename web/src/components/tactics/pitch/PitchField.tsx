@@ -89,6 +89,7 @@ interface PitchFieldProps {
    */
   selectedPlayerId?: number | null;
   onSelectPlayer?: (playerId: number) => void;
+  isYouth?: boolean;
 }
 
 const DRAG_MIME = "application/x-goalxi-player";
@@ -110,6 +111,7 @@ export function PitchField({
   onDragEnd,
   selectedPlayerId = null,
   onSelectPlayer,
+  isYouth = false,
 }: PitchFieldProps) {
   const t = useTranslations("tactics.pitch");
   const [dragOverSlot, setDragOverSlot] = useState<PitchSlot | null>(null);
@@ -370,6 +372,7 @@ export function PitchField({
                 isDragging={isDragging}
                 counterScaleX={counterScaleX}
                 isSelected={playerId !== null && playerId === selectedPlayerId}
+                isYouth={isYouth}
                 onSelect={
                   playerId !== null && onSelectPlayer
                     ? () => onSelectPlayer(playerId)

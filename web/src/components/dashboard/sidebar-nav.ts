@@ -107,6 +107,11 @@ export function buildSidebarNavGroups({
             href: `/${locale}/academy/public/${viewedAcademyId}`,
             icon: "school",
           },
+          {
+            labelKey: "matches",
+            href: `/${locale}/academy/matches?team=${teamIdParam}`,
+            icon: "calendar_month",
+          },
         ],
       });
     }
@@ -158,8 +163,34 @@ export function buildSidebarNavGroups({
   ];
 }
 
-export function isSidebarItemActive(pathname: string, item: SidebarNavItem): boolean {
+export interface SidebarActiveContext {
+  /**
+   * True when the current `/matches/:id` (or `/matches/:id/tactics`) page is a
+   * youth academy fixture. Highlights the academy matches item instead of the
+   * senior matches item.
+   */
+  isYouthMatchRoute?: boolean;
+}
+
+export function parseMatchRouteId(pathname: string): number | null {
+  const m = pathname.match(/^\/[^/]+\/matches\/(\d+)(?:\/|$)/);
+  return m ? Number(m[1]) : null;
+}
+
+export function isSidebarItemActive(
+  pathname: string,
+  item: SidebarNavItem,
+  context?: SidebarActiveContext,
+): boolean {
   const itemPath = item.href.split("?")[0];
+  if (context?.isYouthMatchRoute) {
+    if (itemPath.endsWith("/academy/matches")) {
+      return true;
+    }
+    if (itemPath.endsWith("/matches")) {
+      return false;
+    }
+  }
   if (itemPath !== "#" && (pathname === itemPath || pathname.startsWith(itemPath + "/"))) {
     return true;
   }

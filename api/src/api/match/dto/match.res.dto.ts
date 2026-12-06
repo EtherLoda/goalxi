@@ -3,6 +3,7 @@ import {
   MatchStatus,
   MatchType,
   WeatherType,
+  YouthMatchKind,
 } from '@goalxi/database';
 
 export class MatchResDto {
@@ -17,6 +18,8 @@ export class MatchResDto {
   awayScore!: number | null;
   status!: MatchStatus;
   type!: MatchType;
+  isYouth?: boolean;
+  youthKind?: YouthMatchKind | null;
   scheduledAt!: Date;
   simulationCompletedAt!: Date | null;
   homeTeam!: {

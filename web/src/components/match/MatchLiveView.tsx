@@ -19,7 +19,7 @@ import { GlassPanel } from '@/components/ui/GlassPanel';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { type Player, type Tactics, type Match } from '@/lib/api';
+import { type Player, type Tactics, type Match, type YouthMatchRosterPlayer } from '@/lib/api';
 import { type MatchState, type WsMatchEvent } from '@/hooks/useMatchPage';
 import { LiveCommentary } from './LiveCommentary';
 import { MatchPitch } from './MatchPitch';
@@ -56,6 +56,7 @@ interface MatchLiveViewProps {
   awayTactics: Tactics | null;
   homeRoster: Player[];
   awayRoster: Player[];
+  youthRosterById?: ReadonlyMap<number, YouthMatchRosterPlayer>;
   /** Match metadata (used for venue/stadium in sidebar). */
   match: Match | null;
   error: string | null;
@@ -79,6 +80,7 @@ export function MatchLiveView({
   awayTactics,
   homeRoster,
   awayRoster,
+  youthRosterById,
   match,
   error,
   autoRedirectOnEnd = false,
@@ -290,6 +292,8 @@ export function MatchLiveView({
   return (
     <MatchPage
       mode="live"
+      isYouthMatch={Boolean(match?.isYouth)}
+      youthPlayersById={youthRosterById}
       banner={
         /* Match-end overlay — only when the caller opted into a redirect.
            The default is to stay put (the plan forbids pinning the user). */
@@ -382,6 +386,7 @@ export function MatchLiveView({
                   awayRoster={awayRoster}
                   activeSnapshot={snapshots[activeSnapshotIndex] ?? null}
                   mode={pitchMode}
+                  hideCondition={Boolean(match?.isYouth)}
                   homeForfeit={match?.homeForfeit ?? false}
                   awayForfeit={match?.awayForfeit ?? false}
                   homeTeamName={homeTeamName}

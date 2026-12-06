@@ -9,7 +9,8 @@ import { initialsOf } from '@/components/player/profile/player-profile-primitive
 import { displayPlayerName } from '@/lib/player-name';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { getSpecialtyLabel } from '@/lib/specialties';
-import { api, type Player } from '@/lib/api';
+import { api, type Player, type YouthMatchRosterPlayer } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useRailCardOptional } from './rail-card-context';
 
 /**
@@ -32,10 +33,15 @@ export function PlayerCardPanel() {
   const t = useTranslations('matchPlayerCard');
   const context = useRailCardOptional();
   const playerId = context?.playerId ?? null;
+  const isYouthMatch = Boolean(context?.isYouthMatch);
+  const youthPlayer =
+    isYouthMatch && playerId != null
+      ? (context?.youthPlayersById.get(playerId) ?? null)
+      : null;
   const [state, setState] = useState<CardState | null>(null);
 
   useEffect(() => {
-    if (playerId == null) return;
+    if (playerId == null || isYouthMatch) return;
     let cancelled = false;
     api.players
       .getById(playerId)
@@ -48,7 +54,7 @@ export function PlayerCardPanel() {
     return () => {
       cancelled = true;
     };
-  }, [playerId]);
+  }, [playerId, isYouthMatch]);
 
   // Stale payloads are impossible to show: the id is part of the state.
   const settled = state && state.id === playerId ? state : null;
@@ -75,20 +81,120 @@ export function PlayerCardPanel() {
         </button>
       </div>
 
-      {!settled && (
-        <div className="flex flex-col gap-2" aria-busy="true">
-          <div className="h-12 w-12 animate-pulse rounded-xl bg-white/[0.06]" />
-          <div className="h-3 w-2/3 animate-pulse rounded bg-white/[0.06]" />
-          <div className="h-3 w-1/2 animate-pulse rounded bg-white/[0.06]" />
-        </div>
-      )}
+      {isYouthMatch ? (
+        youthPlayer ? (
+          <YouthPlayerCardContent player={youthPlayer} />
+        ) : (
+          <p className="text-label text-on-surface-variant/70">{t('missing')}</p>
+        )
+      ) : (
+        <>
+          {!settled && (
+            <div className="flex flex-col gap-2" aria-busy="true">
+              <div className="h-12 w-12 animate-pulse rounded-xl bg-white/[0.06]" />
+              <div className="h-3 w-2/3 animate-pulse rounded bg-white/[0.06]" />
+              <div className="h-3 w-1/2 animate-pulse rounded bg-white/[0.06]" />
+            </div>
+          )}
 
-      {settled?.failed && (
-        <p className="text-label text-on-surface-variant/70">{t('missing')}</p>
-      )}
+          {settled?.failed && (
+            <p className="text-label text-on-surface-variant/70">{t('missing')}</p>
+          )}
 
-      {player && <PlayerCardContent player={player} />}
+          {player && <PlayerCardContent player={player} />}
+        </>
+      )}
     </div>
+  );
+}
+
+/**
+ * Youth player card for youth matches: omits PWI, wage, stamina, and form
+ * to respect youth fog and fixed stamina/form rules.
+ */
+function YouthPlayerCardContent({ player }: { player: YouthMatchRosterPlayer }) {
+  const t = useTranslations('matchPlayerCard');
+  const locale = useLocale();
+  const specLocale = locale === 'en' ? 'en' : 'zh';
+  const { team } = useAuth();
+  const isOwnYouth = !player.isSparring && Boolean(team?.id && team.id === player.teamId);
+
+  return (
+    <>
+      <div className="flex items-start gap-3">
+        <div
+          aria-hidden="true"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] font-headline text-title font-black text-on-surface"
+          style={{ background: 'linear-gradient(135deg, #00e47926, #00e4790a)' }}
+        >
+          {initialsOf(player.name, player.latinName)}
+        </div>
+        <div className="min-w-0 flex-1">
+          {isOwnYouth ? (
+            <Link
+              href={`/${locale}/academy/squad/${player.id}`}
+              className="block truncate font-headline text-title font-bold text-on-surface transition-colors hover:text-primary"
+            >
+              {displayPlayerName(player, locale)}
+            </Link>
+          ) : (
+            <div className="truncate font-headline text-title font-bold text-on-surface">
+              {displayPlayerName(player, locale)}
+            </div>
+          )}
+          {player.position && (
+            <div className="mt-0.5 font-label text-kicker uppercase tracking-[0.14em] text-outline">
+              {player.position}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {player.teamName && (
+        <Link
+          href={`/${locale}/teams/${player.teamId}`}
+          className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 transition-colors hover:border-white/20"
+        >
+          <span className="font-label text-kicker uppercase tracking-[0.08em] text-outline">
+            {t('club')}
+          </span>
+          <span className="truncate font-label text-label font-bold text-on-surface">
+            {player.teamName}
+          </span>
+        </Link>
+      )}
+
+      <div className="border-t border-white/[0.07]" />
+
+      <dl className="flex flex-col gap-1">
+        <CardRow label={t('age')} value={t('ageValue', { y: player.age, d: player.ageDays ?? 0 })} />
+        {player.specialty && (
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="font-label text-kicker uppercase tracking-[0.12em] text-muted">
+              {t('specialty')}
+            </dt>
+            <dd className="flex items-center gap-1 font-label text-label font-semibold text-tertiary">
+              <SpecialtyIcon
+                code={player.specialty.code}
+                tier={player.specialty.tier as Player['coreSpecialtyTier']}
+                size="sm"
+              />
+              {getSpecialtyLabel(player.specialty.code, specLocale)}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {isOwnYouth && (
+        <Link
+          href={`/${locale}/academy/squad/${player.id}`}
+          className="mt-0.5 inline-flex items-center gap-1 self-start font-label text-label font-semibold text-primary transition-colors hover:text-primary/80"
+        >
+          {t('viewProfile')}
+          <AppIcon name="arrow_forward" className="text-sm" />
+        </Link>
+      )}
+    </>
   );
 }
 

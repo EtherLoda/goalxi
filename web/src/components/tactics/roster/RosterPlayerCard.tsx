@@ -25,6 +25,8 @@ interface RosterPlayerCardProps {
   metric?: { label: string; value: number };
   /** True when the pitch marker for this player is the selected one. */
   isSelected?: boolean;
+  isYouth?: boolean;
+  tooltipSide?: "top" | "bottom";
   onSelect?: () => void;
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
@@ -36,6 +38,8 @@ export function RosterPlayerCard({
   disabled = false,
   metric,
   isSelected = false,
+  isYouth = false,
+  tooltipSide = "bottom",
   onSelect,
   onDragStart,
   onDragEnd,
@@ -115,7 +119,8 @@ export function RosterPlayerCard({
           code={player.coreSpecialty}
           tier={player.coreSpecialtyTier}
           size="sm"
-          tooltipSide="bottom"
+          tooltipSide={tooltipSide}
+          tooltipAlign={isYouth ? "right" : "center"}
         />
       ) : null}
       {metric && (
@@ -127,20 +132,24 @@ export function RosterPlayerCard({
         </span>
       )}
       <PlayerInjuryIcon player={player} />
-      <PlayerCardBadges player={player} tooltipSide="bottom" />
-      <FormDots
-        value={player.form}
-        orientation="horizontal"
-        dotSize={6.5}
-        label={formLabel}
-        title={formLabel}
-      />
-      <StaminaBattery
-        value={player.stamina}
-        orientation="horizontal"
-        label={`${staminaLabel} (${player.stamina}/8)`}
-        title={staminaLabel}
-      />
+      {!isYouth && (
+        <>
+          <PlayerCardBadges player={player} tooltipSide="bottom" />
+          <FormDots
+            value={player.form}
+            orientation="horizontal"
+            dotSize={6.5}
+            label={formLabel}
+            title={formLabel}
+          />
+          <StaminaBattery
+            value={player.stamina}
+            orientation="horizontal"
+            label={`${staminaLabel} (${player.stamina}/8)`}
+            title={staminaLabel}
+          />
+        </>
+      )}
     </div>
   );
 }

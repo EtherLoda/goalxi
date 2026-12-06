@@ -1,4 +1,5 @@
 import React from 'react';
+import type { YouthMatchRosterPlayer } from '@/lib/api';
 import { MatchRailDeck } from './MatchRailDeck';
 import { RailCardProvider } from './rail-card-context';
 
@@ -40,6 +41,9 @@ interface MatchPageProps {
   footer?: React.ReactNode;
   /** The live rail scrolls inside the viewport; the report rail grows with the page. */
   asideScroll?: boolean;
+  /** Youth match flag + public-safe youth roster map for the rail player card. */
+  isYouthMatch?: boolean;
+  youthPlayersById?: ReadonlyMap<number, YouthMatchRosterPlayer>;
 }
 
 export function MatchPage({
@@ -53,9 +57,14 @@ export function MatchPage({
   aside,
   footer,
   asideScroll = false,
+  isYouthMatch = false,
+  youthPlayersById,
 }: MatchPageProps) {
   return (
-    <RailCardProvider>
+    <RailCardProvider
+      isYouthMatch={isYouthMatch}
+      youthPlayersById={youthPlayersById}
+    >
       <article
         className="max-w-[1120px] mx-auto w-full space-y-4"
         data-match-page-mode={mode}

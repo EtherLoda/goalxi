@@ -11,6 +11,7 @@ import { DURATION, EASE } from '@/lib/motion';
 interface EditorTabsProps {
   active: EditorTab;
   onChange: (tab: EditorTab) => void;
+  tabs?: readonly EditorTab[];
 }
 
 /**
@@ -30,7 +31,11 @@ const TAB_ICONS = {
   review: 'done_all',
 } as const;
 
-export function EditorTabs({ active, onChange }: EditorTabsProps) {
+export function EditorTabs({
+  active,
+  onChange,
+  tabs = EDITOR_TABS,
+}: EditorTabsProps) {
   const t = useTranslations('tactics');
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -40,19 +45,19 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
   // before reaching the panel.
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const current = EDITOR_TABS.indexOf(active);
+      const current = tabs.indexOf(active);
       let next = -1;
-      if (event.key === 'ArrowRight') next = (current + 1) % EDITOR_TABS.length;
-      else if (event.key === 'ArrowLeft') next = (current + EDITOR_TABS.length - 1) % EDITOR_TABS.length;
+      if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (current + tabs.length - 1) % tabs.length;
       else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = EDITOR_TABS.length - 1;
+      else if (event.key === 'End') next = tabs.length - 1;
       if (next < 0) return;
       event.preventDefault();
-      onChange(EDITOR_TABS[next]);
+      onChange(tabs[next]);
       const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
       buttons?.[next]?.focus();
     },
-    [active, onChange],
+    [active, onChange, tabs],
   );
 
   return (
@@ -65,9 +70,9 @@ export function EditorTabs({ active, onChange }: EditorTabsProps) {
       // and a second translucent surface on top of the first read as a seam.
       className="flex shrink-0 items-center gap-1 rounded-xl bg-surface-container/70 p-1"
     >
-      {EDITOR_TABS.map((tab, index) => {
+      {tabs.map((tab, index) => {
         const selected = tab === active;
-        const done = index < EDITOR_TABS.indexOf(active);
+        const done = index < tabs.indexOf(active);
         return (
           <button
             key={tab}

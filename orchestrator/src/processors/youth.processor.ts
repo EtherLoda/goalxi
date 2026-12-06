@@ -8,16 +8,13 @@ import { NotificationService, NotificationType } from '../notification/notificat
 import {
   GAME_SETTINGS,
   MatchEntity,
+  MatchEventEntity,
   MatchStatus,
-  MatchType,
+  MatchTacticsEntity,
   TeamAcademyEntity,
   TeamEntity,
-  YouthFixtureRequestEntity,
-  YouthMatchKind,
   YouthPlayerEntity,
   YouthTrainingLogEntity,
-  calculatePlayerPWI,
-  calculateYouthMatchExperience,
   computeYouthQuality,
   computeYouthTp,
   currentSeasonWeek,
@@ -27,8 +24,6 @@ import {
   normalizeYouthTrainingFocus,
   applyYouthTp,
   shouldPurgeYouth,
-  pairPoolTeams,
-  simulateYouthMatch,
   YouthPersonality,
   OUTFIELD_KEYS,
   GK_KEYS,
@@ -36,23 +31,12 @@ import {
   normalizeYouthFog,
   revealRandomFogTarget,
   unrevealedFogTargets,
-  rollYouthInjury,
   weeklyRatingDelta,
   applyRatingDelta,
   academyCapacity,
 } from '@goalxi/database';
 
-/** A synthetic academy for BOT clubs, who never train youth (D2). */
-const BOT_ACADEMY_STRENGTH = 45;
-const LINEUP_SIZE = 11;
 const FULL_MATCH_MINUTES = 90;
-
-interface Side {
-  teamId: number;
-  starters: number[];
-  squad: YouthPlayerEntity[];
-  strength: number;
-}
 
 /** A youth who aged out this tick; carried out of the transaction for the inbox. */
 interface Retiree {
@@ -62,52 +46,77 @@ interface Retiree {
   playerName: string;
 }
 
-interface PlannedFixture {
-  home: Side;
-  away: Side;
-  kind: YouthMatchKind;
-  requestIds: number[];
-}
-
-function skillStrength(player: YouthPlayerEntity): number {
-  try {
-    // Youth rows have no form column; 4.5 is the neutral PWI input on the native 1-8.99 scale.
-    return calculatePlayerPWI({ ...player, form: 4.5 } as any).weightedSum;
-  } catch {
-    return 30;
-  }
-}
-
 /**
- * Pick the XI: the three training-slot players are forced in (otherwise
- * their week is silently wasted), the rest are the best available by
- * position-weighted skill sum. Deterministic for a given squad, so a
- * retried tick produces the same lineup.
+ * Compute real minutes played per youth player across a completed youth match,
+ * plus the set of players who suffered an injury during the match.
  */
-function pickLineup(squad: YouthPlayerEntity[], slotIds: number[]): number[] {
-  // Injured boys sit out (2026-11-23): a slot holder who is injured plays 0
-  // minutes and therefore earns 0 TP this week, exactly like an empty slot.
-  const fit = squad.filter((player) => (player.injuryWeeks ?? 0) <= 0);
-  const byId = new Map(fit.map((player) => [player.id, player]));
-  const starters: number[] = [];
-  for (const id of slotIds) {
-    if (byId.has(id) && !starters.includes(id)) starters.push(id);
-  }
-  const rest = fit
-    .filter((player) => !starters.includes(player.id))
-    .sort((a, b) => skillStrength(b) - skillStrength(a) || a.id - b.id);
-  for (const player of rest) {
-    if (starters.length >= LINEUP_SIZE) break;
-    starters.push(player.id);
-  }
-  return starters;
-}
+function computeYouthMatchMinutes(
+  match: MatchEntity,
+  tactics: MatchTacticsEntity[],
+  events: MatchEventEntity[],
+): { minutesByPlayer: Map<number, number>; injuredInMatch: Set<number> } {
+  const finalMinute = match.hasExtraTime
+    ? 120 + (match.extraTimeSecondHalfInjury ?? 0)
+    : 90 + (match.secondHalfInjuryTime ?? 0);
 
-function sideStrength(squad: YouthPlayerEntity[], starters: number[]): number {
-  const picked = squad.filter((player) => starters.includes(player.id));
-  if (picked.length === 0) return 0;
-  const total = picked.reduce((sum, player) => sum + skillStrength(player), 0);
-  return Math.min(100, (total / picked.length) * 3);
+  const substitutedOut = new Map<number, number>();
+  const substitutedIn = new Map<number, number>();
+  const sentOff = new Map<number, number>();
+  const injuredInMatch = new Set<number>();
+
+  for (const event of events) {
+    const type = (event.typeName || '').toLowerCase();
+    const data = (event.data ?? {}) as Record<string, any>;
+    if (type === 'substitution') {
+      const outId = Number(data.playerId ?? event.playerId);
+      const inId = Number(data.substitutedPlayerId ?? event.relatedPlayerId);
+      if (Number.isInteger(outId) && outId > 0) {
+        substitutedOut.set(outId, event.minute);
+      }
+      if (Number.isInteger(inId) && inId > 0) {
+        substitutedIn.set(inId, event.minute);
+      }
+    } else if (type === 'red_card') {
+      const pid = Number(event.playerId);
+      if (Number.isInteger(pid) && pid > 0) {
+        sentOff.set(pid, event.minute);
+      }
+    } else if (type === 'injury') {
+      const pid = Number(data.injuryData?.playerId ?? event.playerId);
+      if (Number.isInteger(pid) && pid > 0) {
+        injuredInMatch.add(pid);
+      }
+    }
+  }
+
+  const minutesByPlayer = new Map<number, number>();
+  const addMinutes = (pid: number, mins: number) => {
+    if (pid <= 0 || mins <= 0) return;
+    const clamped = Math.min(FULL_MATCH_MINUTES, mins);
+    minutesByPlayer.set(
+      pid,
+      Math.min(FULL_MATCH_MINUTES, (minutesByPlayer.get(pid) ?? 0) + clamped),
+    );
+  };
+
+  for (const row of tactics) {
+    if (row.teamId === match.homeTeamId && match.homeForfeit) continue;
+    if (row.teamId === match.awayTeamId && match.awayForfeit) continue;
+    const lineup = row.lineupV2 ?? {};
+    for (const [slot, pid] of Object.entries(lineup)) {
+      if (slot.startsWith('BENCH_')) continue;
+      if (typeof pid !== 'number' || pid <= 0) continue;
+      const exitMin = substitutedOut.get(pid) ?? sentOff.get(pid) ?? finalMinute;
+      addMinutes(pid, Math.max(0, exitMin));
+    }
+  }
+
+  for (const [pid, inMinute] of substitutedIn.entries()) {
+    const exitMin = substitutedOut.get(pid) ?? sentOff.get(pid) ?? finalMinute;
+    addMinutes(pid, Math.max(0, exitMin - inMinute));
+  }
+
+  return { minutesByPlayer, injuredInMatch };
 }
 
 @Injectable()
@@ -214,15 +223,81 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       squadByTeam.set(owner.teamId, squad);
     }
 
-    const botTeams = await manager.getRepository(TeamEntity).find({
-      where: { isBot: true },
-      order: { id: 'ASC' },
-      take: 30,
+    // Load real completed youth matches played this week (scheduled on Wednesday
+    // via direct invites or hourly pool matchmaking; academies that did not book
+    // a match receive 0 exposure minutes this week).
+    const completedMatches = await manager.getRepository(MatchEntity).find({
+      where: { season, week, isYouth: true, status: MatchStatus.COMPLETED },
     });
 
-    // Injuries heal first: a boy with 1 week left was out *last* week and is
-    // available again for this week's match.
-    const healing = players.filter((player) => (player.injuryWeeks ?? 0) > 0);
+    const matchIds = completedMatches.map((m) => m.id);
+    const [allTactics, allEvents] = matchIds.length
+      ? await Promise.all([
+          manager.getRepository(MatchTacticsEntity).find({
+            where: { matchId: In(matchIds) },
+          }),
+          manager.getRepository(MatchEventEntity).find({
+            where: { matchId: In(matchIds) },
+          }),
+        ])
+      : [[], []];
+
+    const tacticsByMatch = new Map<number, MatchTacticsEntity[]>();
+    for (const t of allTactics) {
+      const list = tacticsByMatch.get(t.matchId) ?? [];
+      list.push(t);
+      tacticsByMatch.set(t.matchId, list);
+    }
+    const eventsByMatch = new Map<number, MatchEventEntity[]>();
+    for (const e of allEvents) {
+      const list = eventsByMatch.get(e.matchId) ?? [];
+      list.push(e);
+      eventsByMatch.set(e.matchId, list);
+    }
+
+    const minutesByPlayer = new Map<number, number>();
+    const injuredThisWeek = new Set<number>();
+    const wonThisWeek = new Set<number>();
+
+    for (const match of completedMatches) {
+      const { minutesByPlayer: matchMins, injuredInMatch } =
+        computeYouthMatchMinutes(
+          match,
+          tacticsByMatch.get(match.id) ?? [],
+          eventsByMatch.get(match.id) ?? [],
+        );
+      for (const [pid, mins] of matchMins.entries()) {
+        minutesByPlayer.set(
+          pid,
+          Math.min(FULL_MATCH_MINUTES, (minutesByPlayer.get(pid) ?? 0) + mins),
+        );
+      }
+      for (const pid of injuredInMatch) {
+        injuredThisWeek.add(pid);
+      }
+
+      const homeScore = match.homeScore ?? 0;
+      const awayScore = match.awayScore ?? 0;
+      const winningTeamId =
+        homeScore > awayScore
+          ? match.homeTeamId
+          : awayScore > homeScore
+            ? match.awayTeamId
+            : null;
+      if (winningTeamId) {
+        const winningAcademy = academyByTeam.get(winningTeamId);
+        if (winningAcademy) {
+          winningAcademy.seasonYouthWins += 1;
+          wonThisWeek.add(winningAcademy.id);
+        }
+      }
+    }
+
+    // Heal prior-week injuries: skip players who just picked up an injury in
+    // this week's Wednesday match so a 1-week injury sits out next week.
+    const healing = players.filter(
+      (player) => (player.injuryWeeks ?? 0) > 0 && !injuredThisWeek.has(player.id),
+    );
     for (const player of healing) {
       player.injuryWeeks -= 1;
       if (player.injuryWeeks <= 0) {
@@ -231,84 +306,21 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
         player.injuryType = null;
       }
     }
-    if (healing.length > 0) await manager.getRepository(YouthPlayerEntity).save(healing);
-
-    const sides = new Map<number, Side>();
-    for (const academy of academies) {
-      const squad = squadByTeam.get(academy.teamId) ?? [];
-      const slotIds = academy.slotPlayerIds ?? [];
-      const starters = pickLineup(squad, slotIds);
-      sides.set(academy.teamId, {
-        teamId: academy.teamId,
-        starters,
-        squad,
-        strength: sideStrength(squad, starters),
-      });
+    if (healing.length > 0) {
+      await manager.getRepository(YouthPlayerEntity).save(healing);
     }
 
-    const fixtures = await this.planFixtures(
-      manager,
-      academies,
-      academyByTeam,
-      sides,
-      botTeams,
-      season,
-      week,
-    );
-
     let trained = 0;
-    const winners = new Set<TeamAcademyEntity>();
-    const wonThisWeek = new Set<number>();
-    for (const fixture of fixtures) {
-      const simulated = simulateYouthMatch({
-        homeStrength: fixture.home.strength,
-        awayStrength: fixture.away.strength,
-      });
-
-      const match = manager.getRepository(MatchEntity).create({
-        leagueId: null,
+    for (const academy of academies) {
+      const squad = squadByTeam.get(academy.teamId) ?? [];
+      trained += await this.settleTeam(
+        manager,
+        academy,
+        squad,
+        minutesByPlayer,
         season,
         week,
-        homeTeamId: fixture.home.teamId,
-        awayTeamId: fixture.away.teamId,
-        scheduledAt: new Date(),
-        status: MatchStatus.COMPLETED,
-        type: MatchType.FRIENDLY,
-        isYouth: true,
-        youthKind: fixture.kind,
-        homeScore: simulated.homeGoals,
-        awayScore: simulated.awayGoals,
-        simulationCompletedAt: new Date(),
-      });
-      await manager.getRepository(MatchEntity).save(match);
-
-      // M3 rating input: a youth win counts for the academy that won it.
-      const winningTeamId =
-        simulated.homeGoals > simulated.awayGoals
-          ? fixture.home.teamId
-          : simulated.awayGoals > simulated.homeGoals
-            ? fixture.away.teamId
-            : null;
-      if (winningTeamId) {
-        const winningAcademy = academyByTeam.get(winningTeamId);
-        if (winningAcademy) {
-          winningAcademy.seasonYouthWins += 1;
-          winners.add(winningAcademy);
-          wonThisWeek.add(winningAcademy.id);
-        }
-      }
-
-      for (const side of [fixture.home, fixture.away]) {
-        const academy = academyByTeam.get(side.teamId);
-        if (!academy) continue;
-        trained += await this.settleTeam(
-          manager,
-          academy,
-          side,
-          season,
-          week,
-        );
-      }
+      );
     }
 
     // Weekly rating (2026-11-23): every academy, whether or not it played.
@@ -331,135 +343,24 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     const purged = retirees.length;
     await this.purgeCandidates(manager);
 
-
     return {
       academies: academies.length,
-      fixtures: fixtures.length,
+      fixtures: completedMatches.length,
       trained,
       purged,
       retirees,
     };
   }
 
-  private async planFixtures(
-    manager: EntityManager,
-    academies: TeamAcademyEntity[],
-    academyByTeam: Map<number, TeamAcademyEntity>,
-    sides: Map<number, Side>,
-    botTeams: TeamEntity[],
-    season: number,
-    week: number,
-  ): Promise<PlannedFixture[]> {
-    const fixtures: PlannedFixture[] = [];
-    const booked = new Set<number>();
-    const requestRepo = manager.getRepository(YouthFixtureRequestEntity);
-    const requests = await requestRepo.find({ where: { season, week } });
-
-    const acceptedInvites = requests
-      .filter(
-        (row) =>
-          row.kind === 'invite' &&
-          row.status === 'accepted' &&
-          !!row.toTeamId &&
-          academyByTeam.has(row.fromTeamId) &&
-          academyByTeam.has(row.toTeamId),
-      )
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-
-    for (const invite of acceptedInvites) {
-      const homeId = invite.fromTeamId;
-      const awayId = invite.toTeamId!;
-      if (booked.has(homeId) || booked.has(awayId)) continue;
-      const home = sides.get(homeId);
-      const away = sides.get(awayId);
-      if (!home || !away) continue;
-      booked.add(homeId);
-      booked.add(awayId);
-      fixtures.push({ home, away, kind: YouthMatchKind.ACADEMY, requestIds: [invite.id] });
-    }
-
-    const poolRows = requests.filter(
-      (row) =>
-        row.kind === 'pool' &&
-        row.status === 'open' &&
-        academyByTeam.has(row.fromTeamId) &&
-        !booked.has(row.fromTeamId),
-    );
-
-    const { pairs } = pairPoolTeams(
-      poolRows.map((row) => ({
-        teamId: row.fromTeamId,
-        rating: academyByTeam.get(row.fromTeamId)?.rating ?? 1,
-        joinedAt: row.createdAt.getTime(),
-      })),
-    );
-
-    const poolByTeam = new Map(poolRows.map((row) => [row.fromTeamId, row]));
-    for (const [left, right] of pairs) {
-      const rowA = poolByTeam.get(left.teamId);
-      const rowB = poolByTeam.get(right.teamId);
-      if (!rowA || !rowB) continue;
-      if (booked.has(left.teamId) || booked.has(right.teamId)) continue;
-      const home = sides.get(left.teamId);
-      const away = sides.get(right.teamId);
-      if (!home || !away) continue;
-      booked.add(left.teamId);
-      booked.add(right.teamId);
-      fixtures.push({
-        home,
-        away,
-        kind: YouthMatchKind.ACADEMY,
-        requestIds: [rowA.id, rowB.id],
-      });
-    }
-
-    const sparringIds = new Set<number>();
-    for (const academy of academies) {
-      if (booked.has(academy.teamId)) continue;
-      const home = sides.get(academy.teamId);
-      if (!home) continue;
-      const opponent =
-        botTeams.find((team) => team.id !== academy.teamId) ?? botTeams[0];
-      if (!opponent) {
-        this.logger.warn('[YouthSettlement] no BOT sparring partner available');
-        continue;
-      }
-      const sparring: Side = {
-        teamId: opponent.id,
-        starters: [],
-        squad: [],
-        strength: BOT_ACADEMY_STRENGTH,
-      };
-      const requestId = poolByTeam.get(academy.teamId)?.id;
-      sparringIds.add(academy.teamId);
-      fixtures.push({
-        home,
-        away: sparring,
-        kind: YouthMatchKind.SPARRING,
-        requestIds: requestId ? [requestId] : [],
-      });
-    }
-
-    const touchedIds = new Set(fixtures.flatMap((fixture) => fixture.requestIds));
-    for (const row of requests) {
-      if (!touchedIds.has(row.id)) continue;
-      row.status = 'matched';
-    }
-    if (touchedIds.size > 0) {
-      await requestRepo.save(requests.filter((row) => touchedIds.has(row.id)));
-    }
-
-    return fixtures;
-  }
-
   private async settleTeam(
     manager: EntityManager,
     academy: TeamAcademyEntity,
-    side: Side,
+    squad: YouthPlayerEntity[],
+    minutesByPlayer: Map<number, number>,
     season: number,
     week: number,
   ): Promise<number> {
-    if (side.squad.length === 0) return 0;
+    if (squad.length === 0) return 0;
 
     const coach = academy.coachStaffId
       ? await manager.getRepository('staff').findOne({
@@ -470,16 +371,15 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
 
     const slotIds = (academy.slotPlayerIds ?? []).slice(0, 3);
     const trainingFocus = normalizeYouthTrainingFocus(academy.trainingFocus);
-    const squadById = new Map(side.squad.map((player) => [player.id, player]));
     const logRepo = manager.getRepository(YouthTrainingLogEntity);
     const rows: YouthTrainingLogEntity[] = [];
     let trained = 0;
 
-    // Pick one random non-slotted healthy player who still has at least one
-    // hidden (skill, current|potential) entry to receive a bonus reveal.
-    const nonSlottedCandidates = side.squad.filter((player) => {
+    // Pick one random non-slotted player who played in this week's match and
+    // still has at least one hidden (skill, current|potential) entry.
+    const nonSlottedCandidates = squad.filter((player) => {
       if (slotIds.includes(player.id)) return false;
-      if ((player.injuryWeeks ?? 0) > 0) return false;
+      if ((minutesByPlayer.get(player.id) ?? 0) <= 0) return false;
       const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
       return unrevealedFogTargets(normalizeYouthFog(player.youthFog), keys).length > 0;
     });
@@ -488,21 +388,14 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
         ? nonSlottedCandidates[Math.floor(Math.random() * nonSlottedCandidates.length)].id
         : null;
 
-    for (const player of side.squad) {
+    for (const player of squad) {
       const slotIndex = slotIds.indexOf(player.id);
-      const exposureMinutes = side.starters.includes(player.id)
-        ? FULL_MATCH_MINUTES
-        : 0;
+      const exposureMinutes = Math.min(
+        FULL_MATCH_MINUTES,
+        minutesByPlayer.get(player.id) ?? 0,
+      );
       const skillKeys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
       const fog = normalizeYouthFog(player.youthFog);
-
-      // Youth match experience: 0.1 XP per full 90-minute match, granted to
-      // every starter regardless of training-slot assignment.
-      if (exposureMinutes > 0) {
-        const youthXp = calculateYouthMatchExperience(exposureMinutes);
-        player.experience =
-          Math.round(((player.experience ?? 0) + youthXp) * 1000) / 1000;
-      }
 
       if (slotIndex < 0) {
         const bonusReveal =
@@ -511,8 +404,6 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
             : null;
         if (bonusReveal?.revealed) {
           player.youthFog = bonusReveal.state;
-        }
-        if (exposureMinutes > 0 || bonusReveal?.revealed) {
           await manager.getRepository(YouthPlayerEntity).save(player);
         }
         rows.push(
@@ -560,7 +451,10 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       const skillKey = rollFocusTrainingSkill(trainingFocus, player.isGoalkeeper);
       const gain = applyYouthTp(player.currentSkills, player.potentialSkills, skillKey, tp.tp);
 
-      const trainingFog = applyTrainingFog(fog, skillKey, skillKeys);
+      const trainingFog =
+        exposureMinutes > 0
+          ? applyTrainingFog(fog, skillKey, skillKeys)
+          : { state: fog, revealed: null };
       player.youthFog = trainingFog.state;
 
       if (tp.tp > 0) trained += 1;
@@ -599,23 +493,6 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     }
 
     if (rows.length > 0) await logRepo.save(rows);
-
-    // Match injuries (blueprint 4.6): each starter rolls once. Rolled after
-    // training so this week's TP is unaffected; the boy misses the coming
-    // week(s) instead.
-    const injured: YouthPlayerEntity[] = [];
-    for (const id of side.starters) {
-      const player = squadById.get(id);
-      if (!player) continue;
-      const roll = rollYouthInjury();
-      if (!roll) continue;
-      player.injuryWeeks = roll.weeks;
-      player.injuryState = roll.state;
-      player.injuryType = roll.type;
-      injured.push(player);
-    }
-    if (injured.length > 0) await manager.getRepository(YouthPlayerEntity).save(injured);
-
 
     return trained;
   }

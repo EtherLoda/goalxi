@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useParams } from "next/navigation";
+import { usePathname, useParams, useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type Team } from "@/lib/api";
 import { isViewingOwnTeam } from "@/lib/team-view";
 import { useGameStore } from "@/stores/gameStore";
@@ -14,6 +14,7 @@ import { ACADEMY_CHANGED_EVENT } from "@/components/academy/AcademyUi";
 import {
   buildSidebarNavGroups,
   isSidebarItemActive,
+  parseMatchRouteId,
 } from "@/components/dashboard/sidebar-nav";
 
 type Locale = "en" | "zh";
@@ -22,6 +23,7 @@ export default function Sidebar() {
   const t = useTranslations("dashboard.nav");
   const pathname = usePathname();
   const params = useParams();
+  const searchParams = useSearchParams();
   const { user, team, logout, isLoading: authLoading } = useAuth();
   const { viewTeamId, teamId: storeTeamId } = useGameStore();
 
@@ -99,6 +101,34 @@ export default function Sidebar() {
   const isManualActive =
     pathname === manualHref || pathname.startsWith(manualHref + "/");
 
+  const matchRouteId = useMemo(() => parseMatchRouteId(pathname), [pathname]);
+  const youthQueryFlag = searchParams.get("youth") === "1";
+  const [fetchedMatchKind, setFetchedMatchKind] = useState<{
+    matchId: number;
+    isYouth: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!matchRouteId || youthQueryFlag) return;
+    let cancelled = false;
+    api.matches
+      .getById(matchRouteId)
+      .then((m) => {
+        if (!cancelled) {
+          setFetchedMatchKind({ matchId: matchRouteId, isYouth: Boolean(m.isYouth) });
+        }
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [matchRouteId, youthQueryFlag]);
+
+  const isYouthMatchRoute =
+    matchRouteId !== null &&
+    (youthQueryFlag ||
+      (fetchedMatchKind?.matchId === matchRouteId && fetchedMatchKind.isYouth));
+
   const navGroups = buildSidebarNavGroups({
     locale,
     myTeam,
@@ -148,7 +178,9 @@ export default function Sidebar() {
             </h4>
             <div className="space-y-0.5">
               {group.items.map((item) => {
-                const isActive = isSidebarItemActive(pathname, item);
+                const isActive = isSidebarItemActive(pathname, item, {
+                  isYouthMatchRoute,
+                });
                 return (
                   <Link
                     key={item.labelKey}

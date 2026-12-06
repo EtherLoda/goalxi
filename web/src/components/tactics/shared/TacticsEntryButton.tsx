@@ -18,6 +18,8 @@ interface TacticsEntryButtonProps {
   className?: string;
   /** Live tick — pass `Date.now()` from a parent interval to auto-refresh. */
   now?: number;
+  /** Marks youth academy fixtures so the sidebar highlights youth matches immediately. */
+  isYouth?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export function TacticsEntryButton({
   locale,
   className = "",
   now,
+  isYouth = false,
 }: TacticsEntryButtonProps) {
   const t = useTranslations("tactics.entry");
   // Lazy initializer: Date.now() only runs once on mount, so the function
@@ -56,7 +59,7 @@ export function TacticsEntryButton({
   }, [now]);
   const effectiveNow = now ?? fallbackNow;
   const info = getMatchLockInfo(matchStatus, scheduledAt, effectiveNow);
-  const href = `/${locale}/matches/${matchId}/tactics`;
+  const href = `/${locale}/matches/${matchId}/tactics${isYouth ? "?youth=1" : ""}`;
 
   if (info.isFinished) return null;
 

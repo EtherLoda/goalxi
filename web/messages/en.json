@@ -411,7 +411,7 @@
         "subtitle": "One youth match per week: join the pool, or invite a team.",
         "thisWeek": "This week",
         "pool": "Pool",
-        "poolHint": "Join the pool and the system will pair you with an opponent.",
+        "poolHint": "Join the pool for hourly matchmaking (closes 24h before kickoff); an odd team out gets a BOT sparring match.",
         "invite": "Invite opponent",
         "searchPlaceholder": "Search team name",
         "send": "Send",
@@ -451,7 +451,19 @@
         "resultD": "D",
         "resultL": "L",
         "kindAcademy": "Academy",
-        "inviteHint": "Search a club by name and invite them to play this week."
+        "inviteHint": "Search a club by name and invite them to play this week.",
+        "scheduled": "This week's match is scheduled",
+        "scheduledBannerTitle": "Scheduled this week",
+        "scheduledOpponent": "Opponent: {team}",
+        "scheduledHint": "Kicks off Wednesday 06:00 UTC (lineups lock 30 minutes before kickoff).",
+        "scheduledThisClub": "Your match against this academy is confirmed. Set your lineup before kickoff.",
+        "kickoffAt": "Kickoff: {time} (tactics lock 30 min prior)",
+        "liveNow": "Match live",
+        "setLineup": "Set lineup",
+        "viewMatch": "Match center",
+        "watchLive": "Watch live",
+        "incomingRowFrom": "{team} invites you to play this week",
+        "waitingTarget": "Invited {team}. This week's match is set once they accept."
       },
       "awareness": "{n} known",
       "skills": "Abilities",
@@ -748,6 +760,7 @@
       "playoff": "Playoff",
       "friendly": "Friendly",
       "national": "National",
+      "youth": "Youth",
       "match": "Match"
     },
     "detail": {
@@ -779,7 +792,8 @@
       "round": "Round {round}",
       "match": "Match",
       "league": "League",
-      "seasonLine": "Season {season} · Round {round}"
+      "seasonLine": "Season {season} · Round {round}",
+      "seasonWeekLine": "Season {season} · Week {week}"
     },
     "verdict": {
       "title": "Verdict",
@@ -2034,7 +2048,9 @@
     "staffRenewed": "{role} {staff} (Lv.{level}) has automatically renewed their contract for another season.",
     "staffContractExpired": "{role} {staff} (Lv.{level}) has left the club after their contract expired.",
     "friendRequestReceived": "{manager} sent you a friend request.",
-    "friendRequestAccepted": "{manager} accepted your friend request."
+    "friendRequestAccepted": "{manager} accepted your friend request.",
+    "youthFixtureInvite": "{team} invited your academy to a youth match in Season {season}, Week {week}.",
+    "youthFixtureAccepted": "{team} accepted your Season {season}, Week {week} youth match invite. Kickoff is Wednesday 06:00 UTC — you can set your lineup now."
   },
   "commentary": {
     "goal": {
@@ -2612,7 +2628,8 @@
       "playoff": "Playoff",
       "friendly": "Friendly",
       "tournament": "Tournament",
-      "nationalTeam": "National team"
+      "nationalTeam": "National team",
+      "youth": "Youth match"
     },
     "tabs": {
       "label": "Tactics editor steps",

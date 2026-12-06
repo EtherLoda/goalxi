@@ -125,6 +125,21 @@ export class MatchCompletionService {
       await this.matchRepository.save(match);
     }
 
+    if (match.isYouth) {
+      // Youth matches are isolated from senior standings, ELO, morale, fan
+      // emotion, ticket revenue, and senior player minutes/injuries. Friday's
+      // `YouthSettlementProcessor` reads the completed youth match's real
+      // minutes and score to settle youth training and academy ratings.
+      await this.matchRepository.update(
+        { id: matchId },
+        { settledAt: new Date() },
+      );
+      await this.matchCacheService.setMatchProcessed(matchId);
+      await this.matchCacheService.invalidateMatchCache(matchId);
+      this.logger.info(`Youth match ${matchId} completion receipt stamped.`);
+      return;
+    }
+
     // 2. Update League Standings
     await this.updateLeagueStandings(match);
 

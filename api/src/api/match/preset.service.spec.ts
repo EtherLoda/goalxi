@@ -1,7 +1,9 @@
 import {
   PlayerEntity,
   TacticsPresetEntity,
+  TeamAcademyEntity,
   TeamTacticCode,
+  YouthPlayerEntity,
 } from '@goalxi/database';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -26,6 +28,14 @@ describe('PresetService', () => {
     find: jest.fn(),
   };
 
+  const mockAcademyRepository = {
+    findOne: jest.fn(),
+  };
+
+  const mockYouthPlayerRepository = {
+    find: jest.fn(),
+  };
+
   beforeEach(async () => {
     // Clear call history (implementations are re-installed per describe
     // block below) so `not.toHaveBeenCalled()` assertions are local to the
@@ -42,6 +52,14 @@ describe('PresetService', () => {
         {
           provide: getRepositoryToken(PlayerEntity),
           useValue: mockPlayerRepository,
+        },
+        {
+          provide: getRepositoryToken(TeamAcademyEntity),
+          useValue: mockAcademyRepository,
+        },
+        {
+          provide: getRepositoryToken(YouthPlayerEntity),
+          useValue: mockYouthPlayerRepository,
         },
       ],
     }).compile();
@@ -325,6 +343,67 @@ describe('PresetService', () => {
       await expect(service.delete(teamId, presetId)).rejects.toThrow(
         BadRequestException,
       );
+    });
+  });
+
+  describe('youth preset isolation', () => {
+    const youthLineup = {
+      GK: 5001,
+      CBL: 5002,
+      CB: 5003,
+      LB: 5004,
+      RB: 5005,
+      DMFL: 5006,
+      CML: 5007,
+      CAML: 5008,
+      LW: 5009,
+      RW: 5010,
+      CF: 5011,
+    };
+
+    const youthRoster = Object.entries(youthLineup).map(([slot, id]) => ({
+      id,
+      isGoalkeeper: slot === 'GK',
+    }));
+
+    it('validates youth presets against youth_player and scopes default reset to isYouth=true', async () => {
+      mockAcademyRepository.findOne.mockResolvedValue({ id: 77, teamId: 1 });
+      mockYouthPlayerRepository.find.mockResolvedValue(youthRoster);
+      mockPresetRepository.findOne.mockResolvedValue(null);
+      mockPresetRepository.create.mockImplementation(
+        (payload: Record<string, unknown>) => ({ id: 20, ...payload }),
+      );
+      mockPresetRepository.save.mockImplementation(
+        (payload: Record<string, unknown>) => Promise.resolve(payload),
+      );
+
+      const created = await service.create(1, {
+        name: 'Youth 4-4-2',
+        formation: '4-4-2',
+        lineup: youthLineup,
+        isDefault: true,
+        isYouth: true,
+      });
+
+      expect(created.isYouth).toBe(true);
+      expect(mockPlayerRepository.find).not.toHaveBeenCalled();
+      expect(mockYouthPlayerRepository.find).toHaveBeenCalledWith({
+        where: { academyId: 77 },
+        select: ['id', 'isGoalkeeper'],
+      });
+      expect(mockPresetRepository.update).toHaveBeenCalledWith(
+        { teamId: 1, isYouth: true, isDefault: true },
+        { isDefault: false },
+      );
+    });
+
+    it('filters findAll by isYouth flag', async () => {
+      mockPresetRepository.find.mockResolvedValue([]);
+      await service.findAll(1, true);
+      expect(mockPresetRepository.find).toHaveBeenCalledWith({
+        where: { teamId: 1, isYouth: true },
+        order: { isDefault: 'DESC', createdAt: 'DESC' },
+      });
     });
   });
 });

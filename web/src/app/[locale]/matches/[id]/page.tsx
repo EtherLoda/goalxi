@@ -35,6 +35,7 @@ function MatchPageContent() {
     awayTactics,
     homeRoster,
     awayRoster,
+    youthRosterById,
     isLoading,
     error,
   } = useMatchPage({
@@ -96,6 +97,7 @@ function MatchPageContent() {
           awayTactics={awayTactics}
           homeRoster={homeRoster}
           awayRoster={awayRoster}
+          youthRosterById={youthRosterById}
           match={match}
           error={error}
           autoRedirectOnEnd={false}
@@ -150,6 +152,8 @@ function MatchPageContent() {
           // joined stadium row rather than on the match itself. The ids are
           // what turn the title and venue into links.
           type: match.type ?? null,
+          isYouth: Boolean(match.isYouth),
+          youthKind: match.youthKind ?? null,
           leagueId: match.leagueId ?? null,
           cupId: match.cupId ?? null,
           season: match.season ?? null,

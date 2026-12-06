@@ -30,7 +30,9 @@ import {
   // relation can resolve at metadata-build time. The simulator never
   // queries this table directly; this is purely so TypeORM can
   // introspect the relation without throwing at boot.
+  TeamAcademyEntity,
   YouthLeagueEntity,
+  YouthPlayerEntity,
   PlayerCompetitionStatsEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
@@ -73,7 +75,9 @@ const entities = [
   // every relation at boot — without this entry, the simulator
   // crashes with "Entity metadata for MatchEntity#youthLeague was not
   // found" before any code runs.
+  TeamAcademyEntity,
   YouthLeagueEntity,
+  YouthPlayerEntity,
   PlayerCompetitionStatsEntity,
 ];
 
@@ -121,7 +125,9 @@ const entities = [
       StaffEntity,
       StadiumEntity,
       FanEntity,
+      TeamAcademyEntity,
       YouthLeagueEntity,
+      YouthPlayerEntity,
       PlayerCompetitionStatsEntity,
     ]),
     NotificationModule,

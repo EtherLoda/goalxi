@@ -13,6 +13,8 @@ import {
   In,
 } from 'typeorm';
 import {
+  buildDefaultYouthLineup,
+  buildYouthSparringSquad,
   calculateMatchAttendance,
   calculateTeamPowerRating,
   FanEntity,
@@ -22,12 +24,15 @@ import {
   MatchType,
   MatchTacticsEntity,
   PlayerEntity,
+  TeamAcademyEntity,
   TeamEntity,
   Uuid,
   MatchEventEntity,
   StadiumEntity,
   TacticsPresetEntity,
   WeatherEntity,
+  YouthMatchKind,
+  YouthPlayerEntity,
   GAME_SETTINGS,
 } from '@goalxi/database';
 
@@ -129,6 +134,12 @@ export class MatchSchedulerService {
     @Optional()
     @InjectRepository(PlayerEntity)
     private playerRepository?: Repository<PlayerEntity>,
+    @Optional()
+    @InjectRepository(TeamAcademyEntity)
+    private academyRepository?: Repository<TeamAcademyEntity>,
+    @Optional()
+    @InjectRepository(YouthPlayerEntity)
+    private youthPlayerRepository?: Repository<YouthPlayerEntity>,
   ) {}
 
   /**
@@ -160,11 +171,9 @@ export class MatchSchedulerService {
         `(${GAME_SETTINGS.MATCH_TACTICS_DEADLINE_MINUTES} minutes from now)`,
     );
 
-    // RFC 0002: youth academy fixtures are simulated by the weekly youth
-    // tick, not by the senior tactics-lock scheduler.
+    // Both senior and youth matches lock tactics 30 minutes before kickoff.
     const matches = await this.matchRepository.find({
       where: {
-        isYouth: false,
         status: MatchStatus.SCHEDULED,
         tacticsLocked: false,
         scheduledAt: LessThanOrEqual(lockThreshold),
@@ -192,8 +201,8 @@ export class MatchSchedulerService {
           );
 
           const [homeTactics, awayTactics] = await Promise.all([
-            this.getTeamTactics(match.id, match.homeTeamId),
-            this.getTeamTactics(match.id, match.awayTeamId),
+            this.getTeamTactics(match, match.homeTeamId),
+            this.getTeamTactics(match, match.awayTeamId),
           ]);
 
           this.logger.debug(
@@ -335,6 +344,9 @@ export class MatchSchedulerService {
   private async computeAttendanceForPreprocess(
     match: MatchEntity,
   ): Promise<number | undefined> {
+    if (match.isYouth) {
+      return undefined;
+    }
     const [homeStadium, homeFan, awayFan, league] = await Promise.all([
       this.stadiumRepository.findOne({
         where: { teamId: match.homeTeamId },
@@ -439,7 +451,6 @@ export class MatchSchedulerService {
     );
     const stuckMatches = await this.matchRepository.find({
       where: {
-        isYouth: false,
         status: MatchStatus.TACTICS_LOCKED,
         scheduledAt: LessThan(stuckThreshold),
         // Simulated already, awaiting `completeMatches`. Not stuck.
@@ -595,7 +606,6 @@ export class MatchSchedulerService {
 
     const matches = await this.matchRepository.find({
       where: {
-        isYouth: false,
         status: MatchStatus.TACTICS_LOCKED,
         scheduledAt: LessThanOrEqual(now),
       },
@@ -660,9 +670,8 @@ export class MatchSchedulerService {
     // (simulation processor leaves status as TACTICS_LOCKED, expecting scheduler to finalize)
     const matches = await this.matchRepository.find({
       where: [
-        { isYouth: false, status: MatchStatus.IN_PROGRESS },
+        { status: MatchStatus.IN_PROGRESS },
         {
-          isYouth: false,
           status: MatchStatus.TACTICS_LOCKED,
           simulationCompletedAt: Not(IsNull()),
         },
@@ -844,10 +853,9 @@ export class MatchSchedulerService {
       now.getTime() - RECONCILE_SETTLED_GRACE_MINUTES * 60 * 1000,
     );
 
-    // RFC 0002: only senior matches go through prize/settlement accounting.
+    // Both senior and youth matches get their completion receipt (`settled_at`).
     const unsettled = await this.matchRepository.find({
       where: {
-        isYouth: false,
         status: MatchStatus.COMPLETED,
         settledAt: IsNull(),
         completedAt: LessThan(settledThreshold),
@@ -914,12 +922,14 @@ export class MatchSchedulerService {
   }
 
   /**
-   * 获取球队阵容：优先使用比赛提交的战术，其次尝试默认阵型预设
+   * 获取球队阵容：优先使用比赛提交的战术；成年赛兜底默认预设，青训赛兜底陪练/默认青训4-4-2
    */
   private async getTeamTactics(
-    matchId: number,
+    matchOrId: MatchEntity | number,
     teamId: number,
   ): Promise<MatchTacticsEntity | null> {
+    const match = typeof matchOrId === 'number' ? null : matchOrId;
+    const matchId = typeof matchOrId === 'number' ? matchOrId : matchOrId.id;
     // 1. 查找比赛提交的战术
     const matchTactics = await this.tacticsRepository.findOne({
       where: { matchId, teamId },
@@ -928,9 +938,88 @@ export class MatchSchedulerService {
       return matchTactics;
     }
 
-    // 2. 查找球队默认阵型预设
+    // 2. 青训比赛兜底：优先用青训默认预设，再兜底自动 4-4-2（不走成年队预设）
+    if (match?.isYouth) {
+      if (
+        match.youthKind === YouthMatchKind.SPARRING &&
+        teamId === match.awayTeamId
+      ) {
+        const sparring = buildYouthSparringSquad(teamId);
+        const tactics = new MatchTacticsEntity();
+        tactics.matchId = matchId;
+        tactics.teamId = teamId;
+        tactics.formation = sparring.formation;
+        tactics.lineup = {};
+        tactics.lineupV2 = sparring.lineupV2;
+        tactics.substitutions = null;
+        tactics.matchAttitude = 'normal';
+        tactics.submittedAt = new Date();
+        return this.tacticsRepository.save(tactics);
+      }
+
+      if (this.academyRepository && this.youthPlayerRepository) {
+        const academy = await this.academyRepository.findOne({
+          where: { teamId },
+        });
+        if (academy) {
+          const squad = await this.youthPlayerRepository.find({
+            where: { academyId: academy.id },
+            order: { id: 'ASC' },
+          });
+          const squadIds = new Set(squad.map((p) => p.id));
+
+          // 2a. 若经理保存了青训默认阵容且 11 名首发仍在青训营中，则优先使用
+          const youthDefaultPreset = await this.presetRepository.findOne({
+            where: { teamId, isYouth: true, isDefault: true },
+          });
+          if (youthDefaultPreset?.lineupV2) {
+            const starters = Object.entries(youthDefaultPreset.lineupV2).filter(
+              ([slot]) => !slot.startsWith('BENCH_'),
+            );
+            const allStartersValid =
+              starters.length === 11 &&
+              starters.every(([, pid]) => squadIds.has(pid));
+            if (allStartersValid) {
+              this.logger.debug(
+                `[MatchPreprocessScheduler] Using default youth preset for team ${teamId}`,
+              );
+              return this.presetToMatchTactics(
+                youthDefaultPreset,
+                matchId,
+                teamId,
+                true,
+              );
+            }
+          }
+
+          // 2b. 无可用默认预设时自动生成 4-4-2 兜底阵容
+          const fallback = buildDefaultYouthLineup(
+            squad,
+            academy.slotPlayerIds ?? [],
+          );
+          if (fallback) {
+            this.logger.debug(
+              `[MatchPreprocessScheduler] Using fallback youth 4-4-2 for team ${teamId}`,
+            );
+            const tactics = new MatchTacticsEntity();
+            tactics.matchId = matchId;
+            tactics.teamId = teamId;
+            tactics.formation = fallback.formation;
+            tactics.lineup = {};
+            tactics.lineupV2 = fallback.lineupV2;
+            tactics.substitutions = null;
+            tactics.matchAttitude = 'normal';
+            tactics.submittedAt = new Date();
+            return this.tacticsRepository.save(tactics);
+          }
+        }
+      }
+      return null;
+    }
+
+    // 3. 成年赛查找球队默认阵型预设
     const defaultPreset = await this.presetRepository.findOne({
-      where: { teamId, isDefault: true },
+      where: { teamId, isYouth: false, isDefault: true },
     });
     if (defaultPreset) {
       this.logger.debug(
@@ -939,7 +1028,7 @@ export class MatchSchedulerService {
       return this.presetToMatchTactics(defaultPreset, matchId, teamId);
     }
 
-    // 3. 没有预设则返回 null（将判负）
+    // 4. 没有预设则返回 null（将判负）
     return null;
   }
 
@@ -950,6 +1039,7 @@ export class MatchSchedulerService {
     preset: TacticsPresetEntity,
     matchId: number,
     teamId: number,
+    isYouth = false,
   ): Promise<MatchTacticsEntity> {
     const tactics = new MatchTacticsEntity();
     tactics.matchId = matchId;
@@ -963,6 +1053,18 @@ export class MatchSchedulerService {
     tactics.instructions = preset.instructions;
     tactics.substitutions = null;
     tactics.substitutionsV2 = preset.substitutionsV2;
+    if (preset.pitchWidth) tactics.pitchWidth = preset.pitchWidth;
+    if (preset.defensiveLine) tactics.defensiveLine = preset.defensiveLine;
+    if (preset.teamTactic !== undefined) tactics.teamTactic = preset.teamTactic;
+    if (preset.freeKickTakerId !== undefined) {
+      tactics.freeKickTakerId = preset.freeKickTakerId;
+    }
+    if (preset.penaltyTakerId !== undefined) {
+      tactics.penaltyTakerId = preset.penaltyTakerId;
+    }
+    if (isYouth) {
+      tactics.matchAttitude = 'normal';
+    }
     tactics.submittedAt = new Date();
     // [Bug fix 2026-08-18] Originally this method only constructed the
     // entity in memory and returned it; the preprocessor's "fall back to

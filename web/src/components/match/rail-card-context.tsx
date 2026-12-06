@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { YouthMatchRosterPlayer } from '@/lib/api';
 
 /**
  * The rail's card deck state: one card at a time, either a player or a club.
@@ -20,6 +21,8 @@ interface RailCardValue {
   readonly playerId: number | null;
   /** Club currently in the rail, or null. */
   readonly teamId: number | null;
+  readonly isYouthMatch: boolean;
+  readonly youthPlayersById: ReadonlyMap<number, YouthMatchRosterPlayer>;
   readonly openPlayer: (playerId: number) => void;
   readonly closePlayer: () => void;
   readonly openTeam: (teamId: number) => void;
@@ -29,16 +32,27 @@ interface RailCardValue {
 type RailCard = { kind: 'player'; id: number } | { kind: 'team'; id: number };
 
 const RailCardContext = createContext<RailCardValue | null>(null);
+const EMPTY_YOUTH_MAP: ReadonlyMap<number, YouthMatchRosterPlayer> = new Map();
 
-export function RailCardProvider({ children }: { children: ReactNode }) {
+export function RailCardProvider({
+  children,
+  isYouthMatch = false,
+  youthPlayersById = EMPTY_YOUTH_MAP,
+}: {
+  children: ReactNode;
+  isYouthMatch?: boolean;
+  youthPlayersById?: ReadonlyMap<number, YouthMatchRosterPlayer>;
+}) {
   const [card, setCard] = useState<RailCard | null>(null);
 
-  const openPlayer = useCallback((next: number) => {
-    // Guard the ids that reach us from event payloads: they travel as strings
-    // over the websocket, and a 0/NaN would open a card that can never load.
-    if (!Number.isInteger(next) || next <= 0) return;
-    setCard({ kind: 'player', id: next });
-  }, []);
+  const openPlayer = useCallback(
+    (next: number) => {
+      if (!Number.isInteger(next) || next === 0) return;
+      if (!isYouthMatch && next < 0) return;
+      setCard({ kind: 'player', id: next });
+    },
+    [isYouthMatch],
+  );
 
   const openTeam = useCallback((next: number) => {
     if (!Number.isInteger(next) || next <= 0) return;
@@ -52,12 +66,14 @@ export function RailCardProvider({ children }: { children: ReactNode }) {
     () => ({
       playerId: card?.kind === 'player' ? card.id : null,
       teamId: card?.kind === 'team' ? card.id : null,
+      isYouthMatch,
+      youthPlayersById,
       openPlayer,
       closePlayer,
       openTeam,
       closeTeam,
     }),
-    [card, openPlayer, closePlayer, openTeam, closeTeam],
+    [card, isYouthMatch, youthPlayersById, openPlayer, closePlayer, openTeam, closeTeam],
   );
 
   return <RailCardContext.Provider value={value}>{children}</RailCardContext.Provider>;

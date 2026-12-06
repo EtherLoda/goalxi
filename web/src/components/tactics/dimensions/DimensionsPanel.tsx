@@ -21,6 +21,8 @@ interface DimensionsPanelProps {
   disabled: boolean;
   /** True on friendlies / youth fixtures where attitude stays fixed at normal. */
   attitudeRestricted?: boolean;
+  /** True on youth fixtures where match attitude does not exist at all. */
+  hideAttitude?: boolean;
 }
 
 const WIDTH_OPTIONS: DimensionOption[] = [
@@ -52,6 +54,7 @@ export function DimensionsPanel({
   onMatchAttitudeChange,
   disabled,
   attitudeRestricted = false,
+  hideAttitude = false,
 }: DimensionsPanelProps) {
   const t = useTranslations('tactics.dimensions');
   const effectiveAttitude: MatchAttitudeValue = attitudeRestricted ? 'normal' : matchAttitude;
@@ -82,24 +85,26 @@ export function DimensionsPanel({
         />
       </div>
 
-      <div className="border-t border-white/[0.06] pt-3">
-        <DimensionSegmented
-          label={t('matchAttitude.label')}
-          iconName="local_fire_department"
-          value={effectiveAttitude}
-          options={ATTITUDE_OPTIONS}
-          onChange={(v) => onMatchAttitudeChange(v as MatchAttitudeValue)}
-          disabled={disabled || attitudeRestricted}
-        />
-        <div className="mt-2 flex items-start gap-2 rounded-lg border border-white/[0.05] bg-white/[0.025] px-2.5 py-2 text-[11px] leading-relaxed text-on-surface-variant/85">
-          <AppIcon name="info" className="mt-0.5 shrink-0 text-[13px] text-outline" />
-          <span className="min-w-0">
-            {attitudeRestricted
-              ? t('matchAttitude.restrictedHint')
-              : t(`matchAttitude.hint.${effectiveAttitude}` as never)}
-          </span>
+      {!hideAttitude && (
+        <div className="border-t border-white/[0.06] pt-3">
+          <DimensionSegmented
+            label={t('matchAttitude.label')}
+            iconName="local_fire_department"
+            value={effectiveAttitude}
+            options={ATTITUDE_OPTIONS}
+            onChange={(v) => onMatchAttitudeChange(v as MatchAttitudeValue)}
+            disabled={disabled || attitudeRestricted}
+          />
+          <div className="mt-2 flex items-start gap-2 rounded-lg border border-white/[0.05] bg-white/[0.025] px-2.5 py-2 text-[11px] leading-relaxed text-on-surface-variant/85">
+            <AppIcon name="info" className="mt-0.5 shrink-0 text-[13px] text-outline" />
+            <span className="min-w-0">
+              {attitudeRestricted
+                ? t('matchAttitude.restrictedHint')
+                : t(`matchAttitude.hint.${effectiveAttitude}` as never)}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
     </GlassPanel>
   );
 }

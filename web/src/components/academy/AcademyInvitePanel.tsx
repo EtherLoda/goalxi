@@ -125,11 +125,21 @@ export function AcademyInvitePanel({
   }
 
   const { fixtures } = viewer;
-  const played =
-    fixtures.request?.status === "accepted" ||
-    fixtures.recent.some(
-      (row) => row.season === fixtures.season && row.week === fixtures.week,
-    );
+  const played = fixtures.recent.some(
+    (row) => row.season === fixtures.season && row.week === fixtures.week,
+  );
+  const scheduledRequest =
+    !played &&
+    fixtures.request &&
+    (fixtures.request.status === "accepted" ||
+      fixtures.request.status === "matched")
+      ? fixtures.request
+      : null;
+  const scheduledWithThisClub = Boolean(
+    scheduledRequest &&
+      (scheduledRequest.fromTeamId === targetTeamId ||
+        scheduledRequest.toTeamId === targetTeamId),
+  );
 
   const sentToThisClub =
     fixtures.request?.kind === "invite" &&
@@ -168,6 +178,20 @@ export function AcademyInvitePanel({
               </p>
               <p className="mt-0.5 text-kicker text-on-surface-variant">
                 {tf("nextWeekHint")}
+              </p>
+            </div>
+          </div>
+        ) : scheduledRequest ? (
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/[0.08] px-3 py-2.5">
+            <AppIcon name="calendar_month" className="mt-0.5 shrink-0 text-base text-primary" />
+            <div>
+              <p className="font-headline text-label font-bold text-on-surface">
+                {tf("scheduled")}
+              </p>
+              <p className="mt-0.5 text-kicker text-on-surface-variant">
+                {scheduledWithThisClub
+                  ? tf("scheduledThisClub")
+                  : tf("scheduledHint")}
               </p>
             </div>
           </div>

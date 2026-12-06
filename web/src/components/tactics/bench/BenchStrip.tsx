@@ -12,6 +12,7 @@ interface BenchStripProps {
   bench: BenchMap;
   playersById: Map<number, Player>;
   isDragging: boolean;
+  isYouth?: boolean;
   onDrop: (toSlot: BenchSlot, playerId: number, fromSlot: PositionKey | null) => void;
   onRemove: (slot: BenchSlot) => void;
   onDragStart: (slot: BenchSlot) => void;
@@ -32,6 +33,7 @@ export function BenchStrip({
   bench,
   playersById,
   isDragging,
+  isYouth = false,
   onDrop,
   onRemove,
   onDragStart,
@@ -76,6 +78,7 @@ export function BenchStrip({
                 isGkSlot={slot === 'BENCH_GK'}
                 isDragOver={dragOverSlot === slot}
                 isDragging={isDragging}
+                isYouth={isYouth}
                 onDrop={(droppedPlayerId) => {
                   onDrop(slot, droppedPlayerId, null);
                   setDragOverSlot(null);

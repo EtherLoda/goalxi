@@ -1,6 +1,7 @@
 import {
   buildSidebarNavGroups,
   isSidebarItemActive,
+  parseMatchRouteId,
 } from "@/components/dashboard/sidebar-nav";
 
 describe("sidebar-nav", () => {
@@ -90,6 +91,11 @@ describe("sidebar-nav", () => {
         href: "/zh/academy/public/2",
         icon: "school",
       },
+      {
+        labelKey: "matches",
+        href: "/zh/academy/matches?team=2",
+        icon: "calendar_month",
+      },
     ]);
   });
 
@@ -134,5 +140,46 @@ describe("sidebar-nav", () => {
     expect(isSidebarItemActive("/zh/stadium/stad-99", stadiumItem)).toBe(true);
     expect(isSidebarItemActive("/zh/club/stadium", stadiumItem)).toBe(true);
     expect(isSidebarItemActive("/zh/teams/team-2", stadiumItem)).toBe(false);
+  });
+
+  it("highlights academy matches instead of senior matches on youth match routes", () => {
+    const groups = buildSidebarNavGroups({
+      locale: "zh",
+      myTeam: true,
+      currentTeamId: 1,
+      displayTeam: baseTeam,
+      ownUserId: "user-1",
+      hasAcademy: true,
+      viewedAcademyId: null,
+    });
+
+    const seniorMatches = groups[1].items.find((i) => i.labelKey === "matches")!;
+    const youthMatches = groups[2].items.find((i) => i.labelKey === "matches")!;
+
+    expect(parseMatchRouteId("/zh/matches/20401/tactics")).toBe(20401);
+    expect(parseMatchRouteId("/zh/matches/20401")).toBe(20401);
+    expect(parseMatchRouteId("/zh/matches")).toBeNull();
+
+    expect(
+      isSidebarItemActive("/zh/matches/20401/tactics", seniorMatches, {
+        isYouthMatchRoute: true,
+      }),
+    ).toBe(false);
+    expect(
+      isSidebarItemActive("/zh/matches/20401/tactics", youthMatches, {
+        isYouthMatchRoute: true,
+      }),
+    ).toBe(true);
+
+    expect(
+      isSidebarItemActive("/zh/matches/20401/tactics", seniorMatches, {
+        isYouthMatchRoute: false,
+      }),
+    ).toBe(true);
+    expect(
+      isSidebarItemActive("/zh/matches/20401/tactics", youthMatches, {
+        isYouthMatchRoute: false,
+      }),
+    ).toBe(false);
   });
 });

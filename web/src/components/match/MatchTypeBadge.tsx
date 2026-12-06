@@ -21,6 +21,7 @@ export type MatchTypeValue =
   | "friendly"
   | "national_team"
   | "playoff"
+  | "youth"
   | string; // forward-compat: unknown types render as "Match"
 
 interface MatchTypeBadgeProps {
@@ -74,6 +75,11 @@ const STYLE_BY_TYPE: Record<string, ChipStyle> = {
     label: "National",
     icon: "flag",
     cls: "text-danger border-danger/30 bg-danger/10",
+  },
+  youth: {
+    label: "Youth",
+    icon: "school",
+    cls: "text-primary border-primary/25 bg-primary/10",
   },
 };
 

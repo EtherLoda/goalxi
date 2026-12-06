@@ -2,7 +2,29 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { api, MATCH_STATUS, type Match, type MatchEvent, type MatchStatsRes, type Player, type Tactics } from '@/lib/api';
+import { api, MATCH_STATUS, type Match, type MatchEvent, type MatchStatsRes, type Player, type Tactics, type YouthMatchRosterPlayer } from '@/lib/api';
+
+function youthRosterToPlayer(p: YouthMatchRosterPlayer): Player {
+  return {
+    id: p.id,
+    name: p.name,
+    latinName: p.latinName,
+    age: p.age,
+    ageDays: p.ageDays,
+    position: p.position ?? undefined,
+    isGoalkeeper: p.isGoalkeeper,
+    isYouth: true,
+    teamId: p.teamId,
+    teamName: p.teamName,
+    overall: 0,
+    stamina: 6,
+    form: 6,
+    experience: 0,
+    currentSkills: {},
+    coreSpecialty: p.specialty?.code ?? null,
+    coreSpecialtyTier: (p.specialty?.tier as Player['coreSpecialtyTier']) ?? null,
+  } as Player;
+}
 
 /**
  * WebSocket-side MatchEvent shape (same as the REST type minus `second`).
@@ -154,6 +176,8 @@ export interface UseMatchPageReturn {
   homeRoster: Player[];
   /** Away team roster from REST. */
   awayRoster: Player[];
+  /** Youth match roster lookup (populated only for youth matches). */
+  youthRosterById: Map<number, YouthMatchRosterPlayer>;
   /** Whether initial REST fetch is still pending. */
   isLoading: boolean;
   connect: () => void;
@@ -191,6 +215,9 @@ export function useMatchPage({
   const [awayTactics, setAwayTactics] = useState<Tactics | null>(null);
   const [homeRoster, setHomeRoster] = useState<Player[]>([]);
   const [awayRoster, setAwayRoster] = useState<Player[]>([]);
+  const [youthRosterById, setYouthRosterById] = useState<Map<number, YouthMatchRosterPlayer>>(
+    () => new Map(),
+  );
   const [isLoading, setIsLoading] = useState(!initialMatch);
   const [error, setError] = useState<string | null>(null);
 
@@ -279,10 +306,28 @@ export function useMatchPage({
   useEffect(() => {
     const homeTeamId = match?.homeTeam?.id;
     const awayTeamId = match?.awayTeam?.id;
+    const isYouth = Boolean(match?.isYouth);
 
     let cancelled = false;
     (async () => {
       try {
+        if (isYouth) {
+          const [tacticsRes, youthRoster] = await Promise.all([
+            api.matches.getTactics(matchId),
+            api.matches.getYouthRoster(matchId),
+          ]);
+          if (cancelled) return;
+          setHomeTactics(tacticsRes.homeTactics);
+          setAwayTactics(tacticsRes.awayTactics);
+          setHomeRoster(youthRoster.home.map(youthRosterToPlayer));
+          setAwayRoster(youthRoster.away.map(youthRosterToPlayer));
+          const map = new Map<number, YouthMatchRosterPlayer>();
+          for (const p of [...youthRoster.home, ...youthRoster.away]) {
+            map.set(p.id, p);
+          }
+          setYouthRosterById(map);
+          return;
+        }
         const [tacticsRes, homeRosterRes, awayRosterRes] = await Promise.all([
           api.matches.getTactics(matchId),
           homeTeamId ? api.players.getByTeam(homeTeamId) : Promise.resolve({ items: [] as Player[], meta: {} }),
@@ -293,12 +338,13 @@ export function useMatchPage({
         setAwayTactics(tacticsRes.awayTactics);
         setHomeRoster(homeRosterRes.items ?? []);
         setAwayRoster(awayRosterRes.items ?? []);
+        setYouthRosterById(new Map());
       } catch {
         // Swallow — pitch renders empty grid without tactics/roster
       }
     })();
     return () => { cancelled = true; };
-  }, [matchId, match?.homeTeam?.id, match?.awayTeam?.id]);
+  }, [matchId, match?.homeTeam?.id, match?.awayTeam?.id, match?.isYouth]);
 
   // ── WebSocket connection (live mode only) ─────────────────────────────────
   const connectWs = useCallback(() => {
@@ -467,6 +513,7 @@ export function useMatchPage({
     awayTactics,
     homeRoster,
     awayRoster,
+    youthRosterById,
     isLoading,
     connect: connectWs,
     disconnect: disconnectWs,

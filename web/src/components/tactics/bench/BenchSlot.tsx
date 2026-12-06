@@ -14,6 +14,7 @@ interface BenchSlotProps {
   isGkSlot: boolean;
   isDragOver: boolean;
   isDragging: boolean;
+  isYouth?: boolean;
   onDrop: (playerId: number) => void;
   onRemove: () => void;
   onDragStart: () => void;
@@ -39,6 +40,7 @@ export function BenchSlotView({
   isGkSlot,
   isDragOver,
   isDragging,
+  isYouth = false,
   onDrop,
   onRemove,
   onDragStart,
@@ -75,6 +77,7 @@ export function BenchSlotView({
           slot={slot as PositionKey as never}
           isGkSlot={isGkSlot}
           isDropTarget={isDragOver}
+          isYouth={isYouth}
           onRemove={onRemove}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}

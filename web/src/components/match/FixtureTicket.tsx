@@ -43,6 +43,8 @@ export function FixtureTicket({
   const dayLabel = format.dateTime(date, { weekday: 'short' }).toUpperCase();
   const timeLabel = format.dateTime(date, { hour: '2-digit', minute: '2-digit' });
 
+  const matchHref = `/${locale}/matches/${match.id}${match.isYouth ? '?youth=1' : ''}`;
+
   return (
     <div
       className={clsx(
@@ -88,12 +90,12 @@ export function FixtureTicket({
 
       {/* Middle: venue + opponent + meta */}
       <Link
-        href={`/${locale}/matches/${match.id}`}
+        href={matchHref}
         className="flex-1 min-w-0 px-4 py-3 flex flex-col justify-center gap-1 hover:bg-white/2 transition-colors"
       >
         <div className="flex items-center gap-2 text-kicker font-label uppercase tracking-widest text-on-surface-variant">
           <MatchTypeBadge
-            type={match.type}
+            type={match.isYouth ? 'youth' : match.type}
             cupRound={match.cupRound ?? null}
             className="mr-0.5"
           />
@@ -105,13 +107,18 @@ export function FixtureTicket({
               identically on every ticket of the same league. */}
           <span className="text-on-surface-variant/40">•</span>
           <span className="whitespace-nowrap shrink-0">
-            {t('seasonLine', {
-              season: match.season,
-              round:
-                match.type === 'cup' && match.cupRound != null
-                  ? match.cupRound + 1
-                  : (match.round ?? match.week),
-            })}
+            {match.isYouth
+              ? t('seasonWeekLine', {
+                  season: match.season,
+                  week: match.week,
+                })
+              : t('seasonLine', {
+                  season: match.season,
+                  round:
+                    match.type === 'cup' && match.cupRound != null
+                      ? match.cupRound + 1
+                      : (match.round ?? match.week),
+                })}
           </span>
         </div>
         {/* Both sides, always in home-away order: the stripe already says
@@ -136,10 +143,11 @@ export function FixtureTicket({
             variant="icon"
             locale={locale}
             now={now}
+            isYouth={Boolean(match.isYouth)}
           />
         )}
         <Link
-          href={`/${locale}/matches/${match.id}`}
+          href={matchHref}
           className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/5 transition-colors"
           aria-label="View match"
         >

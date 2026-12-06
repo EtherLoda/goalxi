@@ -1,4 +1,5 @@
 import {
+  buildYouthSparringSquad,
   calculateExpectedMatchScore,
   calculateTeamPowerRating,
   CupBracketSlotEntity,
@@ -20,9 +21,12 @@ import {
   MatchType,
   PlayerEntity,
   TacticsPresetEntity,
+  TeamAcademyEntity,
   TeamEntity,
   TeamTacticCode,
   UserRole,
+  YouthMatchKind,
+  YouthPlayerEntity,
 } from '@goalxi/database';
 import { InjectQueue } from '@nestjs/bullmq';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -32,6 +36,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
@@ -73,6 +78,12 @@ export class MatchService {
     private readonly cls: ClsService,
     @InjectQueue('match-simulation')
     private readonly simulationQueue: Queue,
+    @Optional()
+    @InjectRepository(TeamAcademyEntity)
+    private readonly academyRepository?: Repository<TeamAcademyEntity>,
+    @Optional()
+    @InjectRepository(YouthPlayerEntity)
+    private readonly youthPlayerRepository?: Repository<YouthPlayerEntity>,
   ) {}
 
   async findAll(filters: ListMatchesReqDto): Promise<MatchListResDto> {
@@ -104,8 +115,10 @@ export class MatchService {
       // single-match fetch.
       .leftJoinAndSelect('match.stadium', 'stadium')
       // RFC 0002: youth academy fixtures share this table and reuse
-      // `type = 'friendly'`, so they must be excluded here explicitly.
-      .where('match.isYouth = false');
+      // `type = 'friendly'`. Default to senior matches (`isYouth = false`)
+      // unless the caller explicitly requests `isYouth = true` (e.g. youth
+      // recent lineups loader).
+      .where('match.isYouth = :isYouth', { isYouth: filters.isYouth === true });
 
     if (leagueId) {
       let actualLeagueId: number;
@@ -238,9 +251,8 @@ export class MatchService {
   }
 
   async findOne(id: number): Promise<MatchResDto> {
-    // `v5`: adds rounded team `powerRating` and stops revealing post-match
-    // `matchAttitude` to spectators/opponents.
-    const cacheKey = `match:v5:${id}`;
+    // `v6`: exposes `isYouth` and `youthKind` for youth academy live/tactics UI.
+    const cacheKey = `match:v6:${id}`;
     const cachedMatch = await this.cacheManager.get<MatchResDto>(cacheKey);
 
     if (cachedMatch) {
@@ -579,7 +591,7 @@ export class MatchService {
 
     if (dto.presetId) {
       const preset = await this.presetRepository.findOne({
-        where: { id: dto.presetId, teamId },
+        where: { id: dto.presetId, teamId, isYouth: Boolean(match.isYouth) },
       });
 
       if (!preset) {
@@ -587,10 +599,17 @@ export class MatchService {
       }
 
       // Merge preset with provided data (provided data takes precedence)
-      lineup = dto.lineup || preset.lineup;
+      const presetLineup =
+        preset.lineupV2 && Object.keys(preset.lineupV2).length > 0
+          ? preset.lineupV2
+          : preset.lineup;
+      lineup = dto.lineup || presetLineup;
       formation = dto.formation || preset.formation;
       instructions = dto.instructions || preset.instructions;
-      substitutions = dto.substitutions || preset.substitutions;
+      substitutions =
+        dto.substitutions ||
+        (preset.substitutionsV2 as typeof dto.substitutions) ||
+        preset.substitutions;
 
       // A preset is a complete tactical snapshot: applying it restores all
       // three parameters, including clearing the team tactic when the preset
@@ -616,11 +635,32 @@ export class MatchService {
           : (preset.penaltyTakerId ?? null);
     }
 
-    // Validate lineup
-    const teamPlayers = await this.playerRepository.find({
-      where: { teamId },
-      select: ['id', 'isGoalkeeper'],
-    });
+    // Validate lineup — youth matches validate against `youth_player` of the
+    // club's academy; senior matches validate against `player`.
+    let teamPlayers: Array<{ id: number; isGoalkeeper: boolean }>;
+    if (match.isYouth) {
+      const academy = this.academyRepository
+        ? await this.academyRepository.findOne({ where: { teamId } })
+        : null;
+      if (!academy) {
+        throw new BadRequestException('Academy has not been founded yet');
+      }
+      const youthRows = this.youthPlayerRepository
+        ? await this.youthPlayerRepository.find({
+            where: { academyId: academy.id },
+            select: ['id', 'isGoalkeeper'],
+          })
+        : [];
+      teamPlayers = youthRows.map((p) => ({
+        id: p.id,
+        isGoalkeeper: p.isGoalkeeper,
+      }));
+    } else {
+      teamPlayers = await this.playerRepository.find({
+        where: { teamId },
+        select: ['id', 'isGoalkeeper'],
+      });
+    }
     const teamPlayerIds = teamPlayers.map((p) => p.id);
 
     // Map of playerId -> isGoalkeeper for validation. The validator now
@@ -882,6 +922,86 @@ export class MatchService {
     }
   }
 
+  /**
+   * Public-safe roster metadata for a youth match so the live/report match UI
+   * and PlayerCardPanel can resolve youth players (and BOT sparring squads)
+   * without querying senior `player` rows or leaking fogged skills/PWI.
+   */
+  async getYouthMatchRoster(matchId: number) {
+    const match = await this.matchRepository.findOne({
+      where: { id: matchId },
+      relations: ['homeTeam', 'awayTeam'],
+    });
+    if (!match) {
+      throw new NotFoundException(`Match with ID ${matchId} not found`);
+    }
+    if (!match.isYouth) {
+      return { home: [], away: [] };
+    }
+
+    const loadSide = async (
+      teamId: number,
+      teamName: string,
+      isSparring: boolean,
+    ) => {
+      if (isSparring) {
+        const sparring = buildYouthSparringSquad(teamId);
+        return sparring.players.map((p) => {
+          const frozen = sparring.frozenNames[String(p.id)];
+          return {
+            id: p.id,
+            name: frozen?.name ?? p.name,
+            latinName: frozen?.latinName ?? null,
+            position: p.position === 'GK' ? 'GK' : p.position,
+            isGoalkeeper: p.position === 'GK',
+            age: p.exactAge[0],
+            ageDays: p.exactAge[1],
+            teamId,
+            teamName,
+            isSparring: true,
+            specialty: null,
+          };
+        });
+      }
+      if (!this.academyRepository || !this.youthPlayerRepository) return [];
+      const academy = await this.academyRepository.findOne({
+        where: { teamId },
+      });
+      if (!academy) return [];
+      const youths = await this.youthPlayerRepository.find({
+        where: { academyId: academy.id },
+        order: { id: 'ASC' },
+      });
+      return youths.map((p) => ({
+        id: p.id,
+        name: p.name,
+        latinName: p.latinName ?? null,
+        position: p.position ?? null,
+        isGoalkeeper: p.isGoalkeeper,
+        age: p.age,
+        ageDays: Math.max(0, p.daysAlive - p.age * GAME_SETTINGS.DAYS_PER_YEAR),
+        teamId,
+        teamName,
+        isSparring: false,
+        specialty:
+          p.specialtyRevealed && p.coreSpecialty
+            ? { code: p.coreSpecialty, tier: p.coreSpecialtyTier ?? null }
+            : null,
+      }));
+    };
+
+    const [home, away] = await Promise.all([
+      loadSide(match.homeTeamId, match.homeTeam?.name ?? '', false),
+      loadSide(
+        match.awayTeamId,
+        match.awayTeam?.name ?? '',
+        match.youthKind === YouthMatchKind.SPARRING,
+      ),
+    ]);
+
+    return { home, away };
+  }
+
   private mapToResDto(
     match: MatchEntity,
     extra: {
@@ -937,21 +1057,31 @@ export class MatchService {
       awayScore: match.awayScore,
       status: match.status,
       type: match.type,
+      isYouth: Boolean(match.isYouth),
+      youthKind: match.youthKind ?? null,
       scheduledAt: match.scheduledAt,
       simulationCompletedAt: match.simulationCompletedAt,
       homeTeam: {
         id: match.homeTeam.id,
         name: match.homeTeam.name,
         logo: match.homeTeam.logoUrl || null,
-        moraleLevel: getMoraleDisplayLevel(match.homeTeam.morale),
-        powerRating: Math.round(homePower),
+        ...(match.isYouth
+          ? {}
+          : {
+              moraleLevel: getMoraleDisplayLevel(match.homeTeam.morale),
+              powerRating: Math.round(homePower),
+            }),
       },
       awayTeam: {
         id: match.awayTeam.id,
         name: match.awayTeam.name,
         logo: match.awayTeam.logoUrl || null,
-        moraleLevel: getMoraleDisplayLevel(match.awayTeam.morale),
-        powerRating: Math.round(awayPower),
+        ...(match.isYouth
+          ? {}
+          : {
+              moraleLevel: getMoraleDisplayLevel(match.awayTeam.morale),
+              powerRating: Math.round(awayPower),
+            }),
       },
       // Phase 4 fields
       tacticsLocked: match.tacticsLocked,

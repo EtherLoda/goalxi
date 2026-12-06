@@ -47,6 +47,8 @@ interface MatchPlayerMarkerProps {
   snapshotFitness?: number;
   /** Power rating 0–20 from engine (`sr`) */
   snapshotStarRating?: number;
+  /** True on youth matches: hide stamina ring and stamina text. */
+  hideCondition?: boolean;
 }
 
 const DRAG_MIME = 'application/x-goalxi-player';
@@ -76,6 +78,7 @@ export function MatchPlayerMarker({
   onDragEnd,
   snapshotFitness,
   snapshotStarRating,
+  hideCondition = false,
 }: MatchPlayerMarkerProps) {
   const locale = useLocale();
   const shownName = displayPlayerName(player, locale);
@@ -122,11 +125,11 @@ export function MatchPlayerMarker({
       role={onClick ? 'button' : 'img'}
       tabIndex={onClick ? 0 : undefined}
       aria-label={
-        mode === 'rating'
+        mode === 'rating' && !hideCondition
           ? `${player.name} — ${positionShortLabel(slot)} — 体能 ${pct}%`
           : `${player.name} — ${positionShortLabel(slot)}`
       }
-      title={mode === 'rating' ? `${player.name} · 体能剩余 ${pct}%` : player.name}
+      title={mode === 'rating' && !hideCondition ? `${player.name} · 体能剩余 ${pct}%` : player.name}
     >
       <div className="relative" style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}>
         {/* Selected-event halo. The reader picked a commentary line and the
@@ -174,10 +177,8 @@ export function MatchPlayerMarker({
         </button>
       )}
 
-        {/* Remaining-stamina ring: a full circle reads 100% and the arc
-            shortens as the player empties. Behind the avatar so the
-            initials stay legible. */}
-        {mode === 'rating' && (
+        {/* Remaining-stamina ring: hidden for youth matches (fixed stamina, never shown). */}
+        {mode === 'rating' && !hideCondition && (
           <svg
             className="pointer-events-none absolute left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
             width={ringBox}

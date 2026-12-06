@@ -21,23 +21,25 @@ export function useRecentLineups(
   teamId: number,
   currentMatchId: number | string,
   enabled: boolean,
+  isYouth = false,
 ): RecentLineupsResult {
   const [items, setItems] = useState<RecentLineup[]>([]);
   const [status, setStatus] = useState<RecentLineupsStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   // Ref, not state: the guard must survive re-renders without triggering one,
   // and StrictMode's double-invoked effect would otherwise fetch twice.
-  const requested = useRef(false);
+  const requestedKey = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!enabled || !teamId || requested.current) return;
-    requested.current = true;
+    const key = `${teamId}:${currentMatchId}:${isYouth}`;
+    if (!enabled || !teamId || requestedKey.current === key) return;
+    requestedKey.current = key;
     let cancelled = false;
     // No synchronous setState here: raising a "loading" flag from the effect
     // body is a cascading render (react-hooks/set-state-in-effect), and the
     // consumers already render the skeleton for `idle` and `loading` alike —
     // "idle" simply means "not started yet".
-    fetchRecentLineups(teamId, currentMatchId)
+    fetchRecentLineups(teamId, currentMatchId, undefined, isYouth)
       .then((rows) => {
         if (cancelled) return;
         setItems(rows);
@@ -52,7 +54,7 @@ export function useRecentLineups(
     return () => {
       cancelled = true;
     };
-  }, [enabled, teamId, currentMatchId]);
+  }, [enabled, teamId, currentMatchId, isYouth]);
 
   return { items, status, error };
 }

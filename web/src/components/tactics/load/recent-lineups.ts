@@ -34,8 +34,12 @@ export async function fetchRecentLineups(
   teamId: number,
   currentMatchId: number | string,
   limit = RECENT_LINEUP_LIMIT,
+  isYouth = false,
 ): Promise<RecentLineup[]> {
-  const res = await api.matches.getByTeam(teamId, { status: 'completed' });
+  const res = await api.matches.getByTeam(teamId, {
+    status: 'completed',
+    isYouth,
+  });
   const past = res.data
     .filter((m) => String(m.id) !== String(currentMatchId))
     // Newest first: the list endpoint makes no ordering promise.

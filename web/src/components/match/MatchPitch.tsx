@@ -107,6 +107,8 @@ export interface MatchPitchProps {
   highlightedPlayerIds?: ReadonlySet<number>;
   /** Opens the rail's player card on click; absent on the tactics screens. */
   onPlayerClick?: (playerId: number) => void;
+  /** True on youth matches: hide stamina ring on pitch markers. */
+  hideCondition?: boolean;
 }
 
 // ============================================================================
@@ -128,6 +130,7 @@ interface HalfPitchProps {
   highlightedPlayerIds?: ReadonlySet<number>;
   /** Opens the rail's player card; absent on the tactics screens. */
   onPlayerClick?: (playerId: number) => void;
+  hideCondition?: boolean;
 }
 
 /**
@@ -156,6 +159,7 @@ function HalfPitch({
   pitchWidth,
   highlightedPlayerIds,
   onPlayerClick,
+  hideCondition = false,
 }: HalfPitchProps) {
   const offsets = computeMatchDimensionOffsets(defensiveLine, pitchWidth, side);
   const counterScaleY = 1 / offsets.scaleY;
@@ -214,6 +218,7 @@ function HalfPitch({
                   isHighlighted={highlightedPlayerIds?.has(card.playerId) ?? false}
                   snapshotFitness={card.fitnessFactor}
                   snapshotStarRating={card.starRating}
+                  hideCondition={hideCondition}
                   onClick={
                     onPlayerClick ? () => onPlayerClick(card.playerId) : undefined
                   }
@@ -244,6 +249,7 @@ export function MatchPitch({
   awayTeamName,
   highlightedPlayerIds,
   onPlayerClick: onPlayerClickProp,
+  hideCondition = false,
 }: MatchPitchProps) {
   // The rail's player card lives in a provider that `MatchPage` sets up, i.e.
   // *inside* this tree — the pages that render `MatchPitch` sit above it and
@@ -380,6 +386,7 @@ export function MatchPitch({
             pitchWidth={homeWidth}
             highlightedPlayerIds={highlightedPlayerIds}
             onPlayerClick={onPlayerClick}
+            hideCondition={hideCondition}
           />
 
           {/* Away half — RIGHT, defends right goal */}
@@ -392,6 +399,7 @@ export function MatchPitch({
             pitchWidth={awayWidth}
             highlightedPlayerIds={highlightedPlayerIds}
             onPlayerClick={onPlayerClick}
+            hideCondition={hideCondition}
           />
 
           {/* Forfeit chip — sits at the top of the pitch as a banner,

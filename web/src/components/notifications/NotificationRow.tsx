@@ -141,6 +141,18 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-white/10",
     text: "text-on-surface-variant",
   },
+  YOUTH_FIXTURE_INVITE: {
+    icon: "sports_soccer",
+    bg: "bg-tertiary/10",
+    border: "border-tertiary/20",
+    text: "text-tertiary",
+  },
+  YOUTH_FIXTURE_ACCEPTED: {
+    icon: "handshake",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
   FAN_COUNT_CHANGED: {
     icon: "groups",
     bg: "bg-primary/10",
@@ -208,6 +220,8 @@ const TYPE_TO_KEY: Record<string, string> = {
   STADIUM_CONSTRUCTION_COMPLETED: "stadiumConstructionCompleted",
   YOUTH_RETIRED: "youthRetired",
   YOUTH_PROMOTED: "youthPromoted",
+  YOUTH_FIXTURE_INVITE: "youthFixtureInvite",
+  YOUTH_FIXTURE_ACCEPTED: "youthFixtureAccepted",
   STAFF_HIRED: "staffHired",
   STAFF_FIRED: "staffFiredNoFee",
   STAFF_RENEWED: "staffRenewed",
@@ -347,6 +361,9 @@ export function NotificationRow({
               : "",
           level: data.level ?? "",
           academy: data.academyName ?? "",
+          team: data.teamName ?? "",
+          season: data.season ?? "",
+          week: data.week ?? "",
           capacityCap:
             data.capacityCap != null
               ? Number(data.capacityCap).toLocaleString()
@@ -396,8 +413,10 @@ export function NotificationRow({
     data.staffRole === "youth_scout" ||
     data.staffRole === "youth_analyst";
   const href =
-    type === "FRIEND_REQUEST_RECEIVED"
-      ? `/${locale}/friends?tab=requests`
+    type === "YOUTH_FIXTURE_INVITE" || type === "YOUTH_FIXTURE_ACCEPTED"
+      ? `/${locale}/academy/matches`
+      : type === "FRIEND_REQUEST_RECEIVED"
+        ? `/${locale}/friends?tab=requests`
       : type === "FRIEND_REQUEST_ACCEPTED"
         ? `/${locale}/friends`
         : isStaff

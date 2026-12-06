@@ -29,6 +29,9 @@ export enum NotificationType {
   YOUTH_RETIRED = 'YOUTH_RETIRED',
   // Youth academy: a youth was promoted to the first team (api side).
   YOUTH_PROMOTED = 'YOUTH_PROMOTED',
+  // Youth academy: fixture invite sent / accepted (api side).
+  YOUTH_FIXTURE_INVITE = 'YOUTH_FIXTURE_INVITE',
+  YOUTH_FIXTURE_ACCEPTED = 'YOUTH_FIXTURE_ACCEPTED',
 
   // Fans: weekly supporter count update (orchestrator fan-settlement).
   FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',

@@ -24,6 +24,7 @@ interface PlayerRosterProps {
   assignedPlayerIds: Set<number>;
   density?: RosterDensity;
   onDensityChange?: (density: RosterDensity) => void;
+  isYouth?: boolean;
   /**
    * Two-way selection with the pitch: picking a marker up there selects the
    * card here (and scrolls it into view), picking a card rings the marker.
@@ -39,6 +40,7 @@ export function PlayerRoster({
   assignedPlayerIds,
   density = "compact",
   onDensityChange,
+  isYouth = false,
   selectedPlayerId = null,
   onSelectPlayer,
   onDragStart,
@@ -51,16 +53,19 @@ export function PlayerRoster({
   const tSquad = useTranslations("squad");
   const [sort, setSort] = useState<SquadSort>(DEFAULT_SQUAD_SORT);
 
-  // One ordering for the whole squad. Splitting into "available" and "on the
-  // pitch" lists first made every sort apply inside a group only — the eleven
-  // starters reappeared at the bottom of the rail in whatever order the group
-  // happened to be in. Assigned rows are still marked (dimmed), just not moved.
-  const ordered = sortSquad(players, sort);
+  // For youth matches, avoid sorting by fogged overall/skills or stamina/form —
+  // list GK first then by position/name so nothing behind the fog is leaked.
+  const ordered = isYouth
+    ? [...players].sort((a, b) => {
+        if (a.isGoalkeeper !== b.isGoalkeeper) return a.isGoalkeeper ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      })
+    : sortSquad(players, sort);
   const onPitchCount = players.filter((p) =>
     assignedPlayerIds.has(p.id),
   ).length;
   const availableCount = players.length - onPitchCount;
-  const isDetailed = density === "detailed";
+  const isDetailed = !isYouth && density === "detailed";
   // A skill sort prints that skill's value on every row — otherwise "why is
   // this player above that one?" is invisible in a name-only row.
   const activeSkill = sortedSkill(sort.key);
@@ -110,7 +115,7 @@ export function PlayerRoster({
           <span className="font-label text-kicker text-outline">
             {availableCount} {t("available")} · {onPitchCount} {t("onPitch")}
           </span>
-          {onDensityChange && (
+          {!isYouth && onDensityChange && (
             <div
               role="group"
               aria-label={tDensity("label")}
@@ -132,22 +137,26 @@ export function PlayerRoster({
           )}
         </div>
       </div>
-      <div className="flex items-center justify-end mb-2">
-        <SquadSortMenu sort={sort} onChange={setSort} />
-      </div>
+      {!isYouth && (
+        <div className="flex items-center justify-end mb-2">
+          <SquadSortMenu sort={sort} onChange={setSort} />
+        </div>
+      )}
       {/* Rows are one line each in compact density, so they pack almost
           touching; the detailed cards need room for their skill grid. */}
       <div
         ref={listRef}
-        className={`${isDetailed ? "space-y-2" : "space-y-0.5"} mt-2 flex-1 overflow-y-auto pr-1 min-h-0`}
+        className={`${isDetailed ? "space-y-2" : "space-y-0.5"} mt-2 flex-1 overflow-y-auto overflow-x-hidden pr-1 min-h-0`}
       >
         {ordered.length === 0 && (
           <div className="text-center text-outline py-8 font-label text-xs uppercase tracking-widest">
             {t("empty")}
           </div>
         )}
-        {ordered.map((p) => {
+        {ordered.map((p, index) => {
           const isAssigned = assignedPlayerIds.has(p.id);
+          const tooltipSide =
+            ordered.length > 3 && index >= ordered.length - 2 ? "top" : "bottom";
           return isDetailed ? (
             <DetailedRosterPlayerCard
               key={p.id}
@@ -164,9 +173,12 @@ export function PlayerRoster({
               player={p}
               isAssigned={isAssigned}
               isSelected={selectedPlayerId === p.id}
+              isYouth={isYouth}
+              tooltipSide={tooltipSide}
+              disabled={isYouth && Boolean(p.injuryState)}
               onSelect={() => onSelectPlayer?.(p.id)}
               metric={
-                activeSkill
+                !isYouth && activeSkill
                   ? { label: metricLabel, value: skillValue(p, activeSkill) }
                   : undefined
               }
