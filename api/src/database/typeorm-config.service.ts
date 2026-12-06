@@ -1,5 +1,6 @@
 import TypeOrmCustomLogger from '@/utils/typeorm-custom-logger';
 import {
+  ArchivedSeasonResultEntity,
   AuctionEntity,
   CupBracketSlotEntity,
   CupEntity,
@@ -87,6 +88,7 @@ export class TypeOrmConfigService implements TypeOrmOptionsFactory {
         MatchEventEntity,
         MatchTeamStatsEntity,
         SeasonResultEntity,
+        ArchivedSeasonResultEntity,
         LeagueStandingEntity,
         FinanceEntity,
         PlayerEntity,

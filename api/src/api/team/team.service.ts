@@ -4,9 +4,11 @@ import { ErrorCode } from '@/constants/error-code.constant';
 import { ValidationException } from '@/exceptions/validation.exception';
 import { paginate } from '@/utils/offset-pagination';
 import {
+  ArchivedSeasonResultEntity,
   BenchConfig,
   calculateRosterPower,
   calculateTeamPowerRating,
+  CupEntryEntity,
   DEFAULT_ROSTER_POWER,
   FanEntity,
   generateUniqueShortCode,
@@ -17,6 +19,7 @@ import {
   MatchEntity,
   MatchStatus,
   normalizeShortCode,
+  SeasonResultEntity,
   StadiumEntity,
   TeamEntity,
   UserEntity,
@@ -29,7 +32,11 @@ import { DataSource, In, Not, Raw } from 'typeorm';
 import { CreateTeamReqDto } from './dto/create-team.req.dto';
 import { ListTeamReqDto } from './dto/list-team.req.dto';
 import { TeamResDto } from './dto/team.res.dto';
-import { TeamSummaryResDto } from './dto/team-summary.res.dto';
+import {
+  TeamSummaryResDto,
+  TeamSummarySeasonHistoryDto,
+  TeamSummaryTrophyDto,
+} from './dto/team-summary.res.dto';
 import { BenchConfigBodyDto } from './dto/update-bench-config.req.dto';
 import { UpdateTeamReqDto } from './dto/update-team.req.dto';
 
@@ -118,29 +125,61 @@ export class TeamService {
 
     const team = await this.resolveTeam(idOrCode);
 
-    const [league, standing, manager, stadium, fan, matches] =
-      await Promise.all([
-        team.leagueId
-          ? LeagueEntity.findOneBy({ id: team.leagueId })
-          : Promise.resolve(null),
-        LeagueStandingEntity.findOne({
-          where: { teamId: team.id },
-          order: { season: 'DESC' },
-        }),
-        team.userId
-          ? UserEntity.findOneBy({ id: team.userId as Uuid })
-          : Promise.resolve(null),
-        StadiumEntity.findOneBy({ teamId: team.id }),
-        FanEntity.findOneBy({ teamId: team.id }),
-        MatchEntity.find({
-          where: [
-            { homeTeamId: team.id, status: MatchStatus.COMPLETED },
-            { awayTeamId: team.id, status: MatchStatus.COMPLETED },
-          ],
-          order: { scheduledAt: 'DESC' },
-          take: 5,
-        }),
-      ]);
+    const [
+      league,
+      standing,
+      manager,
+      stadium,
+      fan,
+      matches,
+      seasonResults,
+      archivedSeasonResults,
+      cupEntries,
+    ] = await Promise.all([
+      team.leagueId
+        ? LeagueEntity.findOneBy({ id: team.leagueId })
+        : Promise.resolve(null),
+      LeagueStandingEntity.findOne({
+        where: { teamId: team.id },
+        order: { season: 'DESC' },
+      }),
+      team.userId
+        ? UserEntity.findOneBy({ id: team.userId as Uuid })
+        : Promise.resolve(null),
+      StadiumEntity.findOneBy({ teamId: team.id }),
+      FanEntity.findOneBy({ teamId: team.id }),
+      MatchEntity.find({
+        where: [
+          { homeTeamId: team.id, status: MatchStatus.COMPLETED, isYouth: false },
+          { awayTeamId: team.id, status: MatchStatus.COMPLETED, isYouth: false },
+        ],
+        order: { scheduledAt: 'DESC' },
+        take: 5,
+      }),
+      SeasonResultEntity.find({
+        where: { teamId: team.id },
+        relations: ['league'],
+        order: { season: 'DESC' },
+      }),
+      ArchivedSeasonResultEntity.find({
+        where: { teamId: team.id },
+        relations: ['league'],
+        order: { season: 'DESC' },
+      }),
+      CupEntryEntity.find({
+        where: [
+          { teamId: team.id, finalPosition: 1 },
+          { teamId: team.id, finalPosition: 2 },
+        ],
+        relations: ['cup'],
+      }),
+    ]);
+
+    const seasonHistory = buildTeamSeasonHistory(
+      seasonResults,
+      archivedSeasonResults,
+    );
+    const trophies = buildTeamTrophies(seasonHistory, cupEntries);
 
     const recentMatches = matches.map((match) => {
       const isHome = match.homeTeamId === team.id;
@@ -158,6 +197,7 @@ export class TeamService {
         goalsAgainst,
         result,
         scheduledAt: match.scheduledAt,
+        type: match.type,
       };
     });
 
@@ -169,6 +209,8 @@ export class TeamService {
       province: team.province ?? null,
       foundedYear: team.foundedYear ?? null,
       managerSince: team.managerSince ?? null,
+      bio: team.bio ?? null,
+      isBot: team.isBot,
       logoUrl: team.logoUrl,
       jerseyColorPrimary: team.jerseyColorPrimary,
       jerseyColorSecondary: team.jerseyColorSecondary,
@@ -190,7 +232,7 @@ export class TeamService {
           }
         : null,
       stadium: stadium
-        ? { name: stadium.name, capacity: stadium.capacity }
+        ? { id: stadium.id, name: stadium.name, capacity: stadium.capacity }
         : null,
       fans: fan ? { totalFans: fan.totalFans } : null,
       moraleLevel: getMoraleDisplayLevel(team.morale),
@@ -215,6 +257,8 @@ export class TeamService {
           }
         : null,
       recentMatches,
+      trophies,
+      seasonHistory,
     };
   }
 
@@ -656,4 +700,118 @@ export function assertTrainingIntensityChangeAllowed(
   throw new BadRequestException(
     'Training intensity can only be changed once per week. Wait until the cooldown ends.',
   );
+}
+
+// ---------- Club page history & trophy helpers ----------
+
+type SeasonResultLike = {
+  season: number;
+  leagueId: number;
+  league?: { name: string; tier: number } | null;
+  finalPosition: number;
+  points: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  promoted: boolean;
+  relegated: boolean;
+  createdAt?: Date | string | null;
+  archivedAt?: Date | string | null;
+};
+
+type CupEntryLike = {
+  cupId: number;
+  tier: number;
+  finalPosition?: number | null;
+  cup?: { season: number; name: string } | null;
+};
+
+/**
+ * Merge live `season_result` and `archived_season_result` rows for a club,
+ * deduplicating by season (live rows take precedence) and ordering newest first.
+ */
+export function buildTeamSeasonHistory(
+  currentResults: readonly SeasonResultLike[],
+  archivedResults: readonly SeasonResultLike[],
+): TeamSummarySeasonHistoryDto[] {
+  const bySeason = new Map<number, TeamSummarySeasonHistoryDto>();
+
+  const toIso = (value: Date | string | null | undefined): string | null => {
+    if (!value) return null;
+    if (value instanceof Date) return value.toISOString();
+    return String(value);
+  };
+
+  const toRow = (row: SeasonResultLike): TeamSummarySeasonHistoryDto => ({
+    season: row.season,
+    leagueId: row.leagueId,
+    leagueName: row.league?.name ?? `L${row.leagueId}`,
+    leagueTier: row.league?.tier ?? 1,
+    finalPosition: row.finalPosition,
+    points: row.points,
+    wins: row.wins,
+    draws: row.draws,
+    losses: row.losses,
+    goalsFor: row.goalsFor,
+    goalsAgainst: row.goalsAgainst,
+    promoted: row.promoted,
+    relegated: row.relegated,
+    recordedAt: toIso(row.archivedAt ?? row.createdAt),
+  });
+
+  for (const row of archivedResults) {
+    bySeason.set(row.season, toRow(row));
+  }
+  for (const row of currentResults) {
+    bySeason.set(row.season, toRow(row));
+  }
+
+  return [...bySeason.values()].sort((a, b) => b.season - a.season);
+}
+
+/**
+ * Derive a club's trophy cabinet from completed league titles (`finalPosition === 1`)
+ * and cup finals (`finalPosition === 1` champion, `finalPosition === 2` runner-up).
+ */
+export function buildTeamTrophies(
+  seasonHistory: readonly TeamSummarySeasonHistoryDto[],
+  cupEntries: readonly CupEntryLike[],
+): TeamSummaryTrophyDto[] {
+  const trophies: TeamSummaryTrophyDto[] = [];
+
+  for (const row of seasonHistory) {
+    if (row.finalPosition === 1) {
+      trophies.push({
+        id: `league-s${row.season}`,
+        kind: 'league',
+        season: row.season,
+        title: row.leagueName,
+        tier: row.leagueTier,
+        placement: 'champion',
+      });
+    }
+  }
+
+  for (const entry of cupEntries) {
+    if (entry.finalPosition !== 1 && entry.finalPosition !== 2) continue;
+    trophies.push({
+      id: `cup-${entry.cupId}`,
+      kind: 'cup',
+      season: entry.cup?.season ?? 0,
+      title: entry.cup?.name ?? 'Cup',
+      tier: entry.tier ?? null,
+      placement: entry.finalPosition === 1 ? 'champion' : 'runner_up',
+    });
+  }
+
+  return trophies.sort((a, b) => {
+    if (a.placement !== b.placement) {
+      return a.placement === 'champion' ? -1 : 1;
+    }
+    if (b.season !== a.season) return b.season - a.season;
+    if (a.kind !== b.kind) return a.kind === 'cup' ? -1 : 1;
+    return (a.tier ?? 99) - (b.tier ?? 99);
+  });
 }

@@ -51,6 +51,10 @@ export class TeamSummaryManagerDto {
 
 export class TeamSummaryStadiumDto {
   @Expose()
+  @ApiProperty({ required: false })
+  id?: number;
+
+  @Expose()
   @ApiProperty()
   name: string;
 
@@ -139,6 +143,94 @@ export class TeamSummaryMatchDto {
   @Expose()
   @ApiProperty()
   scheduledAt: Date;
+
+  @Expose()
+  @ApiProperty({ required: false })
+  type?: string;
+}
+
+export class TeamSummaryTrophyDto {
+  @Expose()
+  @ApiProperty()
+  id: string;
+
+  @Expose()
+  @ApiProperty({ enum: ['league', 'cup'] })
+  kind: 'league' | 'cup';
+
+  @Expose()
+  @ApiProperty()
+  season: number;
+
+  @Expose()
+  @ApiProperty()
+  title: string;
+
+  @Expose()
+  @ApiProperty({ nullable: true })
+  tier: number | null;
+
+  @Expose()
+  @ApiProperty({ enum: ['champion', 'runner_up'] })
+  placement: 'champion' | 'runner_up';
+}
+
+export class TeamSummarySeasonHistoryDto {
+  @Expose()
+  @ApiProperty()
+  season: number;
+
+  @Expose()
+  @ApiProperty()
+  leagueId: number;
+
+  @Expose()
+  @ApiProperty()
+  leagueName: string;
+
+  @Expose()
+  @ApiProperty()
+  leagueTier: number;
+
+  @Expose()
+  @ApiProperty()
+  finalPosition: number;
+
+  @Expose()
+  @ApiProperty()
+  points: number;
+
+  @Expose()
+  @ApiProperty()
+  wins: number;
+
+  @Expose()
+  @ApiProperty()
+  draws: number;
+
+  @Expose()
+  @ApiProperty()
+  losses: number;
+
+  @Expose()
+  @ApiProperty()
+  goalsFor: number;
+
+  @Expose()
+  @ApiProperty()
+  goalsAgainst: number;
+
+  @Expose()
+  @ApiProperty()
+  promoted: boolean;
+
+  @Expose()
+  @ApiProperty()
+  relegated: boolean;
+
+  @Expose()
+  @ApiProperty({ nullable: true })
+  recordedAt: string | null;
 }
 
 export class TeamSummaryResDto {
@@ -170,6 +262,14 @@ export class TeamSummaryResDto {
   @ApiProperty({ nullable: true })
   @Type(() => Date)
   managerSince: Date | null;
+
+  @Expose()
+  @ApiProperty({ nullable: true })
+  bio: string | null;
+
+  @Expose()
+  @ApiProperty()
+  isBot: boolean;
 
   @Expose()
   @ApiProperty()
@@ -226,4 +326,14 @@ export class TeamSummaryResDto {
   @ApiProperty({ type: [TeamSummaryMatchDto] })
   @Type(() => TeamSummaryMatchDto)
   recentMatches: TeamSummaryMatchDto[];
+
+  @Expose()
+  @ApiProperty({ type: [TeamSummaryTrophyDto] })
+  @Type(() => TeamSummaryTrophyDto)
+  trophies: TeamSummaryTrophyDto[];
+
+  @Expose()
+  @ApiProperty({ type: [TeamSummarySeasonHistoryDto] })
+  @Type(() => TeamSummarySeasonHistoryDto)
+  seasonHistory: TeamSummarySeasonHistoryDto[];
 }

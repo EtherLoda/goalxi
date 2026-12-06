@@ -423,6 +423,32 @@ export interface VisitList {
   visitors: VisitVisitor[];
 }
 
+export interface TeamSummaryTrophy {
+  id: string;
+  kind: "league" | "cup";
+  season: number;
+  title: string;
+  tier: number | null;
+  placement: "champion" | "runner_up";
+}
+
+export interface TeamSummarySeasonHistory {
+  season: number;
+  leagueId: number;
+  leagueName: string;
+  leagueTier: number;
+  finalPosition: number;
+  points: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  promoted: boolean;
+  relegated: boolean;
+  recordedAt?: string | null;
+}
+
 export interface TeamSummary {
   id: number;
   name: string;
@@ -431,6 +457,8 @@ export interface TeamSummary {
   province: string | null;
   foundedYear: number | null;
   managerSince?: string | null;
+  bio?: string | null;
+  isBot?: boolean;
   logoUrl: string;
   jerseyColorPrimary: string;
   jerseyColorSecondary: string;
@@ -447,7 +475,7 @@ export interface TeamSummary {
     name: string | null;
     avatarUrl: string | null;
   } | null;
-  stadium: { name: string; capacity: number } | null;
+  stadium: { id?: number; name: string; capacity: number } | null;
   fans: { totalFans: number } | null;
   moraleLevel?: number;
   powerRating?: number;
@@ -472,7 +500,10 @@ export interface TeamSummary {
     goalsAgainst: number;
     result: "W" | "D" | "L";
     scheduledAt: string;
+    type?: string;
   }>;
+  trophies?: TeamSummaryTrophy[];
+  seasonHistory?: TeamSummarySeasonHistory[];
 }
 
 interface Fan {

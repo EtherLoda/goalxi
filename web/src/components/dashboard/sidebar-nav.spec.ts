@@ -28,12 +28,12 @@ describe("sidebar-nav", () => {
     ]);
     expect(groups[0].items.map((i) => i.labelKey)).toEqual([
       "dashboard",
-      "clubProfile",
       "managerProfile",
       "stadium",
       "finance",
     ]);
     expect(groups[1].items.map((i) => i.labelKey)).toEqual([
+      "overview",
       "squad",
       "matches",
       "league",
@@ -69,18 +69,20 @@ describe("sidebar-nav", () => {
     ]);
 
     const overviewKeys = groups[0].items.map((i) => i.labelKey);
-    expect(overviewKeys).toEqual(["clubProfile", "managerProfile", "stadium"]);
+    expect(overviewKeys).toEqual(["managerProfile", "stadium"]);
     expect(overviewKeys).not.toContain("dashboard");
     expect(overviewKeys).not.toContain("finance");
 
     expect(groups[1].items.map((i) => i.labelKey)).toEqual([
+      "overview",
       "squad",
       "matches",
       "league",
     ]);
-    expect(groups[1].items[0].href).toBe("/zh/teams/squad?team=2");
-    expect(groups[1].items[1].href).toBe("/zh/matches?team=2");
-    expect(groups[1].items[2].href).toBe("/zh/league/1?team=2");
+    expect(groups[1].items[0].href).toBe("/zh/teams/2");
+    expect(groups[1].items[1].href).toBe("/zh/teams/squad?team=2");
+    expect(groups[1].items[2].href).toBe("/zh/matches?team=2");
+    expect(groups[1].items[3].href).toBe("/zh/league/1?team=2");
 
     expect(groups[2].items).toEqual([
       {
@@ -108,11 +110,11 @@ describe("sidebar-nav", () => {
 
     expect(groups.map((g) => g.titleKey)).toEqual(["overview", "firstTeam"]);
     expect(groups[0].items.map((i) => i.labelKey)).toEqual([
-      "clubProfile",
       "stadium",
     ]);
-    expect(groups[0].items[1].href).toBe("/en/club/stadium?team=99");
+    expect(groups[0].items[0].href).toBe("/en/club/stadium?team=99");
     expect(groups[1].items.map((i) => i.labelKey)).toEqual([
+      "overview",
       "squad",
       "matches",
     ]);

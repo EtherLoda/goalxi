@@ -29,7 +29,10 @@ export function VisitorsPanel({ visits, subjectType = 'team' }: VisitorsPanelPro
   return (
     <div className="px-5 py-4">
       <div className="flex items-center justify-between gap-tight">
-        <KickerLabel>{t('title')}</KickerLabel>
+        <div className="flex items-center gap-2">
+          <AppIcon name="visibility" className="text-base text-outline" />
+          <KickerLabel>{t('title')}</KickerLabel>
+        </div>
         {visits && visits.todayCount > 0 ? (
           <span className="text-kicker tabular-nums text-on-surface-variant">
             {t('today', { count: visits.todayCount })}

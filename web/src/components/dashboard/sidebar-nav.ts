@@ -75,7 +75,6 @@ export function buildSidebarNavGroups({
 
   if (!myTeam) {
     const overviewItems: SidebarNavItem[] = [
-      { labelKey: "clubProfile", href: clubProfileHref, icon: "shield" },
       ...(managerHref
         ? ([{ labelKey: "managerProfile", href: managerHref, icon: "person" }] satisfies SidebarNavItem[])
         : []),
@@ -88,6 +87,7 @@ export function buildSidebarNavGroups({
     ];
 
     const firstTeamItems: SidebarNavItem[] = [
+      { labelKey: "overview", href: clubProfileHref, icon: "shield" },
       { labelKey: "squad", href: `/${locale}/teams/squad?team=${teamIdParam}`, icon: "groups" },
       { labelKey: "matches", href: `/${locale}/matches?team=${teamIdParam}`, icon: "calendar_month" },
       ...(leagueItem ? [leagueItem] : []),
@@ -116,7 +116,6 @@ export function buildSidebarNavGroups({
 
   const overviewItems: SidebarNavItem[] = [
     { labelKey: "dashboard", href: `/${locale}/dashboard?team=${teamIdParam}`, icon: "home" },
-    { labelKey: "clubProfile", href: clubProfileHref, icon: "shield" },
     ...(managerHref
       ? ([{ labelKey: "managerProfile", href: managerHref, icon: "person" }] satisfies SidebarNavItem[])
       : []),
@@ -130,6 +129,7 @@ export function buildSidebarNavGroups({
   ];
 
   const firstTeamItems: SidebarNavItem[] = [
+    { labelKey: "overview", href: clubProfileHref, icon: "shield" },
     { labelKey: "squad", href: `/${locale}/teams/squad?team=${teamIdParam}`, icon: "groups" },
     { labelKey: "matches", href: `/${locale}/matches?team=${teamIdParam}`, icon: "calendar_month" },
     ...(leagueItem ? [leagueItem] : []),
