@@ -99,17 +99,19 @@ describe('Team morale wiring', () => {
     const bSnap = base.getSnapshot()!;
     const hSnap = boosted.getSnapshot()!;
 
+    // Lane strengths are quantized to 24-unit (0.2-tier) steps in Team.updateSnapshot,
+    // so ratios carry small quantization step rounding (~0.02–0.05).
     expect(hSnap.laneStrengths.center.attack / bSnap.laneStrengths.center.attack).toBeCloseTo(
       mods.laneMult,
-      2,
+      1,
     );
     expect(hSnap.laneStrengths.left.defense / bSnap.laneStrengths.left.defense).toBeCloseTo(
       mods.laneMult,
-      2,
+      1,
     );
     expect(hSnap.laneStrengths.right.possession / bSnap.laneStrengths.right.possession).toBeCloseTo(
       mods.laneMult,
-      2,
+      1,
     );
     expect(hSnap.gkRating / bSnap.gkRating).toBeCloseTo(mods.conversionMult, 2);
   });

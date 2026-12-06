@@ -140,6 +140,64 @@ export const SHOT_TYPE_CONFIG: Record<ShotType, { baseline: number }> = {
 };
 
 /**
+ * 防线覆盖度（区域防守人数）配置。
+ * 仅看防守方在场后防人数结构，与球员数值高低解耦（避免强队打弱队二次碾压）：
+ * - 后卫（LB/LWB/WBL/CB/CBL/CBR/CD/CDL/CDR/RB/RWB/WBR）每人计 1.0；
+ * - 后腰（DM/DML/DMR/DMF/DMFL/DMFR/CDM）每人计 0.5；
+ * - 覆盖度 >= 3.0（所有常规 3/4/5 后卫及 2 中卫+双后腰创意阵）完全 0 惩罚；
+ * - 覆盖度 < 3.0 时按缺口 `deficit = 3.0 - coverage`（0.5 ~ 3.0）：
+ *   - 造越位效率按 `coverage / 3.0` 缩放；
+ *   - 非单刀射门升级为 `ONE_ON_ONE` 概率 = `deficit * 0.10`（0 后卫最多 +30%）；
+ *   - 射门评分 `rawShootRating` 放大 = `1 + deficit * 0.125`（0 后卫最多 +37.5%）。
+ */
+export const BACKLINE_COVERAGE_CONFIG = {
+  minSafeCoverage: 3.0,
+  defenderWeight: 1.0,
+  dmWeight: 0.5,
+  oneOnOneUpgradePerDeficit: 0.1,
+  shotRatingBonusPerDeficit: 0.125,
+} as const;
+
+const BACKLINE_DEFENDER_SLOTS = new Set([
+  'LB',
+  'RB',
+  'LWB',
+  'RWB',
+  'WBL',
+  'WBR',
+  'CB',
+  'CBL',
+  'CBR',
+  'CD',
+  'CDL',
+  'CDR',
+]);
+
+const BACKLINE_DM_SLOTS = new Set([
+  'DM',
+  'DML',
+  'DMR',
+  'DMF',
+  'DMFL',
+  'DMFR',
+  'CDM',
+]);
+
+export function calculateBacklineCoverage(team: Team): number {
+  let coverage = 0;
+  for (const tp of team.players) {
+    if (tp.isSentOff) continue;
+    const key = tp.positionKey;
+    if (BACKLINE_DEFENDER_SLOTS.has(key)) {
+      coverage += BACKLINE_COVERAGE_CONFIG.defenderWeight;
+    } else if (BACKLINE_DM_SLOTS.has(key)) {
+      coverage += BACKLINE_COVERAGE_CONFIG.dmWeight;
+    }
+  }
+  return coverage;
+}
+
+/**
  * 引擎里所有 `duelProbability` 调用点的参数表（射门类除外 ——
  * 射门按 `SHOT_TYPE_CONFIG[shotType].baseline` + `SHOT_DUEL_CURVE` 取值）。
  *
@@ -3042,8 +3100,8 @@ export class MatchEngine {
     let preSelectedPasser: TacticalPlayer | null = null;
     let interceptTriggered = false;
     let interceptCounterBonus = 0;
-    let effectiveAttPower: number;
-    let effectiveDefPower: number;
+    let effectiveAttPower = 0;
+    let effectiveDefPower = 0;
     const specialtyRecorder = new SpecialtyAttributionRecorder();
 
     if (attackType !== AttackType.LONG_SHOT) {
@@ -3059,8 +3117,8 @@ export class MatchEngine {
         passAssistType,
       );
 
-      let effectiveAttPower = attPower * this.possessionTeam.style.pushPower;
-      let effectiveDefPower = defPower;
+      effectiveAttPower = attPower * this.possessionTeam.style.pushPower;
+      effectiveDefPower = defPower;
 
       // 战术维度加成：防线高度 → 攻守强度修正
       const attDefConfig = this.getTacticsForTeam(this.possessionTeam);
@@ -3378,7 +3436,19 @@ export class MatchEngine {
         }
       }
     } else if (pushSuccess) {
-      // 防线高度造越位判定：对直塞 / 反击单刀最有效，盘带突破与远射不会越位
+      // 防线覆盖度（按防守方在场后卫/后腰人数计算，与强弱队绝对数值解耦）
+      const defCoverage = calculateBacklineCoverage(this.defendingTeam);
+      const coverageDeficit = Math.max(
+        0,
+        BACKLINE_COVERAGE_CONFIG.minSafeCoverage - defCoverage,
+      );
+      const offsideCoverageFactor = Math.min(
+        1,
+        defCoverage / BACKLINE_COVERAGE_CONFIG.minSafeCoverage,
+      );
+
+      // 防线高度造越位判定：对直塞 / 反击单刀最有效，盘带突破与远射不会越位；
+      // 后防人数不足 3.0 时造越位协同按覆盖度比例衰减（0 后卫无法造越位）。
       const defTacticsConfig = this.getTacticsForTeam(this.defendingTeam);
       const offsideBase =
         DEFENSIVE_LINE_MODIFIERS[defTacticsConfig.defensiveLine].offsideProb;
@@ -3393,7 +3463,11 @@ export class MatchEngine {
       ) {
         offsideTypeMult = 0.5;
       }
-      if (offsideTypeMult > 0 && Math.random() < offsideBase * offsideTypeMult) {
+      if (
+        offsideTypeMult > 0 &&
+        offsideCoverageFactor > 0 &&
+        Math.random() < offsideBase * offsideTypeMult * offsideCoverageFactor
+      ) {
         const offsideTarget = interceptTriggered
           ? this.selectShooter(this.possessionTeam, {
               phase: 'counter',
@@ -3447,6 +3521,15 @@ export class MatchEngine {
           defTacticsConfig.pitchWidth,
         );
         shooter = preSelectedShooter;
+      }
+
+      // 防线人数空虚联动：后防覆盖度 < 3.0 时，推进成功后更容易获得无人盯防单刀
+      if (coverageDeficit > 0 && shotType !== ShotType.ONE_ON_ONE) {
+        const upgradeProb =
+          coverageDeficit * BACKLINE_COVERAGE_CONFIG.oneOnOneUpgradePerDeficit;
+        if (Math.random() < upgradeProb) {
+          shotType = ShotType.ONE_ON_ONE;
+        }
       }
 
       // v3 Track B pre-shot 1v1 interruption: SPEEDSTER GK sweeper or SPEEDSTER DEF recovery
@@ -3526,6 +3609,13 @@ export class MatchEngine {
 
         if (interceptTriggered && interceptCounterBonus > 0) {
           rawShootRating *= 1 + interceptCounterBonus;
+        }
+
+        if (coverageDeficit > 0) {
+          rawShootRating *=
+            1 +
+            coverageDeficit *
+              BACKLINE_COVERAGE_CONFIG.shotRatingBonusPerDeficit;
         }
 
         // 传球手质量联动（仅在存在合法助攻手时生效）：
