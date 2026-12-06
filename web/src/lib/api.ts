@@ -117,6 +117,7 @@ export interface AcademyPublicView {
     rating: number;
     capacity: number;
     foundedWeek: number;
+    foundedAt?: string | null;
     season: { promotions: number; wins: number };
   } | null;
   team?: { id: number; name: string; logoUrl: string | null } | null;
@@ -164,6 +165,7 @@ export interface AcademyOverview {
     };
     slots: number[];
     foundedWeek: number;
+    foundedAt?: string | null;
   } | null;
   season: number;
   week: number;

@@ -379,6 +379,7 @@ export class AcademyService implements OnModuleInit {
         slots: academy.slotPlayerIds ?? [],
         trainingFocus: normalizeYouthTrainingFocus(academy.trainingFocus),
         foundedWeek: academy.foundedWeek,
+        foundedAt: academy.createdAt ? academy.createdAt.toISOString() : null,
       },
       season,
       week,
@@ -682,6 +683,7 @@ export class AcademyService implements OnModuleInit {
         rating: academy.rating,
         capacity: academy.capacity,
         foundedWeek: academy.foundedWeek,
+        foundedAt: academy.createdAt ? academy.createdAt.toISOString() : null,
         season: {
           promotions: academy.seasonPromotions,
           wins: academy.seasonYouthWins,
