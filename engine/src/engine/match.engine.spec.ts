@@ -1,8 +1,12 @@
-import { MatchEngine } from './match.engine';
+import {
+  MatchEngine,
+  MatchEvent,
+  SHOT_TYPE_CONFIG,
+  calculateBacklineCoverage,
+} from './match.engine';
 import { Team } from './classes/Team';
-import { TacticalPlayer } from './types/simulation.types';
+import { ShotType, TacticalPlayer } from './types/simulation.types';
 import { Player } from '../types/player.types';
-import { MatchEvent } from './match.engine';
 import { BenchConfig } from '@goalxi/database';
 import { resolveStyle } from './style';
 import { InjurySystem } from './systems/injury.system';
@@ -2552,5 +2556,82 @@ describe('P2 engine regressions', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('backline coverage & shot config invariants', () => {
+  const mkSquad = (slots: string[]) =>
+    new Team(
+      'Cov',
+      slots.map((pos, i) => ({
+        player: {
+          id: i + 1,
+          name: `P${i}`,
+          position: pos,
+          exactAge: [25, 0],
+          attributes: {
+            finishing: 10,
+            composure: 10,
+            positioning: 10,
+            strength: 10,
+            pace: 10,
+            dribbling: 10,
+            passing: 10,
+            defending: 10,
+            freeKicks: 10,
+            penalties: 10,
+            gk_reflexes: 10,
+            gk_handling: 10,
+            gk_aerial: 10,
+          },
+          currentStamina: 4.5,
+          form: 5,
+          experience: 10,
+        },
+        positionKey: pos,
+      })),
+    );
+
+  it('weights pure defenders 1.0, wing-backs 0.75, DMs 0.25, and excludes sent-off players', () => {
+    expect(
+      calculateBacklineCoverage(
+        mkSquad(['GK', 'LB', 'CBL', 'CBR', 'RB', 'DML', 'DMR', 'LW', 'CAM', 'RW', 'CF']),
+      ),
+    ).toBeCloseTo(4.5, 6);
+    expect(
+      calculateBacklineCoverage(
+        mkSquad(['GK', 'LWB', 'CBL', 'CB', 'CBR', 'RWB', 'CML', 'CM', 'CMR', 'CFL', 'CFR']),
+      ),
+    ).toBeCloseTo(4.5, 6);
+    expect(
+      calculateBacklineCoverage(
+        mkSquad(['GK', 'CBL', 'CBR', 'DML', 'DMR', 'LM', 'CAM', 'RM', 'LW', 'CF', 'RW']),
+      ),
+    ).toBeCloseTo(2.5, 6);
+    expect(
+      calculateBacklineCoverage(
+        mkSquad(['GK', 'LM', 'CML', 'CM', 'CMR', 'RM', 'LW', 'CFL', 'CF', 'CFR', 'RW']),
+      ),
+    ).toBe(0);
+
+    const team = mkSquad(['GK', 'CBL', 'CB', 'CBR', 'LM', 'CM', 'RM', 'LW', 'CF', 'RW', 'CAM']);
+    expect(calculateBacklineCoverage(team)).toBe(3);
+    team.players[1].isSentOff = true;
+    expect(calculateBacklineCoverage(team)).toBe(2);
+  });
+
+  it('preserves strict SHOT_TYPE_CONFIG baseline ordering', () => {
+    expect(SHOT_TYPE_CONFIG[ShotType.ONE_ON_ONE].baseline).toBeGreaterThan(
+      SHOT_TYPE_CONFIG[ShotType.REBOUND].baseline,
+    );
+    expect(SHOT_TYPE_CONFIG[ShotType.REBOUND].baseline).toBeGreaterThan(
+      SHOT_TYPE_CONFIG[ShotType.HEADER].baseline,
+    );
+    expect(SHOT_TYPE_CONFIG[ShotType.HEADER].baseline).toBeGreaterThan(
+      SHOT_TYPE_CONFIG[ShotType.NORMAL].baseline,
+    );
+    expect(SHOT_TYPE_CONFIG[ShotType.NORMAL].baseline).toBeGreaterThan(
+      SHOT_TYPE_CONFIG[ShotType.LONG_SHOT].baseline,
+    );
   });
 });

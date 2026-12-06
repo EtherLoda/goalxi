@@ -132,20 +132,21 @@ export const SET_PIECE_DUEL_CURVE = {
  * 拉回足球量级的 20% 附近。**改动关键时刻密度时必须同步核对这张表。**
  */
 export const SHOT_TYPE_CONFIG: Record<ShotType, { baseline: number }> = {
-  [ShotType.ONE_ON_ONE]: { baseline: 0.36 }, // 1v1 面对门将 (+0.03)
-  [ShotType.HEADER]: { baseline: 0.26 }, // 头球靠位置争顶 (+0.03)
-  [ShotType.NORMAL]: { baseline: 0.23 }, // 禁区内常规抽射 (+0.03)
-  [ShotType.REBOUND]: { baseline: 0.28 }, // 补射（门前近距离）(+0.03)
-  [ShotType.LONG_SHOT]: { baseline: 0.15 }, // 远射
+  [ShotType.ONE_ON_ONE]: { baseline: 0.39 }, // 1v1 面对门将
+  [ShotType.HEADER]: { baseline: 0.29 }, // 头球靠位置争顶
+  [ShotType.NORMAL]: { baseline: 0.26 }, // 禁区内常规抽射
+  [ShotType.REBOUND]: { baseline: 0.31 }, // 补射（门前近距离）
+  [ShotType.LONG_SHOT]: { baseline: 0.17 }, // 远射
 };
 
 /**
  * 防线覆盖度（区域防守人数）配置。
  * 仅看防守方在场后防人数结构，与球员数值高低解耦（避免强队打弱队二次碾压）：
- * - 后卫（LB/LWB/WBL/CB/CBL/CBR/CD/CDL/CDR/RB/RWB/WBR）每人计 1.0；
- * - 后腰（DM/DML/DMR/DMF/DMFL/DMFR/CDM）每人计 0.5；
- * - 覆盖度 >= 3.0（所有常规 3/4/5 后卫及 2 中卫+双后腰创意阵）完全 0 惩罚；
- * - 覆盖度 < 3.0 时按缺口 `deficit = 3.0 - coverage`（0.5 ~ 3.0）：
+ * - 纯后卫（CB/CBL/CBR/LB/RB 等）每人计 1.0；
+ * - 翼卫（LWB/RWB/WBL/WBR/WB）每人计 0.75；
+ * - 后腰（DM/DML/DMR 等）每人计 0.25；
+ * - 覆盖度 >= 3.0（所有常规 3/4/5 后卫阵型）完全 0 惩罚；
+ * - 覆盖度 < 3.0 时按缺口 `deficit = 3.0 - coverage`（0.25 ~ 3.0）：
  *   - 造越位效率按 `coverage / 3.0` 缩放；
  *   - 非单刀射门升级为 `ONE_ON_ONE` 概率 = `deficit * 0.10`（0 后卫最多 +30%）；
  *   - 射门评分 `rawShootRating` 放大 = `1 + deficit * 0.125`（0 后卫最多 +37.5%）。
@@ -153,18 +154,29 @@ export const SHOT_TYPE_CONFIG: Record<ShotType, { baseline: number }> = {
 export const BACKLINE_COVERAGE_CONFIG = {
   minSafeCoverage: 3.0,
   defenderWeight: 1.0,
-  dmWeight: 0.5,
+  wingBackWeight: 0.75,
+  dmWeight: 0.25,
   oneOnOneUpgradePerDeficit: 0.1,
   shotRatingBonusPerDeficit: 0.125,
 } as const;
 
+/**
+ * 推进失败 → 转换反击配置（方案 A）。
+ * 当防守方成功拦截对方推进（`!pushSuccess`）时，按本队战术反击倾向与对方后防人数缺口
+ * 判定是否立刻打成转换反击（高位防线本身的风险已体现在 `interceptCounterBonus` 的反击质量中，
+ * 不在此处重复叠加，避免误伤正经 4 后卫的传控 / 高位逼抢流派）。
+ */
+export const TRANSITION_COUNTER_CONFIG = {
+  baseChance: 0.17,
+  deficitBonusPerPoint: 0.09,
+  maxChance: 0.45,
+} as const;
+
 const BACKLINE_DEFENDER_SLOTS = new Set([
   'LB',
+  'LB1',
   'RB',
-  'LWB',
-  'RWB',
-  'WBL',
-  'WBR',
+  'RB1',
   'CB',
   'CBL',
   'CBR',
@@ -173,8 +185,19 @@ const BACKLINE_DEFENDER_SLOTS = new Set([
   'CDR',
 ]);
 
+const BACKLINE_WINGBACK_SLOTS = new Set([
+  'LWB',
+  'RWB',
+  'WBL',
+  'WBR',
+  'WB',
+]);
+
 const BACKLINE_DM_SLOTS = new Set([
   'DM',
+  'DM1',
+  'DM2',
+  'DM3',
   'DML',
   'DMR',
   'DMF',
@@ -190,6 +213,8 @@ export function calculateBacklineCoverage(team: Team): number {
     const key = tp.positionKey;
     if (BACKLINE_DEFENDER_SLOTS.has(key)) {
       coverage += BACKLINE_COVERAGE_CONFIG.defenderWeight;
+    } else if (BACKLINE_WINGBACK_SLOTS.has(key)) {
+      coverage += BACKLINE_COVERAGE_CONFIG.wingBackWeight;
     } else if (BACKLINE_DM_SLOTS.has(key)) {
       coverage += BACKLINE_COVERAGE_CONFIG.dmWeight;
     }
@@ -3152,228 +3177,248 @@ export class MatchEngine {
 
       const defStyle = this.defendingTeam.style;
       const MAX_COUNTER_BONUS = 0.28;
-      const MAX_INTERCEPT_CHANCE = 0.18;
-
-      interceptTriggered = false;
-      // 断球判定基于双方真实攻防车道实力（不叠加防线高度的 defenseMult），
-      // 避免「低位 1.09 叠加五后卫」无限刷断球，也避免「高位 0.91 反噬高位逼抢」的倒挂。
       const rawDefPowerForIntercept = defPower;
       const rawAttPowerForIntercept =
         attPower * this.possessionTeam.style.pushPower;
-      const defRatio = rawDefPowerForIntercept / rawAttPowerForIntercept;
+      const defRatio =
+        rawDefPowerForIntercept / Math.max(rawAttPowerForIntercept, 1e-3);
 
-      const interceptChance = Math.min(
-        MAX_INTERCEPT_CHANCE,
-        duelProbability(
-          rawDefPowerForIntercept,
-          rawAttPowerForIntercept,
-          DUEL_PROFILES.intercept,
-        ) * defStyle.interceptChance,
+      // Step 4a: 推进攻防对决（先判推进成败；推进被防住后再判定是否打成转换反击）
+      this.pushDuelAttacker = this.pickPlayerBySlotWeight(
+        this.possessionTeam,
+        PUSH_ATTACKER_WEIGHT[this.currentLane],
+      );
+      this.pushDuelDefender = this.pickPlayerBySlotWeight(
+        this.defendingTeam,
+        PUSH_DEFENDER_WEIGHT[this.currentLane],
+      );
+      this.pushDuelMarginal = this.computePushMarginal(
+        this.pushDuelAttacker,
+        this.pushDuelDefender,
       );
 
-      if (Math.random() < interceptChance) {
-        interceptTriggered = true;
+      // v3 Track B CRN on Push Duel (DRIBBLER on DRIBBLE vs TACKLER on defense)
+      const baseAtt = effectiveAttPower * (1 + this.pushDuelMarginal.marginal);
+      const baseDef = effectiveDefPower;
+      let boostedAtt = baseAtt;
+      let boostedDef = baseDef;
 
-        const interceptor = this.pickPlayerBySlotWeight(
-          this.defendingTeam,
-          PUSH_DEFENDER_WEIGHT[this.currentLane],
-        );
+      const atkPlayer = this.pushDuelAttacker?.player as Player | undefined;
+      const defPlayer = this.pushDuelDefender?.player as Player | undefined;
+      const atkSpec = getActiveSpecialty(atkPlayer);
+      const defSpec = getActiveSpecialty(defPlayer);
 
-        this.teamCounters[this.sideOf(this.defendingTeam)].interceptions++;
+      if (attackType === AttackType.DRIBBLE && atkSpec?.code === 'DRIBBLER') {
+        boostedAtt *=
+          1 + scaleOverrideDelta(OVERRIDE_DELTAS.DRIBBLER_PUSH, atkSpec.tier);
+      }
+      if (defSpec?.code === 'TACKLER') {
+        boostedDef *=
+          1 +
+          scaleOverrideDelta(OVERRIDE_DELTAS.TACKLER_PUSH_DEF, defSpec.tier);
+      }
 
-        const temp = this.possessionTeam;
-        this.possessionTeam = this.defendingTeam;
-        this.defendingTeam = temp;
-        this.currentLane = MatchEngine.mirrorLane(this.currentLane);
+      const pushCrn = resolveWithCounterfactual(
+        baseAtt,
+        baseDef,
+        boostedAtt,
+        boostedDef,
+        DUEL_PROFILES.push,
+      );
+      pushProbability = Math.max(0.01, Math.min(0.99, pushCrn.pWithSpec));
+      pushSuccess = pushCrn.won;
 
-        // v3: credit TACKLER if the interceptor holds TACKLER
-        let interceptorSpecContrib: SpecialtyContribution[] | undefined;
-        if (interceptor) {
-          const iPlayer = interceptor.player as Player;
-          const iSpec = getActiveSpecialty(iPlayer);
-          if (iSpec?.code === 'TACKLER') {
-            const iRec = new SpecialtyAttributionRecorder();
-            iRec.record(iPlayer, 'intercept_counter', 'tackler', true, 1.0, {
-              kind: 'signature',
-              scenarioCode: 'CLEAN_INTERCEPT_COUNTER',
-            });
-            interceptorSpecContrib = iRec.snapshot();
-          }
-        }
+      const attSide = this.sideOf(this.possessionTeam);
+      const defSide = this.sideOf(this.defendingTeam);
 
+      if (
+        pushCrn.flippedToWin &&
+        atkPlayer &&
+        atkSpec?.code === 'DRIBBLER' &&
+        this.specialtyBudget.canEmitOverride(attSide)
+      ) {
+        this.specialtyBudget.recordOverride(attSide);
+        specialtyRecorder.record(atkPlayer, 'push_dribble', 'attacker', false, 1.0, {
+          kind: 'override',
+          scenarioCode: 'DRIBBLE_BREAKTHROUGH',
+          decisive: true,
+        });
+      } else if (
+        !pushSuccess &&
+        pushCrn.flippedToLoss &&
+        defPlayer &&
+        defSpec?.code === 'TACKLER' &&
+        this.specialtyBudget.canEmitOverride(defSide)
+      ) {
+        // TACKLER flipped push into a decisive stop -> emit visible turnover event
+        this.specialtyBudget.recordOverride(defSide);
+        this.teamCounters[defSide].tackles++;
+        const dStats = this.playerMatchStats.get(defPlayer.id);
+        if (dStats) dStats.tackles++;
+        const tRec = new SpecialtyAttributionRecorder();
+        tRec.record(defPlayer, 'push_tackle', 'tackler', true, 1.0, {
+          kind: 'override',
+          scenarioCode: 'LAST_DITCH_TACKLE',
+          decisive: true,
+        });
         this.events.push({
           minute: this.time,
           clockSeconds: this.currentClockSeconds,
           type: 'turnover',
-          teamName: this.possessionTeam.name,
-          relatedPlayerId: interceptor
-            ? (interceptor.player as Player).id
-            : undefined,
+          teamName: this.defendingTeam.name,
+          playerId: atkPlayer?.id,
+          relatedPlayerId: defPlayer.id,
           lane: this.currentLane,
           data: {
-            via: 'intercept',
-            counterAttacking: true,
+            via: 'tackle',
             lane: this.currentLane,
-            defenderName: interceptor
-              ? (interceptor.player as Player).name
-              : null,
-            tacklerName: interceptor
-              ? (interceptor.player as Player).name
-              : null,
+            playerName: atkPlayer?.name,
+            defenderName: defPlayer.name,
+            tacklerName: defPlayer.name,
           },
-          ...(interceptorSpecContrib
-            ? { specialtyContributions: interceptorSpecContrib }
-            : {}),
+          specialtyContributions: tRec.snapshot(),
         });
-
-        const newAttPower = this.possessionTeam.calculateLaneStrength(
-          this.currentLane,
-          'attack',
-        );
-        const rawNewDefPower = this.defendingTeam.calculateLaneStrength(
-          MatchEngine.mirrorLane(this.currentLane),
-          'defense',
-        );
-        attPower = newAttPower;
-        defPower = rawNewDefPower;
-
-        const newDefConfig = this.getTacticsForTeam(this.defendingTeam);
-        const newAttDefConfig = this.getTacticsForTeam(this.possessionTeam);
-        const newAttDefMult =
-          DEFENSIVE_LINE_MODIFIERS[newAttDefConfig.defensiveLine].attackMult;
-        const newDefDefMult =
-          DEFENSIVE_LINE_MODIFIERS[newDefConfig.defensiveLine].defenseMult;
-
-        effectiveAttPower =
-          newAttPower * newAttDefMult * this.possessionTeam.style.pushPower;
-        effectiveDefPower = rawNewDefPower * newDefDefMult;
-
-        const oppDefVuln =
-          DEFENSIVE_LINE_MODIFIERS[newDefConfig.defensiveLine].counterVulnDelta;
-        const defRatioExtra = Math.max(0, defRatio - 0.9) * 0.1;
-        interceptCounterBonus = Math.min(
-          MAX_COUNTER_BONUS,
-          Math.max(
-            0.02,
-            (0.06 + oppDefVuln + defRatioExtra) * defStyle.counterBonus,
-          ),
-        );
-
-        pushSuccess = true;
+        const temp = this.possessionTeam;
+        this.possessionTeam = this.defendingTeam;
+        this.defendingTeam = temp;
+        this.freshPossession = true;
+        return;
       }
 
-      if (!interceptTriggered) {
-        this.pushDuelAttacker = this.pickPlayerBySlotWeight(
+      if (pushSuccess) {
+        this.checkAndGenerateInjury(this.possessionTeam, 'sprint');
+      } else {
+        // Step 4b: 推进失败 → 转换反击判定（方案 A）
+        // 触发率取决于防守方反击倾向 × 原进攻方后防覆盖缺口（高位防线的反击易伤留在下方 interceptCounterBonus，避免双重惩罚）
+        const attBacklineCoverage = calculateBacklineCoverage(
           this.possessionTeam,
-          PUSH_ATTACKER_WEIGHT[this.currentLane],
         );
-        this.pushDuelDefender = this.pickPlayerBySlotWeight(
-          this.defendingTeam,
-          PUSH_DEFENDER_WEIGHT[this.currentLane],
+        const attBacklineDeficit = Math.max(
+          0,
+          BACKLINE_COVERAGE_CONFIG.minSafeCoverage - attBacklineCoverage,
         );
-        this.pushDuelMarginal = this.computePushMarginal(
-          this.pushDuelAttacker,
-          this.pushDuelDefender,
-        );
+        const transitionCounterChance =
+          defStyle.interceptChance <= 0
+            ? 0
+            : Math.min(
+                TRANSITION_COUNTER_CONFIG.maxChance,
+                Math.max(
+                  0.02,
+                  (TRANSITION_COUNTER_CONFIG.baseChance +
+                    attBacklineDeficit *
+                      TRANSITION_COUNTER_CONFIG.deficitBonusPerPoint) *
+                    defStyle.interceptChance,
+                ),
+              );
 
-        // v3 Track B CRN on Push Duel (DRIBBLER on DRIBBLE vs TACKLER on defense)
-        const baseAtt = effectiveAttPower * (1 + this.pushDuelMarginal.marginal);
-        const baseDef = effectiveDefPower;
-        let boostedAtt = baseAtt;
-        let boostedDef = baseDef;
+        if (Math.random() < transitionCounterChance) {
+          interceptTriggered = true;
 
-        const atkPlayer = this.pushDuelAttacker?.player as Player | undefined;
-        const defPlayer = this.pushDuelDefender?.player as Player | undefined;
-        const atkSpec = getActiveSpecialty(atkPlayer);
-        const defSpec = getActiveSpecialty(defPlayer);
+          const interceptor =
+            this.pushDuelDefender ??
+            this.pickPlayerBySlotWeight(
+              this.defendingTeam,
+              PUSH_DEFENDER_WEIGHT[this.currentLane],
+            );
 
-        if (attackType === AttackType.DRIBBLE && atkSpec?.code === 'DRIBBLER') {
-          boostedAtt *=
-            1 + scaleOverrideDelta(OVERRIDE_DELTAS.DRIBBLER_PUSH, atkSpec.tier);
-        }
-        if (defSpec?.code === 'TACKLER') {
-          boostedDef *=
-            1 +
-            scaleOverrideDelta(OVERRIDE_DELTAS.TACKLER_PUSH_DEF, defSpec.tier);
-        }
+          // 球权已反转为转换反击，清空原推进对决双人引用，避免后续事件与抢断统计错位
+          this.pushDuelAttacker = null;
+          this.pushDuelDefender = null;
+          this.pushDuelMarginal = {
+            attackerComposite: null,
+            defenderComposite: null,
+            marginal: 0,
+          };
 
-        const pushCrn = resolveWithCounterfactual(
-          baseAtt,
-          baseDef,
-          boostedAtt,
-          boostedDef,
-          DUEL_PROFILES.push,
-        );
-        pushProbability = Math.max(0.01, Math.min(0.99, pushCrn.pWithSpec));
-        pushSuccess = pushCrn.won;
+          this.teamCounters[this.sideOf(this.defendingTeam)].interceptions++;
 
-        const attSide = this.sideOf(this.possessionTeam);
-        const defSide = this.sideOf(this.defendingTeam);
+          const temp = this.possessionTeam;
+          this.possessionTeam = this.defendingTeam;
+          this.defendingTeam = temp;
+          this.currentLane = MatchEngine.mirrorLane(this.currentLane);
 
-        if (
-          pushCrn.flippedToWin &&
-          atkPlayer &&
-          atkSpec?.code === 'DRIBBLER' &&
-          this.specialtyBudget.canEmitOverride(attSide)
-        ) {
-          this.specialtyBudget.recordOverride(attSide);
-          specialtyRecorder.record(atkPlayer, 'push_dribble', 'attacker', false, 1.0, {
-            kind: 'override',
-            scenarioCode: 'DRIBBLE_BREAKTHROUGH',
-            decisive: true,
-          });
-        } else if (
-          !pushSuccess &&
-          pushCrn.flippedToLoss &&
-          defPlayer &&
-          defSpec?.code === 'TACKLER' &&
-          this.specialtyBudget.canEmitOverride(defSide)
-        ) {
-          // TACKLER flipped push into a decisive stop -> emit visible turnover event
-          this.specialtyBudget.recordOverride(defSide);
-          this.teamCounters[defSide].tackles++;
-          const dStats = this.playerMatchStats.get(defPlayer.id);
-          if (dStats) dStats.tackles++;
-          const tRec = new SpecialtyAttributionRecorder();
-          tRec.record(defPlayer, 'push_tackle', 'tackler', true, 1.0, {
-            kind: 'override',
-            scenarioCode: 'LAST_DITCH_TACKLE',
-            decisive: true,
-          });
+          // v3: credit TACKLER if the interceptor holds TACKLER
+          let interceptorSpecContrib: SpecialtyContribution[] | undefined;
+          if (interceptor) {
+            const iPlayer = interceptor.player as Player;
+            const iSpec = getActiveSpecialty(iPlayer);
+            if (iSpec?.code === 'TACKLER') {
+              const iRec = new SpecialtyAttributionRecorder();
+              iRec.record(iPlayer, 'intercept_counter', 'tackler', true, 1.0, {
+                kind: 'signature',
+                scenarioCode: 'CLEAN_INTERCEPT_COUNTER',
+              });
+              interceptorSpecContrib = iRec.snapshot();
+            }
+          }
+
           this.events.push({
             minute: this.time,
             clockSeconds: this.currentClockSeconds,
             type: 'turnover',
-            teamName: this.defendingTeam.name,
-            playerId: atkPlayer?.id,
-            relatedPlayerId: defPlayer.id,
+            teamName: this.possessionTeam.name,
+            relatedPlayerId: interceptor
+              ? (interceptor.player as Player).id
+              : undefined,
             lane: this.currentLane,
             data: {
-              via: 'tackle',
+              via: 'intercept',
+              counterAttacking: true,
               lane: this.currentLane,
-              playerName: atkPlayer?.name,
-              defenderName: defPlayer.name,
-              tacklerName: defPlayer.name,
+              defenderName: interceptor
+                ? (interceptor.player as Player).name
+                : null,
+              tacklerName: interceptor
+                ? (interceptor.player as Player).name
+                : null,
             },
-            specialtyContributions: tRec.snapshot(),
+            ...(interceptorSpecContrib
+              ? { specialtyContributions: interceptorSpecContrib }
+              : {}),
           });
-          const temp = this.possessionTeam;
-          this.possessionTeam = this.defendingTeam;
-          this.defendingTeam = temp;
-          this.freshPossession = true;
-          return;
-        }
 
-        if (!pushSuccess) {
+          const newAttPower = this.possessionTeam.calculateLaneStrength(
+            this.currentLane,
+            'attack',
+          );
+          const rawNewDefPower = this.defendingTeam.calculateLaneStrength(
+            MatchEngine.mirrorLane(this.currentLane),
+            'defense',
+          );
+          attPower = newAttPower;
+          defPower = rawNewDefPower;
+
+          const newDefConfig = this.getTacticsForTeam(this.defendingTeam);
+          const newAttDefConfig = this.getTacticsForTeam(this.possessionTeam);
+          const newAttDefMult =
+            DEFENSIVE_LINE_MODIFIERS[newAttDefConfig.defensiveLine].attackMult;
+          const newDefDefMult =
+            DEFENSIVE_LINE_MODIFIERS[newDefConfig.defensiveLine].defenseMult;
+
+          effectiveAttPower =
+            newAttPower * newAttDefMult * this.possessionTeam.style.pushPower;
+          effectiveDefPower = rawNewDefPower * newDefDefMult;
+
+          const oppDefVuln =
+            DEFENSIVE_LINE_MODIFIERS[newDefConfig.defensiveLine]
+              .counterVulnDelta;
+          const defRatioExtra = Math.max(0, defRatio - 0.9) * 0.1;
+          interceptCounterBonus = Math.min(
+            MAX_COUNTER_BONUS,
+            Math.max(
+              0.02,
+              (0.06 + oppDefVuln + defRatioExtra) * defStyle.counterBonus,
+            ),
+          );
+
+          pushSuccess = true;
+          this.freshPossession = false;
+        } else {
           const temp = this.possessionTeam;
           this.possessionTeam = this.defendingTeam;
           this.defendingTeam = temp;
           this.freshPossession = true;
-        } else {
-          this.checkAndGenerateInjury(this.possessionTeam, 'sprint');
         }
-      } else {
-        this.freshPossession = false;
       }
     }
 
