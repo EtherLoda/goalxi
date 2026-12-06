@@ -46,16 +46,10 @@ export default function DashboardSkeleton() {
                         </div>
 
                         {/* VS block */}
-                        <div className="flex items-center gap-6 px-8 py-6 rounded-2xl bg-surface-container-low/80 backdrop-blur-md border border-white/5">
-                            <div className="space-y-2 text-center">
-                                <div className="w-16 h-16 rounded-full bg-ink-600 animate-pulse mx-auto" />
-                                <div className="h-3 w-12 mx-auto rounded bg-ink-600 animate-pulse" />
-                            </div>
+                        <div className="flex shrink-0 items-center justify-center gap-4 sm:gap-5">
+                            <div className="w-[88px] h-[88px] rounded-full bg-ink-600 animate-pulse" />
                             <div className="h-6 w-8 rounded bg-ink-600 animate-pulse" />
-                            <div className="space-y-2 text-center">
-                                <div className="w-16 h-16 rounded-full bg-ink-600 animate-pulse mx-auto" />
-                                <div className="h-3 w-12 mx-auto rounded bg-ink-600 animate-pulse" />
-                            </div>
+                            <div className="w-[88px] h-[88px] rounded-full bg-ink-600 animate-pulse" />
                         </div>
                     </div>
                 </div>

@@ -13,7 +13,7 @@ import {
   type TeamDoctor,
 } from "@/lib/api";
 import { coachLevelLabel, coachLevelColorClass } from "@/lib/coach-level";
-import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
+import { getRecoveryEstimate } from "@/lib/format-recovery-weeks";
 import { playerInitials } from "@/lib/player-name";
 import {
   FITNESS_COACH_INJURY_REDUCTION_PCT_PER_LEVEL,
@@ -31,8 +31,6 @@ const INJURY_TYPE_ICONS: Record<string, MaterialIconName> = {
 
 const STAFF_PORTRAIT_BASE_URL =
   process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL;
-
-const INTENSITY_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 function clampIntensity(value: number): number {
   return Math.max(0.1, Math.min(1, value));
@@ -118,14 +116,8 @@ function MedicalPageContent() {
     Math.min(1, team?.staminaTrainingIntensity ?? 0.1),
   );
   const intensityDraftPct = Math.round(intensityDraft * 100);
-  const cooldownUntil = team?.trainingIntensityLastChangedAt
-    ? new Date(team.trainingIntensityLastChangedAt).getTime() +
-      INTENSITY_COOLDOWN_MS
-    : 0;
-  const cooldownActive = cooldownUntil > Date.now();
   const intensityDirty = Math.abs(intensityDraft - intensity) > 0.001;
-  const canSaveIntensity =
-    intensityDirty && !isSavingIntensity && !cooldownActive;
+  const canSaveIntensity = intensityDirty && !isSavingIntensity;
   const doctorBonus = doctor
     ? Math.max(0, Math.round((doctor.recoveryBonus - 1) * 100))
     : 0;
@@ -308,7 +300,7 @@ function MedicalPageContent() {
             ) : (
               <div className="mt-3 space-y-2.5">
                 {injured.map((player) => (
-                  <InjuryRow key={player.playerId} player={player} />
+                  <InjuryRow key={player.playerId} player={player} locale={locale} />
                 ))}
               </div>
             )}
@@ -323,11 +315,6 @@ function MedicalPageContent() {
               icon="fitness_center"
               title={t("fitness.title")}
               subtitle={t("fitness.subtitle")}
-              right={
-                <span className="rounded-full border border-outline-variant/15 bg-surface-container/70 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-on-surface-variant">
-                  {t("fitness.oncePerWeek")}
-                </span>
-              }
             />
 
             {isLoading ? (
@@ -424,11 +411,9 @@ function MedicalPageContent() {
                         disabled={!canSaveIntensity}
                         className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-on-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        {cooldownActive
-                          ? t("fitness.weeklyLockedShort")
-                          : isSavingIntensity
-                            ? t("fitness.saving")
-                            : t("fitness.save")}
+                        {isSavingIntensity
+                          ? t("fitness.saving")
+                          : t("fitness.save")}
                       </button>
                     </div>
                     <p className="mt-1 font-body text-sm text-on-surface">
@@ -440,10 +425,14 @@ function MedicalPageContent() {
                       value={intensityDraft}
                       onChange={setIntensityDraft}
                       onDraggingChange={setIsDraggingIntensity}
-                      disabled={cooldownActive || isSavingIntensity}
+                      disabled={isSavingIntensity}
                       ariaLabel={t("fitness.intensity")}
                       className="mt-3.5"
                     />
+                    <div className="mt-1.5 flex w-full max-w-[300px] items-center justify-between text-[10px] font-bold text-on-surface-variant/75">
+                      <span>{t("fitness.minIntensity", { n: 10 })}</span>
+                      <span className="tabular-nums">100%</span>
+                    </div>
                     <div className="mt-3 text-[10px] text-on-surface-variant">
                       {t("fitness.lastAdjusted")}:{" "}
                       {team?.trainingIntensityLastChangedAt
@@ -452,15 +441,6 @@ function MedicalPageContent() {
                           ).toLocaleDateString(locale)
                         : t("fitness.neverAdjusted")}
                     </div>
-                    {cooldownActive && (
-                      <p className="mt-2 text-[10px] leading-relaxed text-signal-gold/85">
-                        {t("fitness.weeklyLocked", {
-                          date: new Date(cooldownUntil).toLocaleDateString(
-                            locale,
-                          ),
-                        })}
-                      </p>
-                    )}
                     {intensityNotice && (
                       <p
                         className={`mt-2 text-[10px] ${
@@ -651,14 +631,16 @@ function IntensityRing({
   );
 }
 
-function InjuryRow({ player }: { player: PlayerInjuryStatus }) {
+function InjuryRow({
+  player,
+  locale,
+}: {
+  player: PlayerInjuryStatus;
+  locale: string;
+}) {
   const t = useTranslations("medical");
   const isMinor = player.injuryState === "minor";
-  const weeks = Math.max(1, formatRecoveryWeeks(player.estimatedRecoveryDays ?? 0));
-  const recoveryPct = Math.max(
-    0,
-    Math.min(100, Math.round(100 - player.currentInjuryValue)),
-  );
+  const eta = getRecoveryEstimate(player.estimatedRecoveryDays ?? 0);
   const injuryLabel = player.injuryType
     ? t(`injuryTypes.${player.injuryType}`)
     : "—";
@@ -674,7 +656,7 @@ function InjuryRow({ player }: { player: PlayerInjuryStatus }) {
           isMinor ? "bg-signal-gold" : "bg-error"
         }`}
       />
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <div
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-xs font-black ${
             isMinor
@@ -687,9 +669,12 @@ function InjuryRow({ player }: { player: PlayerInjuryStatus }) {
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-headline text-sm font-black text-on-surface">
+            <Link
+              href={`/${locale}/players/${player.playerId}`}
+              className="truncate font-headline text-sm font-black text-on-surface transition-colors hover:text-primary hover:underline"
+            >
               {player.playerName}
-            </span>
+            </Link>
             <span
               className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
                 isMinor
@@ -709,34 +694,14 @@ function InjuryRow({ player }: { player: PlayerInjuryStatus }) {
               />
               {injuryLabel}
             </span>
-            <span className="text-on-surface-variant/30">·</span>
-            <span>
-              {t("care.injuryValue", {
-                n: Math.round(player.currentInjuryValue),
-              })}
-            </span>
-          </div>
-
-          <div className="mt-2 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-container">
-              <div
-                className={`h-full rounded-full ${
-                  isMinor ? "bg-signal-gold" : "bg-error"
-                }`}
-                style={{ width: `${recoveryPct}%` }}
-              />
-            </div>
-            <span className="w-9 text-right text-[9px] font-bold text-on-surface-variant">
-              {recoveryPct}%
-            </span>
           </div>
         </div>
 
         <div className="shrink-0 pl-1 text-right">
-          <div className="font-headline text-2xl font-black leading-none text-on-surface">
-            {weeks}
+          <div className="font-headline text-2xl font-black leading-none text-on-surface tabular-nums">
+            {eta.value}
             <span className="ml-0.5 text-[10px] font-bold uppercase text-on-surface-variant">
-              {t("care.weekUnit")}
+              {t(eta.unit === "days" ? "care.dayUnit" : "care.weekUnit")}
             </span>
           </div>
           <div className="mt-1 text-[9px] font-black uppercase tracking-widest text-on-surface-variant/65">

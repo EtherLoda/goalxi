@@ -8,7 +8,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, MATCH_STATUS, type Announcement, type Standing, type Match, type Notification, type Team, type Fan } from "@/lib/api";
 import { useGameStore } from "@/stores/gameStore";
-import { isViewingOwnTeam } from "@/lib/team-view";
+import { clubHref, isViewingOwnTeam } from "@/lib/team-view";
 import {
   getFanEmotionTier,
   FAN_EMOTION_TIER_NAMES,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/fan-constants";
 import { getMoraleTierInfo } from "@/lib/morale";
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
+import { getNextMatchTacticsState } from "@/components/dashboard/next-match-tactics";
 import { TeamCrest } from "@/components/match/TeamCrest";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
 import { FormChipStrip } from "@/components/match/FormChipStrip";
@@ -210,6 +211,9 @@ function DashboardPageContent() {
   const nextIsHome = Boolean(
     upcomingMatch && currentTeam && upcomingMatch.homeTeamId === currentTeam.id,
   );
+  const nextTacticsState = upcomingMatch
+    ? getNextMatchTacticsState(upcomingMatch, currentTeam?.id)
+    : null;
 
   // A skeleton is only honest while a fetch is genuinely in flight. The
   // dashboard effect bails out early when the team has no league, which
@@ -226,6 +230,13 @@ function DashboardPageContent() {
   };
 
   /** The badge art of whoever we play next, whichever end of the fixture they are. */
+  const upcomingOpponentId =
+    upcomingMatch && currentTeam
+      ? upcomingMatch.homeTeamId === currentTeam.id
+        ? upcomingMatch.awayTeamId
+        : upcomingMatch.homeTeamId
+      : null;
+
   const upcomingOpponentLogo = upcomingMatch
     ? upcomingMatch.homeTeamId === currentTeam?.id
       ? upcomingMatch.awayTeam?.logo
@@ -325,76 +336,108 @@ function DashboardPageContent() {
                       {t("dashboard.nextMatch")}
                     </p>
                     <h2 className="font-headline text-3xl sm:text-4xl font-black tracking-tight leading-[1.08] text-on-surface line-clamp-2">
-                      {upcomingMatch
-                        ? getOpponentName(upcomingMatch).toUpperCase()
-                        : "NO MATCHES"}
+                      {upcomingMatch && upcomingOpponentId ? (
+                        <Link
+                          href={clubHref(locale, upcomingOpponentId)}
+                          onClick={() => setViewTeam(upcomingOpponentId)}
+                          className="rounded-sm transition-colors hover:text-primary hover:underline underline-offset-4 focus-visible:text-primary focus-visible:outline-none"
+                        >
+                          {getOpponentName(upcomingMatch).toUpperCase()}
+                        </Link>
+                      ) : upcomingMatch ? (
+                        getOpponentName(upcomingMatch).toUpperCase()
+                      ) : (
+                        "NO MATCHES"
+                      )}
                     </h2>
-                    <p className="mt-2 flex items-center justify-center md:justify-start gap-1.5 text-xs text-on-surface-variant">
-                      <AppIcon name="stadium" className="text-[13px] text-on-surface-variant/70" />
-                      {upcomingMatch?.venue || "TBD"}
-                    </p>
+                    {upcomingMatch?.stadiumId ? (
+                      <div className="mt-2 flex justify-center md:justify-start">
+                        <Link
+                          href={`/${locale}/stadium/${upcomingMatch.stadiumId}`}
+                          className="group inline-flex items-center gap-1.5 rounded-sm text-xs text-on-surface-variant transition-colors hover:text-primary hover:underline underline-offset-4 focus-visible:text-primary focus-visible:outline-none"
+                        >
+                          <AppIcon
+                            name="stadium"
+                            className="text-[13px] text-on-surface-variant/70 transition-colors group-hover:text-primary"
+                          />
+                          {upcomingMatch.venue || "TBD"}
+                        </Link>
+                      </div>
+                    ) : (
+                      <p className="mt-2 flex items-center justify-center md:justify-start gap-1.5 text-xs text-on-surface-variant">
+                        <AppIcon name="stadium" className="text-[13px] text-on-surface-variant/70" />
+                        {upcomingMatch?.venue || "TBD"}
+                      </p>
+                    )}
                   </div>
 
-                  {/* VS block — the crest labels follow the real fixture side,
-                      not a hard-coded "home" for our own club. */}
-                  <div className="flex items-center gap-5 rounded-2xl bg-surface-container-low/80 border border-white/5 px-6 py-5 backdrop-blur-md">
-                    <div className="text-center space-y-2">
-                      <TeamCrest
-                        name={currentTeam?.name ?? ""}
-                        logo={currentTeam?.logoUrl}
-                        tone={nextIsHome ? "home" : "away"}
-                        shape="round"
-                        size={64}
-                        className="mx-auto"
-                      />
-                      <span
-                        className={`font-label text-[10px] font-black uppercase tracking-widest ${
-                          nextIsHome ? "text-primary" : "text-secondary"
-                        }`}
-                      >
-                        {nextIsHome ? t("dashboard.home") : t("dashboard.away")}
-                      </span>
-                    </div>
+                  {/* VS block */}
+                  <div className="flex shrink-0 items-center justify-center gap-4 sm:gap-5">
+                    <TeamCrest
+                      name={currentTeam?.name ?? ""}
+                      logo={resolvedTeam?.logoUrl ?? currentTeam?.logoUrl}
+                      tone={nextIsHome ? "home" : "away"}
+                      shape="round"
+                      size={88}
+                    />
                     <div className="font-headline font-black text-xl text-on-surface-variant/30">
                       VS
                     </div>
-                    <div className="text-center space-y-2">
+                    {upcomingMatch && upcomingOpponentId ? (
+                      <Link
+                        href={clubHref(locale, upcomingOpponentId)}
+                        onClick={() => setViewTeam(upcomingOpponentId)}
+                        className="rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label={getOpponentName(upcomingMatch)}
+                      >
+                        <TeamCrest
+                          name={getOpponentName(upcomingMatch)}
+                          logo={upcomingOpponentLogo}
+                          tone={nextIsHome ? "away" : "home"}
+                          shape="round"
+                          size={88}
+                        />
+                      </Link>
+                    ) : (
                       <TeamCrest
                         name={upcomingMatch ? getOpponentName(upcomingMatch) : ""}
                         logo={upcomingOpponentLogo}
                         tone={nextIsHome ? "away" : "home"}
                         shape="round"
-                        size={64}
-                        className="mx-auto"
+                        size={88}
                       />
-                      <span
-                        className={`font-label text-[10px] font-black uppercase tracking-widest ${
-                          nextIsHome ? "text-secondary" : "text-primary"
-                        }`}
-                      >
-                        {nextIsHome ? t("dashboard.away") : t("dashboard.home")}
-                      </span>
-                    </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Readiness + way in. Locks in real data (`tacticsLocked`)
-                    instead of leaving the card bottom empty. */}
+                {/* Readiness + way in. Reflects locked, submitted (`homeTacticsSet` /
+                    `awayTacticsSet`), or pending so saving tactics updates the card. */}
                 {upcomingMatch ? (
                   <div className="flex items-center justify-between gap-4 border-t border-white/5 pt-4">
                     {!isViewingMyTeam ? (
                       <span />
-                    ) : upcomingMatch.tacticsLocked ? (
+                    ) : nextTacticsState === "locked" ? (
                       <span className="inline-flex items-center gap-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant">
                         <AppIcon name="lock" className="text-[13px] text-tertiary" />
                         {t("dashboard.tacticsLocked")}
                       </span>
+                    ) : nextTacticsState === "submitted" ? (
+                      <Link
+                        href={`/${locale}/matches/${upcomingMatch.id}/tactics`}
+                        className="group inline-flex items-center gap-2 rounded-md font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary underline-offset-4 transition hover:text-primary/80 hover:underline"
+                      >
+                        <AppIcon
+                          name="check_circle"
+                          className="text-[13px] transition-transform group-hover:scale-110"
+                        />
+                        {t("dashboard.tacticsSubmitted")}
+                      </Link>
                     ) : (
                       /* Straight into the editor: the row is the tactics
                          call-to-action, not a label. */
                       <Link
                         href={`/${locale}/matches/${upcomingMatch.id}/tactics`}
-                        className="group inline-flex items-center gap-2 rounded-md font-label text-[10px] font-black uppercase tracking-[0.16em] text-primary underline-offset-4 transition hover:text-primary/80 hover:underline"
+                        className="group inline-flex items-center gap-2 rounded-md font-label text-[10px] font-black uppercase tracking-[0.16em] text-tertiary underline-offset-4 transition hover:text-tertiary/80 hover:underline"
                       >
                         <AppIcon
                           name="tactics"

@@ -197,6 +197,7 @@
     "competitionLeague": "联赛",
     "competitionCup": "杯赛",
     "tacticsLocked": "战术已锁定",
+    "tacticsSubmitted": "战术已提交",
     "tacticsPending": "待提交战术",
     "openMatch": "进入比赛",
     "next": "下一场",
@@ -3134,6 +3135,7 @@
       "healthy": "全队健康",
       "healthyHint": "当前没有需要恢复的球员。",
       "injuryValue": "伤情 {n}",
+      "dayUnit": "天",
       "weekUnit": "周",
       "etaLabel": "预计恢复"
     },
@@ -3142,6 +3144,7 @@
       "subtitle": "恢复负荷与训练投入",
       "intensity": "体能训练占比",
       "intensityHint": "剩余 {n}% 投入技能训练",
+      "minIntensity": "最低 {n}%",
       "adjust": "调整强度",
       "lastAdjusted": "上次调整",
       "neverAdjusted": "尚未调整",
@@ -3157,13 +3160,10 @@
       "weeklyEmpty": "本周暂无整数档变化",
       "weeklyHint": "只有整数档变化才会进入周报",
       "trainingBonus": "训练加成",
-      "oncePerWeek": "每周可调整 1 次",
       "save": "保存",
       "saving": "保存中...",
       "saved": "体能强度已更新",
       "saveFailed": "保存失败，请稍后重试",
-      "weeklyLockedShort": "本周已调整",
-      "weeklyLocked": "本周已调整过，{date} 后可再次修改",
       "unsaved": "未保存",
       "injuryReduction": "受伤率"
     },
@@ -3210,6 +3210,7 @@
       "head": "头部",
       "other": "其他"
     },
+    "recoveryDays": "约 {n} 天",
     "recoveryWeeks": "约 {n} 周",
     "minorBadge": "95%",
     "minorAbleToPlay": "可 95% 能力出场"

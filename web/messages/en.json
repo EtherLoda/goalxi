@@ -197,6 +197,7 @@
     "competitionLeague": "League",
     "competitionCup": "Cup",
     "tacticsLocked": "Tactics locked",
+    "tacticsSubmitted": "Tactics submitted",
     "tacticsPending": "Tactics to submit",
     "openMatch": "View match",
     "next": "Next",
@@ -3134,6 +3135,7 @@
       "healthy": "Squad fully fit",
       "healthyHint": "No players are currently recovering.",
       "injuryValue": "Severity {n}",
+      "dayUnit": "d",
       "weekUnit": "w",
       "etaLabel": "Est. recovery"
     },
@@ -3142,6 +3144,7 @@
       "subtitle": "Recovery load and training focus",
       "intensity": "Stamina training focus",
       "intensityHint": "{n}% remains for skill training",
+      "minIntensity": "Min {n}%",
       "adjust": "Adjust focus",
       "lastAdjusted": "Last adjusted",
       "neverAdjusted": "Not adjusted yet",
@@ -3157,13 +3160,10 @@
       "weeklyEmpty": "No full-point stamina changes this week",
       "weeklyHint": "Only full-point changes appear in the weekly report",
       "trainingBonus": "Training bonus",
-      "oncePerWeek": "Adjustable once per week",
       "save": "Save",
       "saving": "Saving...",
       "saved": "Training focus updated",
       "saveFailed": "Couldn't save. Try again.",
-      "weeklyLockedShort": "Adjusted",
-      "weeklyLocked": "Already adjusted this week. Next change available {date}.",
       "unsaved": "Unsaved",
       "injuryReduction": "Injury risk"
     },
@@ -3210,6 +3210,7 @@
       "head": "Head",
       "other": "Other"
     },
+    "recoveryDays": "{n, plural, one {~# day} other {~# days}}",
     "recoveryWeeks": "{n, plural, one {~# week} other {~# weeks}}",
     "minorBadge": "95%",
     "minorAbleToPlay": "Able to play at 95% ability"

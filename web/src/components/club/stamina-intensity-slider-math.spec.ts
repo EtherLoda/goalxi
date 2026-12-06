@@ -18,16 +18,18 @@ describe("stamina-intensity-slider-math", () => {
     expect(clampIntensityValue(Number.NaN)).toBe(STAMINA_INTENSITY_MIN);
   });
 
-  it("maps intensity values to normalized 0..1 track ratios", () => {
-    expect(intensityToRatio(0.1)).toBe(0);
-    expect(intensityToRatio(0.55)).toBeCloseTo(0.5, 6);
+  it("maps intensity values to full-scale 0..1 track ratios with the 10% floor preserved", () => {
+    expect(intensityToRatio(0.1)).toBeCloseTo(0.1, 6);
+    expect(intensityToRatio(0.5)).toBeCloseTo(0.5, 6);
     expect(intensityToRatio(1)).toBe(1);
-    expect(intensityToRatio(0)).toBe(0);
+    expect(intensityToRatio(0)).toBeCloseTo(0.1, 6);
   });
 
-  it("maps pointer coordinates along the travel rail to 0.01-stepped values", () => {
+  it("maps pointer coordinates along the full-scale rail and clamps the 0..10% floor", () => {
     expect(clientXToIntensity(100, 100, 200)).toBe(0.1);
-    expect(clientXToIntensity(200, 100, 200)).toBe(0.55);
+    expect(clientXToIntensity(110, 100, 200)).toBe(0.1);
+    expect(clientXToIntensity(120, 100, 200)).toBe(0.1);
+    expect(clientXToIntensity(200, 100, 200)).toBe(0.5);
     expect(clientXToIntensity(300, 100, 200)).toBe(1);
     expect(clientXToIntensity(40, 100, 200)).toBe(0.1);
     expect(clientXToIntensity(360, 100, 200)).toBe(1);
@@ -35,6 +37,8 @@ describe("stamina-intensity-slider-math", () => {
 
   it("handles ratio-to-intensity endpoints and stepping cleanly", () => {
     expect(ratioToIntensity(0)).toBe(0.1);
+    expect(ratioToIntensity(0.05)).toBe(0.1);
+    expect(ratioToIntensity(0.5)).toBe(0.5);
     expect(ratioToIntensity(1)).toBe(1);
     expect(stepIntensityValue(0.1, -0.01)).toBe(0.1);
     expect(stepIntensityValue(0.1, 0.01)).toBe(0.11);

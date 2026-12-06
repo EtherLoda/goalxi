@@ -1,7 +1,7 @@
 "use client";
 
 import { InjuryIcon, MinorInjuryIcon } from "@/components/match/commentary-icons";
-import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
+import { getRecoveryEstimate } from "@/lib/format-recovery-weeks";
 import type { Player } from "@/lib/api";
 import { useTranslations } from "next-intl";
 
@@ -38,13 +38,16 @@ export function PlayerInjuryIcon({
 
   const isMinor = player.injuryState === "minor";
   const injuryType = player.injuryType ?? "other";
-  const weeks = formatRecoveryWeeks(
+  const eta = getRecoveryEstimate(
     estimatedDays ?? player.estimatedRecoveryDays ?? Math.ceil(value / 8),
   );
   const typeLabel = t(`injuryTypes.${injuryType}`);
   const severityLabel = t(isMinor ? "summary.minor" : "summary.severe");
-  const weeksLabel = t("recoveryWeeks", { n: weeks });
-  const label = `${typeLabel} · ${severityLabel} · ${weeksLabel}`;
+  const etaLabel =
+    eta.unit === "days"
+      ? t("recoveryDays", { n: eta.value })
+      : t("recoveryWeeks", { n: eta.value });
+  const label = `${typeLabel} · ${severityLabel} · ${etaLabel}`;
 
   return (
     <span
@@ -66,7 +69,7 @@ export function PlayerInjuryIcon({
           aria-hidden="true"
           className="absolute -right-1.5 -top-1.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-error px-[3px] font-label text-[9px] font-black leading-none text-on-error tabular-nums ring-2 ring-surface-container-low"
         >
-          {weeks}
+          {eta.unit === "days" ? `${eta.value}d` : eta.value}
         </span>
       )}
     </span>

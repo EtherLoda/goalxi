@@ -2,7 +2,7 @@
 
 import { AppIcon } from "@/components/icons/AppIcon";
 import { useTranslations } from "next-intl";
-import { formatRecoveryWeeks } from "@/lib/format-recovery-weeks";
+import { getRecoveryEstimate } from "@/lib/format-recovery-weeks";
 import type { Player } from "@/lib/api";
 
 type InjuryState = "minor" | "severe" | null;
@@ -34,10 +34,13 @@ export function InjuryBadge({
   const injuryType: InjuryType = (player.injuryType as InjuryType) ?? "other";
   const typeLabel = t(`injuryTypes.${injuryType}`);
 
-  const weeks = formatRecoveryWeeks(
+  const eta = getRecoveryEstimate(
     estimatedDays ?? Math.ceil(value / 7),
   );
-  const weeksLabel = t("recoveryWeeks", { n: weeks });
+  const etaLabel =
+    eta.unit === "days"
+      ? t("recoveryDays", { n: eta.value })
+      : t("recoveryWeeks", { n: eta.value });
 
   return (
     <span
@@ -53,7 +56,7 @@ export function InjuryBadge({
       <AppIcon name={isMinor ? "healing" : "local_hospital"} style={{fontSize: "12px"}} />
       <span>{typeLabel}</span>
       <span aria-hidden>·</span>
-      <span>{weeksLabel}</span>
+      <span>{etaLabel}</span>
       {isMinor && (
         <span
           className="px-1 rounded-sm bg-signal-gold/20 text-amber-200 ml-0.5"

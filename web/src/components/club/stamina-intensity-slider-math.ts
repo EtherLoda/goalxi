@@ -17,10 +17,9 @@ export function intensityToRatio(
   min = STAMINA_INTENSITY_MIN,
   max = STAMINA_INTENSITY_MAX,
 ): number {
-  const span = max - min;
-  if (span <= 0) return 0;
+  if (max <= 0) return 0;
   const clamped = clampIntensityValue(value, min, max);
-  return Math.max(0, Math.min(1, (clamped - min) / span));
+  return Math.max(0, Math.min(1, clamped / max));
 }
 
 export function ratioToIntensity(
@@ -29,7 +28,7 @@ export function ratioToIntensity(
   max = STAMINA_INTENSITY_MAX,
 ): number {
   const clampedRatio = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
-  const raw = min + clampedRatio * (max - min);
+  const raw = clampedRatio * max;
   return clampIntensityValue(raw, min, max);
 }
 

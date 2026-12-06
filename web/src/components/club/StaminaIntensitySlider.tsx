@@ -17,7 +17,7 @@ import {
   stepIntensityValue,
 } from "./stamina-intensity-slider-math";
 
-const TRACK_DOT_RATIOS = [0, 0.5, 1] as const;
+const TRACK_DOT_RATIOS = [0.5, 1] as const;
 
 export interface StaminaIntensitySliderProps {
   value: number;
@@ -171,7 +171,7 @@ export default function StaminaIntensitySlider({
     >
       {/* Flat pill track */}
       <div className="relative h-[22px] w-full overflow-hidden rounded-full bg-surface-container-highest/90 group-focus-visible:ring-2 group-focus-visible:ring-primary/60 group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface-container">
-        {/* Solid active fill ending cleanly at thumb center */}
+        {/* Solid active fill from 0% to thumb center (at 10% min, shows the initial 10% in green) */}
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-0 left-0 rounded-l-full bg-primary ${

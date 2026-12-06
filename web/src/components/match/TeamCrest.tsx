@@ -50,7 +50,7 @@ export function TeamCrest({
   const palette = TONE[tone];
   const showImage = Boolean(logo) && !broken;
   const radius = shape === 'round' ? 'rounded-full' : 'rounded-xl';
-  const textSize = size >= 56 ? 'text-base' : 'text-sm';
+  const textSize = size >= 80 ? 'text-xl' : size >= 56 ? 'text-base' : 'text-sm';
 
   return (
     <div

@@ -1306,6 +1306,10 @@ interface Match {
   venue: string | null;
   /** [RFC 0001] Whether the match tactics are locked. */
   tacticsLocked?: boolean;
+  /** Whether the home team has submitted tactics for this match (populated by list endpoint). */
+  homeTacticsSet?: boolean;
+  /** Whether the away team has submitted tactics for this match (populated by list endpoint). */
+  awayTacticsSet?: boolean;
   /** [RFC 0001] Discriminator: league | youth_league | etc. */
   type?: string;
   /** True for RFC 0002 youth academy matches. */
