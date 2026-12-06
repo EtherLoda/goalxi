@@ -2584,27 +2584,29 @@ export class MatchEngine {
       }
 
       const count = history.length;
-      // Same `/100` fold as `formatLanes` above (see header on that
-      // helper). Keeping both emit sites on the same 0–10 magnitude
-      // means the FE never has to do display math on these numbers.
+      // Same `/100` fold + 0.2 floor step (.0 / .2 / .4 / .6 / .8) as
+      // `Team.updateSnapshot` and `formatLanes` so post-match averages stay on
+      // the exact 5-sub-tier grid.
+      const quantizeAvg = (total: number): number => {
+        const avg = total / count / 100;
+        if (!Number.isFinite(avg) || avg <= 0) return 0;
+        return Math.round(Math.floor((avg + 1e-6) * 5) * 2) / 10;
+      };
       return {
         left: {
-          attack: Math.round(((totals.left.attack / count / 100)) * 100) / 100,
-          defense: Math.round(((totals.left.defense / count / 100)) * 100) / 100,
-          possession:
-            Math.round((totals.left.possession / count / 100) * 100) / 100,
+          attack: quantizeAvg(totals.left.attack),
+          defense: quantizeAvg(totals.left.defense),
+          possession: quantizeAvg(totals.left.possession),
         },
         center: {
-          attack: Math.round(((totals.center.attack / count / 100)) * 100) / 100,
-          defense: Math.round(((totals.center.defense / count / 100)) * 100) / 100,
-          possession:
-            Math.round((totals.center.possession / count / 100) * 100) / 100,
+          attack: quantizeAvg(totals.center.attack),
+          defense: quantizeAvg(totals.center.defense),
+          possession: quantizeAvg(totals.center.possession),
         },
         right: {
-          attack: Math.round(((totals.right.attack / count / 100)) * 100) / 100,
-          defense: Math.round(((totals.right.defense / count / 100)) * 100) / 100,
-          possession:
-            Math.round((totals.right.possession / count / 100) * 100) / 100,
+          attack: quantizeAvg(totals.right.attack),
+          defense: quantizeAvg(totals.right.defense),
+          possession: quantizeAvg(totals.right.possession),
         },
       };
     };
@@ -5106,10 +5108,15 @@ export class MatchEngine {
         // payload already carries the display magnitude, so the FE
         // becomes a thin renderer. Divide-then-round is correct: a
         // raw 880.55 → 8.8055 → "8.8" (1-decimal as before).
+        const snapLane = (raw: number | undefined): number => {
+          const v = raw || 0;
+          if (!Number.isFinite(v) || v <= 0) return 0;
+          return Math.round(Math.floor((v + 1e-6) / 20) * 2) / 10;
+        };
         res[lane] = {
-          atk: Math.round(((((phases as any).attack || 0) / 100)) * 10) / 10,
-          def: Math.round(((((phases as any).defense || 0) / 100)) * 10) / 10,
-          pos: Math.round(((((phases as any).possession || 0) / 100)) * 10) / 10,
+          atk: snapLane((phases as any).attack),
+          def: snapLane((phases as any).defense),
+          pos: snapLane((phases as any).possession),
         };
       }
       return res;

@@ -13,6 +13,7 @@ import {
   type PhaseKey,
 } from "@/lib/position-rating";
 import { laneStrengthTier } from "@/lib/strength-tier";
+import { SubTierDots } from "@/components/ui/SubTierDots";
 import type {
   LineupMap,
   PitchWidthValue,
@@ -50,6 +51,10 @@ const PHASE_GREEN_TONE: Record<PhaseKey, { activeBg: string; emptyBg: string }> 
   },
 };
 
+type PreviewDisplayMode = "numeric" | "tier";
+
+const DISPLAY_MODE_STORAGE_KEY = "goalxi.lanePreview.displayMode";
+
 export function LaneStrengthPreview({
   lineup,
   playersById,
@@ -61,6 +66,27 @@ export function LaneStrengthPreview({
   const tWidth = useTranslations("tactics.dimensions.pitchWidth");
   const tTactic = useTranslations("tactics.teamTactic.codes");
   const [infoOpen, setInfoOpen] = useState(false);
+  const [displayMode, setDisplayMode] = useState<PreviewDisplayMode>("numeric");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
+      if (saved === "tier" || saved === "numeric") {
+        setDisplayMode(saved);
+      }
+    } catch {
+      // Ignore storage access errors (private browsing / restricted context).
+    }
+  }, []);
+
+  const handleSetDisplayMode = (next: PreviewDisplayMode) => {
+    setDisplayMode(next);
+    try {
+      window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors.
+    }
+  };
 
   const strengths = useMemo(
     () =>
@@ -229,18 +255,52 @@ export function LaneStrengthPreview({
               <AppIcon name="info" className="text-[14px]" />
             </button>
           </div>
-          {activeModifiers.length > 0 ? (
-            <div className="flex shrink-0 items-center gap-1">
-              {activeModifiers.map((label) => (
-                <span
-                  key={label}
-                  className="rounded-md bg-primary/15 px-1.5 py-0.5 font-label text-kicker font-bold text-primary"
-                >
-                  {label}
-                </span>
-              ))}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {activeModifiers.length > 0 ? (
+              <div className="flex shrink-0 items-center gap-1">
+                {activeModifiers.map((label) => (
+                  <span
+                    key={label}
+                    className="rounded-md bg-primary/15 px-1.5 py-0.5 font-label text-kicker font-bold text-primary"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <div
+              role="group"
+              aria-label={t("displayModeAria")}
+              className="inline-flex rounded-lg border border-white/[0.08] bg-surface-container-lowest/80 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => handleSetDisplayMode("numeric")}
+                aria-pressed={displayMode === "numeric"}
+                data-testid="lane-preview-mode-numeric"
+                className={`rounded-md px-1.5 py-0.5 font-label text-[10px] font-bold leading-none transition-colors ${
+                  displayMode === "numeric"
+                    ? "bg-primary/20 text-primary"
+                    : "text-outline hover:text-on-surface"
+                }`}
+              >
+                {t("modeNumeric")}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetDisplayMode("tier")}
+                aria-pressed={displayMode === "tier"}
+                data-testid="lane-preview-mode-tier"
+                className={`rounded-md px-1.5 py-0.5 font-label text-[10px] font-bold leading-none transition-colors ${
+                  displayMode === "tier"
+                    ? "bg-primary/20 text-primary"
+                    : "text-outline hover:text-on-surface"
+                }`}
+              >
+                {t("modeTier")}
+              </button>
             </div>
-          ) : null}
+          </div>
         </div>
 
         {/* Material 3 tonal tray with 3×3 elevated GoalXI green tiles (light -> mid -> deep) */}
@@ -281,14 +341,15 @@ export function LaneStrengthPreview({
                 const value = strengths[lane][phase];
                 const hasValue = value > 0;
                 const tier = laneStrengthTier(value, locale);
-                const isPeak = hasValue && peakValue > 0 && value >= peakValue - 0.05;
+                const isPeak =
+                  hasValue && peakValue > 0 && tier.quantized >= peakValue - 0.05;
 
                 return (
                   <div
                     key={`${phase}-${lane}`}
-                    title={`${t(`lanes.${lane}`)} · ${t(`phases.${phase}`)}: ${tier.labelWithPlus} (${value.toFixed(1)} / 20)`}
-                    aria-label={`${t(`lanes.${lane}`)} ${t(`phases.${phase}`)} ${value.toFixed(1)}`}
-                    className="relative flex h-[44px] items-center justify-center rounded-xl transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-px"
+                    title={`${t(`lanes.${lane}`)} · ${t(`phases.${phase}`)}: ${tier.label} (${tier.quantized.toFixed(1)} / 20)`}
+                    aria-label={`${t(`lanes.${lane}`)} ${t(`phases.${phase}`)} ${tier.quantized.toFixed(1)}`}
+                    className="relative flex h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-px"
                     style={{
                       backgroundColor: hasValue ? tone.activeBg : tone.emptyBg,
                       boxShadow: isPeak
@@ -297,13 +358,35 @@ export function LaneStrengthPreview({
                     }}
                     data-testid={`lane-val-${lane}-${phase}`}
                   >
-                    <span
-                      className={`font-headline text-[18px] font-extrabold leading-none tabular-nums tracking-tight ${
-                        hasValue ? "text-white" : "text-white/40"
-                      }`}
-                    >
-                      {value.toFixed(1)}
-                    </span>
+                    {displayMode === "numeric" ? (
+                      <span
+                        className={`font-headline text-[18px] font-extrabold leading-none tabular-nums tracking-tight ${
+                          hasValue ? "text-white" : "text-white/40"
+                        }`}
+                      >
+                        {tier.quantized.toFixed(1)}
+                      </span>
+                    ) : (
+                      <>
+                        <span
+                          className={`max-w-full truncate font-headline text-[12px] font-bold leading-none tracking-tight ${
+                            hasValue ? "text-white" : "text-white/40"
+                          }`}
+                        >
+                          {tier.label}
+                        </span>
+                        <SubTierDots
+                          subLevel={hasValue ? tier.subLevel : 0}
+                          activeColor="rgba(255, 255, 255, 0.92)"
+                          inactiveColor={
+                            hasValue
+                              ? "rgba(255, 255, 255, 0.22)"
+                              : "rgba(255, 255, 255, 0.1)"
+                          }
+                          size="xs"
+                        />
+                      </>
+                    )}
                   </div>
                 );
               });

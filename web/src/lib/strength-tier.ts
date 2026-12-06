@@ -1,73 +1,67 @@
 /**
- * strength-tier.ts — lane strength (0-20) → SKILL_TIERS label + tier
- * colour + `+` modifier for half-step values.
+ * strength-tier.ts — lane strength (0–20) → 0.2-step quantization,
+ * 5 sub-tiers (0–4 micro-dots), SKILL_TIERS label, and tier colour.
  *
- * The engine's `formatLanes` helper (engine/src/engine/match.engine.ts)
- * divides the per-lane accumulator (raw 0-2000 magnitude) by 100
- * and rounds to 1 decimal, so the FE consumes 0-20 floats:
+ * Both the engine (`Team.updateSnapshot` / `MatchEngine.formatLanes`) and
+ * the tactics preview (`calculateFullStaminaLaneStrengths`) snap lane
+ * strengths down to 0.2 steps (.0 / .2 / .4 / .6 / .8):
  *
- *   7.0  -> L7 = "良好"        (no modifier, 0.0 remainder)
- *   7.5  -> L7 = "良好+"       (modifier, 0.5+ remainder)
- *   7.7  -> L7 = "良好+"
- *   8.0  -> L8 = "优秀"        (no modifier, exact integer)
- *   12.0 -> L12 = "顶尖"
- *   20.0 -> L20 = "化境"
+ *   7.00–7.19 -> 7.0  L7 = "稳固"  subLevel = 0  (○○○○)
+ *   7.20–7.39 -> 7.2  L7 = "稳固"  subLevel = 1  (●○○○)
+ *   7.40–7.59 -> 7.4  L7 = "稳固"  subLevel = 2  (●●○○)
+ *   7.60–7.79 -> 7.6  L7 = "稳固"  subLevel = 3  (●●●○)
+ *   7.80–7.99 -> 7.8  L7 = "稳固"  subLevel = 4  (●●●●)
+ *   8.00–8.19 -> 8.0  L8 = "优秀"  subLevel = 0  (○○○○)
  *
- * Why "lane strength" gets the SKILL_TIERS labels instead of a fresh
- * strength-tier table: the per-lane `atk` / `def` / `pos` aggregate is
- * the team's overall strength (11 players × contribution × multiplier
- * × laneMultiplier), so the same 0-20 scale that describes a single
- * player's skill describes the team's lane strength too. The
- * SKILL_TIERS 21-tier table already covers "无 / 糟糕 / ... / 化境"
- * and the `+` modifier pattern is the one stable across all 21 rungs.
- *
- * The locale string is consumed from `useLocale()` (next-intl) by
- * callers; this module is pure so the test suite can pin every
- * boundary without mounting React.
+ * Four dot slots encode all five sub-levels cleanly (0 filled = base of tier,
+ * 4 filled = one step below the next integer tier).
  */
 import { getSkillTierLabel, type SkillTierLocale } from "./skill-tier";
 import { signalAmber } from "./design-tokens";
 
-/**
- * `+` modifier appended to the tier label when the value's fractional
- * part rounds up to the next half-step (>= 0.5). Identical glyph in
- * zh + en; we deliberately do NOT route it through next-intl because
- * `+` is a numeric postfix not a translatable noun.
- */
-const PLUS_SUFFIX = "+";
+/** Number of micro-dot slots rendered per lane rating (encodes 5 states: 0..4). */
+export const LANE_SUB_DOT_COUNT = 4;
+
+export type LaneSubLevel = 0 | 1 | 2 | 3 | 4;
 
 /**
- * Map a 0-20 lane-strength float to `{ label, labelWithPlus }`.
+ * Floor a 0–20 lane strength down to the nearest 0.2 step (.0/.2/.4/.6/.8).
+ * Uses a tiny +1e-6 epsilon so binary float representations like 7.199999999999999
+ * land on 7.2 instead of falsely dropping to 7.0.
+ */
+export function quantizeLaneStrength(value: number): number {
+  if (!Number.isFinite(value)) {
+    if (Number.isNaN(value)) return 0;
+    return value > 0 ? 20 : 0;
+  }
+  const clamped = Math.max(0, Math.min(20, value));
+  const steps = Math.floor((clamped + 1e-6) * 5);
+  return Math.round(steps * 2) / 10;
+}
+
+/**
+ * Map a 0–20 lane-strength float to `{ label, quantized, subLevel, tierIndex }`.
  *
- * - `label` is the bare tier name (SKILL_TIERS index = floor(value)).
- * - `labelWithPlus` adds `+` when `value - floor(value) >= 0.5`. Exact
- *   integers always render without the suffix.
- * - Out-of-range inputs are clamped: `< 0` -> tier 0; `> 20` -> tier 20.
- * - NaN / non-finite inputs render the L0 "无 / None" label.
+ * - `quantized` is floored to 0.2 steps (`0.0, 0.2, 0.4, ..., 20.0`).
+ * - `tierIndex` is `Math.floor(quantized)` (`0..20`).
+ * - `subLevel` is `0 | 1 | 2 | 3 | 4` corresponding to `.0 / .2 / .4 / .6 / .8`.
+ * - `label` is the SKILL_TIERS name for `tierIndex`.
  */
 export function laneStrengthTier(
   value: number,
   locale: SkillTierLocale,
-): { label: string; labelWithPlus: string; hasPlus: boolean } {
-  // Non-finite inputs (NaN) get the L0 label; +/-Infinity clamps to
-  // the 0-20 endpoints so the FE never sees a missing tile.
-  let clamped: number;
-  if (!Number.isFinite(value)) {
-    if (Number.isNaN(value)) {
-      return { label: getSkillTierLabel(0, locale), labelWithPlus: getSkillTierLabel(0, locale), hasPlus: false };
-    }
-    clamped = value > 0 ? 20 : 0;
-  } else {
-    clamped = Math.max(0, Math.min(20, value));
-  }
-  const label = getSkillTierLabel(clamped, locale);
-  const frac = clamped - Math.floor(clamped);
-  const hasPlus = frac >= 0.5;
-  return {
-    label,
-    labelWithPlus: hasPlus ? `${label}${PLUS_SUFFIX}` : label,
-    hasPlus,
-  };
+): {
+  label: string;
+  quantized: number;
+  subLevel: LaneSubLevel;
+  tierIndex: number;
+} {
+  const quantized = quantizeLaneStrength(value);
+  const totalSteps = Math.round(quantized * 5); // 0..100 integer
+  const tierIndex = Math.floor(totalSteps / 5); // 0..20
+  const subLevel = (totalSteps % 5) as LaneSubLevel; // 0..4 (0 at 20.0)
+  const label = getSkillTierLabel(tierIndex, locale);
+  return { label, quantized, subLevel, tierIndex };
 }
 
 /**
@@ -79,7 +73,7 @@ export type LaneStrengthTierColor = "amber" | "green" | "blue" | "gray";
 
 export function laneStrengthTierColor(value: number): LaneStrengthTierColor {
   if (!Number.isFinite(value)) return "gray";
-  const clamped = Math.max(0, Math.min(20, value));
+  const clamped = quantizeLaneStrength(value);
   if (clamped >= 16) return "amber"; // 化境 tier
   if (clamped >= 12) return "green"; // 顶尖+ tier
   if (clamped >= 8)  return "blue";  // 优秀+ tier
@@ -87,11 +81,6 @@ export function laneStrengthTierColor(value: number): LaneStrengthTierColor {
 }
 
 export const LANE_STRENGTH_TIER_COLOR_HEX: Record<LaneStrengthTierColor, string> = {
-  // Matched to the same hue family MatchPlayerMarker uses for the
-  // 0-20 power rating chip (signalAmber / 22c55e / 60a5fa / 94a3b8), so a
-  // player whose `sr` lives in the same 0-20 bucket as the team's
-  // lane strength renders in the same accent — the user can
-  // visually link the two.
   amber: signalAmber,
   green: "#22c55e",
   blue:  "#60a5fa",

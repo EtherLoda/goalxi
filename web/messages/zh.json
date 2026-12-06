@@ -2878,6 +2878,9 @@
         "right": "右"
       },
       "infoAria": "查看战力说明",
+      "displayModeAria": "切换战力显示风格",
+      "modeNumeric": "数字",
+      "modeTier": "段位",
       "modalTitle": "战力说明",
       "modalSubtitle": "九个方块与球场九大区域一一对应，颜色由浅到深代表攻防层级。",
       "rowDesc": "横向三列对应左路、中路、右路；纵向三排自上而下依次为进攻（浅绿）、控球（中绿）、防守（深绿）。",

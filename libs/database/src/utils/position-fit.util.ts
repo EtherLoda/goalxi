@@ -135,17 +135,17 @@ const CF_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * CFL - Center Forward (Left) (偏左前锋)
- * Center: 52 + Left: 44 + Right: 4 = 100
+ * Center: 50 + Left: 46 + Right: 4 = 100
  */
 const CFL_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { finishing: 18, positioning: 8, strength: 6, composure: 4, pace: 2, dribbling: 2 },
-        possession: { passing: 4, dribbling: 4, strength: 2, composure: 2 },
+        possession: { passing: 2, dribbling: 4, strength: 2, composure: 2 },
         defense: {}
     },
     left: {
         attack: { pace: 10, finishing: 10, dribbling: 6, positioning: 4, composure: 2 },
-        possession: { passing: 6, dribbling: 4, composure: 2 },
+        possession: { passing: 8, dribbling: 4, composure: 2 },
         defense: {}
     },
     right: {
@@ -157,17 +157,17 @@ const CFL_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * CFR - Center Forward (Right) (偏右前锋)
- * Center: 52 + Right: 44 + Left: 4 = 100
+ * Center: 50 + Right: 46 + Left: 4 = 100
  */
 const CFR_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { finishing: 18, positioning: 8, strength: 6, composure: 4, pace: 2, dribbling: 2 },
-        possession: { passing: 4, dribbling: 4, strength: 2, composure: 2 },
+        possession: { passing: 2, dribbling: 4, strength: 2, composure: 2 },
         defense: {}
     },
     right: {
         attack: { pace: 10, finishing: 10, dribbling: 6, positioning: 4, composure: 2 },
-        possession: { passing: 6, dribbling: 4, composure: 2 },
+        possession: { passing: 8, dribbling: 4, composure: 2 },
         defense: {}
     },
     left: {
@@ -183,17 +183,17 @@ const CFR_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * LW - Left Wing (左边锋)
- * Left: 64 + Center: 32 + Right: 4 = 100
+ * Left: 70 + Center: 26 + Right: 4 = 100
  */
 const LW_WEIGHTS: PositionWeightMatrix = {
     left: {
         attack: { pace: 14, dribbling: 12, passing: 4, finishing: 4, positioning: 2, composure: 2, strength: 2 },
-        possession: { dribbling: 6, pace: 4, passing: 6, composure: 2 },
+        possession: { dribbling: 8, pace: 6, passing: 8, composure: 2 },
         defense: { pace: 2, defending: 2, positioning: 2 }
     },
     center: {
         attack: { finishing: 8, dribbling: 6, pace: 4, positioning: 2, composure: 2 },
-        possession: { dribbling: 4, passing: 4, pace: 2 },
+        possession: { dribbling: 2, passing: 2 },
         defense: {}
     },
     right: {
@@ -205,17 +205,17 @@ const LW_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * RW - Right Wing (右边锋)
- * Right: 64 + Center: 32 + Left: 4 = 100
+ * Right: 70 + Center: 26 + Left: 4 = 100
  */
 const RW_WEIGHTS: PositionWeightMatrix = {
     right: {
         attack: { pace: 14, dribbling: 12, passing: 4, finishing: 4, positioning: 2, composure: 2, strength: 2 },
-        possession: { dribbling: 6, pace: 4, passing: 6, composure: 2 },
+        possession: { dribbling: 8, pace: 6, passing: 8, composure: 2 },
         defense: { pace: 2, defending: 2, positioning: 2 }
     },
     center: {
         attack: { finishing: 8, dribbling: 6, pace: 4, positioning: 2, composure: 2 },
-        possession: { dribbling: 4, passing: 4, pace: 2 },
+        possession: { dribbling: 2, passing: 2 },
         defense: {}
     },
     left: {
@@ -253,17 +253,17 @@ const AM_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * AML - Attacking Midfielder (Left) (偏左前腰)
- * Center: 56 + Left: 40 + Right: 4 = 100
+ * Center: 52 + Left: 44 + Right: 4 = 100
  */
 const AML_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 8, dribbling: 8, finishing: 10, composure: 4, positioning: 2, pace: 2 },
-        possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, strength: 2 },
+        possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, strength: 2 },
         defense: { defending: 4, positioning: 2 }
     },
     left: {
         attack: { passing: 8, dribbling: 8, pace: 4, finishing: 2, composure: 4 },
-        possession: { passing: 6, dribbling: 4, positioning: 2, strength: 2 },
+        possession: { passing: 8, dribbling: 6, positioning: 2, strength: 2 },
         defense: {}
     },
     right: {
@@ -275,17 +275,17 @@ const AML_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * AMR - Attacking Midfielder (Right) (偏右前腰)
- * Center: 56 + Right: 40 + Left: 4 = 100
+ * Center: 52 + Right: 44 + Left: 4 = 100
  */
 const AMR_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 8, dribbling: 8, finishing: 10, composure: 4, positioning: 2, pace: 2 },
-        possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, strength: 2 },
+        possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, strength: 2 },
         defense: { defending: 4, positioning: 2 }
     },
     right: {
         attack: { passing: 8, dribbling: 8, pace: 4, finishing: 2, composure: 4 },
-        possession: { passing: 6, dribbling: 4, positioning: 2, strength: 2 },
+        possession: { passing: 8, dribbling: 6, positioning: 2, strength: 2 },
         defense: {}
     },
     left: {
@@ -323,18 +323,18 @@ const CM_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * CML - Central Midfielder (Left) (偏左中场)
- * Center: 44 + Left: 46 + Right: 10 = 100
+ * Center: 40 + Left: 50 + Right: 10 = 100
  * Keeps identical per-attribute total weights to CM so player fit ratings stay invariant.
  */
 const CML_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 4, dribbling: 4, finishing: 2, composure: 2 },
-        possession: { passing: 8, dribbling: 4, positioning: 4, composure: 4, strength: 2 },
+        possession: { passing: 6, dribbling: 2, positioning: 4, composure: 4, strength: 2 },
         defense: { defending: 4, positioning: 4, strength: 2 }
     },
     left: {
         attack: { passing: 8, dribbling: 4, finishing: 2 },
-        possession: { passing: 6, dribbling: 4, positioning: 4, strength: 2 },
+        possession: { passing: 8, dribbling: 6, positioning: 4, strength: 2 },
         defense: { defending: 8, positioning: 4, pace: 4 }
     },
     right: {
@@ -346,17 +346,17 @@ const CML_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * CMR - Central Midfielder (Right) (偏右中场)
- * Center: 44 + Right: 46 + Left: 10 = 100
+ * Center: 40 + Right: 50 + Left: 10 = 100
  */
 const CMR_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 4, dribbling: 4, finishing: 2, composure: 2 },
-        possession: { passing: 8, dribbling: 4, positioning: 4, composure: 4, strength: 2 },
+        possession: { passing: 6, dribbling: 2, positioning: 4, composure: 4, strength: 2 },
         defense: { defending: 4, positioning: 4, strength: 2 }
     },
     right: {
         attack: { passing: 8, dribbling: 4, finishing: 2 },
-        possession: { passing: 6, dribbling: 4, positioning: 4, strength: 2 },
+        possession: { passing: 8, dribbling: 6, positioning: 4, strength: 2 },
         defense: { defending: 8, positioning: 4, pace: 4 }
     },
     left: {
@@ -394,17 +394,17 @@ const DM_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * DML - Defensive Midfielder (Left) (偏左防守中场)
- * Center: 52 + Left: 48 + Right: 0 = 100
+ * Center: 48 + Left: 52 + Right: 0 = 100
  */
 const DML_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 4 },
-        possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, pace: 2 },
+        possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, pace: 2 },
         defense: { defending: 14, positioning: 4, strength: 8, composure: 4, pace: 2 }
     },
     left: {
         attack: { passing: 4 },
-        possession: { passing: 8, dribbling: 4, positioning: 4 },
+        possession: { passing: 10, dribbling: 6, positioning: 4 },
         defense: { defending: 12, positioning: 8, strength: 4, pace: 4 }
     },
     right: {
@@ -416,17 +416,17 @@ const DML_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * DMR - Defensive Midfielder (Right) (偏右防守中场)
- * Center: 52 + Right: 48 + Left: 0 = 100
+ * Center: 48 + Right: 52 + Left: 0 = 100
  */
 const DMR_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 4 },
-        possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, pace: 2 },
+        possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, pace: 2 },
         defense: { defending: 14, positioning: 4, strength: 8, composure: 4, pace: 2 }
     },
     right: {
         attack: { passing: 4 },
-        possession: { passing: 8, dribbling: 4, positioning: 4 },
+        possession: { passing: 10, dribbling: 6, positioning: 4 },
         defense: { defending: 12, positioning: 8, strength: 4, pace: 4 }
     },
     left: {
@@ -442,17 +442,17 @@ const DMR_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * WML - Wide Midfielder (Left) (左中场 — 攻守均衡边路)
- * Left: 62 + Center: 34 + Right: 4 = 100
+ * Left: 70 + Center: 26 + Right: 4 = 100
  */
 const WML_WEIGHTS: PositionWeightMatrix = {
     left: {
         attack: { pace: 10, dribbling: 8, passing: 4, finishing: 2 },
-        possession: { dribbling: 6, pace: 4, passing: 6, positioning: 2, composure: 2 },
+        possession: { dribbling: 6, pace: 6, passing: 8, positioning: 6, composure: 2 },
         defense: { defending: 10, positioning: 4, pace: 4, strength: 2 }
     },
     center: {
         attack: { finishing: 4, dribbling: 4, pace: 2, passing: 4, composure: 2 },
-        possession: { dribbling: 2, passing: 4, pace: 2, positioning: 6, strength: 2 },
+        possession: { dribbling: 2, passing: 2, positioning: 2, strength: 2 },
         defense: {}
     },
     right: {
@@ -464,17 +464,17 @@ const WML_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * WMR - Wide Midfielder (Right) (右中场 — 攻守均衡边路)
- * Right: 62 + Center: 34 + Left: 4 = 100
+ * Right: 70 + Center: 26 + Left: 4 = 100
  */
 const WMR_WEIGHTS: PositionWeightMatrix = {
     right: {
         attack: { pace: 10, dribbling: 8, passing: 4, finishing: 2 },
-        possession: { dribbling: 6, pace: 4, passing: 6, positioning: 2, composure: 2 },
+        possession: { dribbling: 6, pace: 6, passing: 8, positioning: 6, composure: 2 },
         defense: { defending: 10, positioning: 4, pace: 4, strength: 2 }
     },
     center: {
         attack: { finishing: 4, dribbling: 4, pace: 2, passing: 4, composure: 2 },
-        possession: { dribbling: 2, passing: 4, pace: 2, positioning: 6, strength: 2 },
+        possession: { dribbling: 2, passing: 2, positioning: 2, strength: 2 },
         defense: {}
     },
     left: {
@@ -512,18 +512,18 @@ const CB_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * CBL - Center Back (Left) (偏左中后卫)
- * Center: 44 + Left: 48 + Right: 8 = 100
+ * Center: 42 + Left: 50 + Right: 8 = 100
  * Keeps identical per-attribute total weights to CB while shifting flank cover to the left.
  */
 const CBL_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 2 },
-        possession: { passing: 4, dribbling: 4, composure: 2 },
+        possession: { passing: 2, dribbling: 4, composure: 2 },
         defense: { defending: 14, positioning: 6, strength: 8, pace: 2, composure: 2 }
     },
     left: {
         attack: { passing: 2 },
-        possession: { passing: 4, composure: 4 },
+        possession: { passing: 6, composure: 4 },
         defense: { defending: 20, positioning: 8, strength: 4, pace: 6 }
     },
     right: {
@@ -535,17 +535,17 @@ const CBL_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * CBR - Center Back (Right) (偏右中后卫)
- * Center: 44 + Right: 48 + Left: 8 = 100
+ * Center: 42 + Right: 50 + Left: 8 = 100
  */
 const CBR_WEIGHTS: PositionWeightMatrix = {
     center: {
         attack: { passing: 2 },
-        possession: { passing: 4, dribbling: 4, composure: 2 },
+        possession: { passing: 2, dribbling: 4, composure: 2 },
         defense: { defending: 14, positioning: 6, strength: 8, pace: 2, composure: 2 }
     },
     right: {
         attack: { passing: 2 },
-        possession: { passing: 4, composure: 4 },
+        possession: { passing: 6, composure: 4 },
         defense: { defending: 20, positioning: 8, strength: 4, pace: 6 }
     },
     left: {
@@ -557,17 +557,17 @@ const CBR_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * LB - Left Back (左后卫)
- * Left: 78 + Center: 18 + Right: 4 = 100
+ * Left: 80 + Center: 16 + Right: 4 = 100
  */
 const LB_WEIGHTS: PositionWeightMatrix = {
     left: {
         attack: { passing: 4, dribbling: 4, pace: 6, finishing: 2, composure: 2 },
-        possession: { passing: 6, dribbling: 4, pace: 2, composure: 2 },
+        possession: { passing: 8, dribbling: 4, pace: 2, composure: 2 },
         defense: { defending: 20, positioning: 12, pace: 8, strength: 4, composure: 2 }
     },
     center: {
         attack: {},
-        possession: { passing: 2, dribbling: 2 },
+        possession: { dribbling: 2 },
         defense: { defending: 8, positioning: 2, pace: 2, strength: 2 }
     },
     right: {
@@ -579,17 +579,17 @@ const LB_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * RB - Right Back (右后卫)
- * Right: 78 + Center: 18 + Left: 4 = 100
+ * Right: 80 + Center: 16 + Left: 4 = 100
  */
 const RB_WEIGHTS: PositionWeightMatrix = {
     right: {
         attack: { passing: 4, dribbling: 4, pace: 6, finishing: 2, composure: 2 },
-        possession: { passing: 6, dribbling: 4, pace: 2, composure: 2 },
+        possession: { passing: 8, dribbling: 4, pace: 2, composure: 2 },
         defense: { defending: 20, positioning: 12, pace: 8, strength: 4, composure: 2 }
     },
     center: {
         attack: {},
-        possession: { passing: 2, dribbling: 2 },
+        possession: { dribbling: 2 },
         defense: { defending: 8, positioning: 2, pace: 2, strength: 2 }
     },
     left: {
@@ -601,17 +601,17 @@ const RB_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * WBL - Wing Back (Left) (左翼卫)
- * Left: 74 + Center: 22 + Right: 4 = 100
+ * Left: 80 + Center: 16 + Right: 4 = 100
  */
 const WBL_WEIGHTS: PositionWeightMatrix = {
     left: {
         attack: { pace: 10, passing: 6, dribbling: 6, finishing: 4, strength: 2, composure: 2 },
-        possession: { passing: 6, dribbling: 4, pace: 4, composure: 2 },
+        possession: { passing: 8, dribbling: 6, pace: 6, composure: 2 },
         defense: { defending: 14, positioning: 6, pace: 4, strength: 4 }
     },
     center: {
         attack: {},
-        possession: { passing: 2, dribbling: 4, pace: 2, composure: 2 },
+        possession: { dribbling: 2, composure: 2 },
         defense: { defending: 6, positioning: 2, pace: 2, strength: 2 }
     },
     right: {
@@ -623,17 +623,17 @@ const WBL_WEIGHTS: PositionWeightMatrix = {
 
 /**
  * WBR - Wing Back (Right) (右翼卫)
- * Right: 74 + Center: 22 + Left: 4 = 100
+ * Right: 80 + Center: 16 + Left: 4 = 100
  */
 const WBR_WEIGHTS: PositionWeightMatrix = {
     right: {
         attack: { pace: 10, passing: 6, dribbling: 6, finishing: 4, strength: 2, composure: 2 },
-        possession: { passing: 6, dribbling: 4, pace: 4, composure: 2 },
+        possession: { passing: 8, dribbling: 6, pace: 6, composure: 2 },
         defense: { defending: 14, positioning: 6, pace: 4, strength: 4 }
     },
     center: {
         attack: {},
-        possession: { passing: 2, dribbling: 4, pace: 2, composure: 2 },
+        possession: { dribbling: 2, composure: 2 },
         defense: { defending: 6, positioning: 2, pace: 2, strength: 2 }
     },
     left: {

@@ -2878,6 +2878,9 @@
         "right": "R"
       },
       "infoAria": "View 3x3 strength grid guide",
+      "displayModeAria": "Switch strength display style",
+      "modeNumeric": "Num",
+      "modeTier": "Tier",
       "modalTitle": "3×3 Strength Grid Guide",
       "modalSubtitle": "Each tile maps directly to one of the 9 pitch zones, shaded light to deep from attack to defense.",
       "rowDesc": "Columns map left to right (Left / Center / Right). Rows run top to bottom: Attack (light green), Possession (mid green), and Defense (deep green).",

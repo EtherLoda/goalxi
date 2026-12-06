@@ -1,23 +1,44 @@
 /**
- * strength-tier.spec.ts — pin the 0-20 -> SKILL_TIERS label mapping
- * and the `+` modifier threshold. Locks the contract that
- * `LaneBreakdown.tsx` and `StatsResult.tsx` rely on so a future
- * engine-side `formatLanes` refactor (e.g. switching the `/100`
- * scale) cannot silently shift the label the user sees.
+ * strength-tier.spec.ts — pin the 0–20 -> 0.2-step quantization,
+ * 5-sub-tier (0..4 micro-dots), and SKILL_TIERS label mapping used by
+ * `LaneStrengthPreview.tsx`, `LaneBreakdown.tsx`, and `StatsResult.tsx`.
  */
 import {
+  quantizeLaneStrength,
   laneStrengthTier,
   laneStrengthTierColor,
   LANE_STRENGTH_TIER_COLOR_HEX,
 } from "./strength-tier";
 
+describe("quantizeLaneStrength", () => {
+  it("floors values cleanly onto the 0.2 grid (.0 / .2 / .4 / .6 / .8)", () => {
+    expect(quantizeLaneStrength(7.0)).toBe(7.0);
+    expect(quantizeLaneStrength(7.19)).toBe(7.0);
+    expect(quantizeLaneStrength(7.2)).toBe(7.2);
+    expect(quantizeLaneStrength(7.23)).toBe(7.2);
+    expect(quantizeLaneStrength(7.31)).toBe(7.2);
+    expect(quantizeLaneStrength(7.39)).toBe(7.2);
+    expect(quantizeLaneStrength(7.4)).toBe(7.4);
+    expect(quantizeLaneStrength(7.59)).toBe(7.4);
+    expect(quantizeLaneStrength(7.6)).toBe(7.6);
+    expect(quantizeLaneStrength(7.79)).toBe(7.6);
+    expect(quantizeLaneStrength(7.8)).toBe(7.8);
+    expect(quantizeLaneStrength(7.99)).toBe(7.8);
+    expect(quantizeLaneStrength(8.0)).toBe(8.0);
+  });
+
+  it("clamps out-of-range and non-finite inputs safely", () => {
+    expect(quantizeLaneStrength(-3)).toBe(0);
+    expect(quantizeLaneStrength(25)).toBe(20);
+    expect(quantizeLaneStrength(NaN)).toBe(0);
+    expect(quantizeLaneStrength(Infinity)).toBe(20);
+    expect(quantizeLaneStrength(-Infinity)).toBe(0);
+  });
+});
+
 describe("laneStrengthTier", () => {
-  describe("integer values render without the `+` modifier", () => {
-    // Pin the integer -> SKILL_TIERS label mapping. The /- on each
-    // row is the explicit `label` (no `+`), which the lane UI
-    // shows as the primary text.
+  describe("integer values map to subLevel 0", () => {
     const cases: Array<[number, string, string]> = [
-      // [value, zh, en]
       [0, "无", "None"],
       [1, "糟糕", "Terrible"],
       [4, "一般", "Average"],
@@ -30,101 +51,77 @@ describe("laneStrengthTier", () => {
       [20, "化境", "Beyond Compare"],
     ];
     for (const [value, zh, en] of cases) {
-      it(`value ${value} -> "${zh}" (zh) / "${en}" (en)`, () => {
-        expect(laneStrengthTier(value, "zh").label).toBe(zh);
-        expect(laneStrengthTier(value, "en").label).toBe(en);
+      it(`value ${value} -> "${zh}" (zh) / "${en}" (en), subLevel=0`, () => {
+        const resZh = laneStrengthTier(value, "zh");
+        const resEn = laneStrengthTier(value, "en");
+        expect(resZh.label).toBe(zh);
+        expect(resEn.label).toBe(en);
+        expect(resZh.subLevel).toBe(0);
+        expect(resZh.quantized).toBe(value);
       });
     }
   });
 
-  describe("half-step `+` modifier", () => {
-    // The user-facing rule: any value whose fractional part is >= 0.5
-    // gets a `+` suffix on the floor() tier. Exact integers never
-    // get the suffix. This is the load-bearing case for the live
-    // page's `lane strength 7.7 -> 良好+` display.
-    it("value 7.7 -> L7 + `+` (solid+)", () => {
-      const zh = laneStrengthTier(7.7, "zh");
+  describe("five sub-tiers per integer rung (0..4 micro-dots)", () => {
+    it.each([
+      [7.0, 7.0, 0],
+      [7.19, 7.0, 0],
+      [7.23, 7.2, 1],
+      [7.31, 7.2, 1],
+      [7.45, 7.4, 2],
+      [7.68, 7.6, 3],
+      [7.99, 7.8, 4],
+    ] as const)("value %s -> quantized %s, subLevel %s", (val, q, sub) => {
+      const zh = laneStrengthTier(val, "zh");
       expect(zh.label).toBe("稳固");
-      expect(zh.hasPlus).toBe(true);
-      expect(zh.labelWithPlus).toBe("稳固+");
-
-      const en = laneStrengthTier(7.7, "en");
-      expect(en.label).toBe("Solid");
-      expect(en.hasPlus).toBe(true);
-      expect(en.labelWithPlus).toBe("Solid+");
+      expect(zh.tierIndex).toBe(7);
+      expect(zh.quantized).toBe(q);
+      expect(zh.subLevel).toBe(sub);
     });
 
-    it("value 7.0 -> L7 only (no `+`)", () => {
-      // Exact integer — the user prompt example for the "no modifier" case.
-      const zh = laneStrengthTier(7.0, "zh");
-      expect(zh.hasPlus).toBe(false);
-      expect(zh.labelWithPlus).toBe("稳固");
-    });
-
-    it("value 7.4 -> L7 only (fractional below 0.5 threshold)", () => {
-      // 0.4 < 0.5 -> no modifier. This pins the threshold so a future
-      // rounding-mode change can't drift it to e.g. 0.25 or 0.499.
-      expect(laneStrengthTier(7.4, "zh").hasPlus).toBe(false);
-    });
-
-    it("value 7.5 -> L7 + (0.5 exact -> modifier on)", () => {
-      // Boundary case. JS's `0.5 >= 0.5` is true, so the suffix
-      // appears at the exact half-step.
-      expect(laneStrengthTier(7.5, "zh").hasPlus).toBe(true);
-    });
-
-    it("value 8.0 -> L8 (no modifier on the next tier)", () => {
-      // The `+` suffix stays attached to the *floor* tier, never
-      // rounds up to the next tier. 8.0 is exactly L8 = "优秀"
-      // with no `+`.
-      expect(laneStrengthTier(8.0, "zh").labelWithPlus).toBe("优秀");
-    });
-
-    it("value 12.5 -> L12 + (顶尖+)", () => {
-      expect(laneStrengthTier(12.5, "zh").labelWithPlus).toBe("顶尖+");
-      expect(laneStrengthTier(12.5, "en").labelWithPlus).toBe("Apex+");
+    it("promotes cleanly at 8.0 to L8 with subLevel 0", () => {
+      const res = laneStrengthTier(8.0, "zh");
+      expect(res.label).toBe("优秀");
+      expect(res.tierIndex).toBe(8);
+      expect(res.quantized).toBe(8.0);
+      expect(res.subLevel).toBe(0);
     });
   });
 
   describe("clamping", () => {
     it("value < 0 -> tier 0 (None)", () => {
-      expect(laneStrengthTier(-3, "zh").label).toBe("无");
-      expect(laneStrengthTier(-3, "en").label).toBe("None");
+      expect(laneStrengthTier(-3, "zh")).toMatchObject({ label: "无", quantized: 0, subLevel: 0 });
+      expect(laneStrengthTier(-3, "en")).toMatchObject({ label: "None", quantized: 0, subLevel: 0 });
     });
 
     it("value > 20 -> tier 20 (Beyond Compare / 化境)", () => {
-      expect(laneStrengthTier(25, "zh").label).toBe("化境");
-      expect(laneStrengthTier(25, "en").label).toBe("Beyond Compare");
+      expect(laneStrengthTier(25, "zh")).toMatchObject({ label: "化境", quantized: 20, subLevel: 0 });
+      expect(laneStrengthTier(25, "en")).toMatchObject({ label: "Beyond Compare", quantized: 20, subLevel: 0 });
     });
 
-    it("value NaN / Infinity -> tier 0 fallback", () => {
-      // Defensive: the snapshot pipeline can hand us a missing
-      // `ls[lane].atk` for a 0-0 abandoned sim; the previous
-      // behaviour was to render the empty number; here we
-      // collapse it to the L0 label so the tile is never blank.
-      expect(laneStrengthTier(NaN, "zh").label).toBe("无");
-      expect(laneStrengthTier(Infinity, "zh").label).toBe("化境");
+    it("value NaN / Infinity -> safe fallbacks", () => {
+      expect(laneStrengthTier(NaN, "zh")).toMatchObject({ label: "无", quantized: 0, subLevel: 0 });
+      expect(laneStrengthTier(Infinity, "zh")).toMatchObject({ label: "化境", quantized: 20, subLevel: 0 });
     });
   });
 });
 
 describe("laneStrengthTierColor", () => {
   it("clamps to the 0-20 range and pins the 4-band ramp", () => {
-    // [value, expected color]
     const cases: Array<[number, "amber" | "green" | "blue" | "gray"]> = [
-      [-1, "gray"], // below 0 -> gray
+      [-1, "gray"],
       [0, "gray"],
-      [4, "gray"], // < 8
+      [4, "gray"],
       [7.9, "gray"],
-      [8, "blue"], // 优秀 tier
+      [8, "blue"],
       [11, "blue"],
       [11.9, "blue"],
-      [12, "green"], // 顶尖+ tier
+      [12, "green"],
       [15.9, "green"],
-      [16, "amber"], // 化境 tier
+      [16, "amber"],
       [20, "amber"],
-      [25, "amber"], // clamp
-      [NaN, "gray"], // defensive fallback
+      [25, "amber"],
+      [NaN, "gray"],
     ];
     for (const [v, expected] of cases) {
       expect(laneStrengthTierColor(v)).toBe(expected);

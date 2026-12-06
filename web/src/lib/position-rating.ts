@@ -74,12 +74,12 @@ const CF_WEIGHTS: OutfieldMatrix = {
 const CFL_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { finishing: 18, positioning: 8, strength: 6, composure: 4, pace: 2, dribbling: 2 },
-    possession: { passing: 4, dribbling: 4, strength: 2, composure: 2 },
+    possession: { passing: 2, dribbling: 4, strength: 2, composure: 2 },
     defense: {},
   },
   left: {
     attack: { pace: 10, finishing: 10, dribbling: 6, positioning: 4, composure: 2 },
-    possession: { passing: 6, dribbling: 4, composure: 2 },
+    possession: { passing: 8, dribbling: 4, composure: 2 },
     defense: {},
   },
   right: {
@@ -92,12 +92,12 @@ const CFL_WEIGHTS: OutfieldMatrix = {
 const CFR_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { finishing: 18, positioning: 8, strength: 6, composure: 4, pace: 2, dribbling: 2 },
-    possession: { passing: 4, dribbling: 4, strength: 2, composure: 2 },
+    possession: { passing: 2, dribbling: 4, strength: 2, composure: 2 },
     defense: {},
   },
   right: {
     attack: { pace: 10, finishing: 10, dribbling: 6, positioning: 4, composure: 2 },
-    possession: { passing: 6, dribbling: 4, composure: 2 },
+    possession: { passing: 8, dribbling: 4, composure: 2 },
     defense: {},
   },
   left: {
@@ -110,12 +110,12 @@ const CFR_WEIGHTS: OutfieldMatrix = {
 const LW_WEIGHTS: OutfieldMatrix = {
   left: {
     attack: { pace: 14, dribbling: 12, passing: 4, finishing: 4, positioning: 2, composure: 2, strength: 2 },
-    possession: { dribbling: 6, pace: 4, passing: 6, composure: 2 },
+    possession: { dribbling: 8, pace: 6, passing: 8, composure: 2 },
     defense: { pace: 2, defending: 2, positioning: 2 },
   },
   center: {
     attack: { finishing: 8, dribbling: 6, pace: 4, positioning: 2, composure: 2 },
-    possession: { dribbling: 4, passing: 4, pace: 2 },
+    possession: { dribbling: 2, passing: 2 },
     defense: {},
   },
   right: {
@@ -128,12 +128,12 @@ const LW_WEIGHTS: OutfieldMatrix = {
 const RW_WEIGHTS: OutfieldMatrix = {
   right: {
     attack: { pace: 14, dribbling: 12, passing: 4, finishing: 4, positioning: 2, composure: 2, strength: 2 },
-    possession: { dribbling: 6, pace: 4, passing: 6, composure: 2 },
+    possession: { dribbling: 8, pace: 6, passing: 8, composure: 2 },
     defense: { pace: 2, defending: 2, positioning: 2 },
   },
   center: {
     attack: { finishing: 8, dribbling: 6, pace: 4, positioning: 2, composure: 2 },
-    possession: { dribbling: 4, passing: 4, pace: 2 },
+    possession: { dribbling: 2, passing: 2 },
     defense: {},
   },
   left: {
@@ -164,12 +164,12 @@ const AM_WEIGHTS: OutfieldMatrix = {
 const AML_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 8, dribbling: 8, finishing: 10, composure: 4, positioning: 2, pace: 2 },
-    possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, strength: 2 },
+    possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, strength: 2 },
     defense: { defending: 4, positioning: 2 },
   },
   left: {
     attack: { passing: 8, dribbling: 8, pace: 4, finishing: 2, composure: 4 },
-    possession: { passing: 6, dribbling: 4, positioning: 2, strength: 2 },
+    possession: { passing: 8, dribbling: 6, positioning: 2, strength: 2 },
     defense: {},
   },
   right: {
@@ -182,12 +182,12 @@ const AML_WEIGHTS: OutfieldMatrix = {
 const AMR_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 8, dribbling: 8, finishing: 10, composure: 4, positioning: 2, pace: 2 },
-    possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, strength: 2 },
+    possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, strength: 2 },
     defense: { defending: 4, positioning: 2 },
   },
   right: {
     attack: { passing: 8, dribbling: 8, pace: 4, finishing: 2, composure: 4 },
-    possession: { passing: 6, dribbling: 4, positioning: 2, strength: 2 },
+    possession: { passing: 8, dribbling: 6, positioning: 2, strength: 2 },
     defense: {},
   },
   left: {
@@ -218,12 +218,12 @@ const CM_WEIGHTS: OutfieldMatrix = {
 const CML_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 4, dribbling: 4, finishing: 2, composure: 2 },
-    possession: { passing: 8, dribbling: 4, positioning: 4, composure: 4, strength: 2 },
+    possession: { passing: 6, dribbling: 2, positioning: 4, composure: 4, strength: 2 },
     defense: { defending: 4, positioning: 4, strength: 2 },
   },
   left: {
     attack: { passing: 8, dribbling: 4, finishing: 2 },
-    possession: { passing: 6, dribbling: 4, positioning: 4, strength: 2 },
+    possession: { passing: 8, dribbling: 6, positioning: 4, strength: 2 },
     defense: { defending: 8, positioning: 4, pace: 4 },
   },
   right: {
@@ -236,12 +236,12 @@ const CML_WEIGHTS: OutfieldMatrix = {
 const CMR_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 4, dribbling: 4, finishing: 2, composure: 2 },
-    possession: { passing: 8, dribbling: 4, positioning: 4, composure: 4, strength: 2 },
+    possession: { passing: 6, dribbling: 2, positioning: 4, composure: 4, strength: 2 },
     defense: { defending: 4, positioning: 4, strength: 2 },
   },
   right: {
     attack: { passing: 8, dribbling: 4, finishing: 2 },
-    possession: { passing: 6, dribbling: 4, positioning: 4, strength: 2 },
+    possession: { passing: 8, dribbling: 6, positioning: 4, strength: 2 },
     defense: { defending: 8, positioning: 4, pace: 4 },
   },
   left: {
@@ -272,12 +272,12 @@ const DM_WEIGHTS: OutfieldMatrix = {
 const DML_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 4 },
-    possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, pace: 2 },
+    possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, pace: 2 },
     defense: { defending: 14, positioning: 4, strength: 8, composure: 4, pace: 2 },
   },
   left: {
     attack: { passing: 4 },
-    possession: { passing: 8, dribbling: 4, positioning: 4 },
+    possession: { passing: 10, dribbling: 6, positioning: 4 },
     defense: { defending: 12, positioning: 8, strength: 4, pace: 4 },
   },
   right: {
@@ -290,12 +290,12 @@ const DML_WEIGHTS: OutfieldMatrix = {
 const DMR_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 4 },
-    possession: { passing: 6, dribbling: 4, positioning: 2, composure: 2, pace: 2 },
+    possession: { passing: 4, dribbling: 2, positioning: 2, composure: 2, pace: 2 },
     defense: { defending: 14, positioning: 4, strength: 8, composure: 4, pace: 2 },
   },
   right: {
     attack: { passing: 4 },
-    possession: { passing: 8, dribbling: 4, positioning: 4 },
+    possession: { passing: 10, dribbling: 6, positioning: 4 },
     defense: { defending: 12, positioning: 8, strength: 4, pace: 4 },
   },
   left: {
@@ -308,12 +308,12 @@ const DMR_WEIGHTS: OutfieldMatrix = {
 const WML_WEIGHTS: OutfieldMatrix = {
   left: {
     attack: { pace: 10, dribbling: 8, passing: 4, finishing: 2 },
-    possession: { dribbling: 6, pace: 4, passing: 6, positioning: 2, composure: 2 },
+    possession: { dribbling: 6, pace: 6, passing: 8, positioning: 6, composure: 2 },
     defense: { defending: 10, positioning: 4, pace: 4, strength: 2 },
   },
   center: {
     attack: { finishing: 4, dribbling: 4, pace: 2, passing: 4, composure: 2 },
-    possession: { dribbling: 2, passing: 4, pace: 2, positioning: 6, strength: 2 },
+    possession: { dribbling: 2, passing: 2, positioning: 2, strength: 2 },
     defense: {},
   },
   right: {
@@ -326,12 +326,12 @@ const WML_WEIGHTS: OutfieldMatrix = {
 const WMR_WEIGHTS: OutfieldMatrix = {
   right: {
     attack: { pace: 10, dribbling: 8, passing: 4, finishing: 2 },
-    possession: { dribbling: 6, pace: 4, passing: 6, positioning: 2, composure: 2 },
+    possession: { dribbling: 6, pace: 6, passing: 8, positioning: 6, composure: 2 },
     defense: { defending: 10, positioning: 4, pace: 4, strength: 2 },
   },
   center: {
     attack: { finishing: 4, dribbling: 4, pace: 2, passing: 4, composure: 2 },
-    possession: { dribbling: 2, passing: 4, pace: 2, positioning: 6, strength: 2 },
+    possession: { dribbling: 2, passing: 2, positioning: 2, strength: 2 },
     defense: {},
   },
   left: {
@@ -362,12 +362,12 @@ const CB_WEIGHTS: OutfieldMatrix = {
 const CBL_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 2 },
-    possession: { passing: 4, dribbling: 4, composure: 2 },
+    possession: { passing: 2, dribbling: 4, composure: 2 },
     defense: { defending: 14, positioning: 6, strength: 8, pace: 2, composure: 2 },
   },
   left: {
     attack: { passing: 2 },
-    possession: { passing: 4, composure: 4 },
+    possession: { passing: 6, composure: 4 },
     defense: { defending: 20, positioning: 8, strength: 4, pace: 6 },
   },
   right: {
@@ -380,12 +380,12 @@ const CBL_WEIGHTS: OutfieldMatrix = {
 const CBR_WEIGHTS: OutfieldMatrix = {
   center: {
     attack: { passing: 2 },
-    possession: { passing: 4, dribbling: 4, composure: 2 },
+    possession: { passing: 2, dribbling: 4, composure: 2 },
     defense: { defending: 14, positioning: 6, strength: 8, pace: 2, composure: 2 },
   },
   right: {
     attack: { passing: 2 },
-    possession: { passing: 4, composure: 4 },
+    possession: { passing: 6, composure: 4 },
     defense: { defending: 20, positioning: 8, strength: 4, pace: 6 },
   },
   left: {
@@ -398,12 +398,12 @@ const CBR_WEIGHTS: OutfieldMatrix = {
 const LB_WEIGHTS: OutfieldMatrix = {
   left: {
     attack: { passing: 4, dribbling: 4, pace: 6, finishing: 2, composure: 2 },
-    possession: { passing: 6, dribbling: 4, pace: 2, composure: 2 },
+    possession: { passing: 8, dribbling: 4, pace: 2, composure: 2 },
     defense: { defending: 20, positioning: 12, pace: 8, strength: 4, composure: 2 },
   },
   center: {
     attack: {},
-    possession: { passing: 2, dribbling: 2 },
+    possession: { dribbling: 2 },
     defense: { defending: 8, positioning: 2, pace: 2, strength: 2 },
   },
   right: {
@@ -416,12 +416,12 @@ const LB_WEIGHTS: OutfieldMatrix = {
 const RB_WEIGHTS: OutfieldMatrix = {
   right: {
     attack: { passing: 4, dribbling: 4, pace: 6, finishing: 2, composure: 2 },
-    possession: { passing: 6, dribbling: 4, pace: 2, composure: 2 },
+    possession: { passing: 8, dribbling: 4, pace: 2, composure: 2 },
     defense: { defending: 20, positioning: 12, pace: 8, strength: 4, composure: 2 },
   },
   center: {
     attack: {},
-    possession: { passing: 2, dribbling: 2 },
+    possession: { dribbling: 2 },
     defense: { defending: 8, positioning: 2, pace: 2, strength: 2 },
   },
   left: {
@@ -434,12 +434,12 @@ const RB_WEIGHTS: OutfieldMatrix = {
 const WBL_WEIGHTS: OutfieldMatrix = {
   left: {
     attack: { pace: 10, passing: 6, dribbling: 6, finishing: 4, strength: 2, composure: 2 },
-    possession: { passing: 6, dribbling: 4, pace: 4, composure: 2 },
+    possession: { passing: 8, dribbling: 6, pace: 6, composure: 2 },
     defense: { defending: 14, positioning: 6, pace: 4, strength: 4 },
   },
   center: {
     attack: {},
-    possession: { passing: 2, dribbling: 4, pace: 2, composure: 2 },
+    possession: { dribbling: 2, composure: 2 },
     defense: { defending: 6, positioning: 2, pace: 2, strength: 2 },
   },
   right: {
@@ -452,12 +452,12 @@ const WBL_WEIGHTS: OutfieldMatrix = {
 const WBR_WEIGHTS: OutfieldMatrix = {
   right: {
     attack: { pace: 10, passing: 6, dribbling: 6, finishing: 4, strength: 2, composure: 2 },
-    possession: { passing: 6, dribbling: 4, pace: 4, composure: 2 },
+    possession: { passing: 8, dribbling: 6, pace: 6, composure: 2 },
     defense: { defending: 14, positioning: 6, pace: 4, strength: 4 },
   },
   center: {
     attack: {},
-    possession: { passing: 2, dribbling: 4, pace: 2, composure: 2 },
+    possession: { dribbling: 2, composure: 2 },
     defense: { defending: 6, positioning: 2, pace: 2, strength: 2 },
   },
   left: {
@@ -726,7 +726,9 @@ export function calculateFullStaminaLaneStrengths(
     const tm = tacticMults?.[lane];
     for (const phase of PHASES) {
       const scaled = raw[lane][phase] * wm * (tm ? tm[phase] : 1);
-      result[lane][phase] = Math.round((scaled / 100) * 10) / 10;
+      // Match Team.updateSnapshot() 0.2 floor step (.0 / .2 / .4 / .6 / .8)
+      const inScale = Math.max(0, scaled / 100);
+      result[lane][phase] = Math.round(Math.floor((inScale + 1e-6) * 5) * 2) / 10;
     }
   }
 

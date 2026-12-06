@@ -24,6 +24,7 @@ import {
   laneStrengthTier,
   laneStrengthTierColor,
 } from '@/lib/strength-tier';
+import { SubTierDots } from '@/components/ui/SubTierDots';
 
 export interface LaneStrength {
   attack: number;
@@ -85,23 +86,6 @@ export function LaneBreakdown({
   // locale union ('zh' | 'en') — the app only registers
   // those two.
   const locale = useLocale() as 'zh' | 'en';
-
-  // Display helper for the sub-line: lane strength is a 0-20
-  // float, the sub-line shows the rounded integer with a `+`
-  // suffix for the half-step (>= 0.5). The primary text on
-  // the tile is the SKILL_TIERS label (see below); this
-  // helper is the secondary `7` / `7+` / `8` line the
-  // user keeps below the tier name. We hide the 1-decimal
-  // value entirely — the user said "不显示具体数字 7.7" so
-  // the tile reads as `7` / `7+` / `8`, not `7.0` / `7.7` /
-  // `8.0`. The raw float is still the bar-width source, so
-  // the visual ratio is unchanged.
-  const compact = (v: number): string => {
-    if (!Number.isFinite(v)) return '0';
-    const clamped = Math.max(0, Math.min(20, v));
-    const base = Math.floor(clamped);
-    return clamped - base >= 0.5 ? `${base}+` : `${base}`;
-  };
   return (
     <div className="glass-panel rounded-2xl p-4 shrink-0">
       {/* Header */}
@@ -189,26 +173,23 @@ export function LaneBreakdown({
                   //                "不显示具体数字 7.7".
                   // The raw 0-20 float still drives the bar
                   // width.
-                  const homeVal = home[metric.key];
-                  const awayVal = away[metric.key];
-                  const homeTier = laneStrengthTier(homeVal, locale);
-                  const awayTier = laneStrengthTier(awayVal, locale);
+                  const homeTier = laneStrengthTier(home[metric.key], locale);
+                  const awayTier = laneStrengthTier(away[metric.key], locale);
                   const homeCol =
                     LANE_STRENGTH_TIER_COLOR_HEX[
-                      laneStrengthTierColor(homeVal)
+                      laneStrengthTierColor(homeTier.quantized)
                     ];
                   const awayCol =
                     LANE_STRENGTH_TIER_COLOR_HEX[
-                      laneStrengthTierColor(awayVal)
+                      laneStrengthTierColor(awayTier.quantized)
                     ];
-                  // Bar width on the raw float (1-decimal
-                  // precision is fine for the visual ratio).
-                  // Use the max of the two so the longer bar
-                  // fills its half (50% of the total width caps
-                  // either side so they always meet in the middle).
-                  const peak = Math.max(homeVal, awayVal, 1);
-                  const homePct = (homeVal / peak) * 50;
-                  const awayPct = (awayVal / peak) * 50;
+                  const peak = Math.max(
+                    homeTier.quantized,
+                    awayTier.quantized,
+                    1,
+                  );
+                  const homePct = (homeTier.quantized / peak) * 50;
+                  const awayPct = (awayTier.quantized / peak) * 50;
 
                   return (
                     <div
@@ -219,19 +200,22 @@ export function LaneBreakdown({
                         {metric.short}
                       </span>
 
-                      {/* Home: tier label + integer sub-line + bar */}
+                      {/* Home: tier label + 0..4 micro-dots + bar */}
                       <div className="flex items-center gap-1 min-w-0">
-                        <div className="flex flex-col items-end shrink-0 w-[60px]">
+                        <div className="flex flex-col items-end gap-0.5 shrink-0 w-[60px]">
                           <span
                             className="font-headline font-bold text-label leading-tight"
                             style={{ color: homeCol }}
-                            title={`Lane strength ${homeVal.toFixed(1)} / 20`}
+                            title={`${homeTier.label} (${homeTier.quantized.toFixed(1)} / 20)`}
                           >
-                            {homeTier.labelWithPlus}
+                            {homeTier.label}
                           </span>
-                          <span className="font-mono tabular-nums text-[8px] text-on-surface-variant/40 leading-none">
-                            {compact(homeVal)}
-                          </span>
+                          <SubTierDots
+                            subLevel={homeTier.subLevel}
+                            activeColor={homeCol}
+                            inactiveColor="rgba(255, 255, 255, 0.14)"
+                            size="xs"
+                          />
                         </div>
                         <div className="flex-1 h-1.5 bg-surface-container-high/40 rounded-full overflow-hidden">
                           <div
@@ -245,7 +229,7 @@ export function LaneBreakdown({
                         </div>
                       </div>
 
-                      {/* Away: bar + tier label + integer sub-line */}
+                      {/* Away: bar + tier label + 0..4 micro-dots */}
                       <div className="flex items-center gap-1 min-w-0">
                         <div className="flex-1 h-1.5 bg-surface-container-high/40 rounded-full overflow-hidden flex justify-end">
                           <div
@@ -257,17 +241,20 @@ export function LaneBreakdown({
                             }}
                           />
                         </div>
-                        <div className="flex flex-col items-start shrink-0 w-[60px]">
+                        <div className="flex flex-col items-start gap-0.5 shrink-0 w-[60px]">
                           <span
                             className="font-headline font-bold text-label leading-tight"
                             style={{ color: awayCol }}
-                            title={`Lane strength ${awayVal.toFixed(1)} / 20`}
+                            title={`${awayTier.label} (${awayTier.quantized.toFixed(1)} / 20)`}
                           >
-                            {awayTier.labelWithPlus}
+                            {awayTier.label}
                           </span>
-                          <span className="font-mono tabular-nums text-[8px] text-on-surface-variant/40 leading-none">
-                            {compact(awayVal)}
-                          </span>
+                          <SubTierDots
+                            subLevel={awayTier.subLevel}
+                            activeColor={awayCol}
+                            inactiveColor="rgba(255, 255, 255, 0.14)"
+                            size="xs"
+                          />
                         </div>
                       </div>
                     </div>

@@ -48,7 +48,8 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { clsx } from "clsx";
-import { laneStrengthTier } from "@/lib/strength-tier";
+import { laneStrengthTier, type LaneSubLevel } from "@/lib/strength-tier";
+import { SubTierDots } from "@/components/ui/SubTierDots";
 
 export interface LaneStrength {
   attack: number;
@@ -107,17 +108,21 @@ const METRICS = [
  * over the grey track (the reference's "文字可以超出实体条" look).
  */
 function MetricSide({
-  value,
+  quantized,
+  subLevel,
   tierLabel,
   color,
   side,
 }: {
-  value: number;
+  quantized: number;
+  subLevel: LaneSubLevel;
   tierLabel: string;
   color: string;
   side: "home" | "away";
 }) {
-  const clamped = Number.isFinite(value) ? Math.max(0, Math.min(20, value)) : 0;
+  const clamped = Number.isFinite(quantized)
+    ? Math.max(0, Math.min(20, quantized))
+    : 0;
   const share = `${(clamped / 20) * 100}%`;
   const isAway = side === "away";
   const labelClassName = clsx(
@@ -137,19 +142,12 @@ function MetricSide({
       )}
     >
       <div className="relative h-4 w-[66%] min-w-min shrink overflow-hidden rounded-md bg-white/[0.05]">
-        {/* Coloured fill: the value's real length. */}
+        {/* Coloured fill: the quantized value's real length. */}
         <span
           aria-hidden="true"
           className={clsx("absolute inset-y-0", isAway ? "right-0" : "left-0")}
           style={{ width: share, backgroundColor: color }}
         />
-        {/* Label drawn twice, anchored to the fill's outer end:
-            - the in-flow copy is the team colour, so the part of the text
-              that runs past the fill reads as coloured type on the track;
-            - the copy clipped to the fill is ink, so the part standing on
-              the solid fill stays legible.
-            Both copies are the same glyphs at the same offset, so the
-            hand-over is invisible apart from the colour change. */}
         <span className={clsx("relative", labelClassName)} style={{ color }}>
           {tierLabel}
         </span>
@@ -167,18 +165,28 @@ function MetricSide({
         </span>
       </div>
 
-      <span
+      <div
         className={clsx(
-          /* Fixed width so a two-digit value ("11.0") cannot shove the
-             bar sideways — every track in the panel starts/ends on the
-             same line. Digits hug the dash side of the slot. */
-          "w-[34px] shrink-0 font-mono text-[13px] font-bold leading-none tabular-nums",
-          isAway ? "text-left" : "text-right",
+          "flex w-[34px] shrink-0 flex-col gap-0.5",
+          isAway ? "items-start" : "items-end",
         )}
-        style={{ color }}
       >
-        {clamped.toFixed(1)}
-      </span>
+        <span
+          className={clsx(
+            "font-mono text-[13px] font-bold leading-none tabular-nums",
+            isAway ? "text-left" : "text-right",
+          )}
+          style={{ color }}
+        >
+          {clamped.toFixed(1)}
+        </span>
+        <SubTierDots
+          subLevel={subLevel}
+          activeColor={color}
+          inactiveColor="rgba(255, 255, 255, 0.14)"
+          size="xs"
+        />
+      </div>
     </div>
   );
 }
@@ -257,8 +265,8 @@ export function StatsResult({
                 value, mirrored around the dash. */}
             <div className="divide-y divide-on-surface/5">
               {METRICS.map((metric) => {
-                const homeVal = home[metric.key];
-                const awayVal = away[metric.key];
+                const homeTier = laneStrengthTier(home[metric.key], locale);
+                const awayTier = laneStrengthTier(away[metric.key], locale);
                 return (
                   <div
                     key={metric.key}
@@ -268,8 +276,9 @@ export function StatsResult({
                       {t(`metric.${metric.i18nKey}`)}
                     </span>
                     <MetricSide
-                      value={homeVal}
-                      tierLabel={laneStrengthTier(homeVal, locale).labelWithPlus}
+                      quantized={homeTier.quantized}
+                      subLevel={homeTier.subLevel}
+                      tierLabel={homeTier.label}
                       color={homeColor}
                       side="home"
                     />
@@ -277,8 +286,9 @@ export function StatsResult({
                       –
                     </span>
                     <MetricSide
-                      value={awayVal}
-                      tierLabel={laneStrengthTier(awayVal, locale).labelWithPlus}
+                      quantized={awayTier.quantized}
+                      subLevel={awayTier.subLevel}
+                      tierLabel={awayTier.label}
                       color={awayColor}
                       side="away"
                     />
