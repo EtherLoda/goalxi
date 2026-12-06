@@ -18,6 +18,12 @@ export interface AcademyPlayer {
   age: number;
   /** Days past the last birthday (0..76), so the list can print 15y 23d. */
   ageDays: number;
+  /** Canonical game-day when the youth joined the academy. */
+  joinedTeamDay?: number | null;
+  /** UTC midnight ISO date corresponding to `joinedTeamDay`. */
+  joinedAt?: string | null;
+  /** Whole game-days elapsed since `joinedTeamDay`. */
+  daysAtClub?: number | null;
   position: string | null;
   isGoalkeeper: boolean;
   /** Innate specialty; null when he has none or it is still fogged. */
@@ -1044,6 +1050,12 @@ interface PlayerSkills {
 interface Player {
   id: number;
   teamId: number | null;
+  motherClubId?: number | null;
+  isMotherClub?: boolean;
+  /** Canonical game-day when the player joined his current club (from academy entry for youth graduates). */
+  joinedTeamDay?: number | null;
+  /** Whole game-days elapsed since `joinedTeamDay`; null for free agents. */
+  daysAtClub?: number | null;
   name: string;
   /** Romanized / Pinyin name for non-Latin players (e.g. "Zhang Weihao"). */
   latinName?: string | null;
@@ -1078,7 +1090,7 @@ interface Player {
   revealLevel?: number;
   revealedSkills?: string[];
   potentialRevealed?: boolean;
-  joinedAt?: string;
+  joinedAt?: string | null;
   abilities?: string[];
   experience: number;
   form: number;
@@ -3365,7 +3377,7 @@ export const api = {
       leagueId?: number | string,
       limit = 10,
     ): Promise<SearchTeamResult[]> => {
-      const params = new URLSearchParams({ q, limit: String(limit) });
+      const params = new URLSearchParams({ q: q.trim(), limit: String(limit) });
       if (leagueId) params.append("leagueId", String(leagueId));
       return request<SearchTeamResult[]>(`/search/teams?${params.toString()}`);
     },
@@ -3989,6 +4001,7 @@ interface TrainingUpdate {
 interface SearchTeamResult {
   id: number;
   name: string;
+  shortCode: string;
   leagueId: number | null;
   logoUrl: string;
 }

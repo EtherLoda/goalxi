@@ -53,9 +53,15 @@ export class PlayerWageProcessor extends WorkerHost {
     }
 
     const oldWage = player.currentWage;
+    const isMotherClub = Boolean(
+      player.motherClubId &&
+        player.teamId &&
+        player.motherClubId === player.teamId,
+    );
     const newWage = calculatePlayerWageFromSkills(
       player.currentSkills,
       player.isGoalkeeper,
+      { isMotherClub },
     );
 
     if (oldWage !== newWage) {

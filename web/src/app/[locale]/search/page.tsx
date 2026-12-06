@@ -33,7 +33,7 @@ function SearchPageContent() {
       setSearchType(type);
     }
     const q = searchParams.get("q");
-    if (q && q.length >= 2) {
+    if (q && q.trim().length >= 2) {
       setQuery(q);
       // Trigger search after a short delay to ensure state is set
       const timer = setTimeout(() => {
@@ -43,7 +43,8 @@ function SearchPageContent() {
     }
   }, [searchParams]);
 
-  const performSearch = useCallback(async (q: string, type: SearchType) => {
+  const performSearch = useCallback(async (rawQuery: string, type: SearchType) => {
+    const q = rawQuery.trim();
     if (q.length < 2) {
       setResults([]);
       return;
@@ -73,7 +74,8 @@ function SearchPageContent() {
 
   // Debounced search + update URL
   useEffect(() => {
-    if (query.length < 2) {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
       setResults([]);
       return;
     }
@@ -81,10 +83,10 @@ function SearchPageContent() {
     const timer = setTimeout(() => {
       // Update URL with search params
       const url = new URL(window.location.href);
-      url.searchParams.set("q", query);
+      url.searchParams.set("q", trimmed);
       url.searchParams.set("type", searchType);
       router.replace(url.pathname + url.search, { scroll: false });
-      performSearch(query, searchType);
+      performSearch(trimmed, searchType);
     }, 400);
 
     return () => clearTimeout(timer);
@@ -103,12 +105,13 @@ function SearchPageContent() {
     setSearchType(type);
     setResults([]);
     // Re-run search with new type if we have a query
-    if (query.length >= 2) {
+    const trimmed = query.trim();
+    if (trimmed.length >= 2) {
       const timer = setTimeout(() => {
         const url = new URL(window.location.href);
         url.searchParams.set("type", type);
         router.replace(url.pathname + url.search, { scroll: false });
-        performSearch(query, type);
+        performSearch(trimmed, type);
       }, 100);
       return () => clearTimeout(timer);
     } else {
@@ -145,8 +148,15 @@ function SearchPageContent() {
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="font-headline text-sm font-bold text-on-surface truncate">{team.name}</div>
-            <div className="font-body text-xs text-on-surface-variant">Team</div>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-headline text-sm font-bold text-on-surface truncate">{team.name}</span>
+              {team.shortCode && (
+                <span className="shrink-0 rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-on-surface-variant tabular-nums">
+                  {team.shortCode}
+                </span>
+              )}
+            </div>
+            <div className="font-body text-xs text-on-surface-variant">{t("types.team")}</div>
           </div>
           <AppIcon name="chevron_right" className="text-on-surface-variant text-lg" />
         </div>
@@ -216,7 +226,7 @@ function SearchPageContent() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("placeholder")}
+              placeholder={t(`placeholders.${searchType}`)}
               className="w-full h-12 pl-12 pr-4 bg-surface-container rounded-xl text-on-surface font-body text-sm placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50"
               autoFocus
             />
@@ -239,7 +249,7 @@ function SearchPageContent() {
           <div className="flex items-center justify-center py-12">
             <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
           </div>
-        ) : query.length < 2 ? (
+        ) : query.trim().length < 2 ? (
           <div className="text-center py-12">
             <AppIcon name="search" className="text-5xl text-on-surface-variant/30 mb-4" />
             <p className="font-body text-sm text-on-surface-variant">{t("hint")}</p>

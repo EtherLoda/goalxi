@@ -54,6 +54,11 @@
   "search": {
     "title": "搜索",
     "placeholder": "搜索球队、球员、联赛...",
+    "placeholders": {
+      "league": "输入联赛名称或编号（如 II.3）搜索...",
+      "team": "输入球队名称或短码搜索...",
+      "player": "输入球员姓名或 9 位 ID 搜索..."
+    },
     "hint": "输入至少2个字符开始搜索",
     "noResults": "未找到结果",
     "types": {
@@ -459,7 +464,7 @@
         "scheduledOpponent": "对手：{team}",
         "scheduledHint": "将于本周三 14:00（UTC 06:00）开赛，开赛前 30 分钟截止布阵。",
         "scheduledThisClub": "本周已确定与该青训队进行比赛，可前往排兵布阵或观赛。",
-        "kickoffAt": "开赛时间：{time}（赛前 30 分钟锁阵）",
+        "kickoffAt": "开赛时间：{time}",
         "liveNow": "比赛进行中",
         "setLineup": "排兵布阵",
         "viewMatch": "比赛详情",
@@ -3467,6 +3472,13 @@
   "player_profile": {
     "club": "归属球队",
     "freeAgent": "自由球员",
+    "motherClub": "母队",
+    "motherClubWageDiscount": "母队工资 -10%",
+    "joinedAt": "到队时间",
+    "timeAtClub": "在队时长",
+    "tenureDays": "{d}天",
+    "tenureSeasonsDays": "{s}季{d}天",
+    "tenureTotalDays": "共 {days} 天",
     "noEvents": "暂无记录",
     "noMatches": "暂无比赛记录",
     "tabs": {

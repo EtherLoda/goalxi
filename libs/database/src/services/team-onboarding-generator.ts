@@ -763,7 +763,9 @@ export async function generateTeamSquad(
       form: rollInitialCondition(),
       stamina: rollInitialCondition(),
       matchMinutes: 0,
-      currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper),
+      currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper, {
+        isMotherClub: true,
+      }),
       // v2 — primary path.
       coreSpecialty,
       coreSpecialtyTier,

@@ -126,6 +126,11 @@
   "search": {
     "title": "Search",
     "placeholder": "Search teams, players, leagues...",
+    "placeholders": {
+      "league": "Search by league name or code (e.g. II.3)...",
+      "team": "Search by team name or short code...",
+      "player": "Search by player name or 9-digit ID..."
+    },
     "hint": "Enter at least 2 characters to search",
     "noResults": "No results found",
     "types": {
@@ -459,7 +464,7 @@
         "scheduledOpponent": "Opponent: {team}",
         "scheduledHint": "Kicks off Wednesday 06:00 UTC (lineups lock 30 minutes before kickoff).",
         "scheduledThisClub": "Your match against this academy is confirmed. Set your lineup before kickoff.",
-        "kickoffAt": "Kickoff: {time} (tactics lock 30 min prior)",
+        "kickoffAt": "Kickoff: {time}",
         "liveNow": "Match live",
         "setLineup": "Set lineup",
         "viewMatch": "Match center",
@@ -3467,6 +3472,13 @@
   "player_profile": {
     "club": "Club",
     "freeAgent": "Free agent",
+    "motherClub": "Mother club",
+    "motherClubWageDiscount": "Mother club -10% wage",
+    "joinedAt": "Joined",
+    "timeAtClub": "Time at club",
+    "tenureDays": "{d}d",
+    "tenureSeasonsDays": "{s}s {d}d",
+    "tenureTotalDays": "{days} days total",
     "noEvents": "No records yet",
     "noMatches": "No match records yet",
     "tabs": {

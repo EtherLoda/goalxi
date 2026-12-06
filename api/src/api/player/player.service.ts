@@ -5,6 +5,7 @@ import {
   calculatePlayerWageFromSkills,
   calculatePotentialAbility,
   currentGameDay,
+  gameDayToDate,
   PlayerTransactionEntity,
   derivePotentialLevel,
   estimateRecoveryDays,
@@ -16,6 +17,7 @@ import {
   PlayerEntity,
   PlayerSkills,
   PROMOTION_REVEAL_THRESHOLD,
+  resolvePlayerJoinedTeamDay,
   rollInitialCondition,
   StaffEntity,
   StaffRole,
@@ -186,6 +188,7 @@ export class PlayerService {
       currentWage: calculatePlayerWageFromSkills(
         currentSkills,
         reqDto.isGoalkeeper || false,
+        { isMotherClub: Boolean(reqDto.teamId) },
       ),
     });
 
@@ -420,7 +423,11 @@ export class PlayerService {
         potentialAbility,
         form: rollInitialCondition(),
         stamina: rollInitialCondition(),
-        currentWage: calculatePlayerWageFromSkills(currentSkills, isGoalkeeper),
+        currentWage: calculatePlayerWageFromSkills(
+          currentSkills,
+          isGoalkeeper,
+          { isMotherClub: Boolean(teamId) },
+        ),
       });
 
       await player.save();
@@ -596,6 +603,11 @@ export class PlayerService {
     const [years, days] = player.getExactAge();
     const pwiResult = calculatePlayerPWI(player);
     const exactAge = years + days / GAME_SETTINGS.DAYS_PER_YEAR;
+    const joinedTeamDay = resolvePlayerJoinedTeamDay(player);
+    const joinedAt =
+      joinedTeamDay !== null ? gameDayToDate(joinedTeamDay) : null;
+    const daysAtClub =
+      joinedTeamDay !== null ? Math.max(0, currentGameDay() - joinedTeamDay) : null;
     const estimatedRecoveryDays =
       player.currentInjuryValue > 0
         ? estimateRecoveryDays(
@@ -614,6 +626,9 @@ export class PlayerService {
           player.teamId &&
           player.motherClubId === player.teamId,
       ),
+      joinedTeamDay,
+      joinedAt,
+      daysAtClub,
       teamName: player.team?.name ?? null,
       name: player.name,
       latinName: player.latinName ?? null,

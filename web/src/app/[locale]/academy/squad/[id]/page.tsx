@@ -13,6 +13,9 @@ import {
 import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import { MetaCell, StatTile } from "@/components/player/profile/player-profile-primitives";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { splitClubTenure } from "@/lib/club-tenure";
+import { formatDate } from "@/lib/format-datetime";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
 import { playerEpilogueKey } from "@/lib/player-epilogue";
 
@@ -21,6 +24,7 @@ export default function AcademyDossierPage() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
   const tCommon = useTranslations("common");
+  const tProfile = useTranslations("player_profile");
   const tEpilogue = useTranslations("playerEpilogue");
   const locale = useLocale();
   const params = useParams<{ id: string }>();
@@ -149,6 +153,12 @@ export default function AcademyDossierPage() {
   const lastTp = detail.history[0];
   /** Mirrors the API rule: promotion opens at 17y 0d. */
   const canPromote = detail.age >= 17;
+  const tenure =
+    detail.daysAtClub != null ? splitClubTenure(detail.daysAtClub) : null;
+  const joinedDateLabel = detail.joinedAt
+    ? formatDate(detail.joinedAt, { locale, timeZone: "UTC" })
+    : null;
+  const showClubTenureRow = Boolean(joinedDateLabel || tenure);
 
   return (
     <div className="flex-grow p-6 pt-10">
@@ -207,6 +217,39 @@ export default function AcademyDossierPage() {
                       <PotentialLevelLabel level={detail.potentialLevel} fallback={t("player.unknown")} />
                     </span>
                   </MetaCell>
+                  {showClubTenureRow ? (
+                    <>
+                      <MetaCell label={tProfile("joinedAt")}>
+                        <span className="tabular-nums text-on-surface">
+                          {joinedDateLabel ?? "—"}
+                        </span>
+                      </MetaCell>
+                      <MetaCell label={tProfile("timeAtClub")}>
+                        {tenure ? (
+                          tenure.seasons > 0 ? (
+                            <Tooltip
+                              label={tProfile("tenureTotalDays", {
+                                days: tenure.totalDays,
+                              })}
+                            >
+                              <span className="tabular-nums text-on-surface">
+                                {tProfile("tenureSeasonsDays", {
+                                  s: tenure.seasons,
+                                  d: tenure.days,
+                                })}
+                              </span>
+                            </Tooltip>
+                          ) : (
+                            <span className="tabular-nums text-on-surface">
+                              {tProfile("tenureDays", { d: tenure.days })}
+                            </span>
+                          )
+                        ) : (
+                          "—"
+                        )}
+                      </MetaCell>
+                    </>
+                  ) : null}
                 </div>
               </div>
             </div>

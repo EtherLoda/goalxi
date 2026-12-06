@@ -1,7 +1,9 @@
 import {
+  applyMotherClubWageDiscount,
   calculatePlayerWage,
   calculatePlayerWageFromSkills,
   floorWageToHundreds,
+  MOTHER_CLUB_WAGE_DISCOUNT,
 } from './finance.constants';
 
 const OUTFIELD_KEYS = [
@@ -113,5 +115,28 @@ describe('calculatePlayerWageFromSkills', () => {
   it('falls back to 2000 for null or empty skills', () => {
     expect(calculatePlayerWageFromSkills(null, false)).toBe(2000);
     expect(calculatePlayerWageFromSkills({}, false)).toBe(2000);
+  });
+
+  it('applies fixed -10% mother-club discount while preserving 2000 floor and whole-hundred rounding', () => {
+    expect(MOTHER_CLUB_WAGE_DISCOUNT).toBe(0.1);
+    expect(applyMotherClubWageDiscount(12500, false)).toBe(12500);
+    expect(applyMotherClubWageDiscount(12500, true)).toBe(11200);
+    expect(applyMotherClubWageDiscount(100000, true)).toBe(90000);
+    expect(applyMotherClubWageDiscount(2100, true)).toBe(2000);
+    expect(applyMotherClubWageDiscount(2000, true)).toBe(2000);
+
+    const skills = {
+      physical: { pace: 11, strength: 9 },
+      technical: { passing: 7, defending: 10, dribbling: 4, finishing: 6 },
+      mental: { composure: 8, positioning: 12 },
+      setPieces: { freeKicks: 6, penalties: 4 },
+    };
+    expect(calculatePlayerWageFromSkills(skills, false)).toBe(12500);
+    expect(
+      calculatePlayerWageFromSkills(skills, false, { isMotherClub: false }),
+    ).toBe(12500);
+    expect(
+      calculatePlayerWageFromSkills(skills, false, { isMotherClub: true }),
+    ).toBe(11200);
   });
 });

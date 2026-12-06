@@ -7,6 +7,9 @@ import type { ReactNode } from 'react';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { PlayerCardBadges } from '@/components/player/PlayerCardBadges';
 import { PlayerInjuryIcon } from '@/components/player/PlayerInjuryIcon';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { splitClubTenure } from '@/lib/club-tenure';
+import { formatDate } from '@/lib/format-datetime';
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from '@/lib/specialties';
 import { displayPlayerName } from '@/lib/player-name';
 import type { Player } from '@/lib/api';
@@ -57,6 +60,15 @@ export function PlayerIdentity({
   // a real PWI can never be 0 (it is a power curve over skills >= 1).
   const overall = player.overall || player.pwi || 0;
   const clubLabel = clubName ?? player.teamName ?? t('player_profile.freeAgent');
+  const tenure =
+    player.teamId != null && player.daysAtClub != null
+      ? splitClubTenure(player.daysAtClub)
+      : null;
+  const joinedDateLabel =
+    player.teamId != null && player.joinedAt
+      ? formatDate(player.joinedAt, { locale, timeZone: 'UTC' })
+      : null;
+  const showClubTenureRow = Boolean(joinedDateLabel || tenure);
 
   const nameClass =
     'font-headline text-2xl font-black leading-none tracking-tight text-on-surface';
@@ -127,6 +139,13 @@ export function PlayerIdentity({
               <span className="font-bold text-on-surface">{clubLabel}</span>
             )}
           </span>
+          {player.isMotherClub ? (
+            <Tooltip label={t('player_profile.motherClubWageDiscount')}>
+              <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-label text-kicker font-bold tracking-[0.06em] text-primary">
+                {t('player_profile.motherClub')}
+              </span>
+            </Tooltip>
+          ) : null}
           {chips}
         </div>
 
@@ -135,9 +154,18 @@ export function PlayerIdentity({
             {t('common.ageFormat', { y: player.age, d: player.ageDays })}
           </MetaCell>
           <MetaCell label={t('squad.wage')}>
-            <span className="text-secondary">
-              {t('common.currencySymbol')}
-              {(player.currentWage || 0).toLocaleString()}
+            <span className="inline-flex items-center gap-1.5 text-secondary">
+              <span>
+                {t('common.currencySymbol')}
+                {(player.currentWage || 0).toLocaleString()}
+              </span>
+              {player.isMotherClub ? (
+                <Tooltip label={t('player_profile.motherClubWageDiscount')}>
+                  <span className="rounded bg-primary/15 px-1 py-0.5 font-label text-[10px] font-bold leading-none text-primary">
+                    -10%
+                  </span>
+                </Tooltip>
+              ) : null}
             </span>
           </MetaCell>
           <MetaCell label={t('squad.overall')}>
@@ -145,6 +173,39 @@ export function PlayerIdentity({
               {overall > 0 ? overall.toLocaleString() : '—'}
             </span>
           </MetaCell>
+          {showClubTenureRow ? (
+            <>
+              <MetaCell label={t('player_profile.joinedAt')}>
+                <span className="tabular-nums text-on-surface">
+                  {joinedDateLabel ?? '—'}
+                </span>
+              </MetaCell>
+              <MetaCell label={t('player_profile.timeAtClub')}>
+                {tenure ? (
+                  tenure.seasons > 0 ? (
+                    <Tooltip
+                      label={t('player_profile.tenureTotalDays', {
+                        days: tenure.totalDays,
+                      })}
+                    >
+                      <span className="tabular-nums text-on-surface">
+                        {t('player_profile.tenureSeasonsDays', {
+                          s: tenure.seasons,
+                          d: tenure.days,
+                        })}
+                      </span>
+                    </Tooltip>
+                  ) : (
+                    <span className="tabular-nums text-on-surface">
+                      {t('player_profile.tenureDays', { d: tenure.days })}
+                    </span>
+                  )
+                ) : (
+                  '—'
+                )}
+              </MetaCell>
+            </>
+          ) : null}
         </div>
       </div>
 

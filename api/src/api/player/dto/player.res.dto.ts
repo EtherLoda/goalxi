@@ -26,6 +26,20 @@ export class PlayerPublicResDto {
   @Expose()
   isMotherClub: boolean;
 
+  /** Canonical game-day when the player joined his current club (from academy entry for youth graduates). */
+  @NumberFieldOptional({ int: true })
+  @Expose()
+  joinedTeamDay?: number | null;
+
+  /** UTC midnight date corresponding to `joinedTeamDay`; null for free agents. */
+  @Expose()
+  joinedAt?: Date | null;
+
+  /** Whole game-days elapsed since `joinedTeamDay`; null for free agents. */
+  @NumberFieldOptional({ int: true })
+  @Expose()
+  daysAtClub?: number | null;
+
   /**
    * Club name resolved from the `team` relation. Only endpoints that join
    * the relation populate it (currently `GET /players/:id`); list endpoints

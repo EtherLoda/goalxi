@@ -41,6 +41,14 @@ export function currentGameDay(now: Date = new Date()): number {
 }
 
 /**
+ * Convert an absolute game-day index back to its UTC midnight `Date`.
+ * Inverse of `currentGameDay()` at day granularity.
+ */
+export function gameDayToDate(gameDay: number): Date {
+  return new Date(GAME_EPOCH.getTime() + gameDay * MS_PER_GAME_DAY);
+}
+
+/**
  * Week index since epoch — `floor(currentGameDay() / 7)`. Used as the
  * bucketing key for weekly-reset state (e.g. the scout draw counter
  * on `TeamEntity`). 0 for the first week after 1970-01-01.

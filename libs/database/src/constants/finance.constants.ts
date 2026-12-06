@@ -143,12 +143,38 @@ export const SET_PIECE_SKILL_BONUS_PER_LEVEL = 0.005;
 export const SET_PIECE_SKILLS = ["freeKicks", "penalties"];
 
 /**
+ * Fixed wage discount applied when a player plays for his mother club
+ * (founding squad or academy graduate still at his original club).
+ */
+export const MOTHER_CLUB_WAGE_DISCOUNT = 0.1;
+
+/**
+ * Minimum weekly wage floor after any discount.
+ */
+export const MIN_PLAYER_WAGE = 2000;
+
+/**
  * Player wages are quoted in whole hundreds and always rounded **down**
  * (5,475 -> 5,400), never up: a club should not be charged a wage the
  * squad page quietly rounded in its own favour.
  */
 export function floorWageToHundreds(wage: number): number {
   return Math.floor(wage / 100) * 100;
+}
+
+/**
+ * Apply the fixed mother-club wage discount (-10%), preserving the 2,000 floor
+ * and whole-hundred rounding. Non-mother-club players return `baseWage` unchanged.
+ */
+export function applyMotherClubWageDiscount(
+  baseWage: number,
+  isMotherClub: boolean,
+): number {
+  if (!isMotherClub) {
+    return baseWage;
+  }
+  const discounted = Math.round(baseWage * (1 - MOTHER_CLUB_WAGE_DISCOUNT));
+  return Math.max(MIN_PLAYER_WAGE, floorWageToHundreds(discounted));
 }
 
 /**
@@ -274,11 +300,14 @@ export function extractPlayerWageSkills(
 
 /**
  * Calculate player weekly wage directly from a `PlayerSkills` object.
+ * When `opts.isMotherClub` is true, applies the fixed -10% mother-club discount.
  */
 export function calculatePlayerWageFromSkills(
   currentSkills: Partial<PlayerSkills> | null | undefined,
   isGoalkeeper?: boolean,
+  opts?: { isMotherClub?: boolean },
 ): number {
   const { values, keys } = extractPlayerWageSkills(currentSkills, isGoalkeeper);
-  return calculatePlayerWage(values, keys);
+  const baseWage = calculatePlayerWage(values, keys);
+  return applyMotherClubWageDiscount(baseWage, Boolean(opts?.isMotherClub));
 }

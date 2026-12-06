@@ -46,6 +46,7 @@ import {
   currentGameDay,
   currentSeasonWeek,
   endOfCurrentWeek,
+  gameDayToDate,
   generateScoutCandidate,
   getSkillLevel,
   resolveGameStart,
@@ -132,6 +133,12 @@ export interface AcademyPlayerDto {
   age: number;
   /** Days past the last birthday (0..76), so the roster can show 15y 23d. */
   ageDays: number;
+  /** Canonical game-day when the youth joined the academy (preserved on promotion). */
+  joinedTeamDay: number;
+  /** UTC midnight ISO date corresponding to `joinedTeamDay`. */
+  joinedAt: string;
+  /** Whole game-days elapsed since `joinedTeamDay`. */
+  daysAtClub: number;
   position: string | null;
   isGoalkeeper: boolean;
   /** Innate specialty, or null when he has none. */
@@ -1018,6 +1025,7 @@ export class AcademyService implements OnModuleInit {
       currentWage: calculatePlayerWageFromSkills(
         youth.currentSkills,
         youth.isGoalkeeper,
+        { isMotherClub: true },
       ),
       experience: youth.experience ?? 0,
       revealLevel: 0,
@@ -1845,12 +1853,20 @@ export class AcademyService implements OnModuleInit {
   ): AcademyPlayerDto {
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     const fog = this.fogOf(player);
+    const joinedTeamDay = player.createdAt
+      ? currentGameDay(player.createdAt)
+      : currentGameDay();
+    const joinedAt = gameDayToDate(joinedTeamDay).toISOString();
+    const daysAtClub = Math.max(0, currentGameDay() - joinedTeamDay);
     return {
       id: player.id,
       name: player.name,
       latinName: player.latinName ?? null,
       age: player.age,
       ageDays: player.daysAlive - player.age * GAME_SETTINGS.DAYS_PER_YEAR,
+      joinedTeamDay,
+      joinedAt,
+      daysAtClub,
       position: player.position ?? null,
       isGoalkeeper: player.isGoalkeeper,
       // Fogged like everything else: a specialty the scouts missed stays

@@ -108,6 +108,45 @@ export function calculateTransferAgentFee(
 }
 
 /**
+ * Resolve the canonical game-day when `player` joined his current club, or
+ * `null` when the player is a free agent (no `teamId`) or has no timestamp.
+ *
+ * Resolution priority:
+ *   1. `player.joinedTeamDay` (written on team onboarding, youth promotion
+ *      preserving academy entry day, and transfer settlement).
+ *   2. `player.createdAt` (legacy fallback for pre-migration rows).
+ */
+export function resolvePlayerJoinedTeamDay(player: {
+  teamId?: number | null;
+  joinedTeamDay?: number | null;
+  createdAt?: Date | string | null;
+}): number | null {
+  if (!player.teamId) {
+    return null;
+  }
+
+  if (
+    player.joinedTeamDay !== null &&
+    player.joinedTeamDay !== undefined &&
+    Number.isFinite(player.joinedTeamDay)
+  ) {
+    return player.joinedTeamDay;
+  }
+
+  if (player.createdAt) {
+    const createdDate =
+      player.createdAt instanceof Date
+        ? player.createdAt
+        : new Date(player.createdAt);
+    if (!Number.isNaN(createdDate.getTime())) {
+      return currentGameDay(createdDate);
+    }
+  }
+
+  return null;
+}
+
+/**
  * Resolve how many game days the selling club has held `player`.
  *
  * Resolution priority:

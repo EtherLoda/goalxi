@@ -17,7 +17,10 @@ import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import { AcademyListSkeleton, AcademyPlayerRow } from "@/components/academy/AcademyPlayerList";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { MetaCell } from "@/components/player/profile/player-profile-primitives";
+import { splitClubTenure } from "@/lib/club-tenure";
+import { formatDate } from "@/lib/format-datetime";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
 
 type SortKey = "age" | "awareness" | "slot";
@@ -45,6 +48,7 @@ function SquadPageInner() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
   const tCommon = useTranslations("common");
+  const tProfile = useTranslations("player_profile");
   const locale = useLocale();
   const { isOwnTeam } = useOwnTeamAccess();
 
@@ -117,6 +121,14 @@ function SquadPageInner() {
   }, [players, slots, sortKey]);
 
   const selected = players.find((p) => p.id === selectedId) ?? null;
+  const selectedTenure =
+    selected && selected.daysAtClub != null
+      ? splitClubTenure(selected.daysAtClub)
+      : null;
+  const selectedJoinedDate =
+    selected && selected.joinedAt
+      ? formatDate(selected.joinedAt, { locale, timeZone: "UTC" })
+      : null;
 
 
 
@@ -223,7 +235,7 @@ function SquadPageInner() {
                       {"#" + String(selected.id).padStart(8, "0")}
                     </span>
                   </div>
-                  <div className="mt-panel grid grid-cols-2 gap-x-gutter">
+                  <div className="mt-panel grid grid-cols-2 gap-x-gutter gap-y-tight">
                     <MetaCell label={t("age")}>
                       {tCommon("ageFormat", { y: selected.age, d: selected.ageDays })}
                     </MetaCell>
@@ -233,6 +245,39 @@ function SquadPageInner() {
                         fallback={t("potentialUnknown")}
                       />
                     </MetaCell>
+                    {selectedJoinedDate || selectedTenure ? (
+                      <>
+                        <MetaCell label={tProfile("joinedAt")}>
+                          <span className="tabular-nums text-on-surface">
+                            {selectedJoinedDate ?? "—"}
+                          </span>
+                        </MetaCell>
+                        <MetaCell label={tProfile("timeAtClub")}>
+                          {selectedTenure ? (
+                            selectedTenure.seasons > 0 ? (
+                              <Tooltip
+                                label={tProfile("tenureTotalDays", {
+                                  days: selectedTenure.totalDays,
+                                })}
+                              >
+                                <span className="tabular-nums text-on-surface">
+                                  {tProfile("tenureSeasonsDays", {
+                                    s: selectedTenure.seasons,
+                                    d: selectedTenure.days,
+                                  })}
+                                </span>
+                              </Tooltip>
+                            ) : (
+                              <span className="tabular-nums text-on-surface">
+                                {tProfile("tenureDays", { d: selectedTenure.days })}
+                              </span>
+                            )
+                          ) : (
+                            "—"
+                          )}
+                        </MetaCell>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               </div>

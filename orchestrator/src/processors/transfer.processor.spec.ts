@@ -509,6 +509,53 @@ describe('TransferProcessor', () => {
       expect(rows.player.motherClubId).toBe(SELLER);
     });
 
+    it('removes the -10% mother-club wage discount when sold out of mother club and leaves non-mother-club transfers unchanged', async () => {
+      const skills = {
+        physical: { pace: 11, strength: 9 },
+        technical: { passing: 7, defending: 10, dribbling: 4, finishing: 6 },
+        mental: { composure: 8, positioning: 12 },
+        setPieces: { freeKicks: 6, penalties: 4 },
+      };
+
+      // Case 1: leaving mother club -> wage recalculated to standard (12,500)
+      rows.player.motherClubId = SELLER;
+      rows.player.currentSkills = skills;
+      rows.player.isGoalkeeper = false;
+      rows.player.currentWage = 11200;
+      await processor.process(job());
+      expect(rows.player.currentWage).toBe(12500);
+
+      // Case 2: returning to mother club -> wage recalculated with -10% (11,200)
+      resetRows();
+      txRow = {
+        id: TX_ID,
+        status: TransferTransactionStatus.PENDING,
+        claimedAt: null,
+        failureReason: null,
+      };
+      rows.player.motherClubId = BUYER;
+      rows.player.currentSkills = skills;
+      rows.player.isGoalkeeper = false;
+      rows.player.currentWage = 12500;
+      await processor.process(job());
+      expect(rows.player.currentWage).toBe(11200);
+
+      // Case 3: transferring between two non-mother clubs -> wage untouched
+      resetRows();
+      txRow = {
+        id: TX_ID,
+        status: TransferTransactionStatus.PENDING,
+        claimedAt: null,
+        failureReason: null,
+      };
+      rows.player.motherClubId = 999;
+      rows.player.currentSkills = skills;
+      rows.player.isGoalkeeper = false;
+      rows.player.currentWage = 9800;
+      await processor.process(job());
+      expect(rows.player.currentWage).toBe(9800);
+    });
+
     it('deducts both tenure agent commission and sell-on clause cleanly from seller proceeds', async () => {
       const { currentGameDay } = jest.requireActual('@goalxi/database');
       const today = currentGameDay();

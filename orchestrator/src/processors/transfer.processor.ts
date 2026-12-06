@@ -9,6 +9,7 @@ import {
   AuctionStatus,
   buildMarketSale,
   calculatePlayerPWI,
+  calculatePlayerWageFromSkills,
   calculateTransferAgentFee,
   CoachPlayerAssignmentEntity,
   currentGameDay,
@@ -441,11 +442,23 @@ export class TransferProcessor extends WorkerHost {
             }
           }
         }
+        const willBeMotherClub = Boolean(
+          player.motherClubId &&
+            buyerTeamId &&
+            player.motherClubId === buyerTeamId,
+        );
         player.sellOnTeamId = null;
         player.sellOnPct = null;
         player.sellOnExpiresSeason = null;
         player.teamId = buyerTeamId;
         player.joinedTeamDay = saleGameDay;
+        if (isMotherClub !== willBeMotherClub && player.currentSkills) {
+          player.currentWage = calculatePlayerWageFromSkills(
+            player.currentSkills,
+            player.isGoalkeeper,
+            { isMotherClub: willBeMotherClub },
+          );
+        }
         player.onTransfer = false;
         // Position label and shirt number belong to the selling club
         // (2026-11-24); the buyer starts blank and assigns their own.

@@ -1,8 +1,11 @@
 import {
   AuctionEntity,
   calculatePlayerPWI,
+  currentGameDay,
   formatPWI,
+  gameDayToDate,
   PlayerEntity,
+  resolvePlayerJoinedTeamDay,
 } from '@goalxi/database';
 import { plainToInstance } from 'class-transformer';
 import { AuctionResDto } from './dto/auction.res.dto';
@@ -20,7 +23,27 @@ import { MyBidResDto } from './dto/my-bid.res.dto';
  */
 function withPwi(player: PlayerEntity) {
   const { pwi } = calculatePlayerPWI(player);
-  return { ...player, overall: pwi, pwi, pwiDisplay: formatPWI(pwi) };
+  const joinedTeamDay = resolvePlayerJoinedTeamDay(player);
+  const joinedAt = joinedTeamDay !== null ? gameDayToDate(joinedTeamDay) : null;
+  const daysAtClub =
+    joinedTeamDay !== null
+      ? Math.max(0, currentGameDay() - joinedTeamDay)
+      : null;
+  return {
+    ...player,
+    overall: pwi,
+    pwi,
+    pwiDisplay: formatPWI(pwi),
+    motherClubId: player.motherClubId ?? null,
+    isMotherClub: Boolean(
+      player.motherClubId &&
+        player.teamId &&
+        player.motherClubId === player.teamId,
+    ),
+    joinedTeamDay,
+    joinedAt,
+    daysAtClub,
+  };
 }
 
 export function toAuctionResDto(auction: AuctionEntity): AuctionResDto {

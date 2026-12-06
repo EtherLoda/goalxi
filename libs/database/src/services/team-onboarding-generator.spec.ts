@@ -802,7 +802,9 @@ describe('createTeam — OVR range', () => {
     expect(players).toHaveLength(TEAM_SQUAD_SIZE);
     for (const p of players) {
       expect(p.currentWage).toBe(
-        calculatePlayerWageFromSkills(p.currentSkills, p.isGoalkeeper),
+        calculatePlayerWageFromSkills(p.currentSkills, p.isGoalkeeper, {
+          isMotherClub: true,
+        }),
       );
     }
   });
