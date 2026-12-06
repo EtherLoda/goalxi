@@ -1,7 +1,8 @@
 /**
- * strength-tier.spec.ts — pin the 0–20 -> 0.2-step quantization,
- * 5-sub-tier (0..4 micro-dots), and SKILL_TIERS label mapping used by
- * `LaneStrengthPreview.tsx`, `LaneBreakdown.tsx`, and `StatsResult.tsx`.
+ * strength-tier.spec.ts — pin the 0–20+ -> 0.2-step quantization,
+ * 5-sub-tier (0..4 micro-dots), uncapped >20 labels, and SKILL_TIERS
+ * mapping used by `LaneStrengthPreview.tsx`, `LaneBreakdown.tsx`, and
+ * `StatsResult.tsx`.
  */
 import {
   quantizeLaneStrength,
@@ -11,7 +12,7 @@ import {
 } from "./strength-tier";
 
 describe("quantizeLaneStrength", () => {
-  it("floors values cleanly onto the 0.2 grid (.0 / .2 / .4 / .6 / .8)", () => {
+  it("floors values cleanly onto the 0.2 grid (.0 / .2 / .4 / .6 / .8), uncapped past 20", () => {
     expect(quantizeLaneStrength(7.0)).toBe(7.0);
     expect(quantizeLaneStrength(7.19)).toBe(7.0);
     expect(quantizeLaneStrength(7.2)).toBe(7.2);
@@ -25,11 +26,13 @@ describe("quantizeLaneStrength", () => {
     expect(quantizeLaneStrength(7.8)).toBe(7.8);
     expect(quantizeLaneStrength(7.99)).toBe(7.8);
     expect(quantizeLaneStrength(8.0)).toBe(8.0);
+    expect(quantizeLaneStrength(20.23)).toBe(20.2);
+    expect(quantizeLaneStrength(21.31)).toBe(21.2);
+    expect(quantizeLaneStrength(22.58)).toBe(22.4);
   });
 
-  it("clamps out-of-range and non-finite inputs safely", () => {
+  it("handles negative and non-finite inputs safely", () => {
     expect(quantizeLaneStrength(-3)).toBe(0);
-    expect(quantizeLaneStrength(25)).toBe(20);
     expect(quantizeLaneStrength(NaN)).toBe(0);
     expect(quantizeLaneStrength(Infinity)).toBe(20);
     expect(quantizeLaneStrength(-Infinity)).toBe(0);
@@ -88,18 +91,36 @@ describe("laneStrengthTier", () => {
     });
   });
 
-  describe("clamping", () => {
-    it("value < 0 -> tier 0 (None)", () => {
+  describe("uncapped >20 adaptation", () => {
+    it("preserves 20.x sub-levels and adds +N suffix for 21.x / 22.x", () => {
+      expect(laneStrengthTier(20.4, "zh")).toEqual({
+        label: "化境",
+        quantized: 20.4,
+        subLevel: 2,
+        tierIndex: 20,
+      });
+      expect(laneStrengthTier(21.23, "zh")).toEqual({
+        label: "化境+1",
+        quantized: 21.2,
+        subLevel: 1,
+        tierIndex: 21,
+      });
+      expect(laneStrengthTier(22.49, "zh")).toEqual({
+        label: "化境+2",
+        quantized: 22.4,
+        subLevel: 2,
+        tierIndex: 22,
+      });
+      expect(laneStrengthTier(22.49, "en")).toEqual({
+        label: "Beyond Compare +2",
+        quantized: 22.4,
+        subLevel: 2,
+        tierIndex: 22,
+      });
+    });
+
+    it("handles negative and non-finite inputs safely", () => {
       expect(laneStrengthTier(-3, "zh")).toMatchObject({ label: "无", quantized: 0, subLevel: 0 });
-      expect(laneStrengthTier(-3, "en")).toMatchObject({ label: "None", quantized: 0, subLevel: 0 });
-    });
-
-    it("value > 20 -> tier 20 (Beyond Compare / 化境)", () => {
-      expect(laneStrengthTier(25, "zh")).toMatchObject({ label: "化境", quantized: 20, subLevel: 0 });
-      expect(laneStrengthTier(25, "en")).toMatchObject({ label: "Beyond Compare", quantized: 20, subLevel: 0 });
-    });
-
-    it("value NaN / Infinity -> safe fallbacks", () => {
       expect(laneStrengthTier(NaN, "zh")).toMatchObject({ label: "无", quantized: 0, subLevel: 0 });
       expect(laneStrengthTier(Infinity, "zh")).toMatchObject({ label: "化境", quantized: 20, subLevel: 0 });
     });
@@ -107,7 +128,7 @@ describe("laneStrengthTier", () => {
 });
 
 describe("laneStrengthTierColor", () => {
-  it("clamps to the 0-20 range and pins the 4-band ramp", () => {
+  it("pins the 4-band ramp including uncapped >20 values", () => {
     const cases: Array<[number, "amber" | "green" | "blue" | "gray"]> = [
       [-1, "gray"],
       [0, "gray"],
@@ -120,7 +141,7 @@ describe("laneStrengthTierColor", () => {
       [15.9, "green"],
       [16, "amber"],
       [20, "amber"],
-      [25, "amber"],
+      [22.4, "amber"],
       [NaN, "gray"],
     ];
     for (const [v, expected] of cases) {

@@ -119,18 +119,24 @@ describe('calculateFullStaminaLaneStrengths', () => {
   });
 
   it('applies injury penalties (minor = 0.95, severe = 0)', () => {
-    const healthy = makePlayer({ id: 1 });
-    const minor = makePlayer({ id: 2, injuryState: 'minor' });
-    const severe = makePlayer({ id: 3, injuryState: 'severe' });
+    const healthy1 = makePlayer({ id: 1 });
+    const healthy2 = makePlayer({ id: 4 });
+    const minor1 = makePlayer({ id: 2, injuryState: 'minor' });
+    const minor2 = makePlayer({ id: 5, injuryState: 'minor' });
+    const severe1 = makePlayer({ id: 3, injuryState: 'severe' });
+    const severe2 = makePlayer({ id: 6, injuryState: 'severe' });
     const map = new Map<number, Player>([
-      [1, healthy],
-      [2, minor],
-      [3, severe],
+      [1, healthy1],
+      [2, minor1],
+      [3, severe1],
+      [4, healthy2],
+      [5, minor2],
+      [6, severe2],
     ]);
 
-    const h = calculateFullStaminaLaneStrengths({ CF: 1 }, map);
-    const m = calculateFullStaminaLaneStrengths({ CF: 2 }, map);
-    const s = calculateFullStaminaLaneStrengths({ CF: 3 }, map);
+    const h = calculateFullStaminaLaneStrengths({ CF: 1, CAM: 4 }, map);
+    const m = calculateFullStaminaLaneStrengths({ CF: 2, CAM: 5 }, map);
+    const s = calculateFullStaminaLaneStrengths({ CF: 3, CAM: 6 }, map);
 
     expect(m.center.attack).toBeLessThan(h.center.attack);
     expect(m.center.attack).toBeGreaterThan(0);

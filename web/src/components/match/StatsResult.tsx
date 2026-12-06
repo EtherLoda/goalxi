@@ -120,10 +120,10 @@ function MetricSide({
   color: string;
   side: "home" | "away";
 }) {
-  const clamped = Number.isFinite(quantized)
-    ? Math.max(0, Math.min(20, quantized))
-    : 0;
-  const share = `${(clamped / 20) * 100}%`;
+  const safe = Number.isFinite(quantized) ? Math.max(0, quantized) : 0;
+  // Bar fills 0–100% up to 20 (化境); values past 20 (e.g. 21.2 / 22.4)
+  // keep a full bar while displaying their true uncapped numeral & `化境+N` label.
+  const share = `${Math.min(100, (safe / 20) * 100)}%`;
   const isAway = side === "away";
   const labelClassName = clsx(
     "flex h-full items-center whitespace-nowrap px-1.5 text-label font-bold leading-none",
@@ -142,7 +142,7 @@ function MetricSide({
       )}
     >
       <div className="relative h-4 w-[66%] min-w-min shrink overflow-hidden rounded-md bg-white/[0.05]">
-        {/* Coloured fill: the quantized value's real length. */}
+        {/* Coloured fill: capped at 100% width for values >= 20. */}
         <span
           aria-hidden="true"
           className={clsx("absolute inset-y-0", isAway ? "right-0" : "left-0")}
@@ -167,7 +167,7 @@ function MetricSide({
 
       <div
         className={clsx(
-          "flex w-[34px] shrink-0 flex-col gap-0.5",
+          "flex w-[38px] shrink-0 flex-col gap-0.5",
           isAway ? "items-start" : "items-end",
         )}
       >
@@ -178,7 +178,7 @@ function MetricSide({
           )}
           style={{ color }}
         >
-          {clamped.toFixed(1)}
+          {safe.toFixed(1)}
         </span>
         <SubTierDots
           subLevel={subLevel}

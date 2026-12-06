@@ -259,13 +259,13 @@ export class Team {
       }
     }
 
-    // Quantize each lane's 0–2000 accumulator down to 0.2 display-scale steps
-    // (20 raw units = 0.2 on the 0–20 scale) so live duel math, snapshots, and
-    // post-match reports share the exact same 5-sub-tier grid (.0/.2/.4/.6/.8).
-    // The +1e-6 epsilon prevents IEEE-754 boundary drift (e.g. 719.9999999999999).
+    // Quantize each lane's accumulator down to 0.2 display-scale steps
+    // (24 raw units = 0.2 on the /120 display scale) so live duel math,
+    // snapshots, and post-match reports share the exact same 5-sub-tier grid.
+    // The +1e-6 epsilon prevents IEEE-754 boundary drift (e.g. 863.9999999 -> 864).
     const quantizeLaneRaw = (raw: number): number => {
       if (!Number.isFinite(raw) || raw <= 0) return 0;
-      return Math.floor((raw + 1e-6) / 20) * 20;
+      return Math.floor((raw + 1e-6) / 24) * 24;
     };
 
     const roundedLaneStrengths: TeamSnapshot['laneStrengths'] = {

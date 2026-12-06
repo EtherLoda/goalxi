@@ -565,7 +565,7 @@ function outfieldPositionFit(attrs: Record<SkillKey, number>, matrix: OutfieldMa
 }
 
 function contributionToStars(contribution: number): number {
-  const i = Math.floor(contribution / 1.25);
+  const i = Math.floor(contribution / 1.5);
   return i <= 0 ? 0 : i * 0.25;
 }
 
@@ -726,8 +726,8 @@ export function calculateFullStaminaLaneStrengths(
     const tm = tacticMults?.[lane];
     for (const phase of PHASES) {
       const scaled = raw[lane][phase] * wm * (tm ? tm[phase] : 1);
-      // Match Team.updateSnapshot() 0.2 floor step (.0 / .2 / .4 / .6 / .8)
-      const inScale = Math.max(0, scaled / 100);
+      // Match Team.updateSnapshot() /120 scale + 0.2 floor step (.0/.2/.4/.6/.8)
+      const inScale = Math.max(0, scaled / 120);
       result[lane][phase] = Math.round(Math.floor((inScale + 1e-6) * 5) * 2) / 10;
     }
   }

@@ -278,7 +278,7 @@ export function LaneStrengthPreview({
                 onClick={() => handleSetDisplayMode("numeric")}
                 aria-pressed={displayMode === "numeric"}
                 data-testid="lane-preview-mode-numeric"
-                className={`rounded-md px-1.5 py-0.5 font-label text-[10px] font-bold leading-none transition-colors ${
+                className={`rounded-md px-1.5 py-0.5 font-label text-kicker font-bold leading-none transition-colors ${
                   displayMode === "numeric"
                     ? "bg-primary/20 text-primary"
                     : "text-outline hover:text-on-surface"
@@ -291,7 +291,7 @@ export function LaneStrengthPreview({
                 onClick={() => handleSetDisplayMode("tier")}
                 aria-pressed={displayMode === "tier"}
                 data-testid="lane-preview-mode-tier"
-                className={`rounded-md px-1.5 py-0.5 font-label text-[10px] font-bold leading-none transition-colors ${
+                className={`rounded-md px-1.5 py-0.5 font-label text-kicker font-bold leading-none transition-colors ${
                   displayMode === "tier"
                     ? "bg-primary/20 text-primary"
                     : "text-outline hover:text-on-surface"
@@ -347,7 +347,7 @@ export function LaneStrengthPreview({
                 return (
                   <div
                     key={`${phase}-${lane}`}
-                    title={`${t(`lanes.${lane}`)} · ${t(`phases.${phase}`)}: ${tier.label} (${tier.quantized.toFixed(1)} / 20)`}
+                    title={`${t(`lanes.${lane}`)} · ${t(`phases.${phase}`)}: ${tier.label} (${tier.quantized.toFixed(1)})`}
                     aria-label={`${t(`lanes.${lane}`)} ${t(`phases.${phase}`)} ${tier.quantized.toFixed(1)}`}
                     className="relative flex h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-px"
                     style={{

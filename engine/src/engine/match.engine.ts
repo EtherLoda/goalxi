@@ -284,7 +284,7 @@ const POSITION_TO_BENCH_KEY: Record<string, keyof BenchConfig> = {
 // ~18 snapshots = ~400 times per match. The closed form runs
 // the same math in O(1) with no allocation.
 function contributionToStars(contribution: number): number {
-  const i = Math.floor(contribution / 1.25);
+  const i = Math.floor(contribution / 1.5);
   if (i <= 0) return 0;
   return i * 0.25;
 }
@@ -2584,11 +2584,11 @@ export class MatchEngine {
       }
 
       const count = history.length;
-      // Same `/100` fold + 0.2 floor step (.0 / .2 / .4 / .6 / .8) as
+      // Same `/120` fold + 0.2 floor step (.0 / .2 / .4 / .6 / .8) as
       // `Team.updateSnapshot` and `formatLanes` so post-match averages stay on
-      // the exact 5-sub-tier grid.
+      // the exact 5-sub-tier grid (uncapped past 20, e.g. 21.2 / 22.4).
       const quantizeAvg = (total: number): number => {
-        const avg = total / count / 100;
+        const avg = total / count / 120;
         if (!Number.isFinite(avg) || avg <= 0) return 0;
         return Math.round(Math.floor((avg + 1e-6) * 5) * 2) / 10;
       };
@@ -5111,7 +5111,7 @@ export class MatchEngine {
         const snapLane = (raw: number | undefined): number => {
           const v = raw || 0;
           if (!Number.isFinite(v) || v <= 0) return 0;
-          return Math.round(Math.floor((v + 1e-6) / 20) * 2) / 10;
+          return Math.round(Math.floor((v + 1e-6) / 24) * 2) / 10;
         };
         res[lane] = {
           atk: snapLane((phases as any).attack),

@@ -206,7 +206,7 @@ export function LaneBreakdown({
                           <span
                             className="font-headline font-bold text-label leading-tight"
                             style={{ color: homeCol }}
-                            title={`${homeTier.label} (${homeTier.quantized.toFixed(1)} / 20)`}
+                            title={`${homeTier.label} (${homeTier.quantized.toFixed(1)})`}
                           >
                             {homeTier.label}
                           </span>
@@ -245,7 +245,7 @@ export function LaneBreakdown({
                           <span
                             className="font-headline font-bold text-label leading-tight"
                             style={{ color: awayCol }}
-                            title={`${awayTier.label} (${awayTier.quantized.toFixed(1)} / 20)`}
+                            title={`${awayTier.label} (${awayTier.quantized.toFixed(1)})`}
                           >
                             {awayTier.label}
                           </span>
