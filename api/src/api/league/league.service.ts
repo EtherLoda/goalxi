@@ -113,6 +113,7 @@ interface LeagueBoardRow {
   teamName: string | null;
   value: number | string;
   appearances: number | string;
+  isReleased?: boolean;
 }
 
 /** One row of the discipline board. */
@@ -124,6 +125,7 @@ interface LeagueCardRow {
   teamName: string | null;
   yellow: number | string;
   red: number | string;
+  isReleased?: boolean;
 }
 
 /** One club's summed season row, before the averages are computed. */
@@ -1652,7 +1654,8 @@ export class LeagueService {
                p.team_id       AS "teamId",
                t.name          AS "teamName",
                s.${column}::int      AS "value",
-               s.appearances::int    AS "appearances"
+               s.appearances::int    AS "appearances",
+               (p.deleted_at IS NOT NULL) AS "isReleased"
         FROM player_competition_stats s
         JOIN player p ON p.id = s.player_id
         LEFT JOIN team t ON t.id = p.team_id
@@ -1674,6 +1677,7 @@ export class LeagueService {
       teamName: row.teamName,
       value: Number(row.value),
       appearances: Number(row.appearances),
+      isReleased: Boolean(row.isReleased),
     }));
   }
 
@@ -1694,7 +1698,8 @@ export class LeagueService {
                p.team_id       AS "teamId",
                t.name          AS "teamName",
                s.yellow_cards::int AS "yellow",
-               s.red_cards::int    AS "red"
+               s.red_cards::int    AS "red",
+               (p.deleted_at IS NOT NULL) AS "isReleased"
         FROM player_competition_stats s
         JOIN player p ON p.id = s.player_id
         LEFT JOIN team t ON t.id = p.team_id
@@ -1718,6 +1723,7 @@ export class LeagueService {
       teamName: row.teamName,
       yellow: Number(row.yellow),
       red: Number(row.red),
+      isReleased: Boolean(row.isReleased),
     }));
   }
 

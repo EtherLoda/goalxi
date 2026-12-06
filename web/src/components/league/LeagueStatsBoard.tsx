@@ -229,12 +229,18 @@ function LeaderboardCard({
                   {index + 1}
                 </span>
                 <span className="min-w-0">
-                  <Link
-                    href={`/${locale}/players/${row.playerId}`}
-                    className="block truncate font-body text-xs font-semibold text-on-surface hover:text-primary transition-colors"
-                  >
-                    {row.name}
-                  </Link>
+                  {row.isReleased ? (
+                    <span className="block truncate font-body text-xs font-semibold text-on-surface-variant">
+                      {row.name}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/${locale}/players/${row.playerId}`}
+                      className="block truncate font-body text-xs font-semibold text-on-surface hover:text-primary transition-colors"
+                    >
+                      {row.name}
+                    </Link>
+                  )}
                   {row.teamName && (
                     <span className="block truncate font-label text-[10px] text-on-surface-variant/70">
                       {row.teamId ? (

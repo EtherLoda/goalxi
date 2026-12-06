@@ -71,4 +71,8 @@ export class TransactionResDto {
 
   @Expose()
   ageDaysAtSale?: number | null;
+
+  /** True when the player has since been released / retired. */
+  @Expose()
+  playerReleased?: boolean;
 }

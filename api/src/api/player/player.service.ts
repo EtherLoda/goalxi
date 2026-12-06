@@ -19,6 +19,7 @@ import {
   rollInitialCondition,
   StaffEntity,
   StaffRole,
+  TacticsPresetEntity,
 } from '@goalxi/database';
 import {
   BadRequestException,
@@ -278,6 +279,101 @@ export class PlayerService {
       position: player.position ?? null,
       shirtNumber: player.shirtNumber ?? null,
     };
+  }
+
+  /**
+   * Owner-only release: detaches a senior player from the club, soft-deletes
+   * the row so active views/searches no longer expose him (Option A), and
+   * strips stale references from the club's senior tactics presets while
+   * keeping historical match/transfer/leaderboard rows intact.
+   */
+  async release(
+    userId: string,
+    id: number,
+  ): Promise<{ id: number; released: boolean }> {
+    const player = await PlayerEntity.findOne({
+      where: { id },
+      relations: { team: true },
+    });
+    if (!player) throw new NotFoundException('Player not found');
+    if (!player.team || player.team.userId !== userId) {
+      throw new ForbiddenException('Not a player of your club');
+    }
+    if (player.onTransfer) {
+      throw new BadRequestException(
+        'Cannot release a player while listed on the transfer market',
+      );
+    }
+    const formerTeamId = player.teamId;
+    await PlayerEntity.update(
+      { id },
+      {
+        teamId: null,
+        shirtNumber: null,
+        joinedTeamDay: null,
+        onTransfer: false,
+      },
+    );
+    await PlayerEntity.getRepository().softDelete({ id });
+
+    if (formerTeamId) {
+      await this.stripPlayerFromPresets(formerTeamId, id, false);
+    }
+
+    return { id, released: true };
+  }
+
+  private async stripPlayerFromPresets(
+    teamId: number,
+    playerId: number,
+    isYouth: boolean,
+  ): Promise<void> {
+    const presets = await TacticsPresetEntity.find({
+      where: { teamId, isYouth },
+    });
+    for (const preset of presets) {
+      let changed = false;
+      if (preset.lineupV2) {
+        const nextLineup: Record<string, number> = {};
+        for (const [slot, pid] of Object.entries(preset.lineupV2)) {
+          if (pid === playerId) {
+            changed = true;
+          } else {
+            nextLineup[slot] = pid;
+          }
+        }
+        if (changed) preset.lineupV2 = nextLineup;
+      }
+      if (preset.substitutionsV2?.length) {
+        const nextSubs = preset.substitutionsV2.filter(
+          (s) => s.out !== playerId && s.in !== playerId,
+        );
+        if (nextSubs.length !== preset.substitutionsV2.length) {
+          preset.substitutionsV2 = nextSubs.length > 0 ? nextSubs : undefined;
+          changed = true;
+        }
+      }
+      if (Array.isArray(preset.instructions?.moves)) {
+        const nextMoves = preset.instructions.moves.filter(
+          (m: { player?: number }) => m.player !== playerId,
+        );
+        if (nextMoves.length !== preset.instructions.moves.length) {
+          preset.instructions = { ...preset.instructions, moves: nextMoves };
+          changed = true;
+        }
+      }
+      if (preset.freeKickTakerId === playerId) {
+        preset.freeKickTakerId = null;
+        changed = true;
+      }
+      if (preset.penaltyTakerId === playerId) {
+        preset.penaltyTakerId = null;
+        changed = true;
+      }
+      if (changed) {
+        await preset.save();
+      }
+    }
   }
 
   async delete(id: number): Promise<void> {

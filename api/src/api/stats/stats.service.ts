@@ -239,6 +239,7 @@ export class StatsService {
     const playerIds = stats.map((s) => s.playerId);
     const players = await this.playerRepo.find({
       where: { id: In(playerIds) },
+      withDeleted: true,
     });
     const playerMap = new Map(players.map((p) => [p.id, p]));
 
@@ -272,6 +273,7 @@ export class StatsService {
         redCards: s.redCards,
         appearances: s.appearances,
         starts: s.starts,
+        isReleased: Boolean(player?.deletedAt),
       };
     });
 
@@ -293,6 +295,7 @@ export class StatsService {
 
     const player = await this.playerRepo.findOne({
       where: { id: playerId },
+      withDeleted: true,
     });
     const team = player?.teamId
       ? await this.teamRepository.findOne({
@@ -312,6 +315,7 @@ export class StatsService {
       redCards: stats.redCards,
       appearances: stats.appearances,
       starts: stats.starts,
+      isReleased: Boolean(player?.deletedAt),
     };
   }
 
@@ -339,6 +343,7 @@ export class StatsService {
 
     const player = await this.playerRepo.findOne({
       where: { id: playerId },
+      withDeleted: true,
     });
     if (!player) {
       throw new NotFoundException(`Player ${playerId} not found`);
@@ -461,6 +466,7 @@ export class StatsService {
   ): Promise<PlayerMatchLogResDto> {
     const player = await this.playerRepo.findOne({
       where: { id: playerId },
+      withDeleted: true,
     });
     if (!player) {
       throw new NotFoundException(`Player ${playerId} not found`);

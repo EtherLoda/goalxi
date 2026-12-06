@@ -30,6 +30,10 @@ export class LeagueBoardEntryDto {
 
   @Expose()
   appearances: number;
+
+  /** True when the player has been released / retired (profile no longer accessible). */
+  @Expose()
+  isReleased?: boolean;
 }
 
 /**
@@ -69,6 +73,9 @@ export class LeagueCardEntryDto {
 
   @Expose()
   red: number;
+
+  @Expose()
+  isReleased?: boolean;
 }
 
 /**
@@ -129,6 +136,9 @@ export class LeagueTeamStatsRowDto {
 
   @Expose()
   red: number;
+
+  @Expose()
+  isReleased?: boolean;
 }
 
 /** A match that holds a record, with the names needed to read it at a glance. */

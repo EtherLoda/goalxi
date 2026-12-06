@@ -33,6 +33,9 @@ export class CompetitionStatsEntryDto {
 
   @Expose()
   starts!: number;
+
+  @Expose()
+  isReleased?: boolean;
 }
 
 export class LeaderboardResDto {

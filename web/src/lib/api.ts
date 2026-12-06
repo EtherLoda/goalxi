@@ -249,6 +249,7 @@ export interface YouthMatchRosterPlayer {
   teamId: number;
   teamName: string;
   isSparring: boolean;
+  isReleased?: boolean;
   specialty: { code: string; tier: string | null } | null;
 }
 
@@ -880,6 +881,7 @@ export interface LeagueBoardEntry {
   teamName: string | null;
   value: number;
   appearances: number;
+  isReleased?: boolean;
 }
 
 /** Same row shape, but the value is a booking tally split by colour. */
@@ -2339,6 +2341,12 @@ export const api = {
         { method: "PATCH", body: JSON.stringify(labels) },
       );
     },
+    release: async (id: number): Promise<{ id: number; released: boolean }> => {
+      return request<{ id: number; released: boolean }>(
+        `/players/${id}/release`,
+        { method: "POST" },
+      );
+    },
     getByTeam: async (
       teamId: number | string,
       detailed?: boolean,
@@ -3555,6 +3563,7 @@ interface TransferTransaction {
   pwiAtSale?: number | null;
   ageYearsAtSale?: number | null;
   ageDaysAtSale?: number | null;
+  playerReleased?: boolean;
 }
 
 interface BidRecord {
@@ -3746,6 +3755,7 @@ export interface TransferCompareSale {
   coreSpecialtyTier: string | null;
   similarity: number;
   flags: string[];
+  playerReleased?: boolean;
 }
 
 export interface TransferCompare {

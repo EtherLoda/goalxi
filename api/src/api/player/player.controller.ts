@@ -87,6 +87,15 @@ export class PlayerController {
     return this.playerService.updateOwnerLabels(userId, id, body ?? {});
   }
 
+  @ApiAuth({ summary: 'Owner-only: release a senior player to free agency' })
+  @Post(':id/release')
+  async release(
+    @CurrentUser('id') userId: Uuid,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<{ id: number; released: boolean }> {
+    return this.playerService.release(userId, id);
+  }
+
   @ApiAuth({ summary: 'Delete a player' })
   @Delete(':id')
   @ApiOkResponse({ type: PlayerResDto })

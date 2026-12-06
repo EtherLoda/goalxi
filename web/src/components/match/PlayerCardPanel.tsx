@@ -7,6 +7,7 @@ import { AppIcon } from '@/components/icons/AppIcon';
 import { PlayerStatTiles } from '@/components/player/profile/PlayerStatTiles';
 import { initialsOf } from '@/components/player/profile/player-profile-primitives';
 import { displayPlayerName } from '@/lib/player-name';
+import { playerEpilogueKey } from '@/lib/player-epilogue';
 import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import { getSpecialtyLabel } from '@/lib/specialties';
 import { api, type Player, type YouthMatchRosterPlayer } from '@/lib/api';
@@ -31,6 +32,7 @@ interface CardState {
 
 export function PlayerCardPanel() {
   const t = useTranslations('matchPlayerCard');
+  const te = useTranslations('playerEpilogue');
   const context = useRailCardOptional();
   const playerId = context?.playerId ?? null;
   const isYouthMatch = Boolean(context?.isYouthMatch);
@@ -82,10 +84,12 @@ export function PlayerCardPanel() {
       </div>
 
       {isYouthMatch ? (
-        youthPlayer ? (
+        youthPlayer && !youthPlayer.isReleased ? (
           <YouthPlayerCardContent player={youthPlayer} />
         ) : (
-          <p className="text-label text-on-surface-variant/70">{t('missing')}</p>
+          <p className="text-label leading-relaxed text-on-surface-variant/80">
+            {te(playerEpilogueKey(playerId))}
+          </p>
         )
       ) : (
         <>
@@ -98,7 +102,9 @@ export function PlayerCardPanel() {
           )}
 
           {settled?.failed && (
-            <p className="text-label text-on-surface-variant/70">{t('missing')}</p>
+            <p className="text-label leading-relaxed text-on-surface-variant/80">
+              {te(playerEpilogueKey(playerId))}
+            </p>
           )}
 
           {player && <PlayerCardContent player={player} />}

@@ -24,6 +24,7 @@ export interface TransferCompareSaleDto {
   coreSpecialtyTier: string | null;
   similarity: number;
   flags: string[];
+  playerReleased?: boolean;
 }
 
 /** `GET /transfer/compare` (transfer-compare-plan.md §7.1). */

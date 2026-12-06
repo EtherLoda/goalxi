@@ -8,14 +8,16 @@ import { useTranslations } from "next-intl";
 import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import { useAuth } from "@/contexts/AuthContext";
 import { PlayerIdentity } from "@/components/player/profile/PlayerIdentity";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { PlayerStatTiles } from "@/components/player/profile/PlayerStatTiles";
 import { PlayerSkillGrid } from "@/components/player/profile/PlayerSkillGrid";
 import { PlayerProfileNav } from "@/components/player/profile/PlayerProfileNav";
 import { PlayerMatchList } from "@/components/player/profile/PlayerMatchLog";
 import TransferComparePanel from "@/components/transfers/TransferComparePanel";
 import { PlayerOwnerLabelsPanel } from "@/components/player/profile/PlayerOwnerLabelsPanel";
+import { PlayerOwnerActionsPanel } from "@/components/player/profile/PlayerOwnerActionsPanel";
 import { PositionChip } from "@/components/player/profile/PlayerLabelModals";
+import { Toast } from "@/components/academy/AcademyUi";
+import { playerEpilogueKey } from "@/lib/player-epilogue";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -182,6 +184,7 @@ export default function PlayerDetailPage({ params }: PageProps) {
   const tt = useTranslations("transfers");
   const tc = useTranslations("common");
   const tp = useTranslations("player_profile");
+  const te = useTranslations("playerEpilogue");
   const { team } = useAuth();
   const [player, setPlayer] = useState<Player | null>(null);
   const [recentMatches, setRecentMatches] = useState<PlayerMatchLogEntry[]>([]);
@@ -191,6 +194,7 @@ export default function PlayerDetailPage({ params }: PageProps) {
     id: string;
   } | null>(null);
   const [showListModal, setShowListModal] = useState(false);
+  const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   // Only the owner may put a player on the market. Gating this on
   // `player.onTransfer` alone put the sell affordance on every profile page,
   // including opponents' — the API answered "You do not own this player", so
@@ -203,6 +207,12 @@ export default function PlayerDetailPage({ params }: PageProps) {
   useEffect(() => {
     params.then(setResolvedParams);
   }, [params]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
   useEffect(() => {
     if (!resolvedParams?.id) return;
@@ -325,36 +335,6 @@ export default function PlayerDetailPage({ params }: PageProps) {
                         {tt("status.youth")}
                       </span>
                     ) : null}
-                  </>
-                }
-                actions={
-                  <>
-                    {!player.onTransfer && isMyPlayer ? (
-                      <Tooltip label={t("transfer.listButton")} side="bottom" align="end">
-                        <button
-                          type="button"
-                          onClick={() => setShowListModal(true)}
-                          aria-label={t("transfer.listButton")}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary transition-colors duration-quick hover:bg-primary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        >
-                          <AppIcon name="sell" className="text-kicker" />
-                        </button>
-                      </Tooltip>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/40 px-2.5 font-label text-label font-bold text-on-surface-variant transition-colors duration-quick hover:border-outline hover:text-on-surface"
-                      aria-label={tc("favorite")}
-                    >
-                      <AppIcon name="favorite" className="text-kicker" />
-                    </button>
-                    <button
-                      type="button"
-                      className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/40 px-2.5 font-label text-label font-bold text-on-surface-variant transition-colors duration-quick hover:border-outline hover:text-on-surface"
-                      aria-label={tc("share")}
-                    >
-                      <AppIcon name="share" className="text-kicker" />
-                    </button>
                   </>
                 }
               />
@@ -537,6 +517,20 @@ export default function PlayerDetailPage({ params }: PageProps) {
                   onSaved={(labels) => setPlayer((prev) => (prev ? { ...prev, ...labels } : prev))}
                 />
               ) : null}
+              {isMyPlayer ? (
+                <PlayerOwnerActionsPanel
+                  player={player}
+                  onListClick={() => setShowListModal(true)}
+                  onReleased={() => {
+                    setToast({
+                      kind: "success",
+                      text: tp("actions.released", { name: player.name }),
+                    });
+                    window.location.href = `/${resolvedParams?.locale ?? "zh"}/teams/squad`;
+                  }}
+                  onError={(message) => setToast({ kind: "error", text: message })}
+                />
+              ) : null}
               {/* Market reference: in-flight auctions for everyone, own
                   players otherwise (the API refuses other clubs' players). */}
               {auction || isMyPlayer ? (
@@ -551,17 +545,22 @@ export default function PlayerDetailPage({ params }: PageProps) {
             </aside>
           </div>
         ) : (
-          <div className="w-full max-w-[700px] mx-auto text-center">
-            <p className="text-muted text-lg">
-              {t("states.playerNotFound")}
-            </p>
-            <Link
-              href={`/${resolvedParams?.locale}/teams/squad`}
-              className="inline-flex items-center gap-2 text-accent hover:text-accent-hover transition-colors mt-4 text-sm font-bold"
-            >
-              <AppIcon name="arrow_back" className="text-lg" />
-              {t("states.backToSquad")}
-            </Link>
+          <div className="mx-auto w-full max-w-[600px]">
+            <div className="glass-panel flex flex-col items-center gap-4 rounded-2xl px-8 py-14 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+                <AppIcon name="travel_explore" className="text-3xl" />
+              </div>
+              <p className="max-w-[38ch] font-body text-base leading-relaxed text-on-surface">
+                {te(playerEpilogueKey(resolvedParams?.id))}
+              </p>
+              <Link
+                href={`/${resolvedParams?.locale ?? "zh"}/teams/squad`}
+                className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-accent transition-colors hover:text-accent-hover"
+              >
+                <AppIcon name="arrow_back" className="text-lg" />
+                {t("states.backToSquad")}
+              </Link>
+            </div>
           </div>
         )}
       </div>
@@ -598,6 +597,7 @@ export default function PlayerDetailPage({ params }: PageProps) {
           }}
         />
       )}
+      {toast ? <Toast kind={toast.kind} text={toast.text} /> : null}
     </div>
   );
 }

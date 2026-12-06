@@ -275,12 +275,18 @@ export default function TransferHistoryPanel({ team, locale }: TransferHistoryPa
                           {initials(playerName(tx))}
                         </span>
                         <div className="min-w-0">
-                          <Link
-                            href={`/${locale}/players/${tx.player?.id ?? ""}`}
-                            className="block truncate font-headline text-label font-bold text-on-surface hover:text-primary"
-                          >
-                            {playerName(tx)}
-                          </Link>
+                          {tx.playerReleased || !tx.player?.id ? (
+                            <span className="block truncate font-headline text-label font-bold text-on-surface-variant">
+                              {playerName(tx)}
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/${locale}/players/${tx.player.id}`}
+                              className="block truncate font-headline text-label font-bold text-on-surface hover:text-primary"
+                            >
+                              {playerName(tx)}
+                            </Link>
+                          )}
                           <span className="block truncate font-label text-kicker text-on-surface-variant">
                             {[
                               tx.ageYearsAtSale != null

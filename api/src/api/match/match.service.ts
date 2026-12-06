@@ -970,6 +970,7 @@ export class MatchService {
       if (!academy) return [];
       const youths = await this.youthPlayerRepository.find({
         where: { academyId: academy.id },
+        withDeleted: true,
         order: { id: 'ASC' },
       });
       return youths.map((p) => ({
@@ -983,6 +984,7 @@ export class MatchService {
         teamId,
         teamName,
         isSparring: false,
+        isReleased: Boolean(p.deletedAt),
         specialty:
           p.specialtyRevealed && p.coreSpecialty
             ? { code: p.coreSpecialty, tier: p.coreSpecialtyTier ?? null }

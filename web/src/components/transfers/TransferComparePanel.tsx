@@ -158,12 +158,18 @@ export default function TransferComparePanel({
           {shown.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-tight py-1.5">
               <div className="min-w-0">
-                <Link
-                  href={`/${locale}/players/${s.playerId}`}
-                  className="truncate text-label font-medium text-on-surface hover:text-primary"
-                >
-                  {s.playerName}
-                </Link>
+                {s.playerReleased ? (
+                  <span className="block truncate text-label font-medium text-on-surface-variant">
+                    {s.playerName}
+                  </span>
+                ) : (
+                  <Link
+                    href={`/${locale}/players/${s.playerId}`}
+                    className="truncate text-label font-medium text-on-surface hover:text-primary"
+                  >
+                    {s.playerName}
+                  </Link>
+                )}
                 <p className="truncate text-kicker text-outline">
                   {t("ageShort", { y: s.ageYears, d: s.ageDays })} · {t("potential")}{" "}
                   <PotentialLevelLabel level={s.potentialLevel} /> · {s.seller.name} → {s.buyer.name}

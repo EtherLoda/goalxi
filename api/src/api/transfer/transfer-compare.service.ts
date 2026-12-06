@@ -260,6 +260,24 @@ export class TransferCompareService {
     );
     const halfWidth = target.ageGroup === 'youth' ? 2 : 1;
 
+    const salePlayerIds = [
+      ...new Set(
+        result.sales.map(
+          ({ row }) => (row as unknown as TransferMarketSaleEntity).playerId,
+        ),
+      ),
+    ];
+    const activePlayers =
+      salePlayerIds.length > 0 && typeof this.playerRepo.find === 'function'
+        ? await this.playerRepo.find({
+            where: { id: In(salePlayerIds) },
+            select: ['id'],
+          })
+        : null;
+    const activePlayerIds = activePlayers
+      ? new Set(activePlayers.map((p) => p.id))
+      : null;
+
     const response: TransferCompareResDto = {
       target: {
         playerId: target.playerId,
@@ -298,6 +316,9 @@ export class TransferCompareService {
           coreSpecialtyTier: sale.coreSpecialtyTier ?? null,
           similarity,
           flags: FLAG_NAMES.filter(([bit]) => sale.flags & bit).map(([, n]) => n),
+          playerReleased: activePlayerIds
+            ? !activePlayerIds.has(sale.playerId)
+            : false,
         };
       }),
     };

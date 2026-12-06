@@ -14,13 +14,14 @@ import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
 import { MetaCell, StatTile } from "@/components/player/profile/player-profile-primitives";
 import { displayPlayerName, playerInitials } from "@/lib/player-name";
-import { Tooltip } from "@/components/ui/Tooltip";
+import { playerEpilogueKey } from "@/lib/player-epilogue";
 
 
 export default function AcademyDossierPage() {
   const t = useTranslations("youth.academy");
   const tSkills = useTranslations("squad.skills");
   const tCommon = useTranslations("common");
+  const tEpilogue = useTranslations("playerEpilogue");
   const locale = useLocale();
   const params = useParams<{ id: string }>();
   const playerId = Number(params?.id);
@@ -122,14 +123,22 @@ export default function AcademyDossierPage() {
 
   if (!detail) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8">
-        <p className="font-headline text-sm text-on-surface-variant">{t("emptyRoster")}</p>
-        <Link
-          href={"/" + locale + "/academy/squad"}
-          className="mt-4 inline-block font-label text-[10px] uppercase tracking-wider text-primary"
-        >
-          {t("player.back")}
-        </Link>
+      <div className="mx-auto w-full max-w-[600px] p-6 pt-10">
+        <div className="glass-panel flex flex-col items-center gap-4 rounded-2xl px-8 py-14 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+            <AppIcon name="travel_explore" className="text-3xl" />
+          </div>
+          <p className="max-w-[38ch] font-body text-base leading-relaxed text-on-surface">
+            {tEpilogue(playerEpilogueKey(playerId))}
+          </p>
+          <Link
+            href={"/" + locale + "/academy/squad"}
+            className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-primary transition-colors hover:text-primary/80"
+          >
+            <AppIcon name="arrow_back" className="text-lg" />
+            {t("player.back")}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -199,35 +208,6 @@ export default function AcademyDossierPage() {
                     </span>
                   </MetaCell>
                 </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-tight">
-                <Tooltip
-                  label={canPromote ? t("actions.promote") : t("player.promoteTooYoung")}
-                  side="bottom"
-                  align="end"
-                >
-                  <button
-                    type="button"
-                    disabled={busy || !canPromote}
-                    onClick={() => setPending("promote")}
-                    aria-label={t("actions.promote")}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary transition-colors duration-quick hover:bg-primary/20 disabled:opacity-40"
-                  >
-                    <AppIcon name="north" className="text-kicker" />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t("actions.release")} side="bottom" align="end">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setPending("release")}
-                    aria-label={t("actions.release")}
-                    className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/40 px-2.5 text-on-surface-variant transition-colors duration-quick hover:border-error/40 hover:text-error disabled:opacity-40"
-                  >
-                    <AppIcon name="close" className="text-kicker" />
-                  </button>
-                </Tooltip>
               </div>
             </div>
 
@@ -349,6 +329,36 @@ export default function AcademyDossierPage() {
                 <span className="ml-1 text-outline">{t("player.observeCost", { cost: 2 })}</span>
               </button>
             </div>
+          </div>
+
+          <div className="glass-panel flex flex-col gap-tight rounded-2xl p-panel">
+            <span className="font-label text-kicker font-bold uppercase tracking-[0.12em] text-on-surface-variant">
+              {t("actions.title")}
+            </span>
+            <div className="flex gap-tight">
+              <button
+                type="button"
+                disabled={busy || !canPromote}
+                title={canPromote ? t("actions.promote") : t("player.promoteTooYoung")}
+                onClick={() => setPending("promote")}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-primary/12 px-3 py-2.5 font-label text-label font-bold text-primary transition-colors duration-quick hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <AppIcon name="north" className="text-sm" />
+                <span>{t("actions.promote")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPending("release")}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-white/[0.02] px-3 py-2.5 font-label text-label font-bold text-on-surface-variant transition-colors duration-quick hover:border-error/40 hover:bg-error/10 hover:text-error disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <AppIcon name="person_remove" className="text-sm" />
+                <span>{t("actions.release")}</span>
+              </button>
+            </div>
+            {!canPromote ? (
+              <p className="text-kicker text-outline">{t("player.promoteTooYoung")}</p>
+            ) : null}
           </div>
 
           <Link

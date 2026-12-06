@@ -1,7 +1,7 @@
 import { AbstractEntity } from './abstract.entity';
 import type { YouthFogState } from '../services/youth-fog';
 import { TeamAcademyEntity } from './team-academy.entity';
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { GAME_SETTINGS } from '../constants/game.constants';
 import { currentGameDay } from '../utils/game-clock';
 import type { PlayerSkills } from './player.entity';
@@ -116,6 +116,9 @@ export class YouthPlayerEntity extends AbstractEntity {
    */
   @Column({ type: 'double precision', default: 0 })
   experience!: number;
+
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt?: Date;
 
   get daysAlive(): number {
     return currentGameDay() - this.createdDay;

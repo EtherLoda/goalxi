@@ -371,6 +371,7 @@
       "sparring": "Sparring",
       "team": "Team",
       "actions": {
+        "title": "Actions",
         "promote": "Promote",
         "release": "Release",
         "detail": "Detail"
@@ -1103,7 +1104,7 @@
       "listFailed": "Could not list the player. Try again."
     },
     "states": {
-      "playerNotFound": "Player not found",
+      "playerNotFound": "This player has left the pitch behind",
       "backToSquad": "Back to Squad"
     },
     "radar": {
@@ -3510,6 +3511,19 @@
       "unknownClub": "Dissolved club",
       "age": "Age then"
     },
+    "actions": {
+      "title": "Actions",
+      "list": "List",
+      "listed": "Listed",
+      "release": "Release",
+      "releaseTitle": "Release player",
+      "releaseConfirm": "Release {name}? The player will leave the club as a free agent and this cannot be undone.",
+      "releaseBlockedListed": "Cannot release while listed on the transfer market",
+      "released": "Released {name}",
+      "releaseError": "Failed to release player",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
     "labels": {
       "title": "Player settings",
       "changeNumber": "Shirt No.",
@@ -3808,8 +3822,35 @@
     "wageValue": "£{amount}/wk",
     "pwi": "PWI",
     "specialty": "Specialty",
-    "missing": "Player not found",
+    "missing": "This player has left the pitch behind",
     "viewProfile": "Full profile"
+  },
+  "playerEpilogue": {
+    "default": "This player has left the pitch behind and moved on to a new chapter away from football.",
+    "epilogue0": "This player has left the pitch behind and now runs a cozy corner café, with his old jersey still framed on the wall.",
+    "epilogue1": "This player has left the pitch behind and is currently traveling the world, stopping now and then for a beach pickup game.",
+    "epilogue2": "This player has left the pitch behind and now works as a TV pundit, gleefully dissecting his former teammates' mistakes.",
+    "epilogue3": "This player has left the pitch behind and now coaches a local neighborhood youth club, passing the game on to the next generation.",
+    "epilogue4": "This player has left the pitch behind and retrained as a software engineer, debugging offside edge cases instead of running the touchline.",
+    "epilogue5": "This player has left the pitch behind and now tends a quiet countryside orchard, trading ninety-minute sprints for sunrise mornings.",
+    "epilogue6": "This player has left the pitch behind and is now a food vlogger, roaming city alleys in search of the best late-night eats.",
+    "epilogue7": "This player has left the pitch behind and now works as a photographer, capturing life far beyond the touchline.",
+    "epilogue8": "This player has left the pitch behind and now works as a personal trainer, still keeping the discipline of his playing days.",
+    "epilogue9": "This player has left the pitch behind and co-owns a craft pub that packs out on every matchnight.",
+    "epilogue10": "This player has left the pitch behind and went back to school for a sports management degree — rumor has it he wants to manage someday.",
+    "epilogue11": "This player has left the pitch behind and now makes music, turning old dressing-room hums into real songs.",
+    "epilogue12": "This player has left the pitch behind and now teaches high school PE, where the students insist on putting him in goal every class.",
+    "epilogue13": "This player has left the pitch behind and now works as a surf instructor by the coast, long past his days of preseason fitness drills.",
+    "epilogue14": "This player has left the pitch behind and now runs a vintage football shirt shop, trading stories of classic matches all afternoon.",
+    "epilogue15": "This player has left the pitch behind and now works as a baker, kneading dough at 4 a.m. more punctually than he ever made morning training.",
+    "epilogue16": "This player has left the pitch behind and now works as an architect, still sketching dream stadiums in the margins of his notebooks.",
+    "epilogue17": "This player has left the pitch behind and now runs a neighborhood pet shop, getting pressed relentlessly by a pack of energetic corgis.",
+    "epilogue18": "This player has left the pitch behind and now streams football video games, winning over fans with real-world tactical breakdowns.",
+    "epilogue19": "This player has left the pitch behind and now runs an independent bookshop, spending quiet afternoons in the sun with the shop cat.",
+    "epilogue20": "This player has left the pitch behind and has become a long-distance cyclist, currently pedaling south down the coastal highway.",
+    "epilogue21": "This player has left the pitch behind and now works at a sports rehab clinic, helping injured youngsters get back on the pitch.",
+    "epilogue22": "This player has left the pitch behind and now works as a woodworker, having crafted an entire house of solid-wood furniture by hand.",
+    "epilogue23": "This player has left the pitch behind and now directs documentaries, currently filming a story about grassroots football."
   },
   "matchTeamCard": {
     "title": "Club",

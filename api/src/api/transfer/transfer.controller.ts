@@ -89,6 +89,7 @@ export class TransferController {
       dto.pwiAtSale = snap?.pwi ?? null;
       dto.ageYearsAtSale = days === null ? null : Math.floor(days / DPY);
       dto.ageDaysAtSale = days === null ? null : days % DPY;
+      dto.playerReleased = Boolean(r.player?.deletedAt);
       return dto;
     });
   }

@@ -1360,6 +1360,7 @@ export class AuctionService implements OnModuleInit {
     const transactions = await this.transferTxRepo.find({
       where: whereCondition,
       relations: ['player', 'fromTeam', 'toTeam', 'auction'],
+      withDeleted: true,
       order: { createdAt: 'DESC' },
     });
 
@@ -1371,6 +1372,7 @@ export class AuctionService implements OnModuleInit {
     // Also get transactions where settledAt is today (for SETTLING->COMPLETED)
     const settledToday = await this.transferTxRepo
       .createQueryBuilder('tx')
+      .withDeleted()
       .leftJoinAndSelect('tx.player', 'player')
       .leftJoinAndSelect('tx.fromTeam', 'fromTeam')
       .leftJoinAndSelect('tx.toTeam', 'toTeam')
@@ -1451,6 +1453,7 @@ export class AuctionService implements OnModuleInit {
     const transactions = await this.transferTxRepo.find({
       where: whereCondition,
       relations: ['player', 'fromTeam', 'toTeam', 'auction'],
+      withDeleted: true,
       order: { createdAt: 'DESC' },
     });
 
@@ -1462,6 +1465,7 @@ export class AuctionService implements OnModuleInit {
     // Also get transactions where settledAt is today
     const settledToday = await this.transferTxRepo
       .createQueryBuilder('tx')
+      .withDeleted()
       .leftJoinAndSelect('tx.player', 'player')
       .leftJoinAndSelect('tx.fromTeam', 'fromTeam')
       .leftJoinAndSelect('tx.toTeam', 'toTeam')
