@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, OnModuleInit } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -19,6 +19,7 @@ import {
   PRIZE_MONEY,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   isBeforeGameStart,
 } from '@goalxi/database';
 
@@ -45,17 +46,15 @@ import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
 
 @Injectable()
-export class LeagueAwardService {
+export class LeagueAwardService implements OnModuleInit {
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
   /**
-   * Resolved once at construction so the award cron sees the same
-   * (season, week) pair as every other orchestrator cron, the API and the
-   * simulator. See `getCurrentSeasonAndWeek` for why this used to be a
-   * match-table query instead.
+   * Resolved from `system_config.init_date` in `onModuleInit` (with
+   * `resolveGameStart(GAME_START_DATE)` as constructor fallback for tests).
    */
-  private readonly gameStart: Date;
+  private gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -76,6 +75,15 @@ export class LeagueAwardService {
     private readonly dataSource: DataSource,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.dataSource?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.dataSource.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   /**

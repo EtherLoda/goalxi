@@ -1,4 +1,4 @@
-import { Injectable, Inject, Optional } from '@nestjs/common';
+import { Injectable, Inject, OnModuleInit, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -14,6 +14,7 @@ import {
   applySeasonStayExpectation,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   isBeforeGameStart,
 } from '@goalxi/database';
 import { IsNull, In } from 'typeorm';
@@ -39,22 +40,15 @@ import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
 import { CronLockService } from '../common/cron-lock/cron-lock.service';
 
 @Injectable()
-export class SeasonTransitionService {
+export class SeasonTransitionService implements OnModuleInit {
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
-  // Resolved once at construction. Used by both cron handlers
-  // so the trigger conditions (`week === 15`, `week === 0/1`)
-  // see the same value that the rest of the system does
-  // (api, simulator, settlement workers). Previously this
-  // service derived "current week" by querying the latest
-  // match row, which could disagree with the rest of the
-  // system by one full season — see the audit log #B-3.
-  //
-  // Exposed for tests so they can pin both `now` (via
-  // `jest.useFakeTimers`) and `gameStart` to produce the
-  // desired (season, week) pair without a DB.
-  readonly gameStart: Date;
+  // Resolved from `system_config.init_date` in `onModuleInit` (with
+  // `resolveGameStart(GAME_START_DATE)` as constructor fallback for tests).
+  // Exposed for tests so they can pin both `now` (via `jest.useFakeTimers`)
+  // and `gameStart` to produce the desired (season, week) pair without a DB.
+  gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -78,6 +72,15 @@ export class SeasonTransitionService {
     private readonly standingRepository?: Repository<LeagueStandingEntity>,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.matchRepository?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.matchRepository.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   /**
@@ -266,16 +269,23 @@ export class SeasonTransitionService {
 
     const currentSeasonWeek_ = currentSeasonWeek(new Date(), this.gameStart);
 
-    // Trigger only in Week 1 of the new season. (Week 0 is
-    // unreachable under 1-indexed currentSeasonWeek; the previous
-    // dual-week guard was effectively `week === 1` with a dead
-    // sibling branch.)
+    // Trigger only in Week 1 of a new season (Season 2+).
+    // `currentSeasonWeek_.season` is ALREADY the new season on its opening
+    // Monday, so the finished season is `newSeason - 1`. On Season 1 Week 1
+    // bootstrap has already initialized Season 1 standings & schedule, so
+    // there is no prior season to promote/relegate or archive.
     if (currentSeasonWeek_.week !== 1) {
       return;
     }
 
-    const previousSeason = currentSeasonWeek_.season;
-    const newSeason = previousSeason + 1;
+    const newSeason = currentSeasonWeek_.season;
+    const previousSeason = newSeason - 1;
+    if (previousSeason < 1) {
+      this.logger.info(
+        `[SeasonTransition] Season ${newSeason} Week 1 is the opening season — skipping season-end transition`,
+      );
+      return;
+    }
 
     this.logger.info(
       `[SeasonTransition] Processing Season ${newSeason} start (after Season ${previousSeason})...`,
@@ -329,21 +339,16 @@ export class SeasonTransitionService {
       //
       // This is derived data: a failure must not abort the season start.
       // The next week-1 retry re-runs the same upsert, which is why the
-      // catch logs instead of rethrowing. `currentSeasonWeek_.season` is
-      // already the NEW season at this point (week 1), so the season that
-      // just finished is one less.
-      const completedSeason = currentSeasonWeek_.season - 1;
-      if (completedSeason >= 1) {
-        try {
-          await this.financeSeasonSummaryService.generateForCompletedSeasons(
-            completedSeason,
-          );
-        } catch (error) {
-          this.logger.error(
-            `[SeasonTransition] Finance season summary failed for season ${completedSeason}: ${error.message}`,
-            error.stack,
-          );
-        }
+      // catch logs instead of rethrowing.
+      try {
+        await this.financeSeasonSummaryService.generateForCompletedSeasons(
+          previousSeason,
+        );
+      } catch (error) {
+        this.logger.error(
+          `[SeasonTransition] Finance season summary failed for season ${previousSeason}: ${error.message}`,
+          error.stack,
+        );
       }
 
       // 6. 新赛季士气重置（全非 BOT 球队回 5.50）与实战残差衰减（perfDelta × 0.50）

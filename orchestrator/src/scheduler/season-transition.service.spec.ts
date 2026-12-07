@@ -321,9 +321,30 @@ describe('SeasonTransitionService', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('should process season transition at week 1', async () => {
-      // 2025-01-01 is week 1 of season 1
+    it('REGRESSION: skips Season 1 Week 1 (opening day has no completed predecessor)', async () => {
+      // 2025-01-01 is Season 1 Week 1 — bootstrap already initialized Season 1;
+      // firing promotion/relegation or generating Season 2 here was a critical bug.
       pinClockTo(new Date(GAME_START_ISO), atWeek(1, 1));
+
+      await service.checkAndProcessSeasonStart();
+
+      expect(mockPromotionService.processAllTiers).not.toHaveBeenCalled();
+      expect(mockSeasonArchiveService.archiveSeason).not.toHaveBeenCalled();
+      expect(
+        mockLeagueStandingService.initNewSeasonStandings,
+      ).not.toHaveBeenCalled();
+      expect(
+        mockSeasonSchedulerService.generateNextSeasonSchedule,
+      ).not.toHaveBeenCalled();
+      expect(
+        mockFinanceSeasonSummaryService.generateForCompletedSeasons,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should process Season 1 -> Season 2 transition at Season 2 Week 1', async () => {
+      // Season 2 Week 1: `currentSeasonWeek` returns { season: 2, week: 1 },
+      // so the finished season is 1 and the new season is 2.
+      pinClockTo(new Date(GAME_START_ISO), atWeek(2, 1));
 
       mockPromotionService.processAllTiers.mockResolvedValue(undefined);
       mockSeasonArchiveService.archiveSeason.mockResolvedValue({
@@ -350,20 +371,17 @@ describe('SeasonTransitionService', () => {
       expect(
         mockSeasonSchedulerService.generateNextSeasonSchedule,
       ).toHaveBeenCalledWith(1);
-
-      // Season 1 has no completed predecessor, so there is nothing to summarize yet.
       expect(
         mockFinanceSeasonSummaryService.generateForCompletedSeasons,
-      ).not.toHaveBeenCalled();
+      ).toHaveBeenCalledWith(1);
 
-      // Step 0 IS a playoff query: `checkAndProcessSeasonStart`
-      // re-invokes `processAfterPlayoffsComplete` so a failed SUNDAY
-      // swap retries BEFORE the rest of the ladder commits. It is
-      // idempotent via the `playoff_swapped_at` latch, so this is a
-      // no-op in the happy path.
+      // Step 0 IS a playoff query for the finished season (Season 1):
+      // `checkAndProcessSeasonStart` re-invokes `processAfterPlayoffsComplete`
+      // so a failed SUNDAY swap retries BEFORE the rest of the ladder commits.
       expect(mockMatchRepository.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
+            season: 1,
             type: MatchType.PLAYOFF,
             playoffSwappedAt: expect.anything(),
           }),

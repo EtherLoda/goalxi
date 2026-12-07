@@ -1,5 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, Inject, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  OnApplicationBootstrap,
+  OnModuleInit,
+} from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { Queue } from 'bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -9,6 +14,7 @@ import {
   TeamEntity,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   GAME_SETTINGS,
   isBeforeGameStart,
 } from '@goalxi/database';
@@ -18,14 +24,15 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
 import { FinanceSeasonSummaryService } from '../services/finance-season-summary.service';
 
 @Injectable()
-export class FinanceSchedulerService implements OnApplicationBootstrap {
+export class FinanceSchedulerService
+  implements OnModuleInit, OnApplicationBootstrap
+{
   @Inject(CronLockService)
   private readonly cronLock!: CronLockService;
 
-  // Resolved once at construction; see training.processor for
-  // the same pattern + reason (long-running crons must not
-  // re-read env mid-tick).
-  private readonly gameStart: Date;
+  // Resolved from `system_config.init_date` in `onModuleInit` (with
+  // `resolveGameStart(GAME_START_DATE)` as constructor fallback for tests).
+  private gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE)
@@ -40,6 +47,15 @@ export class FinanceSchedulerService implements OnApplicationBootstrap {
     private readonly financeSeasonSummaryService: FinanceSeasonSummaryService,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.matchRepo?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.matchRepo.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   /**

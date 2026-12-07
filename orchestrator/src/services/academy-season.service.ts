@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
@@ -7,6 +7,7 @@ import {
   TeamAcademyEntity,
   currentSeasonWeek,
   resolveGameStart,
+  resolveInitDate,
   isBeforeGameStart,
 } from '@goalxi/database';
 import { CronLocked } from '../common/cron-lock/cron-lock.decorator';
@@ -24,8 +25,8 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
  * season is a no-op rather than a second rating step.
  */
 @Injectable()
-export class AcademySeasonService {
-  private readonly gameStart: Date;
+export class AcademySeasonService implements OnModuleInit {
+  private gameStart: Date;
 
   constructor(
     @Inject(LOGGER_SERVICE) private readonly logger: PinoLoggerService,
@@ -34,6 +35,15 @@ export class AcademySeasonService {
     @Inject(CronLockService) private readonly cronLock: CronLockService,
   ) {
     this.gameStart = resolveGameStart(process.env.GAME_START_DATE);
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (this.academyRepo?.manager) {
+      this.gameStart = await resolveInitDate(
+        this.academyRepo.manager,
+        process.env.GAME_START_DATE,
+      );
+    }
   }
 
   @CronLocked('academy.season.rollover', { ttlMs: 30 * 60_000 })
