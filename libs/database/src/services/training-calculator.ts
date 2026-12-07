@@ -24,6 +24,7 @@ import {
     getSkillUpgradeCost,
     getSkillTrainingSpeed,
 } from '../constants/training.constants';
+import { PEAK_AGE, calculateTrainingEffect } from './stamina-calculator';
 
 export { TrainingCategory } from '../entities/player.entity';
 
@@ -152,14 +153,16 @@ export function computeWeeklyTrainingPoints(
 }
 
 /**
- * Calculate weekly stamina change for a player (native 0–8.99 scale).
- * Returns stamina gain (not net change - caller calculates net).
+ * Calculate weekly stamina gain for a player (native 0–8.99 scale).
+ * Delegates directly to `calculateTrainingEffect` in `stamina-calculator.ts`
+ * so the continuous decimal-age curve stays a single source of truth.
  */
 export function calculateStaminaGain(
     staminaIntensity: number,
     fitnessCoachBonus: number,
+    age: number = PEAK_AGE,
 ): number {
-    return staminaIntensity * 0.75 * fitnessCoachBonus;
+    return calculateTrainingEffect(staminaIntensity, fitnessCoachBonus, age);
 }
 
 /**

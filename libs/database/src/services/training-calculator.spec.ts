@@ -160,10 +160,14 @@ describe("TrainingCalculator", () => {
   });
 
   describe("calculateStaminaGain", () => {
-    it("should calculate stamina gain with default intensity", () => {
-      const gain = calculateStaminaGain(0.1, 1.5);
-      // 0.1 * 0.75 * 1.5 = 0.1125 (native 0–8.99 scale)
-      expect(gain).toBeCloseTo(0.1125, 4);
+    it("should delegate to continuous age-aware stamina training effect", () => {
+      const gainPeak = calculateStaminaGain(0.18, 1.0, 22);
+      // At peak age 22, 18% intensity -> target 8.0, gain = 0.32 * 8.0 = 2.56
+      expect(gainPeak).toBeCloseTo(2.56, 4);
+      // Default age parameter uses peak age 22
+      expect(calculateStaminaGain(0.18, 1.0)).toBeCloseTo(gainPeak, 6);
+      // Older player gets lower gain under same intensity
+      expect(calculateStaminaGain(0.18, 1.0, 32)).toBeLessThan(gainPeak);
     });
 
     it("should return 0 when intensity is 0", () => {

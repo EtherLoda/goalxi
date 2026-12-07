@@ -1,5 +1,7 @@
 import {
+  calculateStaminaAgeEfficiency,
   calculateAgeFactor,
+  calculateTargetStamina,
   calculateStaminaFactor,
   calculateDecay,
   calculateTrainingEffect,
@@ -8,195 +10,155 @@ import {
   STAMINA_MAX,
   STAMINA_MIN,
   PEAK_AGE,
+  STAMINA_CONVERGENCE_RATE,
   BASE_DECAY_RATE,
 } from './stamina-calculator';
 
 describe('StaminaCalculator', () => {
+  describe('calculateStaminaAgeEfficiency (Lorentzian, peak 22, continuous)', () => {
+    it('peaks at 1.0 exactly at age 22', () => {
+      expect(PEAK_AGE).toBe(22);
+      expect(calculateStaminaAgeEfficiency(22)).toBe(1.0);
+    });
+
+    it('accepts decimal ages smoothly (23y 40d ≈ 23.52)', () => {
+      const eff = calculateStaminaAgeEfficiency(23 + 40 / 77);
+      expect(eff).toBeGreaterThan(0.97);
+      expect(eff).toBeLessThan(0.99);
+      expect(calculateStaminaAgeEfficiency(23.52)).toBeCloseTo(
+        1 / (1 + Math.pow(1.52 / 10, 2)),
+        6,
+      );
+    });
+
+    it('is lower for teens than peak 22 and declines smoothly for older players', () => {
+      expect(calculateStaminaAgeEfficiency(17)).toBeCloseTo(0.8, 4);
+      expect(calculateStaminaAgeEfficiency(19)).toBeGreaterThan(
+        calculateStaminaAgeEfficiency(17),
+      );
+      expect(calculateStaminaAgeEfficiency(22)).toBeGreaterThan(
+        calculateStaminaAgeEfficiency(19),
+      );
+      expect(calculateStaminaAgeEfficiency(32)).toBeCloseTo(0.5, 4);
+      expect(calculateStaminaAgeEfficiency(34)).toBeCloseTo(1 / 2.44, 4);
+      expect(calculateStaminaAgeEfficiency(36)).toBeCloseTo(1 / 2.96, 4);
+    });
+  });
+
   describe('calculateAgeFactor', () => {
-    it('should return 1.0 at peak age (23)', () => {
-      const factor = calculateAgeFactor(23);
-      expect(factor).toBe(1.0);
-    });
-
-    it('should increase factor for younger players', () => {
-      const factor17 = calculateAgeFactor(17);
-      const factor23 = calculateAgeFactor(23);
-      expect(factor17).toBeGreaterThan(factor23);
-    });
-
-    it('should increase factor for older players', () => {
-      const factor30 = calculateAgeFactor(30);
-      const factor23 = calculateAgeFactor(23);
-      expect(factor30).toBeGreaterThan(factor23);
-    });
-
-    it('should return ~1.18 at age 17', () => {
-      const factor = calculateAgeFactor(17);
-      // (17-23)^2 * 0.005 = 36 * 0.005 = 0.18, so 1 + 0.18 = 1.18
-      expect(factor).toBeCloseTo(1.18, 2);
-    });
-
-    it('should return ~1.72 at age 34', () => {
-      const factor = calculateAgeFactor(34);
-      // (34-23)^2 * 0.005 = 121 * 0.005 = 0.605, so 1 + 0.605 = 1.605
-      expect(factor).toBeCloseTo(1.605, 2);
+    it('returns 1.0 at peak age (22) and increases away from peak', () => {
+      expect(calculateAgeFactor(22)).toBe(1.0);
+      expect(calculateAgeFactor(17)).toBeCloseTo(1.25, 4);
+      expect(calculateAgeFactor(32)).toBeCloseTo(2.0, 4);
     });
   });
 
-  describe('calculateStaminaFactor', () => {
-    it('should return 0.2 at stamina 0', () => {
-      const factor = calculateStaminaFactor(0);
-      // (0+1)^1.2 / 5 = 1 / 5 = 0.2
-      expect(factor).toBeCloseTo(0.2, 2);
+  describe('calculateTargetStamina (design anchors)', () => {
+    it('maintains 8.0 stamina at age 22 with 15%–18% training intensity', () => {
+      // No coach (1.0): 18% exactly hits 8.0
+      expect(calculateTargetStamina(22, 0.18, 1.0)).toBeCloseTo(8.0, 4);
+      // Lv3 coach (1.15): ~15.65% hits 8.0, 15% is ~7.81
+      expect(calculateTargetStamina(22, 0.15, 1.15)).toBeCloseTo(7.81, 2);
+      // Lv5 coach (1.25): 15% exceeds 8.0 (~8.18)
+      expect(calculateTargetStamina(22, 0.15, 1.25)).toBeCloseTo(8.18, 2);
     });
 
-    it('should return ~1.72 at stamina 7.5 (normalized 5.0)', () => {
-      const factor = calculateStaminaFactor(7.5);
-      // (7.5/1.5 + 1)^1.2 / 5 = 6^1.2 / 5 ≈ 1.72
-      expect(factor).toBeCloseTo(1.72, 2);
+    it('maintains ~7.0+ stamina at age 32 with 30% training intensity', () => {
+      expect(calculateTargetStamina(32, 0.3, 1.0)).toBeCloseTo(7.23, 2);
+      expect(calculateTargetStamina(32, 0.3, 1.15)).toBeCloseTo(7.81, 2);
     });
 
-    it('should increase with stamina', () => {
-      const low = calculateStaminaFactor(1);
-      const high = calculateStaminaFactor(4);
-      expect(high).toBeGreaterThan(low);
+    it('keeps older veterans playable rather than collapsing to 0 at 34–36', () => {
+      expect(calculateTargetStamina(34, 0.3, 1.0)).toBeCloseTo(6.47, 2);
+      expect(calculateTargetStamina(36, 0.3, 1.0)).toBeCloseTo(5.81, 2);
+    });
+
+    it('returns 0 when intensity is 0 and caps at STAMINA_MAX (8.99)', () => {
+      expect(calculateTargetStamina(22, 0, 1.25)).toBe(0);
+      expect(calculateTargetStamina(22, 0.5, 1.25)).toBe(STAMINA_MAX);
     });
   });
 
-  describe('calculateDecay', () => {
-    it('should calculate decay at peak age with mid stamina', () => {
-      const decay = calculateDecay(23, 4.5);
-      // BASE 0.075 * ageFactor 1.0 * staminaFactor (4.5/1.5+1)^1.2/5 ≈ 1.056
-      // 0.075 * 1.0 * 1.056 ≈ 0.079
-      expect(decay).toBeCloseTo(0.079, 2);
-    });
-
-    it('should calculate higher decay for older players', () => {
-      const youngDecay = calculateDecay(20, 3.0);
-      const oldDecay = calculateDecay(30, 3.0);
-      expect(oldDecay).toBeGreaterThan(youngDecay);
-    });
-
-    it('should calculate higher decay for high stamina', () => {
-      const lowStamina = calculateDecay(23, 1.0);
-      const highStamina = calculateDecay(23, 5.0);
-      expect(highStamina).toBeGreaterThan(lowStamina);
+  describe('calculateStaminaFactor & calculateDecay', () => {
+    it('scales proportionally with current stamina via STAMINA_CONVERGENCE_RATE', () => {
+      expect(BASE_DECAY_RATE).toBe(STAMINA_CONVERGENCE_RATE);
+      expect(calculateStaminaFactor(0)).toBe(0);
+      expect(calculateDecay(22, 0)).toBe(0);
+      expect(calculateDecay(22, 5.0)).toBeCloseTo(
+        STAMINA_CONVERGENCE_RATE * 5.0,
+        6,
+      );
+      expect(calculateDecay(22, 6.0)).toBeGreaterThan(calculateDecay(22, 2.0));
     });
   });
 
   describe('calculateTrainingEffect', () => {
-    it('should return 0 when intensity is 0', () => {
-      const effect = calculateTrainingEffect(0, 1.5);
-      expect(effect).toBe(0);
+    it('returns 0 when intensity is 0', () => {
+      expect(calculateTrainingEffect(0, 1.5, 22)).toBe(0);
     });
 
-    it('should scale with intensity', () => {
-      const low = calculateTrainingEffect(0.1, 1.5);
-      const high = calculateTrainingEffect(0.5, 1.5);
-      expect(high).toBeGreaterThan(low);
-    });
-
-    it('should scale with coach bonus', () => {
-      const noBonus = calculateTrainingEffect(0.2, 1.0);
-      const withBonus = calculateTrainingEffect(0.2, 1.5);
-      expect(withBonus).toBeGreaterThan(noBonus);
+    it('scales with intensity, coach bonus, and decimal age', () => {
+      expect(calculateTrainingEffect(0.3, 1.0, 22)).toBeGreaterThan(
+        calculateTrainingEffect(0.15, 1.0, 22),
+      );
+      expect(calculateTrainingEffect(0.15, 1.25, 22)).toBeGreaterThan(
+        calculateTrainingEffect(0.15, 1.0, 22),
+      );
+      expect(calculateTrainingEffect(0.2, 1.0, 22)).toBeGreaterThan(
+        calculateTrainingEffect(0.2, 1.0, 32),
+      );
     });
   });
 
   describe('calculateMaxStamina', () => {
-    it('should clamp age 17 to STAMINA_MAX (8.99), never 9.0', () => {
-      const max = calculateMaxStamina(17);
-      expect(max).toBe(STAMINA_MAX);
-    });
-
-    it('should clamp ages below 17 to STAMINA_MAX (8.99)', () => {
-      expect(calculateMaxStamina(15)).toBe(STAMINA_MAX);
-      expect(calculateMaxStamina(16.5)).toBe(STAMINA_MAX);
-    });
-
-    it('should return 7.5 at age 37', () => {
-      const max = calculateMaxStamina(37);
-      expect(max).toBe(7.5);
-    });
-
-    it('should never go below STAMINA_MIN for extreme ages', () => {
-      expect(calculateMaxStamina(200)).toBe(STAMINA_MIN);
-    });
-
-    it('should decrease by 0.075 per year after 17', () => {
-      const max20 = calculateMaxStamina(20);
-      const max25 = calculateMaxStamina(25);
-      expect(max25).toBeCloseTo(max20 - 0.375, 2); // 5 years * 0.075 = 0.375
+    it('returns uniform STAMINA_MAX (8.99) without inverting peak vs teen ceilings', () => {
+      expect(calculateMaxStamina(17)).toBe(STAMINA_MAX);
+      expect(calculateMaxStamina(22)).toBe(STAMINA_MAX);
+      expect(calculateMaxStamina(36)).toBe(STAMINA_MAX);
     });
   });
 
   describe('calculateWeeklyStaminaChange', () => {
-    it('should maintain stamina when training equals decay', () => {
-      // This is a theoretical test - in practice the numbers may not balance exactly
-      const result = calculateWeeklyStaminaChange(
-        1,
-        3.0,  // current stamina
-        23,   // age
-        0.2,  // physicalIntensity (for training effect)
-        1.0,  // coachBonus
-      );
+    it('has zero net change exactly at equilibrium stamina', () => {
+      const target = calculateTargetStamina(23.52, 0.18, 1.0);
+      const result = calculateWeeklyStaminaChange(1, target, 23.52, 0.18, 1.0);
 
       expect(result.playerId).toBe(1);
-      expect(result.staminaBefore).toBe(3.0);
-      expect(result.decay).toBeGreaterThan(0);
-      expect(result.trainingEffect).toBeGreaterThanOrEqual(0);
+      expect(result.netChange).toBeCloseTo(0, 6);
+      expect(result.staminaAfter).toBeCloseTo(target, 6);
     });
 
-    it('should cap stamina at max', () => {
-      const result = calculateWeeklyStaminaChange(
-        1,
-        8.99, // max stamina
-        23,
-        0.5,
-        1.5,
-      );
-
-      expect(result.staminaAfter).toBeLessThanOrEqual(STAMINA_MAX);
+    it('converges to >95% of equilibrium well within 1 season (11 weeks) from any starting stamina', () => {
+      for (const [start, age, intensity, coach] of [
+        [1.0, 22, 0.18, 1.0],
+        [4.0, 22, 0.25, 1.15],
+        [2.0, 32, 0.3, 1.0],
+        [8.0, 36, 0.3, 1.0],
+      ]) {
+        const target = calculateTargetStamina(age, intensity, coach);
+        let stamina = start;
+        for (let week = 0; week < 11; week++) {
+          stamina = calculateWeeklyStaminaChange(
+            1,
+            stamina,
+            age,
+            intensity,
+            coach,
+          ).staminaAfter;
+        }
+        const remainingRatio =
+          Math.abs(target - stamina) / Math.max(Math.abs(target - start), 1e-6);
+        expect(remainingRatio).toBeLessThan(0.02); // >98% converged in 11 weeks
+      }
     });
 
-    it('should floor stamina at min', () => {
-      const result = calculateWeeklyStaminaChange(
-        1,
-        0.01, // near min stamina
-        40,   // old age - high decay
-        0,    // no training
-        1.0,
-      );
+    it('caps at STAMINA_MAX and floors at STAMINA_MIN', () => {
+      const high = calculateWeeklyStaminaChange(1, 8.99, 22, 0.5, 1.5);
+      expect(high.staminaAfter).toBeLessThanOrEqual(STAMINA_MAX);
 
-      expect(result.staminaAfter).toBeGreaterThanOrEqual(STAMINA_MIN);
-    });
-
-    it('should show positive net change when training > decay', () => {
-      const result = calculateWeeklyStaminaChange(
-        1,
-        3.0,
-        23,
-        1.0, // max intensity
-        2.0, // high bonus
-      );
-
-      // trainingEffect = 1.0 * 0.5 * 2.0 = 1.0
-      // decay ≈ 0.05 * 1.0 * 0.36 ≈ 0.018
-      // netChange ≈ 0.982
-      expect(result.netChange).toBeGreaterThan(0);
-    });
-
-    it('should show negative net change when decay > training', () => {
-      const result = calculateWeeklyStaminaChange(
-        1,
-        5.5,  // high stamina
-        35,   // old age
-        0.05, // very low intensity
-        1.0,  // no bonus
-      );
-
-      // High decay, low training should result in net loss
-      expect(result.decay).toBeGreaterThan(result.trainingEffect);
+      const low = calculateWeeklyStaminaChange(1, 0.01, 40, 0, 1.0);
+      expect(low.staminaAfter).toBeGreaterThanOrEqual(STAMINA_MIN);
+      expect(low.netChange).toBeLessThan(0);
     });
   });
 });

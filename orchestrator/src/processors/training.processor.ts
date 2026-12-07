@@ -16,8 +16,7 @@ import {
   SKILL_CATEGORY_MAP,
   TRAINING_SETTINGS,
   calculateMaxStamina,
-  calculateStaminaGain,
-  calculateDecay,
+  calculateWeeklyStaminaChange,
   calculateMatchExposure,
   applySpecializedTraining,
   calculateNewForm,
@@ -294,26 +293,15 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
       }
 
       // === STAMINA CALCULATION (ALL PLAYERS) ===
-      const staminaGain = calculateStaminaGain(
+      const staminaResult = calculateWeeklyStaminaChange(
+        player.id,
+        player.stamina,
+        player.fractionalAge,
         staminaIntensity,
         fitnessCoachBonus,
       );
-      const decay = calculateDecay(player.fractionalAge, player.stamina);
-      const netStaminaChange = staminaGain - decay;
-
-      // Age-scaled ceiling via the shared helper, NOT a hardcoded
-      // `8.99`. `calculateMaxStamina(age)` is `9.0 - (age-17)*0.075`, so
-      // a 36-year-old tops out at 7.575. The old inline literal let older
-      // players bank the full cap, contradicting the shared contract
-      // that the rest of the system reads.
-      const newStamina = Math.max(
-        0,
-        Math.min(
-          calculateMaxStamina(player.fractionalAge),
-          player.stamina + netStaminaChange,
-        ),
-      );
-      player.stamina = Math.round(newStamina * 100) / 100;
+      const netStaminaChange = staminaResult.netChange;
+      player.stamina = Math.round(staminaResult.staminaAfter * 100) / 100;
 
       // === SPECIALIZED TRAINING (EVERY ASSIGNED COACH APPLIES) ===
       const myAssignments = playerAssignments.get(player.id) ?? [];

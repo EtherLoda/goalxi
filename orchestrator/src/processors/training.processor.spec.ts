@@ -550,7 +550,7 @@ describe('TrainingProcessor', () => {
   it('merges Friday changes into an existing Monday decline TrainingUpdate row', async () => {
     const team = buildTeam();
     mockTeamRepo.find.mockResolvedValueOnce([team]);
-    // stamina 4.90 + net gain at intensity 0.5 crosses 5.0 -> floor 4 -> 5
+    // stamina 4.90 + fast relaxation at intensity 0.5 (target 8.99) -> 6.21 -> floor 4 -> 6
     mockPlayerRepo.find.mockResolvedValueOnce([
       buildPlayer({ id: 1, name: 'Vet', stamina: 4.9, form: 3.0 }),
     ]);
@@ -581,7 +581,7 @@ describe('TrainingProcessor', () => {
     expect(updatedPayload[0].changes).toEqual(
       expect.arrayContaining([
         { field: 'skill:pace', oldValue: 15, newValue: 14 },
-        { field: 'stamina', oldValue: 4, newValue: 5 },
+        { field: 'stamina', oldValue: 4, newValue: 6 },
       ]),
     );
   });

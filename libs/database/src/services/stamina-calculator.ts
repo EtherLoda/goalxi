@@ -2,12 +2,25 @@
  * Stamina Calculator - Pure calculation logic for stamina system
  * No database or NestJS dependencies - shareable between API and Settlement
  *
- * Formula (based on FitnessSystem):
- * - decay = BASE_DECAY_RATE * ageFactor * staminaFactor
- * - ageFactor = 1 + (age - 23)^2 * 0.005
- * - staminaFactor = (stamina + 1)^1.2 / 5
- * - trainingGain = physicalIntensity * 0.5 * coachBonus
- * - netChange = trainingGain - decay
+ * Continuous, non-piecewise first-order relaxation model (accepts decimal
+ * `fractionalAge`, e.g. 23y 40d = 23.52):
+ *
+ * 1. Age training efficiency (Lorentzian peak at age 22, C^∞ smooth):
+ *      f(age) = 1 / (1 + ((age - 22) / 10)^2)
+ *    - 17y ≈ 0.800, 19y ≈ 0.917, 22y = 1.000 (peak), 23.52y ≈ 0.977,
+ *      27y ≈ 0.800, 30y ≈ 0.610, 32y = 0.500, 34y ≈ 0.410, 36y ≈ 0.338.
+ *
+ * 2. Equilibrium target stamina (convex cost for high stamina):
+ *      S_target = clamp(0, 8.99, 8.0 * (I * coachBonus * f(age) / 0.18)^(1 / 1.8))
+ *    - Age 22 maintaining 8.0 stamina requires ~14.4% (Lv5) to 18.0% (no coach).
+ *    - Age 32 at 30% intensity settles at ~7.23 (no coach) / ~7.81 (Lv3).
+ *
+ * 3. Weekly exponential relaxation toward S_target (α = 0.32):
+ *      trainingEffect = α * S_target
+ *      decay          = α * currentStamina
+ *      netChange      = trainingEffect - decay = α * (S_target - currentStamina)
+ *    - Reaches 90.1% of equilibrium in 6 weeks, 95.4% in 8 weeks, and 98.6%
+ *      in 11 weeks (1 full season) from any starting stamina and any age.
  */
 
 // Persistent-stamina ceiling on the native 0–8.99 scale (floor = tier 0..8
@@ -16,45 +29,27 @@
 // headroom inside the match engine. See engine/src/engine/classes/Team.ts.
 export const STAMINA_MAX = 8.99;
 export const STAMINA_MIN = 0;
-export const PEAK_AGE = 23;
+export const PEAK_AGE = 22;
+
+/** Half-width of the Lorentzian age-efficiency bell curve (in years). */
+export const STAMINA_AGE_SPREAD = 10;
+
+/** Anchor stamina level and intensity (at age 22, coachBonus = 1.0). */
+export const STAMINA_REF_LEVEL = 8.0;
+export const STAMINA_REF_INTENSITY = 0.18;
+
+/** Convexity exponent linking training load to equilibrium stamina. */
+export const STAMINA_CURVE_EXPONENT = 1.8;
 
 /**
- * Per-week stamina decay.
- *
- * ## Deliberately NOT rescaled when the season was compressed 16 → 11 weeks
- *
- * Every other per-week constant in this file's neighbourhood was converted
- * to a per-game-year constant so the arc a player traverses stays identical
- * (see `DECLINE_BASE_RATE` and `BASE_WEEKLY_TRAINING_PER_YEAR`). Stamina is
- * the exception, and the reason is that it is a BOUNDED, CONVERGING state
- * rather than a cumulative one — so "preserve the per-year total" is the
- * wrong invariant for it.
- *
- * Measured, not assumed:
- *
- *   - The equilibrium is set by the gain:decay ratio, and scaling both by
- *     16/11 leaves it BIT-IDENTICAL (5.7000 for intensity 0.5 / coach ×1,
- *     0 for intensity 0) because it scales numerator and denominator
- *     together. So the stamina a player settles at — the thing that decides
- *     whether the system matters at all — is unaffected either way.
- *   - Scaling both makes the trajectory converge faster, and lands the
- *     year-end value FURTHER from the old behaviour, not closer: starting
- *     from 3.0 at age 23, the 16-week baseline ends at 5.700, unscaled
- *     11-week at 5.001, scaled 11-week at 4.696. There is no single factor
- *     that reproduces a 16-step trajectory in 11 steps, because
- *     `calculateStaminaFactor` is state-dependent and the clamp binds.
- *
- * So the accepted consequence of leaving it alone is a player ending a
- * season ~0.7 (on a 0-6 scale) fresher than before, at the same
- * equilibrium. Revisit if that reads wrong in play.
- *
- * Also note: `calculateFitnessDecay` in the engine's `ConditionSystem`
- * is a pure in-match computation with NO write-back — `player.stamina` is
- * written in exactly one production place, the weekly tick in
- * `training.processor.ts`. So the number of fixtures per week does not
- * compound into this value at all.
+ * Weekly first-order relaxation rate α toward the equilibrium stamina.
+ * With α = 0.32, any starting stamina closes 90.1% of the gap in 6 weeks
+ * and 98.6% within one 11-week season, without overshoot or oscillation.
  */
-export const BASE_DECAY_RATE = 0.075;
+export const STAMINA_CONVERGENCE_RATE = 0.32;
+
+/** Backwards-compatible alias for the weekly proportional decay rate. */
+export const BASE_DECAY_RATE = STAMINA_CONVERGENCE_RATE;
 
 export interface StaminaResult {
     playerId: number;
@@ -66,59 +61,96 @@ export interface StaminaResult {
 }
 
 /**
- * Calculate age factor based on parabolic function
- * 23岁时 ageFactor = 1.0 (最小衰减)
- * 17岁时 ageFactor ≈ 1.18, 34岁时 ageFactor ≈ 1.72
+ * Continuous, non-piecewise stamina training efficiency for a decimal age.
+ * Peaks at `PEAK_AGE` (22) = 1.0 and declines smoothly for older players
+ * without cliff-drops (`f(32) = 0.50`, `f(34) ≈ 0.41`, `f(36) ≈ 0.34`).
+ */
+export function calculateStaminaAgeEfficiency(age: number): number {
+    const u = (age - PEAK_AGE) / STAMINA_AGE_SPREAD;
+    return 1 / (1 + u * u);
+}
+
+/**
+ * Inverse age factor (`1 / efficiency`). Equals `1.0` at `PEAK_AGE` (22)
+ * and rises smoothly away from peak age.
  */
 export function calculateAgeFactor(age: number): number {
-    const ageGap = age - PEAK_AGE;
-    return 1 + ageGap * ageGap * 0.005;
+    const u = (age - PEAK_AGE) / STAMINA_AGE_SPREAD;
+    return 1 + u * u;
 }
 
 /**
- * Calculate stamina factor - higher stamina = faster natural decay.
- * Normalized on the native 0–8.99 scale (`stamina / 1.5`) so equilibrium
- * ratios match the original calibrated curve.
+ * Compute the equilibrium (steady-state) stamina a player of the given
+ * decimal age converges to under `(physicalIntensity, coachBonus)`.
  */
-export function calculateStaminaFactor(currentStamina: number): number {
-    return Math.pow(currentStamina / 1.5 + 1, 1.2) / 5;
-}
-
-/**
- * Calculate weekly stamina decay
- * 受年龄和当前体能两个维度影响
- */
-export function calculateDecay(age: number, currentStamina: number): number {
-    const ageFactor = calculateAgeFactor(age);
-    const staminaFactor = calculateStaminaFactor(currentStamina);
-    return BASE_DECAY_RATE * ageFactor * staminaFactor;
-}
-
-/**
- * Calculate training effect (gain) from training percentage
- * physicalIntensity 是 0-1 的比例，0.75 是 0–8.99 刻度下的效率常数
- */
-export function calculateTrainingEffect(
+export function calculateTargetStamina(
+    age: number,
     physicalIntensity: number,
-    coachBonus: number,
+    coachBonus: number = 1,
 ): number {
-    return physicalIntensity * 0.75 * coachBonus;
-}
-
-/**
- * Calculate maximum stamina based on age on the native 0–8.99 scale.
- * Older players have a lower stamina ceiling (`9.0 - (age - 17) * 0.075`),
- * clamped to `[STAMINA_MIN, STAMINA_MAX]` so persistent stamina never
- * reaches `9.0` (which would overflow the 0..8 display band).
- */
-export function calculateMaxStamina(age: number): number {
-    const raw = 9.0 - (age - 17) * 0.075;
+    if (
+        !Number.isFinite(physicalIntensity) ||
+        !Number.isFinite(coachBonus) ||
+        physicalIntensity <= 0 ||
+        coachBonus <= 0
+    ) {
+        return STAMINA_MIN;
+    }
+    const efficiency = calculateStaminaAgeEfficiency(age);
+    const normalizedLoad =
+        (physicalIntensity * coachBonus * efficiency) / STAMINA_REF_INTENSITY;
+    const raw =
+        STAMINA_REF_LEVEL * Math.pow(normalizedLoad, 1 / STAMINA_CURVE_EXPONENT);
     return Math.max(STAMINA_MIN, Math.min(STAMINA_MAX, raw));
 }
 
 /**
- * Calculate weekly stamina change and return result
- * 当 trainingEffect = decay 时，刚好维持体能 (netChange = 0)
+ * Normalized stamina magnitude used by proportional weekly decay.
+ */
+export function calculateStaminaFactor(currentStamina: number): number {
+    if (!Number.isFinite(currentStamina)) return STAMINA_MIN;
+    return Math.max(STAMINA_MIN, currentStamina);
+}
+
+/**
+ * Calculate weekly stamina decay (`α * currentStamina`).
+ * Age effects are captured continuously in `calculateTargetStamina` /
+ * `calculateTrainingEffect`, so decay stays smooth and never causes
+ * abrupt one-week cliffs for older players.
+ */
+export function calculateDecay(_age: number, currentStamina: number): number {
+    return STAMINA_CONVERGENCE_RATE * calculateStaminaFactor(currentStamina);
+}
+
+/**
+ * Calculate weekly stamina training gain (`α * S_target`).
+ * `physicalIntensity` is in `[0, 1]`; `age` accepts decimal `fractionalAge`
+ * and defaults to `PEAK_AGE` (22) for legacy 2-argument callers.
+ */
+export function calculateTrainingEffect(
+    physicalIntensity: number,
+    coachBonus: number,
+    age: number = PEAK_AGE,
+): number {
+    return (
+        STAMINA_CONVERGENCE_RATE *
+        calculateTargetStamina(age, physicalIntensity, coachBonus)
+    );
+}
+
+/**
+ * Maximum storable stamina ceiling on the native 0–8.99 scale.
+ * Age decline is governed organically by `calculateStaminaAgeEfficiency`
+ * rather than an inverted linear cap that penalized 22-year-olds below 17-year-olds.
+ */
+export function calculateMaxStamina(_age: number): number {
+    return STAMINA_MAX;
+}
+
+/**
+ * Calculate weekly stamina change and return result.
+ * When `currentStamina === calculateTargetStamina(...)`, `trainingEffect === decay`
+ * and `netChange === 0`.
  */
 export function calculateWeeklyStaminaChange(
     playerId: number,
@@ -128,7 +160,11 @@ export function calculateWeeklyStaminaChange(
     coachBonus: number,
 ): StaminaResult {
     const decay = calculateDecay(age, currentStamina);
-    const trainingEffect = calculateTrainingEffect(physicalIntensity, coachBonus);
+    const trainingEffect = calculateTrainingEffect(
+        physicalIntensity,
+        coachBonus,
+        age,
+    );
 
     const netChange = trainingEffect - decay;
     const maxStamina = calculateMaxStamina(age);
