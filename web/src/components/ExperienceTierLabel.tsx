@@ -17,10 +17,10 @@ interface Props {
 
 /**
  * Renders a player experience value as a 21-tier human-readable label.
- * The numeric value is shown on hover via the title attribute.
+ * The discrete level is shown on hover via the title attribute.
  *
  *   Text:  the tier label (e.g. 顶尖 / Apex)
- *   Hover: 162 XP (raw value)
+ *   Hover: 12 (discrete level)
  *
  * See libs/database/src/services/skill-tier.ts for the source-of-truth
  * 21-tier table; this is a web-side mirror of the labels.
@@ -35,7 +35,7 @@ export function ExperienceTierLabel({ value, className, fallback = "—", showTi
     const level = getExperienceLevel(safe);
     const label = getSkillTierLabel(level, locale);
     return (
-        <span className={className} title={showTitle ? `${Math.round(safe)} XP` : undefined}>
+        <span className={className} title={showTitle ? String(level) : undefined}>
             {label}
         </span>
     );

@@ -10,6 +10,7 @@ import { barClassFor } from "@/components/player/skill-display";
 import { getSpecialtyLabel, getSpecialtyTierTextClass } from "@/lib/specialties";
 import { StatTile } from "@/components/player/profile/player-profile-primitives";
 import { conditionLabel, conditionLevel, formToneClass, staminaToneClass } from "@/lib/condition-tone";
+import { getExperienceLevel } from "@/lib/skill-tier";
 import { ExperienceTierLabel } from "@/components/ExperienceTierLabel";
 import { clubHref } from "@/lib/team-view";
 import { useRouter } from "next/navigation";
@@ -280,13 +281,13 @@ export default function TransferPlayerCard({
           label={t("squad.stamina")}
           value={conditionLabel(player.stamina ?? 4, locale)}
           tone={staminaToneClass(player.stamina ?? 4)}
-          tooltip={`${conditionLevel(player.stamina ?? 4)}/8`}
+          tooltip={String(conditionLevel(player.stamina ?? 4))}
         />
         <StatTile
           label={t("squad.form")}
           value={conditionLabel(player.form ?? 4, locale)}
           tone={formToneClass(player.form ?? 4)}
-          tooltip={`${conditionLevel(player.form ?? 4)}/8`}
+          tooltip={String(conditionLevel(player.form ?? 4))}
         />
         <StatTile
           label={t("squad.exp")}
@@ -298,7 +299,7 @@ export default function TransferPlayerCard({
             />
           }
           tone="text-on-surface"
-          tooltip={`${Math.round(player.experience ?? 0)} XP`}
+          tooltip={String(getExperienceLevel(player.experience ?? 0))}
         />
       </div>
 

@@ -7,6 +7,7 @@ import {
   formToneClass,
   staminaToneClass,
 } from '@/lib/condition-tone';
+import { getExperienceLevel } from '@/lib/skill-tier';
 import { ExperienceTierLabel } from '@/components/ExperienceTierLabel';
 import type { Player } from '@/lib/api';
 import { StatTile } from './player-profile-primitives';
@@ -27,13 +28,13 @@ export function PlayerStatTiles({ player }: { player: Player }) {
       <StatTile
         label={t('squad.stamina')}
         value={<span className="text-body font-black">{conditionLabel(player.stamina, locale)}</span>}
-        tooltip={`${conditionLevel(player.stamina)}/8`}
+        tooltip={String(conditionLevel(player.stamina))}
         tone={staminaToneClass(player.stamina)}
       />
       <StatTile
         label={t('squad.form')}
         value={<span className="text-body font-black">{conditionLabel(player.form, locale)}</span>}
-        tooltip={`${conditionLevel(player.form)}/8`}
+        tooltip={String(conditionLevel(player.form))}
         tone={formToneClass(player.form)}
       />
       <StatTile
@@ -45,7 +46,7 @@ export function PlayerStatTiles({ player }: { player: Player }) {
             showTitle={false}
           />
         }
-        tooltip={`${Math.round(player.experience ?? 0)} XP`}
+        tooltip={String(getExperienceLevel(player.experience ?? 0))}
         tone="text-on-surface"
       />
     </div>
