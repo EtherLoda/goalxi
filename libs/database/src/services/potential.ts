@@ -199,6 +199,28 @@ export const SENIOR_POTENTIAL_BANDS: ReadonlyArray<PotentialGenerationBand> =
     { name: "AMATEUR", weight: 2, mean: 4.8, medium: 1.0, low: 1.0 },
   ]);
 
+/**
+ * Youth academy scout intake potential bands.
+ *
+ * Shifts the bulk (~80% middle/lower bands) up by ~+1 compared with
+ * {@link SENIOR_POTENTIAL_BANDS} so scouted youth candidates center around
+ * 11-13 skill potential (average ~12.1) instead of 10-12, while keeping the
+ * rare top tiers (16+ total potential ~8.5%) scarce.
+ */
+export const YOUTH_POTENTIAL_BANDS: ReadonlyArray<PotentialGenerationBand> =
+  Object.freeze([
+    { name: "LEGEND", weight: 0.5, mean: 18.8, medium: 0.85, low: 0.5 },
+    { name: "WORLD_CLASS", weight: 2.5, mean: 16.8, medium: 0.88, low: 0.55 },
+    { name: "SUPERSTAR", weight: 6, mean: 15.8, medium: 0.9, low: 0.6 },
+    { name: "STAR", weight: 12, mean: 14.8, medium: 0.92, low: 0.7 },
+    { name: "REGULAR", weight: 27, mean: 13.5, medium: 0.96, low: 0.84 },
+    { name: "ROTATION", weight: 26, mean: 12.5, medium: 0.97, low: 0.88 },
+    { name: "BACKUP", weight: 15, mean: 11.5, medium: 0.98, low: 0.92 },
+    { name: "PROSPECT", weight: 8, mean: 9.8, medium: 0.99, low: 0.95 },
+    { name: "FRINGE", weight: 2.5, mean: 8.2, medium: 0.99, low: 0.98 },
+    { name: "AMATEUR", weight: 0.5, mean: 6.5, medium: 1.0, low: 1.0 },
+  ]);
+
 /** Draw one band by weight. */
 export function pickPotentialBand(
   bands: ReadonlyArray<PotentialGenerationBand> = SENIOR_POTENTIAL_BANDS,

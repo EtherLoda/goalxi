@@ -1,4 +1,8 @@
-import { derivePotentialLevel, SENIOR_POTENTIAL_BANDS } from './potential';
+import {
+  derivePotentialLevel,
+  SENIOR_POTENTIAL_BANDS,
+  YOUTH_POTENTIAL_BANDS,
+} from './potential';
 import { PlayerAbility, RETIRED_V2_SPECIALTIES } from '../index';
 import {
   GeneratedScoutCandidate,
@@ -286,5 +290,56 @@ describe('generateScoutCandidate with potentialBands (plan C)', () => {
     const rate = highSetPiecePot / N;
     expect(rate).toBeGreaterThan(0.07);
     expect(rate).toBeLessThan(0.14);
+  });
+
+  it('youth intake (YOUTH_POTENTIAL_BANDS + Plan A currentMean=5.0) centers current skills on 4-5 and lifts potential to 11-13', () => {
+    const N = 4000;
+    const curCounts = new Array<number>(21).fill(0);
+    const potLvlCounts = new Array<number>(21).fill(0);
+    let potSkillSum = 0;
+    let nonSetPieceSkills = 0;
+
+    for (let i = 0; i < N; i++) {
+      const c = generateScoutCandidate(
+        baseOptions({
+          potentialBands: YOUTH_POTENTIAL_BANDS,
+          currentMean: 5.0,
+          currentStdDev: 1.0,
+          currentMax: 7.99,
+          excludeSetPiecesFromReveal: true,
+          random: seeded(i + 5000),
+        }),
+      );
+      potLvlCounts[derivePotentialLevel(c.potentialSkills as never)]++;
+      for (const { name, current, potential } of allSkills(c)) {
+        expect(current).toBeLessThanOrEqual(7.99);
+        expect(current).toBeLessThanOrEqual(potential);
+        if (name !== 'freeKicks' && name !== 'penalties') {
+          curCounts[Math.floor(current)]++;
+          potSkillSum += potential;
+          nonSetPieceSkills++;
+        }
+      }
+    }
+
+    const curShare = (lo: number, hi: number) =>
+      curCounts.slice(lo, hi + 1).reduce((a, b) => a + b, 0) / nonSetPieceSkills;
+    const potLvlShare = (lo: number, hi = 20) =>
+      potLvlCounts.slice(lo, hi + 1).reduce((a, b) => a + b, 0) / N;
+
+    // 4-5 mainstream, 2-3 uncommon, 6-7 uncommon
+    expect(curShare(4, 5)).toBeGreaterThan(0.6);
+    expect(curShare(2, 3)).toBeGreaterThan(0.1);
+    expect(curShare(2, 3)).toBeLessThan(0.22);
+    expect(curShare(6, 7)).toBeGreaterThan(0.1);
+    expect(curShare(6, 7)).toBeLessThan(0.22);
+
+    // Average non-set-piece potential lifted ~+1 into 11.7-12.5, peak 12-13, 16+ stays rare
+    const avgPot = potSkillSum / nonSetPieceSkills;
+    expect(avgPot).toBeGreaterThan(11.7);
+    expect(avgPot).toBeLessThan(12.5);
+    expect([12, 13]).toContain(potLvlCounts.indexOf(Math.max(...potLvlCounts)));
+    expect(potLvlShare(16)).toBeGreaterThan(0.05);
+    expect(potLvlShare(16)).toBeLessThan(0.12);
   });
 });

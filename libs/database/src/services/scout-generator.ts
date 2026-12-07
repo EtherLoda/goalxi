@@ -56,9 +56,16 @@ export interface ScoutGeneratorOptions {
   >;
   /** Algorithm = 'uniform' */
   paRange?: [number, number];
-  /** Current-skill ratio applied to potential. Default: [0.5, 0.8]. */
+  /** Current-skill ratio applied to potential. Default: [0.5, 0.8]. Ignored when `currentMean` is set. */
   currentRatio?: [number, number];
-  /** Std-dev applied around `potential * ratio` when generating current skills. Default: 1.5. */
+  /**
+   * Fixed gaussian mean for current skills (decoupled from potential, still
+   * clamped to `[1, min(potential, currentMax)]`). Used by youth scouting so
+   * starting ability stays in a predictable band without spoiling hidden
+   * potential fog.
+   */
+  currentMean?: number;
+  /** Std-dev applied around `currentMean` or `potential * ratio` when generating current skills. Default: 1.5. */
   currentStdDev?: number;
   /** Optional hard ceiling for any single initial current skill (e.g. 8 for 15-16yo youth). */
   currentMax?: number;
@@ -254,14 +261,17 @@ export function generateScoutCandidate(
         ),
       );
     }
-    // Current skills: ratio of potential (gaussian), capped at potential and
-    // optional `currentMax`. Both values are rounded to 2dp so the invariant
-    // `current ≤ potential` survives JSON serialization.
+    // Current skills: either a fixed gaussian mean (decoupled from potential
+    // to preserve fog-of-war) or a ratio of potential, always capped at
+    // potential and optional `currentMax`. Both values are rounded to 2dp so
+    // the invariant `current ≤ potential` survives JSON serialization.
     const ratio = options.currentRatio ?? [0.5, 0.8];
     const currentStdDev = options.currentStdDev ?? 1.5;
     for (const k of keys) {
-      const ratioPick = ratio[0] + rand() * (ratio[1] - ratio[0]);
-      const meanCurrent = potential[k] * ratioPick;
+      const meanCurrent =
+        options.currentMean !== undefined
+          ? options.currentMean
+          : potential[k] * (ratio[0] + rand() * (ratio[1] - ratio[0]));
       const cap =
         options.currentMax !== undefined
           ? Math.min(potential[k], options.currentMax)

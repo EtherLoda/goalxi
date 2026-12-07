@@ -4,7 +4,7 @@ import { EntityManager, In, Repository, Not, IsNull } from 'typeorm';
 import {
   DEFAULT_TIER_DISTRIBUTION,
   derivePotentialLevel,
-  SENIOR_POTENTIAL_BANDS,
+  YOUTH_POTENTIAL_BANDS,
   GAME_SETTINGS,
   MatchEntity,
   MatchStatus,
@@ -105,10 +105,15 @@ const STARTER_SQUAD_LAYOUT = [
 /** Ordinary quality: the scouts find mean-12 ceilings, the founding eleven get 8. */
 const STARTER_SQUAD_GAUSSIAN_MEAN = 8;
 const STARTER_SQUAD_GAUSSIAN_STDDEV = 1.8;
-/** Hard ceiling on any single initial current skill for 15-16yo youth candidates. */
-const YOUTH_CANDIDATE_CURRENT_MAX = 7;
-/** Tighter gaussian jitter around `potential * ratio` for youth current skills. */
-const YOUTH_CANDIDATE_CURRENT_STDDEV = 0.8;
+/** Independent gaussian baseline for scouted 15-16yo youth current skills:
+ *  4-5 is mainstream (~68%), 2-3 (~16%) and 6-7 (~16%) are uncommon.
+ *  `7.99` ceiling lets floored tier display reach 7 naturally without overflowing to 8. */
+const YOUTH_CANDIDATE_CURRENT_MEAN = 5.0;
+const YOUTH_CANDIDATE_CURRENT_STDDEV = 1.0;
+const YOUTH_CANDIDATE_CURRENT_MAX = 7.99;
+/** Founding XI keeps a modest ratio-based starting ability capped below scout prospects. */
+const STARTER_SQUAD_CURRENT_MAX = 7;
+const STARTER_SQUAD_CURRENT_STDDEV = 0.8;
 
 const OUTFIELD_KEYS = [
   'pace', 'strength', 'finishing', 'passing', 'dribbling',
@@ -1445,21 +1450,26 @@ export class AcademyService implements OnModuleInit {
   ): YouthPlayerEntity {
     const nationality = team.nationality ?? 'CN';
     const forcedPosition = options.position;
+    const isScoutCandidate = options.gaussianMean === undefined;
     const raw = generateScoutCandidate({
       tierDistribution: DEFAULT_TIER_DISTRIBUTION,
       algorithm: 'gaussian',
-      // Plan C (potential-level-plan.md): intake follows the same potential
-      // distribution as senior players and senior scouting. A caller that
-      // passes its own `gaussianMean` (the founding XI, kept deliberately
-      // weaker) still gets the old single-mean path.
-      potentialBands:
-        options.gaussianMean === undefined ? SENIOR_POTENTIAL_BANDS : undefined,
+      // Scout intake uses `YOUTH_POTENTIAL_BANDS` (bulk centered around 11-13
+      // skill potential) and an independent gaussian current-skill baseline
+      // (4-5 mainstream, 2-3 and 6-7 uncommon) to keep fog-of-war suspense.
+      // Founding XI passes its own `gaussianMean` and stays deliberately weaker.
+      potentialBands: isScoutCandidate ? YOUTH_POTENTIAL_BANDS : undefined,
       gaussianMean: options.gaussianMean ?? 12,
       gaussianStdDev: options.gaussianStdDev ?? 2.5,
       impactCoefficients: SCOUT_IMPACT_COEFFICIENTS,
       currentRatio: [0.25, 0.45],
-      currentStdDev: YOUTH_CANDIDATE_CURRENT_STDDEV,
-      currentMax: YOUTH_CANDIDATE_CURRENT_MAX,
+      currentMean: isScoutCandidate ? YOUTH_CANDIDATE_CURRENT_MEAN : undefined,
+      currentStdDev: isScoutCandidate
+        ? YOUTH_CANDIDATE_CURRENT_STDDEV
+        : STARTER_SQUAD_CURRENT_STDDEV,
+      currentMax: isScoutCandidate
+        ? YOUTH_CANDIDATE_CURRENT_MAX
+        : STARTER_SQUAD_CURRENT_MAX,
       excludeSetPiecesFromReveal: true,
       abilityPool: SCOUT_ABILITY_POOL,
       abilityChance: SCOUT_ABILITY_CHANCE,
