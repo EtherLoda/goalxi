@@ -6,6 +6,7 @@ import {
     TeamPowerPlayerInput,
     calculateExpectedMatchScore,
     calculateFanEmotionDelta,
+    calculateFanEmotionReversion,
     calculateNextPerfDelta,
     calculateRosterPower,
     calculateTeamPowerRating,
@@ -213,10 +214,16 @@ describe('team-power-calculator', () => {
             expect(giantUpset).toBe(-12);
         });
 
-        it('reverts fanEmotion 10% weekly toward 50', () => {
+        it('reverts fanEmotion 10% weekly toward 50 (and ~5.1% symmetrically per semi-weekly tick)', () => {
             expect(calculateWeeklyFanEmotionReversion(100)).toBe(95);
             expect(calculateWeeklyFanEmotionReversion(0)).toBe(5);
             expect(calculateWeeklyFanEmotionReversion(50)).toBe(50);
+
+            expect(calculateFanEmotionReversion(100, 2)).toBe(97);
+            expect(calculateFanEmotionReversion(0, 2)).toBe(3);
+            expect(calculateFanEmotionReversion(90, 2)).toBe(88);
+            expect(calculateFanEmotionReversion(10, 2)).toBe(12);
+            expect(calculateFanEmotionReversion(50, 2)).toBe(50);
         });
     });
 });

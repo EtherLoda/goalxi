@@ -3,6 +3,7 @@ import { GAME_SETTINGS } from '@goalxi/database';
 export type ScheduledTickId =
   | 'training.roster-lock'
   | 'weekly.settlement'
+  | 'fan.semiweekly'
   | 'power.weekly-refresh'
   | 'finance.weekly'
   | 'senior-decline.weekly'
@@ -48,7 +49,14 @@ export const SCHEDULED_TICKS: readonly ScheduledTickDefinition[] = [
     pattern: '0 12 * * 5',
     tz: GAME_SETTINGS.CRON_TIME_ZONE,
     attempts: 3,
-    description: 'Enqueue weekly training, condition, construction, fan and youth jobs (Fri 12:00 UTC)',
+    description: 'Enqueue weekly training, condition, construction and youth jobs (Fri 12:00 UTC)',
+  },
+  {
+    id: 'fan.semiweekly',
+    pattern: '0 12 * * 3,6',
+    tz: GAME_SETTINGS.CRON_TIME_ZONE,
+    attempts: 3,
+    description: 'Enqueue semi-weekly fan growth & emotion reversion settlement (Wed & Sat 12:00 UTC)',
   },
   {
     id: 'power.weekly-refresh',

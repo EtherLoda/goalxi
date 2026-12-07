@@ -301,10 +301,10 @@ describe('orchestrator BullMQ job schedulers (wiring tripwire)', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { defaultRepeatStrategy } = require('bullmq/dist/cjs/classes/job-scheduler');
 
-  it('registers all 15 low-frequency ticks with unique ids', () => {
-    expect(SCHEDULED_TICKS).toHaveLength(15);
+  it('registers all 16 low-frequency ticks with unique ids', () => {
+    expect(SCHEDULED_TICKS).toHaveLength(16);
     const ids = SCHEDULED_TICKS.map((t) => t.id);
-    expect(new Set(ids).size).toBe(15);
+    expect(new Set(ids).size).toBe(16);
   });
 
   it('pins every BullMQ scheduler timezone to GAME_SETTINGS.CRON_TIME_ZONE and has valid cron patterns', () => {

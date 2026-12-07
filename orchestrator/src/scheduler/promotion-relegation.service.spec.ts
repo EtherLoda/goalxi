@@ -358,9 +358,10 @@ describe('PromotionRelegationService', () => {
         2,
       );
 
-      // Relegation: -10% fans, -20 emotion, recentForm cleared.
+      // Relegation: -10% fans, emotion reset to neutral (50), recentForm cleared.
       expect(fan.totalFans).toBe(9_000);
-      expect(fan.fanEmotion).toBe(30);
+      expect(fan.fanEmotion).toBe(50);
+      expect(fan.seasonExpectation).toBe(4);
       expect(fan.recentForm).toBe('');
       expect(mockFanRepository.save).toHaveBeenCalledWith(fan);
     });
@@ -406,12 +407,14 @@ describe('PromotionRelegationService', () => {
         2,
       );
 
-      // Relegated team: -10% / -20 / cleared
+      // Relegated team: -10% / reset to 50 / E4 / cleared
       expect(upperFan.totalFans).toBe(18_000);
-      expect(upperFan.fanEmotion).toBe(60);
-      // Promoted team: +10% / +20 / cleared
+      expect(upperFan.fanEmotion).toBe(50);
+      expect(upperFan.seasonExpectation).toBe(4);
+      // Promoted team: +10% / reset to 50 / E2 / cleared
       expect(lowerFan.totalFans).toBe(5_500);
-      expect(lowerFan.fanEmotion).toBe(80);
+      expect(lowerFan.fanEmotion).toBe(50);
+      expect(lowerFan.seasonExpectation).toBe(2);
       expect(upperFan.recentForm).toBe('');
       expect(lowerFan.recentForm).toBe('');
 

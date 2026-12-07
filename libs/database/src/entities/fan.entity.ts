@@ -72,7 +72,7 @@ export class FanEntity extends AbstractEntity {
     @Column({ name: 'total_fans', type: 'int', default: 10000 })
     totalFans!: number;
 
-    /** 上一次周结算的球迷净增减（如 +23 / -15） */
+    /** 上一次球迷结算的净增减（每周三、周六 12:00 UTC 各结算一次，如 +230 / -150） */
     @Column({ name: 'last_weekly_change', type: 'int', default: 0 })
     lastWeeklyChange!: number;
 

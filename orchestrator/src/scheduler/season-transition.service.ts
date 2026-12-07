@@ -389,7 +389,8 @@ export class SeasonTransitionService implements OnModuleInit {
           );
         }
 
-        // 7. 留在同级别的俱乐部刷新球迷「赛季期待」（升降级球队已在 swapTeamLeague 中分别重置为 2 档 / 7 档）
+        // 7. 留在同级别的俱乐部刷新球迷「赛季期待」并重置球迷情绪回 50 / 清空近况
+        //    （升降级球队已在 swapTeamLeague 中分别重置为 2 档 / 4 档、情绪回 50）
         await this.updateStaySeasonExpectations(previousSeason);
       }
 

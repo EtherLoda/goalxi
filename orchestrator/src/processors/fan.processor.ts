@@ -9,8 +9,9 @@ import {
   LeagueStandingEntity,
   TeamEntity,
   getFanCap,
-  calculateWeeklyFanChange as computeWeeklyFanChange,
-  calculateWeeklyFanEmotionReversion,
+  FAN_SETTLEMENT_TICKS_PER_WEEK,
+  calculateFanSettlementChange as computeFanSettlementChange,
+  calculateFanEmotionReversion,
 } from '@goalxi/database';
 import {
   NotificationService,
@@ -38,8 +39,30 @@ export class FanProcessor extends WorkerHost {
 
   /**
    * Pure helper delegating to `@goalxi/database`'s 7-tier season-expectation
-   * weekly fan growth calculator. Exported as a static so unit specs can test
-   * it directly without spinning up a Nest container.
+   * semi-weekly fan growth calculator (2 ticks/week). Exported as a static so
+   * unit specs can test it directly without spinning up a Nest container.
+   */
+  static calculateFanSettlementChange(
+    currentFans: number,
+    cap: number,
+    fanEmotion: number,
+    seasonExpectation: number = 4,
+    leaguePosition: number | null = null,
+    matchesPlayed: number | null = null,
+  ): number {
+    return computeFanSettlementChange({
+      currentFans,
+      cap,
+      fanEmotion,
+      seasonExpectation,
+      leaguePosition,
+      matchesPlayed,
+      ticksPerWeek: FAN_SETTLEMENT_TICKS_PER_WEEK,
+    });
+  }
+
+  /**
+   * Backward-compatible static helper for full-week equivalent fan change.
    */
   static calculateWeeklyFanChange(
     currentFans: number,
@@ -47,18 +70,24 @@ export class FanProcessor extends WorkerHost {
     fanEmotion: number,
     seasonExpectation: number = 4,
     leaguePosition: number | null = null,
+    matchesPlayed: number | null = null,
   ): number {
-    return computeWeeklyFanChange({
+    return computeFanSettlementChange({
       currentFans,
       cap,
       fanEmotion,
       seasonExpectation,
       leaguePosition,
+      matchesPlayed,
+      ticksPerWeek: 1,
     });
   }
 
   async process(job: Job<any, any, string>): Promise<any> {
-    this.logger.info('[FanProcessor] Starting weekly fan settlement...');
+    const slotLabel = job.data?.slot ? ` (${job.data.slot})` : '';
+    this.logger.info(
+      `[FanProcessor] Starting semi-weekly fan settlement${slotLabel}...`,
+    );
 
     const startTime = Date.now();
 
@@ -69,8 +98,11 @@ export class FanProcessor extends WorkerHost {
       });
 
       // Batch-load current-season standings (played > 0) so we can evaluate
-      // league position against each club's 7-tier season expectation in O(1).
-      const positionByTeamId = new Map<number, number>();
+      // league position and early-season sample reliability in O(1).
+      const standingByTeamId = new Map<
+        number,
+        { position: number; played: number }
+      >();
       const season = job.data?.season;
       if (this.standingRepo && typeof season === 'number' && season >= 1) {
         const standings = await this.standingRepo.find({
@@ -79,7 +111,10 @@ export class FanProcessor extends WorkerHost {
         });
         for (const s of standings) {
           if (s.played > 0 && s.position >= 1) {
-            positionByTeamId.set(s.teamId, s.position);
+            standingByTeamId.set(s.teamId, {
+              position: s.position,
+              played: s.played,
+            });
           }
         }
       }
@@ -92,14 +127,17 @@ export class FanProcessor extends WorkerHost {
 
         const tier = team.league?.tier || 4;
         const cap = getFanCap(tier);
-        const leaguePosition = positionByTeamId.get(team.id) ?? null;
+        const standing = standingByTeamId.get(team.id);
+        const leaguePosition = standing?.position ?? null;
+        const matchesPlayed = standing?.played ?? null;
 
-        const change = FanProcessor.calculateWeeklyFanChange(
+        const change = FanProcessor.calculateFanSettlementChange(
           fan.totalFans,
           cap,
           fan.fanEmotion,
           fan.seasonExpectation ?? 1,
           leaguePosition,
+          matchesPlayed,
         );
         const prevTotal = fan.totalFans;
         const nextTotal = Math.max(1000, prevTotal + Math.round(change));
@@ -107,8 +145,12 @@ export class FanProcessor extends WorkerHost {
 
         fan.totalFans = nextTotal;
         fan.lastWeeklyChange = actualDelta;
-        // Gentle weekly reversion (10% toward 50) so emotion doesn't stick at 0 or 100.
-        fan.fanEmotion = calculateWeeklyFanEmotionReversion(fan.fanEmotion);
+        // Gentle semi-weekly reversion (~5.1%/tick ≈ 10%/week toward 50) so
+        // emotion doesn't stick at 0 or 100 while preserving weekly decay pace.
+        fan.fanEmotion = calculateFanEmotionReversion(
+          fan.fanEmotion,
+          FAN_SETTLEMENT_TICKS_PER_WEEK,
+        );
 
         await this.fanRepo.save(fan);
         totalFansUpdated++;

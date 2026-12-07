@@ -20,7 +20,10 @@ describe('ScheduledTicksProcessor', () => {
   let processor: ScheduledTicksProcessor;
   let mocks: {
     trainingRosterLock: { lockRosters: jest.Mock };
-    weeklySettlement: { processWeeklySettlement: jest.Mock };
+    weeklySettlement: {
+      processWeeklySettlement: jest.Mock;
+      processFanSettlement: jest.Mock;
+    };
     moraleDaily: {
       processWeeklyPowerRating: jest.Mock;
       processDailyMorale: jest.Mock;
@@ -46,6 +49,7 @@ describe('ScheduledTicksProcessor', () => {
       trainingRosterLock: { lockRosters: jest.fn().mockResolvedValue(undefined) },
       weeklySettlement: {
         processWeeklySettlement: jest.fn().mockResolvedValue(undefined),
+        processFanSettlement: jest.fn().mockResolvedValue(undefined),
       },
       moraleDaily: {
         processWeeklyPowerRating: jest.fn().mockResolvedValue({ powerUpdated: 1 }),
@@ -114,10 +118,11 @@ describe('ScheduledTicksProcessor', () => {
       data: { tickId: name },
     }) as unknown as Job;
 
-  it('dispatches all 15 scheduled tick ids to their expected handler', async () => {
+  it('dispatches all 16 scheduled tick ids to their expected handler', async () => {
     const expectedCalls: Record<ScheduledTickId, () => jest.Mock> = {
       'training.roster-lock': () => mocks.trainingRosterLock.lockRosters,
       'weekly.settlement': () => mocks.weeklySettlement.processWeeklySettlement,
+      'fan.semiweekly': () => mocks.weeklySettlement.processFanSettlement,
       'power.weekly-refresh': () => mocks.moraleDaily.processWeeklyPowerRating,
       'finance.weekly': () =>
         mocks.financeScheduler.processWeeklyFinanceSettlement,

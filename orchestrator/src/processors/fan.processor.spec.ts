@@ -183,9 +183,48 @@ describe('FanProcessor', () => {
       .mockResolvedValueOnce(relegatedFan)
       .mockResolvedValueOnce(promotedFan);
 
-    await processor.process({ data: { season: 2, week: 3 } } as Job);
+    await processor.process({ data: { season: 2, week: 3, slot: 'mid' } } as Job);
 
     expect(relegatedFan.lastWeeklyChange).toBeLessThan(0);
     expect(promotedFan.lastWeeklyChange).toBeGreaterThan(0);
+  });
+
+  it('passes matchesPlayed to damp early-season standings noise and reverts fanEmotion at semi-weekly pace', async () => {
+    teamRepo.find.mockResolvedValue([
+      { id: 1, userId: 'u-early', isBot: false, league: { tier: 1 } },
+      { id: 2, userId: 'u-full', isBot: false, league: { tier: 1 } },
+    ]);
+    standingRepo.find.mockResolvedValue([
+      { teamId: 1, position: 15, played: 1 },
+      { teamId: 2, position: 15, played: 6 },
+    ]);
+
+    const earlyFan = {
+      teamId: 1,
+      totalFans: 160_000,
+      lastWeeklyChange: 0,
+      fanEmotion: 90,
+      seasonExpectation: 6,
+      seasonsInTier: 3,
+    };
+    const fullFan = {
+      teamId: 2,
+      totalFans: 160_000,
+      lastWeeklyChange: 0,
+      fanEmotion: 90,
+      seasonExpectation: 6,
+      seasonsInTier: 3,
+    };
+    fanRepo.findOne
+      .mockResolvedValueOnce(earlyFan)
+      .mockResolvedValueOnce(fullFan);
+
+    await processor.process({ data: { season: 3, week: 1, slot: 'mid' } } as Job);
+
+    // At played=1 with high emotion (90), standings noise is heavily damped vs played=6
+    expect(earlyFan.lastWeeklyChange).toBeGreaterThan(fullFan.lastWeeklyChange);
+    // Semi-weekly emotion reversion from 90 moves to 88 (~5.1%), not 86 (10%)
+    expect(earlyFan.fanEmotion).toBe(88);
+    expect(fullFan.fanEmotion).toBe(88);
   });
 });

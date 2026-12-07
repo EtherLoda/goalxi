@@ -4,6 +4,7 @@ import {
   applySeasonStayExpectation,
 } from './fan-rewards';
 import {
+  FAN_EMOTION_NEUTRAL,
   PROMOTED_SEASON_EXPECTATION,
   RELEGATED_SEASON_EXPECTATION,
 } from './fan-expectation';
@@ -34,16 +35,14 @@ describe('fan-rewards', () => {
       expect(fan.totalFans).toBe(11_001);
     });
 
-    it('bumps fanEmotion by 20', () => {
-      const fan = makeFan({ fanEmotion: 50 });
-      applyPromotionReward(fan);
-      expect(fan.fanEmotion).toBe(70);
-    });
+    it('resets fanEmotion to neutral (50) for the new season', () => {
+      const high = makeFan({ fanEmotion: 95 });
+      applyPromotionReward(high);
+      expect(high.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
 
-    it('clamps fanEmotion to 100 when it would otherwise overflow', () => {
-      const fan = makeFan({ fanEmotion: 95 });
-      applyPromotionReward(fan);
-      expect(fan.fanEmotion).toBe(100);
+      const low = makeFan({ fanEmotion: 30 });
+      applyPromotionReward(low);
+      expect(low.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
     });
 
     it('clears recentForm so the new tier starts with a clean slate', () => {
@@ -80,16 +79,14 @@ describe('fan-rewards', () => {
       expect(fan.totalFans).toBe(9_000);
     });
 
-    it('drops fanEmotion by 20', () => {
-      const fan = makeFan({ fanEmotion: 50 });
-      applyRelegationReward(fan);
-      expect(fan.fanEmotion).toBe(30);
-    });
+    it('resets fanEmotion to neutral (50) so relegated clubs do not start at 0', () => {
+      const low = makeFan({ fanEmotion: 10 });
+      applyRelegationReward(low);
+      expect(low.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
 
-    it('clamps fanEmotion to 0 when it would otherwise go negative', () => {
-      const fan = makeFan({ fanEmotion: 10 });
-      applyRelegationReward(fan);
-      expect(fan.fanEmotion).toBe(0);
+      const mid = makeFan({ fanEmotion: 60 });
+      applyRelegationReward(mid);
+      expect(mid.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
     });
 
     it('clears recentForm so the new tier starts with a clean slate', () => {
@@ -104,24 +101,36 @@ describe('fan-rewards', () => {
       expect(ret).toBe(fan);
     });
 
-    it('resets seasonsInTier to 1 and jumps seasonExpectation to Title or Bust (7)', () => {
-      const fan = makeFan({ seasonsInTier: 4, seasonExpectation: 4 });
+    it('resets seasonsInTier to 1 and seasonExpectation to Mid-Table (4)', () => {
+      const fan = makeFan({ seasonsInTier: 4, seasonExpectation: 6 });
       applyRelegationReward(fan);
       expect(fan.seasonsInTier).toBe(1);
       expect(fan.seasonExpectation).toBe(RELEGATED_SEASON_EXPECTATION);
+      expect(fan.seasonExpectation).toBe(4);
     });
   });
 
   describe('applySeasonStayExpectation', () => {
-    it('increments seasonsInTier and climbs expectation over tenure', () => {
-      const fan = makeFan({ seasonsInTier: 1, seasonExpectation: 1 });
+    it('increments seasonsInTier, climbs expectation over tenure, and resets fanEmotion & recentForm', () => {
+      const fan = makeFan({
+        seasonsInTier: 1,
+        seasonExpectation: 1,
+        fanEmotion: 92,
+        recentForm: 'WWWWW',
+      });
       applySeasonStayExpectation(fan, 12);
       expect(fan.seasonsInTier).toBe(2);
       expect(fan.seasonExpectation).toBe(2);
+      expect(fan.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
+      expect(fan.recentForm).toBe('');
 
+      fan.fanEmotion = 18;
+      fan.recentForm = 'LLLLL';
       applySeasonStayExpectation(fan, 10);
       expect(fan.seasonsInTier).toBe(3);
       expect(fan.seasonExpectation).toBe(3);
+      expect(fan.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
+      expect(fan.recentForm).toBe('');
     });
 
     it('sets expectation to 7 when staying after winning the title', () => {
@@ -129,6 +138,8 @@ describe('fan-rewards', () => {
       applySeasonStayExpectation(fan, 1);
       expect(fan.seasonsInTier).toBe(3);
       expect(fan.seasonExpectation).toBe(7);
+      expect(fan.fanEmotion).toBe(FAN_EMOTION_NEUTRAL);
+      expect(fan.recentForm).toBe('');
     });
   });
 

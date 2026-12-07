@@ -19,6 +19,7 @@ import { WeeklySettlementService } from '../scheduler/weekly-settlement.service'
 export const SCHEDULED_TICK_IDS_HANDLED: readonly ScheduledTickId[] = [
   'training.roster-lock',
   'weekly.settlement',
+  'fan.semiweekly',
   'power.weekly-refresh',
   'finance.weekly',
   'senior-decline.weekly',
@@ -68,6 +69,8 @@ export class ScheduledTicksProcessor extends WorkerHost {
       'training.roster-lock': () => this.trainingRosterLock.lockRosters(),
       'weekly.settlement': () =>
         this.weeklySettlement.processWeeklySettlement(),
+      'fan.semiweekly': () =>
+        this.weeklySettlement.processFanSettlement(),
       'power.weekly-refresh': () =>
         this.moraleDaily.processWeeklyPowerRating(),
       'finance.weekly': () =>

@@ -19,33 +19,30 @@ import {
   isBeforeGameStart,
 } from '@goalxi/database';
 
-type SettlementKind =
-  | 'training'
-  | 'condition'
-  | 'construction'
-  | 'fan'
-  | 'youth';
+type SettlementKind = 'training' | 'condition' | 'construction' | 'youth';
+
+export type FanSettlementSlot = 'mid' | 'end';
 
 /**
- * Weekly training, condition, stadium construction, fan and youth
- * orchestrator tick. Scheduled every Friday at 12:00 UTC via BullMQ.
+ * Weekly training, condition, stadium construction and youth
+ * orchestrator tick (Friday 12:00 UTC), plus the semi-weekly
+ * fan settlement tick (Wednesday & Saturday 12:00 UTC) via BullMQ.
  *
  * Each settlement is a single "all teams" BullMQ job that the
- * respective processor drains. The five jobs are enqueued in
+ * respective processor drains. The four Friday jobs are enqueued in
  * parallel — a Redis blip on one queue should not block the
- * other four from landing.
+ * other three from landing.
  *
  * Every queue this service injects must also be registered in
  * `SchedulerModule` (the producer side), even when the consumer
  * processor lives in its own module (e.g. `YouthModule`).
  *
  * Idempotency contract: every jobId is a business key
- * (`weekly-${kind}-${season}-${week}`), NOT `Date.now()`. BullMQ
- * rejects duplicate jobIds at enqueue time, so a Thursday
- * cron that runs twice (manual retry, deploy restart, clock
- * skew) queues exactly one job per kind. The processors do not
- * need to be idempotent on their own; they get to see the job
- * exactly once.
+ * (`weekly-${kind}-${season}-week${week}` or
+ * `fan-semiweekly-${season}-week${week}-${slot}`), NOT `Date.now()`.
+ * BullMQ rejects duplicate jobIds at enqueue time, so a tick that
+ * runs twice (manual retry, deploy restart, clock skew) queues
+ * exactly one job per kind/slot.
  *
  * Retry: 3 attempts with exponential backoff. A full-team
  * training tick that fails halfway (e.g. Postgres restart)
@@ -97,7 +94,7 @@ export class WeeklySettlementService
   }
 
   // Scheduled via BullMQ ('weekly.settlement', Friday 12:00 UTC).
-  // Only enqueues; the 5 consumers do the heavy work. The
+  // Only enqueues; the 4 consumers do the heavy work. The
   // BullMQ business-key jobIds (`weekly-{kind}-{season}-week{n}`)
   // already dedupe the enqueue, so this lock mainly stops two
   // replicas racing the same Friday tick.
@@ -116,15 +113,13 @@ export class WeeklySettlementService
       { kind: 'training', queue: this.trainingQueue },
       { kind: 'condition', queue: this.conditionQueue },
       { kind: 'construction', queue: this.constructionQueue },
-      { kind: 'fan', queue: this.fanQueue },
       { kind: 'youth', queue: this.youthQueue },
     ];
 
-    // Enqueue all five in parallel. Each getSettlementJobId is
-    // the same business key for the same (season, week) so a
-    // double-trigger (manual replay, restart) dedupes
-    // automatically. Each .add returns the existing-job indicator
-    // if the jobId was already taken.
+    // Enqueue all four in parallel. Each jobId is the same business
+    // key for the same (season, week) so a double-trigger (manual
+    // replay, restart) dedupes automatically. Each .add returns the
+    // existing-job indicator if the jobId was already taken.
     const enqueueResults = await Promise.allSettled(
       queues.map(async ({ kind, queue }) => {
         const jobId = `weekly-${kind}-${season}-week${week}`;
@@ -160,13 +155,13 @@ export class WeeklySettlementService
 
     if (failed.length === 0) {
       this.logger.info(
-        `[WeeklySettlement] Queued all 5 settlements for Season ${season}, Week ${week}: ${succeeded.join(', ')}`,
+        `[WeeklySettlement] Queued all 4 settlements for Season ${season}, Week ${week}: ${succeeded.join(', ')}`,
       );
       return;
     }
 
-    // Partial failure is the dangerous case: 4/5 ticks land
-    // but 1/5 silently doesn't. We log a single WARN line
+    // Partial failure is the dangerous case: 3/4 ticks land
+    // but 1/4 silently doesn't. We log a single WARN line
     // naming the missing kinds so on-call can re-trigger the
     // missing one manually.
     this.logger.warn(
@@ -174,6 +169,45 @@ export class WeeklySettlementService
         `Succeeded: [${succeeded.join(', ')}]. ` +
         `Failed: [${failed.map((f) => `${f.kind} (${f.reason})`).join(', ')}]. ` +
         `Re-trigger the failed kinds manually.`,
+    );
+  }
+
+  /**
+   * Semi-weekly fan growth & emotion reversion tick.
+   * Scheduled via BullMQ ('fan.semiweekly', Wednesday & Saturday 12:00 UTC).
+   *
+   * - Wed 12:00 UTC ('mid'): absorbs Tuesday matchday before Thursday home games.
+   * - Sat 12:00 UTC ('end'): absorbs Thursday + Saturday matchdays before
+   *   Sunday 00:00 season transitions and Monday 00:00 sponsorship settlement.
+   *
+   * Mon–Thu UTC map to 'mid' and Fri–Sun UTC map to 'end' so a delayed Wed
+   * tick promoted on Thursday after downtime keeps the 'mid' business key
+   * rather than colliding with Saturday's 'end' slot.
+   */
+  @CronLocked('settlement.fan.semiweekly', { ttlMs: 10 * 60_000 })
+  async processFanSettlement(now: Date = new Date()) {
+    if (isBeforeGameStart(now, this.gameStart)) return;
+
+    const { season, week } = currentSeasonWeek(now, this.gameStart);
+    const utcDay = now.getUTCDay();
+    const slot: FanSettlementSlot =
+      utcDay >= 1 && utcDay <= 4 ? 'mid' : 'end';
+    const jobId = `fan-semiweekly-${season}-week${week}-${slot}`;
+
+    await this.fanQueue.add(
+      'process-all-fan',
+      { season, week, slot },
+      {
+        jobId,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: { age: 7 * 24 * 3600, count: 100 },
+        removeOnFail: { age: 30 * 24 * 3600 },
+      },
+    );
+
+    this.logger.info(
+      `[WeeklySettlement] Queued semi-weekly fan settlement for Season ${season}, Week ${week} (${slot})`,
     );
   }
 

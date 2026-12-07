@@ -876,16 +876,22 @@ describe('SeasonTransitionService', () => {
         teamId: 1,
         seasonsInTier: 1,
         seasonExpectation: 1,
+        fanEmotion: 18,
+        recentForm: 'LLLLL',
       };
       const fanChamp = {
         teamId: 2,
         seasonsInTier: 3,
         seasonExpectation: 3,
+        fanEmotion: 96,
+        recentForm: 'WWWWW',
       };
       const fanMoved = {
         teamId: 3,
         seasonsInTier: 1,
         seasonExpectation: 2,
+        fanEmotion: 50,
+        recentForm: '',
       };
 
       const standingRepo = {
@@ -929,8 +935,12 @@ describe('SeasonTransitionService', () => {
       expect(fanRepo.save).toHaveBeenCalledTimes(1);
       expect(fanStay.seasonsInTier).toBe(2);
       expect(fanStay.seasonExpectation).toBe(2);
+      expect(fanStay.fanEmotion).toBe(50);
+      expect(fanStay.recentForm).toBe('');
       expect(fanChamp.seasonsInTier).toBe(4);
       expect(fanChamp.seasonExpectation).toBe(7);
+      expect(fanChamp.fanEmotion).toBe(50);
+      expect(fanChamp.recentForm).toBe('');
       // Promoted club was not touched by stay rollover
       expect(fanMoved.seasonsInTier).toBe(1);
       expect(fanMoved.seasonExpectation).toBe(2);

@@ -1,6 +1,8 @@
 import {
+  calculateFanSettlementChange,
   calculateWeeklyFanChange,
   clampSeasonExpectation,
+  FAN_SETTLEMENT_TICKS_PER_WEEK,
   getSeasonExpectationTier,
   INITIAL_SEASON_EXPECTATION,
   PROMOTED_SEASON_EXPECTATION,
@@ -38,7 +40,7 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
     it('sets sensible starting / promoted / relegated expectation anchors', () => {
       expect(INITIAL_SEASON_EXPECTATION).toBe(1);
       expect(PROMOTED_SEASON_EXPECTATION).toBe(2);
-      expect(RELEGATED_SEASON_EXPECTATION).toBe(7);
+      expect(RELEGATED_SEASON_EXPECTATION).toBe(4);
     });
   });
 
@@ -58,7 +60,7 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
       expect(trajectory).toEqual([1, 2, 3, 4, 4, 5, 5, 6]);
     });
 
-    it('elevates expectation immediately after a strong finish', () => {
+    it('elevates expectation smoothly after a strong finish (capped at +2/season except winning 1st)', () => {
       expect(
         resolveNextSeasonExpectation({
           currentExpectation: 2,
@@ -66,17 +68,32 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
           lastSeasonPosition: 1,
         }),
       ).toBe(7);
+      // Non-title jumps are capped at +2 tiers per season so young clubs ramp gently
+      expect(
+        resolveNextSeasonExpectation({
+          currentExpectation: 1,
+          nextSeasonsInTier: 2,
+          lastSeasonPosition: 5,
+        }),
+      ).toBe(3);
       expect(
         resolveNextSeasonExpectation({
           currentExpectation: 2,
           nextSeasonsInTier: 2,
           lastSeasonPosition: 2,
         }),
+      ).toBe(4);
+      expect(
+        resolveNextSeasonExpectation({
+          currentExpectation: 4,
+          nextSeasonsInTier: 3,
+          lastSeasonPosition: 2,
+        }),
       ).toBe(6);
       expect(
         resolveNextSeasonExpectation({
-          currentExpectation: 2,
-          nextSeasonsInTier: 2,
+          currentExpectation: 3,
+          nextSeasonsInTier: 3,
           lastSeasonPosition: 4,
         }),
       ).toBe(5);
@@ -103,19 +120,27 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
     });
   });
 
-  describe('calculateWeeklyFanChange', () => {
+  describe('calculateWeeklyFanChange & calculateFanSettlementChange', () => {
     const l4Cap = 120_000;
     const l1Cap = 220_000;
 
-    it('grows a newly claimed club quickly even when finishing last with low emotion', () => {
-      const delta = calculateWeeklyFanChange({
+    it('grows a newly claimed club steadily even when finishing last with low emotion, while winning newcomers grow noticeably faster', () => {
+      const struggling = calculateWeeklyFanChange({
         currentFans: 10_000,
         cap: l4Cap,
         fanEmotion: 15,
         seasonExpectation: 1,
         leaguePosition: 16,
       });
-      expect(delta).toBeGreaterThan(1_000);
+      const winning = calculateWeeklyFanChange({
+        currentFans: 10_000,
+        cap: l4Cap,
+        fanEmotion: 80,
+        seasonExpectation: 1,
+        leaguePosition: 1,
+      });
+      expect(struggling).toBeGreaterThan(600);
+      expect(winning).toBeGreaterThan(struggling * 1.6);
     });
 
     it('slows down growth as the fan base matures toward the cap', () => {
@@ -161,21 +186,80 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
         seasonExpectation: 5,
         leaguePosition: 13,
       });
-      expect(good).toBeGreaterThan(250);
-      expect(bad).toBeLessThan(-250);
-      // High maturity must not be excessively punishing (loss magnitude within 2x of gain)
-      expect(Math.abs(bad)).toBeLessThan(good * 2);
+      expect(good).toBeGreaterThan(600);
+      expect(bad).toBeLessThan(-600);
+      // High maturity must not be excessively punishing (loss magnitude within 1.5x of gain)
+      expect(Math.abs(bad)).toBeLessThan(good * 1.5);
     });
 
-    it('allows a title-winning mature club at 90%+ cap to keep growing until cap', () => {
-      const delta = calculateWeeklyFanChange({
+    it('allows a defending L1 champion (exp=7) in 1st place at 90%+ cap to keep growing meaningfully', () => {
+      const firstPlace = calculateWeeklyFanChange({
         currentFans: 200_000,
         cap: l1Cap,
-        fanEmotion: 90,
+        fanEmotion: 75,
         seasonExpectation: 7,
         leaguePosition: 1,
       });
-      expect(delta).toBeGreaterThan(100);
+      const secondPlace = calculateWeeklyFanChange({
+        currentFans: 200_000,
+        cap: l1Cap,
+        fanEmotion: 65,
+        seasonExpectation: 7,
+        leaguePosition: 2,
+      });
+      expect(firstPlace).toBeGreaterThan(350);
+      expect(secondPlace).toBeGreaterThan(150);
+      expect(firstPlace).toBeGreaterThan(secondPlace);
+    });
+
+    it('damps early-season league standing noise linearly until 6 matches are played', () => {
+      const round1 = calculateFanSettlementChange({
+        currentFans: 160_000,
+        cap: l1Cap,
+        fanEmotion: 45,
+        seasonExpectation: 6,
+        leaguePosition: 15,
+        matchesPlayed: 1,
+      });
+      const round3 = calculateFanSettlementChange({
+        currentFans: 160_000,
+        cap: l1Cap,
+        fanEmotion: 45,
+        seasonExpectation: 6,
+        leaguePosition: 15,
+        matchesPlayed: 3,
+      });
+      const round6 = calculateFanSettlementChange({
+        currentFans: 160_000,
+        cap: l1Cap,
+        fanEmotion: 45,
+        seasonExpectation: 6,
+        leaguePosition: 15,
+        matchesPlayed: 6,
+      });
+      expect(Math.abs(round1)).toBeLessThan(Math.abs(round3));
+      expect(Math.abs(round3)).toBeLessThan(Math.abs(round6));
+    });
+
+    it('scales semi-weekly tick deltas to half the weekly rate (ticksPerWeek = 2)', () => {
+      expect(FAN_SETTLEMENT_TICKS_PER_WEEK).toBe(2);
+      const weekly = calculateWeeklyFanChange({
+        currentFans: 130_000,
+        cap: l1Cap,
+        fanEmotion: 75,
+        seasonExpectation: 7,
+        leaguePosition: 1,
+        matchesPlayed: 10,
+      });
+      const semiWeekly = calculateFanSettlementChange({
+        currentFans: 130_000,
+        cap: l1Cap,
+        fanEmotion: 75,
+        seasonExpectation: 7,
+        leaguePosition: 1,
+        matchesPlayed: 10,
+      });
+      expect(Math.abs(semiWeekly * 2 - weekly)).toBeLessThanOrEqual(2);
     });
 
     it('never grows fans past the tier cap', () => {
@@ -216,7 +300,7 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
         seasonExpectation: RELEGATED_SEASON_EXPECTATION,
         leaguePosition: 8,
       });
-      expect(coasting).toBeLessThan(-600);
+      expect(coasting).toBeLessThan(-400);
     });
   });
 });

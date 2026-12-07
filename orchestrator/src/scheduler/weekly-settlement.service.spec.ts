@@ -90,7 +90,7 @@ describe('WeeklySettlementService', () => {
     expect(trainingCall[2].jobId).not.toMatch(/^\d{10,}$/);
   });
 
-  it('enqueues all five settlements in one tick', async () => {
+  it('enqueues all four Friday weekly settlements in one tick (fan runs on its own semi-weekly tick)', async () => {
     service = await buildService();
 
     await service.processWeeklySettlement();
@@ -98,11 +98,11 @@ describe('WeeklySettlementService', () => {
     expect(queues.training.add).toHaveBeenCalledTimes(1);
     expect(queues.condition.add).toHaveBeenCalledTimes(1);
     expect(queues.construction.add).toHaveBeenCalledTimes(1);
-    expect(queues.fan.add).toHaveBeenCalledTimes(1);
     expect(queues.youth.add).toHaveBeenCalledTimes(1);
+    expect(queues.fan.add).not.toHaveBeenCalled();
   });
 
-  it('all five jobIds are unique within the tick (BullMQ dedup per-queue only)', async () => {
+  it('all four Friday jobIds are unique within the tick (BullMQ dedup per-queue only)', async () => {
     service = await buildService();
 
     await service.processWeeklySettlement();
@@ -111,10 +111,28 @@ describe('WeeklySettlementService', () => {
       queues.training.add.mock.calls[0][2].jobId,
       queues.condition.add.mock.calls[0][2].jobId,
       queues.construction.add.mock.calls[0][2].jobId,
-      queues.fan.add.mock.calls[0][2].jobId,
       queues.youth.add.mock.calls[0][2].jobId,
     ];
-    expect(new Set(ids).size).toBe(5);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it('enqueues semi-weekly fan settlements with distinct mid/end business jobIds (Wed & Sat)', async () => {
+    service = await buildService();
+
+    const wed = new Date('2026-12-09T12:00:00Z'); // Wednesday
+    const sat = new Date('2026-12-12T12:00:00Z'); // Saturday
+    await service.processFanSettlement(wed);
+    await service.processFanSettlement(sat);
+
+    expect(queues.fan.add).toHaveBeenCalledTimes(2);
+    const wedCall = queues.fan.add.mock.calls[0];
+    const satCall = queues.fan.add.mock.calls[1];
+    const { season, week } = currentSeasonWeek(wed);
+
+    expect(wedCall[1]).toEqual({ season, week, slot: 'mid' });
+    expect(wedCall[2].jobId).toBe(`fan-semiweekly-${season}-week${week}-mid`);
+    expect(satCall[1]).toEqual({ season, week, slot: 'end' });
+    expect(satCall[2].jobId).toBe(`fan-semiweekly-${season}-week${week}-end`);
   });
 
   it('sets attempts + backoff so transient failures retry', async () => {
@@ -127,10 +145,10 @@ describe('WeeklySettlementService', () => {
     expect(opts.backoff).toEqual({ type: 'exponential', delay: 60_000 });
   });
 
-  it('does not crash when one of the five enqueues fails — the others still land', async () => {
+  it('does not crash when one of the four enqueues fails — the others still land', async () => {
     service = await buildService();
 
-    // Make the condition queue throw; the other four should
+    // Make the condition queue throw; the other three should
     // still record `add` calls and the service should log a
     // single WARN line naming the missing kind.
     queues.condition.add.mockRejectedValueOnce(new Error('redis is down'));
@@ -139,9 +157,9 @@ describe('WeeklySettlementService', () => {
 
     expect(queues.training.add).toHaveBeenCalledTimes(1);
     expect(queues.construction.add).toHaveBeenCalledTimes(1);
-    expect(queues.fan.add).toHaveBeenCalledTimes(1);
     expect(queues.youth.add).toHaveBeenCalledTimes(1);
     expect(queues.condition.add).toHaveBeenCalledTimes(1);
+    expect(queues.fan.add).not.toHaveBeenCalled();
 
     const warnCalls = logger.warn.mock.calls.map((c) => String(c[0]));
     expect(warnCalls.some((line) => line.includes('Partial enqueue'))).toBe(
@@ -150,7 +168,7 @@ describe('WeeklySettlementService', () => {
     expect(warnCalls.some((line) => line.includes('condition'))).toBe(true);
   });
 
-  it('does not log WARN on the happy path (all 5 succeed)', async () => {
+  it('does not log WARN on the happy path (all 4 succeed)', async () => {
     service = await buildService();
     await service.processWeeklySettlement();
 

@@ -385,10 +385,26 @@ export function calculateFanEmotionDelta(input: FanEmotionDeltaInput): number {
 }
 
 /**
+ * Gentle reversion of fanEmotion toward 50, parameterized by settlement
+ * frequency so compound weekly decay remains ~10%/week regardless of cadence.
+ * Uses symmetric rounding around 50 (e.g. 100→97 / 0→3 per semi-weekly tick).
+ */
+export function calculateFanEmotionReversion(
+    fanEmotion: number,
+    ticksPerWeek: number = 2,
+): number {
+    const cur = clamp(Number.isFinite(fanEmotion) ? fanEmotion : 50, 0, 100);
+    const safeTicks =
+        Number.isFinite(ticksPerWeek) && ticksPerWeek > 0 ? ticksPerWeek : 2;
+    const rate = 1 - Math.pow(0.9, 1 / safeTicks);
+    const diff = 50 - cur;
+    const step = Math.sign(diff) * Math.round(Math.abs(diff) * rate);
+    return clamp(cur + step, 0, 100);
+}
+
+/**
  * Weekly gentle reversion of fanEmotion toward 50 (10% per week).
  */
 export function calculateWeeklyFanEmotionReversion(fanEmotion: number): number {
-    const cur = clamp(Number.isFinite(fanEmotion) ? fanEmotion : 50, 0, 100);
-    const next = Math.round(cur + (50 - cur) * 0.1);
-    return clamp(next, 0, 100);
+    return calculateFanEmotionReversion(fanEmotion, 1);
 }
