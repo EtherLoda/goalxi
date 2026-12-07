@@ -225,6 +225,14 @@ describe('PlayoffService', () => {
         awayLeagueId: 4,
         week: GAME_SETTINGS.SEASON_LENGTH_WEEKS,
       });
+
+      // Every generated playoff match must require a winner (extra time + penalties on draw).
+      expect(mockMatchRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: MatchType.PLAYOFF,
+          requiresWinner: true,
+        }),
+      );
     });
 
     it('does not pair a league with another tier branch that shares its tier but not its parent', async () => {

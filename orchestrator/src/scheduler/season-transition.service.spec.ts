@@ -309,7 +309,7 @@ describe('SeasonTransitionService', () => {
   });
 
   describe('checkAndProcessSeasonStart', () => {
-    it('should not process if not week 1', async () => {
+    it('should not process outside the final (playoff) week', async () => {
       // 2025-01-29 is week 5 of season 1
       pinClockTo(new Date(GAME_START_ISO), atWeek(1, 5));
 
@@ -322,7 +322,7 @@ describe('SeasonTransitionService', () => {
     });
 
     it('REGRESSION: skips Season 1 Week 1 (opening day has no completed predecessor)', async () => {
-      // 2025-01-01 is Season 1 Week 1 — bootstrap already initialized Season 1;
+      // Season 1 Week 1 — bootstrap already initialized Season 1;
       // firing promotion/relegation or generating Season 2 here was a critical bug.
       pinClockTo(new Date(GAME_START_ISO), atWeek(1, 1));
 
@@ -341,11 +341,32 @@ describe('SeasonTransitionService', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('should process Season 1 -> Season 2 transition at Season 2 Week 1', async () => {
-      // Season 2 Week 1: `currentSeasonWeek` returns { season: 2, week: 1 },
-      // so the finished season is 1 and the new season is 2.
-      pinClockTo(new Date(GAME_START_ISO), atWeek(2, 1));
+    it('defers season closeout if playoff matches are not all complete', async () => {
+      pinClockTo(new Date(GAME_START_ISO), atSwapTime(1));
 
+      // 4 total playoffs, only 2 completed
+      mockMatchRepository.count
+        .mockResolvedValueOnce(4)
+        .mockResolvedValueOnce(2);
+
+      await service.checkAndProcessSeasonStart();
+
+      expect(mockPromotionService.processAllTiers).not.toHaveBeenCalled();
+      expect(mockSeasonArchiveService.archiveSeason).not.toHaveBeenCalled();
+      expect(
+        mockLeagueStandingService.initNewSeasonStandings,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('processes Season 1 closeout -> Season 2 setup on playoff-week Sunday before Season 2 starts', async () => {
+      // Playoff-week Sunday (`week === SEASON_LAST_WEEK`): all playoffs are
+      // complete and Season 2 starts the next day (Monday 00:00 UTC).
+      pinClockTo(new Date(GAME_START_ISO), atSwapTime(1));
+
+      // All 4 playoffs completed
+      mockMatchRepository.count
+        .mockResolvedValueOnce(4)
+        .mockResolvedValueOnce(4);
       mockPromotionService.processAllTiers.mockResolvedValue(undefined);
       mockSeasonArchiveService.archiveSeason.mockResolvedValue({
         season: 1,
@@ -377,7 +398,7 @@ describe('SeasonTransitionService', () => {
 
       // Step 0 IS a playoff query for the finished season (Season 1):
       // `checkAndProcessSeasonStart` re-invokes `processAfterPlayoffsComplete`
-      // so a failed SUNDAY swap retries BEFORE the rest of the ladder commits.
+      // so a failed 00:00 swap retries BEFORE the rest of the ladder commits.
       expect(mockMatchRepository.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -390,12 +411,13 @@ describe('SeasonTransitionService', () => {
     });
 
     it('REGRESSION: retries an un-swapped playoff before committing the ladder', async () => {
-      // The Sunday swap is the primary path; Monday's step 0 is what stops
-      // a Sunday failure from dropping the 9-12 promotion entirely. If
-      // this stops running, `processAllTiers` would commit a season whose
-      // playoff results were silently discarded.
-      pinClockTo(new Date(GAME_START_ISO), atWeek(2, 1));
+      // The 00:00 Sunday swap is the primary path; 00:30 step 0 is what stops
+      // a 00:00 failure from dropping the 9-12 promotion entirely.
+      pinClockTo(new Date(GAME_START_ISO), atSwapTime(1));
 
+      mockMatchRepository.count
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(1);
       mockPromotionService.processAllTiers.mockResolvedValue(undefined);
       mockSeasonArchiveService.archiveSeason.mockResolvedValue({
         seasonResultCount: 0,
@@ -410,7 +432,7 @@ describe('SeasonTransitionService', () => {
         [],
       );
 
-      // The Sunday swap never ran, so there is still an un-swapped
+      // The 00:00 swap never ran, so there is still an un-swapped
       // completed playoff waiting.
       const homeTeam = { id: 1, name: 'Upper FC' } as any;
       const awayTeam = { id: 2, name: 'Lower FC' } as any;
@@ -445,18 +467,34 @@ describe('SeasonTransitionService', () => {
       });
 
       // The latch is stamped so a re-run does not swap twice.
-      // `update(criteria, partialEntity)` — the criteria is the bare
-      // `In([...])` on `id`, not wrapped in a `where`.
       expect(mockMatchRepository.update).toHaveBeenCalledWith(
         expect.objectContaining({ id: In([201]) }),
         expect.objectContaining({ playoffSwappedAt: expect.any(Date) }),
       );
     });
 
-    // The previous `week === 0` branch is unreachable under the
-    // 1-indexed currentSeasonWeek helper (range 1–16) and has
-    // been removed. Playoff swap lives in
-    // `processPlayoffResultsAndSwap` (week 16), see below.
+    it('REGRESSION: refuses to swap or stamp a tied playoff match', async () => {
+      mockMatchRepository.find.mockResolvedValue([
+        {
+          id: 202,
+          season: 1,
+          week: SEASON_LAST_WEEK,
+          type: MatchType.PLAYOFF,
+          status: MatchStatus.COMPLETED,
+          homeScore: 1,
+          awayScore: 1,
+          lowerLeagueId: 11,
+          homeTeam: { id: 1, name: 'Upper FC' },
+          awayTeam: { id: 2, name: 'Lower FC' },
+          league: { id: 10, name: 'Upper League' },
+        } as any,
+      ]);
+
+      await service.processAfterPlayoffsComplete(1);
+
+      expect(mockPromotionService.swapTeamLeague).not.toHaveBeenCalled();
+      expect(mockMatchRepository.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('processPlayoffResultsAndSwap', () => {

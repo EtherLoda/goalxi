@@ -18,6 +18,7 @@ import {
   PlayerCompetitionStatsEntity,
   TeamEntity,
   MatchType,
+  matchTypeRequiresWinner,
   GAME_SETTINGS,
   MatchPhase,
   MatchLane,
@@ -1062,8 +1063,12 @@ export class SimulationProcessor extends WorkerHost {
     match.firstHalfInjuryTime = firstHalfInjuryTime;
     match.secondHalfInjuryTime = secondHalfInjuryTime;
 
-    // Check if extra time is needed (match requires winner and is tied)
-    if (match.requiresWinner && engine.homeScore === engine.awayScore) {
+    // Check if extra time is needed (match requires winner — either explicitly
+    // stamped on the row or dictated by knockout match type such as CUP /
+    // PLAYOFF / TOURNAMENT — and is tied after regular time).
+    const requiresWinner =
+      match.requiresWinner || matchTypeRequiresWinner(match.type);
+    if (requiresWinner && engine.homeScore === engine.awayScore) {
       this.jobLog.log(
         `[Simulator] Match ${match.id} is tied and requires winner - playing extra time`,
       );

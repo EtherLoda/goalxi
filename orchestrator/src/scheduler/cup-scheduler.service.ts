@@ -12,6 +12,7 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
+  matchTypeRequiresWinner,
   StadiumEntity,
   GAME_SETTINGS,
 } from '@goalxi/database';
@@ -267,6 +268,7 @@ export class CupSchedulerService {
           stadiumId: stadiumIdByTeam.get(homeSlot.homeTeamId) ?? null,
           status: MatchStatus.SCHEDULED,
           type: MatchType.CUP,
+          requiresWinner: matchTypeRequiresWinner(MatchType.CUP),
           tacticsLocked: false,
           homeForfeit: false,
           awayForfeit: false,

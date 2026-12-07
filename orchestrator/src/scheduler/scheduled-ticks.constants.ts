@@ -87,10 +87,10 @@ export const SCHEDULED_TICKS: readonly ScheduledTickDefinition[] = [
   },
   {
     id: 'season.start',
-    pattern: '0 0 * * 1',
+    pattern: '30 0 * * 0',
     tz: GAME_SETTINGS.CRON_TIME_ZONE,
     attempts: 1,
-    description: 'Execute season promotions/relegations, archive, standings and schedule (Mon 00:00 UTC)',
+    description: 'Execute season promotions/relegations, archive, next-season standings & schedule before new season starts (Sun 00:30 UTC)',
   },
   {
     id: 'league.award',

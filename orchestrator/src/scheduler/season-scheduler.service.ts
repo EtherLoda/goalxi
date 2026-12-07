@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -9,6 +9,7 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
+  StadiumEntity,
   circleMethodPairings,
   computeSeasonWeekOneMonday,
   resolveInitDate,
@@ -29,6 +30,9 @@ export class SeasonSchedulerService {
     // Only for `resolveInitDate` — see `calculateNextSeasonStartDate`.
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    @Optional()
+    @InjectRepository(StadiumEntity)
+    private readonly stadiumRepository?: Repository<StadiumEntity>,
   ) {}
 
   /**
@@ -45,6 +49,7 @@ export class SeasonSchedulerService {
     teamIds: number[],
     season: number,
     startDate: Date,
+    stadiumIdByTeam?: Map<number, number>,
   ): Promise<MatchEntity[]> {
     if (teamIds.length % 2 !== 0) {
       throw new Error('Number of teams must be even');
@@ -58,11 +63,13 @@ export class SeasonSchedulerService {
       `Generating season ${season} schedule for league ${leagueId} with ${teamIds.length} teams`,
     );
 
+    const venueMap = stadiumIdByTeam ?? (await this.loadStadiumMap());
     const matches = this.generateDoubleRoundRobin(
       teamIds,
       leagueId,
       season,
       startDate,
+      venueMap,
     );
 
     const savedMatches = await this.matchRepository.save(matches);
@@ -72,6 +79,20 @@ export class SeasonSchedulerService {
     );
 
     return savedMatches;
+  }
+
+  private async loadStadiumMap(): Promise<Map<number, number>> {
+    const map = new Map<number, number>();
+    if (!this.stadiumRepository) {
+      return map;
+    }
+    const stadiums = await this.stadiumRepository.find({
+      select: ['id', 'teamId'],
+    });
+    for (const s of stadiums) {
+      map.set(s.teamId, s.id);
+    }
+    return map;
   }
 
   /**
@@ -119,6 +140,7 @@ export class SeasonSchedulerService {
       initDate,
       currentSeason,
     );
+    const stadiumIdByTeam = await this.loadStadiumMap();
 
     const allMatches: MatchEntity[] = [];
     let skippedAlreadyScheduled = 0;
@@ -162,6 +184,7 @@ export class SeasonSchedulerService {
         teamIds,
         nextSeason,
         startDate,
+        stadiumIdByTeam,
       );
       allMatches.push(...matches);
     }
@@ -285,6 +308,7 @@ export class SeasonSchedulerService {
     leagueId: number,
     season: number,
     startDate: Date,
+    stadiumIdByTeam: Map<number, number> = new Map(),
   ): Partial<MatchEntity>[] {
     const numRounds = teamIds.length - 1;
 
@@ -347,6 +371,7 @@ export class SeasonSchedulerService {
           leagueId,
           homeTeamId: home,
           awayTeamId: away,
+          stadiumId: stadiumIdByTeam.get(home) ?? null,
           season,
           week: gridWeek(round),
           round: gridRound(round),
@@ -383,6 +408,7 @@ export class SeasonSchedulerService {
           leagueId,
           homeTeamId: home,
           awayTeamId: away,
+          stadiumId: stadiumIdByTeam.get(home) ?? null,
           season,
           week: gridWeek(gridIndex),
           round: gridRound(gridIndex),

@@ -1,4 +1,4 @@
-import { MatchType, GAME_SETTINGS } from '@goalxi/database';
+import { MatchType, matchTypeRequiresWinner, GAME_SETTINGS } from '@goalxi/database';
 
 export interface MatchDuration {
   firstHalfMinutes: number;
@@ -36,8 +36,8 @@ export class DurationCalculator {
       ),
     };
 
-    // Tournament matches can have extra time if tied
-    if (matchType === MatchType.TOURNAMENT && isDrawAfterRegularTime) {
+    // Knockout matches (CUP / PLAYOFF / TOURNAMENT) go to extra time if tied
+    if (matchTypeRequiresWinner(matchType) && isDrawAfterRegularTime) {
       duration.hasExtraTime = true;
       duration.extraTimeFirstHalf =
         GAME_SETTINGS.MATCH_EXTRA_TIME_FIRST_HALF_MINUTES;

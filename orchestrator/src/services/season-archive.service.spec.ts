@@ -227,7 +227,7 @@ describe('SeasonArchiveService', () => {
 
       // The position-1 row is marked promoted (≤ promotionSlots);
       // the position-16 row is marked relegated (≥ maxTeams - relegationSlots + 1).
-      const archivedRows = archivedSeasonResultRepo.insert.mock.calls[0][0];
+      const archivedRows = archivedSeasonResultRepo.insert.mock.calls[0][0] as any[];
       expect(archivedRows[0].promoted).toBe(true);
       expect(archivedRows[0].relegated).toBe(false);
       expect(archivedRows[1].promoted).toBe(false);
@@ -323,6 +323,86 @@ describe('SeasonArchiveService', () => {
       });
       expect(archivedSeasonResultRepo.insert).not.toHaveBeenCalled();
       expect(archivedTransactionRepo.insert).not.toHaveBeenCalled();
+    });
+
+    it('REGRESSION: derives promoted/relegated from actual post-swap tier movement (covers playoffs, top-tier L1 #1, bottom-tier L4 #16)', async () => {
+      const l1 = {
+        id: 1,
+        tier: 1,
+        promotionSlots: 1,
+        maxTeams: 16,
+        relegationSlots: 4,
+      } as LeagueEntity;
+      const l2 = {
+        id: 2,
+        tier: 2,
+        promotionSlots: 1,
+        maxTeams: 16,
+        relegationSlots: 4,
+      } as LeagueEntity;
+      const l4 = {
+        id: 22,
+        tier: 4,
+        promotionSlots: 1,
+        maxTeams: 16,
+        relegationSlots: 4,
+      } as LeagueEntity;
+
+      mockStandingRepo.find.mockResolvedValue([
+        // L1 #1 stays in L1 — must NOT be marked promoted
+        {
+          teamId: 101,
+          leagueId: 1,
+          season: 1,
+          position: 1,
+          team: { id: 101, leagueId: 1 } as TeamEntity,
+          league: l1,
+        },
+        // L1 #10 lost playoff and dropped to L2 — MUST be marked relegated
+        {
+          teamId: 110,
+          leagueId: 1,
+          season: 1,
+          position: 10,
+          team: { id: 110, leagueId: 2 } as TeamEntity,
+          league: l1,
+        },
+        // L2 #2 won playoff and rose to L1 — MUST be marked promoted
+        {
+          teamId: 202,
+          leagueId: 2,
+          season: 1,
+          position: 2,
+          team: { id: 202, leagueId: 1 } as TeamEntity,
+          league: l2,
+        },
+        // L4 #16 stays in bottom tier L4 — must NOT be marked relegated
+        {
+          teamId: 416,
+          leagueId: 22,
+          season: 1,
+          position: 16,
+          team: { id: 416, leagueId: 22 } as TeamEntity,
+          league: l4,
+        },
+      ] as any);
+      mockPlayerStatsRepo.find.mockResolvedValue([]);
+      mockTransactionRepo.find.mockResolvedValue([]);
+      mockPlayerEventRepo.find.mockResolvedValue([]);
+
+      await service.archiveSeason(1);
+
+      const archivedRows = archivedSeasonResultRepo.insert.mock.calls[0][0] as any[];
+      expect(archivedRows.map((r: any) => ({
+        teamId: r.teamId,
+        promoted: r.promoted,
+        relegated: r.relegated,
+      }))).toEqual([
+        { teamId: 101, promoted: false, relegated: false },
+        { teamId: 110, promoted: false, relegated: true },
+        { teamId: 202, promoted: true, relegated: false },
+        { teamId: 416, promoted: false, relegated: false },
+      ]);
     });
   });
 });

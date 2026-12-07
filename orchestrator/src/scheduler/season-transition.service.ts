@@ -248,19 +248,21 @@ export class SeasonTransitionService implements OnModuleInit {
   }
 
   /**
-   * 新赛季第一周第一天（周一 00:00）执行升降级和生成新赛季赛程
-   * 在 Week 1 第一场比赛（周二 06:00）前触发
+   * 附加赛周周日 00:30 UTC（新赛季周一 00:00 开赛前 23.5 小时）执行赛季收官：
+   * 附加赛互换重试 → 直接升降级 → 归档上赛季 → 初始化新赛季积分榜 & 赛程
+   * → 财务赛季总结 → 士气/红黄牌/停赛/球迷期待重置。
    *
-   * Monday, not Tuesday: round 1 kicks off Tuesday 06:00 and this tick has
-   * to promote/relegate, archive the season, write ~1,360 standings rows
-   * and generate ~20,400 fixtures. On Tuesday that was under 6 hours of
-   * headroom. Monday restores 30.
-   *
-   * Note: the playoff-result swap happens in the separate
-   * `processPlayoffResultsAndSwap` cron above, on the Sunday that ends the
-   * playoff week. It is re-invoked here as step 0 — idempotent via the
-   * `playoff_swapped_at` latch — so a failed Sunday still gets retried
-   * before this method commits the rest of the ladder.
+   * Why Sunday 00:30 UTC (playoff week `week === SEASON_LAST_WEEK`), NOT
+   * Monday 00:00 UTC (new season week 1):
+   *   1. All promotion/relegation swaps (playoff + direct #1/#13-16) finish
+   *      together BEFORE the new season begins on Monday 00:00 UTC — no
+   *      half-swapped Sunday window where playoff teams moved while direct
+   *      promotions waited until Monday.
+   *   2. `finance.weekly` runs at Monday 00:00 UTC; completing league moves
+   *      on Sunday guarantees Week 1 sponsorship/finances use the club's
+   *      NEW league tier.
+   *   3. Managers can inspect their new league, opponents and Season N+1
+   *      fixtures on Sunday before Monday's opening day.
    */
   @CronLocked('settlement.season.start', { ttlMs: 60 * 60_000 })
   async checkAndProcessSeasonStart() {
@@ -269,37 +271,49 @@ export class SeasonTransitionService implements OnModuleInit {
 
     const currentSeasonWeek_ = currentSeasonWeek(new Date(), this.gameStart);
 
-    // Trigger only in Week 1 of a new season (Season 2+).
-    // `currentSeasonWeek_.season` is ALREADY the new season on its opening
-    // Monday, so the finished season is `newSeason - 1`. On Season 1 Week 1
-    // bootstrap has already initialized Season 1 standings & schedule, so
-    // there is no prior season to promote/relegate or archive.
-    if (currentSeasonWeek_.week !== 1) {
+    // Trigger only in the final (playoff) week of the season (Sunday 00:30 UTC),
+    // right after `processPlayoffResultsAndSwap` (Sunday 00:00 UTC) and before
+    // the new season kicks off on Monday 00:00 UTC.
+    if (currentSeasonWeek_.week !== SEASON_LAST_WEEK) {
       return;
     }
 
-    const newSeason = currentSeasonWeek_.season;
-    const previousSeason = newSeason - 1;
-    if (previousSeason < 1) {
-      this.logger.info(
-        `[SeasonTransition] Season ${newSeason} Week 1 is the opening season — skipping season-end transition`,
+    const previousSeason = currentSeasonWeek_.season;
+    const newSeason = previousSeason + 1;
+
+    // Never run promotions/relegations or archive while playoff fixtures are
+    // still pending — wait until every playoff match of `previousSeason` has
+    // completed.
+    const playoffsComplete = await this.areAllPlayoffsCompleted(previousSeason);
+    if (!playoffsComplete) {
+      this.logger.warn(
+        `[SeasonTransition] Season ${previousSeason} playoff matches not all complete — deferring season closeout`,
       );
       return;
     }
 
+    // Detect a retry after Steps 1-3 already committed so non-idempotent
+    // once-per-season resets (perfDelta halving, fan.seasonsInTier increment)
+    // are never applied twice.
+    const alreadyTransitioned =
+      this.standingRepository &&
+      typeof this.standingRepository.count === 'function'
+        ? (await this.standingRepository.count({
+            where: { season: newSeason },
+          })) > 0
+        : false;
+
     this.logger.info(
-      `[SeasonTransition] Processing Season ${newSeason} start (after Season ${previousSeason})...`,
+      `[SeasonTransition] Processing Season ${previousSeason} closeout -> Season ${newSeason} setup...`,
     );
 
     try {
       // 0. 附加赛互换（重试）。
       //
-      // `processPlayoffResultsAndSwap` already ran on the preceding
-      // Sunday and is idempotent via the `playoff_swapped_at` latch,
-      // so this is a no-op in the happy path. It runs here too so that
-      // a Sunday failure retries BEFORE step 1 commits the rest of the
-      // ladder — otherwise direct promotions would be applied on a
-      // season whose playoff results were silently dropped.
+      // `processPlayoffResultsAndSwap` already ran 30 minutes earlier at
+      // Sunday 00:00 UTC and is idempotent via the `playoff_swapped_at`
+      // latch, so this is a no-op in the happy path. Running it here too
+      // ensures a 00:00 failure retries BEFORE step 1 commits direct moves.
       this.logger.info(
         '[SeasonTransition] Step 0: Retrying un-swapped playoff results (idempotent)...',
       );
@@ -311,7 +325,7 @@ export class SeasonTransitionService implements OnModuleInit {
       );
       await this.promotionService.processAllTiers(previousSeason);
 
-      // 2. 归档上赛季数据
+      // 2. 归档上赛季数据（在全部升降级完成后执行，便于准确记录 promoted/relegated）
       this.logger.info(
         '[SeasonTransition] Step 2: Archiving previous season data...',
       );
@@ -338,8 +352,8 @@ export class SeasonTransitionService implements OnModuleInit {
       // 5. 生成已完成赛季的财务总结。
       //
       // This is derived data: a failure must not abort the season start.
-      // The next week-1 retry re-runs the same upsert, which is why the
-      // catch logs instead of rethrowing.
+      // The next retry re-runs the same upsert, which is why the catch logs
+      // instead of rethrowing.
       try {
         await this.financeSeasonSummaryService.generateForCompletedSeasons(
           previousSeason,
@@ -351,31 +365,33 @@ export class SeasonTransitionService implements OnModuleInit {
         );
       }
 
-      // 6. 新赛季士气重置（全非 BOT 球队回 5.50）与实战残差衰减（perfDelta × 0.50）
-      if (this.teamRepository) {
-        await this.teamRepository
-          .createQueryBuilder()
-          .update(TeamEntity)
-          .set({
-            morale: MORALE_NEUTRAL,
-            perfDelta: () => '"perf_delta" * 0.5',
-          })
-          .where('"is_bot" = false')
-          .execute();
-      }
+      if (!alreadyTransitioned) {
+        // 6. 新赛季士气重置（全非 BOT 球队回 5.50）与实战残差衰减（perfDelta × 0.50）
+        if (this.teamRepository) {
+          await this.teamRepository
+            .createQueryBuilder()
+            .update(TeamEntity)
+            .set({
+              morale: MORALE_NEUTRAL,
+              perfDelta: () => '"perf_delta" * 0.5',
+            })
+            .where('"is_bot" = false')
+            .execute();
+        }
 
-      // 6.5. 新赛季红黄牌累积与停赛清零
-      if (this.matchRepository?.manager?.query) {
-        await this.matchRepository.manager.query(
-          `UPDATE "player"
-           SET "active_yellow_cards" = 0, "suspended_matches" = 0
-           WHERE ("active_yellow_cards" > 0 OR "suspended_matches" > 0)
-             AND "deleted_at" IS NULL`,
-        );
-      }
+        // 6.5. 新赛季红黄牌累积与停赛清零
+        if (this.matchRepository?.manager?.query) {
+          await this.matchRepository.manager.query(
+            `UPDATE "player"
+             SET "active_yellow_cards" = 0, "suspended_matches" = 0
+             WHERE ("active_yellow_cards" > 0 OR "suspended_matches" > 0)
+               AND "deleted_at" IS NULL`,
+          );
+        }
 
-      // 7. 留在同级别的俱乐部刷新球迷「赛季期待」（升降级球队已在 swapTeamLeague 中分别重置为 2 档 / 7 档）
-      await this.updateStaySeasonExpectations(previousSeason);
+        // 7. 留在同级别的俱乐部刷新球迷「赛季期待」（升降级球队已在 swapTeamLeague 中分别重置为 2 档 / 7 档）
+        await this.updateStaySeasonExpectations(previousSeason);
+      }
 
       this.logger.info(
         `[SeasonTransition] Season ${newSeason} setup completed!`,
@@ -445,69 +461,75 @@ export class SeasonTransitionService implements OnModuleInit {
       return;
     }
 
-    // Every row we just read came back with `playoffSwappedAt IS NULL`
-    // (the WHERE filter), so they all need the latch stamped at the
-    // end of this call — even if no swap fires (lowerLeagueId is null,
-    // or the home team won). Otherwise the next tick re-reads them
-    // and re-evaluates the same logic.
-    const allMatchIds = playoffMatches.map((m) => m.id);
+    // Stamp the latch only on decided matches; an undecided tied playoff is
+    // a data/engine error and must NOT silently promote the away team.
+    const stampedMatchIds: number[] = [];
 
-    // Build swap candidates. Rows with no lowerLeagueId are still
-    // "processed" (and stamped) but don't trigger a swap — they're
-    // e.g. single-tier playoffs or cup ties that aren't actually
-    // promotion/relegation fixtures.
-    const candidates = playoffMatches
-      .filter((match) => match.lowerLeagueId != null)
-      .map((match) => ({
-        matchId: match.id,
-        homeTeam: match.homeTeam!,
-        awayTeam: match.awayTeam!,
-        homeLeague: match.league!,
-        awayLeagueId: match.lowerLeagueId as number,
-        homeWon:
-          match.homeScore !== undefined &&
-          match.awayScore !== undefined &&
-          match.homeScore > match.awayScore,
-      }));
+    for (const match of playoffMatches) {
+      if (match.lowerLeagueId == null) {
+        // Non-swap playoff row — mark as processed so it isn't re-read.
+        stampedMatchIds.push(match.id);
+        continue;
+      }
 
-    for (const result of candidates) {
-      if (result.homeWon) {
+      if (
+        match.homeScore == null ||
+        match.awayScore == null ||
+        match.homeScore === match.awayScore
+      ) {
+        this.logger.error(
+          `[SeasonTransition] Playoff match ${match.id} has no decidable winner ` +
+            `(homeScore=${match.homeScore}, awayScore=${match.awayScore}) — skipping swap`,
+        );
+        continue;
+      }
+
+      const homeWon = match.homeScore > match.awayScore;
+      const homeTeam = match.homeTeam!;
+      const awayTeam = match.awayTeam!;
+      const homeLeague = match.league!;
+      const awayLeagueId = match.lowerLeagueId;
+
+      if (homeWon) {
         // 主队赢（上级球队），保持原 leagueId
         this.logger.info(
-          `${result.homeTeam.name} won playoff, stays in ${result.homeLeague.name}`,
+          `${homeTeam.name} won playoff, stays in ${homeLeague.name}`,
         );
       } else {
         // 客队赢（下级球队），互换 leagueId
         const awayLeague = await this.matchRepository.manager
           .getRepository('league')
-          .findOne({ where: { id: result.awayLeagueId } });
+          .findOne({ where: { id: awayLeagueId } });
 
         await this.promotionService.swapTeamLeague(
-          result.homeTeam.id,
-          result.awayTeam.id,
-          result.homeLeague.id,
-          result.awayLeagueId,
+          homeTeam.id,
+          awayTeam.id,
+          homeLeague.id,
+          awayLeagueId,
         );
 
         this.logger.info(
-          `${result.awayTeam.name} won playoff, promoted to ${result.homeLeague.name}; ` +
-            `${result.homeTeam.name} relegated to ${(awayLeague as any)?.name || result.awayLeagueId}`,
+          `${awayTeam.name} won playoff, promoted to ${homeLeague.name}; ` +
+            `${homeTeam.name} relegated to ${(awayLeague as any)?.name || awayLeagueId}`,
         );
       }
+
+      stampedMatchIds.push(match.id);
     }
 
     // Stamp the latch in one batched UPDATE so a re-run of this
     // method sees the same playoff matches as already-processed
-    // and skips them. Covers every row we read, even if no swap
-    // fired for it.
-    const stampedAt = new Date();
-    await this.matchRepository.update(
-      { id: In(allMatchIds) },
-      { playoffSwappedAt: stampedAt },
-    );
-    this.logger.info(
-      `[SeasonTransition] Stamped playoff_swapped_at on ${allMatchIds.length} match(es)`,
-    );
+    // and skips them.
+    if (stampedMatchIds.length > 0) {
+      const stampedAt = new Date();
+      await this.matchRepository.update(
+        { id: In(stampedMatchIds) },
+        { playoffSwappedAt: stampedAt },
+      );
+      this.logger.info(
+        `[SeasonTransition] Stamped playoff_swapped_at on ${stampedMatchIds.length} match(es)`,
+      );
+    }
   }
 
   /**

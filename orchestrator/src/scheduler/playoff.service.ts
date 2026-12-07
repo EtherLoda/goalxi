@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -9,6 +9,8 @@ import {
   MatchEntity,
   MatchStatus,
   MatchType,
+  matchTypeRequiresWinner,
+  StadiumEntity,
 } from '@goalxi/database';
 
 export interface PlayoffMatchInfo {
@@ -32,6 +34,9 @@ export class PlayoffService {
     private readonly leagueRepository: Repository<LeagueEntity>,
     @InjectRepository(LeagueStandingEntity)
     private readonly standingRepository: Repository<LeagueStandingEntity>,
+    @Optional()
+    @InjectRepository(StadiumEntity)
+    private readonly stadiumRepository?: Repository<StadiumEntity>,
   ) {}
 
   /**
@@ -67,6 +72,19 @@ export class PlayoffService {
    *   Total: 84 matches, no duplicates, per-tier 0-net.
    */
   async generateAllPlayoffMatches(season: number): Promise<PlayoffMatchInfo[]> {
+    // Idempotency: never re-emit playoff fixtures if this season already has them.
+    if (typeof this.matchRepository.count === 'function') {
+      const existingCount = await this.matchRepository.count({
+        where: { season, type: MatchType.PLAYOFF, isYouth: false },
+      });
+      if (existingCount > 0) {
+        this.logger.warn(
+          `[PlayoffService] Season ${season} already has ${existingCount} playoff match(es), skipping`,
+        );
+        return [];
+      }
+    }
+
     const allMatches: PlayoffMatchInfo[] = [];
     const playoffDate = this.getNextPlayoffDate();
 
@@ -254,17 +272,33 @@ export class PlayoffService {
   private async savePlayoffMatches(
     matches: PlayoffMatchInfo[],
   ): Promise<MatchEntity[]> {
+    if (matches.length === 0) {
+      return [];
+    }
+
+    const stadiumIdByTeam = new Map<number, number>();
+    if (this.stadiumRepository) {
+      const stadiums = await this.stadiumRepository.find({
+        select: ['id', 'teamId'],
+      });
+      for (const s of stadiums) {
+        stadiumIdByTeam.set(s.teamId, s.id);
+      }
+    }
+
     const matchEntities = matches.map((m) =>
       this.matchRepository.create({
         homeTeamId: m.homeTeamId,
         awayTeamId: m.awayTeamId,
         leagueId: m.homeLeagueId,
         lowerLeagueId: m.awayLeagueId,
+        stadiumId: stadiumIdByTeam.get(m.homeTeamId) ?? null,
         season: m.season,
         week: m.week,
         scheduledAt: m.scheduledAt,
         status: MatchStatus.SCHEDULED,
         type: MatchType.PLAYOFF,
+        requiresWinner: matchTypeRequiresWinner(MatchType.PLAYOFF),
         tacticsLocked: false,
         homeForfeit: false,
         awayForfeit: false,

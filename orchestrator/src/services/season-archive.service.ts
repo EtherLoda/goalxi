@@ -1,8 +1,9 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  LeagueEntity,
   PlayerCompetitionStatsEntity,
   TransactionEntity,
   PlayerEventEntity,
@@ -82,6 +83,9 @@ export class SeasonArchiveService {
     private readonly archivedTransactionRepo: Repository<ArchivedTransactionEntity>,
     @InjectRepository(ArchivedPlayerEventEntity)
     private readonly archivedPlayerEventRepo: Repository<ArchivedPlayerEventEntity>,
+    @Optional()
+    @InjectRepository(LeagueEntity)
+    private readonly leagueRepo?: Repository<LeagueEntity>,
   ) {}
 
   /**
@@ -160,8 +164,49 @@ export class SeasonArchiveService {
       return 0;
     }
 
+    // Build leagueId → tier map so we can compare each team's previous-season
+    // tier (`standing.league.tier`) against its post-promotion/relegation tier
+    // (`team.leagueId`). This accurately captures BOTH direct and playoff
+    // promotions/relegations and never falsely marks L1 #1 as promoted or L4
+    // #13-16 as relegated.
+    const tierByLeagueId = new Map<number, number>();
+    if (this.leagueRepo) {
+      const leagues = await this.leagueRepo.find({ select: ['id', 'tier'] });
+      for (const l of leagues) {
+        tierByLeagueId.set(l.id, l.tier);
+      }
+    }
+    for (const s of standings) {
+      if (s.league && typeof s.league.tier === 'number') {
+        tierByLeagueId.set(s.leagueId, s.league.tier);
+      }
+    }
+
     const archivedRecords = standings.map((standing) => {
-      const league = standing.league as any;
+      const league = standing.league as LeagueEntity | undefined;
+      const oldTier = league?.tier ?? tierByLeagueId.get(standing.leagueId);
+      const newLeagueId = standing.team?.leagueId;
+      const newTier =
+        newLeagueId != null ? tierByLeagueId.get(newLeagueId) : undefined;
+
+      let promoted: boolean;
+      let relegated: boolean;
+      if (oldTier != null && newTier != null) {
+        promoted = newTier < oldTier;
+        relegated = newTier > oldTier;
+      } else {
+        // Fallback when league tiers or post-swap team.leagueId are absent in
+        // minimal unit-test fixtures: guard top-tier promotion.
+        promoted =
+          (oldTier == null || oldTier > 1) &&
+          standing.position >= 1 &&
+          standing.position <= (league?.promotionSlots ?? 0);
+        relegated =
+          league?.maxTeams != null &&
+          league?.relegationSlots != null &&
+          standing.position >= league.maxTeams - league.relegationSlots + 1;
+      }
+
       return this.archivedSeasonResultRepo.create({
         teamId: standing.teamId,
         leagueId: standing.leagueId,
@@ -174,9 +219,8 @@ export class SeasonArchiveService {
         goalsFor: standing.goalsFor,
         goalsAgainst: standing.goalsAgainst,
         goalDifference: standing.goalDifference,
-        promoted: standing.position <= league?.promotionSlots,
-        relegated:
-          standing.position >= league?.maxTeams - league?.relegationSlots + 1,
+        promoted,
+        relegated,
         archivedAt: new Date(),
       });
     });

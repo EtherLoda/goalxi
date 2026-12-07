@@ -30,6 +30,21 @@ export enum MatchType {
 }
 
 /**
+ * Match types that must produce a winner — tied scores after 90 minutes go
+ * to extra time and, if still tied, a penalty shootout. League and friendly
+ * fixtures allow draws.
+ */
+export const KNOCKOUT_MATCH_TYPES: ReadonlySet<MatchType> = new Set([
+    MatchType.CUP,
+    MatchType.PLAYOFF,
+    MatchType.TOURNAMENT,
+]);
+
+export function matchTypeRequiresWinner(type: MatchType): boolean {
+    return KNOCKOUT_MATCH_TYPES.has(type);
+}
+
+/**
  * RFC 0002 — which intake path produced a youth fixture. `ACADEMY` is a
  * booked match between two real academies (counts towards the record);
  * `SPARRING` is the system-provided陪练 opponent (less exposure, never

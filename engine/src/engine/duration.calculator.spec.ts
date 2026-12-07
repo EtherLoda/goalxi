@@ -64,7 +64,7 @@ describe('DurationCalculator', () => {
       expect(uniqueSecondHalfTimes.size).toBeGreaterThan(1);
     });
 
-    it('should handle cup matches like league matches', () => {
+    it('should handle cup matches like league matches when not drawn', () => {
       const duration = DurationCalculator.calculateMatchDuration(
         MatchType.CUP,
         false,
@@ -75,6 +75,25 @@ describe('DurationCalculator', () => {
       expect(duration.hasExtraTime).toBe(false);
       expect(duration.firstHalfInjuryTime).toBeGreaterThanOrEqual(1);
       expect(duration.firstHalfInjuryTime).toBeLessThanOrEqual(5);
+    });
+
+    it('should add extra time for drawn cup and playoff matches, but not league or friendly matches', () => {
+      expect(
+        DurationCalculator.calculateMatchDuration(MatchType.CUP, true)
+          .hasExtraTime,
+      ).toBe(true);
+      expect(
+        DurationCalculator.calculateMatchDuration(MatchType.PLAYOFF, true)
+          .hasExtraTime,
+      ).toBe(true);
+      expect(
+        DurationCalculator.calculateMatchDuration(MatchType.LEAGUE, true)
+          .hasExtraTime,
+      ).toBe(false);
+      expect(
+        DurationCalculator.calculateMatchDuration(MatchType.FRIENDLY, true)
+          .hasExtraTime,
+      ).toBe(false);
     });
 
     it('should handle friendly matches', () => {

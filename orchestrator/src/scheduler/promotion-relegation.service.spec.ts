@@ -143,56 +143,33 @@ describe('PromotionRelegationService', () => {
 
   describe('processAllTiers', () => {
     it('should process leagues from highest to lowest tier', async () => {
-      // Setup: Two tier leagues
-      mockLeagueRepository.find.mockResolvedValue([
-        TIER1_LEAGUE as LeagueEntity,
-        TIER2_LEAGUE_L1 as LeagueEntity,
-      ]);
+      // Setup: Two tier leagues (L1 has child L2_L1, L2_L1 has no children)
+      mockLeagueRepository.find
+        .mockResolvedValueOnce([
+          TIER1_LEAGUE as LeagueEntity,
+          TIER2_LEAGUE_L1 as LeagueEntity,
+        ])
+        // Children of TIER1_LEAGUE
+        .mockResolvedValueOnce([TIER2_LEAGUE_L1 as LeagueEntity])
+        // Children of TIER2_LEAGUE_L1 (bottom tier in this fixture)
+        .mockResolvedValueOnce([]);
 
-      // T1 standings: team at position 1 (promote), positions 13-16 (relegate)
-      const t1Standing1 = {
-        teamId: 1,
-        position: 1,
-        team: createMockTeam(1, 'T1 First Place'),
-      };
+      // T1 standings: positions 13-16 (relegate)
       const t1Standing13 = {
         teamId: 13,
         position: 13,
         team: createMockTeam(13, 'T1 13th'),
       };
-      const t1Standing14 = {
-        teamId: 14,
-        position: 14,
-        team: createMockTeam(14, 'T1 14th'),
-      };
-      const t1Standing15 = {
-        teamId: 15,
-        position: 15,
-        team: createMockTeam(15, 'T1 15th'),
-      };
-      const t1Standing16 = {
-        teamId: 16,
-        position: 16,
-        team: createMockTeam(16, 'T1 16th'),
-      };
+      mockStandingRepository.find.mockResolvedValueOnce([t1Standing13] as any);
+      mockStandingRepository.findOne.mockResolvedValueOnce({
+        teamId: 201,
+        position: 1,
+        team: createMockTeam(201, 'T2 Champion'),
+      } as any);
 
-      mockStandingRepository.find.mockImplementation(async (options: any) => {
-        if (options.where.leagueId === 1) {
-          return [
-            t1Standing1,
-            t1Standing13,
-            t1Standing14,
-            t1Standing15,
-            t1Standing16,
-          ];
-        }
-        return [];
-      });
-
-      // T1 is top tier, no upper league
-      mockTeamRepository.findOne.mockResolvedValue(
-        createMockTeam(1, 'T1 First Place') as TeamEntity,
-      );
+      mockTeamRepository.findOne
+        .mockResolvedValueOnce({ ...createMockTeam(13, 'T1 13th'), leagueId: 1 } as TeamEntity)
+        .mockResolvedValueOnce({ ...createMockTeam(201, 'T2 Champion'), leagueId: 2 } as TeamEntity);
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
       mockSeasonResultRepository.findOne.mockResolvedValue(null);
       mockSeasonResultRepository.create.mockReturnValue(
@@ -204,8 +181,15 @@ describe('PromotionRelegationService', () => {
 
       await service.processAllTiers(1);
 
-      // Verify standings were queried
-      expect(mockStandingRepository.find).toHaveBeenCalled();
+      // Verify child champion lookup explicitly loads the `team` relation!
+      expect(mockStandingRepository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { leagueId: TIER2_LEAGUE_L1.id, season: 1, position: 1 },
+          relations: ['team'],
+        }),
+      );
+      // Both teams swapped once (no double swap from upward pass)
+      expect(mockTeamRepository.save).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -462,104 +446,81 @@ describe('PromotionRelegationService', () => {
   });
 
   describe('processLeaguePromotions', () => {
-    it('should promote team at position 1', async () => {
-      // This is a tier-2 league (TIER2_LEAGUE_L1) — promotion
-      // means #1 swaps with the upper tier's #13 (the
-      // tierDivision=1 mapping).
-      const ourChampionStanding = {
-        teamId: 1,
-        position: 1,
-        team: createMockTeam(1, 'First Place'),
-      };
-      mockStandingRepository.find.mockResolvedValue([
-        ourChampionStanding,
-      ] as any);
-
-      // First findOne: getUpperLeague({tier: 1, tierDivision: 1}) → TIER1.
-      // Second findOne: child leagues (parentLeagueId: TIER2_LEAGUE_L1.id) → [].
-      mockLeagueRepository.findOne.mockResolvedValueOnce(
-        TIER1_LEAGUE as LeagueEntity,
-      );
-      mockLeagueRepository.find.mockResolvedValueOnce([] as any);
-
-      // standingRepository.findOne: upper's #13 standing (the team that
-      // gets swapped down into TIER2_LEAGUE_L1).
-      mockStandingRepository.findOne.mockResolvedValueOnce({
-        teamId: 313,
-        position: 13,
-        team: createMockTeam(313, 'Upper 13th'),
-      } as any);
-
-      // swapTeamLeague does two team lookups (upper side then lower side)
-      // and two saves. saveSeasonResult is called twice (one for the
-      // promoted, one for the relegated) — each does a findOne first.
-      mockTeamRepository.findOne
-        .mockResolvedValueOnce(createMockTeam(313, 'Upper 13th'))
-        .mockResolvedValueOnce(createMockTeam(1, 'First Place'));
-      mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
-      mockSeasonResultRepository.findOne.mockResolvedValue(null);
-      mockSeasonResultRepository.create.mockReturnValue(
-        {} as SeasonResultEntity,
-      );
-      mockSeasonResultRepository.save.mockResolvedValue(
-        {} as SeasonResultEntity,
-      );
-
-      await service.processLeaguePromotions(TIER2_LEAGUE_L1 as LeagueEntity, 1);
-
-      // First place should be promoted
-      expect(mockTeamRepository.save).toHaveBeenCalled();
-    });
-
-    it('should relegate teams at positions 13-16', async () => {
-      const standings = [
-        {
-          teamId: 13,
-          position: 13,
-          team: createMockTeam(13, '13th Place'),
-        },
-        {
-          teamId: 14,
-          position: 14,
-          team: createMockTeam(14, '14th Place'),
-        },
-        {
-          teamId: 15,
-          position: 15,
-          team: createMockTeam(15, '15th Place'),
-        },
-        {
-          teamId: 16,
-          position: 16,
-          team: createMockTeam(16, '16th Place'),
-        },
+    it('REGRESSION: swaps upper #13..#16 with each child league #1 (loading team relation) via parentLeagueId only', async () => {
+      const t1Standings = [
+        { teamId: 13, position: 13, team: createMockTeam(13, 'T1 13th') },
+        { teamId: 14, position: 14, team: createMockTeam(14, 'T1 14th') },
       ];
+      mockLeagueRepository.find.mockResolvedValueOnce([
+        TIER2_LEAGUE_L1 as LeagueEntity,
+        TIER2_LEAGUE_L2 as LeagueEntity,
+      ]);
+      mockStandingRepository.find.mockResolvedValueOnce(t1Standings as any);
 
-      mockStandingRepository.find.mockResolvedValue(standings as any);
+      mockStandingRepository.findOne
+        .mockResolvedValueOnce({
+          teamId: 201,
+          position: 1,
+          team: createMockTeam(201, 'L2-D1 Champ'),
+        } as any)
+        .mockResolvedValueOnce({
+          teamId: 202,
+          position: 1,
+          team: createMockTeam(202, 'L2-D2 Champ'),
+        } as any);
 
-      // T1 has no lower league to relegate to (it's at bottom)
-      mockLeagueRepository.findOne.mockResolvedValue(null);
-
-      mockTeamRepository.findOne.mockResolvedValue(
-        createMockTeam(13, '13th Place') as TeamEntity,
-      );
+      mockTeamRepository.findOne
+        .mockResolvedValueOnce({ ...createMockTeam(13, 'T1 13th'), leagueId: 1 })
+        .mockResolvedValueOnce({ ...createMockTeam(201, 'L2-D1 Champ'), leagueId: 2 })
+        .mockResolvedValueOnce({ ...createMockTeam(14, 'T1 14th'), leagueId: 1 })
+        .mockResolvedValueOnce({ ...createMockTeam(202, 'L2-D2 Champ'), leagueId: 3 });
       mockTeamRepository.save.mockResolvedValue({} as TeamEntity);
       mockSeasonResultRepository.findOne.mockResolvedValue(null);
-      mockSeasonResultRepository.create.mockReturnValue(
-        {} as SeasonResultEntity,
-      );
-      mockSeasonResultRepository.save.mockResolvedValue(
-        {} as SeasonResultEntity,
-      );
+      mockSeasonResultRepository.create.mockImplementation((x) => x as SeasonResultEntity);
+      mockSeasonResultRepository.save.mockResolvedValue({} as SeasonResultEntity);
 
       await service.processLeaguePromotions(TIER1_LEAGUE as LeagueEntity, 1);
 
-      // At bottom tier, no lower league exists - should log and not swap
+      // Must NOT query getUpperLeague
+      expect(mockLeagueRepository.findOne).not.toHaveBeenCalled();
+      // Both child champion lookups pass `relations: ['team']`
+      expect(mockStandingRepository.findOne).toHaveBeenNthCalledWith(1, {
+        where: { leagueId: 2, season: 1, position: 1 },
+        relations: ['team'],
+      });
+      expect(mockStandingRepository.findOne).toHaveBeenNthCalledWith(2, {
+        where: { leagueId: 3, season: 1, position: 1 },
+        relations: ['team'],
+      });
+      // All 4 teams moved to their exact destinations
+      expect(mockTeamRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 13, leagueId: 2 }),
+      );
+      expect(mockTeamRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 201, leagueId: 1 }),
+      );
+      expect(mockTeamRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 14, leagueId: 3 }),
+      );
+      expect(mockTeamRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 202, leagueId: 1 }),
+      );
+    });
+
+    it('is a no-op for bottom-tier leagues (no child leagues)', async () => {
+      mockLeagueRepository.find.mockResolvedValueOnce([]);
+
+      await service.processLeaguePromotions(TIER3_LEAGUE as LeagueEntity, 1);
+
+      expect(mockStandingRepository.find).not.toHaveBeenCalled();
       expect(mockTeamRepository.save).not.toHaveBeenCalled();
     });
 
-    it('should skip if no standings found', async () => {
-      mockStandingRepository.find.mockResolvedValue([]);
+    it('should skip if no standings found for a parent league', async () => {
+      mockLeagueRepository.find.mockResolvedValueOnce([
+        TIER2_LEAGUE_L1 as LeagueEntity,
+      ]);
+      mockStandingRepository.find.mockResolvedValueOnce([]);
 
       await service.processLeaguePromotions(TIER1_LEAGUE as LeagueEntity, 1);
 
