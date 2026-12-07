@@ -13,7 +13,11 @@ import { currentGameDay } from "../utils/game-clock";
 import { GAME_SETTINGS } from "../constants/game.constants";
 import { calculatePlayerWageFromSkills } from "../constants/finance.constants";
 import { SCOUT_POSITION_SKILL_IMPACT } from "../constants/scout-config";
-import { rollSpecialty } from "./specialty-generator";
+import {
+  rollSpecialty,
+  rollSpecialtyOrThrow,
+  type SpecialtyRoll,
+} from "./specialty-generator";
 import {
   calculatePotentialAbility,
   derivePotentialLevel,
@@ -67,16 +71,11 @@ export const TEAM_POSITION_DISTRIBUTION: Record<string, number> = {
 };
 
 /**
- * OVR range for any newly generated team — both bot and
- * manager. 25-40 OVR = "rookie to amateur" tier; deliberately
- * weak so player growth feels meaningful over the first few
- * seasons, and so the top-tier BOT pyramid isn't an immediate
- * buzzsaw for L4 managers climbing the ladder.
- *
- * Per-player target OVR is `randomInt(min, max)` and the skill
- * generator derives a skillBase from that, so the realized OVR
- * lands within ±2 of the target (controlled by the position
- * template's primary/secondary/tertiary boost pattern).
+ * Legacy OVR range defaults kept for call-site / dev-seed compatibility.
+ * Standard starter squads (`ovrMin <= DEFAULT_OVR_MAX`) use the calibrated
+ * potential-first pyramid (`STARTER_ROLE_CONFIG`), while explicit high-OVR
+ * seed overrides (`ovrMin > DEFAULT_OVR_MAX`, e.g. L1 test bots) shift the
+ * skill ceiling upward proportionally.
  */
 export const DEFAULT_OVR_MIN = 25;
 export const DEFAULT_OVR_MAX = 40;
@@ -90,17 +89,21 @@ export const STARTER_POTENTIAL_LEVEL_CAP = 14;
 
 /**
  * Guaranteed number of young cornerstone prospects (age 18-20, potential level
- * 13-14) in every standard 16-player starter squad, distributed across lines.
+ * 13-14) in every standard 16-player starter squad, distributed across the
+ * three outfield lines (defence, midfield, attack).
  */
 export const STARTER_CORE_PROSPECT_COUNT = 3;
+
+/** Hard cap on initial DIAMOND specialties per newly generated starter squad. */
+export const STARTER_MAX_DIAMOND_SPECIALTIES = 1;
 
 /**
  * Archetype tier for each slot in a starter squad.
  *
  * A standard 16-player squad is built with a deliberate age/potential pyramid:
- *   - 3 CORE_PROSPECT (18-20yo, pot 13-14, dev 48-58%) — guaranteed cornerstones
+ *   - 3 CORE_PROSPECT (18-20yo, pot 13-14, dev 48-58%) — guaranteed outfield cornerstones
  *   - 3 PROSPECT      (18-20yo, pot 11-13, dev 50-60%) — fills the 6 coach slots
- *   - 6 PRIME         (22-25yo, pot 10-12, dev 68-80%) — serviceable starters
+ *   - 6 PRIME         (21-25yo, pot 10-12, dev 68-80%) — serviceable starters
  *   - 4 VETERAN       (26-29yo, pot  9-11, dev 85-95%) — immediate impact, near cap
  */
 export type StarterSquadRole =
@@ -143,7 +146,7 @@ const STARTER_ROLE_CONFIG: Record<StarterSquadRole, StarterRoleConfig> = {
     minPrimaryHeadroom: 3.0,
   },
   PRIME: {
-    ageRange: [22, 25],
+    ageRange: [21, 25],
     potentialWeights: [
       [10, 25],
       [11, 45],
@@ -650,22 +653,17 @@ export interface GenerateSquadOptions {
 
 /**
  * Generate a starter squad for the given team. Always emits
- * `TEAM_SQUAD_SIZE` (16) players per the standard
- * distribution. Each player gets:
+ * `TEAM_SQUAD_SIZE` (16) players per the standard distribution. Each player gets:
  *
- *   - a v2 `coreSpecialty` + `coreSpecialtyTier` from
- *     `rollSpecialty()` (5/15/30/50 distribution, position-
- *     agnostic);
- *   - skills sized so the realized OVR lands within ±2 of the
- *     per-player target OVR in [ovrMin, ovrMax];
- *   - a random name (pinned to the team's nationality 70% of
- *     the time, random otherwise — same mix as before);
- *   - a position-appropriate age roll biased toward 22-26
- *     prime-age.
+ *   - a role-calibrated age/potential/current pyramid (3 outfield cornerstones
+ *     across defence/midfield/attack + paired GK starter/backup);
+ *   - a v3 `coreSpecialty` / `coreSpecialtyTier` with squad variance guardrails
+ *     (at most 1 DIAMOND per squad, at least 1 CORE_PROSPECT with a specialty);
+ *   - at least 1 guaranteed outfield set-piece specialist per squad;
+ *   - position-appropriate default `shirtNumber` (1..16 with zero duplicates);
+ *   - healthy initial `form` and `stamina` in `[4.50, 7.50]` (mean 6.00).
  *
- * All inserts go through the supplied `EntityManager` so
- * squad creation rides inside `createTeam`'s caller's
- * transaction.
+ * All inserts ride inside `createTeam`'s caller's transaction as one batch save.
  */
 export async function generateTeamSquad(
   manager: EntityManager,
@@ -681,6 +679,18 @@ export async function generateTeamSquad(
   const players: PlayerEntity[] = [];
   const takenNames = new Set<string>();
   const roles = assignStarterRoles(positions);
+  const specialties = rollStarterSquadSpecialties(positions, roles);
+  const shirtNumbers = assignDefaultShirtNumbers(positions);
+
+  // Guarantee at least one outfield dead-ball taker per squad so new clubs
+  // never start with zero free-kick / penalty specialists.
+  const outfieldIndices = positions
+    .map((pos, idx) => (pos === "GK" ? -1 : idx))
+    .filter((idx) => idx >= 0);
+  const guaranteedSpIdx =
+    outfieldIndices.length > 0
+      ? outfieldIndices[Math.floor(Math.random() * outfieldIndices.length)]
+      : -1;
 
   for (let i = 0; i < positions.length; i++) {
     const position = positions[i];
@@ -697,6 +707,7 @@ export async function generateTeamSquad(
       roleCfg,
       options.ovrMin,
       options.ovrMax,
+      i === guaranteedSpIdx,
     );
     const potentialAbility = calculatePotentialAbility(
       potentialSkills,
@@ -717,12 +728,7 @@ export async function generateTeamSquad(
     }
     takenNames.add(generatedName.fullName);
 
-    // v2 specialty — single roll decides both presence and
-    // tier. v2.4+ is position-aware: GK rolls from the 2-code
-    // GK pool, outfield rolls from the 10-code outfield pool.
-    // The two pools are disjoint so a GK can never get an
-    // outfield buff (or vice versa).
-    const specialtyRoll = rollSpecialty(undefined, isGoalkeeper);
+    const specialtyRoll = specialties[i];
     const coreSpecialty = specialtyRoll?.code ?? null;
     const coreSpecialtyTier = specialtyRoll?.tier;
     const abilities = coreSpecialty ? [coreSpecialty] : undefined;
@@ -736,6 +742,7 @@ export async function generateTeamSquad(
       country: playerCountry,
       createdDay,
       joinedTeamDay: today,
+      shirtNumber: shirtNumbers[i],
       isGoalkeeper,
       isYouth: false,
       youthLeagueId: null,
@@ -751,8 +758,8 @@ export async function generateTeamSquad(
         potentialSkills as unknown as PlayerEntity["potentialSkills"],
       potentialAbility,
       // Cumulative XP ages with the player (L1=10, L5=70, L10=190).
-      // Rookies (18-20) start around L1-L2; prime-age pros (22-26) L3-L7;
-      // veterans (27-30) L6-L10.
+      // Rookies (18-20) start around L1-L2; prime-age pros (21-25) L3-L7;
+      // veterans (26-29) L6-L10.
       experience:
         Math.round(
           (10 +
@@ -775,21 +782,20 @@ export async function generateTeamSquad(
       // v1 path is fully retired.
       abilities,
     });
-    players.push(await manager.save(player));
+    players.push(player);
   }
 
-  return players;
+  return manager.save(players);
 }
 
 /**
- * Symmetric triangular distribution on `[2.50, 7.50]` with exact mean `5.00`
+ * Symmetric triangular distribution on `[4.50, 7.50]` with exact mean `6.00`
  * (2 decimal places) on the native `0–8.99` condition scale. Used for
  * freshly generated players' initial `form` and `stamina` so every starting
- * squad has natural highs and lows while staying strictly inside
- * `[FORM_MIN, FORM_MAX]` and `[STAMINA_MIN, STAMINA_MAX]`.
+ * squad enters matchday 1 healthy while still having natural variance.
  */
 export function rollInitialCondition(random: () => number = Math.random): number {
-  const value = 2.5 + (random() + random()) * 2.5;
+  const value = 4.5 + (random() + random()) * 1.5;
   return Math.round(value * 100) / 100;
 }
 
@@ -812,41 +818,148 @@ function expandDistribution(distribution: Record<string, number>): string[] {
   return out;
 }
 
+const PREFERRED_SHIRT_NUMBERS: Record<string, readonly number[]> = {
+  GK: [1, 12, 13, 22],
+  RB: [2, 12, 22],
+  LB: [3, 13, 18],
+  CB: [4, 5, 15, 16],
+  CD: [4, 5, 15, 16],
+  DM: [6, 16, 14],
+  RW: [7, 17, 14],
+  CM: [8, 14, 15, 16, 18, 19],
+  CF: [9, 13, 19, 20],
+  ST: [9, 13, 19, 20],
+  AM: [10, 14, 18],
+  LW: [11, 17, 20],
+};
+
 /**
- * Pick a random ISO 3166-1 alpha-2 code. Used by squad
- * generation when we want nationality variance (30% of the
- * time, per the squad builder's bias). The set is small
- * enough to inline; matches the dev-seed nationality pool.
+ * Assign unique position-semantic default shirt numbers to a starter squad.
+ * For the standard 16-player distribution this allocates 1..16 cleanly
+ * (1/12 GK, 2 RB, 3 LB, 4/5 CB, 6 DM, 7 RW, 8/14/15/16 CM, 9/13 CF, 10 AM, 11 LW).
  */
-function pickRandomNationality(): string {
-  const pool = ["CN", "GB", "ES", "BR", "IT", "DE", "FR", "JP", "KR", "AR"];
-  return pool[Math.floor(Math.random() * pool.length)];
+function assignDefaultShirtNumbers(positions: readonly string[]): number[] {
+  const used = new Set<number>();
+  const numbers: number[] = [];
+  for (const pos of positions) {
+    const prefs = PREFERRED_SHIRT_NUMBERS[pos] ?? [];
+    let chosen = prefs.find((n) => !used.has(n));
+    if (chosen === undefined) {
+      for (let n = 1; n <= 99; n++) {
+        if (!used.has(n)) {
+          chosen = n;
+          break;
+        }
+      }
+    }
+    const finalNum = chosen ?? numbers.length + 1;
+    used.add(finalNum);
+    numbers.push(finalNum);
+  }
+  return numbers;
+}
+
+/**
+ * Roll specialties for an entire starter squad with anti-reroll guardrails:
+ *   1. Guarantee at least 1 `CORE_PROSPECT` carries a specialty.
+ *   2. Cap total `DIAMOND` specialties per starter squad at
+ *      `STARTER_MAX_DIAMOND_SPECIALTIES` (1); any additional DIAMOND is
+ *      downgraded to GOLD.
+ */
+function rollStarterSquadSpecialties(
+  positions: readonly string[],
+  roles: readonly StarterSquadRole[],
+): Array<SpecialtyRoll | null> {
+  const rolls = positions.map((pos) => rollSpecialty(undefined, pos === "GK"));
+
+  const coreIndices = roles
+    .map((r, idx) => (r === "CORE_PROSPECT" ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (
+    coreIndices.length > 0 &&
+    coreIndices.every((idx) => rolls[idx] === null)
+  ) {
+    const luckyIdx =
+      coreIndices[Math.floor(Math.random() * coreIndices.length)];
+    rolls[luckyIdx] = rollSpecialtyOrThrow(
+      undefined,
+      positions[luckyIdx] === "GK",
+    );
+  }
+
+  const diamondIndices = rolls
+    .map((roll, idx) => (roll?.tier === "DIAMOND" ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (diamondIndices.length > STARTER_MAX_DIAMOND_SPECIALTIES) {
+    const keepIdx =
+      diamondIndices[Math.floor(Math.random() * diamondIndices.length)];
+    for (const idx of diamondIndices) {
+      if (idx !== keepIdx && rolls[idx]) {
+        rolls[idx] = { code: rolls[idx]!.code, tier: "GOLD" };
+      }
+    }
+  }
+
+  return rolls;
 }
 
 /**
  * Assign an age/potential tier to every squad slot.
  *
- * Guarantees `STARTER_CORE_PROSPECT_COUNT` (3) young cornerstone prospects
- * spread across defence/GK, midfield, and attack when those lines exist,
- * followed by a balanced mix of regular prospects, prime starters, and
- * veterans (for a standard 16-player squad: 3 core + 3 prospect + 6 prime + 4 veteran).
+ *   1. Pair 2+ goalkeepers as 1 immediate starter (`PRIME`/`VETERAN`) + 1
+ *      understudy/backup (`PROSPECT`/`PRIME`), so a new club never opens with
+ *      two raw 18-20yo rookie keepers or two aging veterans.
+ *   2. Guarantee `STARTER_CORE_PROSPECT_COUNT` (3) young outfield cornerstone
+ *      prospects spread across defence (CB/LB/RB), midfield, and attack.
+ *   3. Fill remaining slots so a standard 16-player squad always keeps the
+ *      exact pyramid: 3 CORE_PROSPECT + 3 PROSPECT + 6 PRIME + 4 VETERAN.
  */
 function assignStarterRoles(positions: string[]): StarterSquadRole[] {
   const n = positions.length;
   const roles = new Array<StarterSquadRole>(n);
   const assigned = new Set<number>();
 
-  const DEFENCE_LINE = new Set(["GK", "CB", "CD", "LB", "RB"]);
+  let preAssignedProspect = 0;
+  let preAssignedPrime = 0;
+  let preAssignedVeteran = 0;
+
+  // 1. Pair the first two GKs: one established starter + one younger/prime backup.
+  const gkIndices: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (positions[i] === "GK") gkIndices.push(i);
+  }
+  if (gkIndices.length >= 2) {
+    const firstIsStarter = Math.random() < 0.5;
+    const starterGkIdx = firstIsStarter ? gkIndices[0] : gkIndices[1];
+    const backupGkIdx = firstIsStarter ? gkIndices[1] : gkIndices[0];
+
+    const starterRole: StarterSquadRole =
+      Math.random() < 0.7 ? "PRIME" : "VETERAN";
+    const backupRole: StarterSquadRole =
+      Math.random() < 0.55 ? "PROSPECT" : "PRIME";
+
+    roles[starterGkIdx] = starterRole;
+    assigned.add(starterGkIdx);
+    if (starterRole === "PRIME") preAssignedPrime++;
+    else preAssignedVeteran++;
+
+    roles[backupGkIdx] = backupRole;
+    assigned.add(backupGkIdx);
+    if (backupRole === "PROSPECT") preAssignedProspect++;
+    else preAssignedPrime++;
+  }
+
+  const DEFENCE_OUTFIELD = new Set(["CB", "CD", "LB", "RB"]);
   const MIDFIELD_LINE = new Set(["CM", "DM", "AM"]);
   const ATTACK_LINE = new Set(["LW", "RW", "CF", "ST"]);
 
-  const targetCore = Math.min(STARTER_CORE_PROSPECT_COUNT, n);
-  const lineGroups = [DEFENCE_LINE, MIDFIELD_LINE, ATTACK_LINE];
+  const targetCore = Math.min(STARTER_CORE_PROSPECT_COUNT, n - assigned.size);
+  const lineGroups = [DEFENCE_OUTFIELD, MIDFIELD_LINE, ATTACK_LINE];
 
-  // Pick up to one guaranteed cornerstone per line so all three aren't stacked
-  // in the same position group.
+  // 2. Pick one guaranteed outfield cornerstone per line.
+  let coreAssigned = 0;
   for (const line of lineGroups) {
-    if (assigned.size >= targetCore) break;
+    if (coreAssigned >= targetCore) break;
     const candidates: number[] = [];
     for (let i = 0; i < n; i++) {
       if (!assigned.has(i) && line.has(positions[i])) {
@@ -857,6 +970,7 @@ function assignStarterRoles(positions: string[]): StarterSquadRole[] {
       const pickIdx = candidates[Math.floor(Math.random() * candidates.length)];
       roles[pickIdx] = "CORE_PROSPECT";
       assigned.add(pickIdx);
+      coreAssigned++;
     }
   }
 
@@ -872,17 +986,21 @@ function assignStarterRoles(positions: string[]): StarterSquadRole[] {
   }
 
   // Fill any remaining core slots if a custom distribution lacked a line.
-  while (assigned.size < targetCore && remaining.length > 0) {
+  while (coreAssigned < targetCore && remaining.length > 0) {
     const idx = remaining.pop()!;
     roles[idx] = "CORE_PROSPECT";
     assigned.add(idx);
+    coreAssigned++;
   }
 
-  // Distribute remaining slots (~23% prospect, ~46% prime, ~31% veteran;
-  // for 13 remaining slots this yields exactly 3 PROSPECT, 6 PRIME, 4 VETERAN).
+  // 3. Distribute remaining non-core slots while preserving the total pyramid
+  //    (for 16 players: 3 CORE_PROSPECT, 3 PROSPECT, 6 PRIME, 4 VETERAN).
+  const nonCoreTotal = n - coreAssigned;
+  const totalProspectTarget = Math.round(nonCoreTotal * (3 / 13));
+  const totalVeteranTarget = Math.round(nonCoreTotal * (4 / 13));
+  const prospectCount = Math.max(0, totalProspectTarget - preAssignedProspect);
+  const veteranCount = Math.max(0, totalVeteranTarget - preAssignedVeteran);
   const remCount = remaining.length;
-  const prospectCount = Math.round(remCount * (3 / 13));
-  const veteranCount = Math.round(remCount * (4 / 13));
   const primeCount = Math.max(0, remCount - prospectCount - veteranCount);
 
   let cursor = 0;
@@ -914,6 +1032,7 @@ function generateStarterPlayerSkills(
   roleCfg: StarterRoleConfig,
   ovrMin: number,
   ovrMax: number,
+  forceSetPieceSpecialist = false,
 ): {
   currentSkills: PlayerEntity["currentSkills"];
   potentialSkills: PlayerEntity["potentialSkills"];
@@ -993,10 +1112,12 @@ function generateStarterPlayerSkills(
     skillCeiling,
   );
 
-  // Set pieces are independent: ~10% of outfield starters roll specialist
-  // set-piece potential (13-16) so new clubs can field a real dead-ball taker,
-  // while the rest stay modest.
-  const isSpSpecialist = !isGoalkeeper && Math.random() < 0.1;
+  // Set pieces are independent: every squad guarantees 1 outfield dead-ball
+  // specialist (potential 13-16) and each remaining outfielder has a 4% chance
+  // of rolling specialist too, keeping league-wide volume steady without
+  // leaving 22% of new clubs with zero set-piece takers.
+  const isSpSpecialist =
+    !isGoalkeeper && (forceSetPieceSpecialist || Math.random() < 0.04);
   const spFocus = isSpSpecialist ? Math.random() : -1;
   const spMean = isGoalkeeper ? 4.5 : 6.5;
   const spMax = isGoalkeeper ? 9 : 12;

@@ -6,6 +6,7 @@ import {
   GAME_SETTINGS,
   STARTER_POTENTIAL_LEVEL_CAP,
   STARTER_CORE_PROSPECT_COUNT,
+  STARTER_MAX_DIAMOND_SPECIALTIES,
   TEAM_SQUAD_SIZE,
   TEAM_POSITION_DISTRIBUTION,
   DEFAULT_OVR_MIN,
@@ -103,7 +104,7 @@ describe('createTeam — contract', () => {
     expect(gkCount).toBe(2);
   });
 
-  it('rolls varied initial form and stamina in [1.5, 5.5] centered around mean 3.5', async () => {
+  it('rolls varied initial form and stamina in [4.5, 7.5] centered around mean 6.0', async () => {
     const forms: number[] = [];
     const staminas: number[] = [];
     for (let t = 0; t < 40; t++) {
@@ -127,22 +128,22 @@ describe('createTeam — contract', () => {
     // 40 * 16 = 640 players
     expect(forms.length).toBe(640);
     for (const v of [...forms, ...staminas]) {
-      expect(v).toBeGreaterThanOrEqual(2.5);
+      expect(v).toBeGreaterThanOrEqual(4.5);
       expect(v).toBeLessThanOrEqual(7.5);
     }
     // Natural spread — not flat
     expect(new Set(forms).size).toBeGreaterThan(30);
     expect(new Set(staminas).size).toBeGreaterThan(30);
-    expect(Math.min(...forms)).toBeLessThan(3.5);
-    expect(Math.max(...forms)).toBeGreaterThan(6.5);
-    expect(Math.min(...staminas)).toBeLessThan(3.5);
-    expect(Math.max(...staminas)).toBeGreaterThan(6.5);
+    expect(Math.min(...forms)).toBeLessThan(5.2);
+    expect(Math.max(...forms)).toBeGreaterThan(6.8);
+    expect(Math.min(...staminas)).toBeLessThan(5.2);
+    expect(Math.max(...staminas)).toBeGreaterThan(6.8);
 
     const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
-    expect(avg(forms)).toBeGreaterThan(4.7);
-    expect(avg(forms)).toBeLessThan(5.3);
-    expect(avg(staminas)).toBeGreaterThan(4.7);
-    expect(avg(staminas)).toBeLessThan(5.3);
+    expect(avg(forms)).toBeGreaterThan(5.7);
+    expect(avg(forms)).toBeLessThan(6.3);
+    expect(avg(staminas)).toBeGreaterThan(5.7);
+    expect(avg(staminas)).toBeLessThan(6.3);
   });
 
   it('emits exactly the position distribution (2+2+1+1+4+1+1+1+1+2)', async () => {
@@ -914,5 +915,81 @@ describe('createTeam — OVR range', () => {
     // Young prospects must have substantially more growth runway than veterans.
     expect(youngGapSum / youngCount).toBeGreaterThan(4.5);
     expect(vetGapSum / vetCount).toBeLessThan(2.0);
+  });
+
+  it('pairs GKs, guarantees 1 set-piece specialist, caps DIAMOND at 1, assigns unique shirt numbers 1..16, and batch-saves players', async () => {
+    const today = currentGameDay();
+    let sawAge21 = false;
+
+    for (let t = 0; t < 60; t++) {
+      const manager = noopEntityManager();
+      const { players } = await createTeam(manager, {
+        leagueId: sampleLeague.id,
+        name: `Balanced FC ${t}`,
+        nationality: 'CN',
+        isBot: false,
+        userId: `user-bal-${t}`,
+      });
+
+      // Batch save: players array saved in one manager.save call
+      const playerBatchSaves = manager.save.mock.calls.filter(
+        (call: any[]) => Array.isArray(call[0]) && call[0].length === TEAM_SQUAD_SIZE,
+      );
+      expect(playerBatchSaves).toHaveLength(1);
+
+      // Unique default shirt numbers 1..16
+      const nums = players.map((p) => p.shirtNumber);
+      expect(new Set(nums).size).toBe(16);
+      expect([...nums].sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual(
+        Array.from({ length: 16 }, (_, idx) => idx + 1),
+      );
+      // GKs receive 1 and 12
+      const gkNums = players
+        .filter((p) => p.isGoalkeeper)
+        .map((p) => p.shirtNumber)
+        .sort((a, b) => (a ?? 0) - (b ?? 0));
+      expect(gkNums).toEqual([1, 12]);
+
+      // GK pairing: at least one GK is >= 21 (starter) and at least one is <= 25 (not two veterans)
+      const gkAges = players
+        .filter((p) => p.isGoalkeeper)
+        .map((p) =>
+          Math.floor((today - p.createdDay) / GAME_SETTINGS.DAYS_PER_YEAR),
+        );
+      expect(gkAges.some((a) => a >= 21)).toBe(true);
+      expect(gkAges.some((a) => a <= 25)).toBe(true);
+
+      // Guarantee >= 1 outfield set-piece specialist (freeKicks >= 13 or penalties >= 13)
+      const spSpecialists = players.filter(
+        (p) =>
+          !p.isGoalkeeper &&
+          ((p.potentialSkills.setPieces?.freeKicks ?? 0) >= 13 ||
+            (p.potentialSkills.setPieces?.penalties ?? 0) >= 13),
+      );
+      expect(spSpecialists.length).toBeGreaterThanOrEqual(1);
+
+      // Specialty guardrails: <= 1 DIAMOND per squad, and >= 1 young cornerstone has a specialty
+      const diamonds = players.filter((p) => p.coreSpecialtyTier === 'DIAMOND');
+      expect(diamonds.length).toBeLessThanOrEqual(STARTER_MAX_DIAMOND_SPECIALTIES);
+
+      const coreWithSpec = players.filter((p) => {
+        const age = Math.floor(
+          (today - p.createdDay) / GAME_SETTINGS.DAYS_PER_YEAR,
+        );
+        const pot = derivePotentialLevel(p.potentialSkills);
+        return !p.isGoalkeeper && age <= 20 && pot >= 13 && p.coreSpecialty !== null;
+      });
+      expect(coreWithSpec.length).toBeGreaterThanOrEqual(1);
+
+      for (const p of players) {
+        const age = Math.floor(
+          (today - p.createdDay) / GAME_SETTINGS.DAYS_PER_YEAR,
+        );
+        if (age === 21) sawAge21 = true;
+      }
+    }
+
+    // 21yo gap is filled across 60 × 16 = 960 players
+    expect(sawAge21).toBe(true);
   });
 });
