@@ -37,6 +37,7 @@ export const EVENT_TYPE_CODE: Readonly<Record<string, string>> = {
   kickoff: 'KICKOFF',
   half_time: 'PERIOD.END',
   second_half: 'PERIOD.START',
+  penalty_start: 'PERIOD.START',
   full_time: 'PERIOD.END',
   forfeit: 'FORFEIT',
   goal: 'SHOT.GOAL',

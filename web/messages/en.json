@@ -2342,6 +2342,33 @@
       "tpl_1": "The cruellest theatre in sport: penalty shoot-out time, where glory and heartbreak sit one kick apart.",
       "tpl_2": "The referee points to the spot — the long, lonely walk from the halfway line begins!"
     },
+    "shootout_round": {
+      "regular": "Round {round}",
+      "sudden_death": "Sudden Death Round {round}"
+    },
+    "shootout_goal": {
+      "tpl_0": "Shoot-out {roundLabel}: {player} stays ice-cold for {team} and buries it past {keeper}! (Penalties {homeScore}-{awayScore})",
+      "tpl_1": "Shoot-out {roundLabel}: Under immense pressure, {player} sends {keeper} the wrong way for {team}! (Penalties {homeScore}-{awayScore})",
+      "tpl_2": "Shoot-out {roundLabel}: Unstoppable! {player} lashes it into the top corner for {team}, giving {keeper} no chance! (Penalties {homeScore}-{awayScore})",
+      "tpl_3": "Shoot-out {roundLabel}: Nerves of steel from {player}, who converts cleanly for {team} beyond the reach of {keeper}! (Penalties {homeScore}-{awayScore})"
+    },
+    "shootout_save": {
+      "tpl_0": "Shoot-out {roundLabel}: SAVED! {keeper} reads {player} all the way and turns the {team} spot-kick aside! (Penalties {homeScore}-{awayScore})",
+      "tpl_1": "Shoot-out {roundLabel}: Heroic goalkeeping! {keeper} guesses right and denies {player} of {team}! (Penalties {homeScore}-{awayScore})",
+      "tpl_2": "Shoot-out {roundLabel}: {keeper} springs across goal to parry away {player}'s penalty for {team}! (Penalties {homeScore}-{awayScore})",
+      "tpl_3": "Shoot-out {roundLabel}: Huge moment! {player} strikes low for {team}, but {keeper} gets down sharply to keep it out! (Penalties {homeScore}-{awayScore})"
+    },
+    "shootout_miss": {
+      "tpl_0": "Shoot-out {roundLabel}: MISSED! {player} drags it wide of the post for {team} as {keeper} breathes a huge sigh of relief! (Penalties {homeScore}-{awayScore})",
+      "tpl_1": "Shoot-out {roundLabel}: Over the bar! {player} leans back under the pressure for {team}, and {keeper} punches the air! (Penalties {homeScore}-{awayScore})",
+      "tpl_2": "Shoot-out {roundLabel}: OFF THE WOODWORK! {player} rattles the frame for {team} — {keeper} is let off the hook! (Penalties {homeScore}-{awayScore})",
+      "tpl_3": "Shoot-out {roundLabel}: Heartbreak for {team}! {player} pulls the spot-kick past the upright with {keeper} rooted to the spot! (Penalties {homeScore}-{awayScore})"
+    },
+    "shootout_full_time": {
+      "tpl_0": "The shoot-out is over! After a {regularHomeScore}-{regularAwayScore} deadlock over 120 minutes, {winner} edge {loser} {homeScore}-{awayScore} on penalties!",
+      "tpl_1": "Glory from the spot! {winner} hold their nerve to beat {loser} {homeScore}-{awayScore} on penalties ({regularHomeScore}-{regularAwayScore} AET)!",
+      "tpl_2": "Pure drama at the death! Locked at {regularHomeScore}-{regularAwayScore} after extra time, {winner} triumph {homeScore}-{awayScore} over {loser} in the penalty shoot-out!"
+    },
     "forfeit": {
       "tpl_0": "{forfeitingTeam} have forfeited the fixture; {winner} are awarded a walkover victory and all three points.",
       "tpl_1": "Match awarded to {winner} by default after {forfeitingTeam} failed to field a side.",

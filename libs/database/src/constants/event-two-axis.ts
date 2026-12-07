@@ -80,6 +80,7 @@ export const EVENT_TWO_AXIS: Readonly<Record<string, EventTwoAxis>> = Object.fre
     kickoff:                 { classId:  1, outcomeId: null, outcomeCode: null },  // KICKOFF
     half_time:               { classId:  2, outcomeId: 27,   outcomeCode: 'END' },
     second_half:             { classId:  2, outcomeId: 26,   outcomeCode: 'START' },
+    penalty_start:           { classId:  2, outcomeId: 26,   outcomeCode: 'START' },
     full_time:               { classId:  2, outcomeId: 27,   outcomeCode: 'END' },
     forfeit:                 { classId: 16, outcomeId: 28,   outcomeCode: 'FORFEIT' },
 

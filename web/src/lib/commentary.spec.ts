@@ -2115,4 +2115,105 @@ describe('Specialty v3 · scenario-driven bilingual commentary', () => {
     expect(mirrorZh).toContain('攻守均衡的常规打法');
     expect(mirrorZh).toContain('稳扎稳打');
   });
+
+  it('renders dedicated penalty shootout narrative distinct from regular in-game penalties', () => {
+    const startEv = baseEvent({
+      id: 'pk-start-1',
+      type: 'penalty_start',
+      typeName: 'penalty_start',
+      minute: 122,
+      data: { isShootout: true, homeScore: 2, awayScore: 2 },
+    });
+    const startZh = formatEventCommentary(startEv, '主队FC', '客队FC', v3T('zh'));
+    expect(startZh).toContain('点球大战');
+    expect(startZh).not.toContain('penalty_start');
+
+    const goalEv = baseEvent({
+      id: 'pk-goal-1',
+      type: 'penalty_goal',
+      typeName: 'penalty_goal',
+      minute: 122,
+      isHome: true,
+      data: {
+        isShootout: true,
+        round: 3,
+        isSuddenDeath: false,
+        saved: false,
+        playerName: '张三',
+        assistName: '李四',
+        homeScore: 3,
+        awayScore: 2,
+      },
+    });
+    const goalZh = formatEventCommentary(goalEv, '主队FC', '客队FC', v3T('zh'));
+    expect(goalZh).toContain('点球大战第 3 轮');
+    expect(goalZh).toContain('张三');
+    expect(goalZh).toContain('李四');
+    expect(goalZh).toContain('3-2');
+
+    const saveEv = baseEvent({
+      id: 'pk-save-1',
+      type: 'penalty_miss',
+      typeName: 'penalty_miss',
+      minute: 122,
+      isHome: false,
+      data: {
+        isShootout: true,
+        round: 6,
+        isSuddenDeath: true,
+        saved: true,
+        playerName: '王五',
+        assistName: '赵六',
+        homeScore: 5,
+        awayScore: 4,
+      },
+    });
+    const saveZh = formatEventCommentary(saveEv, '主队FC', '客队FC', v3T('zh'));
+    expect(saveZh).toContain('点球大战突然死亡第 6 轮');
+    expect(saveZh).toContain('王五');
+    expect(saveZh).toContain('赵六');
+    expect(saveZh).toContain('5-4');
+
+    const missEv = baseEvent({
+      id: 'pk-miss-1',
+      type: 'penalty_miss',
+      typeName: 'penalty_miss',
+      minute: 122,
+      isHome: false,
+      data: {
+        isShootout: true,
+        round: 4,
+        isSuddenDeath: false,
+        saved: false,
+        playerName: '王五',
+        assistName: '赵六',
+        homeScore: 4,
+        awayScore: 2,
+      },
+    });
+    const missEn = formatEventCommentary(missEv, 'HomeFC', 'AwayFC', v3T('en'));
+    expect(missEn).toContain('Shoot-out Round 4');
+    expect(missEn).toContain('4-2');
+
+    const ftEv = baseEvent({
+      id: 'pk-ft-1',
+      type: 'full_time',
+      typeName: 'full_time',
+      minute: 122,
+      data: {
+        isPenalty: true,
+        isShootout: true,
+        homeScore: 5,
+        awayScore: 4,
+        regularHomeScore: 2,
+        regularAwayScore: 2,
+      },
+    });
+    const ftZh = formatEventCommentary(ftEv, '主队FC', '客队FC', v3T('zh'));
+    expect(ftZh).toContain('主队FC');
+    expect(ftZh).toContain('5-4');
+    expect(ftZh).toContain('2-2');
+    expect(ftZh).not.toContain('三分');
+    expect(ftZh).not.toContain('各取一分');
+  });
 });

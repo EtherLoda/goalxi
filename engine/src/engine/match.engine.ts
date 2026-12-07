@@ -36,7 +36,7 @@ import {
 } from './systems/specialty-v3.resolver';
 import { SpecialtyAttributionRecorder } from './systems/specialty.attribution';
 import { LoggerService } from '@nestjs/common';
-import { GAME_SETTINGS, SpecialtyContribution } from '@goalxi/database';
+import { GAME_SETTINGS, MatchPhase, SpecialtyContribution } from '@goalxi/database';
 import { resolveDuel as resolveDuelPure, duelProbability } from './duel';
 import { resolveTeamTacticStyle } from './tactics/team-tactics';
 import {
@@ -407,6 +407,7 @@ export interface MatchEvent {
     | 'offside'
     | 'substitution'
     | 'injury'
+    | 'penalty_start'
     | 'penalty_goal'
     | 'penalty_miss'
     | 'kickoff'
@@ -2132,6 +2133,36 @@ export class MatchEngine {
     }
     this.phase = 'penalties';
 
+    // If `simulateExtraTime()` just emitted an ET `full_time` whistle for the
+    // tied score, remove it so the match only has a single true `full_time`
+    // event after the shootout decides the winner (and `penalty_start` marks
+    // the transition out of extra time instead).
+    const prevEvent = this.events[this.events.length - 1];
+    if (prevEvent && prevEvent.type === 'full_time' && !prevEvent.data?.isPenalty) {
+      this.events.pop();
+    }
+
+    const regularHomeScore = this.homeScore;
+    const regularAwayScore = this.awayScore;
+    const baseMinute = 120 + this.extraTimeSecondHalfInjury;
+    const baseClockSeconds = baseMinute * 60;
+    const SHOOTOUT_STEP_SECONDS = 30;
+    let shootoutStep = 1;
+
+    // Emit narrative opening event before the first kick so the match feed
+    // announces the transition from 120 minutes into the penalty shootout.
+    this.events.push({
+      minute: baseMinute,
+      clockSeconds: baseClockSeconds + shootoutStep * SHOOTOUT_STEP_SECONDS,
+      type: 'penalty_start',
+      phase: MatchPhase.PENALTY_SHOOTOUT,
+      data: {
+        homeScore: regularHomeScore,
+        awayScore: regularAwayScore,
+        isShootout: true,
+      },
+    });
+
     let homePKScore = 0;
     let awayPKScore = 0;
     let round = 1;
@@ -2169,8 +2200,12 @@ export class MatchEngine {
     const resolvePenalty = (
       kicker: TacticalPlayer,
       keeper: TacticalPlayer | undefined,
-    ): { goal: boolean; specialtyContributions?: SpecialtyContribution[] } => {
-      if (!keeper) return { goal: true };
+    ): {
+      goal: boolean;
+      saved: boolean;
+      specialtyContributions?: SpecialtyContribution[];
+    } => {
+      if (!keeper) return { goal: true, saved: false };
       const kPlayer = kicker.player as Player;
       const gPlayer = keeper.player as Player;
 
@@ -2232,7 +2267,47 @@ export class MatchEngine {
         }
       }
 
-      return { goal: crn.won, specialtyContributions: rec.snapshot() };
+      // Distinguish a goalkeeper save vs an off-target miss so commentary can
+      // credit the keeper accurately. A keeper-specialty flip is always a save;
+      // otherwise ~72% of missed shootout penalties are saved by the keeper.
+      const saved =
+        !crn.won &&
+        ((crn.decisive && crn.flippedToLoss) || Math.random() < 0.72);
+
+      return {
+        goal: crn.won,
+        saved,
+        specialtyContributions: rec.snapshot(),
+      };
+    };
+
+    const emitKick = (
+      kicker: TacticalPlayer,
+      keeper: TacticalPlayer | undefined,
+      res: {
+        goal: boolean;
+        saved: boolean;
+        specialtyContributions?: SpecialtyContribution[];
+      },
+      team: Team,
+      currentRound: number,
+    ) => {
+      shootoutStep++;
+      this.recordPenaltyEvent({
+        kicker,
+        keeper,
+        goal: res.goal,
+        saved: res.saved,
+        hScore: homePKScore,
+        aScore: awayPKScore,
+        regularHomeScore,
+        regularAwayScore,
+        round: currentRound,
+        minute: baseMinute,
+        clockSeconds: baseClockSeconds + shootoutStep * SHOOTOUT_STEP_SECONDS,
+        team,
+        specialtyContributions: res.specialtyContributions,
+      });
     };
 
     // Standard 5 rounds
@@ -2241,14 +2316,7 @@ export class MatchEngine {
       const hKicker = homeKickers[(round - 1) % homeKickers.length];
       const hRes = resolvePenalty(hKicker, awayGK);
       if (hRes.goal) homePKScore++;
-      this.recordPenaltyEvent(
-        hKicker,
-        hRes.goal,
-        homePKScore,
-        awayPKScore,
-        this.homeTeam,
-        hRes.specialtyContributions,
-      );
+      emitKick(hKicker, awayGK, hRes, this.homeTeam, round);
 
       // Check if decided
       if (this.isShootoutDecided(homePKScore, awayPKScore, 5, round, true))
@@ -2258,14 +2326,7 @@ export class MatchEngine {
       const aKicker = awayKickers[(round - 1) % awayKickers.length];
       const aRes = resolvePenalty(aKicker, homeGK);
       if (aRes.goal) awayPKScore++;
-      this.recordPenaltyEvent(
-        aKicker,
-        aRes.goal,
-        homePKScore,
-        awayPKScore,
-        this.awayTeam,
-        aRes.specialtyContributions,
-      );
+      emitKick(aKicker, homeGK, aRes, this.awayTeam, round);
 
       // Check if decided
       if (this.isShootoutDecided(homePKScore, awayPKScore, 5, round, false))
@@ -2275,48 +2336,56 @@ export class MatchEngine {
     // Sudden Death
     if (homePKScore === awayPKScore) {
       round = 6;
-      while (true) {
+      while (homePKScore === awayPKScore) {
         const hKicker = homeKickers[(round - 1) % homeKickers.length];
-        const hRes = resolvePenalty(hKicker, awayGK);
-
         const aKicker = awayKickers[(round - 1) % awayKickers.length];
-        const aRes = resolvePenalty(aKicker, homeGK);
+
+        let hRes = resolvePenalty(hKicker, awayGK);
+        let aRes = resolvePenalty(aKicker, homeGK);
+
+        // Safety valve: guarantee a shootout never exits tied even in the
+        // vanishingly rare case of 17 consecutive tied sudden-death rounds.
+        if (round >= 22 && hRes.goal === aRes.goal) {
+          if (Math.random() < 0.5) {
+            hRes = { goal: true, saved: false };
+            aRes = { goal: false, saved: Boolean(homeGK) };
+          } else {
+            hRes = { goal: false, saved: Boolean(awayGK) };
+            aRes = { goal: true, saved: false };
+          }
+        }
 
         if (hRes.goal) homePKScore++;
-        this.recordPenaltyEvent(
-          hKicker,
-          hRes.goal,
-          homePKScore,
-          awayPKScore,
-          this.homeTeam,
-          hRes.specialtyContributions,
-        );
+        emitKick(hKicker, awayGK, hRes, this.homeTeam, round);
 
         if (aRes.goal) awayPKScore++;
-        this.recordPenaltyEvent(
-          aKicker,
-          aRes.goal,
-          homePKScore,
-          awayPKScore,
-          this.awayTeam,
-          aRes.specialtyContributions,
-        );
+        emitKick(aKicker, homeGK, aRes, this.awayTeam, round);
 
-        if (hRes.goal !== aRes.goal) break; // Decided
+        if (homePKScore !== awayPKScore) break;
         round++;
-        if (round > 22) break; // Safety
       }
     }
 
-    // Update main score for record keeping
+    // Update main score for record keeping (cup & playoff winner checks compare
+    // `homeScore > awayScore`, while `regularHomeScore`/`regularAwayScore` are
+    // preserved in the `full_time` event payload for match reports).
     this.homeScore = homePKScore;
     this.awayScore = awayPKScore;
 
+    shootoutStep++;
     this.events.push({
-      minute: 120,
-      clockSeconds: 7200,
+      minute: baseMinute,
+      clockSeconds: baseClockSeconds + shootoutStep * SHOOTOUT_STEP_SECONDS,
       type: 'full_time',
-      data: { homeScore: homePKScore, awayScore: awayPKScore, isPenalty: true },
+      phase: MatchPhase.PENALTY_SHOOTOUT,
+      data: {
+        homeScore: homePKScore,
+        awayScore: awayPKScore,
+        regularHomeScore,
+        regularAwayScore,
+        isPenalty: true,
+        isShootout: true,
+      },
     });
 
     return this.events;
@@ -2741,31 +2810,55 @@ export class MatchEngine {
     currentRound: number,
     homeJustKicked: boolean,
   ): boolean {
-    const hRemaining = total - currentRound + (homeJustKicked ? 0 : 1);
-    const aRemaining = total - currentRound;
+    // Home kicks first in each round. Right after home kicks round R, home has
+    // (total - R) kicks left while away still has (total - R + 1) kicks left.
+    // After away kicks round R, both sides have (total - R) kicks left.
+    const hRemaining = total - currentRound;
+    const aRemaining = total - currentRound + (homeJustKicked ? 1 : 0);
 
     if (hScore > aScore + aRemaining) return true;
     if (aScore > hScore + hRemaining) return true;
     return false;
   }
 
-  private recordPenaltyEvent(
-    kicker: TacticalPlayer,
-    goal: boolean,
-    hScore: number,
-    aScore: number,
-    team: Team,
-    specialtyContributions?: SpecialtyContribution[],
-  ) {
-    const p = kicker.player as Player;
+  private recordPenaltyEvent(params: {
+    kicker: TacticalPlayer;
+    keeper: TacticalPlayer | undefined;
+    goal: boolean;
+    saved: boolean;
+    hScore: number;
+    aScore: number;
+    regularHomeScore: number;
+    regularAwayScore: number;
+    round: number;
+    minute: number;
+    clockSeconds: number;
+    team: Team;
+    specialtyContributions?: SpecialtyContribution[];
+  }) {
+    const p = params.kicker.player as Player;
+    const g = params.keeper?.player as Player | undefined;
     this.events.push({
-      minute: 120,
-      clockSeconds: 7200,
-      type: goal ? 'penalty_goal' : 'penalty_miss',
-      teamName: team.name,
+      minute: params.minute,
+      clockSeconds: params.clockSeconds,
+      type: params.goal ? 'penalty_goal' : 'penalty_miss',
+      phase: MatchPhase.PENALTY_SHOOTOUT,
+      teamName: params.team.name,
       playerId: p.id,
-      data: { homeScore: hScore, awayScore: aScore },
-      ...(specialtyContributions ? { specialtyContributions } : {}),
+      ...(g ? { relatedPlayerId: g.id } : {}),
+      data: {
+        isShootout: true,
+        round: params.round,
+        isSuddenDeath: params.round > 5,
+        saved: params.saved,
+        homeScore: params.hScore,
+        awayScore: params.aScore,
+        regularHomeScore: params.regularHomeScore,
+        regularAwayScore: params.regularAwayScore,
+      },
+      ...(params.specialtyContributions
+        ? { specialtyContributions: params.specialtyContributions }
+        : {}),
     });
   }
 

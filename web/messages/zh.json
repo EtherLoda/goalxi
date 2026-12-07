@@ -2342,6 +2342,33 @@
       "tpl_1": "十二码点的终极较量来了！球门线前只有门将与主罚手两个人，整座球场静得能听见心跳。",
       "tpl_2": "主裁判示意走向中圈——一边是天堂，一边是遗憾，残酷又迷人的点球大战正式开始！"
     },
+    "shootout_round": {
+      "regular": "第 {round} 轮",
+      "sudden_death": "突然死亡第 {round} 轮"
+    },
+    "shootout_goal": {
+      "tpl_0": "点球大战{roundLabel}：{team} 的 {player} 冷静起脚，皮球直钻死角洞穿 {keeper} 的十指关！（点球 {homeScore}-{awayScore}）",
+      "tpl_1": "点球大战{roundLabel}：顶住如山重压！{team} 球员 {player} 稳健骗过 {keeper} 重心推射命中！（点球 {homeScore}-{awayScore}）",
+      "tpl_2": "点球大战{roundLabel}：干脆利落！{team} 的 {player} 爆射上角，{keeper} 虽奋力舒展仍鞭长莫及！（点球 {homeScore}-{awayScore}）",
+      "tpl_3": "点球大战{roundLabel}：大心脏表现！{player} 代表 {team} 稳稳罚入关键点球，{keeper} 只能望球兴叹！（点球 {homeScore}-{awayScore}）"
+    },
+    "shootout_save": {
+      "tpl_0": "点球大战{roundLabel}：神级扑救！{keeper} 精准预判方向，飞身单掌将 {team} 球员 {player} 的点球拒之门外！（点球 {homeScore}-{awayScore}）",
+      "tpl_1": "点球大战{roundLabel}：立功了！{team} 的 {player} 角度打得稍正，被神勇的 {keeper} 稳稳扑出！（点球 {homeScore}-{awayScore}）",
+      "tpl_2": "点球大战{roundLabel}：门将主宰十二码！{keeper} 提前启动侧扑封死死角，化解了 {team} 球员 {player} 的主罚！（点球 {homeScore}-{awayScore}）",
+      "tpl_3": "点球大战{roundLabel}：全场沸腾！{player} 为 {team} 主罚的低平球被 {keeper} 倒地用指尖挡出底线！（点球 {homeScore}-{awayScore}）"
+    },
+    "shootout_miss": {
+      "tpl_0": "点球大战{roundLabel}：罚丢了！{team} 的 {player} 顶不住压力推射偏出立柱，{keeper} 虚惊一场！（点球 {homeScore}-{awayScore}）",
+      "tpl_1": "点球大战{roundLabel}：太遗憾了！{team} 球员 {player} 追求绝对死角却发力过猛直接打高，{keeper} 振臂高呼！（点球 {homeScore}-{awayScore}）",
+      "tpl_2": "点球大战{roundLabel}：砰的一声击中横梁！{team} 的 {player} 遗憾错失良机，门前的 {keeper} 如释重负！（点球 {homeScore}-{awayScore}）",
+      "tpl_3": "点球大战{roundLabel}：心理重压显现！{player} 代表 {team} 主罚的点球擦柱而出，{keeper} 逃过一劫！（点球 {homeScore}-{awayScore}）"
+    },
+    "shootout_full_time": {
+      "tpl_0": "点球大战尘埃落定！经过 120 分钟 {regularHomeScore}-{regularAwayScore} 的鏖战，{winner} 在点球大战中以 {homeScore}-{awayScore} 力克 {loser}，笑到最后！",
+      "tpl_1": "胜利属于大心脏的一方！{winner} 在这场扣人心弦的点球决胜中 {homeScore}-{awayScore}（120分钟 {regularHomeScore}-{regularAwayScore}）淘汰 {loser}！",
+      "tpl_2": "终场哨响，全场沸腾！120 分钟战成 {regularHomeScore}-{regularAwayScore} 后，{winner} 凭借点球大战 {homeScore}-{awayScore} 险胜 {loser}！"
+    },
     "forfeit": {
       "tpl_0": "裁判组宣布最终决定：{forfeitingTeam} 本场弃权，{winner} 不战而胜全取三分。",
       "tpl_1": "本场比赛按规则直接判定 {winner} 获胜，{forfeitingTeam} 未能按时登场。",

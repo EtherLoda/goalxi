@@ -501,5 +501,51 @@ describe('SimulationProcessor.computeEventRealTimeMs (timeline mapping)', () => 
       );
       expect(t / MIN).toBe(91 + HT); // 106
     });
+
+    it('REGRESSION: penalty shootout events land strictly after ET 2H stoppage in 30s steps', () => {
+      const etEndMinute = 120 + M2;
+      const etEndRealMs = (90 + HT + 15 + N2 + ET_BREAK + 15 + M2) * MIN;
+
+      const penaltyStart = SimulationProcessor.computeEventRealTimeMs(
+        {
+          minute: etEndMinute,
+          clockSeconds: etEndMinute * 60 + 30,
+          type: 'penalty_start',
+          phase: 'PENALTY_SHOOTOUT',
+          data: { isShootout: true },
+        } as MatchEvent,
+        'post_et1',
+        ctx,
+      );
+      const kick1 = SimulationProcessor.computeEventRealTimeMs(
+        {
+          minute: etEndMinute,
+          clockSeconds: etEndMinute * 60 + 60,
+          type: 'penalty_goal',
+          phase: 'PENALTY_SHOOTOUT',
+          data: { isShootout: true, round: 1 },
+        } as MatchEvent,
+        'post_et1',
+        ctx,
+      );
+      const shootoutFt = SimulationProcessor.computeEventRealTimeMs(
+        {
+          minute: etEndMinute,
+          clockSeconds: etEndMinute * 60 + 360,
+          type: 'full_time',
+          phase: 'PENALTY_SHOOTOUT',
+          data: { isPenalty: true, isShootout: true },
+        } as MatchEvent,
+        'post_et1',
+        ctx,
+      );
+
+      expect(penaltyStart).toBe(etEndRealMs + 30_000);
+      expect(kick1).toBe(etEndRealMs + 60_000);
+      expect(shootoutFt).toBe(etEndRealMs + 360_000);
+      expect(penaltyStart).toBeGreaterThan(etEndRealMs);
+      expect(kick1).toBeGreaterThan(penaltyStart);
+      expect(shootoutFt).toBeGreaterThan(kick1);
+    });
   });
 });

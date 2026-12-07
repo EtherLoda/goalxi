@@ -345,12 +345,67 @@ function hasAssist(data: any): boolean {
   return Boolean(getAssistName(data));
 }
 
+function isShootoutEvent(event: MatchEvent): boolean {
+  const data = event.data as any;
+  return Boolean(data?.isShootout) || (event as any).phase === 'PENALTY_SHOOTOUT';
+}
+
+export function formatShootoutKickCommentary(
+  event: MatchEvent,
+  homeTeamName: string,
+  awayTeamName: string,
+  t: TranslationFunction,
+  scored: boolean,
+): string {
+  const data = event.data as any;
+  const isHome = event.isHome ?? true;
+  const team = isHome ? homeTeamName : awayTeamName;
+  const player = data?.playerName || getShooterName(data) || t('fallback.player');
+  const keeper = data?.assistName || getTacklerName(data) || t('fallback.keeper');
+  const round = typeof data?.round === 'number' ? data.round : 1;
+  const isSuddenDeath = Boolean(data?.isSuddenDeath) || round > 5;
+  const homeScore = data?.homeScore ?? 0;
+  const awayScore = data?.awayScore ?? 0;
+
+  const roundKey = isSuddenDeath
+    ? 'shootout_round.sudden_death'
+    : 'shootout_round.regular';
+  const rawRound = t(roundKey, { round });
+  const roundLabel = interpolate(rawRound, { round });
+
+  const section = scored
+    ? 'commentary.shootout_goal'
+    : data?.saved
+      ? 'commentary.shootout_save'
+      : 'commentary.shootout_miss';
+  const templateIdx = templateIndexFor(event) % 4;
+  const params = {
+    roundLabel,
+    team,
+    player,
+    keeper,
+    homeScore,
+    awayScore,
+  };
+
+  return interpolate(getTemplate(t, section, templateIdx, params), params);
+}
+
 export function formatGoalCommentary(
   event: MatchEvent,
   homeTeamName: string,
   awayTeamName: string,
   t: TranslationFunction,
 ): string {
+  if (isShootoutEvent(event)) {
+    return formatShootoutKickCommentary(
+      event,
+      homeTeamName,
+      awayTeamName,
+      t,
+      true,
+    );
+  }
   const data = event.data as any;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
@@ -1024,6 +1079,15 @@ export function formatPenaltyMissCommentary(
   awayTeamName: string,
   t: TranslationFunction,
 ): string {
+  if (isShootoutEvent(event)) {
+    return formatShootoutKickCommentary(
+      event,
+      homeTeamName,
+      awayTeamName,
+      t,
+      false,
+    );
+  }
   const data = event.data as any;
   const isHome = event.isHome ?? true;
   const teamName = isHome ? homeTeamName : awayTeamName;
@@ -1287,6 +1351,32 @@ export function formatPeriodCommentary(
   if (type === 'FULL_TIME') {
     const homeScore = data?.homeScore ?? 0;
     const awayScore = data?.awayScore ?? 0;
+
+    if (data?.isPenalty) {
+      const homeWon = homeScore >= awayScore;
+      const winner = homeWon ? homeTeamName : awayTeamName;
+      const loser = homeWon ? awayTeamName : homeTeamName;
+      const regularHomeScore = data?.regularHomeScore ?? 0;
+      const regularAwayScore = data?.regularAwayScore ?? 0;
+      const params = {
+        winner,
+        loser,
+        homeScore,
+        awayScore,
+        regularHomeScore,
+        regularAwayScore,
+      };
+      return interpolate(
+        getTemplate(
+          t,
+          'commentary.shootout_full_time',
+          templateIndexFor(event) % 3,
+          params,
+        ),
+        params,
+      );
+    }
+
     const idx =
       FULL_TIME_TEMPLATE_INDEX[
         fullTimeSituation(homeScore, awayScore)

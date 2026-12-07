@@ -2084,6 +2084,87 @@ describe('P0 engine regressions', () => {
     expect(highPenRate).toBeGreaterThan(lowPenRate + 0.15);
   });
 
+  it('REGRESSION: isShootoutDecided gives away team its remaining kicks when home kicks first', () => {
+    const home = mk442Team('HomeFC', 100, 10);
+    const away = mk442Team('AwayFC', 200, 10);
+    const engine = new MatchEngine(home, away);
+    const decided = (
+      h: number,
+      a: number,
+      total: number,
+      round: number,
+      homeJustKicked: boolean,
+    ) => (engine as any).isShootoutDecided(h, a, total, round, homeJustKicked);
+
+    // Round 4 after HOME kicks: home has 1 left, away still has 2 left (R4 + R5).
+    expect(decided(3, 1, 5, 4, true)).toBe(false);
+    expect(decided(4, 1, 5, 4, true)).toBe(true);
+    expect(decided(1, 3, 5, 4, true)).toBe(true);
+
+    // Round 4 after AWAY kicks: both have 1 kick left.
+    expect(decided(3, 1, 5, 4, false)).toBe(true);
+    expect(decided(1, 3, 5, 4, false)).toBe(true);
+    expect(decided(2, 1, 5, 4, false)).toBe(false);
+
+    // Round 5 after HOME kicks: home has 0 left, away still has 1 left (R5).
+    expect(decided(3, 2, 5, 5, true)).toBe(false);
+    expect(decided(4, 2, 5, 5, true)).toBe(true);
+    expect(decided(2, 3, 5, 5, true)).toBe(true);
+  });
+
+  it('emits penalty_start before kicks, stamps PENALTY_SHOOTOUT phase + keeper + monotonic clockSeconds, and always decides a winner', () => {
+    const home = mk442Team('HomeFC', 100, 10);
+    const away = mk442Team('AwayFC', 200, 10);
+    const engine = new MatchEngine(home, away);
+    engine.homeScore = 2;
+    engine.awayScore = 2;
+    engine.extraTimeSecondHalfInjury = 2;
+    (engine as any).phase = 'extra';
+    (engine as any).events.push({
+      minute: 122,
+      clockSeconds: 122 * 60,
+      type: 'full_time',
+      data: { homeScore: 2, awayScore: 2, injuryTime: 3 },
+    });
+
+    const events = engine.simulatePenaltyShootout();
+
+    // Replaces tied ET full_time with penalty_start -> kicks -> single shootout full_time
+    const fullTimes = events.filter((e) => e.type === 'full_time');
+    expect(fullTimes).toHaveLength(1);
+    expect(fullTimes[0].data).toMatchObject({
+      isPenalty: true,
+      isShootout: true,
+      regularHomeScore: 2,
+      regularAwayScore: 2,
+    });
+
+    expect(events[0].type).toBe('penalty_start');
+    expect(events[0].phase).toBe('PENALTY_SHOOTOUT');
+    expect(events[0].minute).toBe(122);
+    expect(events[0].clockSeconds).toBe(122 * 60 + 30);
+
+    const kicks = events.filter(
+      (e) => e.type === 'penalty_goal' || e.type === 'penalty_miss',
+    );
+    expect(kicks.length).toBeGreaterThanOrEqual(6);
+    for (const k of kicks) {
+      expect(k.phase).toBe('PENALTY_SHOOTOUT');
+      expect(k.relatedPlayerId).toBeDefined();
+      expect(k.data?.isShootout).toBe(true);
+      expect(typeof k.data?.round).toBe('number');
+      expect(typeof k.data?.saved).toBe('boolean');
+    }
+
+    // Strictly monotonic clockSeconds across the whole shootout sequence
+    for (let i = 1; i < events.length; i++) {
+      expect(events[i].clockSeconds).toBeGreaterThan(events[i - 1].clockSeconds);
+    }
+
+    // Guaranteed winner (never tied)
+    expect(engine.homeScore).not.toBe(engine.awayScore);
+  });
+
   it('P0-5: checkAndGenerateInjury does not add uninjured players to injuredThisMatch', () => {
     const home = mk442Team('HomeFC', 100, 12);
     const away = mk442Team('AwayFC', 200, 12);

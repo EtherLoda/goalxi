@@ -186,6 +186,26 @@ export class SimulationProcessor extends WorkerHost {
 
     const MIN = 60 * 1000;
 
+    // Penalty shootout events (`penalty_start`, shootout kicks, shootout
+    // `full_time`) occur strictly AFTER ET 2H stoppage time. Their `clockSeconds`
+    // steps forward from `(120 + M2) * 60` in 30-second intervals, so map each
+    // step directly onto real-world time after ET 2H end — no backward jump to
+    // minute 120 and no all-at-once pileup.
+    const isShootoutEvent =
+      event.phase === MatchPhase.PENALTY_SHOOTOUT ||
+      eventType === 'penalty_start' ||
+      Boolean(event.data?.isShootout) ||
+      Boolean(event.data?.isPenalty);
+    if (isShootoutEvent) {
+      const etEndMinute = 120 + M2;
+      const etEndRealMs = (90 + HT + 15 + N2 + ET_BREAK + 15 + M2) * MIN;
+      const offsetAfterEtSec =
+        typeof event.clockSeconds === 'number'
+          ? Math.max(0, event.clockSeconds - etEndMinute * 60)
+          : 0;
+      return etEndRealMs + offsetAfterEtSec * 1000;
+    }
+
     // Pre-boundary clock-end minutes (used by the override block
     // below the if/else). Computed once instead of per-branch to
     // keep the if/else body linear.

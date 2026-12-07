@@ -45,7 +45,7 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
             // for the curated list of forbidden entries.
             const engineEmits = [
                 // match.engine.ts (events.push sites)
-                'kickoff', 'half_time', 'second_half', 'full_time',
+                'kickoff', 'half_time', 'second_half', 'penalty_start', 'full_time',
                 'goal', 'miss', 'save', 'turnover', 'offside',
                 'corner', 'free_kick', 'penalty_goal', 'penalty_miss',
                 'yellow_card', 'red_card', 'injury', 'substitution',
@@ -193,6 +193,12 @@ describe('EVENT_TWO_AXIS (RFC 0002 P2)', () => {
 
         it('second_half maps to class PERIOD (2) + outcome START (26)', () => {
             expect(getEventTwoAxis('second_half')).toEqual({
+                classId: 2, outcomeId: 26, outcomeCode: 'START',
+            });
+        });
+
+        it('penalty_start maps to class PERIOD (2) + outcome START (26)', () => {
+            expect(getEventTwoAxis('penalty_start')).toEqual({
                 classId: 2, outcomeId: 26, outcomeCode: 'START',
             });
         });
