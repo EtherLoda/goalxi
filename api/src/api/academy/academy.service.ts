@@ -22,6 +22,7 @@ import {
   StaffLevel,
   StaffRole,
   TacticsPresetEntity,
+  stripPlayerFromTeamTactics,
   TeamAcademyEntity,
   TeamEntity,
   Uuid,
@@ -1116,53 +1117,9 @@ export class AcademyService implements OnModuleInit {
     teamId: number,
     playerId: number,
   ): Promise<void> {
-    if (!this.presetRepo) return;
-    const presets = await this.presetRepo.find({
-      where: { teamId, isYouth: true },
-    });
-    for (const preset of presets) {
-      let changed = false;
-      if (preset.lineupV2) {
-        const nextLineup: Record<string, number> = {};
-        for (const [slot, pid] of Object.entries(preset.lineupV2)) {
-          if (pid === playerId) {
-            changed = true;
-          } else {
-            nextLineup[slot] = pid;
-          }
-        }
-        if (changed) preset.lineupV2 = nextLineup;
-      }
-      if (preset.substitutionsV2?.length) {
-        const nextSubs = preset.substitutionsV2.filter(
-          (s) => s.out !== playerId && s.in !== playerId,
-        );
-        if (nextSubs.length !== preset.substitutionsV2.length) {
-          preset.substitutionsV2 = nextSubs.length > 0 ? nextSubs : undefined;
-          changed = true;
-        }
-      }
-      if (Array.isArray(preset.instructions?.moves)) {
-        const nextMoves = preset.instructions.moves.filter(
-          (m: { player?: number }) => m.player !== playerId,
-        );
-        if (nextMoves.length !== preset.instructions.moves.length) {
-          preset.instructions = { ...preset.instructions, moves: nextMoves };
-          changed = true;
-        }
-      }
-      if (preset.freeKickTakerId === playerId) {
-        preset.freeKickTakerId = null;
-        changed = true;
-      }
-      if (preset.penaltyTakerId === playerId) {
-        preset.penaltyTakerId = null;
-        changed = true;
-      }
-      if (changed) {
-        await this.presetRepo.save(preset);
-      }
-    }
+    const manager = this.presetRepo?.manager ?? this.academyRepo?.manager;
+    if (!manager) return;
+    await stripPlayerFromTeamTactics(manager, teamId, playerId, true);
   }
 
   /**

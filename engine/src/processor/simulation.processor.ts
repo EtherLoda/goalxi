@@ -64,6 +64,7 @@ import {
 import { MatchEngine, MatchEvent } from '../engine/match.engine';
 import { Team } from '../engine/classes/Team';
 import { normalizePositionKey } from '../engine/utils/attribute-calculator';
+import { resolveMatchLineup } from './lineup-eligibility';
 import {
   EventCondition,
   TacticalInstruction,
@@ -801,107 +802,60 @@ export class SimulationProcessor extends WorkerHost {
       !match.isYouth && match.type !== MatchType.FRIENDLY;
 
     const playersById = new Map(allPlayers.map((p) => [p.id, p]));
-    const isSuspendedForMatch = (pid: number): boolean => {
-      if (isYouthMatch) {
-        return (youthEntityById.get(pid)?.injuryWeeks ?? 0) > 0;
-      }
-      return (
-        isCompetitiveSenior && ((playersById.get(pid)?.suspendedMatches ?? 0) > 0)
-      );
-    };
-
     const slotKeyFor = (
       lineup: Record<string, number> | null | undefined,
       pid: number,
     ): string => this.findPositionInLineup(lineup, pid) ?? 'ST';
 
-    // Build eligible starting XI. If a starter in a pre-saved lineup/preset is
-    // suspended for this official match, exclude them and promote an eligible
-    // bench player of matching role (GK vs outfield) when available.
-    const resolveStarters = (
-      sideLabel: 'Home' | 'Away',
-      lineup: Record<string, number> | null | undefined,
-      starterIds: number[],
-      benchEntries: Array<{ slot: string; id: number }>,
-    ): { starters: TacticalPlayer[]; promotedBenchIds: Set<number> } => {
-      const usedIds = new Set<number>();
-      for (const pid of starterIds) {
-        if (knownPlayerIds.has(pid) && !isSuspendedForMatch(pid)) {
-          usedIds.add(pid);
-        }
-      }
-      const promotedBenchIds = new Set<number>();
-      const starters: TacticalPlayer[] = [];
-
-      for (const pid of starterIds) {
-        if (!knownPlayerIds.has(pid)) continue;
-        const slotKey = slotKeyFor(lineup, pid);
-        if (!isSuspendedForMatch(pid)) {
-          starters.push({
-            player: simPlayerById.get(pid)!,
-            positionKey: normalizePositionKey(slotKey),
-            lineupSlotKey: slotKey,
-          });
-          continue;
-        }
-
+    // Build eligible starting XI, bench replacements, instructions, and sub pool.
+    // Excludes players who were released, transferred away, severely injured, or
+    // suspended, and promotes an eligible bench player of matching role.
+    const homeResolved = resolveMatchLineup({
+      expectedTeamId: match.homeTeamId,
+      isYouthMatch,
+      isCompetitiveSenior,
+      lineup: homeTactics.lineupV2,
+      starterIds: homeStarterIds,
+      benchEntries: homeBenchEntries,
+      subIds: homeSubIds,
+      instructions: homeInstructions,
+      playersById,
+      youthEntityById,
+      simPlayerById,
+      isGkById,
+      slotKeyFor,
+      normalizePositionKey,
+      onExclude: (pid, slotKey, reason) =>
         this.jobLog.warn(
-          `[Simulator] ${sideLabel} starter ${pid} (${slotKey}) is unavailable and excluded from match ${match.id}`,
-        );
-        const needGk = slotKey === 'GK';
-        const replacement = benchEntries.find((b) => {
-          if (usedIds.has(b.id) || !knownPlayerIds.has(b.id)) return false;
-          if (isSuspendedForMatch(b.id)) return false;
-          const isBenchGk =
-            b.slot === 'BENCH_GK' || Boolean(isGkById.get(b.id));
-          return needGk ? isBenchGk : !isBenchGk;
-        });
-        if (replacement) {
-          usedIds.add(replacement.id);
-          promotedBenchIds.add(replacement.id);
-          starters.push({
-            player: simPlayerById.get(replacement.id)!,
-            positionKey: normalizePositionKey(slotKey),
-            lineupSlotKey: slotKey,
-          });
-        }
-      }
+          `[Simulator] Home starter ${pid} (${slotKey}) is unavailable (${reason}) and excluded from match ${match.id}`,
+        ),
+    });
 
-      return { starters, promotedBenchIds };
-    };
+    const awayResolved = resolveMatchLineup({
+      expectedTeamId: match.awayTeamId,
+      isYouthMatch,
+      isCompetitiveSenior,
+      lineup: awayTactics.lineupV2,
+      starterIds: awayStarterIds,
+      benchEntries: awayBenchEntries,
+      subIds: awaySubIds,
+      instructions: awayInstructions,
+      playersById,
+      youthEntityById,
+      simPlayerById,
+      isGkById,
+      slotKeyFor,
+      normalizePositionKey,
+      onExclude: (pid, slotKey, reason) =>
+        this.jobLog.warn(
+          `[Simulator] Away starter ${pid} (${slotKey}) is unavailable (${reason}) and excluded from match ${match.id}`,
+        ),
+    });
 
-    const {
-      starters: homeTacticalPlayers,
-      promotedBenchIds: homePromotedBenchIds,
-    } = resolveStarters('Home', homeTactics.lineupV2, homeStarterIds, homeBenchEntries);
-    const {
-      starters: awayTacticalPlayers,
-      promotedBenchIds: awayPromotedBenchIds,
-    } = resolveStarters('Away', awayTactics.lineupV2, awayStarterIds, awayBenchEntries);
-
-    const filterInstructions = (
-      instructions: TacticalInstruction[],
-      promotedBenchIds: Set<number>,
-    ): TacticalInstruction[] =>
-      instructions.filter((inst) => {
-        if (inst.type === 'swap' && inst.newPlayerId != null) {
-          if (
-            isSuspendedForMatch(inst.newPlayerId) ||
-            promotedBenchIds.has(inst.newPlayerId)
-          ) {
-            return false;
-          }
-        }
-        return true;
-      });
-    const eligibleHomeInstructions = filterInstructions(
-      homeInstructions,
-      homePromotedBenchIds,
-    );
-    const eligibleAwayInstructions = filterInstructions(
-      awayInstructions,
-      awayPromotedBenchIds,
-    );
+    const homeTacticalPlayers = homeResolved.starters;
+    const awayTacticalPlayers = awayResolved.starters;
+    const eligibleHomeInstructions = homeResolved.eligibleInstructions;
+    const eligibleAwayInstructions = awayResolved.eligibleInstructions;
 
     // Roster gate: any team below the minimum field size forfeits the match.
     // Without this guard the engine runs with empty arrays and emits ~20 fake
@@ -930,14 +884,10 @@ export class SimulationProcessor extends WorkerHost {
     }
 
     const subMap = new Map<number, TacticalPlayer>();
-    for (const pid of [...homeSubIds, ...awaySubIds]) {
-      if (
-        isSuspendedForMatch(pid) ||
-        homePromotedBenchIds.has(pid) ||
-        awayPromotedBenchIds.has(pid)
-      ) {
-        continue;
-      }
+    for (const pid of [
+      ...homeResolved.eligibleSubIds,
+      ...awayResolved.eligibleSubIds,
+    ]) {
       const simPlayer = simPlayerById.get(pid);
       if (simPlayer) {
         subMap.set(pid, {

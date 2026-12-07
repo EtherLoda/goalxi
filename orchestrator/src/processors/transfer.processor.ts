@@ -27,6 +27,7 @@ import {
   resolvePlayerDaysHeld,
   scheduleSeasonWeek,
   sellOnCut,
+  stripPlayerFromTeamTactics,
   TeamEntity,
   TransactionEntity,
   TransactionType,
@@ -474,6 +475,13 @@ export class TransferProcessor extends WorkerHost {
         );
         if (typeof assignmentRepo?.delete === 'function') {
           await assignmentRepo.delete({ playerId });
+        }
+
+        // Remove the transferred player from the selling club's tactics presets
+        // and any unlocked upcoming match tactics so the seller never opens a
+        // stale lineup referencing a departed player.
+        if (sellerTeamId) {
+          await stripPlayerFromTeamTactics(manager, sellerTeamId, playerId, false);
         }
 
 

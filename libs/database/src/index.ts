@@ -66,6 +66,7 @@ export * from "./utils/short-code.util";
 export * from "./utils/game-clock";
 export * from "./utils/league-code";
 export * from "./utils/schedule-week";
+export * from "./utils/tactics-player-cleanup";
 export * from "./types/common.type";
 export * from "./constants/finance.constants";
 export * from "./constants/bankruptcy.constants";
