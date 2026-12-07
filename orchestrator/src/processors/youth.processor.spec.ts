@@ -87,6 +87,7 @@ interface Harness {
   repos: Map<any, FakeRepo>;
   academy: TeamAcademyEntity;
   players: any[];
+  notifications: { create: jest.Mock };
 }
 
 function buildHarness(
@@ -94,20 +95,25 @@ function buildHarness(
     playerAges?: number[];
     existingLogs?: boolean;
     withCompletedMatch?: boolean;
+    rating?: number;
+    ratingPoints?: number;
+    weekSeniorApps?: number;
+    ownerUserId?: string | null;
   } = {},
 ): Harness {
   const teamId = 1;
   const academy = {
     id: 1,
     teamId,
-    rating: 3,
-    ratingPoints: 150,
+    name: 'Test Academy',
+    rating: options.rating ?? 3,
+    ratingPoints: options.ratingPoints ?? 150,
     capacity: 16,
     coachStaffId: null,
     slotPlayerIds: [1, 2, 3],
     trainingFocus: 'physical',
     seasonYouthWins: 0,
-    weekSeniorApps: 0,
+    weekSeniorApps: options.weekSeniorApps ?? 0,
   } as unknown as TeamAcademyEntity;
 
   const ages = options.playerAges ?? [16, 16, 16, 15, 16];
@@ -125,7 +131,13 @@ function buildHarness(
     injuryWeeks: 0,
   }));
 
-  const bot = { id: 2, isBot: true } as unknown as TeamEntity;
+  const ownerTeam = {
+    id: 1,
+    name: 'Test FC',
+    userId: options.ownerUserId === undefined ? 'user-1' : options.ownerUserId,
+    isBot: false,
+  } as unknown as TeamEntity;
+  const bot = { id: 2, isBot: true, userId: null } as unknown as TeamEntity;
 
   const completedMatches = options.withCompletedMatch
     ? [
@@ -169,7 +181,7 @@ function buildHarness(
   const repos = new Map<any, FakeRepo>();
   repos.set(TeamAcademyEntity, new FakeRepo([academy]));
   repos.set(YouthPlayerEntity, new FakeRepo(players));
-  repos.set(TeamEntity, new FakeRepo([bot]));
+  repos.set(TeamEntity, new FakeRepo([ownerTeam, bot]));
   repos.set(MatchEntity, new FakeRepo(completedMatches));
   repos.set(MatchTacticsEntity, new FakeRepo(tacticsRows));
   repos.set(MatchEventEntity, new FakeRepo([]));
@@ -193,7 +205,7 @@ function buildHarness(
   const notifications = { create: jest.fn().mockResolvedValue(undefined) };
   const processor = new YouthSettlementProcessor(logger as any, dataSource as any, notifications as any);
 
-  return { processor, repos, academy, players };
+  return { processor, repos, academy, players, notifications };
 }
 
 describe('YouthSettlementProcessor', () => {
@@ -284,5 +296,106 @@ describe('YouthSettlementProcessor', () => {
 
     expect(result.fixtures).toBe(0);
     expect(harness.repos.get(MatchEntity)!.rows).toHaveLength(0);
+  });
+
+  it('sends academyRatingIncreased when weekly points rise without a level change', async () => {
+    // Win (+5) + 0 apps - 3 decay = +2 => 150 -> 152 (stays ★3).
+    const harness = buildHarness({
+      withCompletedMatch: true,
+      rating: 3,
+      ratingPoints: 150,
+    });
+    await harness.processor.process({ data: { season: 1, week: 1 } } as any);
+
+    expect(harness.notifications.create).toHaveBeenCalledWith(
+      'user-1',
+      'ACADEMY_RATING_CHANGED',
+      'notification.academyRatingIncreased',
+      expect.objectContaining({
+        delta: 2,
+        signedDelta: 2,
+        ratingPoints: 152,
+        previousRating: 3,
+        rating: 3,
+      }),
+    );
+  });
+
+  it('sends academyRatingUpgraded when weekly points cross into a higher star', async () => {
+    // Win (+5) + 3 apps - 3 decay = +5 => 148 (★2) -> 153 (★3).
+    const harness = buildHarness({
+      withCompletedMatch: true,
+      rating: 2,
+      ratingPoints: 148,
+      weekSeniorApps: 3,
+    });
+    await harness.processor.process({ data: { season: 1, week: 1 } } as any);
+
+    expect(harness.notifications.create).toHaveBeenCalledWith(
+      'user-1',
+      'ACADEMY_RATING_CHANGED',
+      'notification.academyRatingUpgraded',
+      expect.objectContaining({
+        delta: 5,
+        signedDelta: 5,
+        ratingPoints: 153,
+        previousRating: 2,
+        rating: 3,
+      }),
+    );
+  });
+
+  it('sends academyRatingDowngraded when weekly decay drops the academy a star', async () => {
+    // No match (0) + 0 apps - 3 decay = -3 => 150 (★3) -> 147 (★2).
+    const harness = buildHarness({
+      withCompletedMatch: false,
+      rating: 3,
+      ratingPoints: 150,
+    });
+    await harness.processor.process({ data: { season: 1, week: 1 } } as any);
+
+    expect(harness.notifications.create).toHaveBeenCalledWith(
+      'user-1',
+      'ACADEMY_RATING_CHANGED',
+      'notification.academyRatingDowngraded',
+      expect.objectContaining({
+        delta: 3,
+        signedDelta: -3,
+        ratingPoints: 147,
+        previousRating: 3,
+        rating: 2,
+      }),
+    );
+  });
+
+  it('sends academyRatingDecreased without downgrade and skips notice when clamped delta is 0', async () => {
+    // 160 (★3) -> 157 (★3)
+    const h1 = buildHarness({
+      withCompletedMatch: false,
+      rating: 3,
+      ratingPoints: 160,
+    });
+    await h1.processor.process({ data: { season: 1, week: 1 } } as any);
+    expect(h1.notifications.create).toHaveBeenCalledWith(
+      'user-1',
+      'ACADEMY_RATING_CHANGED',
+      'notification.academyRatingDecreased',
+      expect.objectContaining({
+        delta: 3,
+        signedDelta: -3,
+        ratingPoints: 157,
+        previousRating: 3,
+        rating: 3,
+      }),
+    );
+
+    // 0 (★1) - 3 clamped to 0 => deltaPoints === 0 => no notification
+    const h2 = buildHarness({
+      withCompletedMatch: false,
+      rating: 1,
+      ratingPoints: 0,
+    });
+    await h2.processor.process({ data: { season: 1, week: 1 } } as any);
+    expect(h2.notifications.create).not.toHaveBeenCalled();
   });
 });

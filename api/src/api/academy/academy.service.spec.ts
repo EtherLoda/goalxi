@@ -442,4 +442,191 @@ describe('AcademyService fixtures & notifications', () => {
       awayScore: 3,
     });
   });
+
+  describe('promote', () => {
+    function skillsAt(level: number): any {
+      return {
+        physical: { pace: level, strength: level },
+        technical: {
+          finishing: level,
+          passing: level,
+          dribbling: level,
+          defending: level,
+        },
+        mental: { positioning: level, composure: level },
+        setPieces: { freeKicks: level, penalties: level },
+      };
+    }
+
+    function buildPromoteHarness(opts: {
+      rating?: number;
+      ratingPoints?: number;
+      slotPlayerIds?: number[];
+      potentialLevel?: number;
+      currentLevel?: number;
+    }) {
+      const academy: any = {
+        id: 10,
+        teamId: 1,
+        name: 'Star Academy',
+        rating: opts.rating ?? 1,
+        ratingPoints: opts.ratingPoints ?? 0,
+        capacity: 16,
+        slotPlayerIds: opts.slotPlayerIds ?? [77, 88],
+        seasonPromotions: 0,
+      };
+      const youth: any = {
+        id: 77,
+        academyId: 10,
+        name: 'Li Ming',
+        latinName: 'Li Ming',
+        nationality: 'CN',
+        country: 'CN',
+        age: 17,
+        createdDay: 1,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        isGoalkeeper: false,
+        position: null,
+        currentSkills: skillsAt(opts.currentLevel ?? 8),
+        potentialSkills: skillsAt(opts.potentialLevel ?? 15),
+        potentialAbility: 75,
+        experience: 5,
+      };
+      const team: any = {
+        id: 1,
+        userId: 'user-1',
+        name: 'Star FC',
+        nationality: 'CN',
+        country: 'CN',
+      };
+
+      const academyRepo: any = {
+        findOneBy: jest.fn(async () => academy),
+        save: jest.fn(async (row: any) => row),
+      };
+      const youthRepo: any = {
+        findOneBy: jest.fn(async () => youth),
+        softDelete: jest.fn(async () => ({ affected: 1 })),
+      };
+      const playerRepo: any = {
+        create: jest.fn((row: any) => ({ id: 501, ...row })),
+        save: jest.fn(async (row: any) => row),
+      };
+      const teamRepo: any = {
+        findOneBy: jest.fn(async () => team),
+      };
+      const notifications = { create: jest.fn(async () => ({ id: 'notif-1' })) };
+      const emptyRepo = () => ({
+        find: jest.fn(async () => []),
+        findOneBy: jest.fn(async () => null),
+        count: jest.fn(async () => 0),
+        save: jest.fn(async (row: any) => row),
+      });
+
+      const service = new AcademyService(
+        academyRepo,
+        playerRepo,
+        youthRepo,
+        teamRepo,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        { hire: jest.fn(), fire: jest.fn() } as any,
+        notifications as any,
+      );
+
+      return { service, academy, academyRepo, youthRepo, notifications };
+    }
+
+    it('removes promoted youth from slotPlayerIds, credits rating points, and sends level-up news', async () => {
+      // Potential 15 -> 25 pts; current skills all 8 -> PA 40 -> +4 ability pts => +29 pts.
+      // Starting at 40 pts (★1) -> 69 pts (★2).
+      const { service, academy, notifications } = buildPromoteHarness({
+        rating: 1,
+        ratingPoints: 40,
+        slotPlayerIds: [77, 88],
+        potentialLevel: 15,
+        currentLevel: 8,
+      });
+
+      const res = await service.promote('user-1' as any, 77);
+
+      expect(res).toMatchObject({
+        id: 501,
+        isYouth: false,
+        ratingPointsGained: 29,
+        ratingPoints: 69,
+        rating: 2,
+      });
+      expect(academy.slotPlayerIds).toEqual([88]);
+      expect(academy.ratingPoints).toBe(69);
+      expect(academy.rating).toBe(2);
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          type: 'YOUTH_PROMOTED',
+          messageKey: 'notification.youthPromotedLevelUp',
+          data: expect.objectContaining({
+            playerId: 501,
+            playerName: 'Li Ming',
+            points: 29,
+            ratingPoints: 69,
+            previousRating: 1,
+            rating: 2,
+          }),
+        }),
+      );
+    });
+
+    it('sends youthPromotedWithPoints when points are gained without changing star level', async () => {
+      const { service, notifications } = buildPromoteHarness({
+        rating: 2,
+        ratingPoints: 60,
+        potentialLevel: 13,
+        currentLevel: 6,
+      });
+
+      await service.promote('user-1' as any, 77);
+
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'YOUTH_PROMOTED',
+          messageKey: 'notification.youthPromotedWithPoints',
+          data: expect.objectContaining({
+            points: 18,
+            ratingPoints: 78,
+            previousRating: 2,
+            rating: 2,
+          }),
+        }),
+      );
+    });
+
+    it('sends youthPromotedNoPoints when potential <= 10 earns 0 academy points', async () => {
+      const { service, notifications } = buildPromoteHarness({
+        rating: 2,
+        ratingPoints: 60,
+        potentialLevel: 10,
+        currentLevel: 8,
+      });
+
+      const res = await service.promote('user-1' as any, 77);
+
+      expect(res.ratingPointsGained).toBe(0);
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'YOUTH_PROMOTED',
+          messageKey: 'notification.youthPromotedNoPoints',
+          data: expect.objectContaining({
+            points: 0,
+            ratingPoints: 60,
+            previousRating: 2,
+            rating: 2,
+          }),
+        }),
+      );
+    });
+  });
 });

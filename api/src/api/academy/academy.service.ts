@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, Not, IsNull } from 'typeorm';
+import { EntityManager, In, Repository, Not, IsNull } from 'typeorm';
 import {
   DEFAULT_TIER_DISTRIBUTION,
   derivePotentialLevel,
@@ -10,6 +10,8 @@ import {
   MatchStatus,
   MatchType,
   PlayerEntity,
+  PlayerEventEntity,
+  PlayerEventType,
   YouthMatchKind,
   YouthPlayerEntity,
   SCOUT_ABILITY_CHANCE,
@@ -991,76 +993,175 @@ export class AcademyService implements OnModuleInit {
    */
   async promote(userId: Uuid, playerId: number) {
     const team = await this.ownedTeam(userId);
-    const academy = await this.requireAcademy(team);
-    const youth = await this.requireYouth(team, playerId);
-    // 2026-11-23: promotion opens on the 17th birthday (17y 0d), not before.
-    if (youth.age < YOUTH_PROMOTION_MIN_AGE) {
-      throw new BadRequestException(
-        'A youth can only be promoted from age ' + YOUTH_PROMOTION_MIN_AGE + ' (17y 0d)',
-      );
-    }
     const { season, week } = this.seasonWeek();
-    // The youth row becomes a senior row: same id, new table, senior shape.
-    // Preserve academy tenure so homegrown players don't suffer day-0 flipping
-    // tax if promoted and sold after training in the academy.
-    const joinedTeamDay = youth.createdAt
-      ? currentGameDay(youth.createdAt)
-      : currentGameDay();
-    const senior = this.playerRepo.create({
-      teamId: team.id,
-      motherClubId: team.id,
-      name: youth.name,
-      latinName: youth.latinName ?? null,
-      nationality: youth.nationality ?? team.nationality ?? 'CN',
-      country: youth.country || team.country || 'CN',
-      createdDay: youth.createdDay,
-      joinedTeamDay,
-      isYouth: false,
-      isGoalkeeper: youth.isGoalkeeper,
-      position: youth.position ?? null,
-      currentSkills: youth.currentSkills,
-      potentialSkills: youth.potentialSkills,
-      potentialAbility: youth.potentialAbility,
-      coreSpecialty: youth.coreSpecialty ?? null,
-      coreSpecialtyTier: (youth.coreSpecialtyTier ?? null) as PlayerEntity['coreSpecialtyTier'],
-      currentWage: calculatePlayerWageFromSkills(
-        youth.currentSkills,
-        youth.isGoalkeeper,
-        { isMotherClub: true },
-      ),
-      experience: youth.experience ?? 0,
-      revealLevel: 0,
-      revealedSkills: [],
-      potentialRevealed: true,
-      youthFog: {},
-      academyProduct: true,
+
+    const runPromotion = async (repos: {
+      academyRepo: Repository<TeamAcademyEntity>;
+      youthRepo: Repository<YouthPlayerEntity>;
+      playerRepo: Repository<PlayerEntity>;
+      playerEventRepo: Repository<PlayerEventEntity> | null;
+      manager: EntityManager | null;
+      useLock: boolean;
+    }) => {
+      const academy = repos.useLock
+        ? await repos.academyRepo.findOne({
+            where: { teamId: team.id },
+            lock: { mode: 'pessimistic_write' },
+          })
+        : await repos.academyRepo.findOneBy({ teamId: team.id });
+      if (!academy) {
+        throw new BadRequestException('Academy has not been founded yet');
+      }
+
+      const youth = repos.useLock
+        ? await repos.youthRepo.findOne({
+            where: { id: playerId },
+            lock: { mode: 'pessimistic_write' },
+          })
+        : await repos.youthRepo.findOneBy({ id: playerId });
+      if (!youth) throw new NotFoundException('Player not found');
+      if (youth.academyId !== academy.id) {
+        throw new ForbiddenException('Not your youth player');
+      }
+
+      // 2026-11-23: promotion opens on the 17th birthday (17y 0d), not before.
+      if (youth.age < YOUTH_PROMOTION_MIN_AGE) {
+        throw new BadRequestException(
+          'A youth can only be promoted from age ' + YOUTH_PROMOTION_MIN_AGE + ' (17y 0d)',
+        );
+      }
+
+      // Preserve academy tenure so homegrown players don't suffer day-0 flipping
+      // tax if promoted and sold after training in the academy.
+      const joinedTeamDay = youth.createdAt
+        ? currentGameDay(youth.createdAt)
+        : currentGameDay();
+      const senior = repos.playerRepo.create({
+        teamId: team.id,
+        motherClubId: team.id,
+        name: youth.name,
+        latinName: youth.latinName ?? null,
+        nationality: youth.nationality ?? team.nationality ?? 'CN',
+        country: youth.country || team.country || 'CN',
+        createdDay: youth.createdDay,
+        joinedTeamDay,
+        isYouth: false,
+        isGoalkeeper: youth.isGoalkeeper,
+        position: youth.position ?? null,
+        currentSkills: youth.currentSkills,
+        potentialSkills: youth.potentialSkills,
+        potentialAbility: youth.potentialAbility,
+        coreSpecialty: youth.coreSpecialty ?? null,
+        coreSpecialtyTier: (youth.coreSpecialtyTier ?? null) as PlayerEntity['coreSpecialtyTier'],
+        currentWage: calculatePlayerWageFromSkills(
+          youth.currentSkills,
+          youth.isGoalkeeper,
+          { isMotherClub: true },
+        ),
+        experience: youth.experience ?? 0,
+        revealLevel: 0,
+        revealedSkills: [],
+        potentialRevealed: true,
+        youthFog: {},
+        academyProduct: true,
+      });
+      // M3 sell-on: the academy keeps a slice of his next fee for three seasons.
+      senior.sellOnTeamId = team.id;
+      senior.sellOnPct = YOUTH_SELL_ON_PCT;
+      senior.sellOnExpiresSeason = sellOnExpirySeason(season);
+      const savedSenior = await repos.playerRepo.save(senior);
+
+      if (repos.playerEventRepo && savedSenior.id != null) {
+        await repos.playerEventRepo.save(
+          repos.playerEventRepo.create({
+            playerId: savedSenior.id,
+            season,
+            date: new Date(),
+            eventType: PlayerEventType.YOUTH_PROMOTION,
+          }),
+        );
+      }
+
+      await repos.youthRepo.softDelete({ id: youth.id });
+      if (repos.manager) {
+        await stripPlayerFromTeamTactics(repos.manager, team.id, youth.id, true);
+      } else {
+        await this.stripPlayerFromYouthPresets(team.id, youth.id);
+      }
+
+      // Remove the promoted youth from training slots on the SAME academy entity
+      // before saving so we never overwrite the slot removal with a stale copy.
+      academy.slotPlayerIds = (academy.slotPlayerIds ?? []).filter(
+        (id) => id !== youth.id,
+      );
+      academy.seasonPromotions += 1;
+      // Rating: paid once, at promotion — potential band + current ability.
+      const bonus = promotionRatingPoints(
+        derivePotentialLevel(
+          youth.potentialSkills as unknown as Parameters<typeof derivePotentialLevel>[0],
+        ),
+        calculatePotentialAbility(
+          youth.currentSkills as unknown as Parameters<typeof calculatePotentialAbility>[0],
+          youth.isGoalkeeper,
+        ),
+      );
+      const previousRating = academy.rating;
+      const next = applyRatingDelta(academy.ratingPoints, bonus);
+      academy.ratingPoints = next.ratingPoints;
+      academy.rating = next.rating;
+      academy.capacity = academyCapacity(next.rating);
+      await repos.academyRepo.save(academy);
+
+      return {
+        academy,
+        senior: savedSenior,
+        bonus,
+        deltaPoints: next.deltaPoints,
+        previousRating,
+        rating: next.rating,
+        ratingPoints: next.ratingPoints,
+      };
+    };
+
+    const txManager = this.academyRepo?.manager;
+    const outcome =
+      txManager && typeof txManager.transaction === 'function'
+        ? await txManager.transaction((manager) =>
+            runPromotion({
+              academyRepo: manager.getRepository(TeamAcademyEntity),
+              youthRepo: manager.getRepository(YouthPlayerEntity),
+              playerRepo: manager.getRepository(PlayerEntity),
+              playerEventRepo: manager.getRepository(PlayerEventEntity),
+              manager,
+              useLock: true,
+            }),
+          )
+        : await runPromotion({
+            academyRepo: this.academyRepo,
+            youthRepo: this.youthRepo,
+            playerRepo: this.playerRepo,
+            playerEventRepo: null,
+            manager: null,
+            useLock: false,
+          });
+
+    // Notify only after the DB transaction has committed so a rolled-back
+    // promotion never leaks into the inbox, and include the exact points gained.
+    await this.announcePromotion(team, outcome.academy, outcome.senior, season, week, {
+      bonus: outcome.bonus,
+      deltaPoints: outcome.deltaPoints,
+      previousRating: outcome.previousRating,
+      rating: outcome.rating,
+      ratingPoints: outcome.ratingPoints,
     });
-    // M3 sell-on: the academy keeps a slice of his next fee for three seasons.
-    senior.sellOnTeamId = team.id;
-    senior.sellOnPct = YOUTH_SELL_ON_PCT;
-    senior.sellOnExpiresSeason = sellOnExpirySeason(season);
-    await this.playerRepo.save(senior);
-    await this.announcePromotion(team, academy, senior, season, week);
-    await this.youthRepo.softDelete({ id: youth.id });
-    await this.dropFromSlots(team.id, [youth.id]);
-    await this.stripPlayerFromYouthPresets(team.id, youth.id);
-    academy.seasonPromotions += 1;
-    // Rating: paid once, at promotion — potential band + current ability.
-    const bonus = promotionRatingPoints(
-      derivePotentialLevel(
-        youth.potentialSkills as unknown as Parameters<typeof derivePotentialLevel>[0],
-      ),
-      calculatePotentialAbility(
-        youth.currentSkills as unknown as Parameters<typeof calculatePotentialAbility>[0],
-        youth.isGoalkeeper,
-      ),
-    );
-    const next = applyRatingDelta(academy.ratingPoints, bonus);
-    academy.ratingPoints = next.ratingPoints;
-    academy.rating = next.rating;
-    academy.capacity = academyCapacity(next.rating);
-    await this.academyRepo.save(academy);
-    return { id: senior.id, isYouth: false };
+
+    return {
+      id: outcome.senior.id,
+      isYouth: false,
+      ratingPointsGained: outcome.deltaPoints,
+      ratingPoints: outcome.ratingPoints,
+      rating: outcome.rating,
+    };
   }
 
   /**
@@ -1074,13 +1175,26 @@ export class AcademyService implements OnModuleInit {
     player: PlayerEntity,
     season: number,
     week: number,
+    ratingInfo: {
+      bonus: number;
+      deltaPoints: number;
+      previousRating: number;
+      rating: number;
+      ratingPoints: number;
+    },
   ) {
     if (!team.userId) return;
+    const upgraded = ratingInfo.rating > ratingInfo.previousRating;
+    const messageKey = upgraded
+      ? 'notification.youthPromotedLevelUp'
+      : ratingInfo.deltaPoints > 0
+        ? 'notification.youthPromotedWithPoints'
+        : 'notification.youthPromotedNoPoints';
     try {
       await this.notifications.create({
         userId: team.userId,
         type: NotificationType.YOUTH_PROMOTED,
-        messageKey: 'notification.youthPromoted',
+        messageKey,
         data: {
           teamId: team.id,
           academyName: academy.name ?? team.name + ' Academy',
@@ -1088,6 +1202,11 @@ export class AcademyService implements OnModuleInit {
           playerName: player.name,
           season,
           week,
+          points: ratingInfo.deltaPoints,
+          bonus: ratingInfo.bonus,
+          ratingPoints: ratingInfo.ratingPoints,
+          previousRating: ratingInfo.previousRating,
+          rating: ratingInfo.rating,
         },
       });
     } catch {

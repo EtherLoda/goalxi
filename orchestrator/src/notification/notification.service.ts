@@ -32,6 +32,8 @@ export enum NotificationType {
   // Youth academy: fixture invite sent / accepted (api side).
   YOUTH_FIXTURE_INVITE = 'YOUTH_FIXTURE_INVITE',
   YOUTH_FIXTURE_ACCEPTED = 'YOUTH_FIXTURE_ACCEPTED',
+  // Youth academy: weekly rating points / star level settlement.
+  ACADEMY_RATING_CHANGED = 'ACADEMY_RATING_CHANGED',
 
   // Fans: weekly supporter count update (orchestrator fan-settlement).
   FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',

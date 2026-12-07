@@ -51,8 +51,15 @@ export type NotificationMessageKey =
   | 'notification.stadiumConstructionCompleted'
   | 'notification.youthRetired'
   | 'notification.youthPromoted'
+  | 'notification.youthPromotedWithPoints'
+  | 'notification.youthPromotedLevelUp'
+  | 'notification.youthPromotedNoPoints'
   | 'notification.youthFixtureInvite'
   | 'notification.youthFixtureAccepted'
+  | 'notification.academyRatingIncreased'
+  | 'notification.academyRatingDecreased'
+  | 'notification.academyRatingUpgraded'
+  | 'notification.academyRatingDowngraded'
   | 'notification.fanCountIncreased'
   | 'notification.fanCountDecreased'
   | 'notification.staffHired'
@@ -92,8 +99,15 @@ export const KNOWN_NOTIFICATION_MESSAGE_KEYS: readonly NotificationMessageKey[] 
     'notification.stadiumConstructionCompleted',
     'notification.youthRetired',
     'notification.youthPromoted',
+    'notification.youthPromotedWithPoints',
+    'notification.youthPromotedLevelUp',
+    'notification.youthPromotedNoPoints',
     'notification.youthFixtureInvite',
     'notification.youthFixtureAccepted',
+    'notification.academyRatingIncreased',
+    'notification.academyRatingDecreased',
+    'notification.academyRatingUpgraded',
+    'notification.academyRatingDowngraded',
     'notification.fanCountIncreased',
     'notification.fanCountDecreased',
     'notification.staffHired',

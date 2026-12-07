@@ -3291,8 +3291,22 @@ export const api = {
         method: "DELETE",
       });
     },
-    promote: async (id: number): Promise<{ id: number; isYouth: boolean }> => {
-      return request<{ id: number; isYouth: boolean }>("/academy/players/" + id + "/promote", {
+    promote: async (
+      id: number,
+    ): Promise<{
+      id: number;
+      isYouth: boolean;
+      ratingPointsGained?: number;
+      ratingPoints?: number;
+      rating?: number;
+    }> => {
+      return request<{
+        id: number;
+        isYouth: boolean;
+        ratingPointsGained?: number;
+        ratingPoints?: number;
+        rating?: number;
+      }>("/academy/players/" + id + "/promote", {
         method: "POST",
       });
     },

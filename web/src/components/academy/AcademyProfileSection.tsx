@@ -47,12 +47,22 @@ export interface AcademyProfileSectionProps {
     points: number;
     max: number;
   } | null;
+  /**
+   * Owner-only academy level progress (rating points and next star threshold).
+   * Pass `null`/`undefined` on public views so other managers only see stars.
+   */
+  ratingProgress?: {
+    points: number;
+    floor: number;
+    next: number | null;
+    max?: number;
+  } | null;
 }
 
 /**
  * Shared Youth Academy Hero + Profile Card.
  * Mirrors the Senior Club Overview aesthetic while keeping observation points
- * strictly scoped to the owning manager.
+ * and rating progress strictly scoped to the owning manager.
  */
 export function AcademyProfileSection({
   locale,
@@ -60,6 +70,7 @@ export function AcademyProfileSection({
   seniorTeam,
   manager,
   observation = null,
+  ratingProgress = null,
 }: AcademyProfileSectionProps) {
   const t = useTranslations("youth.academy");
   const tOverview = useTranslations("youth.academy.overview");
@@ -113,6 +124,18 @@ export function AcademyProfileSection({
   const obsMax = observation ? Math.max(1, observation.max) : 0;
   const obsPoints = observation ? Math.max(0, observation.points) : 0;
 
+  const ratingPts = ratingProgress ? Math.max(0, ratingProgress.points) : 0;
+  const ratingFloor = ratingProgress ? Math.max(0, ratingProgress.floor) : 0;
+  const ratingNext = ratingProgress?.next ?? null;
+  const ratingMax = ratingProgress?.max ?? 600;
+  const ratingAtMax = ratingProgress !== null && ratingNext === null;
+  const ratingTarget = ratingAtMax ? ratingMax : (ratingNext ?? ratingFloor);
+  const ratingSpan = Math.max(1, ratingTarget - ratingFloor);
+  const ratingPct = Math.max(
+    0,
+    Math.min(100, ((ratingPts - ratingFloor) / ratingSpan) * 100),
+  );
+
   return (
     <div className="space-y-6">
       {/* Academy Identity Hero */}
@@ -147,6 +170,23 @@ export function AcademyProfileSection({
                 <h1 className="font-headline text-2xl font-black tracking-tight text-on-surface sm:text-3xl">
                   {academy.name}
                 </h1>
+                <span
+                  aria-label={`${t("rating")} ${academy.rating}/5`}
+                  title={`${t("rating")} ★${academy.rating}`}
+                  className="inline-flex items-center gap-0.5 rounded-md border border-signal-gold/25 bg-signal-gold/10 px-2 py-0.5"
+                >
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <AppIcon
+                      key={i}
+                      name="star"
+                      fill={i <= academy.rating}
+                      className={clsx(
+                        "text-[13px]",
+                        i <= academy.rating ? "text-signal-gold" : "text-white/20",
+                      )}
+                    />
+                  ))}
+                </span>
                 <button
                   type="button"
                   onClick={() => void handleCopyId(academy.id)}
@@ -253,20 +293,38 @@ export function AcademyProfileSection({
             icon="star"
             iconClassName="text-signal-gold"
             label={t("rating")}
+            labelRight={
+              ratingProgress ? (
+                <span className="font-mono text-kicker font-bold tabular-nums text-on-surface-variant">
+                  {ratingPts} / {ratingTarget}
+                </span>
+              ) : null
+            }
           >
-            <span className="inline-flex items-center gap-0.5">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <AppIcon
-                  key={i}
-                  name="star"
-                  fill={i <= academy.rating}
-                  className={clsx(
-                    "text-base",
-                    i <= academy.rating ? "text-signal-gold" : "text-white/15",
-                  )}
-                />
-              ))}
-            </span>
+            <div className="flex h-6 items-center gap-2.5">
+              <span className="inline-flex shrink-0 items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <AppIcon
+                    key={i}
+                    name="star"
+                    fill={i <= academy.rating}
+                    className={clsx(
+                      "text-[15px]",
+                      i <= academy.rating ? "text-signal-gold" : "text-white/15",
+                    )}
+                  />
+                ))}
+              </span>
+
+              {ratingProgress ? (
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-signal-gold transition-all duration-500"
+                    style={{ width: `${ratingPct}%` }}
+                  />
+                </div>
+              ) : null}
+            </div>
           </DetailTile>
 
           {/* Weekly Observation Points — owner-only */}
@@ -306,27 +364,32 @@ function DetailTile({
   icon,
   iconClassName,
   label,
+  labelRight,
   children,
 }: {
   icon: MaterialIconName;
   iconClassName?: string;
   label: string;
+  labelRight?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3.5 rounded-xl border border-white/[0.05] bg-surface-container/45 px-4 py-3.5 transition-colors hover:border-white/[0.1] hover:bg-surface-container/65">
+    <div className="flex items-center gap-3.5 rounded-xl border border-white/[0.05] bg-surface-container/45 px-4 py-3.5 transition-colors hover:border-white/[0.1] hover:bg-surface-container/65">
       <span
         className={clsx(
-          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-surface-container-high/70 text-on-surface-variant",
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.06] bg-surface-container-high/70 text-on-surface-variant",
           iconClassName,
         )}
       >
         <AppIcon name={icon} className="text-lg" />
       </span>
       <div className="min-w-0 flex-1">
-        <dt className="font-label text-kicker font-semibold uppercase tracking-[0.14em] text-outline">
-          {label}
-        </dt>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="font-label text-kicker font-semibold uppercase tracking-[0.14em] text-outline">
+            {label}
+          </dt>
+          {labelRight}
+        </div>
         <dd className="mt-1.5">{children}</dd>
       </div>
     </div>

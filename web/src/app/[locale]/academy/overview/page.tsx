@@ -160,6 +160,12 @@ function OverviewInner() {
           points: academy.observationPoints,
           max: academy.observationMax,
         }}
+        ratingProgress={{
+          points: academy.ratingPoints,
+          floor: academy.ratingFloor,
+          next: academy.ratingNext,
+          max: 600,
+        }}
       />
 
       {/* Season-end window (rename / close academy) */}

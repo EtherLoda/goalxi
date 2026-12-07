@@ -570,13 +570,20 @@ export class MatchCompletionService {
     };
 
     for (const t of tactics) {
+      if (t.teamId === match.homeTeamId && match.homeForfeit) continue;
+      if (t.teamId === match.awayTeamId && match.awayForfeit) continue;
       const teamId = t.teamId;
       // Read the int-keyed v2 columns - the legacy `lineup` /
       // `substitutions` jsonb were wiped by the player.id
       // uuid->int migration (MatchTacticsEntity docstring).
-      const starterIds = Object.values(t.lineupV2 ?? {})
-        .map((id) => tryParsePlayerId(id))
+      // Exclude `BENCH_*` slots so unused substitutes do not earn match
+      // minutes or academy appearance credits.
+      const lineupEntries = Object.entries(t.lineupV2 ?? {});
+      const starterIds = lineupEntries
+        .filter(([slot]) => !slot.startsWith('BENCH_'))
+        .map(([, id]) => tryParsePlayerId(id))
         .filter((id): id is number => id !== null);
+      const starterSet = new Set(starterIds);
 
       for (const playerId of starterIds) {
         const exitMinute =
@@ -584,9 +591,19 @@ export class MatchCompletionService {
         record(playerId, teamId, exitMinute);
       }
 
+      const subInCandidates = new Set<number>();
       for (const sub of t.substitutionsV2 ?? []) {
         const inId = tryParsePlayerId(sub.in);
-        if (inId === null) continue;
+        if (inId !== null) subInCandidates.add(inId);
+      }
+      for (const [slot, id] of lineupEntries) {
+        if (!slot.startsWith('BENCH_')) continue;
+        const benchId = tryParsePlayerId(id);
+        if (benchId !== null) subInCandidates.add(benchId);
+      }
+
+      for (const inId of subInCandidates) {
+        if (starterSet.has(inId)) continue;
         const subInMinute = substitutedIn.get(inId);
         if (subInMinute === undefined) continue;
         const exitMinute =
@@ -603,11 +620,10 @@ export class MatchCompletionService {
       );
     }
 
-    // Academy rating input: every senior appearance by an academy graduate
-    // counts toward his academy's season score. Only senior fixtures count —
-    // youth matches also write minutes. (The debut-day stamp and its fan
-    // bump were removed 2026-11-23.)
-    if (!match.isYouth) {
+    // Academy rating input: every competitive senior appearance by an academy
+    // graduate for his mother club counts toward the academy's weekly/season
+    // score. Excludes youth fixtures, friendlies, and forfeits.
+    if (this.isCompetitiveSeniorMatch(match)) {
       await this.countAcademyStarts(playerMinutes);
     }
 
@@ -637,6 +653,8 @@ export class MatchCompletionService {
     for (const player of players) {
       const teamId = playerMinutes.get(player.id)?.teamId ?? player.teamId;
       if (!teamId) continue;
+      // Only credit the player's mother club when he actually plays for it.
+      if (!player.motherClubId || player.motherClubId !== teamId) continue;
       counts.set(teamId, (counts.get(teamId) ?? 0) + 1);
     }
     for (const [teamId, count] of counts) {

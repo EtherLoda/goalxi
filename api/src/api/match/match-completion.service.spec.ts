@@ -1338,6 +1338,110 @@ describe('MatchCompletionService data-flow review', () => {
       expect(incs[0].value).toBe(90);
     });
 
+    it('excludes unused BENCH_* slots from matchMinutes and academy credits, while counting used bench subs once', async () => {
+      const match = {
+        id: 'm-bench',
+        type: 'league',
+        isYouth: false,
+        homeForfeit: false,
+        awayForfeit: false,
+        hasExtraTime: false,
+        secondHalfInjuryTime: 0,
+      } as unknown as MatchEntity;
+      const tactic = {
+        teamId: 10,
+        lineupV2: {
+          GK: 1,
+          ST1: 2,
+          BENCH_GK: 30, // unused
+          BENCH_FW: 31, // subbed on at 70 (not listed in substitutionsV2, e.g. auto-sub)
+        },
+        substitutionsV2: [],
+      } as unknown as MatchTacticsEntity;
+      const events = [
+        {
+          typeName: 'substitution',
+          minute: 70,
+          playerId: 2,
+          data: { playerId: 2, substitutedPlayerId: 31 },
+        },
+      ] as unknown as MatchEventEntity[];
+      playerRepository.find.mockResolvedValue([
+        { id: 1, teamId: 10, motherClubId: 10, academyProduct: true, isYouth: false },
+        { id: 31, teamId: 10, motherClubId: 10, academyProduct: true, isYouth: false },
+      ] as any);
+      setupBasicMatch({}, events, [tactic]);
+
+      await (service as any).addMatchMinutes(match);
+
+      const incs = collectIncrements();
+      expect(incs.map((i) => i.id).sort((a, b) => a - b)).toEqual([1, 2, 31]);
+      expect(incs.find((i) => i.id === 30)).toBeUndefined();
+      expect(incs.find((i) => i.id === 31)?.value).toBe(20);
+      expect(dataSource._txUpdateChain.where).toHaveBeenCalledWith(
+        'team_id = :teamId',
+        { teamId: 10 },
+      );
+      const setArg = dataSource._txUpdateChain.set.mock.calls[0][0];
+      expect(setArg.weekSeniorApps()).toBe('week_senior_apps + 2');
+    });
+
+    it('credits academy senior appearances only to the mother club and only in competitive non-forfeit senior matches', async () => {
+      const tactic = {
+        teamId: 10,
+        lineupV2: { GK: 1, ST1: 2 },
+        substitutionsV2: [],
+      } as unknown as MatchTacticsEntity;
+
+      // Player 1 is mother-club graduate (motherClubId=10); Player 2 was bought from club 99.
+      playerRepository.find.mockResolvedValue([
+        { id: 1, teamId: 10, motherClubId: 10, academyProduct: true, isYouth: false },
+        { id: 2, teamId: 10, motherClubId: 99, academyProduct: true, isYouth: false },
+      ] as any);
+
+      // 1. Competitive league match: only player 1 counts for club 10; club 99 gets nothing.
+      setupBasicMatch({}, [], [tactic]);
+      await (service as any).addMatchMinutes({
+        id: 'm-league',
+        type: 'league',
+        isYouth: false,
+        homeForfeit: false,
+        awayForfeit: false,
+      } as unknown as MatchEntity);
+      expect(dataSource._txUpdateChain.execute).toHaveBeenCalledTimes(1);
+      expect(dataSource._txUpdateChain.where).toHaveBeenCalledWith(
+        'team_id = :teamId',
+        { teamId: 10 },
+      );
+      expect(
+        dataSource._txUpdateChain.set.mock.calls[0][0].weekSeniorApps(),
+      ).toBe('week_senior_apps + 1');
+
+      // 2. Friendly match: no academy credit at all.
+      dataSource._txUpdateChain.execute.mockClear();
+      setupBasicMatch({}, [], [tactic]);
+      await (service as any).addMatchMinutes({
+        id: 'm-friendly',
+        type: 'friendly',
+        isYouth: false,
+        homeForfeit: false,
+        awayForfeit: false,
+      } as unknown as MatchEntity);
+      expect(dataSource._txUpdateChain.execute).not.toHaveBeenCalled();
+
+      // 3. Forfeit match: no academy credit at all.
+      dataSource._txUpdateChain.execute.mockClear();
+      setupBasicMatch({}, [], [tactic]);
+      await (service as any).addMatchMinutes({
+        id: 'm-forfeit',
+        type: 'league',
+        isYouth: false,
+        homeForfeit: false,
+        awayForfeit: true,
+      } as unknown as MatchEntity);
+      expect(dataSource._txUpdateChain.execute).not.toHaveBeenCalled();
+    });
+
   });
 
   describe('notifyMatchResult', () => {

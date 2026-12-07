@@ -153,6 +153,12 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-primary/20",
     text: "text-primary",
   },
+  ACADEMY_RATING_CHANGED: {
+    icon: "trending_up",
+    bg: "bg-primary/10",
+    border: "border-primary/20",
+    text: "text-primary",
+  },
   FAN_COUNT_CHANGED: {
     icon: "groups",
     bg: "bg-primary/10",
@@ -222,6 +228,7 @@ const TYPE_TO_KEY: Record<string, string> = {
   YOUTH_PROMOTED: "youthPromoted",
   YOUTH_FIXTURE_INVITE: "youthFixtureInvite",
   YOUTH_FIXTURE_ACCEPTED: "youthFixtureAccepted",
+  ACADEMY_RATING_CHANGED: "academyRatingIncreased",
   STAFF_HIRED: "staffHired",
   STAFF_FIRED: "staffFiredNoFee",
   STAFF_RENEWED: "staffRenewed",
@@ -370,6 +377,14 @@ export function NotificationRow({
               : "",
           delta:
             data.delta != null ? Number(data.delta).toLocaleString() : "",
+          points:
+            data.points != null ? Number(data.points).toLocaleString() : "",
+          ratingPoints:
+            data.ratingPoints != null
+              ? Number(data.ratingPoints).toLocaleString()
+              : "",
+          rating: data.rating ?? "",
+          previousRating: data.previousRating ?? "",
           totalFans:
             data.totalFans != null
               ? Number(data.totalFans).toLocaleString()
@@ -396,16 +411,48 @@ export function NotificationRow({
     if (competition) meta.push(competition);
   }
 
+  const isAcademyLevelUp =
+    (type === "ACADEMY_RATING_CHANGED" || type === "YOUTH_PROMOTED") &&
+    data.rating != null &&
+    data.previousRating != null &&
+    Number(data.rating) > Number(data.previousRating);
+  const isAcademyLevelDown =
+    type === "ACADEMY_RATING_CHANGED" &&
+    data.rating != null &&
+    data.previousRating != null &&
+    Number(data.rating) < Number(data.previousRating);
+
   const iconStyle = isMatch
     ? (COMPETITION_STYLE[data.competition ?? ""] ?? MATCH_FALLBACK_STYLE)
-    : type === "FAN_COUNT_CHANGED" && Number(data.signedDelta ?? 0) < 0
+    : isAcademyLevelUp
       ? {
-          icon: "groups" as MaterialIconName,
-          bg: "bg-error/10",
-          border: "border-error/20",
-          text: "text-error",
+          icon: "star" as MaterialIconName,
+          bg: "bg-signal-gold/15",
+          border: "border-signal-gold/35",
+          text: "text-signal-gold",
         }
-      : (ICON_BY_TYPE[type] ?? FALLBACK_ICON);
+      : isAcademyLevelDown
+        ? {
+            icon: "trending_down" as MaterialIconName,
+            bg: "bg-error/15",
+            border: "border-error/35",
+            text: "text-error",
+          }
+        : type === "ACADEMY_RATING_CHANGED" && Number(data.signedDelta ?? 0) < 0
+          ? {
+              icon: "trending_down" as MaterialIconName,
+              bg: "bg-error/10",
+              border: "border-error/20",
+              text: "text-error",
+            }
+          : type === "FAN_COUNT_CHANGED" && Number(data.signedDelta ?? 0) < 0
+            ? {
+                icon: "groups" as MaterialIconName,
+                bg: "bg-error/10",
+                border: "border-error/20",
+                text: "text-error",
+              }
+            : (ICON_BY_TYPE[type] ?? FALLBACK_ICON);
   const isStaff = type.startsWith("STAFF_");
   const isAcademyStaff =
     Boolean(data.isAcademy) ||
@@ -413,8 +460,10 @@ export function NotificationRow({
     data.staffRole === "youth_scout" ||
     data.staffRole === "youth_analyst";
   const href =
-    type === "YOUTH_FIXTURE_INVITE" || type === "YOUTH_FIXTURE_ACCEPTED"
-      ? `/${locale}/academy/matches`
+    type === "ACADEMY_RATING_CHANGED"
+      ? `/${locale}/academy/overview`
+      : type === "YOUTH_FIXTURE_INVITE" || type === "YOUTH_FIXTURE_ACCEPTED"
+        ? `/${locale}/academy/matches`
       : type === "FRIEND_REQUEST_RECEIVED"
         ? `/${locale}/friends?tab=requests`
       : type === "FRIEND_REQUEST_ACCEPTED"

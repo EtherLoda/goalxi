@@ -46,6 +46,17 @@ interface Retiree {
   playerName: string;
 }
 
+/** Weekly academy rating settlement outcome; notified only after transaction commit. */
+interface RatingNotice {
+  teamId: number;
+  userId: string | null;
+  academyName: string;
+  deltaPoints: number;
+  ratingPoints: number;
+  previousRating: number;
+  rating: number;
+}
+
 /**
  * Compute real minutes played per youth player across a completed youth match,
  * plus the set of players who suffered an injury during the match.
@@ -180,6 +191,39 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       }
     }
 
+    for (const notice of result.ratingNotices ?? []) {
+      if (!notice.userId || notice.deltaPoints === 0) continue;
+      const upgraded = notice.rating > notice.previousRating;
+      const downgraded = notice.rating < notice.previousRating;
+      const messageKey = upgraded
+        ? 'notification.academyRatingUpgraded'
+        : downgraded
+          ? 'notification.academyRatingDowngraded'
+          : notice.deltaPoints > 0
+            ? 'notification.academyRatingIncreased'
+            : 'notification.academyRatingDecreased';
+      try {
+        await this.notifications.create(
+          notice.userId,
+          NotificationType.ACADEMY_RATING_CHANGED,
+          messageKey,
+          {
+            teamId: notice.teamId,
+            academyName: notice.academyName,
+            delta: Math.abs(notice.deltaPoints),
+            signedDelta: notice.deltaPoints,
+            ratingPoints: notice.ratingPoints,
+            previousRating: notice.previousRating,
+            rating: notice.rating,
+            season,
+            week,
+          },
+        );
+      } catch (err) {
+        this.logger.error('[YouthSettlement] rating notice failed: ' + String(err));
+      }
+    }
+
     this.logger.info('[YouthSettlement] ' + JSON.stringify(result));
     return result;
   }
@@ -188,9 +232,18 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     manager: EntityManager,
     season: number,
     week: number,
-  ): Promise<{ [key: string]: number | Retiree[] | undefined; retirees?: Retiree[] }> {
+  ): Promise<{
+    [key: string]: number | Retiree[] | RatingNotice[] | undefined;
+    retirees?: Retiree[];
+    ratingNotices?: RatingNotice[];
+  }> {
     const academyRepo = manager.getRepository(TeamAcademyEntity);
-    const academies = await academyRepo.find();
+    // Lock academy rows in deterministic id order so concurrent promotions or
+    // senior-match appearance updates cannot be clobbered by our end-of-tick save.
+    const academies = await academyRepo.find({
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
     if (academies.length === 0) {
       return { academies: 0, fixtures: 0, trained: 0, purged: 0 };
     }
@@ -326,7 +379,16 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
     // Weekly rating (2026-11-23): every academy, whether or not it played.
     // -3 decay, +5 per youth win (losses cost nothing),
     // +1 per graduate senior appearance since the last tick, at most 5.
+    const ownerTeams = await manager.getRepository(TeamEntity).find({
+      where: { id: In(teamIds) },
+      select: ['id', 'name', 'userId', 'isBot'],
+    });
+    const ownerTeamById = new Map<number, TeamEntity>(
+      ownerTeams.map((team) => [team.id, team]),
+    );
+    const ratingNotices: RatingNotice[] = [];
     for (const academy of academies) {
+      const previousRating = academy.rating;
       const delta = weeklyRatingDelta({
         wins: wonThisWeek.has(academy.id) ? 1 : 0,
         seniorApps: academy.weekSeniorApps ?? 0,
@@ -336,6 +398,24 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       academy.rating = next.rating;
       academy.capacity = academyCapacity(next.rating);
       academy.weekSeniorApps = 0;
+
+      const ownerTeam = ownerTeamById.get(academy.teamId);
+      if (
+        ownerTeam &&
+        !ownerTeam.isBot &&
+        ownerTeam.userId &&
+        next.deltaPoints !== 0
+      ) {
+        ratingNotices.push({
+          teamId: academy.teamId,
+          userId: ownerTeam.userId,
+          academyName: academy.name || (ownerTeam.name ?? '') + ' Academy',
+          deltaPoints: next.deltaPoints,
+          ratingPoints: next.ratingPoints,
+          previousRating,
+          rating: next.rating,
+        });
+      }
     }
     await academyRepo.save(academies);
 
@@ -349,6 +429,7 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
       trained,
       purged,
       retirees,
+      ratingNotices,
     };
   }
 
