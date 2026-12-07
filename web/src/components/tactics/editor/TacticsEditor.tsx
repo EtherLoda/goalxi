@@ -97,6 +97,13 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const { team } = useAuth();
   const teamId = team?.id ?? 0;
   const isYouth = Boolean(match.isYouth);
+  const maxEventMinute =
+    Boolean(match.requiresWinner) ||
+    match.type === "cup" ||
+    match.type === "playoff" ||
+    match.type === "tournament"
+      ? 120
+      : 90;
 
   // ---------------------------------------------------------------------
   // Server data
@@ -925,6 +932,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           onSetPieceTakerChange={handleSetPieceTakerChange}
           onInvalidSetPieceDrop={handleInvalidSetPieceDrop}
           events={state.draft.events}
+          maxEventMinute={maxEventMinute}
           starters={startersList}
           benchPlayers={benchPlayersList}
           pitchPlayers={pitchPlayers}

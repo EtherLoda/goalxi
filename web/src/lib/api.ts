@@ -1322,8 +1322,10 @@ interface Match {
   homeTacticsSet?: boolean;
   /** Whether the away team has submitted tactics for this match (populated by list endpoint). */
   awayTacticsSet?: boolean;
-  /** [RFC 0001] Discriminator: league | youth_league | etc. */
+  /** [RFC 0001] Discriminator: league | cup | playoff | tournament | friendly | etc. */
   type?: string;
+  /** True when tied matches proceed to extra time and penalty shootout. */
+  requiresWinner?: boolean;
   /** True for RFC 0002 youth academy matches. */
   isYouth?: boolean;
   youthKind?: "academy" | "sparring" | null;

@@ -48,15 +48,17 @@ interface TacticalEventRowProps {
   bench: Player[];
   pitchPlayers: Player[];
   disabled: boolean;
+  /** Upper bound for the minute slider (90 for regular matches, 120 for knockout matches). */
+  maxMinute?: number;
   onUpdate: (index: number, patch: Partial<TacticalEvent>) => void;
   onRemove: (index: number) => void;
 }
 
 // 0 is "no minute chosen yet": a fresh card starts there, and the validator
 // refuses to submit a change that never got a real minute (the API accepts
-// 1..90 for a sub and 1..120 for a move).
+// 1..120 for substitutions, moves and tactical changes).
 const MIN_MINUTE = 0;
-const MAX_MINUTE = 90;
+const DEFAULT_MAX_MINUTE = 90;
 
 export function TacticalEventRow({
   index,
@@ -65,9 +67,11 @@ export function TacticalEventRow({
   bench,
   pitchPlayers,
   disabled,
+  maxMinute = DEFAULT_MAX_MINUTE,
   onUpdate,
   onRemove,
 }: TacticalEventRowProps) {
+  const effectiveMaxMinute = Math.max(maxMinute, event.minute);
   const t = useTranslations("tactics.events");
   const tCond = useTranslations("tactics.events.condition");
   const tDim = useTranslations("tactics.dimensions");
@@ -128,7 +132,7 @@ export function TacticalEventRow({
         })();
 
   const setMinute = (next: number) => {
-    const clamped = Math.max(MIN_MINUTE, Math.min(MAX_MINUTE, next));
+    const clamped = Math.max(MIN_MINUTE, Math.min(effectiveMaxMinute, next));
     if (clamped !== event.minute)
       onUpdate(index, { minute: clamped } as Partial<TacticalEvent>);
   };
@@ -377,7 +381,7 @@ export function TacticalEventRow({
                 <input
                   type="range"
                   min={MIN_MINUTE}
-                  max={MAX_MINUTE}
+                  max={effectiveMaxMinute}
                   step={1}
                   value={event.minute}
                   onChange={(e) => setMinute(Number(e.target.value))}
@@ -395,7 +399,7 @@ export function TacticalEventRow({
                 <button
                   type="button"
                   onClick={() => setMinute(event.minute + 1)}
-                  disabled={disabled || event.minute >= MAX_MINUTE}
+                  disabled={disabled || event.minute >= effectiveMaxMinute}
                   aria-label={t("increaseMinute")}
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 font-bold text-on-surface-variant transition hover:border-primary/40 hover:text-primary disabled:opacity-40"
                 >

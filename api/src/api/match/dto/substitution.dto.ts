@@ -17,7 +17,7 @@ import { EventCondition } from '../types/tactical-dimensions';
 export class SubstitutionDto {
   @IsInt()
   @Min(1)
-  @Max(90)
+  @Max(120)
   minute!: number;
 
   @IsInt()

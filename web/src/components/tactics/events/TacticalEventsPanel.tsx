@@ -27,6 +27,8 @@ interface TacticalEventsPanelProps {
   benchPlayers: Player[];
   pitchPlayers: Player[];
   disabled: boolean;
+  /** Upper bound for the minute slider (90 for regular matches, 120 for knockout matches). */
+  maxMinute?: number;
   onAddSub: () => void;
   onAddMove: () => void;
   onAddTacticChange: () => void;
@@ -44,6 +46,7 @@ export function TacticalEventsPanel({
   benchPlayers,
   pitchPlayers,
   disabled,
+  maxMinute,
   onAddSub,
   onAddMove,
   onAddTacticChange,
@@ -166,6 +169,7 @@ export function TacticalEventsPanel({
                       bench={benchPlayers}
                       pitchPlayers={pitchPlayers}
                       disabled={disabled}
+                      maxMinute={maxMinute}
                       onUpdate={onUpdate}
                       onRemove={onRemove}
                     />

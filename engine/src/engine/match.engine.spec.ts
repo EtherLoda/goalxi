@@ -2165,6 +2165,109 @@ describe('P0 engine regressions', () => {
     expect(engine.homeScore).not.toBe(engine.awayScore);
   });
 
+  it('uses a 120th-minute substitute penalty specialist and shootout goalkeeper in simulatePenaltyShootout', () => {
+    const home = mk442Team('HomeFC', 100, 10);
+    const away = mk442Team('AwayFC', 200, 10);
+
+    // Pick a starting outfield player and the starting GK to be subbed off at 120'.
+    const starterOut = home.players.find((p) => !p.positionKey.includes('GK'))!;
+    const starterOutId = (starterOut.player as any).id as number;
+    const starterGk = home.getGoalkeeper()!;
+    const starterGkId = (starterGk.player as any).id as number;
+
+    // Bench specialist kicker (20 penalties / 20 finishing / 20 composure) & specialist GK.
+    const specialistKickerId = 9001;
+    const specialistGkId = 9002;
+    const subs = new Map<number, any>([
+      [
+        specialistKickerId,
+        {
+          player: {
+            ...(starterOut.player as any),
+            id: specialistKickerId,
+            name: 'PK Specialist',
+            attributes: {
+              ...(starterOut.player as any).attributes,
+              penalties: 20,
+              finishing: 20,
+              composure: 20,
+            },
+          },
+          positionKey: 'SUB',
+          teamName: 'HomeFC',
+        },
+      ],
+      [
+        specialistGkId,
+        {
+          player: {
+            ...(starterGk.player as any),
+            id: specialistGkId,
+            name: 'Shootout GK',
+            isGoalkeeper: true,
+            attributes: {
+              ...(starterGk.player as any).attributes,
+              gk_reflexes: 20,
+              gk_handling: 20,
+              composure: 20,
+            },
+          },
+          positionKey: 'SUB',
+          teamName: 'HomeFC',
+        },
+      ],
+    ]);
+
+    const engine = new MatchEngine(
+      home,
+      away,
+      [
+        {
+          minute: 120,
+          type: 'swap',
+          playerId: starterOutId,
+          newPlayerId: specialistKickerId,
+        },
+        {
+          minute: 120,
+          type: 'swap',
+          playerId: starterGkId,
+          newPlayerId: specialistGkId,
+        },
+      ],
+      [],
+      subs,
+    );
+
+    // Run extra time from a 1-1 draw (subs fire at minute 120 inside simulateExtraTime).
+    engine.homeScore = 1;
+    engine.awayScore = 1;
+    (engine as any).phase = 'match';
+    engine.simulateExtraTime();
+
+    // Verify both 120th-minute subs are on the pitch and the specialist kicker ranks #1.
+    const kickers = home.getOrderedPenaltyShootoutKickers();
+    expect((kickers[0].player as any).id).toBe(specialistKickerId);
+    expect(kickers.some((k) => (k.player as any).id === starterOutId)).toBe(false);
+    expect((home.getGoalkeeper()?.player as any).id).toBe(specialistGkId);
+
+    // Run shootout and verify the 120' specialist takes HomeFC's first kick and
+    // the 120' specialist GK defends AwayFC's kicks.
+    const events = engine.simulatePenaltyShootout();
+    const firstHomeKick = events.find(
+      (e) =>
+        (e.type === 'penalty_goal' || e.type === 'penalty_miss') &&
+        e.teamName === 'HomeFC',
+    );
+    const firstAwayKick = events.find(
+      (e) =>
+        (e.type === 'penalty_goal' || e.type === 'penalty_miss') &&
+        e.teamName === 'AwayFC',
+    );
+    expect(firstHomeKick?.playerId).toBe(specialistKickerId);
+    expect(firstAwayKick?.relatedPlayerId).toBe(specialistGkId);
+  });
+
   it('P0-5: checkAndGenerateInjury does not add uninjured players to injuredThisMatch', () => {
     const home = mk442Team('HomeFC', 100, 12);
     const away = mk442Team('AwayFC', 200, 12);

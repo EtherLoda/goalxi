@@ -55,6 +55,23 @@ describe('SubmitTacticsReqDto — trigger conditions survive the validation pipe
     expect(out.substitutions?.[0].condition).toBe('leading');
   });
 
+  it('allows extra-time substitutions up to minute 120 and rejects > 120', async () => {
+    const out = await run({
+      ...base,
+      substitutions: [
+        { minute: 120, out: 1007, in: 1012, condition: 'tied' },
+      ],
+    });
+    expect(out.substitutions?.[0].minute).toBe(120);
+
+    await expect(
+      run({
+        ...base,
+        substitutions: [{ minute: 121, out: 1007, in: 1012 }],
+      }),
+    ).rejects.toThrow();
+  });
+
   it('keeps every condition value the editor can send', async () => {
     // Two batches: the DTO caps the array at MATCH_MAX_SUBSTITUTIONS (3).
     const conditions = [

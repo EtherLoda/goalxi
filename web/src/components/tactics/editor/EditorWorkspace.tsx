@@ -58,6 +58,7 @@ interface EditorWorkspaceProps {
   onInvalidSetPieceDrop?: (reason: string) => void;
   // Events
   events: TacticalEvent[];
+  maxEventMinute?: number;
   starters: Player[];
   benchPlayers: Player[];
   pitchPlayers: Player[];
@@ -143,6 +144,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     onSetPieceTakerChange,
     onInvalidSetPieceDrop,
     events,
+    maxEventMinute,
     starters,
     benchPlayers,
     pitchPlayers,
@@ -263,6 +265,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
         benchPlayers={benchPlayers}
         pitchPlayers={pitchPlayers}
         disabled={isLocked}
+        maxMinute={maxEventMinute}
         onAddSub={onAddSub}
         onAddMove={onAddMove}
         onAddTacticChange={onAddTacticChange}
