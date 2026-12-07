@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import type { AcademySkill } from "@/lib/api";
+import type { AcademySkill, AcademySkillReveal } from "@/lib/api";
 import { CATEGORY_BARS, CATEGORY_COLORS, SKILL_MAX } from "@/components/player/skill-display";
 import { groupSkills, skillSpecsFor } from "@/components/player/skill-groups";
 import {
@@ -66,17 +66,25 @@ export function FogSkillRow({
   name,
   category,
   highlightSide = null,
+  newCurrent = false,
+  newPotential = false,
 }: {
   skill: AcademySkill;
   name: string;
   category: keyof typeof CATEGORY_BARS;
   highlightSide?: "current" | "potential" | null;
+  newCurrent?: boolean;
+  newPotential?: boolean;
 }) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const bothFogged = skill.current === null && skill.potential === null;
   const isCurrentHighlight = highlightSide === "current";
   const isPotentialHighlight = highlightSide === "potential";
   const isHighlighted = isCurrentHighlight || isPotentialHighlight;
+  const hasCurrentNew = isCurrentHighlight || newCurrent;
+  const hasPotentialNew = isPotentialHighlight || newPotential;
+  const hasAnyNew = hasCurrentNew || hasPotentialNew;
+  const newToneIsGold = isPotentialHighlight || (!isCurrentHighlight && hasPotentialNew && !hasCurrentNew);
 
   useEffect(() => {
     if (!isHighlighted || !rowRef.current) return;
@@ -95,15 +103,16 @@ export function FogSkillRow({
       )}
     >
       <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          <span className={clsx("truncate", isHighlighted && "text-on-surface")}>
-            {name}
-          </span>
-          {isHighlighted ? (
+        <span className={clsx("truncate", isHighlighted && "text-on-surface")}>
+          {name}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums">
+          {hasAnyNew ? (
             <span
               className={clsx(
-                "shrink-0 rounded px-1 py-px font-label text-[9px] font-black tracking-widest animate-pulse",
-                isPotentialHighlight
+                "rounded px-1 py-px font-label text-[9px] font-black leading-none tracking-wider",
+                isHighlighted && "animate-pulse",
+                newToneIsGold
                   ? "bg-signal-gold/20 text-signal-gold"
                   : "bg-primary/20 text-primary",
               )}
@@ -111,29 +120,28 @@ export function FogSkillRow({
               NEW
             </span>
           ) : null}
-        </span>
-        <span
-          className={clsx(
-            "shrink-0 tabular-nums",
-            bothFogged ? "text-on-surface-variant/60" : CATEGORY_COLORS[category],
-          )}
-        >
           <span
-            className={clsx(
-              isCurrentHighlight && "font-black text-primary",
-            )}
+            className={
+              bothFogged ? "text-on-surface-variant/60" : CATEGORY_COLORS[category]
+            }
           >
-            {skill.current === null ? "?" : Math.floor(skill.current)}
-          </span>
-          <span className="text-on-surface-variant/60">/</span>
-          <span
-            className={clsx(
-              isPotentialHighlight
-                ? "font-black text-signal-gold"
-                : "text-on-surface-variant/60",
-            )}
-          >
-            {skill.potential === null ? "?" : Math.floor(skill.potential)}
+            <span
+              className={clsx(
+                hasCurrentNew && "font-black text-primary",
+              )}
+            >
+              {skill.current === null ? "?" : Math.floor(skill.current)}
+            </span>
+            <span className="text-on-surface-variant/60">/</span>
+            <span
+              className={clsx(
+                hasPotentialNew
+                  ? "font-black text-signal-gold"
+                  : "text-on-surface-variant/60",
+              )}
+            >
+              {skill.potential === null ? "?" : Math.floor(skill.potential)}
+            </span>
           </span>
         </span>
       </div>
@@ -152,6 +160,7 @@ export function AcademySkillGrid({
   nameOf,
   columns = 4,
   highlightedSkill = null,
+  recentReveals = [],
 }: {
   skills: AcademySkill[];
   isGoalkeeper: boolean;
@@ -160,9 +169,18 @@ export function AcademySkillGrid({
   columns?: 2 | 4;
   /** Skill newly revealed by an observation action; draws a temporary glow. */
   highlightedSkill?: { key: string; side: "current" | "potential" } | null;
+  /** Persistent NEW badges from the latest weekly training update or current session. */
+  recentReveals?: AcademySkillReveal[];
 }) {
   const t = useTranslations("squad.skills");
   const byKey = new Map(skills.map((skill) => [skill.key, skill]));
+  const recentSides = new Map<string, { current: boolean; potential: boolean }>();
+  for (const item of recentReveals) {
+    const entry = recentSides.get(item.skill) ?? { current: false, potential: false };
+    if (item.side === "potential") entry.potential = true;
+    else entry.current = true;
+    recentSides.set(item.skill, entry);
+  }
   const groups = groupSkills(skillSpecsFor(isGoalkeeper));
   return (
     <div
@@ -187,6 +205,7 @@ export function AcademySkillGrid({
             {group.specs.map((spec) => {
               const skill = byKey.get(spec.key);
               if (!skill) return null;
+              const recent = recentSides.get(skill.key);
               return (
                 <FogSkillRow
                   key={skill.key}
@@ -198,6 +217,8 @@ export function AcademySkillGrid({
                       ? highlightedSkill.side
                       : null
                   }
+                  newCurrent={Boolean(recent?.current)}
+                  newPotential={Boolean(recent?.potential)}
                 />
               );
             })}

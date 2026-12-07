@@ -11,6 +11,11 @@ export interface AcademySkill {
   potential: number | null;
 }
 
+export interface AcademySkillReveal {
+  skill: string;
+  side: "current" | "potential";
+}
+
 export interface AcademyPlayer {
   id: number;
   name: string;
@@ -36,6 +41,8 @@ export interface AcademyPlayer {
   slotIndex: number | null;
   awareness: number;
   skills: AcademySkill[];
+  /** Skills newly revealed in the academy's latest settled training week. */
+  recentReveals?: AcademySkillReveal[];
   lastTraining: {
     season: number;
     week: number;

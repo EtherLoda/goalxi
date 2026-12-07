@@ -11,6 +11,7 @@ import {
   api,
   type AcademyObservationReveal,
   type AcademyPlayerDetail,
+  type AcademySkillReveal,
 } from "@/lib/api";
 import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
 import { AcademySkillGrid, FogLegend } from "@/components/academy/AcademyFog";
@@ -43,6 +44,7 @@ export default function AcademyDossierPage() {
   const [lastReveal, setLastReveal] = useState<
     (AcademyObservationReveal & { kind: "physical" | "review" }) | null
   >(null);
+  const [sessionReveals, setSessionReveals] = useState<AcademySkillReveal[]>([]);
   const [highlight, setHighlight] = useState<AcademyObservationReveal | null>(null);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
@@ -120,6 +122,14 @@ export default function AcademyDossierPage() {
       if (revealed) {
         setLastReveal({ ...revealed, kind });
         setHighlight(revealed);
+        if (revealed.skill) {
+          const { key, side } = revealed.skill;
+          setSessionReveals((prev) =>
+            prev.some((r) => r.skill === key && r.side === side)
+              ? prev
+              : [...prev, { skill: key, side }],
+          );
+        }
       }
       if (kind === "physical" && revealed?.skill) {
         setToast({
@@ -238,15 +248,6 @@ export default function AcademyDossierPage() {
                       GK
                     </span>
                   ) : null}
-                  <span className="rounded-md border border-tertiary/30 bg-tertiary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-tertiary">
-                    {t("player.youthChip")}
-                  </span>
-                  {detail.slotIndex !== null ? (
-                    <span className="inline-flex items-center gap-micro rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-primary">
-                      <AppIcon name="fitness_center" className="text-kicker" />
-                      {t("training.inSlot", { n: detail.slotIndex + 1 })}
-                    </span>
-                  ) : null}
                 </div>
 
                 <div className="mt-tight grid grid-cols-2 gap-x-gutter gap-y-tight">
@@ -270,37 +271,42 @@ export default function AcademyDossierPage() {
                     </MetaCell>
                   </div>
                   {showClubTenureRow ? (
-                    <>
+                    <div className="col-span-2">
                       <MetaCell label={tProfile("joinedAt")}>
-                        <span className="tabular-nums text-on-surface">
-                          {joinedDateLabel ?? "—"}
-                        </span>
-                      </MetaCell>
-                      <MetaCell label={tProfile("timeAtClub")}>
-                        {tenure ? (
-                          tenure.seasons > 0 ? (
+                        {(() => {
+                          const tenureText = tenure
+                            ? tenure.seasons > 0
+                              ? tProfile("tenureSeasonsDays", {
+                                  s: tenure.seasons,
+                                  d: tenure.days,
+                                })
+                              : tProfile("tenureDays", { d: tenure.days })
+                            : null;
+                          const label =
+                            joinedDateLabel && tenureText
+                              ? tProfile("joinedWithTenure", {
+                                  date: joinedDateLabel,
+                                  tenure: tenureText,
+                                })
+                              : joinedDateLabel ?? tenureText ?? "—";
+                          return tenure && tenure.seasons > 0 ? (
                             <Tooltip
                               label={tProfile("tenureTotalDays", {
                                 days: tenure.totalDays,
                               })}
                             >
                               <span className="tabular-nums text-on-surface">
-                                {tProfile("tenureSeasonsDays", {
-                                  s: tenure.seasons,
-                                  d: tenure.days,
-                                })}
+                                {label}
                               </span>
                             </Tooltip>
                           ) : (
                             <span className="tabular-nums text-on-surface">
-                              {tProfile("tenureDays", { d: tenure.days })}
+                              {label}
                             </span>
-                          )
-                        ) : (
-                          "—"
-                        )}
+                          );
+                        })()}
                       </MetaCell>
-                    </>
+                    </div>
                   ) : null}
                 </div>
               </div>
@@ -340,6 +346,7 @@ export default function AcademyDossierPage() {
                 nameOf={(key) => tSkills(key)}
                 columns={2}
                 highlightedSkill={highlight?.skill ?? null}
+                recentReveals={[...(detail.recentReveals ?? []), ...sessionReveals]}
               />
             </div>
           </div>
@@ -414,7 +421,6 @@ export default function AcademyDossierPage() {
                 {t("player.observePoints", { points: observationPoints, max: observationMax })}
               </span>
             </div>
-            <p className="mt-2 text-label leading-relaxed text-on-surface-variant">{t("player.observeHint")}</p>
             <div className="mt-panel flex gap-tight">
               <button
                 type="button"

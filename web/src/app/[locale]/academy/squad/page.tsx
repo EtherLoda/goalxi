@@ -246,37 +246,42 @@ function SquadPageInner() {
                       />
                     </MetaCell>
                     {selectedJoinedDate || selectedTenure ? (
-                      <>
+                      <div className="col-span-2">
                         <MetaCell label={tProfile("joinedAt")}>
-                          <span className="tabular-nums text-on-surface">
-                            {selectedJoinedDate ?? "—"}
-                          </span>
-                        </MetaCell>
-                        <MetaCell label={tProfile("timeAtClub")}>
-                          {selectedTenure ? (
-                            selectedTenure.seasons > 0 ? (
+                          {(() => {
+                            const tenureText = selectedTenure
+                              ? selectedTenure.seasons > 0
+                                ? tProfile("tenureSeasonsDays", {
+                                    s: selectedTenure.seasons,
+                                    d: selectedTenure.days,
+                                  })
+                                : tProfile("tenureDays", { d: selectedTenure.days })
+                              : null;
+                            const label =
+                              selectedJoinedDate && tenureText
+                                ? tProfile("joinedWithTenure", {
+                                    date: selectedJoinedDate,
+                                    tenure: tenureText,
+                                  })
+                                : selectedJoinedDate ?? tenureText ?? "—";
+                            return selectedTenure && selectedTenure.seasons > 0 ? (
                               <Tooltip
                                 label={tProfile("tenureTotalDays", {
                                   days: selectedTenure.totalDays,
                                 })}
                               >
                                 <span className="tabular-nums text-on-surface">
-                                  {tProfile("tenureSeasonsDays", {
-                                    s: selectedTenure.seasons,
-                                    d: selectedTenure.days,
-                                  })}
+                                  {label}
                                 </span>
                               </Tooltip>
                             ) : (
                               <span className="tabular-nums text-on-surface">
-                                {tProfile("tenureDays", { d: selectedTenure.days })}
+                                {label}
                               </span>
-                            )
-                          ) : (
-                            "—"
-                          )}
+                            );
+                          })()}
                         </MetaCell>
-                      </>
+                      </div>
                     ) : null}
                   </div>
                 </div>
@@ -294,16 +299,11 @@ function SquadPageInner() {
                   skills={selected.skills}
                   isGoalkeeper={selected.isGoalkeeper}
                   nameOf={(key) => tSkills(key)}
+                  recentReveals={selected.recentReveals}
                 />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {selected.slotIndex !== null ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-label text-[10px] font-black uppercase tracking-[0.14em] text-primary">
-                    <AppIcon name="fitness_center" className="text-[12px]" />
-                    {t("training.inSlot", { n: selected.slotIndex + 1 })}
-                  </span>
-                ) : null}
                 <Link
                   href={"/" + locale + "/academy/squad/" + selected.id}
                   className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 font-label text-[10px] font-black uppercase tracking-[0.14em] text-on-surface-variant transition-colors hover:border-primary/40 hover:text-primary"

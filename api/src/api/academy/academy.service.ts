@@ -129,6 +129,11 @@ export interface AcademySkillDto {
   potential: number | null;
 }
 
+export interface AcademySkillRevealDto {
+  skill: string;
+  side: 'current' | 'potential';
+}
+
 export interface AcademyPlayerDto {
   id: number;
   name: string;
@@ -154,6 +159,8 @@ export interface AcademyPlayerDto {
   slotIndex: number | null;
   awareness: number;
   skills: AcademySkillDto[];
+  /** Skills newly revealed in the academy's latest settled training week. */
+  recentReveals: AcademySkillRevealDto[];
   lastTraining: {
     season: number;
     week: number;
@@ -460,18 +467,24 @@ export class AcademyService implements OnModuleInit {
       where: { academyId: academy.id },
       order: { id: 'ASC' },
     });
-    const { season, week } = this.seasonWeek();
-    const logs = players.length
-      ? await this.logRepo.find({
-          where: { season, week, playerId: In(players.map((p) => p.id)) },
-        })
-      : [];
-    const logByPlayer = new Map(logs.map((row) => [row.playerId, row]));
+    const latestLogs = players.length
+      ? await this.latestSettledLogs(
+          team.id,
+          players.map((p) => p.id),
+        )
+      : new Map<number, YouthTrainingLogEntity>();
     const slots = academy.slotPlayerIds ?? [];
     const bench = await this.seniorMedians(team.id);
-    return players.map((player) =>
-      this.playerDto(player, slots.indexOf(player.id), logByPlayer.get(player.id), bench),
-    );
+    return players.map((player) => {
+      const latestLog = latestLogs.get(player.id);
+      return this.playerDto(
+        player,
+        slots.indexOf(player.id),
+        latestLog,
+        bench,
+        this.extractLogReveals(latestLog),
+      );
+    });
   }
 
   async playerDetail(userId: Uuid, playerId: number) {
@@ -479,15 +492,37 @@ export class AcademyService implements OnModuleInit {
     const academy = await this.requireAcademy(team);
     const player = await this.requireYouth(team, playerId);
     const { season, week } = this.seasonWeek();
-    const history = await this.logRepo.find({
-      where: { playerId: player.id },
-      order: { season: 'DESC', week: 'DESC' },
-      take: 8,
-    });
+    const [history, latestSettled] = await Promise.all([
+      this.logRepo.find({
+        where: { playerId: player.id },
+        order: { season: 'DESC', week: 'DESC' },
+        take: 8,
+      }),
+      typeof this.logRepo.findOne === 'function'
+        ? this.logRepo.findOne({
+            where: { teamId: team.id },
+            order: { season: 'DESC', week: 'DESC' },
+            select: ['season', 'week'],
+          })
+        : Promise.resolve(null),
+    ]);
+    const latestPlayerLog =
+      latestSettled &&
+      history[0] &&
+      history[0].season === latestSettled.season &&
+      history[0].week === latestSettled.week
+        ? history[0]
+        : undefined;
     const slots = academy.slotPlayerIds ?? [];
     const bench = await this.seniorMedians(team.id);
     return {
-      ...this.playerDto(player, slots.indexOf(player.id), history[0], bench),
+      ...this.playerDto(
+        player,
+        slots.indexOf(player.id),
+        history[0],
+        bench,
+        this.extractLogReveals(latestPlayerLog),
+      ),
       season,
       week,
       history: history.map((row) => ({
@@ -1951,11 +1986,67 @@ export class AcademyService implements OnModuleInit {
     }
   }
 
+  /**
+   * Load the latest settled training week's log rows for this academy,
+   * keyed by playerId. Used so weekly training NEW badges persist from
+   * Friday settlement all the way until the next training settlement.
+   */
+  private async latestSettledLogs(
+    teamId: number,
+    playerIds: number[],
+  ): Promise<Map<number, YouthTrainingLogEntity>> {
+    if (playerIds.length === 0 || typeof this.logRepo.findOne !== 'function') {
+      return new Map();
+    }
+    const latest = await this.logRepo.findOne({
+      where: { teamId },
+      order: { season: 'DESC', week: 'DESC' },
+      select: ['season', 'week'],
+    });
+    if (!latest) return new Map();
+    const logs = await this.logRepo.find({
+      where: {
+        teamId,
+        season: latest.season,
+        week: latest.week,
+        playerId: In(playerIds),
+      },
+    });
+    return new Map(logs.map((row) => [row.playerId, row]));
+  }
+
+  private extractLogReveals(
+    log: YouthTrainingLogEntity | undefined,
+  ): AcademySkillRevealDto[] {
+    const b = log?.breakdown ?? null;
+    if (!b) return [];
+    const raw: AcademySkillRevealDto[] =
+      b.revealedDetails && b.revealedDetails.length > 0
+        ? b.revealedDetails
+        : (b.revealed ?? []).map((skill) => ({
+            skill,
+            side: 'current' as const,
+          }));
+    const seen = new Set<string>();
+    const out: AcademySkillRevealDto[] = [];
+    for (const item of raw) {
+      if (!item?.skill) continue;
+      const side: 'current' | 'potential' =
+        item.side === 'potential' ? 'potential' : 'current';
+      const dedupeKey = `${item.skill}:${side}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      out.push({ skill: item.skill, side });
+    }
+    return out;
+  }
+
   private playerDto(
     player: YouthPlayerEntity,
     slotIndex: number,
     lastLog: YouthTrainingLogEntity | undefined,
     bench: Map<string, number>,
+    recentReveals: AcademySkillRevealDto[] = [],
   ): AcademyPlayerDto {
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
     const fog = this.fogOf(player);
@@ -1996,6 +2087,7 @@ export class AcademyService implements OnModuleInit {
       slotIndex: slotIndex >= 0 ? slotIndex : null,
       awareness: fogAwareness(fog, keys),
       skills: keys.map((key) => this.skillDto(player, fog, key)),
+      recentReveals: recentReveals.filter((item) => keys.includes(item.skill)),
       lastTraining: lastLog
         ? {
             season: lastLog.season,

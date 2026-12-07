@@ -82,6 +82,19 @@ export function AcademyPlayerRow({
           >
             {displayPlayerName(player, locale)}
           </Link>
+          {(player.recentReveals?.length ?? 0) > 0 ? (
+            <Tooltip label={t("youth.academy.recentRevealHint")} side="bottom">
+              <span
+                className={clsx(
+                  "h-1.5 w-1.5 shrink-0 rounded-full",
+                  player.recentReveals?.some((r) => r.side === "potential")
+                    ? "bg-signal-gold shadow-[0_0_6px_rgba(251,191,36,0.75)]"
+                    : "bg-primary shadow-[0_0_6px_rgba(0,228,121,0.75)]",
+                )}
+                aria-label={t("youth.academy.recentRevealHint")}
+              />
+            </Tooltip>
+          ) : null}
           {/* Same marker set and order as the senior SquadPlayerRow:
               injury, goalkeeper, specialty. */}
           {player.injury ? (

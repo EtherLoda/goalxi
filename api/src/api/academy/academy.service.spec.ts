@@ -762,5 +762,36 @@ describe('AcademyService fixtures & notifications', () => {
       expect(res.revealed.potentialLevel).toBe(14);
       expect(res.revealed.skill).toBeNull();
     });
+
+    it('includes recentReveals only from the academy latest settled week', async () => {
+      const { service } = buildObserveHarness();
+      const logRepo = (service as any).logRepo;
+
+      // Academy latest settled week is S1 W4; player's latest log matches S1 W4.
+      logRepo.findOne.mockResolvedValue({ season: 1, week: 4 });
+      logRepo.find.mockResolvedValue([
+        {
+          playerId: 77,
+          season: 1,
+          week: 4,
+          skillKey: 'pace',
+          tpGranted: 12,
+          exposureMinutes: 90,
+          breakdown: {
+            revealedDetails: [{ skill: 'pace', side: 'potential' }],
+          },
+        },
+      ]);
+
+      const detail = await service.playerDetail('user-1' as any, 77);
+      expect(detail.recentReveals).toEqual([
+        { skill: 'pace', side: 'potential' },
+      ]);
+
+      // Once S1 W5 settles, an older S1 W4 player log no longer surfaces NEW badges.
+      logRepo.findOne.mockResolvedValue({ season: 1, week: 5 });
+      const detailAfterNextTick = await service.playerDetail('user-1' as any, 77);
+      expect(detailAfterNextTick.recentReveals).toEqual([]);
+    });
   });
 });
