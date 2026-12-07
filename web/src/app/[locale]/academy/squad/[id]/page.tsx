@@ -243,6 +243,36 @@ export default function AcademyDossierPage() {
                     <span className="font-bold text-on-surface">{academyName ?? "—"}</span>
                   </Link>
 
+                  <span
+                    className={clsx(
+                      "inline-flex items-center gap-1.5 rounded-full border px-tight py-micro font-label text-kicker transition-all duration-500 motion-reduce:transition-none",
+                      potentialHighlighted
+                        ? "border-signal-gold/50 bg-signal-gold/15 ring-1 ring-signal-gold/40 shadow-[0_0_16px_rgba(251,191,36,0.22)]"
+                        : detail.potentialKnown
+                          ? "border-primary/25 bg-primary/[0.08]"
+                          : "border-white/[0.08] bg-white/[0.04]",
+                    )}
+                  >
+                    <span className="uppercase tracking-[0.08em] text-outline">{t("player.potential")}</span>
+                    {potentialHighlighted ? (
+                      <span className="rounded bg-signal-gold/25 px-1 py-px text-[9px] font-black leading-none tracking-wider text-signal-gold animate-pulse">
+                        NEW
+                      </span>
+                    ) : null}
+                    <span
+                      className={clsx(
+                        "font-bold",
+                        potentialHighlighted
+                          ? "text-signal-gold"
+                          : detail.potentialKnown
+                            ? "text-primary"
+                            : "text-on-surface-variant",
+                      )}
+                    >
+                      <PotentialLevelLabel level={detail.potentialLevel} fallback={t("player.unknown")} />
+                    </span>
+                  </span>
+
                   {detail.isGoalkeeper ? (
                     <span className="rounded-md border border-secondary/30 bg-secondary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-secondary">
                       GK
@@ -250,63 +280,43 @@ export default function AcademyDossierPage() {
                   ) : null}
                 </div>
 
-                <div className="mt-tight grid grid-cols-2 gap-x-gutter gap-y-tight">
+                <div className="mt-tight flex flex-wrap items-start gap-x-gutter gap-y-tight">
                   <MetaCell label={t("age")}>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</MetaCell>
-                  <div
-                    className={clsx(
-                      "rounded-lg transition-all duration-500 motion-reduce:transition-none",
-                      potentialHighlighted &&
-                        "-m-1.5 bg-signal-gold/10 p-1.5 ring-1 ring-signal-gold/45 shadow-[0_0_16px_rgba(251,191,36,0.18)]",
-                    )}
-                  >
-                    <MetaCell label={t("player.potential")}>
-                      <span className="inline-flex items-center gap-1.5 text-primary">
-                        <PotentialLevelLabel level={detail.potentialLevel} fallback={t("player.unknown")} />
-                        {potentialHighlighted ? (
-                          <span className="rounded bg-signal-gold/20 px-1 py-px font-label text-[9px] font-black tracking-widest text-signal-gold animate-pulse">
-                            NEW
-                          </span>
-                        ) : null}
-                      </span>
-                    </MetaCell>
-                  </div>
                   {showClubTenureRow ? (
-                    <div className="col-span-2">
-                      <MetaCell label={tProfile("joinedAt")}>
-                        {(() => {
-                          const tenureText = tenure
-                            ? tenure.seasons > 0
-                              ? tProfile("tenureSeasonsDays", {
-                                  s: tenure.seasons,
-                                  d: tenure.days,
-                                })
-                              : tProfile("tenureDays", { d: tenure.days })
-                            : null;
-                          const label =
-                            joinedDateLabel && tenureText
-                              ? tProfile("joinedWithTenure", {
-                                  date: joinedDateLabel,
-                                  tenure: tenureText,
-                                })
-                              : joinedDateLabel ?? tenureText ?? "—";
-                          return tenure && tenure.seasons > 0 ? (
-                            <Tooltip
-                              label={tProfile("tenureTotalDays", {
-                                days: tenure.totalDays,
-                              })}
-                            >
-                              <span className="tabular-nums text-on-surface">
-                                {label}
-                              </span>
-                            </Tooltip>
-                          ) : (
+                    <MetaCell label={tProfile("joinedAt")}>
+                      {(() => {
+                        const tenureText = tenure
+                          ? tenure.seasons > 0
+                            ? tProfile("tenureSeasonsDays", {
+                                s: tenure.seasons,
+                                d: tenure.days,
+                              })
+                            : tProfile("tenureDays", { d: tenure.days })
+                          : null;
+                        const label =
+                          joinedDateLabel && tenureText
+                            ? tProfile("joinedWithTenure", {
+                                date: joinedDateLabel,
+                                tenure: tenureText,
+                              })
+                            : joinedDateLabel ?? tenureText ?? "—";
+                        return tenure && tenure.seasons > 0 ? (
+                          <Tooltip
+                            label={tProfile("tenureTotalDays", {
+                              days: tenure.totalDays,
+                            })}
+                          >
                             <span className="tabular-nums text-on-surface">
                               {label}
                             </span>
-                          );
-                        })()}
-                      </MetaCell>
-                    </div>
+                          </Tooltip>
+                        ) : (
+                          <span className="tabular-nums text-on-surface">
+                            {label}
+                          </span>
+                        );
+                      })()}
+                    </MetaCell>
                   ) : null}
                 </div>
               </div>

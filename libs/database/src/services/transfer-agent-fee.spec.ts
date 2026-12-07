@@ -18,40 +18,40 @@ describe("transfer-agent-fee", () => {
     expect(TRANSFER_AGENT_FEE_FULL_TENURE_DAYS).toBe(231);
   });
 
-  it("evaluates the single continuous linear formula from 15% down to 5% for non-mother-club players", () => {
-    // Day 0 -> 15%
+  it("evaluates the single continuous linear formula from 12% down to 3% for non-mother-club players", () => {
+    // Day 0 -> 12%
     expect(calculateTransferAgentFeeRate(0)).toBeCloseTo(
       TRANSFER_AGENT_FEE_MAX_RATE,
       8,
     );
-    // 1 season (77d) -> 11.6667%
+    // 1 season (77d) -> 9%
     expect(calculateTransferAgentFeeRate(77)).toBeCloseTo(
-      0.05 + (0.1 * 2) / 3,
+      0.03 + (0.09 * 2) / 3,
       8,
     );
-    // 132 days -> 0.05 + 0.10 * (1 - 132/231) = 0.05 + 0.10 * (3/7) ≈ 9.2857%
+    // 132 days -> 0.03 + 0.09 * (1 - 132/231) = 0.03 + 0.09 * (3/7) ≈ 6.8571%
     expect(calculateTransferAgentFeeRate(132)).toBeCloseTo(
-      0.05 + (0.1 * 3) / 7,
+      0.03 + (0.09 * 3) / 7,
       8,
     );
-    // 2 seasons (154d) -> 8.3333%
+    // 2 seasons (154d) -> 6%
     expect(calculateTransferAgentFeeRate(154)).toBeCloseTo(
-      0.05 + 0.1 / 3,
+      0.03 + 0.09 / 3,
       8,
     );
-    // 3 seasons (231d) -> fixed 5%
+    // 3 seasons (231d) -> fixed 3%
     expect(calculateTransferAgentFeeRate(231)).toBeCloseTo(
       TRANSFER_AGENT_FEE_MIN_RATE,
       8,
     );
-    // Beyond 3 seasons -> stays fixed at 5%
+    // Beyond 3 seasons -> stays fixed at 3%
     expect(calculateTransferAgentFeeRate(500)).toBeCloseTo(
       TRANSFER_AGENT_FEE_MIN_RATE,
       8,
     );
   });
 
-  it("always charges fixed 5% when selling a mother-club player regardless of days held", () => {
+  it("always charges fixed 3% when selling a mother-club player regardless of days held", () => {
     expect(calculateTransferAgentFeeRate(0, true)).toBeCloseTo(
       TRANSFER_AGENT_FEE_MIN_RATE,
       8,
@@ -67,9 +67,9 @@ describe("transfer-agent-fee", () => {
 
     const day0MotherClub = calculateTransferAgentFee(1_000_000, 0, true);
     expect(day0MotherClub.isMotherClub).toBe(true);
-    expect(day0MotherClub.rate).toBeCloseTo(0.05, 8);
-    expect(day0MotherClub.fee).toBe(50_000);
-    expect(day0MotherClub.netProceeds).toBe(950_000);
+    expect(day0MotherClub.rate).toBeCloseTo(0.03, 8);
+    expect(day0MotherClub.fee).toBe(30_000);
+    expect(day0MotherClub.netProceeds).toBe(970_000);
   });
 
   it("identifies mother-club sales accurately via isSellingFromMotherClub", () => {
@@ -106,16 +106,16 @@ describe("transfer-agent-fee", () => {
 
   it("calculates rounded agent fee and net seller proceeds accurately", () => {
     const day0 = calculateTransferAgentFee(1_000_000, 0);
-    expect(day0.fee).toBe(150_000);
-    expect(day0.netProceeds).toBe(850_000);
+    expect(day0.fee).toBe(120_000);
+    expect(day0.netProceeds).toBe(880_000);
 
     const day132 = calculateTransferAgentFee(1_000_000, 132);
-    expect(day132.fee).toBe(92_857);
-    expect(day132.netProceeds).toBe(907_143);
+    expect(day132.fee).toBe(68_571);
+    expect(day132.netProceeds).toBe(931_429);
 
     const day231 = calculateTransferAgentFee(1_000_000, 231);
-    expect(day231.fee).toBe(50_000);
-    expect(day231.netProceeds).toBe(950_000);
+    expect(day231.fee).toBe(30_000);
+    expect(day231.netProceeds).toBe(970_000);
 
     const zeroAmount = calculateTransferAgentFee(0, 10);
     expect(zeroAmount.fee).toBe(0);

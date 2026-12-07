@@ -97,6 +97,7 @@ export * from "./services/potential";
 export * from "./services/transfer-market-sale";
 export * from "./services/transfer-compare";
 export * from "./services/transfer-agent-fee";
+export * from "./services/transfer-solidarity";
 export * from "./services/skill-tier";
 export * from "./services/injury-recovery-calculator";
 export * from "./services/scout-generator";

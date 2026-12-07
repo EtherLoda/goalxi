@@ -2,13 +2,13 @@ import { NumberField } from '@/decorators/field.decorators';
 import { IsOptional, Min } from 'class-validator';
 
 export class CreateAuctionReqDto {
-  @NumberField()
+  @NumberField({ int: true })
   playerId: number;
 
-  @NumberField({ min: 1 })
+  @NumberField({ int: true, min: 1 })
   startPrice: number;
 
-  @NumberField({ min: 1 })
+  @NumberField({ int: true, min: 1 })
   buyoutPrice: number;
 
   @IsOptional()

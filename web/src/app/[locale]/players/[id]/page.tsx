@@ -18,6 +18,7 @@ import { PlayerOwnerActionsPanel } from "@/components/player/profile/PlayerOwner
 import { PositionChip } from "@/components/player/profile/PlayerLabelModals";
 import { Toast } from "@/components/academy/AcademyUi";
 import { playerEpilogueKey } from "@/lib/player-epilogue";
+import { estimateTransferFeeBreakdown } from "@/lib/transfer-fees";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -40,6 +41,16 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
   // transfer-compare-plan.md §8: a start price far above recent sales
   // usually means nobody bids.
   const tooHigh = marketP75 !== null && Number.isFinite(startValue) && startValue > marketP75 * 1.5;
+  const validStart = Number.isFinite(startValue) && startValue > 0 ? startValue : 0;
+  const feeBreakdown = estimateTransferFeeBreakdown({
+    amount: validStart,
+    sellerTeamId: player.teamId,
+    daysAtClub: player.daysAtClub,
+    isMotherClub: player.isMotherClub,
+    motherClubId: player.motherClubId,
+    previousClubId: player.previousClubId,
+    previousClubDays: player.previousClubDays,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,7 +156,8 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
                 value={startPrice}
                 onChange={(e) => setStartPrice(e.target.value)}
                 placeholder="0"
-                min={0}
+                min={1}
+                step={1}
                 className="w-full bg-ink-850 border border-edge/40 rounded-lg pl-7 pr-3 py-2.5 text-frost font-headline text-sm placeholder:text-faint focus:outline-none focus:border-accent/60 transition-colors"
               />
             </div>
@@ -154,6 +166,47 @@ function ListPlayerModal({ player, onClose, onSuccess }: ListPlayerModalProps) {
           {tooHigh ? (
             <p className="text-xs text-amber-300">{t("transfers.compare.startTooHigh")}</p>
           ) : null}
+
+          <div className="rounded-xl border border-edge/20 bg-ink-700/60 p-3 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between text-muted">
+              <span>
+                {t("squad.transfer.agentFee")} ({(feeBreakdown.agentRate * 100).toFixed(1)}%)
+              </span>
+              <span className="font-mono tabular-nums text-on-surface-variant">
+                {validStart > 0 ? `-${formatCurrency(feeBreakdown.agentFee)}` : "—"}
+              </span>
+            </div>
+            {feeBreakdown.motherRate > 0 ? (
+              <div className="flex items-center justify-between text-muted">
+                <span className="truncate pr-2">
+                  {t("squad.transfer.motherClubShare")} ({Math.round(feeBreakdown.motherRate * 100)}%)
+                  {player.motherClubName ? ` · ${player.motherClubName}` : ""}
+                </span>
+                <span className="shrink-0 font-mono tabular-nums text-signal-gold">
+                  {validStart > 0 ? `-${formatCurrency(feeBreakdown.motherFee)}` : "—"}
+                </span>
+              </div>
+            ) : null}
+            {feeBreakdown.previousRate > 0 ? (
+              <div className="flex items-center justify-between text-muted">
+                <span className="truncate pr-2">
+                  {t("squad.transfer.previousClubShare")} ({Math.round(feeBreakdown.previousRate * 100)}%)
+                  {player.previousClubName ? ` · ${player.previousClubName}` : ""}
+                </span>
+                <span className="shrink-0 font-mono tabular-nums text-signal-gold">
+                  {validStart > 0 ? `-${formatCurrency(feeBreakdown.previousFee)}` : "—"}
+                </span>
+              </div>
+            ) : null}
+            <div className="flex items-center justify-between border-t border-white/10 pt-1.5 font-bold">
+              <span className="text-frost">{t("squad.transfer.estimatedNet")}</span>
+              <span className="font-mono tabular-nums text-primary">
+                {validStart > 0
+                  ? formatCurrency(feeBreakdown.netProceeds)
+                  : `${(100 - feeBreakdown.totalRate * 100).toFixed(1)}%`}
+              </span>
+            </div>
+          </div>
 
           <div className="rounded-xl border border-edge/20 bg-ink-700/60 p-3">
             <TransferComparePanel

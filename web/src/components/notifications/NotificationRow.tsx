@@ -105,6 +105,12 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-white/20",
     text: "text-on-surface-variant",
   },
+  TRANSFER_SOLIDARITY_RECEIVED: {
+    icon: "sell",
+    bg: "bg-signal-gold/15",
+    border: "border-signal-gold/35",
+    text: "text-signal-gold",
+  },
   AUCTION_OUTBID: {
     icon: "gavel",
     bg: "bg-tertiary/10",
@@ -220,6 +226,7 @@ const TYPE_TO_KEY: Record<string, string> = {
   PLAYER_RECOVERED: "playerRecovered",
   PLAYER_PURCHASED: "playerPurchased",
   PLAYER_SOLD: "playerSold",
+  TRANSFER_SOLIDARITY_RECEIVED: "transferSolidarityMother",
   AUCTION_OUTBID: "auctionOutbid",
   AUCTION_WON: "auctionWon",
   AUCTION_LOST: "auctionLost",
@@ -238,9 +245,7 @@ const TYPE_TO_KEY: Record<string, string> = {
 };
 
 function formatAmount(amount: number): string {
-  if (amount >= 1000000) return `${(amount / 1000000).toFixed(1)}M`;
-  if (amount >= 1000) return `${(amount / 1000).toFixed(0)}K`;
-  return amount.toString();
+  return `$${Math.round(Number(amount)).toLocaleString()}`;
 }
 
 export function NotificationRow({
@@ -362,6 +367,10 @@ export function NotificationRow({
           fee: staffFee,
           salary: staffSalary,
           amount: data.amount != null ? formatAmount(data.amount) : "",
+          price:
+            data.transferPrice != null ? formatAmount(data.transferPrice) : "",
+          rate: data.rate ?? "",
+          buyer: data.buyerTeamName ?? "",
           newCapacity:
             data.newCapacity != null
               ? Number(data.newCapacity).toLocaleString()

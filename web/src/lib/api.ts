@@ -1068,6 +1068,10 @@ interface Player {
   id: number;
   teamId: number | null;
   motherClubId?: number | null;
+  motherClubName?: string | null;
+  previousClubId?: number | null;
+  previousClubName?: string | null;
+  previousClubDays?: number | null;
   isMotherClub?: boolean;
   /** Canonical game-day when the player joined his current club (from academy entry for youth graduates). */
   joinedTeamDay?: number | null;

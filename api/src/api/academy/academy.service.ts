@@ -35,7 +35,6 @@ import {
   YOUTH_SLOT_COUNT,
   YOUTH_TRAINING_FOCUSES,
   YOUTH_PHYSICAL_KEYS,
-  YOUTH_SELL_ON_PCT,
   canYouthPlayerTrainFocus,
   isYouthTrainingFocus,
   normalizeYouthTrainingFocus,
@@ -44,7 +43,6 @@ import {
   applyRatingDelta,
   promotionRatingPoints,
   academyCapacity,
-  sellOnExpirySeason,
   calculatePlayerPWI,
   currentGameDay,
   currentSeasonWeek,
@@ -1100,10 +1098,6 @@ export class AcademyService implements OnModuleInit {
         youthFog: {},
         academyProduct: true,
       });
-      // M3 sell-on: the academy keeps a slice of his next fee for three seasons.
-      senior.sellOnTeamId = team.id;
-      senior.sellOnPct = YOUTH_SELL_ON_PCT;
-      senior.sellOnExpiresSeason = sellOnExpirySeason(season);
       const savedSenior = await repos.playerRepo.save(senior);
 
       if (repos.playerEventRepo && savedSenior.id != null) {

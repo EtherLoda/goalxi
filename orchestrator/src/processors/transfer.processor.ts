@@ -11,6 +11,7 @@ import {
   calculatePlayerPWI,
   calculatePlayerWageFromSkills,
   calculateTransferAgentFee,
+  calculateTransferSolidarity,
   CoachPlayerAssignmentEntity,
   currentGameDay,
   FRAUD_WINDOW_DAYS,
@@ -26,7 +27,6 @@ import {
   PlayerTransactionEntity,
   resolvePlayerDaysHeld,
   scheduleSeasonWeek,
-  sellOnCut,
   stripPlayerFromTeamTactics,
   TeamEntity,
   TransactionEntity,
@@ -233,10 +233,20 @@ export class TransferProcessor extends WorkerHost {
       // fire the notifications outside the transaction.
       const settledContext: {
         buyerUserId?: string;
+        buyerTeamName?: string;
         sellerUserId?: string;
         playerName?: string;
         agentFee?: number;
         agentFeeRate?: number;
+        solidarityTotal?: number;
+        solidarityNotices?: Array<{
+          teamId: number;
+          userId: string;
+          amount: number;
+          ratePct: number;
+          isMotherClub: boolean;
+          isPreviousClub: boolean;
+        }>;
       } = {};
       await this.dataSource.transaction(async (manager) => {
         const auctionRepo = manager.getRepository(AuctionEntity);
@@ -364,8 +374,8 @@ export class TransferProcessor extends WorkerHost {
         // 4a. Tenure-based transfer agent commission (macro money sink).
         // Deducted from the seller's proceeds and removed from circulation
         // (not transferred to any club):
-        //   - Mother-club player (initial squad or academy graduate): fixed 5%.
-        //   - Signed player: 15% on day 0 tapering linearly to fixed 5% at
+        //   - Mother-club player (initial squad or academy graduate): fixed 3%.
+        //   - Signed player: 12% on day 0 tapering linearly to fixed 3% at
         //     >= 3 seasons (3 * DAYS_PER_YEAR = 231 days).
         const daysHeld = resolvePlayerDaysHeld(player, saleGameDay);
         const isMotherClub = isSellingFromMotherClub(player, sellerTeamId);
@@ -393,56 +403,81 @@ export class TransferProcessor extends WorkerHost {
           );
         }
 
-        // 4b. Sell-on clause (RFC 0002 M3). The academy that produced the
-        // player keeps a slice of his next fee for three seasons. The cut
-        // comes out of the seller's proceeds.
-        const clauseTeamId = player.sellOnTeamId;
-        const clausePct = player.sellOnPct ?? 0;
-        const clauseExpires = player.sellOnExpiresSeason ?? 0;
-        if (
-          clauseTeamId &&
-          clausePct > 0 &&
-          clauseExpires >= season &&
-          clauseTeamId !== sellerTeamId
-        ) {
-          const cut = sellOnCut(amount, clausePct);
-          if (cut > 0) {
-            const clauseFinance = await manager
-              .createQueryBuilder(FinanceEntity, 'finance')
-              .where('finance.teamId = :teamId', { teamId: clauseTeamId })
-              .setLock('pessimistic_write')
-              .getOne();
-            if (!clauseFinance) {
-              this.jobLog.warn(
-                `[TransferProcessor] Sell-on clause skipped: no finance row for team ${clauseTeamId}`,
-              );
-            } else {
-              sellerFinance.balance -= cut;
-              clauseFinance.balance += cut;
-              await financeRepo.save([sellerFinance, clauseFinance]);
-              await transactionRepo.save([
-                manager.create(TransactionEntity, {
-                  teamId: sellerTeamId,
-                  amount: -cut,
-                  type: TransactionType.TRANSFER_OUT,
-                  season,
-                  week: settlementWeek,
-                  description: `Sell-on clause paid for player ${playerId}`,
-                  relatedId: transactionId,
-                }),
-                manager.create(TransactionEntity, {
-                  teamId: clauseTeamId,
-                  amount: cut,
-                  type: TransactionType.TRANSFER_IN,
-                  season,
-                  week: settlementWeek,
-                  description: `Sell-on clause received for player ${playerId}`,
-                  relatedId: transactionId,
-                }),
-              ]);
-            }
+        // 4b. Senior transfer solidarity (mother club 2% + immediate previous
+        // club 0-3% by tenure, stackable up to 5% when both are the same club).
+        // Deducted from seller proceeds; when the buyer is itself the mother
+        // or previous club (buyback), reuse the already-locked `buyerFinance`.
+        const solidarity = calculateTransferSolidarity({
+          amount,
+          sellerTeamId,
+          motherClubId: player.motherClubId,
+          previousClubId: player.previousClubId,
+          previousClubDays: player.previousClubDays,
+        });
+        let solidarityPaidTotal = 0;
+        const solidarityPayoutsPaid: Array<{
+          teamId: number;
+          amount: number;
+          ratePct: number;
+          isMotherClub: boolean;
+          isPreviousClub: boolean;
+        }> = [];
+        for (const payout of solidarity.payouts) {
+          if (payout.amount <= 0) continue;
+          const recipientFinance =
+            payout.teamId === buyerTeamId
+              ? buyerFinance
+              : await manager
+                  .createQueryBuilder(FinanceEntity, 'finance')
+                  .where('finance.teamId = :teamId', { teamId: payout.teamId })
+                  .setLock('pessimistic_write')
+                  .getOne();
+          if (!recipientFinance) {
+            this.jobLog.warn(
+              `[TransferProcessor] Transfer solidarity skipped: no finance row for team ${payout.teamId}`,
+            );
+            continue;
           }
+          const roleLabel =
+            payout.isMotherClub && payout.isPreviousClub
+              ? 'mother & previous club'
+              : payout.isMotherClub
+                ? 'mother club'
+                : 'previous club';
+          const ratePct = Math.round(payout.rate * 100);
+          sellerFinance.balance -= payout.amount;
+          recipientFinance.balance += payout.amount;
+          await financeRepo.save([sellerFinance, recipientFinance]);
+          await transactionRepo.save([
+            manager.create(TransactionEntity, {
+              teamId: sellerTeamId,
+              amount: -payout.amount,
+              type: TransactionType.TRANSFER_OUT,
+              season,
+              week: settlementWeek,
+              description: `Transfer solidarity paid (${roleLabel} ${ratePct}%) for player ${playerId}`,
+              relatedId: transactionId,
+            }),
+            manager.create(TransactionEntity, {
+              teamId: payout.teamId,
+              amount: payout.amount,
+              type: TransactionType.TRANSFER_IN,
+              season,
+              week: settlementWeek,
+              description: `Transfer solidarity received (${roleLabel} ${ratePct}%) for player ${playerId}`,
+              relatedId: transactionId,
+            }),
+          ]);
+          solidarityPaidTotal += payout.amount;
+          solidarityPayoutsPaid.push({
+            teamId: payout.teamId,
+            amount: payout.amount,
+            ratePct,
+            isMotherClub: payout.isMotherClub,
+            isPreviousClub: payout.isPreviousClub,
+          });
         }
+
         const willBeMotherClub = Boolean(
           player.motherClubId &&
             buyerTeamId &&
@@ -451,6 +486,8 @@ export class TransferProcessor extends WorkerHost {
         player.sellOnTeamId = null;
         player.sellOnPct = null;
         player.sellOnExpiresSeason = null;
+        player.previousClubId = sellerTeamId;
+        player.previousClubDays = daysHeld;
         player.teamId = buyerTeamId;
         player.joinedTeamDay = saleGameDay;
         if (isMotherClub !== willBeMotherClub && player.currentSkills) {
@@ -675,6 +712,22 @@ export class TransferProcessor extends WorkerHost {
         )?.userId;
         const playerName = player.name;
 
+        const solidarityNotices: NonNullable<
+          typeof settledContext.solidarityNotices
+        > = [];
+        for (const paid of solidarityPayoutsPaid) {
+          const beneficiary = await teamRepo.findOne({
+            where: { id: paid.teamId },
+            select: ['userId'],
+          });
+          if (beneficiary?.userId) {
+            solidarityNotices.push({
+              ...paid,
+              userId: beneficiary.userId,
+            });
+          }
+        }
+
         this.jobLog.info(
           `[TransferProcessor] Successfully settled ${type}: Player ${playerId} transferred from Team ${sellerTeamId} to Team ${buyerTeamId} for ${amount}`,
         );
@@ -684,10 +737,13 @@ export class TransferProcessor extends WorkerHost {
         // commits when the callback returns without throwing.
         Object.assign(settledContext, {
           buyerUserId,
+          buyerTeamName: buyer.name,
           sellerUserId,
           playerName,
           agentFee,
           agentFeeRate,
+          solidarityTotal: solidarityPaidTotal,
+          solidarityNotices,
         });
       });
 
@@ -698,10 +754,13 @@ export class TransferProcessor extends WorkerHost {
       // is logged but does not throw.
       const {
         buyerUserId,
+        buyerTeamName,
         sellerUserId,
         playerName,
         agentFee,
         agentFeeRate,
+        solidarityTotal,
+        solidarityNotices,
       } = settledContext;
 
       if (buyerUserId) {
@@ -739,7 +798,8 @@ export class TransferProcessor extends WorkerHost {
               amount,
               agentFee,
               agentFeeRate,
-              netAmount: amount - (agentFee ?? 0),
+              solidarityTotal: solidarityTotal ?? 0,
+              netAmount: amount - (agentFee ?? 0) - (solidarityTotal ?? 0),
               fromTeamId: sellerTeamId,
               toTeamId: buyerTeamId,
             },
@@ -747,6 +807,39 @@ export class TransferProcessor extends WorkerHost {
         } catch (notifErr) {
           this.jobLog.warn(
             `[TransferProcessor] Seller notification failed for transaction ${transactionId}: ${
+              notifErr instanceof Error ? notifErr.message : String(notifErr)
+            }`,
+          );
+        }
+      }
+
+      for (const notice of solidarityNotices ?? []) {
+        const messageKey =
+          notice.isMotherClub && notice.isPreviousClub
+            ? 'notification.transferSolidarityBoth'
+            : notice.isMotherClub
+              ? 'notification.transferSolidarityMother'
+              : 'notification.transferSolidarityPrevious';
+        try {
+          await this.notificationService.create(
+            notice.userId,
+            NotificationType.TRANSFER_SOLIDARITY_RECEIVED,
+            messageKey,
+            {
+              playerId,
+              playerName,
+              amount: notice.amount,
+              transferPrice: amount,
+              rate: notice.ratePct,
+              buyerTeamId,
+              buyerTeamName: buyerTeamName ?? '',
+              fromTeamId: sellerTeamId,
+              toTeamId: buyerTeamId,
+            },
+          );
+        } catch (notifErr) {
+          this.jobLog.warn(
+            `[TransferProcessor] Solidarity notification failed for team ${notice.teamId} on transaction ${transactionId}: ${
               notifErr instanceof Error ? notifErr.message : String(notifErr)
             }`,
           );

@@ -182,10 +182,26 @@ export class PlayerEntity extends AbstractEntity {
     /**
      * Club where this player originated (initial founding squad or youth
      * academy promotion). Immutable across transfers; selling a player from
-     * his mother club always qualifies for the 5% floor agent commission.
+     * his mother club always qualifies for the 3% floor agent commission, and
+     * subsequent transfers pay a lifelong 2% mother-club solidarity share.
      */
     @Column({ name: 'mother_club_id', type: 'int', nullable: true })
     motherClubId?: number | null;
+
+    /**
+     * Immediate previous club that sold this player to his current club.
+     * Updated on every transfer settlement; receives a tiered 0-3% solidarity
+     * share on the next transfer based on `previousClubDays`.
+     */
+    @Column({ name: 'previous_club_id', type: 'int', nullable: true })
+    previousClubId?: number | null;
+
+    /**
+     * Whole game-days this player spent at `previousClubId` before moving to
+     * his current club. Determines the 0-3% previous-club solidarity tier.
+     */
+    @Column({ name: 'previous_club_days', type: 'int', nullable: true })
+    previousClubDays?: number | null;
 
     /** True when the player currently belongs to his mother club. */
     get isMotherClub(): boolean {

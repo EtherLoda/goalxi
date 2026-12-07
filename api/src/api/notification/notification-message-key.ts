@@ -41,6 +41,9 @@ export type NotificationMessageKey =
   | 'notification.playerRecovered'
   | 'notification.playerPurchased'
   | 'notification.playerSold'
+  | 'notification.transferSolidarityMother'
+  | 'notification.transferSolidarityPrevious'
+  | 'notification.transferSolidarityBoth'
   | 'notification.auctionWon'
   | 'notification.auctionLost'
   | 'notification.leaguePositionChanged'
@@ -89,6 +92,9 @@ export const KNOWN_NOTIFICATION_MESSAGE_KEYS: readonly NotificationMessageKey[] 
     'notification.playerRecovered',
     'notification.playerPurchased',
     'notification.playerSold',
+    'notification.transferSolidarityMother',
+    'notification.transferSolidarityPrevious',
+    'notification.transferSolidarityBoth',
     'notification.auctionWon',
     'notification.auctionLost',
     'notification.leaguePositionChanged',

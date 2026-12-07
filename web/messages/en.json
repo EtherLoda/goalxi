@@ -1123,6 +1123,10 @@
       "startPrice": "Starting Price",
       "buyoutPrice": "Buyout Price",
       "invalidPrice": "Enter a valid starting price",
+      "agentFee": "Agent commission",
+      "motherClubShare": "Mother club share",
+      "previousClubShare": "Previous club share",
+      "estimatedNet": "Est. net proceeds",
       "listFailed": "Could not list the player. Try again."
     },
     "states": {
@@ -2043,6 +2047,9 @@
     "playerRecovered": "{player} has recovered from injury",
     "playerPurchased": "Purchased {player} for {amount}",
     "playerSold": "Sold {player} for {amount}",
+    "transferSolidarityMother": "Homegrown graduate {player} joined {buyer} for {price} — your club received a {rate}% mother-club solidarity share ({amount}).",
+    "transferSolidarityPrevious": "Former player {player} joined {buyer} for {price} — your club received a {rate}% previous-club solidarity share ({amount}).",
+    "transferSolidarityBoth": "Homegrown former player {player} joined {buyer} for {price} — your club received a combined {rate}% solidarity share ({amount}).",
     "auctionOutbid": "You've been outbid on {player}",
     "auctionWon": "You won the auction for {player}!",
     "auctionLost": "You lost the auction for {player}",

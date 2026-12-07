@@ -1123,6 +1123,10 @@
       "startPrice": "起始价格",
       "buyoutPrice": "买断价格",
       "invalidPrice": "请输入有效的起始价格",
+      "agentFee": "经纪人佣金",
+      "motherClubShare": "母会分成",
+      "previousClubShare": "前球队分成",
+      "estimatedNet": "预计净收入",
       "listFailed": "挂牌失败,请稍后重试"
     },
     "states": {
@@ -2043,6 +2047,9 @@
     "playerRecovered": "{player} 已从伤病中恢复",
     "playerPurchased": "签下 {player},花费 {amount}",
     "playerSold": "出售 {player},收入 {amount}",
+    "transferSolidarityMother": "母会球员 {player} 以 {price} 转会至 {buyer}，俱乐部获得 {rate}% 母会分成 {amount}。",
+    "transferSolidarityPrevious": "前效力球员 {player} 以 {price} 转会至 {buyer}，俱乐部获得 {rate}% 前球队分成 {amount}。",
+    "transferSolidarityBoth": "母会及前效力球员 {player} 以 {price} 转会至 {buyer}，俱乐部获得 {rate}% 合计转会分成 {amount}。",
     "auctionOutbid": "你在 {player} 的竞拍中被超越",
     "auctionWon": "你赢得了 {player} 的竞拍!",
     "auctionLost": "你未能赢得 {player} 的竞拍",

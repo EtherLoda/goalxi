@@ -23,6 +23,7 @@ import {
   StaffRole,
   stripPlayerFromTeamTactics,
   TacticsPresetEntity,
+  TeamEntity,
 } from '@goalxi/database';
 import {
   BadRequestException,
@@ -148,12 +149,22 @@ export class PlayerService {
       throw new NotFoundException('Player not found');
     }
 
-    const [doctorLevels, seasonCards] = await Promise.all([
+    const clubIds = [player.motherClubId, player.previousClubId].filter(
+      (cid): cid is number => typeof cid === 'number' && cid > 0,
+    );
+    const [doctorLevels, seasonCards, relatedClubs] = await Promise.all([
       player.teamId
         ? this.getDoctorLevels([player.teamId])
         : Promise.resolve(new Map<number, number>()),
       this.getSeasonCards([player.id]),
+      clubIds.length > 0
+        ? TeamEntity.find({
+            where: { id: In([...new Set(clubIds)]) },
+            select: ['id', 'name'],
+          })
+        : Promise.resolve([]),
     ]);
+    const clubNameById = new Map(relatedClubs.map((c) => [c.id, c.name]));
     const doctorLevel = player.teamId
       ? (doctorLevels.get(player.teamId) ?? 0)
       : 0;
@@ -163,6 +174,7 @@ export class PlayerService {
       PlayerResDto,
       doctorLevel,
       seasonCards.get(player.id),
+      clubNameById,
     );
   }
 
@@ -552,6 +564,7 @@ export class PlayerService {
     DtoClass: any = PlayerResDto,
     doctorLevel = 0,
     seasonCards?: { yellowCards: number; redCards: number },
+    clubNameById?: Map<number, string>,
   ): any {
     const [years, days] = player.getExactAge();
     const pwiResult = calculatePlayerPWI(player);
@@ -574,6 +587,16 @@ export class PlayerService {
       id: player.id,
       teamId: player.teamId,
       motherClubId: player.motherClubId ?? null,
+      motherClubName:
+        player.motherClubId != null
+          ? (clubNameById?.get(player.motherClubId) ?? null)
+          : null,
+      previousClubId: player.previousClubId ?? null,
+      previousClubName:
+        player.previousClubId != null
+          ? (clubNameById?.get(player.previousClubId) ?? null)
+          : null,
+      previousClubDays: player.previousClubDays ?? null,
       isMotherClub: Boolean(
         player.motherClubId &&
           player.teamId &&

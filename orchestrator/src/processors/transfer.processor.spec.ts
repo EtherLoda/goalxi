@@ -421,10 +421,10 @@ describe('TransferProcessor', () => {
   });
 
   describe('settlement', () => {
-    it('debits the buyer by `amount` and credits the seller minus the 5% floor agent commission when tenure is full/unknown', async () => {
+    it('debits the buyer by `amount` and credits the seller minus the 3% floor agent commission when tenure is full/unknown', async () => {
       await processor.process(job());
 
-      const expectedAgentFee = Math.round(FEE * 0.05);
+      const expectedAgentFee = Math.round(FEE * 0.03);
       expect(rows['finance:1'].balance).toBe(5_000_000 - FEE);
       expect(rows['finance:2'].balance).toBe(
         1_000_000 + FEE - expectedAgentFee,
@@ -434,7 +434,7 @@ describe('TransferProcessor', () => {
     it('records buyer debit, seller credit, and seller agent commission (macro money sink)', async () => {
       await processor.process(job());
 
-      const expectedAgentFee = Math.round(FEE * 0.05);
+      const expectedAgentFee = Math.round(FEE * 0.03);
       const ledger = createdWith('TransactionEntity');
       const amounts = ledger.map((r: any) => r.amount);
       expect(amounts).toEqual([-FEE, FEE, -expectedAgentFee]);
@@ -448,20 +448,22 @@ describe('TransferProcessor', () => {
       expect(ledger[2].description).toMatch(/Transfer agent commission/);
     });
 
-    it('applies the single tenure formula: 15% on day-0 flip, ~9.29% at 132 days, fixed 5% at >= 231 days', async () => {
+    it('applies the single tenure formula: 12% on day-0 flip, ~6.86% at 132 days, fixed 3% at >= 231 days', async () => {
       const { currentGameDay } = jest.requireActual('@goalxi/database');
       const today = currentGameDay();
 
-      // Case 1: Day-0 flip (15%)
+      // Case 1: Day-0 flip (12%)
       rows.player.joinedTeamDay = today;
       await processor.process(job());
       expect(rows['finance:2'].balance).toBe(
-        1_000_000 + FEE - 150_000,
+        1_000_000 + FEE - 120_000,
       );
-      // Buyer starts fresh tenure on the sale day.
+      // Buyer starts fresh tenure on the sale day and previousClubId records seller.
       expect(rows.player.joinedTeamDay).toBe(today);
+      expect(rows.player.previousClubId).toBe(SELLER);
+      expect(rows.player.previousClubDays).toBe(0);
 
-      // Case 2: 132 days held -> 0.05 + 0.10 * (1 - 132/231) = 9.2857% -> 92,857
+      // Case 2: 132 days held -> 0.03 + 0.09 * (1 - 132/231) = 6.8571% -> 68,571
       resetRows();
       txRow = {
         id: TX_ID,
@@ -472,10 +474,12 @@ describe('TransferProcessor', () => {
       rows.player.joinedTeamDay = today - 132;
       await processor.process(job());
       expect(rows['finance:2'].balance).toBe(
-        1_000_000 + FEE - 92_857,
+        1_000_000 + FEE - 68_571,
       );
+      expect(rows.player.previousClubId).toBe(SELLER);
+      expect(rows.player.previousClubDays).toBe(132);
 
-      // Case 3: 300 days held (> 3 seasons = 231 days) -> fixed 5% -> 50,000
+      // Case 3: 300 days held (> 3 seasons = 231 days) -> fixed 3% -> 30,000
       resetRows();
       txRow = {
         id: TX_ID,
@@ -486,11 +490,11 @@ describe('TransferProcessor', () => {
       rows.player.joinedTeamDay = today - 300;
       await processor.process(job());
       expect(rows['finance:2'].balance).toBe(
-        1_000_000 + FEE - 50_000,
+        1_000_000 + FEE - 30_000,
       );
     });
 
-    it('charges fixed 5% for mother-club players even on day 0 and preserves motherClubId after sale', async () => {
+    it('charges fixed 3% for mother-club players even on day 0 and preserves motherClubId after sale', async () => {
       const { currentGameDay } = jest.requireActual('@goalxi/database');
       const today = currentGameDay();
       rows.player.joinedTeamDay = today; // Day 0
@@ -498,15 +502,16 @@ describe('TransferProcessor', () => {
 
       await processor.process(job());
 
-      // Mother club overrides day-0 15% rate down to fixed 5%.
+      // Mother club overrides day-0 12% rate down to fixed 3%.
       expect(rows['finance:2'].balance).toBe(
-        1_000_000 + FEE - 50_000,
+        1_000_000 + FEE - 30_000,
       );
       const ledger = createdWith('TransactionEntity');
       expect(ledger[2].description).toMatch(/mother club/);
       // `motherClubId` is immutable: stays SELLER even after moving to BUYER.
       expect(rows.player.teamId).toBe(BUYER);
       expect(rows.player.motherClubId).toBe(SELLER);
+      expect(rows.player.previousClubId).toBe(SELLER);
     });
 
     it('removes the -10% mother-club wage discount when sold out of mother club and leaves non-mother-club transfers unchanged', async () => {
@@ -556,26 +561,68 @@ describe('TransferProcessor', () => {
       expect(rows.player.currentWage).toBe(9800);
     });
 
-    it('deducts both tenure agent commission and sell-on clause cleanly from seller proceeds', async () => {
+    it('pays mother club (2%) and previous club (tiered 0-3%) solidarity separately and notifies both', async () => {
       const { currentGameDay } = jest.requireActual('@goalxi/database');
       const today = currentGameDay();
-      const ACADEMY_CLUB = 3;
-      rows[`finance:${ACADEMY_CLUB}`] = finance(ACADEMY_CLUB, 200_000);
-      rows.player.joinedTeamDay = today - 77; // 1 season -> 11.6667% -> 116,667
-      rows.player.sellOnTeamId = ACADEMY_CLUB;
-      rows.player.sellOnPct = 15;
-      rows.player.sellOnExpiresSeason = 4;
+      const MOTHER_CLUB = 3;
+      const PREV_CLUB = 4;
+      rows[`finance:${MOTHER_CLUB}`] = finance(MOTHER_CLUB, 200_000);
+      rows[`finance:${PREV_CLUB}`] = finance(PREV_CLUB, 300_000);
+      rows[`team:${MOTHER_CLUB}`] = { id: MOTHER_CLUB, userId: 'user-mother', name: 'Mother FC' };
+      rows[`team:${PREV_CLUB}`] = { id: PREV_CLUB, userId: 'user-prev', name: 'Prev FC' };
+      rows.player.joinedTeamDay = today - 77; // 1 season -> 9% agent fee
+      rows.player.motherClubId = MOTHER_CLUB;
+      rows.player.previousClubId = PREV_CLUB;
+      rows.player.previousClubDays = 100; // 1..2 seasons -> 2%
 
       await processor.process(job());
 
-      const expectedAgentFee = Math.round(FEE * (0.05 + (0.1 * 2) / 3));
-      const expectedSellOn = Math.round(FEE * 0.15);
+      const expectedAgentFee = Math.round(FEE * 0.09);
+      const expectedMotherCut = Math.round(FEE * 0.02);
+      const expectedPrevCut = Math.round(FEE * 0.02);
       expect(rows['finance:1'].balance).toBe(5_000_000 - FEE);
-      expect(rows['finance:3'].balance).toBe(
-        200_000 + expectedSellOn,
-      );
+      expect(rows[`finance:${MOTHER_CLUB}`].balance).toBe(200_000 + expectedMotherCut);
+      expect(rows[`finance:${PREV_CLUB}`].balance).toBe(300_000 + expectedPrevCut);
       expect(rows['finance:2'].balance).toBe(
-        1_000_000 + FEE - expectedAgentFee - expectedSellOn,
+        1_000_000 + FEE - expectedAgentFee - expectedMotherCut - expectedPrevCut,
+      );
+      expect(notificationService.create).toHaveBeenCalledWith(
+        'user-mother',
+        'TRANSFER_SOLIDARITY_RECEIVED',
+        'notification.transferSolidarityMother',
+        expect.objectContaining({ amount: expectedMotherCut, rate: 2, transferPrice: FEE }),
+      );
+      expect(notificationService.create).toHaveBeenCalledWith(
+        'user-prev',
+        'TRANSFER_SOLIDARITY_RECEIVED',
+        'notification.transferSolidarityPrevious',
+        expect.objectContaining({ amount: expectedPrevCut, rate: 2, transferPrice: FEE }),
+      );
+    });
+
+    it('stacks mother club and previous club shares into one payout (up to 5%) and supports buyer buyback', async () => {
+      const { currentGameDay } = jest.requireActual('@goalxi/database');
+      const today = currentGameDay();
+      // Buyer (team 1) is both mother club and immediate previous club (held 200d -> 3% + 2% = 5%).
+      rows.player.joinedTeamDay = today - 231; // 3 seasons -> 3% agent fee
+      rows.player.motherClubId = BUYER;
+      rows.player.previousClubId = BUYER;
+      rows.player.previousClubDays = 200;
+
+      await processor.process(job());
+
+      const expectedAgentFee = Math.round(FEE * 0.03);
+      const expectedSolidarity = Math.round(FEE * 0.05);
+      // Buyer pays FEE and receives back 5% solidarity cleanly on the same finance row.
+      expect(rows['finance:1'].balance).toBe(5_000_000 - FEE + expectedSolidarity);
+      expect(rows['finance:2'].balance).toBe(
+        1_000_000 + FEE - expectedAgentFee - expectedSolidarity,
+      );
+      expect(notificationService.create).toHaveBeenCalledWith(
+        'buyer-user',
+        'TRANSFER_SOLIDARITY_RECEIVED',
+        'notification.transferSolidarityBoth',
+        expect.objectContaining({ amount: expectedSolidarity, rate: 5 }),
       );
     });
 

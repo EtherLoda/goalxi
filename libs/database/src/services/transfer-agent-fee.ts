@@ -5,7 +5,7 @@ import { currentGameDay } from "../utils/game-clock";
  * Maximum agent commission rate charged when selling a non-mother-club player
  * held for 0 days. Discourages rapid transfer-market flipping.
  */
-export const TRANSFER_AGENT_FEE_MAX_RATE = 0.15;
+export const TRANSFER_AGENT_FEE_MAX_RATE = 0.12;
 
 /**
  * Permanent baseline agent commission rate:
@@ -14,7 +14,7 @@ export const TRANSFER_AGENT_FEE_MAX_RATE = 0.15;
  *   - also acts as the floor once any signed player has been held for at
  *     least `TRANSFER_AGENT_FEE_FULL_TENURE_SEASONS` seasons.
  */
-export const TRANSFER_AGENT_FEE_MIN_RATE = 0.05;
+export const TRANSFER_AGENT_FEE_MIN_RATE = 0.03;
 
 /**
  * Number of seasons of club tenure required for a signed player to reach
@@ -54,17 +54,17 @@ export function isSellingFromMotherClub(
 /**
  * Single continuous formula for transfer agent commission rate:
  *
- *   - If `isMotherClub` is true -> fixed 5.00% (`TRANSFER_AGENT_FEE_MIN_RATE`).
+ *   - If `isMotherClub` is true -> fixed 3.00% (`TRANSFER_AGENT_FEE_MIN_RATE`).
  *   - Otherwise:
  *       t    = clamp(daysHeld / (3 * DAYS_PER_YEAR), 0, 1)
- *       rate = 0.05 + 0.10 * (1 - t)
+ *       rate = 0.03 + 0.09 * (1 - t)
  *
  * Examples for non-mother-club transfers (77 days/season, full tenure = 231d):
- *   -   0 days (same day):  15.00%
- *   -  77 days (1 season):  11.67%
- *   - 132 days (~1.71 sn):   9.29%
- *   - 154 days (2 seasons):  8.33%
- *   - 231+ days (3+ sn):     5.00% (fixed floor)
+ *   -   0 days (same day):  12.00%
+ *   -  77 days (1 season):   9.00%
+ *   - 132 days (~1.71 sn):   6.86%
+ *   - 154 days (2 seasons):  6.00%
+ *   - 231+ days (3+ sn):     3.00% (fixed floor)
  */
 export function calculateTransferAgentFeeRate(
   daysHeld: number,

@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { AppIcon } from "@/components/icons/AppIcon";
 import Link from "next/link";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -235,53 +236,77 @@ function SquadPageInner() {
                       {"#" + String(selected.id).padStart(8, "0")}
                     </span>
                   </div>
-                  <div className="mt-panel grid grid-cols-2 gap-x-gutter gap-y-tight">
+                  <div className="mt-tight flex flex-wrap items-center gap-tight">
+                    <span
+                      className={clsx(
+                        "inline-flex items-center gap-1.5 rounded-full border px-tight py-micro font-label text-kicker",
+                        selected.potentialKnown
+                          ? "border-primary/25 bg-primary/[0.08]"
+                          : "border-white/[0.08] bg-white/[0.04]",
+                      )}
+                    >
+                      <span className="uppercase tracking-[0.08em] text-outline">
+                        {t("player.potential")}
+                      </span>
+                      <span
+                        className={clsx(
+                          "font-bold",
+                          selected.potentialKnown
+                            ? "text-primary"
+                            : "text-on-surface-variant",
+                        )}
+                      >
+                        <PotentialLevelLabel
+                          level={selected.potentialLevel}
+                          fallback={t("potentialUnknown")}
+                        />
+                      </span>
+                    </span>
+                    {selected.isGoalkeeper ? (
+                      <span className="rounded-md border border-secondary/30 bg-secondary/10 px-1.5 py-0.5 font-label text-kicker font-bold uppercase tracking-[0.08em] text-secondary">
+                        GK
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-tight flex flex-wrap items-start gap-x-gutter gap-y-tight">
                     <MetaCell label={t("age")}>
                       {tCommon("ageFormat", { y: selected.age, d: selected.ageDays })}
                     </MetaCell>
-                    <MetaCell label={t("player.potential")}>
-                      <PotentialLevelLabel
-                        level={selected.potentialLevel}
-                        fallback={t("potentialUnknown")}
-                      />
-                    </MetaCell>
                     {selectedJoinedDate || selectedTenure ? (
-                      <div className="col-span-2">
-                        <MetaCell label={tProfile("joinedAt")}>
-                          {(() => {
-                            const tenureText = selectedTenure
-                              ? selectedTenure.seasons > 0
-                                ? tProfile("tenureSeasonsDays", {
-                                    s: selectedTenure.seasons,
-                                    d: selectedTenure.days,
-                                  })
-                                : tProfile("tenureDays", { d: selectedTenure.days })
-                              : null;
-                            const label =
-                              selectedJoinedDate && tenureText
-                                ? tProfile("joinedWithTenure", {
-                                    date: selectedJoinedDate,
-                                    tenure: tenureText,
-                                  })
-                                : selectedJoinedDate ?? tenureText ?? "—";
-                            return selectedTenure && selectedTenure.seasons > 0 ? (
-                              <Tooltip
-                                label={tProfile("tenureTotalDays", {
-                                  days: selectedTenure.totalDays,
-                                })}
-                              >
-                                <span className="tabular-nums text-on-surface">
-                                  {label}
-                                </span>
-                              </Tooltip>
-                            ) : (
+                      <MetaCell label={tProfile("joinedAt")}>
+                        {(() => {
+                          const tenureText = selectedTenure
+                            ? selectedTenure.seasons > 0
+                              ? tProfile("tenureSeasonsDays", {
+                                  s: selectedTenure.seasons,
+                                  d: selectedTenure.days,
+                                })
+                              : tProfile("tenureDays", { d: selectedTenure.days })
+                            : null;
+                          const label =
+                            selectedJoinedDate && tenureText
+                              ? tProfile("joinedWithTenure", {
+                                  date: selectedJoinedDate,
+                                  tenure: tenureText,
+                                })
+                              : selectedJoinedDate ?? tenureText ?? "—";
+                          return selectedTenure && selectedTenure.seasons > 0 ? (
+                            <Tooltip
+                              label={tProfile("tenureTotalDays", {
+                                days: selectedTenure.totalDays,
+                              })}
+                            >
                               <span className="tabular-nums text-on-surface">
                                 {label}
                               </span>
-                            );
-                          })()}
-                        </MetaCell>
-                      </div>
+                            </Tooltip>
+                          ) : (
+                            <span className="tabular-nums text-on-surface">
+                              {label}
+                            </span>
+                          );
+                        })()}
+                      </MetaCell>
                     ) : null}
                   </div>
                 </div>

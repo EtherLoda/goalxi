@@ -22,6 +22,22 @@ export class PlayerPublicResDto {
   @Expose()
   motherClubId?: number | null;
 
+  @StringFieldOptional()
+  @Expose()
+  motherClubName?: string | null;
+
+  @NumberFieldOptional({ int: true })
+  @Expose()
+  previousClubId?: number | null;
+
+  @StringFieldOptional()
+  @Expose()
+  previousClubName?: string | null;
+
+  @NumberFieldOptional({ int: true })
+  @Expose()
+  previousClubDays?: number | null;
+
   @BooleanField()
   @Expose()
   isMotherClub: boolean;
