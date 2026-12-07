@@ -2006,7 +2006,7 @@
       "goalkeeper_coach": "Goalkeeper Coach",
       "team_doctor": "Team Doctor",
       "tactical_assistant": "Tactical Assistant",
-      "finance_director": "Finance Director",
+      "finance_director": "Marketing Director",
       "psychology_expert": "Psychology Expert",
       "youth_coach": "Youth Coach",
       "youth_scout": "Youth Scout",
@@ -2021,7 +2021,7 @@
       "goalkeeper_coach": "Specialist training for goalkeeper skills.",
       "team_doctor": "Speeds up injury recovery.",
       "tactical_assistant": "This role has no gameplay effect yet.",
-      "finance_director": "This role has no gameplay effect yet.",
+      "finance_director": "Boosts weekly sponsorship income and recruits extra supporters on every fan settlement.",
       "psychology_expert": "Helps maintain high team morale and speeds recovery when morale is low."
     },
     "effectLabel": "Current effect",
@@ -2035,6 +2035,8 @@
       "team_doctor": "Injury recovery +{percent}%",
       "psychology_expert_decay": "High-morale decay -{percent}%",
       "psychology_expert_recovery": "Low-morale recovery +{percent}%",
+      "finance_director_sponsorship": "Weekly sponsorship +{percent}%",
+      "finance_director_fans": "Extra supporters recruited +{fans} / update",
       "none": "No effect yet",
       "fitness_coach_injury": "Injury risk -{percent}%"
     }
@@ -2089,6 +2091,7 @@
     "academyRatingDowngraded": "Academy points decreased by {delta} this week ({ratingPoints} total) — academy dropped to ★{rating}.",
     "fanCountIncreased": "Your fanbase grew by +{delta} supporters in the latest update (now {totalFans} total).",
     "fanCountDecreased": "Your fanbase dropped by -{delta} supporters in the latest update (now {totalFans} total).",
+    "sponsorshipReceived": "Weekly sponsorship of {amount} received for Season {season}, Week {week}.",
     "staffHired": "Hired {role} {staff} (Lv.{level}) at {salary}/week.",
     "staffFired": "Dismissed {role} {staff} (Lv.{level}) with a termination fee of {fee}.",
     "staffFiredNoFee": "Dismissed {role} {staff} (Lv.{level}).",

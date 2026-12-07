@@ -6,6 +6,7 @@ import {
   TeamEntity,
   LeagueEntity,
   LeagueStandingEntity,
+  StaffEntity,
   DEFAULT_JOB_OPTIONS,
 } from '@goalxi/database';
 import { NotificationModule } from './notification/notification.module';
@@ -22,6 +23,7 @@ import { FanProcessor } from './processors/fan.processor';
       TeamEntity,
       LeagueEntity,
       LeagueStandingEntity,
+      StaffEntity,
     ]),
     NotificationModule,
   ],

@@ -171,6 +171,12 @@ const ICON_BY_TYPE: Record<string, IconStyle> = {
     border: "border-primary/20",
     text: "text-primary",
   },
+  SPONSORSHIP_RECEIVED: {
+    icon: "account_balance_wallet",
+    bg: "bg-signal-gold/15",
+    border: "border-signal-gold/35",
+    text: "text-signal-gold",
+  },
   STAFF_HIRED: {
     icon: "person_add",
     bg: "bg-primary/10",
@@ -236,6 +242,8 @@ const TYPE_TO_KEY: Record<string, string> = {
   YOUTH_FIXTURE_INVITE: "youthFixtureInvite",
   YOUTH_FIXTURE_ACCEPTED: "youthFixtureAccepted",
   ACADEMY_RATING_CHANGED: "academyRatingIncreased",
+  FAN_COUNT_CHANGED: "fanCountIncreased",
+  SPONSORSHIP_RECEIVED: "sponsorshipReceived",
   STAFF_HIRED: "staffHired",
   STAFF_FIRED: "staffFiredNoFee",
   STAFF_RENEWED: "staffRenewed",
@@ -469,7 +477,11 @@ export function NotificationRow({
     data.staffRole === "youth_scout" ||
     data.staffRole === "youth_analyst";
   const href =
-    type === "ACADEMY_RATING_CHANGED"
+    type === "SPONSORSHIP_RECEIVED"
+      ? `/${locale}/club/finance`
+      : type === "FAN_COUNT_CHANGED"
+        ? `/${locale}/club`
+        : type === "ACADEMY_RATING_CHANGED"
       ? `/${locale}/academy/overview`
       : type === "YOUTH_FIXTURE_INVITE" || type === "YOUTH_FIXTURE_ACCEPTED"
         ? `/${locale}/academy/matches`

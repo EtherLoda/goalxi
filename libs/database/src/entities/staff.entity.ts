@@ -11,7 +11,11 @@ export enum StaffRole {
     GOALKEEPER_COACH = 'goalkeeper_coach',
     /** Tactical assistant. Hireable now; gameplay effect not implemented yet. */
     TACTICAL_ASSISTANT = 'tactical_assistant',
-    /** Finance director. Hireable now; gameplay effect not implemented yet. */
+    /**
+     * Marketing Director (legacy DB enum `'finance_director'` retained to avoid a
+     * schema rename). Adds +4%/level to weekly sponsorship (up to +20% at Lv5) and
+     * recruits +20 extra supporters per semi-weekly fan settlement tick per level.
+     */
     FINANCE_DIRECTOR = 'finance_director',
     /** Psychology expert. Hireable now; gameplay effect not implemented yet. */
     PSYCHOLOGY_EXPERT = 'psychology_expert',

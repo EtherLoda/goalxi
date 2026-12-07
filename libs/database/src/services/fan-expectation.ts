@@ -31,6 +31,11 @@
  *        gentle over-cap pull so legacy fan bases normalize naturally over time.
  */
 
+import {
+  MARKETING_DIRECTOR_FANS_PER_TICK_PER_LEVEL,
+  MARKETING_DIRECTOR_MAX_LEVEL,
+} from '../constants/finance.constants';
+
 export type SeasonExpectationLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export enum SeasonExpectationCode {
@@ -216,6 +221,12 @@ export interface WeeklyFanChangeInput {
    */
   matchesPlayed?: number | null;
   /**
+   * Active Marketing Director (`StaffRole.FINANCE_DIRECTOR`) level (0..5).
+   * When `currentFans < cap`, recruits `level * 20` extra supporters per
+   * semi-weekly tick (`level * 40` per week), subject to the tier cap.
+   */
+  marketingDirectorLevel?: number | null;
+  /**
    * Settlement cadence in ticks per week.
    * `calculateFanSettlementChange` defaults to `FAN_SETTLEMENT_TICKS_PER_WEEK` (2);
    * `calculateWeeklyFanChange` defaults to 1 (full-week equivalent).
@@ -375,8 +386,22 @@ export function calculateFanSettlementChange(
   const overCapDragWeekly =
     fans > cap ? -(fans - cap) * FAN_GROWTH_CONSTANTS.overCapPullRate : 0;
 
+  // 5. Marketing Director fan recruitment (+20/tick/lv = +40/week/lv; inactive at/above cap)
+  const rawMarketingLevel = input.marketingDirectorLevel;
+  const marketingLevel =
+    typeof rawMarketingLevel === 'number' && Number.isFinite(rawMarketingLevel)
+      ? clamp(Math.floor(rawMarketingLevel), 0, MARKETING_DIRECTOR_MAX_LEVEL)
+      : 0;
+  const marketingWeekly =
+    fans < cap && marketingLevel > 0
+      ? marketingLevel *
+        MARKETING_DIRECTOR_FANS_PER_TICK_PER_LEVEL *
+        FAN_SETTLEMENT_TICKS_PER_WEEK
+      : 0;
+
   let delta = Math.round(
-    (organicWeekly + perfDeltaWeekly + overCapDragWeekly) / ticksPerWeek,
+    (organicWeekly + perfDeltaWeekly + overCapDragWeekly + marketingWeekly) /
+      ticksPerWeek,
   );
 
   // Prevent upward growth from pushing past the tier cap (while allowing

@@ -7,6 +7,8 @@ import { Job } from 'bullmq';
 import {
   FanEntity,
   LeagueStandingEntity,
+  StaffEntity,
+  StaffRole,
   TeamEntity,
   getFanCap,
   FAN_SETTLEMENT_TICKS_PER_WEEK,
@@ -33,6 +35,9 @@ export class FanProcessor extends WorkerHost {
     @Optional()
     @InjectRepository(LeagueStandingEntity)
     private readonly standingRepo?: Repository<LeagueStandingEntity>,
+    @Optional()
+    @InjectRepository(StaffEntity)
+    private readonly staffRepo?: Repository<StaffEntity>,
   ) {
     super();
   }
@@ -49,6 +54,7 @@ export class FanProcessor extends WorkerHost {
     seasonExpectation: number = 4,
     leaguePosition: number | null = null,
     matchesPlayed: number | null = null,
+    marketingDirectorLevel: number = 0,
   ): number {
     return computeFanSettlementChange({
       currentFans,
@@ -57,6 +63,7 @@ export class FanProcessor extends WorkerHost {
       seasonExpectation,
       leaguePosition,
       matchesPlayed,
+      marketingDirectorLevel,
       ticksPerWeek: FAN_SETTLEMENT_TICKS_PER_WEEK,
     });
   }
@@ -119,6 +126,21 @@ export class FanProcessor extends WorkerHost {
         }
       }
 
+      // Batch-load active Marketing Directors (`StaffRole.FINANCE_DIRECTOR`) in O(1)
+      const marketingLevelByTeamId = new Map<number, number>();
+      if (this.staffRepo) {
+        const directors = await this.staffRepo.find({
+          where: { role: StaffRole.FINANCE_DIRECTOR, isActive: true },
+          select: ['teamId', 'level'],
+        });
+        for (const d of directors) {
+          const prev = marketingLevelByTeamId.get(d.teamId) ?? 0;
+          if (d.level > prev) {
+            marketingLevelByTeamId.set(d.teamId, d.level);
+          }
+        }
+      }
+
       let totalFansUpdated = 0;
 
       for (const team of teams) {
@@ -130,6 +152,7 @@ export class FanProcessor extends WorkerHost {
         const standing = standingByTeamId.get(team.id);
         const leaguePosition = standing?.position ?? null;
         const matchesPlayed = standing?.played ?? null;
+        const marketingDirectorLevel = marketingLevelByTeamId.get(team.id) ?? 0;
 
         const change = FanProcessor.calculateFanSettlementChange(
           fan.totalFans,
@@ -138,6 +161,7 @@ export class FanProcessor extends WorkerHost {
           fan.seasonExpectation ?? 1,
           leaguePosition,
           matchesPlayed,
+          marketingDirectorLevel,
         );
         const prevTotal = fan.totalFans;
         const nextTotal = Math.max(1000, prevTotal + Math.round(change));

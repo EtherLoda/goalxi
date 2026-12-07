@@ -5,6 +5,7 @@ import {
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
+  StaffRole,
   TeamEntity,
   TransactionEntity,
   TransactionType,
@@ -165,13 +166,13 @@ describe('FinanceService — weekly settlement', () => {
 
     await settle();
 
-    // Tier 4 base 50,000 × 2 × √(10,000 / 10,000) = 100,000 sponsorship.
+    // Tier 4 league retainer at 10,000 fans (no Marketing Director) = 164,600.
     // Players 10,000 + youth 25,000 are within headroom, so both are charged.
-    expect(finance.balance).toBe(1_065_000);
+    expect(finance.balance).toBe(1_129_600);
     expect(ledgerRows()).toEqual([
       expect.objectContaining({
         type: TransactionType.SPONSORSHIP,
-        amount: 100_000,
+        amount: 164_600,
         season: 1,
         week: 7,
       }),
@@ -188,14 +189,41 @@ describe('FinanceService — weekly settlement', () => {
     ]);
   });
 
+  it('applies active Marketing Director +4%/level bonus to weekly sponsorship', async () => {
+    finance.balance = 1_000_000;
+    staffRepo.find.mockResolvedValueOnce([
+      {
+        id: 42,
+        name: 'Lin Zhang',
+        role: StaffRole.FINANCE_DIRECTOR,
+        level: 5,
+        salary: 80_000,
+        isActive: true,
+      },
+    ]);
+
+    await settle();
+
+    // Tier 4 @ 10k fans with Lv5 Marketing Director (+20%): floor100(164,600 * 1.2) = 197,500
+    // Expenses: player 10,000 + staff 80,000 + youth 25,000 = 115,000 -> net +82,500
+    expect(finance.balance).toBe(1_082_500);
+    expect(ledgerRows()[0]).toEqual(
+      expect.objectContaining({
+        type: TransactionType.SPONSORSHIP,
+        amount: 197_500,
+        description: expect.stringContaining('Marketing Director Lv.5 +20%'),
+      }),
+    );
+  });
+
   it('skips youth team operating cost when the club has no founded academy', async () => {
     finance.balance = 1_000_000;
     academyRepo.findOne.mockResolvedValueOnce(null);
 
     await settle();
 
-    // +100,000 sponsorship - 10,000 wages = +90,000 (no -25,000 youth charge)
-    expect(finance.balance).toBe(1_090_000);
+    // +164,600 sponsorship - 10,000 wages = +154,600 (no -25,000 youth charge)
+    expect(finance.balance).toBe(1_154_600);
     expect(ledgerRows().map((r: any) => r.type)).toEqual([
       TransactionType.SPONSORSHIP,
       TransactionType.WAGES,
@@ -206,12 +234,12 @@ describe('FinanceService — weekly settlement', () => {
     // 1,000,000 below zero in debt is impossible (the floor is -1,000,000),
     // but a club can be pinned one step above it.
     finance.balance = -999_000;
-    playerRepo.find.mockResolvedValue([{ currentWage: 120_000 }]);
+    playerRepo.find.mockResolvedValue([{ currentWage: 200_000 }]);
 
     await settle();
 
-    // -999,000 + 100,000 sponsorship = -899,000; headroom to the floor is
-    // 101,000. Wages are charged first and truncated; youth is skipped.
+    // -999,000 + 164,600 sponsorship = -834,400; headroom to the floor is
+    // 165,600. Wages are charged first and truncated; youth is skipped.
     expect(finance.balance).toBe(-1_000_000);
 
     const rows = ledgerRows();
@@ -221,7 +249,7 @@ describe('FinanceService — weekly settlement', () => {
     ]);
     expect(rows[1]).toEqual(
       expect.objectContaining({
-        amount: -101_000,
+        amount: -165_600,
         description: expect.stringContaining('(capped at debt floor)'),
       }),
     );

@@ -1,4 +1,10 @@
-import { FanEntity, LeagueStandingEntity, TeamEntity } from '@goalxi/database';
+import {
+  FanEntity,
+  LeagueStandingEntity,
+  StaffEntity,
+  StaffRole,
+  TeamEntity,
+} from '@goalxi/database';
 import { LOGGER_SERVICE } from '@goalxi/logger';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -14,6 +20,7 @@ describe('FanProcessor', () => {
   let fanRepo: { findOne: jest.Mock; save: jest.Mock };
   let teamRepo: { find: jest.Mock };
   let standingRepo: { find: jest.Mock };
+  let staffRepo: { find: jest.Mock };
   let notificationService: { create: jest.Mock };
 
   beforeEach(async () => {
@@ -23,6 +30,7 @@ describe('FanProcessor', () => {
     };
     teamRepo = { find: jest.fn().mockResolvedValue([]) };
     standingRepo = { find: jest.fn().mockResolvedValue([]) };
+    staffRepo = { find: jest.fn().mockResolvedValue([]) };
     notificationService = {
       create: jest.fn().mockResolvedValue({ id: 'n-1' }),
     };
@@ -40,6 +48,7 @@ describe('FanProcessor', () => {
           provide: getRepositoryToken(LeagueStandingEntity),
           useValue: standingRepo,
         },
+        { provide: getRepositoryToken(StaffEntity), useValue: staffRepo },
         { provide: NotificationService, useValue: notificationService },
       ],
     }).compile();
@@ -226,5 +235,45 @@ describe('FanProcessor', () => {
     // Semi-weekly emotion reversion from 90 moves to 88 (~5.1%), not 86 (10%)
     expect(earlyFan.fanEmotion).toBe(88);
     expect(fullFan.fanEmotion).toBe(88);
+  });
+
+  it('adds +20 fans per tick per active Marketing Director level below cap', async () => {
+    teamRepo.find.mockResolvedValue([
+      { id: 1, userId: 'u-base', isBot: false, league: { tier: 4 } },
+      { id: 2, userId: 'u-mkt', isBot: false, league: { tier: 4 } },
+    ]);
+    standingRepo.find.mockResolvedValue([
+      { teamId: 1, position: 8, played: 10 },
+      { teamId: 2, position: 8, played: 10 },
+    ]);
+    staffRepo.find.mockResolvedValue([
+      { teamId: 2, role: StaffRole.FINANCE_DIRECTOR, level: 4, isActive: true },
+    ]);
+
+    const baseFan = {
+      teamId: 1,
+      totalFans: 75_000,
+      lastWeeklyChange: 0,
+      fanEmotion: 50,
+      seasonExpectation: 4,
+      seasonsInTier: 4,
+    };
+    const mktFan = {
+      teamId: 2,
+      totalFans: 75_000,
+      lastWeeklyChange: 0,
+      fanEmotion: 50,
+      seasonExpectation: 4,
+      seasonsInTier: 4,
+    };
+    fanRepo.findOne
+      .mockResolvedValueOnce(baseFan)
+      .mockResolvedValueOnce(mktFan);
+
+    await processor.process({ data: { season: 4, week: 4, slot: 'mid' } } as Job);
+
+    expect(baseFan.lastWeeklyChange).toBe(0);
+    expect(mktFan.lastWeeklyChange).toBe(80); // Lv4 * 20 fans/tick
+    expect(mktFan.totalFans).toBe(75_080);
   });
 });

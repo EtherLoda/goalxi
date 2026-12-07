@@ -36,8 +36,15 @@ describe("staff-effect", () => {
     expect(getSeniorStaffEffect("tactical_assistant", 5)).toEqual({
       kind: "none",
     });
+    expect(getSeniorStaffEffect("finance_director", 1)).toEqual({
+      kind: "finance_director",
+      sponsorshipPercent: 4,
+      fansPerTick: 20,
+    });
     expect(getSeniorStaffEffect("finance_director", 5)).toEqual({
-      kind: "none",
+      kind: "finance_director",
+      sponsorshipPercent: 20,
+      fansPerTick: 100,
     });
   });
 

@@ -302,5 +302,59 @@ describe('fan-expectation (7-tier Season Expectation & weekly fan growth)', () =
       });
       expect(coasting).toBeLessThan(-400);
     });
+
+    it('adds +20 fans per semi-weekly tick per Marketing Director level below cap and stops at cap', () => {
+      const base = calculateFanSettlementChange({
+        currentFans: 75_000,
+        cap: l4Cap,
+        fanEmotion: 50,
+        seasonExpectation: 4,
+        leaguePosition: 8,
+        marketingDirectorLevel: 0,
+      });
+      const lv3 = calculateFanSettlementChange({
+        currentFans: 75_000,
+        cap: l4Cap,
+        fanEmotion: 50,
+        seasonExpectation: 4,
+        leaguePosition: 8,
+        marketingDirectorLevel: 3,
+      });
+      const lv5 = calculateFanSettlementChange({
+        currentFans: 75_000,
+        cap: l4Cap,
+        fanEmotion: 50,
+        seasonExpectation: 4,
+        leaguePosition: 8,
+        marketingDirectorLevel: 5,
+      });
+      expect(base).toBe(0);
+      expect(lv3).toBe(60);
+      expect(lv5).toBe(100);
+
+      // Inactive at/above cap
+      expect(
+        calculateFanSettlementChange({
+          currentFans: l4Cap,
+          cap: l4Cap,
+          fanEmotion: 50,
+          seasonExpectation: 4,
+          leaguePosition: 8,
+          marketingDirectorLevel: 5,
+        }),
+      ).toBe(0);
+
+      // Clamped cleanly when headroom is smaller than marketing recruitment
+      expect(
+        calculateFanSettlementChange({
+          currentFans: l4Cap - 35,
+          cap: l4Cap,
+          fanEmotion: 50,
+          seasonExpectation: 4,
+          leaguePosition: 8,
+          marketingDirectorLevel: 5,
+        }),
+      ).toBe(35);
+    });
   });
 });

@@ -26,7 +26,6 @@ const ROLE_ORDER = [
 
 const NO_EFFECT_ROLES = new Set([
   "tactical_assistant",
-  "finance_director",
 ]);
 
 const ROLE_TRAINED_SKILLS: Record<string, readonly string[]> = {
@@ -198,6 +197,18 @@ function StaffPageContent() {
             }),
             t("effectValues.psychology_expert_recovery", {
               percent: effect.recoveryPercent,
+            }),
+          ],
+          isNone: false,
+        };
+      case "finance_director":
+        return {
+          lines: [
+            t("effectValues.finance_director_sponsorship", {
+              percent: effect.sponsorshipPercent,
+            }),
+            t("effectValues.finance_director_fans", {
+              fans: effect.fansPerTick,
             }),
           ],
           isNone: false,

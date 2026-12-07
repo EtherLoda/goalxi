@@ -1,5 +1,6 @@
 import { Uuid } from '@/common/types/common.type';
 import {
+  calculateWeeklySponsorship,
   FanEntity,
   FINANCE_BALANCE_FLOOR,
   FINANCE_CONSTANTS,
@@ -8,6 +9,7 @@ import {
   PlayerEntity,
   StadiumEntity,
   StaffEntity,
+  StaffRole,
   TeamAcademyEntity,
   TeamEntity,
   TransactionEntity,
@@ -35,6 +37,10 @@ export interface WeeklySettlementResult {
   expensesPaid: number;
   capped: boolean;
   alreadySettled: boolean;
+  userId?: string | null;
+  isBot?: boolean;
+  tier?: number;
+  fanCount?: number;
 }
 
 @Injectable()
@@ -382,20 +388,30 @@ export class FinanceService {
         expensesPaid: 0,
         capped: false,
         alreadySettled: true,
+        userId: team.userId ?? null,
+        isBot: Boolean(team.isBot),
+        tier,
       };
     }
 
-    // Income: Sponsorship = 基础值 × 2 × √(球迷数/1万)
+    const staffMembers = await manager.getRepository(StaffEntity).find({
+      where: { teamId, isActive: true },
+    });
+    const marketingDirector = staffMembers.find(
+      (s) => s.role === StaffRole.FINANCE_DIRECTOR,
+    );
+    const marketingDirectorLevel = marketingDirector?.level ?? 0;
+
+    // Income: Sponsorship = floorTo100(retainer[tier] * fanLogMult * (1 + 0.04 * marketingLevel))
     const fan = await manager
       .getRepository(FanEntity)
       .findOne({ where: { teamId } });
-    const baseSponsorship =
-      FINANCE_CONSTANTS.SPONSORSHIP_BASE[
-        tier as keyof typeof FINANCE_CONSTANTS.SPONSORSHIP_BASE
-      ] || 30000;
     const fanCount = fan?.totalFans || 1000;
-    const sponsorshipMultiplier = Math.sqrt(fanCount / 10000);
-    const sponsorship = Math.floor(baseSponsorship * 2 * sponsorshipMultiplier);
+    const sponsorship = calculateWeeklySponsorship(
+      tier,
+      fanCount,
+      marketingDirectorLevel,
+    );
 
     // Collect the expense block BEFORE writing anything, so the debt
     // floor can be applied to it as one unit. Priority is contractual
@@ -430,9 +446,6 @@ export class FinanceService {
       }
     }
 
-    const staffMembers = await manager.getRepository(StaffEntity).find({
-      where: { teamId, isActive: true },
-    });
     for (const staff of staffMembers) {
       // The contract salary is the source of truth shown on the staff
       // page and used by the termination-fee calculation. The level
@@ -479,13 +492,17 @@ export class FinanceService {
     }
 
     // Credit sponsorship first; it is never capped.
+    const mktSuffix =
+      marketingDirectorLevel > 0
+        ? `, Marketing Director Lv.${marketingDirectorLevel} +${marketingDirectorLevel * 4}%`
+        : '';
     const sponsorshipTx = transactionRepo.create({
       teamId,
       amount: sponsorship,
       type: TransactionType.SPONSORSHIP,
       season,
       week,
-      description: `Weekly sponsorship income (Tier ${tier}, ${fanCount} fans)`,
+      description: `Weekly sponsorship income (Tier ${tier}, ${fanCount} fans${mktSuffix})`,
     });
     finance.balance += sponsorship;
     await transactionRepo.save(sponsorshipTx);
@@ -545,6 +562,10 @@ export class FinanceService {
       expensesPaid,
       capped: totalExpenses > availableForExpenses,
       alreadySettled: false,
+      userId: team.userId ?? null,
+      isBot: Boolean(team.isBot),
+      tier,
+      fanCount,
     };
   }
 }

@@ -1,8 +1,12 @@
 import { BankruptcyService } from '@/api/bankruptcy/bankruptcy.service';
 import { FinanceService } from '@/api/finance/finance.service';
+import {
+  NotificationRedisService,
+  NotificationType,
+} from '@/api/notification/notification-redis.service';
 import { LOGGER_SERVICE, PinoLoggerService } from '@goalxi/logger';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Job } from 'bullmq';
 
 @Injectable()
@@ -16,6 +20,8 @@ export class FinanceSettlementProcessor extends WorkerHost {
     private readonly logger: PinoLoggerService,
     private readonly financeService: FinanceService,
     private readonly bankruptcyService: BankruptcyService,
+    @Optional()
+    private readonly notificationService?: NotificationRedisService,
   ) {
     super();
   }
@@ -39,6 +45,37 @@ export class FinanceSettlementProcessor extends WorkerHost {
         week,
         settlement,
       });
+
+      if (
+        this.notificationService &&
+        !settlement.alreadySettled &&
+        !settlement.isBot &&
+        settlement.userId &&
+        settlement.sponsorship > 0
+      ) {
+        try {
+          await this.notificationService.create({
+            userId: settlement.userId,
+            type: NotificationType.SPONSORSHIP_RECEIVED,
+            messageKey: 'notification.sponsorshipReceived',
+            data: {
+              amount: settlement.sponsorship,
+              season,
+              week,
+              tier: settlement.tier,
+              totalFans: settlement.fanCount,
+            },
+            dedupeKey: `sponsorship-received:${teamId}:${season}:${week}`,
+          });
+        } catch (notifyErr) {
+          this.jobLog.warn(
+            `Failed to notify manager ${settlement.userId} of sponsorship payout for team ${teamId}: ${
+              notifyErr instanceof Error ? notifyErr.message : String(notifyErr)
+            }`,
+          );
+        }
+      }
+
       this.jobLog.info(`Weekly settlement completed for team ${teamId}`);
     } catch (error) {
       this.jobLog.error(

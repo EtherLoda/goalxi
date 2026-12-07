@@ -19,9 +19,43 @@ export enum TransactionType {
   YOUTH_TEAM = "YOUTH_TEAM",
 }
 
+/**
+ * Weekly league broadcast & commercial retainer by tier (at 10,000 fans, no Marketing Director).
+ *
+ * Sponsorship is intentionally anchored to league prestige (~80%) rather than fanbase
+ * so supporters don't double-dip across both gate receipts and sponsorship.
+ */
+export const SPONSORSHIP_RETAINER = {
+  1: 528_600,
+  2: 386_400,
+  3: 268_800,
+  4: 164_600,
+  5: 114_200,
+} as const;
+
+/** Mild logarithmic fanbase exposure weight (+10% per e-fold above 10k; ~+25-31% at cap). */
+export const SPONSORSHIP_FAN_LOG_WEIGHT = 0.1;
+export const SPONSORSHIP_FAN_BONUS_MIN = -0.15;
+export const SPONSORSHIP_FAN_BONUS_MAX = 0.35;
+export const SPONSORSHIP_FAN_REFERENCE = 10_000;
+export const SPONSORSHIP_MIN_FANS = 1_000;
+
+/** Marketing Director (`StaffRole.FINANCE_DIRECTOR`) gameplay constants (levels 1-5). */
+export const MARKETING_DIRECTOR_MAX_LEVEL = 5;
+/** +4% weekly sponsorship per level (up to +20% at level 5). */
+export const MARKETING_DIRECTOR_SPONSOR_BONUS_PER_LEVEL = 0.04;
+/** +20 fans recruited per semi-weekly fan settlement tick per level (+40/week/level). */
+export const MARKETING_DIRECTOR_FANS_PER_TICK_PER_LEVEL = 20;
+
 export const FINANCE_CONSTANTS = {
-  // 赞助商基础值（周）— 收窄 L1/L4 倍差（1.8×），防止顶级联赛仅靠被动收入永续霸榜
-  SPONSORSHIP_BASE: { 1: 90000, 2: 75000, 3: 60000, 4: 50000, 5: 35000 },
+  // 赞助商联赛曝光底盘（周，1 万粉、无营销总监基准 — 见 calculateWeeklySponsorship）
+  SPONSORSHIP_BASE: {
+    1: SPONSORSHIP_RETAINER[1],
+    2: SPONSORSHIP_RETAINER[2],
+    3: SPONSORSHIP_RETAINER[3],
+    4: SPONSORSHIP_RETAINER[4],
+    5: SPONSORSHIP_RETAINER[5],
+  },
   // 员工工资（周）
   STAFF_WAGE: { 1: 2000, 2: 4000, 3: 8000, 4: 15000, 5: 25000 },
   // 球场维护费（周/每座位）— 11周/季 = £66/座/季，空座真正形成成本压力
@@ -31,6 +65,53 @@ export const FINANCE_CONSTANTS = {
   // 单座票面均价（每场比赛 × 联赛倍率）— 对齐 11 周 / 15 主场节奏
   TICKET_PRICE: 10,
 } as const;
+
+/**
+ * Calculate weekly fixed sponsorship income (floored to whole hundreds).
+ *
+ * Formula:
+ *   weekly = floorTo100(
+ *     retainer[tier]
+ *     * (1 + clamp(0.10 * ln(fans / 10,000), -0.15, 0.35))
+ *     * (1 + 0.04 * marketingDirectorLevel)
+ *   )
+ *
+ * Designed so:
+ *   - League tier dominates (~80% of payout); fanbase adds only a gentle ~25-31%
+ *     logarithmic spread to cap so supporters don't double-dip on both tickets & sponsors.
+ *   - Marketing Director (`StaffRole.FINANCE_DIRECTOR`) adds +4%/level (+20% at Lv5),
+ *     creating natural tier-by-tier ROI choices against the 5k/10k/20k/40k/80k salary curve.
+ *   - Pure deterministic baseline ready for future multi-offer sponsor contracts.
+ */
+export function calculateWeeklySponsorship(
+  tier: number,
+  fanCount: number,
+  marketingDirectorLevel: number = 0,
+): number {
+  const retainer =
+    SPONSORSHIP_RETAINER[tier as keyof typeof SPONSORSHIP_RETAINER] ??
+    SPONSORSHIP_RETAINER[5];
+  const safeFans = Number.isFinite(fanCount)
+    ? Math.max(SPONSORSHIP_MIN_FANS, fanCount)
+    : SPONSORSHIP_MIN_FANS;
+  const rawFanBonus =
+    SPONSORSHIP_FAN_LOG_WEIGHT *
+    Math.log(safeFans / SPONSORSHIP_FAN_REFERENCE);
+  const fanBonus = Math.max(
+    SPONSORSHIP_FAN_BONUS_MIN,
+    Math.min(SPONSORSHIP_FAN_BONUS_MAX, rawFanBonus),
+  );
+  const safeMarketingLevel = Number.isFinite(marketingDirectorLevel)
+    ? Math.max(
+        0,
+        Math.min(MARKETING_DIRECTOR_MAX_LEVEL, Math.floor(marketingDirectorLevel)),
+      )
+    : 0;
+  const marketingMultiplier =
+    1 + MARKETING_DIRECTOR_SPONSOR_BONUS_PER_LEVEL * safeMarketingLevel;
+  const raw = retainer * (1 + fanBonus) * marketingMultiplier;
+  return Math.floor(raw / 100) * 100;
+}
 
 /**
  * Hard debt floor for `finance.balance`.

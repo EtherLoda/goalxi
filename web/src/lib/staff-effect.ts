@@ -3,6 +3,8 @@ export const FITNESS_COACH_INJURY_REDUCTION_PCT_PER_LEVEL = 8;
 export const TEAM_DOCTOR_BONUS_PCT_PER_LEVEL = 20;
 export const PSYCHOLOGY_EXPERT_DECAY_REDUCTION_PCT_PER_LEVEL = 10;
 export const PSYCHOLOGY_EXPERT_RECOVERY_BOOST_PCT_PER_LEVEL = 12;
+export const MARKETING_DIRECTOR_SPONSOR_BONUS_PCT_PER_LEVEL = 4;
+export const MARKETING_DIRECTOR_FANS_PER_TICK_PER_LEVEL = 20;
 
 export const YOUTH_COACH_BONUS_PCT_PER_LEVEL = 4;
 export const YOUTH_ANALYST_BASE_OBSERVATION_POINTS = 1;
@@ -26,6 +28,11 @@ export type SeniorStaffEffect =
       kind: "psychology_expert";
       decayPercent: number;
       recoveryPercent: number;
+    }
+  | {
+      kind: "finance_director";
+      sponsorshipPercent: number;
+      fansPerTick: number;
     }
   | { kind: "none" };
 
@@ -85,6 +92,15 @@ export function getSeniorStaffEffect(
       decayPercent: safeLevel * PSYCHOLOGY_EXPERT_DECAY_REDUCTION_PCT_PER_LEVEL,
       recoveryPercent:
         safeLevel * PSYCHOLOGY_EXPERT_RECOVERY_BOOST_PCT_PER_LEVEL,
+    };
+  }
+
+  if (role === "finance_director") {
+    return {
+      kind: "finance_director",
+      sponsorshipPercent:
+        safeLevel * MARKETING_DIRECTOR_SPONSOR_BONUS_PCT_PER_LEVEL,
+      fansPerTick: safeLevel * MARKETING_DIRECTOR_FANS_PER_TICK_PER_LEVEL,
     };
   }
 

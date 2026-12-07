@@ -69,6 +69,9 @@ export enum NotificationType {
   // Fans (orchestrator fan-settlement)
   FAN_COUNT_CHANGED = 'FAN_COUNT_CHANGED',
 
+  // Finance (api finance-settlement)
+  SPONSORSHIP_RECEIVED = 'SPONSORSHIP_RECEIVED',
+
   // Staff (api hire/fire + orchestrator contract renewal/expiry)
   STAFF_HIRED = 'STAFF_HIRED',
   STAFF_FIRED = 'STAFF_FIRED',

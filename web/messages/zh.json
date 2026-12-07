@@ -2006,7 +2006,7 @@
       "goalkeeper_coach": "门将教练",
       "team_doctor": "队医",
       "tactical_assistant": "战术助理",
-      "finance_director": "财务总监",
+      "finance_director": "营销总监",
       "psychology_expert": "心理专家",
       "youth_coach": "青训教练",
       "youth_scout": "青训球探",
@@ -2021,7 +2021,7 @@
       "goalkeeper_coach": "专项训练门将技术。",
       "team_doctor": "加快伤病恢复。",
       "tactical_assistant": "该岗位暂未实装游戏效果。",
-      "finance_director": "该岗位暂未实装游戏效果。",
+      "finance_director": "提升每周赞助收入，并在每次球迷结算时额外招揽新球迷。",
       "psychology_expert": "减缓高士气自然回落，并在低士气时加快每日恢复。"
     },
     "effectLabel": "当前效果",
@@ -2035,6 +2035,8 @@
       "team_doctor": "伤病恢复速度 +{percent}%",
       "psychology_expert_decay": "高士气衰减 -{percent}%",
       "psychology_expert_recovery": "低士气恢复 +{percent}%",
+      "finance_director_sponsorship": "每周赞助收入 +{percent}%",
+      "finance_director_fans": "每次球迷结算额外招揽 +{fans} 名球迷",
       "none": "暂未实装",
       "fitness_coach_injury": "受伤率 -{percent}%"
     }
@@ -2089,6 +2091,7 @@
     "academyRatingDowngraded": "本周学院点数减少 {delta} 点，当前总计 {ratingPoints} 点，学院等级降至 ★{rating}。",
     "fanCountIncreased": "本次球迷结算新增 {delta} 名球迷，目前共有 {totalFans} 名球迷。",
     "fanCountDecreased": "本次球迷结算流失 {delta} 名球迷，目前共有 {totalFans} 名球迷。",
+    "sponsorshipReceived": "第 {season} 赛季第 {week} 周赞助费 {amount} 已到账。",
     "staffHired": "已聘用 {role} {staff}（Lv.{level}），周薪 {salary}。",
     "staffFired": "已解雇 {role} {staff}（Lv.{level}），支付违约金 {fee}。",
     "staffFiredNoFee": "已解雇 {role} {staff}（Lv.{level}）。",

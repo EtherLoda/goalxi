@@ -2,6 +2,7 @@ import {
   applyMotherClubWageDiscount,
   calculatePlayerWage,
   calculatePlayerWageFromSkills,
+  calculateWeeklySponsorship,
   floorWageToHundreds,
   MOTHER_CLUB_WAGE_DISCOUNT,
 } from './finance.constants';
@@ -138,5 +139,65 @@ describe('calculatePlayerWageFromSkills', () => {
     expect(
       calculatePlayerWageFromSkills(skills, false, { isMotherClub: true }),
     ).toBe(11200);
+  });
+});
+
+describe('calculateWeeklySponsorship', () => {
+  it('pays organic whole-hundred league retainers with mild logarithmic fan scaling', () => {
+    expect(calculateWeeklySponsorship(4, 10_000)).toBe(164_600);
+    expect(calculateWeeklySponsorship(3, 10_000)).toBe(268_800);
+    expect(calculateWeeklySponsorship(2, 10_000)).toBe(386_400);
+    expect(calculateWeeklySponsorship(1, 10_000)).toBe(528_600);
+    expect(calculateWeeklySponsorship(5, 10_000)).toBe(114_200);
+
+    for (const tier of [1, 2, 3, 4, 5]) {
+      for (const fans of [1_000, 10_000, 40_000, 90_000, 160_000, 220_000]) {
+        for (const mktLv of [0, 1, 3, 5]) {
+          expect(calculateWeeklySponsorship(tier, fans, mktLv) % 100).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('keeps within-tier fanbase spread gentle (~25-31%) so tickets remain fanbase-primary', () => {
+    const l4Start = calculateWeeklySponsorship(4, 10_000);
+    const l4Cap = calculateWeeklySponsorship(4, 120_000);
+    const l3Cap = calculateWeeklySponsorship(3, 150_000);
+    const l2Cap = calculateWeeklySponsorship(2, 180_000);
+    const l1Start = calculateWeeklySponsorship(1, 10_000);
+    const l1Cap = calculateWeeklySponsorship(1, 220_000);
+
+    expect(l4Cap).toBe(205_500);
+    expect(l1Cap).toBe(691_900);
+    expect(l4Cap / l4Start).toBeGreaterThan(1.2);
+    expect(l4Cap / l4Start).toBeLessThan(1.3);
+    expect(l1Cap / l1Start).toBeGreaterThan(1.28);
+    expect(l1Cap / l1Start).toBeLessThan(1.35);
+    expect(l3Cap).toBeGreaterThan(l4Cap);
+    expect(l2Cap).toBeGreaterThan(l3Cap);
+    expect(l1Cap).toBeGreaterThan(l2Cap);
+  });
+
+  it('applies Marketing Director +4%/level bonus (up to +20% at Lv5) and clamps out-of-range levels', () => {
+    const base = calculateWeeklySponsorship(4, 10_000, 0);
+    expect(calculateWeeklySponsorship(4, 10_000, 1)).toBe(171_100); // 164,600 * 1.04 = 171,184 -> 171,100
+    expect(calculateWeeklySponsorship(4, 10_000, 5)).toBe(197_500); // 164,600 * 1.20 = 197,520 -> 197,500
+    expect(calculateWeeklySponsorship(4, 10_000, 99)).toBe(
+      calculateWeeklySponsorship(4, 10_000, 5),
+    );
+    expect(calculateWeeklySponsorship(4, 10_000, -3)).toBe(base);
+    expect(calculateWeeklySponsorship(1, 220_000, 5)).toBe(830_300);
+  });
+
+  it('falls back safely for tier > 5 and very small or non-finite fan counts', () => {
+    expect(calculateWeeklySponsorship(9, 10_000)).toBe(
+      calculateWeeklySponsorship(5, 10_000),
+    );
+    expect(calculateWeeklySponsorship(4, 0)).toBe(
+      calculateWeeklySponsorship(4, 1_000),
+    );
+    expect(calculateWeeklySponsorship(4, Number.NaN)).toBe(
+      calculateWeeklySponsorship(4, 1_000),
+    );
   });
 });

@@ -65,6 +65,7 @@ export type NotificationMessageKey =
   | 'notification.academyRatingDowngraded'
   | 'notification.fanCountIncreased'
   | 'notification.fanCountDecreased'
+  | 'notification.sponsorshipReceived'
   | 'notification.staffHired'
   | 'notification.staffFired'
   | 'notification.staffFiredNoFee'
@@ -116,6 +117,7 @@ export const KNOWN_NOTIFICATION_MESSAGE_KEYS: readonly NotificationMessageKey[] 
     'notification.academyRatingDowngraded',
     'notification.fanCountIncreased',
     'notification.fanCountDecreased',
+    'notification.sponsorshipReceived',
     'notification.staffHired',
     'notification.staffFired',
     'notification.staffFiredNoFee',
