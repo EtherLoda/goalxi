@@ -1,6 +1,5 @@
 "use client";
 
-import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { clsx } from "clsx";
@@ -90,13 +89,10 @@ function Dot() {
 /**
  * The pyramid strip.
  *
- * Sideways moves (siblings inside one tier) are paged with a compact ‹ n ›
- * control — and hidden outright when the tier only holds one division, which
- * is the common case. Vertical moves are worded ("第 1 级") because a bare
- * arrow does not say whether it climbs or drops.
- *
- * Disabled steps are dropped rather than greyed: at the top of the pyramid
- * there is nothing above, and a dead "▲ 上级" chip only invites a click.
+ * Always renders all four solid grey directional triangles (up, down, left, right)
+ * in a single compact row with no button text. Unavailable directions (e.g. left
+ * and down on IV.1, or up/left/right on I.1) remain visible in place as disabled,
+ * non-clickable triangles.
  */
 function LeagueNav({
   context,
@@ -119,125 +115,122 @@ function LeagueNav({
 
   if (!context) return null;
 
-  const { league, divisionsInTier } = context;
-  const canPage = divisionsInTier > 1;
-  const positionLabel =
-    divisionsInTier > 1
-      ? t("league.nav.position", {
-          tier: league.tier,
-          division: league.tierDivision,
-          total: divisionsInTier,
-        })
-      : `${t("league.nav.tier", { tier: league.tier })} · ${t(
-          "league.nav.division",
-          { n: league.tierDivision },
-        )}`;
+  const directions: Array<{
+    key: TriangleDirection;
+    target: LeagueNeighbour | null | undefined;
+    hint: string;
+    fallbackAria: string;
+  }> = [
+    {
+      key: "up",
+      target: context.up,
+      hint: t("league.nav.up"),
+      fallbackAria: t("league.nav.up"),
+    },
+    {
+      key: "down",
+      target: context.down,
+      hint: t("league.nav.down"),
+      fallbackAria: t("league.nav.down"),
+    },
+    {
+      key: "left",
+      target: context.prev,
+      hint: t("league.nav.prev"),
+      fallbackAria: t("league.nav.prevShort"),
+    },
+    {
+      key: "right",
+      target: context.next,
+      hint: t("league.nav.next"),
+      fallbackAria: t("league.nav.nextShort"),
+    },
+  ];
 
   return (
     <nav
       aria-label={t("league.nav.label")}
       className="mt-4 flex flex-wrap items-center gap-2"
     >
-      <div className="flex items-center gap-1 rounded-xl bg-white/[0.04] p-1">
-        {canPage && (
-          <PageArrow
-            href={context.prev ? href(context.prev) : null}
-            onPrefetch={() => prefetchNeighbour(context.prev)}
-            icon="arrow_back"
-            hint={t("league.nav.prev")}
+      <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/[0.04] p-1">
+        {directions.map(({ key, target, hint, fallbackAria }) => (
+          <DirectionTriangleButton
+            key={key}
+            direction={key}
+            href={target ? href(target) : null}
+            onPrefetch={() => prefetchNeighbour(target)}
+            hint={
+              target
+                ? `${hint} (${t("league.nav.goTo", {
+                    tier: target.tier,
+                    n: target.tierDivision,
+                  })})`
+                : hint
+            }
             ariaLabel={
-              context.prev
+              target
                 ? t("league.nav.goTo", {
-                    tier: context.prev.tier,
-                    n: context.prev.tierDivision,
+                    tier: target.tier,
+                    n: target.tierDivision,
                   })
-                : t("league.nav.prevShort")
+                : fallbackAria
             }
           />
-        )}
-
-        <span className="px-2 font-label text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant tabular-nums">
-          {positionLabel}
-        </span>
-
-        {canPage && (
-          <PageArrow
-            href={context.next ? href(context.next) : null}
-            onPrefetch={() => prefetchNeighbour(context.next)}
-            icon="arrow_forward"
-            hint={t("league.nav.next")}
-            ariaLabel={
-              context.next
-                ? t("league.nav.goTo", {
-                    tier: context.next.tier,
-                    n: context.next.tierDivision,
-                  })
-                : t("league.nav.nextShort")
-            }
-          />
-        )}
+        ))}
       </div>
-
-      {(context.up || context.down) && (
-        <div className="flex items-center gap-1">
-          {context.up && (
-            <TierStep
-              href={href(context.up)}
-              onPrefetch={() => prefetchNeighbour(context.up)}
-              icon="expand_less"
-              label={t("league.nav.tier", { tier: context.up.tier })}
-              hint={t("league.nav.up")}
-              ariaLabel={t("league.nav.goTo", {
-                tier: context.up.tier,
-                n: context.up.tierDivision,
-              })}
-            />
-          )}
-          {context.down && (
-            <TierStep
-              href={href(context.down)}
-              onPrefetch={() => prefetchNeighbour(context.down)}
-              icon="expand_more"
-              label={t("league.nav.tier", { tier: context.down.tier })}
-              hint={t("league.nav.down")}
-              ariaLabel={t("league.nav.goTo", {
-                tier: context.down.tier,
-                n: context.down.tierDivision,
-              })}
-            />
-          )}
-        </div>
-      )}
     </nav>
   );
 }
 
-const STEP_BASE =
-  "inline-flex h-7 items-center justify-center rounded-lg font-label text-[10px] font-black uppercase tracking-[0.14em] tabular-nums transition-colors";
+type TriangleDirection = "up" | "down" | "left" | "right";
 
-/** ‹ › inside the pager. Keeps its footprint when disabled so the row holds. */
-function PageArrow({
+const TRIANGLE_POINTS: Record<TriangleDirection, string> = {
+  up: "5,1.5 9.2,8.5 0.8,8.5",
+  down: "0.8,1.5 9.2,1.5 5,8.5",
+  left: "8.5,0.8 8.5,9.2 1.5,5",
+  right: "1.5,0.8 1.5,9.2 8.5,5",
+};
+
+const STEP_BASE =
+  "inline-flex h-6 w-6 items-center justify-center rounded-lg transition-colors";
+
+function SolidTriangle({ direction }: { direction: TriangleDirection }) {
+  return (
+    <svg
+      viewBox="0 0 10 10"
+      className="h-2.5 w-2.5"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <polygon points={TRIANGLE_POINTS[direction]} />
+    </svg>
+  );
+}
+
+function DirectionTriangleButton({
+  direction,
   href,
-  icon,
   hint,
   ariaLabel,
   onPrefetch,
 }: {
+  direction: TriangleDirection;
   href: string | null;
-  icon: MaterialIconName;
   hint: string;
   ariaLabel: string;
   onPrefetch?: () => void;
 }) {
   if (!href) {
     return (
-      <span
-        aria-disabled="true"
+      <button
+        type="button"
+        disabled
+        aria-label={ariaLabel}
         title={hint}
-        className={clsx(STEP_BASE, "w-6 text-outline/30 cursor-not-allowed")}
+        className={clsx(STEP_BASE, "cursor-not-allowed text-outline/25")}
       >
-        <AppIcon name={icon} className="text-[16px]" />
-      </span>
+        <SolidTriangle direction={direction} />
+      </button>
     );
   }
 
@@ -250,45 +243,10 @@ function PageArrow({
       onFocus={onPrefetch}
       className={clsx(
         STEP_BASE,
-        "w-6 text-on-surface-variant hover:bg-white/10 hover:text-on-surface",
+        "text-on-surface-variant/75 hover:bg-white/10 hover:text-on-surface",
       )}
     >
-      <AppIcon name={icon} className="text-[16px]" />
-    </Link>
-  );
-}
-
-/** ▲ ▼ with the tier number spelled out — an arrow alone is ambiguous. */
-function TierStep({
-  href,
-  icon,
-  label,
-  hint,
-  ariaLabel,
-  onPrefetch,
-}: {
-  href: string;
-  icon: MaterialIconName;
-  label: string;
-  hint: string;
-  ariaLabel: string;
-  onPrefetch?: () => void;
-}) {
-  return (
-    <Link
-      href={href}
-      title={hint}
-      aria-label={ariaLabel}
-      onMouseEnter={onPrefetch}
-      onFocus={onPrefetch}
-      className={clsx(
-        STEP_BASE,
-        "gap-1 bg-white/[0.04] px-2 text-on-surface-variant",
-        "hover:bg-white/[0.08] hover:text-on-surface",
-      )}
-    >
-      <AppIcon name={icon} className="text-[14px]" />
-      <span className="hidden sm:inline">{label}</span>
+      <SolidTriangle direction={direction} />
     </Link>
   );
 }

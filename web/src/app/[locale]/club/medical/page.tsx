@@ -20,6 +20,7 @@ import {
   SENIOR_COACH_BONUS_PCT_PER_LEVEL,
 } from "@/lib/staff-effect";
 import StaminaIntensitySlider from "@/components/club/StaminaIntensitySlider";
+import { LevelChangeTriangles } from "@/components/ui/LevelChangeTriangles";
 
 const INJURY_TYPE_ICONS: Record<string, MaterialIconName> = {
   muscle: "fitness_center",
@@ -491,28 +492,35 @@ function MedicalPageContent() {
                 </div>
               ) : (
                 <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                  {staminaChanges.map((change) => (
-                    <div
-                      key={change.playerId}
-                      className="flex items-center justify-between gap-3 rounded-lg bg-surface-container/55 px-3 py-2"
-                    >
-                      <span className="truncate font-headline text-xs font-bold text-on-surface">
-                        {change.playerName}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
-                        <span className="text-on-surface-variant/60">
-                          {change.oldValue}
+                  {staminaChanges.map((change) => {
+                    const isUp = change.newValue >= change.oldValue;
+                    return (
+                      <div
+                        key={change.playerId}
+                        className="flex items-center justify-between gap-3 rounded-lg bg-surface-container/55 px-3 py-2"
+                      >
+                        <span className="truncate font-headline text-xs font-bold text-on-surface">
+                          {change.playerName}
                         </span>
-                        <AppIcon
-                          name="arrow_forward"
-                          className="text-[13px] text-on-surface-variant/40"
-                        />
-                        <span className="font-headline font-black text-primary">
-                          {change.newValue}
+                        <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
+                          <span className="tabular-nums text-on-surface-variant/60">
+                            {change.oldValue}
+                          </span>
+                          <LevelChangeTriangles
+                            oldValue={change.oldValue}
+                            newValue={change.newValue}
+                          />
+                          <span
+                            className={`font-headline font-black tabular-nums ${
+                              isUp ? "text-positive-bright" : "text-error-dim"
+                            }`}
+                          >
+                            {change.newValue}
+                          </span>
                         </span>
-                      </span>
-                    </div>
-                  ))}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

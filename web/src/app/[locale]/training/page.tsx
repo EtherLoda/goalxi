@@ -7,6 +7,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { OwnTeamOnlyNotice, useOwnTeamAccess } from "@/components/OwnTeamOnlyNotice";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
+import { LevelChangeTriangles } from "@/components/ui/LevelChangeTriangles";
 import { SquadPlayerList } from "@/components/squad/SquadPlayerList";
 import { SquadPlayerRow } from "@/components/squad/SquadPlayerRow";
 import { DEFAULT_SQUAD_SORT, type SquadSort } from "@/components/squad/squad-sort";
@@ -191,7 +192,6 @@ function WeeklyChangeChip({
   const fieldKey = change.field.startsWith("skill:") ? change.field.replace("skill:", "") : change.field;
   const isForm = fieldKey === "form";
   const isStamina = fieldKey === "stamina";
-  const isUp = change.newValue > change.oldValue;
   const language = locale === "zh" ? "zh" : "en";
 
   const colorClass = isForm
@@ -226,7 +226,7 @@ function WeeklyChangeChip({
     <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${colorClass}`}>
       <span className="opacity-70">{fieldLabel[language]}</span>
       <span className="tabular-nums">{oldLabel}</span>
-      <span className={isUp ? "text-positive-soft" : "text-error"}>{isUp ? "↑" : "↓"}</span>
+      <LevelChangeTriangles oldValue={change.oldValue} newValue={change.newValue} />
       <span className="tabular-nums">{newLabel}</span>
     </span>
   );
