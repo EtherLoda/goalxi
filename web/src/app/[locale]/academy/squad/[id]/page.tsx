@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { AppIcon } from "@/components/icons/AppIcon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -8,6 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { PotentialLevelLabel } from "@/components/PotentialLevelLabel";
 import {
   api,
+  type AcademyObservationReveal,
   type AcademyPlayerDetail,
 } from "@/lib/api";
 import { ConfirmDialog, Toast } from "@/components/academy/AcademyUi";
@@ -37,6 +39,11 @@ export default function AcademyDossierPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<"promote" | "release" | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [lastReveal, setLastReveal] = useState<
+    (AcademyObservationReveal & { kind: "physical" | "review" }) | null
+  >(null);
+  const [highlight, setHighlight] = useState<AcademyObservationReveal | null>(null);
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -73,6 +80,12 @@ export default function AcademyDossierPage() {
     return () => clearTimeout(id);
   }, [toast]);
 
+  useEffect(() => {
+    if (!highlight) return;
+    const id = setTimeout(() => setHighlight(null), 5000);
+    return () => clearTimeout(id);
+  }, [highlight]);
+
 
   const runAction = async () => {
     if (!pending || !detail) return;
@@ -103,10 +116,33 @@ export default function AcademyDossierPage() {
       setDetail(result);
       setObservationPoints(result.observationPoints);
       setObservationMax(result.observationMax ?? observationMax);
-      setToast({
-        kind: "success",
-        text: kind === "physical" ? t("player.observedPhysical") : t("player.observedReview"),
-      });
+      const revealed = result.revealed ?? null;
+      if (revealed) {
+        setLastReveal({ ...revealed, kind });
+        setHighlight(revealed);
+      }
+      if (kind === "physical" && revealed?.skill) {
+        setToast({
+          kind: "success",
+          text: t("player.observedPhysicalDetail", {
+            skill: tSkills(revealed.skill.key),
+            value: revealed.skill.value,
+          }),
+        });
+      } else if (kind === "review" && revealed?.skill) {
+        setToast({
+          kind: "success",
+          text: t("player.observedReviewDetail", {
+            skill: tSkills(revealed.skill.key),
+            value: revealed.skill.value,
+          }),
+        });
+      } else {
+        setToast({
+          kind: "success",
+          text: kind === "physical" ? t("player.observedPhysical") : t("player.observedReview"),
+        });
+      }
     } catch (err) {
       setToast({ kind: "error", text: err instanceof Error ? err.message : t("errors.observe") });
     } finally {
@@ -153,6 +189,9 @@ export default function AcademyDossierPage() {
   const lastTp = detail.history[0];
   /** Mirrors the API rule: promotion opens at 17y 0d. */
   const canPromote = detail.age >= 17;
+  const allCurrentKnown =
+    detail.skills.length > 0 && detail.skills.every((s) => s.current !== null);
+  const potentialHighlighted = highlight?.potentialLevel != null;
   const tenure =
     detail.daysAtClub != null ? splitClubTenure(detail.daysAtClub) : null;
   const joinedDateLabel = detail.joinedAt
@@ -212,11 +251,24 @@ export default function AcademyDossierPage() {
 
                 <div className="mt-tight grid grid-cols-2 gap-x-gutter gap-y-tight">
                   <MetaCell label={t("age")}>{tCommon("ageFormat", { y: detail.age, d: detail.ageDays })}</MetaCell>
-                  <MetaCell label={t("player.potential")}>
-                    <span className="text-primary">
-                      <PotentialLevelLabel level={detail.potentialLevel} fallback={t("player.unknown")} />
-                    </span>
-                  </MetaCell>
+                  <div
+                    className={clsx(
+                      "rounded-lg transition-all duration-500 motion-reduce:transition-none",
+                      potentialHighlighted &&
+                        "-m-1.5 bg-signal-gold/10 p-1.5 ring-1 ring-signal-gold/45 shadow-[0_0_16px_rgba(251,191,36,0.18)]",
+                    )}
+                  >
+                    <MetaCell label={t("player.potential")}>
+                      <span className="inline-flex items-center gap-1.5 text-primary">
+                        <PotentialLevelLabel level={detail.potentialLevel} fallback={t("player.unknown")} />
+                        {potentialHighlighted ? (
+                          <span className="rounded bg-signal-gold/20 px-1 py-px font-label text-[9px] font-black tracking-widest text-signal-gold animate-pulse">
+                            NEW
+                          </span>
+                        ) : null}
+                      </span>
+                    </MetaCell>
+                  </div>
                   {showClubTenureRow ? (
                     <>
                       <MetaCell label={tProfile("joinedAt")}>
@@ -287,6 +339,7 @@ export default function AcademyDossierPage() {
                 isGoalkeeper={detail.isGoalkeeper}
                 nameOf={(key) => tSkills(key)}
                 columns={2}
+                highlightedSkill={highlight?.skill ?? null}
               />
             </div>
           </div>
@@ -342,7 +395,17 @@ export default function AcademyDossierPage() {
         {/* Right column — same card rhythm as PlayerProfileNav */}
         <aside className="flex min-w-0 flex-col gap-panel">
           <div className="glass-panel rounded-2xl p-panel">
-            <span className="font-headline text-title font-bold text-on-surface">{t("player.observeTitle")}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-headline text-title font-bold text-on-surface">{t("player.observeTitle")}</span>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface-variant transition-colors duration-quick hover:border-primary/40 hover:text-primary"
+              >
+                <AppIcon name="info" className="text-[13px]" />
+                <span>{t("player.observeDetailsCta")}</span>
+              </button>
+            </div>
             <div className="mt-1.5 flex items-center gap-1.5">
               {Array.from({ length: observationMax }, (_, i) => i).map((i) => (
                 <span key={i} className={"h-2 w-2 rounded-full " + (i < observationPoints ? "bg-primary" : "bg-white/10")} />
@@ -355,9 +418,10 @@ export default function AcademyDossierPage() {
             <div className="mt-panel flex gap-tight">
               <button
                 type="button"
-                disabled={busy || observationPoints < 1}
+                disabled={busy || observationPoints < 1 || allCurrentKnown}
+                title={allCurrentKnown ? t("player.observeAllCurrentKnown") : undefined}
                 onClick={() => observe("physical")}
-                className="flex-1 rounded-lg border border-outline-variant/40 px-2 py-2 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface transition-colors duration-quick hover:border-primary/40 hover:text-primary disabled:opacity-30"
+                className="flex-1 rounded-lg border border-outline-variant/40 px-2 py-2 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface transition-colors duration-quick hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
               >
                 {t("player.observePhysical")}
                 <span className="ml-1 text-outline">{t("player.observeCost", { cost: 1 })}</span>
@@ -365,13 +429,70 @@ export default function AcademyDossierPage() {
               <button
                 type="button"
                 disabled={busy || observationPoints < 2 || detail.potentialKnown}
+                title={detail.potentialKnown ? t("player.observePotentialKnown") : undefined}
                 onClick={() => observe("review")}
-                className="flex-1 rounded-lg border border-outline-variant/40 px-2 py-2 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface transition-colors duration-quick hover:border-primary/40 hover:text-primary disabled:opacity-30"
+                className="flex-1 rounded-lg border border-outline-variant/40 px-2 py-2 font-label text-kicker font-bold uppercase tracking-[0.08em] text-on-surface transition-colors duration-quick hover:border-signal-gold/40 hover:text-signal-gold disabled:cursor-not-allowed disabled:opacity-30"
               >
                 {t("player.observeReview")}
                 <span className="ml-1 text-outline">{t("player.observeCost", { cost: 2 })}</span>
               </button>
             </div>
+
+            {lastReveal ? (
+              <div
+                className={clsx(
+                  "mt-3 rounded-xl border px-3 py-2.5 text-[12px]",
+                  lastReveal.kind === "review"
+                    ? "border-signal-gold/30 bg-signal-gold/[0.08]"
+                    : "border-primary/30 bg-primary/[0.08]",
+                )}
+              >
+                <div className="flex items-center gap-1.5 font-label text-[10px] font-black uppercase tracking-wider">
+                  <AppIcon
+                    name={lastReveal.kind === "review" ? "play_circle" : "fitness_center"}
+                    className={clsx(
+                      "text-[14px]",
+                      lastReveal.kind === "review" ? "text-signal-gold" : "text-primary",
+                    )}
+                  />
+                  <span className={lastReveal.kind === "review" ? "text-signal-gold" : "text-primary"}>
+                    {lastReveal.kind === "review"
+                      ? t("player.observeResultReview")
+                      : t("player.observeResultPhysical")}
+                  </span>
+                </div>
+                <ul className="mt-1.5 space-y-1 text-on-surface">
+                  {lastReveal.potentialLevel != null ? (
+                    <li className="flex items-center justify-between gap-2">
+                      <span className="text-on-surface-variant">{t("player.potential")}</span>
+                      <span className="font-headline font-bold text-signal-gold">
+                        <PotentialLevelLabel level={lastReveal.potentialLevel} />
+                      </span>
+                    </li>
+                  ) : null}
+                  {lastReveal.skill ? (
+                    <li className="flex items-center justify-between gap-2">
+                      <span className="text-on-surface-variant">
+                        {tSkills(lastReveal.skill.key)} ·{" "}
+                        {lastReveal.skill.side === "potential"
+                          ? t("player.observeSidePotential")
+                          : t("player.observeSideCurrent")}
+                      </span>
+                      <span
+                        className={clsx(
+                          "font-headline font-black tabular-nums",
+                          lastReveal.skill.side === "potential"
+                            ? "text-signal-gold"
+                            : "text-primary",
+                        )}
+                      >
+                        {lastReveal.skill.value}
+                      </span>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            ) : null}
           </div>
 
           <div className="glass-panel flex flex-col gap-tight rounded-2xl p-panel">
@@ -434,7 +555,114 @@ export default function AcademyDossierPage() {
         onCancel={() => setPending(null)}
       />
 
+      <ObserveGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
       {toast ? <Toast kind={toast.kind} text={toast.text} /> : null}
+    </div>
+  );
+}
+
+function ObserveGuideModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const t = useTranslations("youth.academy");
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="observe-guide-title"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-surface-container-high shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-white/5 p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+              <AppIcon name="visibility" className="text-lg" />
+            </span>
+            <div>
+              <h2 id="observe-guide-title" className="font-headline text-lg font-black text-on-surface">
+                {t("player.observeGuideTitle")}
+              </h2>
+              <p className="text-[11px] text-on-surface-variant">{t("player.observeGuideSubtitle")}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("cancel")}
+            className="rounded-lg p-1 text-on-surface-variant transition-colors hover:text-on-surface"
+          >
+            <AppIcon name="close" className="text-base" />
+          </button>
+        </div>
+
+        <div className="space-y-3 p-5">
+          <div className="rounded-xl border border-primary/20 bg-primary/[0.05] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-headline text-sm font-bold text-primary">
+                <AppIcon name="fitness_center" className="text-base" />
+                <span>{t("player.observePhysical")}</span>
+              </div>
+              <span className="rounded-md bg-primary/15 px-2 py-0.5 font-label text-[10px] font-bold text-primary">
+                {t("player.observeCost", { cost: 1 })}
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-on-surface-variant">
+              {t("player.observeGuidePhysicalDesc")}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-signal-gold/25 bg-signal-gold/[0.05] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-headline text-sm font-bold text-signal-gold">
+                <AppIcon name="play_circle" className="text-base" />
+                <span>{t("player.observeReview")}</span>
+              </div>
+              <span className="rounded-md bg-signal-gold/15 px-2 py-0.5 font-label text-[10px] font-bold text-signal-gold">
+                {t("player.observeCost", { cost: 2 })}
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-on-surface-variant">
+              {t("player.observeGuideReviewDesc")}
+            </p>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-white/[0.06] bg-surface-container/60 px-3.5 py-2.5 text-[11px] leading-relaxed text-on-surface-variant">
+            <AppIcon name="info" className="mt-0.5 shrink-0 text-sm text-outline" />
+            <span>{t("player.observeGuideBudgetNote")}</span>
+          </div>
+        </div>
+
+        <div className="flex justify-end border-t border-white/5 px-5 py-3.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg bg-primary px-4 py-2 font-label text-[11px] font-bold uppercase tracking-wider text-on-primary transition-opacity hover:opacity-90"
+          >
+            {t("player.observeGuideClose")}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

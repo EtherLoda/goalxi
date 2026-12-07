@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { AcademySkill } from "@/lib/api";
 import { CATEGORY_BARS, CATEGORY_COLORS, SKILL_MAX } from "@/components/player/skill-display";
@@ -64,20 +65,75 @@ export function FogSkillRow({
   skill,
   name,
   category,
+  highlightSide = null,
 }: {
   skill: AcademySkill;
   name: string;
   category: keyof typeof CATEGORY_BARS;
+  highlightSide?: "current" | "potential" | null;
 }) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const bothFogged = skill.current === null && skill.potential === null;
+  const isCurrentHighlight = highlightSide === "current";
+  const isPotentialHighlight = highlightSide === "potential";
+  const isHighlighted = isCurrentHighlight || isPotentialHighlight;
+
+  useEffect(() => {
+    if (!isHighlighted || !rowRef.current) return;
+    rowRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [isHighlighted]);
+
   return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-        <span>{name}</span>
-        <span className={bothFogged ? "text-on-surface-variant/60" : CATEGORY_COLORS[category]}>
-          {skill.current === null ? "?" : Math.floor(skill.current)}
-          <span className="text-on-surface-variant/60">
-            {"/" + (skill.potential === null ? "?" : Math.floor(skill.potential))}
+    <div
+      ref={rowRef}
+      className={clsx(
+        "space-y-1 rounded-lg transition-all duration-500 motion-reduce:transition-none",
+        isCurrentHighlight &&
+          "-mx-2 bg-primary/10 px-2 py-1.5 ring-1 ring-primary/45 shadow-[0_0_16px_rgba(0,228,121,0.18)]",
+        isPotentialHighlight &&
+          "-mx-2 bg-signal-gold/10 px-2 py-1.5 ring-1 ring-signal-gold/45 shadow-[0_0_16px_rgba(251,191,36,0.18)]",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <span className={clsx("truncate", isHighlighted && "text-on-surface")}>
+            {name}
+          </span>
+          {isHighlighted ? (
+            <span
+              className={clsx(
+                "shrink-0 rounded px-1 py-px font-label text-[9px] font-black tracking-widest animate-pulse",
+                isPotentialHighlight
+                  ? "bg-signal-gold/20 text-signal-gold"
+                  : "bg-primary/20 text-primary",
+              )}
+            >
+              NEW
+            </span>
+          ) : null}
+        </span>
+        <span
+          className={clsx(
+            "shrink-0 tabular-nums",
+            bothFogged ? "text-on-surface-variant/60" : CATEGORY_COLORS[category],
+          )}
+        >
+          <span
+            className={clsx(
+              isCurrentHighlight && "font-black text-primary",
+            )}
+          >
+            {skill.current === null ? "?" : Math.floor(skill.current)}
+          </span>
+          <span className="text-on-surface-variant/60">/</span>
+          <span
+            className={clsx(
+              isPotentialHighlight
+                ? "font-black text-signal-gold"
+                : "text-on-surface-variant/60",
+            )}
+          >
+            {skill.potential === null ? "?" : Math.floor(skill.potential)}
           </span>
         </span>
       </div>
@@ -95,12 +151,15 @@ export function AcademySkillGrid({
   isGoalkeeper,
   nameOf,
   columns = 4,
+  highlightedSkill = null,
 }: {
   skills: AcademySkill[];
   isGoalkeeper: boolean;
   nameOf: (key: string) => string;
   /** 4 = squad pane; 2 = profile card (same split as the senior PlayerSkillGrid). */
   columns?: 2 | 4;
+  /** Skill newly revealed by an observation action; draws a temporary glow. */
+  highlightedSkill?: { key: string; side: "current" | "potential" } | null;
 }) {
   const t = useTranslations("squad.skills");
   const byKey = new Map(skills.map((skill) => [skill.key, skill]));
@@ -134,6 +193,11 @@ export function AcademySkillGrid({
                   skill={skill}
                   name={nameOf(skill.key)}
                   category={group.category}
+                  highlightSide={
+                    highlightedSkill?.key === skill.key
+                      ? highlightedSkill.side
+                      : null
+                  }
                 />
               );
             })}

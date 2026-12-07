@@ -1599,30 +1599,60 @@ export class AcademyService implements OnModuleInit {
       throw new BadRequestException('Not enough observation points');
     }
     const keys = player.isGoalkeeper ? GK_KEYS : OUTFIELD_KEYS;
+    let revealedSkill: {
+      key: string;
+      side: 'current' | 'potential';
+      value: number;
+    } | null = null;
+    let revealedPotentialLevel: number | null = null;
+
     if (kind === 'physical') {
       // A fitness test reads what he can do today, never his ceiling.
+      const fog = this.fogOf(player);
       const target =
-        pickFogTarget(this.fogOf(player), YOUTH_PHYSICAL_KEYS) ??
-        pickFogTarget(this.fogOf(player), keys);
+        pickFogTarget(fog, YOUTH_PHYSICAL_KEYS) ??
+        pickFogTarget(fog, keys);
       if (!target) throw new BadRequestException('Every skill is already known');
-      player.youthFog = revealCurrent(this.fogOf(player), target).state;
+      player.youthFog = revealCurrent(fog, target).state;
+      revealedSkill = {
+        key: target,
+        side: 'current',
+        value: Math.floor(getSkillLevel(player.currentSkills, target)),
+      };
     } else {
       if (player.potentialRevealed) {
         throw new BadRequestException('Potential is already known');
       }
-      // A video review reads one ceiling and the tier badge with it.
+      // A video review reads one ceiling (within this player's position skill pool)
+      // and unlocks the overall potential level badge.
       const fog = this.fogOf(player);
-      const target =
-        pickFogTarget(fog, keys, Math.random, 'potential') ??
-        pickFogTarget(fog, [...OUTFIELD_KEYS, ...GK_KEYS], Math.random, 'potential');
-      if (target) player.youthFog = revealPotential(fog, target).state;
+      const target = pickFogTarget(fog, keys, Math.random, 'potential');
+      if (target) {
+        player.youthFog = revealPotential(fog, target).state;
+        revealedSkill = {
+          key: target,
+          side: 'potential',
+          value: Math.floor(getSkillLevel(player.potentialSkills, target)),
+        };
+      }
       player.potentialRevealed = true;
+      revealedPotentialLevel = derivePotentialLevel(
+        player.potentialSkills as unknown as Parameters<typeof derivePotentialLevel>[0],
+      );
     }
     academy.obsPoints -= cost;
     await this.youthRepo.save(player);
     await this.academyRepo.save(academy);
     const detail = await this.playerDetail(userId, playerId);
-    return { ...detail, observationPoints: academy.obsPoints, observationMax: academy.obsMax };
+    return {
+      ...detail,
+      observationPoints: academy.obsPoints,
+      observationMax: academy.obsMax,
+      revealed: {
+        skill: revealedSkill,
+        potentialLevel: revealedPotentialLevel,
+      },
+    };
   }
 
   // --- Academy staff: one youth coach + one scout + one analyst (D13/D21/D23) ---

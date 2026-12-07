@@ -629,4 +629,138 @@ describe('AcademyService fixtures & notifications', () => {
       );
     });
   });
+
+  describe('observe', () => {
+    function skillsAt(level: number): any {
+      return {
+        physical: { pace: level, strength: level + 1 },
+        technical: {
+          finishing: level,
+          passing: level,
+          dribbling: level,
+          defending: level,
+        },
+        goalkeeper: { reflexes: level, handling: level, aerial: level },
+        mental: { positioning: level, composure: level },
+        setPieces: { freeKicks: level, penalties: level },
+      };
+    }
+
+    function buildObserveHarness(opts: {
+      isGoalkeeper?: boolean;
+      youthFog?: any;
+      potentialRevealed?: boolean;
+      obsPoints?: number;
+    } = {}) {
+      const team: any = { id: 1, userId: 'user-1', name: 'Star FC' };
+      const academy: any = {
+        id: 10,
+        teamId: 1,
+        name: 'Star Academy',
+        slotPlayerIds: [],
+        obsWeek: 0,
+        obsPoints: opts.obsPoints ?? 3,
+        obsMax: 3,
+        analystStaffId: null,
+      };
+      const youth: any = {
+        id: 77,
+        academyId: 10,
+        name: 'Chen Hao',
+        latinName: 'Chen Hao',
+        age: 16,
+        daysAlive: 16 * 77 + 10,
+        createdDay: 1,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        isGoalkeeper: opts.isGoalkeeper ?? false,
+        position: null,
+        currentSkills: skillsAt(6),
+        potentialSkills: skillsAt(14),
+        potentialAbility: 70,
+        youthFog: opts.youthFog ?? { skills: {}, fullMatches: 0 },
+        potentialRevealed: opts.potentialRevealed ?? false,
+      };
+
+      const academyRepo: any = {
+        findOneBy: jest.fn(async () => academy),
+        save: jest.fn(async (row: any) => row),
+      };
+      const youthRepo: any = {
+        findOneBy: jest.fn(async () => youth),
+        save: jest.fn(async (row: any) => row),
+      };
+      const emptyRepo = () => ({
+        find: jest.fn(async () => []),
+        findOne: jest.fn(async () => null),
+        findOneBy: jest.fn(async () => null),
+        count: jest.fn(async () => 0),
+        save: jest.fn(async (row: any) => row),
+      });
+
+      const service = new AcademyService(
+        academyRepo,
+        emptyRepo() as any,
+        youthRepo,
+        { findOneBy: jest.fn(async () => team) } as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        emptyRepo() as any,
+        { hire: jest.fn(), fire: jest.fn() } as any,
+        { create: jest.fn() } as any,
+      );
+      // Pin obsWeek to match current weekKey so refillObservationBudget keeps obsPoints.
+      academy.obsWeek = (service as any).weekKey();
+
+      return { service, academy, youth };
+    }
+
+    it('returns revealed current skill details for physical test (prioritizing pace/strength)', async () => {
+      const { service } = buildObserveHarness({ obsPoints: 3 });
+
+      const res = await service.observe('user-1' as any, 77, 'physical');
+
+      expect(res.observationPoints).toBe(2);
+      expect(res.revealed.potentialLevel).toBeNull();
+      expect(res.revealed.skill).not.toBeNull();
+      expect(['pace', 'strength']).toContain(res.revealed.skill!.key);
+      expect(res.revealed.skill!.side).toBe('current');
+      expect(res.revealed.skill!.value).toBe(
+        res.revealed.skill!.key === 'pace' ? 6 : 7,
+      );
+    });
+
+    it('returns revealed potential level and one position-valid skill ceiling for video review', async () => {
+      // GK whose GK ceilings are already all known must NOT reveal an outfield skill
+      const allGkPotentials = {
+        skills: Object.fromEntries(
+          [
+            'reflexes',
+            'handling',
+            'aerial',
+            'pace',
+            'strength',
+            'positioning',
+            'composure',
+            'freeKicks',
+            'penalties',
+          ].map((k) => [k, { current: 0, potential: 1, hits: 0 }]),
+        ),
+        fullMatches: 0,
+      };
+      const { service } = buildObserveHarness({
+        isGoalkeeper: true,
+        youthFog: allGkPotentials,
+        obsPoints: 2,
+      });
+
+      const res = await service.observe('user-1' as any, 77, 'review');
+
+      expect(res.observationPoints).toBe(0);
+      expect(res.potentialKnown).toBe(true);
+      expect(res.revealed.potentialLevel).toBe(14);
+      expect(res.revealed.skill).toBeNull();
+    });
+  });
 });

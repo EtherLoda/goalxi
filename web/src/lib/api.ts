@@ -303,9 +303,19 @@ export interface AcademyStaffState {
   maxSeniorStaff: number;
 }
 
+export interface AcademyObservationReveal {
+  skill: {
+    key: string;
+    side: "current" | "potential";
+    value: number;
+  } | null;
+  potentialLevel: number | null;
+}
+
 export interface AcademyObservationResult extends AcademyPlayerDetail {
   observationPoints: number;
   observationMax: number;
+  revealed?: AcademyObservationReveal;
 }
 
 /** Weekly scouting board: the scout's call budget, live candidates, and
