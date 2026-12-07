@@ -56,6 +56,7 @@ export default function TransfersPage() {
   }, []);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [bidAmount, setBidAmount] = useState("");
   const [isSubmittingBid, setIsSubmittingBid] = useState(false);
   const [showBidHistoryModal, setShowBidHistoryModal] = useState(false);
@@ -222,7 +223,39 @@ export default function TransfersPage() {
     return () => controller.abort();
   }, [fetchTransfers]);
 
+  // Keep countdown badges fresh, prune recently ended (SOLD/EXPIRED)
+  // auctions once their 3-minute display window elapses, and silently
+  // refresh market state every 30s so finishing auctions flip to SOLD/EXPIRED.
+  useEffect(() => {
+    const tickId = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    const refreshId = window.setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const fresh = await api.transfers.getAuctions();
+        setTransfers(fresh);
+        setSelectedTransfer((prev) =>
+          prev ? (fresh.find((x) => x.id === prev.id) ?? prev) : null,
+        );
+      } catch {
+        // Silent background refresh — ignore transient errors
+      }
+    }, 30_000);
+    return () => {
+      window.clearInterval(tickId);
+      window.clearInterval(refreshId);
+    };
+  }, []);
+
+  const RECENTLY_ENDED_WINDOW_MS = 3 * 60 * 1000;
+
   const filteredTransfers = useMemo(() => transfers.filter((t) => {
+    if (t.status === "SOLD" || t.status === "EXPIRED") {
+      const endedRef = t.updatedAt ?? t.endsAt ?? t.expiresAt;
+      const endedMs = new Date(endedRef).getTime();
+      if (!Number.isNaN(endedMs) && nowMs - endedMs > RECENTLY_ENDED_WINDOW_MS) {
+        return false;
+      }
+    }
     // Attribute filters
     for (const filter of attributeFilters) {
       const attrValue = getAttributeValue(t.player, filter.attribute, filter.basis);
@@ -243,16 +276,15 @@ export default function TransfersPage() {
       }
     }
     return true;
-  }), [transfers, attributeFilters, ageEnabled, ageRange, specialtyEnabled, selectedSpecialty]);
+  }), [transfers, nowMs, attributeFilters, ageEnabled, ageRange, specialtyEnabled, selectedSpecialty]);
 
   const formatCurrency = (value: number) => {
     return `${t("common.currencySymbol")}${value.toLocaleString()}`;
   };
 
   const formatTimeRemaining = (expiresAt: string) => {
-    const now = new Date();
     const expires = new Date(expiresAt);
-    const diff = expires.getTime() - now.getTime();
+    const diff = expires.getTime() - nowMs;
 
     if (diff <= 0) return EXPIRED_LABEL;
 
@@ -699,7 +731,12 @@ export default function TransfersPage() {
                       formatTimeRemaining={formatTimeRemaining}
                       marketTag={marketTags[transfer.id]}
                       isWatched={watchlist.isWatched(transfer.id)}
-                      onToggleWatch={transfer.team?.id === team?.id ? undefined : () => watchlist.toggle(transfer)}
+                      onToggleWatch={
+                        transfer.team?.id === team?.id ||
+                        (transfer.status !== "ACTIVE" && transfer.status !== "SETTLING")
+                          ? undefined
+                          : () => watchlist.toggle(transfer)
+                      }
                     />
                   );
                 })}
@@ -727,6 +764,16 @@ export default function TransfersPage() {
                       player={selectedTransfer.player}
                       locale={(params.locale as string) ?? "zh"}
                       nameHref={`/${params.locale}/players/${selectedTransfer.player.id}`}
+                      clubName={
+                        selectedTransfer.status === "SOLD"
+                          ? (selectedTransfer.winner?.name ??
+                            selectedTransfer.currentBidder?.name ??
+                            selectedTransfer.team?.name)
+                          : selectedTransfer.team?.name
+                      }
+                      compact
+                      showWageDiscount={false}
+                      showClubTenure={false}
                       chips={
                         selectedTransfer.player.position ? (
                           <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-tight py-micro font-label text-kicker font-bold text-on-surface-variant">
@@ -741,38 +788,78 @@ export default function TransfersPage() {
                       together. The countdown used to live in the identity
                       chips, which put a live clock next to the player's name
                       on a panel that is otherwise static. */}
-                  <div className="mb-5 rounded-xl border border-outline-variant/40 bg-surface-container px-panel py-tight">
-                    <div className="flex items-start justify-between gap-tight">
-                      <div className="min-w-0">
-                        <p className="font-label text-kicker uppercase tracking-widest text-outline">
-                          {t("transfers.detail.currentPrice")}
-                        </p>
-                        <p className="mt-micro truncate font-headline text-2xl font-bold tabular-nums text-primary">
-                          {formatCurrency(selectedTransfer.currentPrice)}
-                        </p>
-                      </div>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-micro rounded-full px-tight py-micro font-label text-kicker font-bold uppercase tracking-wider ${
-                          formatTimeRemaining(selectedTransfer.expiresAt) === EXPIRED_LABEL
-                            ? "bg-danger/15 text-danger"
-                            : "bg-surface-container-high text-on-surface-variant"
-                        }`}
-                      >
-                        <AppIcon name="timer" className="text-kicker" />
-                        {formatTimeRemaining(selectedTransfer.expiresAt)}
-                      </span>
-                    </div>
-                    {selectedTransfer.currentBidder ? (
-                    <div className="mt-tight flex flex-wrap items-center gap-x-gutter gap-y-micro border-t border-outline-variant/25 pt-tight">
-                        <span className="min-w-0 truncate font-label text-kicker text-on-surface-variant">
-                          {t("transfers.detail.leading")}{" "}
-                          <span className="font-bold text-on-surface">
-                            {selectedTransfer.currentBidder.name}
+                  {(() => {
+                    const isSold = selectedTransfer.status === "SOLD";
+                    const isUnsold = selectedTransfer.status === "EXPIRED";
+                    const isSettling = selectedTransfer.status === "SETTLING";
+                    const isClockExpired =
+                      !isSold &&
+                      !isUnsold &&
+                      !isSettling &&
+                      formatTimeRemaining(selectedTransfer.expiresAt) === EXPIRED_LABEL;
+                    const pillTone = isSold
+                      ? "bg-primary/15 text-primary"
+                      : isUnsold || isClockExpired
+                        ? "bg-danger/15 text-danger"
+                        : isSettling
+                          ? "bg-amber-400/15 text-amber-300"
+                          : "bg-surface-container-high text-on-surface-variant";
+                    const pillIcon = isSold
+                      ? "check_circle"
+                      : isUnsold
+                        ? "block"
+                        : isSettling
+                          ? "hourglass_top"
+                          : "timer";
+                    const pillLabel = isSold
+                      ? t("transfers.auctionStatus.sold")
+                      : isUnsold
+                        ? t("transfers.auctionStatus.expired")
+                        : isSettling
+                          ? t("transfers.auctionStatus.settling")
+                          : formatTimeRemaining(selectedTransfer.expiresAt);
+                    const holderTeam =
+                      selectedTransfer.winner ?? selectedTransfer.currentBidder;
+
+                    return (
+                      <div className="mb-5 rounded-xl border border-outline-variant/40 bg-surface-container px-panel py-tight">
+                        <div className="flex items-start justify-between gap-tight">
+                          <div className="min-w-0">
+                            <p className="font-label text-kicker uppercase tracking-widest text-outline">
+                              {isSold
+                                ? t("transfers.detail.finalPrice")
+                                : t("transfers.detail.currentPrice")}
+                            </p>
+                            <p
+                              className={`mt-micro truncate font-headline text-2xl font-bold tabular-nums ${
+                                isUnsold ? "text-on-surface-variant" : "text-primary"
+                              }`}
+                            >
+                              {formatCurrency(selectedTransfer.currentPrice)}
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-micro rounded-full px-tight py-micro font-label text-kicker font-bold uppercase tracking-wider ${pillTone}`}
+                          >
+                            <AppIcon name={pillIcon} className="text-kicker" />
+                            {pillLabel}
                           </span>
-                        </span>
-                    </div>
-                    ) : null}
-                  </div>
+                        </div>
+                        {holderTeam ? (
+                          <div className="mt-tight flex flex-wrap items-center gap-x-gutter gap-y-micro border-t border-outline-variant/25 pt-tight">
+                            <span className="min-w-0 truncate font-label text-kicker text-on-surface-variant">
+                              {isSold
+                                ? t("transfers.detail.winner")
+                                : t("transfers.detail.leading")}{" "}
+                              <span className="font-bold text-on-surface">
+                                {holderTeam.name}
+                              </span>
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
 
                   {/* Skills — the same grid the profile page renders, so a
                       candidate is described exactly like a signed player. */}
@@ -786,13 +873,16 @@ export default function TransfersPage() {
 
                     <PlayerSkillGrid player={selectedTransfer.player} columns={2} />
 
-                    <div className="border-t border-outline-variant/30 pt-panel">
-                      <TransferComparePanel
-                        query={{ auctionId: selectedTransfer.id }}
-                        currentPrice={selectedTransfer.currentPrice}
-                        formatCurrency={formatCurrency}
-                      />
-                    </div>
+                    {selectedTransfer.status === "ACTIVE" ||
+                    selectedTransfer.status === "SETTLING" ? (
+                      <div className="border-t border-outline-variant/30 pt-panel">
+                        <TransferComparePanel
+                          query={{ auctionId: selectedTransfer.id }}
+                          currentPrice={selectedTransfer.currentPrice}
+                          formatCurrency={formatCurrency}
+                        />
+                      </div>
+                    ) : null}
 
                     {/* Bid history */}
                     {selectedTransfer.bidHistory && selectedTransfer.bidHistory.length > 0 ? (
@@ -875,98 +965,150 @@ export default function TransfersPage() {
 
                 {/* Bid footer */}
                 <div className="border-t border-outline-variant/30 bg-surface-container-low/60 p-panel">
-                  <div className="flex flex-col gap-tight">
-                    <div className="flex items-end justify-between gap-tight">
-                      <label
-                        htmlFor="transfer-bid-amount"
-                        className="font-label text-kicker font-bold uppercase tracking-[0.14em] text-outline"
-                      >
-                        {t("transfers.detail.offerPrice")}
-                      </label>
-                      <div className="flex items-center gap-micro">
-                        {[5, 10].map((pct) => (
-                          <button
-                            key={pct}
-                            type="button"
-                            onClick={() =>
-                              setBidAmount(
-                                String(
-                                  Math.round(
-                                    (selectedTransfer.currentPrice * (1 + pct / 100)) / 1000,
-                                  ) * 1000,
-                                ),
-                              )
-                            }
-                            className="rounded-full border border-outline-variant/30 px-tight py-micro font-label text-kicker font-bold tabular-nums text-on-surface-variant transition-colors duration-quick hover:border-primary/40 hover:text-primary"
+                  {(() => {
+                    const isSold = selectedTransfer.status === "SOLD";
+                    const isUnsold = selectedTransfer.status === "EXPIRED";
+                    const isSettling = selectedTransfer.status === "SETTLING";
+                    const isClockExpired =
+                      !isSold &&
+                      !isUnsold &&
+                      !isSettling &&
+                      formatTimeRemaining(selectedTransfer.expiresAt) === EXPIRED_LABEL;
+                    const isBiddingClosed =
+                      isSold ||
+                      isUnsold ||
+                      isSettling ||
+                      selectedTransfer.status === "CANCELLED" ||
+                      isClockExpired;
+
+                    if (isBiddingClosed) {
+                      const closedTone = isSold
+                        ? "border-primary/25 bg-primary/10 text-primary"
+                        : isUnsold || selectedTransfer.status === "CANCELLED"
+                          ? "border-danger/25 bg-danger/10 text-danger"
+                          : "border-amber-400/25 bg-amber-400/10 text-amber-300";
+                      const closedIcon = isSold
+                        ? "check_circle"
+                        : isUnsold || selectedTransfer.status === "CANCELLED"
+                          ? "block"
+                          : "hourglass_top";
+                      const closedMessage = isSold
+                        ? t("transfers.detail.biddingClosedSold")
+                        : isUnsold || selectedTransfer.status === "CANCELLED"
+                          ? t("transfers.detail.biddingClosedExpired")
+                          : t("transfers.detail.biddingClosedSettling");
+
+                      return (
+                        <div
+                          className={`flex items-center justify-center gap-tight rounded-xl border px-panel py-tight font-label text-label font-bold ${closedTone}`}
+                        >
+                          <AppIcon name={closedIcon} className="text-base shrink-0" />
+                          <span>{closedMessage}</span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="flex flex-col gap-tight">
+                        <div className="flex items-end justify-between gap-tight">
+                          <label
+                            htmlFor="transfer-bid-amount"
+                            className="font-label text-kicker font-bold uppercase tracking-[0.14em] text-outline"
                           >
-                            +{pct}%
+                            {t("transfers.detail.offerPrice")}
+                          </label>
+                          <div className="flex items-center gap-micro">
+                            {[5, 10].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() =>
+                                  setBidAmount(
+                                    String(
+                                      Math.round(
+                                        (selectedTransfer.currentPrice * (1 + pct / 100)) / 1000,
+                                      ) * 1000,
+                                    ),
+                                  )
+                                }
+                                className="rounded-full border border-outline-variant/30 px-tight py-micro font-label text-kicker font-bold tabular-nums text-on-surface-variant transition-colors duration-quick hover:border-primary/40 hover:text-primary"
+                              >
+                                +{pct}%
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-tight">
+                          <div className="relative flex-1">
+                            <span className="pointer-events-none absolute left-panel top-1/2 -translate-y-1/2 font-body text-body font-bold text-primary">
+                              {t("common.currencySymbol")}
+                            </span>
+                            <input
+                              id="transfer-bid-amount"
+                              className="w-full rounded-lg border border-outline-variant/40 bg-surface-container py-tight pl-7 pr-panel text-right font-headline text-body font-bold tabular-nums text-on-surface transition-colors duration-quick placeholder:text-right placeholder:font-body placeholder:font-normal placeholder:text-on-surface-variant/50 focus:border-primary/50 focus:outline-none"
+                              placeholder={t("transfers.detail.offerPlaceholder")}
+                              type="text"
+                              inputMode="numeric"
+                              value={formatBidAmountInput(bidAmount)}
+                              onChange={(e) => {
+                                // Strip non-digits; cap at 9 digits (max
+                                // 999,999,999) so a paste of "1e100" or similar
+                                // can't blow up the parser.
+                                const digits = e.target.value.replace(/[^0-9]/g, "").slice(0, 9);
+                                setBidAmount(digits);
+                              }}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-tight rounded-lg bg-primary px-panel py-tight font-label text-label font-bold uppercase tracking-[0.08em] text-on-primary shadow-[0_6px_20px_-8px_rgba(0,228,121,0.6)] transition-all duration-quick hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                            onClick={async () => {
+                              if (
+                                !selectedTransfer ||
+                                selectedTransfer.status !== "ACTIVE" ||
+                                !bidAmount ||
+                                !team
+                              )
+                                return;
+                              const amount = parseInt(bidAmount.replace(/,/g, ""));
+                              if (isNaN(amount) || amount <= 0) return;
+                              setIsSubmittingBid(true);
+                              try {
+                                await api.transfers.placeBid(selectedTransfer.id, amount);
+                                setNotification({
+                                  type: "success",
+                                  message: t("transfers.notifications.offerSubmitted", {
+                                    amount: `${t("common.currencySymbol")}${amount.toLocaleString()}`,
+                                    player: selectedTransfer.player.name,
+                                  }),
+                                });
+                                setBidAmount("");
+                                const freshData = await fetchTransfers();
+                                const updated = freshData.find((x) => x.id === selectedTransfer.id);
+                                if (updated) setSelectedTransfer(updated);
+                              } catch (error) {
+                                setNotification({
+                                  type: "error",
+                                  message:
+                                    error instanceof Error
+                                      ? error.message
+                                      : t("transfers.notifications.offerFailed"),
+                                });
+                              } finally {
+                                setIsSubmittingBid(false);
+                              }
+                            }}
+                            disabled={!bidAmount || isSubmittingBid}
+                          >
+                            <AppIcon name="payments" className="text-kicker" />
+                            {isSubmittingBid
+                              ? t("transfers.submitting")
+                              : t("transfers.detail.makeOffer")}
                           </button>
-                        ))}
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-tight">
-                      <div className="relative flex-1">
-                        <span className="pointer-events-none absolute left-panel top-1/2 -translate-y-1/2 font-body text-body font-bold text-primary">
-                          {t("common.currencySymbol")}
-                        </span>
-                        <input
-                          id="transfer-bid-amount"
-                          className="w-full rounded-lg border border-outline-variant/40 bg-surface-container py-tight pl-7 pr-panel text-right font-headline text-body font-bold tabular-nums text-on-surface transition-colors duration-quick placeholder:text-right placeholder:font-body placeholder:font-normal placeholder:text-on-surface-variant/50 focus:border-primary/50 focus:outline-none"
-                          placeholder={t("transfers.detail.offerPlaceholder")}
-                          type="text"
-                          inputMode="numeric"
-                          value={formatBidAmountInput(bidAmount)}
-                          onChange={(e) => {
-                            // Strip non-digits; cap at 9 digits (max
-                            // 999,999,999) so a paste of "1e100" or similar
-                            // can't blow up the parser.
-                            const digits = e.target.value.replace(/[^0-9]/g, "").slice(0, 9);
-                            setBidAmount(digits);
-                          }}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-tight rounded-lg bg-primary px-panel py-tight font-label text-label font-bold uppercase tracking-[0.08em] text-on-primary shadow-[0_6px_20px_-8px_rgba(0,228,121,0.6)] transition-all duration-quick hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
-                        onClick={async () => {
-                          if (!selectedTransfer || !bidAmount || !team) return;
-                          const amount = parseInt(bidAmount.replace(/,/g, ""));
-                          if (isNaN(amount) || amount <= 0) return;
-                          setIsSubmittingBid(true);
-                          try {
-                            await api.transfers.placeBid(selectedTransfer.id, amount);
-                            setNotification({
-                              type: "success",
-                              message: t("transfers.notifications.offerSubmitted", {
-                                amount: `${t("common.currencySymbol")}${amount.toLocaleString()}`,
-                                player: selectedTransfer.player.name,
-                              }),
-                            });
-                            setBidAmount("");
-                            const freshData = await fetchTransfers();
-                            const updated = freshData.find((x) => x.id === selectedTransfer.id);
-                            if (updated) setSelectedTransfer(updated);
-                          } catch (error) {
-                            setNotification({
-                              type: "error",
-                              message:
-                                error instanceof Error
-                                  ? error.message
-                                  : t("transfers.notifications.offerFailed"),
-                            });
-                          } finally {
-                            setIsSubmittingBid(false);
-                          }
-                        }}
-                        disabled={!bidAmount || isSubmittingBid}
-                      >
-                        <AppIcon name="payments" className="text-kicker" />
-                        {isSubmittingBid
-                          ? t("transfers.submitting")
-                          : t("transfers.detail.makeOffer")}
-                      </button>
-                    </div>
-                  </div>
+                    );
+                  })()}
                 </div>
               </>
             )}

@@ -93,8 +93,26 @@ export default function TransferPlayerCard({
   const { setViewTeam } = useGameStore();
   const player = transfer.player;
   const initials = playerInitials(player.name, player.latinName);
+  const isSold = transfer.status === "SOLD";
+  const isUnsold = transfer.status === "EXPIRED";
+  const isSettling = transfer.status === "SETTLING";
+  const isEnded = isSold || isUnsold || transfer.status === "CANCELLED";
   const timeLeft = formatTimeRemaining(transfer.expiresAt);
-  const isExpired = timeLeft === t("transfers.expired");
+  const isExpired = !isEnded && !isSettling && timeLeft === t("transfers.expired");
+  const statusLabel = isSold
+    ? t("transfers.auctionStatus.sold")
+    : isUnsold
+      ? t("transfers.auctionStatus.expired")
+      : isSettling
+        ? t("transfers.auctionStatus.settling")
+        : timeLeft;
+  const statusTone = isSold
+    ? "bg-primary/15 text-primary"
+    : isUnsold || isExpired
+      ? "bg-danger/15 text-danger"
+      : isSettling
+        ? "bg-amber-400/15 text-amber-300"
+        : "bg-surface-container-high text-on-surface-variant";
   const skills = player.currentSkills;
   const potential = player.potentialSkills;
   const isGK = player.isGoalkeeper;
@@ -114,7 +132,9 @@ export default function TransferPlayerCard({
       } ${
         isSelected
           ? "border-primary/30 bg-primary/10"
-          : "border-transparent bg-surface-container-low hover:border-white/[0.06] hover:bg-white/[0.04]"
+          : isEnded
+            ? "border-outline-variant/20 bg-surface-container-low/70 opacity-80 hover:border-white/[0.08] hover:opacity-100"
+            : "border-transparent bg-surface-container-low hover:border-white/[0.06] hover:bg-white/[0.04]"
       }`}
     >
       {/* Header */}
@@ -194,7 +214,7 @@ export default function TransferPlayerCard({
             second price. */}
         <div className="flex shrink-0 flex-col items-end gap-micro text-right">
           <div className="flex items-center gap-micro">
-          {onToggleWatch ? (
+          {!isEnded && onToggleWatch ? (
             <button
               type="button"
               onClick={(e) => {
@@ -213,26 +233,24 @@ export default function TransferPlayerCard({
             </button>
           ) : null}
           <span
-            className={`rounded-md px-tight py-0.5 font-label text-kicker font-bold uppercase tracking-wider tabular-nums ${
-              isExpired
-                ? "bg-danger/15 text-danger"
-                : "bg-surface-container-high text-on-surface-variant"
-            }`}
-            title={t("transfers.detail.currentPrice")}
+            className={`rounded-md px-tight py-0.5 font-label text-kicker font-bold uppercase tracking-wider tabular-nums ${statusTone}`}
+            title={isSold ? t("transfers.detail.finalPrice") : t("transfers.detail.currentPrice")}
           >
-            {timeLeft}
+            {statusLabel}
           </span>
           </div>
           <span
             className={`font-headline text-2xl font-bold leading-none tabular-nums ${
-              bidStatus === "leading" || bidStatus === "won"
+              isSold || bidStatus === "leading" || bidStatus === "won"
                 ? "text-primary"
-                : "text-on-surface"
+                : isUnsold
+                  ? "text-on-surface-variant"
+                  : "text-on-surface"
             }`}
           >
             {formatCurrency(transfer.currentPrice)}
           </span>
-          {marketTag && marketTag !== "unknown" ? (
+          {!isEnded && marketTag && marketTag !== "unknown" ? (
             <span
               className={`rounded-md px-tight py-0.5 font-label text-kicker font-bold ${
                 marketTag === "below"

@@ -429,36 +429,57 @@ export class AuctionService implements OnModuleInit {
 
   async findAllInFlight() {
     // ACTIVE = still taking bids; SETTLING = locked, worker
-    // about to (or currently) finalising. Both are "in flight"
-    // and worth showing to a marketplace UI; pure-terminal
-    // rows (SOLD / EXPIRED / CANCELLED) are filtered out.
+    // about to (or currently) finalising. Recently finished
+    // SOLD / EXPIRED rows remain visible for 3 minutes so the
+    // marketplace UI can display their final status instead of
+    // making them vanish immediately. CANCELLED and older
+    // terminal rows are filtered out.
+    const recentlyEndedCutoff = new Date(
+      Date.now() - AUCTION_CONFIG.RECENTLY_ENDED_DISPLAY_MINUTES * 60 * 1000,
+    );
     const auctions = await this.auctionRepo.find({
       where: [
         { status: AuctionStatus.ACTIVE },
         { status: AuctionStatus.SETTLING },
+        {
+          status: AuctionStatus.SOLD,
+          updatedAt: MoreThanOrEqual(recentlyEndedCutoff),
+        },
+        {
+          status: AuctionStatus.EXPIRED,
+          updatedAt: MoreThanOrEqual(recentlyEndedCutoff),
+        },
       ],
-      relations: ['player', 'team', 'currentBidder'],
+      relations: ['player', 'team', 'currentBidder', 'winner'],
       order: { expiresAt: 'ASC' },
     });
 
-    // Enrich bidHistory from Redis
+    // Enrich bidHistory from Redis (or persisted Postgres copy once Redis
+    // keys have been cleaned up for recently ended SOLD / EXPIRED auctions).
     for (const auction of auctions) {
-      const redisState = await this.auctionRedisRepo.getAuctionState(
-        auction.id,
-      );
+      const isLive =
+        auction.status === AuctionStatus.ACTIVE ||
+        auction.status === AuctionStatus.SETTLING;
+      const redisState = isLive
+        ? await this.auctionRedisRepo.getAuctionState(auction.id)
+        : null;
+      const rawHistory =
+        redisState && redisState.bidHistory.length > 0
+          ? redisState.bidHistory
+          : Array.isArray(auction.bidHistory)
+            ? auction.bidHistory
+            : [];
 
-      if (redisState && redisState.bidHistory.length > 0) {
+      if (rawHistory.length > 0) {
         // Enrich bidHistory with team names
-        const teamIds = [
-          ...new Set(redisState.bidHistory.map((bid) => bid.teamId)),
-        ];
+        const teamIds = [...new Set(rawHistory.map((bid) => bid.teamId))];
         const teams = await this.teamRepo.find({
           where: { id: In(teamIds) },
           select: ['id', 'name'],
         });
         const teamMap = new Map(teams.map((t) => [t.id, t.name]));
 
-        auction.bidHistory = redisState.bidHistory.map((bid) => ({
+        auction.bidHistory = rawHistory.map((bid) => ({
           ...bid,
           teamName: teamMap.get(bid.teamId) || 'Unknown Team',
         }));

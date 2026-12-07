@@ -38,6 +38,10 @@ export class AuctionResDto {
   @Expose()
   currentBidder?: TeamResDto;
 
+  @ClassField(() => TeamResDto)
+  @Expose()
+  winner?: TeamResDto;
+
   @ClassField(() => Date)
   @Expose()
   startedAt: Date;
@@ -62,4 +66,8 @@ export class AuctionResDto {
   @ClassField(() => Date)
   @Expose()
   createdAt: Date;
+
+  @ClassField(() => Date)
+  @Expose()
+  updatedAt: Date;
 }

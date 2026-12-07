@@ -83,6 +83,7 @@ describe('AuctionService', () => {
         {
           provide: getRepositoryToken(TeamEntity),
           useValue: {
+            find: jest.fn(),
             findOneBy: jest.fn(),
             findOne: jest.fn(),
             save: jest.fn(),
@@ -152,25 +153,101 @@ describe('AuctionService', () => {
   });
 
   describe('findAllInFlight', () => {
-    it('should return all in-flight auctions', async () => {
-      const mockAuctions = [
-        { id: '1', status: AuctionStatus.ACTIVE },
-        { id: '2', status: AuctionStatus.ACTIVE },
-      ];
-      auctionRepo.find.mockResolvedValue(mockAuctions);
+    it('should return in-flight auctions plus SOLD/EXPIRED within 3 minutes', async () => {
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+      try {
+        const mockAuctions = [
+          { id: 1, status: AuctionStatus.ACTIVE },
+          { id: 2, status: AuctionStatus.SOLD },
+        ];
+        auctionRepo.find.mockResolvedValue(mockAuctions);
+
+        const result = await service.findAllInFlight();
+
+        expect(result).toEqual(mockAuctions);
+        expect(auctionRepo.find).toHaveBeenCalledTimes(1);
+        const call = auctionRepo.find.mock.calls[0][0];
+        expect(call.relations).toEqual([
+          'player',
+          'team',
+          'currentBidder',
+          'winner',
+        ]);
+        expect(call.order).toEqual({ expiresAt: 'ASC' });
+        expect(call.where).toHaveLength(4);
+        expect(call.where[0]).toEqual({ status: AuctionStatus.ACTIVE });
+        expect(call.where[1]).toEqual({ status: AuctionStatus.SETTLING });
+        expect(call.where[2].status).toBe(AuctionStatus.SOLD);
+        expect(call.where[2].updatedAt._type).toBe('moreThanOrEqual');
+        expect(call.where[2].updatedAt._value).toEqual(
+          new Date(1_700_000_000_000 - 3 * 60 * 1000),
+        );
+        expect(call.where[3].status).toBe(AuctionStatus.EXPIRED);
+        expect(call.where[3].updatedAt._type).toBe('moreThanOrEqual');
+        expect(call.where[3].updatedAt._value).toEqual(
+          new Date(1_700_000_000_000 - 3 * 60 * 1000),
+        );
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('should preserve persisted bidHistory for recently SOLD auctions after Redis cleanup', async () => {
+      const soldAuction: any = {
+        id: 10,
+        status: AuctionStatus.SOLD,
+        bidHistory: [
+          { teamId: 7, amount: 500000, timestamp: '2026-12-07T12:00:00.000Z' },
+        ],
+      };
+      auctionRepo.find.mockResolvedValue([soldAuction]);
+      teamRepo.find.mockResolvedValue([{ id: 7, name: 'Winner FC' }]);
 
       const result = await service.findAllInFlight();
 
-      expect(result).toEqual(mockAuctions);
-      expect(auctionRepo.find).toHaveBeenCalledWith({
-        where: [
-          { status: AuctionStatus.ACTIVE },
-          { status: AuctionStatus.SETTLING },
-        ],
-        relations: ['player', 'team', 'currentBidder'],
-        order: { expiresAt: 'ASC' },
-      });
+      expect(result[0].bidHistory).toEqual([
+        {
+          teamId: 7,
+          amount: 500000,
+          timestamp: '2026-12-07T12:00:00.000Z',
+          teamName: 'Winner FC',
+        },
+      ]);
     });
+  });
+
+  describe('placeBid on ended auctions', () => {
+    it.each([AuctionStatus.SOLD, AuctionStatus.EXPIRED])(
+      'should reject bidding on a %s auction',
+      async (endedStatus) => {
+        const qb = {
+          where: jest.fn().mockReturnThis(),
+          setLock: jest.fn().mockReturnThis(),
+          getOne: jest.fn().mockResolvedValue({
+            id: 42,
+            teamId: 2,
+            status: endedStatus,
+            expiresAt: new Date(Date.now() + 60_000),
+          }),
+        };
+        const mockManager = {
+          getRepository: jest.fn((entity) => {
+            if (entity === TeamEntity) {
+              return {
+                findOne: jest.fn().mockResolvedValue({ id: 1, userId: 'u1' }),
+              };
+            }
+            return {};
+          }),
+          createQueryBuilder: jest.fn().mockReturnValue(qb),
+        };
+        dataSource.transaction.mockImplementation((cb: any) => cb(mockManager));
+
+        await expect(
+          service.placeBid('u1' as any, 42, { amount: 200000 }),
+        ).rejects.toThrow(new BadRequestException('Auction is not active'));
+      },
+    );
   });
 
   describe('createAuction', () => {
@@ -196,6 +273,33 @@ describe('AuctionService', () => {
 
       expect(result).toEqual(mockAuction);
       expect(auctionRepo.save).toHaveBeenCalled();
+    });
+
+    it('should default listing duration to 48 hours when durationHours is omitted', async () => {
+      const userId = 'user-1' as any;
+      const dto = {
+        playerId: 1,
+        startPrice: 10000,
+        buyoutPrice: 50000,
+      };
+      const fixedNow = new Date('2026-12-07T12:00:00.000Z');
+      jest.useFakeTimers().setSystemTime(fixedNow);
+
+      try {
+        teamRepo.findOneBy.mockResolvedValue({ id: 1, userId });
+        playerRepo.findOneBy.mockResolvedValue({ id: 1, teamId: 1 });
+        auctionRepo.findOne.mockResolvedValue(null);
+        auctionRepo.save.mockImplementation(async (a: any) => ({ ...a, id: 99 }));
+
+        const result = await service.createAuction(userId, dto);
+
+        const expectedEndsAt = new Date(
+          fixedNow.getTime() + 48 * 60 * 60 * 1000,
+        );
+        expect(result.expiresAt).toEqual(expectedEndsAt);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('should throw error if user has no team', async () => {

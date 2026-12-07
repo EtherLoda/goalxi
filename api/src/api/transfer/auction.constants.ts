@@ -1,10 +1,13 @@
 export const AUCTION_CONFIG = {
   DEFAULT_DURATION_HOURS: parseInt(
-    process.env.AUCTION_DURATION_HOURS || '1',
+    process.env.AUCTION_DURATION_HOURS || '48',
     10,
   ),
   EXTENSION_MINUTES: 3,
   EXTENSION_THRESHOLD_MINUTES: 3,
+  // Keep SOLD / EXPIRED auctions visible on the transfer market briefly
+  // after ending so managers can see the outcome instead of rows vanishing.
+  RECENTLY_ENDED_DISPLAY_MINUTES: 3,
   // Buyout is a v2 mechanic: the data column (`auction.buyoutPrice`)
   // and the listing flow are preserved so future work can re-enable
   // it without a schema migration, but the `POST .../buyout` endpoint

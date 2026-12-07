@@ -1218,7 +1218,12 @@
       "offerPrice": "Offer Price",
       "offerPlaceholder": "e.g. 55,000,000",
       "makeOffer": "Make Offer",
-      "leading": "Top bid"
+      "leading": "Top bid",
+      "finalPrice": "Final Price",
+      "winner": "Winner",
+      "biddingClosedSold": "This auction has sold. Bidding is closed.",
+      "biddingClosedExpired": "This auction went unsold. Bidding is closed.",
+      "biddingClosedSettling": "This auction is settling. Bidding is closed."
     },
     "modal": {
       "negotiationPhase": "Negotiation Phase",
@@ -1285,6 +1290,11 @@
       "goalkeeper": "Goalkeeper",
       "onTransfer": "On Transfer",
       "youth": "Youth"
+    },
+    "auctionStatus": {
+      "sold": "Sold",
+      "expired": "Unsold",
+      "settling": "Settling"
     },
     "submitting": "Submitting...",
     "expired": "Expired",

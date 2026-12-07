@@ -173,7 +173,10 @@ export class TransferController {
 
   // Auction endpoints
   @Get('auction')
-  @ApiOperation({ summary: 'Get all in-flight auctions (ACTIVE + SETTLING)' })
+  @ApiOperation({
+    summary:
+      'Get all in-flight auctions (ACTIVE + SETTLING) plus SOLD/EXPIRED within 3 minutes',
+  })
   async findAllAuctions(): Promise<AuctionResDto[]> {
     const auctions = await this.auctionService.findAllInFlight();
     return auctions.map((a) => toAuctionResDto(a));

@@ -1218,7 +1218,12 @@
       "offerPrice": "报价",
       "offerPlaceholder": "例如 55,000,000",
       "makeOffer": "提交报价",
-      "leading": "当前最高"
+      "leading": "当前最高",
+      "finalPrice": "成交价",
+      "winner": "成交球队",
+      "biddingClosedSold": "该拍卖已成交，无法出价",
+      "biddingClosedExpired": "该拍卖已流拍，无法出价",
+      "biddingClosedSettling": "该拍卖正在结算中，无法出价"
     },
     "modal": {
       "negotiationPhase": "谈判阶段",
@@ -1285,6 +1290,11 @@
       "goalkeeper": "门将",
       "onTransfer": "挂牌中",
       "youth": "青年队"
+    },
+    "auctionStatus": {
+      "sold": "已成交",
+      "expired": "已流拍",
+      "settling": "结算中"
     },
     "submitting": "提交中...",
     "expired": "已过期",

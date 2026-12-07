@@ -3517,12 +3517,14 @@ interface TransferAuction {
   buyoutPrice: number;
   currentPrice: number;
   currentBidder?: Team;
+  winner?: Team;
   startedAt: string;
   expiresAt: string;
   endsAt?: string;
   bidHistory: BidRecord[];
   status: "ACTIVE" | "SETTLING" | "SOLD" | "EXPIRED" | "CANCELLED";
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type ShortlistOutcome =

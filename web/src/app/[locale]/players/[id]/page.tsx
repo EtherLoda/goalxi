@@ -289,7 +289,11 @@ export default function PlayerDetailPage({ params }: PageProps) {
     api.transfers
       .getAuctions()
       .then((auctions) => {
-        const found = auctions.find((a) => a.player.id === player.id);
+        const found = auctions.find(
+          (a) =>
+            a.player.id === player.id &&
+            (a.status === "ACTIVE" || a.status === "SETTLING"),
+        );
         setAuction(found || null);
       })
       .catch(console.error);
@@ -516,7 +520,10 @@ export default function PlayerDetailPage({ params }: PageProps) {
                               const auctions =
                                 await api.transfers.getAuctions();
                               const found = auctions.find(
-                                (a) => a.player.id === player?.id,
+                                (a) =>
+                                  a.player.id === player?.id &&
+                                  (a.status === "ACTIVE" ||
+                                    a.status === "SETTLING"),
                               );
                               setAuction(found || null);
                               setBidAmount("");
