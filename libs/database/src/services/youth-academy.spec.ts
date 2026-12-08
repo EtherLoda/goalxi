@@ -13,12 +13,16 @@ import {
   PERSONALITY_MULTIPLIER,
   YOUTH_AGE_FACTOR,
   YOUTH_POSITION_WEIGHTS,
+  YOUTH_TRAINING_FOCUSES,
   applyYouthTp,
+  canYouthPlayerTrainFocus,
   computeYouthQuality,
   computeYouthTp,
   exposureFromMinutes,
   getYouthBaseWeeklyTp,
+  normalizeYouthTrainingFocus,
   pairPoolTeams,
+  rollFocusTrainingSkill,
   rollTrainingSkill,
   shouldPurgeYouth,
   simulateYouthMatch,
@@ -26,6 +30,7 @@ import {
   trainingWeightsForPosition,
   youthAgeFactor,
   youthReadiness,
+  youthTrainingFocusSkills,
   rollYouthInjury,
 } from './youth-academy';
 
@@ -108,6 +113,69 @@ describe('rollTrainingSkill', () => {
     const first = Array.from({ length: 20 }, () => rollTrainingSkill('CM', a));
     const second = Array.from({ length: 20 }, () => rollTrainingSkill('CM', b));
     expect(first).toEqual(second);
+  });
+});
+
+describe('youth focus categories', () => {
+  it('allows both outfielders and goalkeepers in all 4 focus categories', () => {
+    expect(YOUTH_TRAINING_FOCUSES).toEqual([
+      'physical',
+      'technical',
+      'mental',
+      'setPieces',
+    ]);
+    for (const focus of YOUTH_TRAINING_FOCUSES) {
+      expect(canYouthPlayerTrainFocus(focus, false)).toBe(true);
+      expect(canYouthPlayerTrainFocus(focus, true)).toBe(true);
+    }
+    expect(youthTrainingFocusSkills('technical', false)).toEqual([
+      'finishing',
+      'passing',
+      'dribbling',
+      'defending',
+    ]);
+    expect(youthTrainingFocusSkills('technical', true)).toEqual([
+      'reflexes',
+      'handling',
+      'aerial',
+    ]);
+  });
+
+  it('normalizes legacy focus values into technical', () => {
+    expect(normalizeYouthTrainingFocus('attacking')).toBe('technical');
+    expect(normalizeYouthTrainingFocus('defending')).toBe('technical');
+    expect(normalizeYouthTrainingFocus('goalkeeper')).toBe('technical');
+    expect(normalizeYouthTrainingFocus('unknown')).toBe('physical');
+  });
+
+  it('weights rollFocusTrainingSkill by player position inside the focus pool', () => {
+    const stRandom = mulberry32(101);
+    const stCounts = new Map<string, number>();
+    for (let i = 0; i < 4000; i += 1) {
+      const k = rollFocusTrainingSkill('technical', false, 'ST', stRandom);
+      expect(['finishing', 'passing', 'dribbling', 'defending']).toContain(k);
+      stCounts.set(k, (stCounts.get(k) ?? 0) + 1);
+    }
+    expect((stCounts.get('finishing') ?? 0) / 4000).toBeGreaterThan(0.6);
+    expect((stCounts.get('defending') ?? 0) / 4000).toBeLessThan(0.1);
+
+    const cbRandom = mulberry32(202);
+    const cbCounts = new Map<string, number>();
+    for (let i = 0; i < 4000; i += 1) {
+      const k = rollFocusTrainingSkill('technical', false, 'CB', cbRandom);
+      cbCounts.set(k, (cbCounts.get(k) ?? 0) + 1);
+    }
+    expect((cbCounts.get('defending') ?? 0) / 4000).toBeGreaterThan(0.55);
+    expect((cbCounts.get('finishing') ?? 0) / 4000).toBeLessThan(0.12);
+
+    const gkRandom = mulberry32(303);
+    const gkCounts = new Map<string, number>();
+    for (let i = 0; i < 3000; i += 1) {
+      const k = rollFocusTrainingSkill('technical', true, 'GK', gkRandom);
+      expect(['reflexes', 'handling', 'aerial']).toContain(k);
+      gkCounts.set(k, (gkCounts.get(k) ?? 0) + 1);
+    }
+    expect(gkCounts.get('reflexes') ?? 0).toBeGreaterThan(gkCounts.get('aerial') ?? 0);
   });
 });
 

@@ -816,10 +816,9 @@ export class AcademyService implements OnModuleInit {
       }
       for (const player of owned) {
         if (!canYouthPlayerTrainFocus(focus, player.isGoalkeeper)) {
-          if (focus === 'goalkeeper') {
-            throw new BadRequestException('Only goalkeepers can join goalkeeper training');
-          }
-          throw new BadRequestException('Goalkeepers cannot join attacking training');
+          throw new BadRequestException(
+            'Player is not eligible for this training focus',
+          );
         }
       }
     }

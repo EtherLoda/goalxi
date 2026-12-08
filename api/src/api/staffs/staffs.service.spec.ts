@@ -331,4 +331,23 @@ describe('StaffsService goalkeeper assignment', () => {
       'Goalkeeper coaches can only train goalkeepers',
     );
   });
+
+  it('caps goalkeeper coach assignments at 2 goalkeepers', async () => {
+    staffRepo.findOne.mockResolvedValue({
+      id: 6,
+      teamId: 1,
+      role: StaffRole.GOALKEEPER_COACH,
+      isActive: true,
+    });
+    playerRepo.findOne.mockResolvedValue({
+      id: 3,
+      teamId: 1,
+      isGoalkeeper: true,
+    });
+    assignmentRepo.count.mockResolvedValue(2);
+
+    await expect(service.assignPlayer(6, 3)).rejects.toThrow(
+      'Coach can only manage 2 players',
+    );
+  });
 });

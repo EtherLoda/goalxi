@@ -196,6 +196,43 @@ describe('TrainingService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].playerName).toBe('Adult');
     });
+
+    it('gives goalkeepers 100% exposure at 90 recent match minutes', async () => {
+      const gkCoach = {
+        ...createStaff(StaffRole.GOALKEEPER_COACH, StaffLevel.LEVEL_4),
+        id: 21,
+        name: 'GK Coach',
+        trainedSkill: 'reflexes',
+      } as StaffEntity;
+      staffRepo.find.mockResolvedValue([gkCoach]);
+      assignmentRepo.find.mockResolvedValue([createAssignment(gkCoach.id, 7)]);
+      playerRepo.find.mockResolvedValue([
+        createPlayer({
+          id: 7,
+          name: 'Keeper',
+          isGoalkeeper: true,
+          recentMatchMinutes: 90,
+          currentSkills: {
+            physical: { pace: 8, strength: 8 },
+            technical: { reflexes: 10, handling: 10, aerial: 10 },
+            mental: { positioning: 9, composure: 9 },
+            setPieces: { freeKicks: 4, penalties: 4 },
+          } as any,
+          potentialSkills: {
+            physical: { pace: 12, strength: 12 },
+            technical: { reflexes: 16, handling: 15, aerial: 14 },
+            mental: { positioning: 13, composure: 13 },
+            setPieces: { freeKicks: 8, penalties: 8 },
+          } as any,
+        }),
+      ]);
+
+      const result = await service.getWeeklyTrainingPreview(101, 0.1);
+
+      expect(result[0].exposure).toBeCloseTo(1.0, 5);
+      expect(result[0].trainedSkill).toBe('reflexes');
+      expect(result[0].weeksToNextLevel).toBeGreaterThan(0);
+    });
   });
 
   describe('nextRosterLockDeadline', () => {

@@ -6,6 +6,7 @@ import {
   computeWeeklyTrainingPoints,
   currentSeasonWeek,
   estimateWeeksToNextSkillLevel,
+  getSeniorFullExposureMinutes,
   PlayerEntity,
   resolveGameStart,
   resolveInitDate,
@@ -148,20 +149,25 @@ export class TrainingService implements OnModuleInit {
       }
 
       const recentMatchMinutes = player.recentMatchMinutes ?? 0;
+      const fullExposureMinutes = getSeniorFullExposureMinutes(
+        player.isGoalkeeper,
+      );
       const weeklyPoints = computeWeeklyTrainingPoints(
         player.fractionalAge,
         effectiveStaminaIntensity,
         coachInputs,
         recentMatchMinutes,
+        player.isGoalkeeper,
       );
-      // ETA is intentionally quoted at full attendance: a manager can
-      // reasonably reach 180 recent minutes, and the week count should not
-      // fluctuate with the current 20%-100% exposure band.
+      // ETA is intentionally quoted at full attendance: outfielders reach 100%
+      // at 180 recent minutes, goalkeepers at 90 minutes, and the week count
+      // should not fluctuate with the current 20%-100% exposure band.
       const weeklyPointsAtFullExposure = computeWeeklyTrainingPoints(
         player.fractionalAge,
         effectiveStaminaIntensity,
         coachInputs,
-        180,
+        fullExposureMinutes,
+        player.isGoalkeeper,
       );
 
       // Build skill breakdown
@@ -201,7 +207,10 @@ export class TrainingService implements OnModuleInit {
         skillBreakdown,
         isGoalkeeper: player.isGoalkeeper,
         recentMatchMinutes,
-        exposure: calculateMatchExposure(recentMatchMinutes),
+        exposure: calculateMatchExposure(
+          recentMatchMinutes,
+          player.isGoalkeeper,
+        ),
         isLocked: Boolean(lock),
       });
     }

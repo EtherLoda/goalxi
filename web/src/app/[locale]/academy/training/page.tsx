@@ -27,14 +27,12 @@ const YOUTH_FULL_MATCH_MINUTES = 90;
 const STAFF_PORTRAIT_BASE_URL = (process.env.NEXT_PUBLIC_STAFF_PORTRAIT_BASE_URL ?? "").replace(/\/+$/, "");
 const TRAINING_FOCUSES: readonly YouthTrainingFocus[] = [
   "physical",
-  "attacking",
-  "defending",
-  "goalkeeper",
+  "technical",
+  "mental",
+  "setPieces",
 ];
 
-function isEligibleForFocus(player: AcademyPlayer, focus: YouthTrainingFocus): boolean {
-  if (focus === "goalkeeper") return player.isGoalkeeper;
-  if (focus === "attacking") return !player.isGoalkeeper;
+function isEligibleForFocus(_player: AcademyPlayer, _focus: YouthTrainingFocus): boolean {
   return true;
 }
 
@@ -142,15 +140,7 @@ function TrainingInner() {
   const checkEligible = (id: number): boolean => {
     const player = byId.get(id);
     if (!player) return false;
-    if (isEligibleForFocus(player, trainingFocus)) return true;
-    setToast({
-      kind: "error",
-      text:
-        trainingFocus === "goalkeeper"
-          ? t("training.focusGkOnly")
-          : t("training.focusOutfieldOnly"),
-    });
-    return false;
+    return isEligibleForFocus(player, trainingFocus);
   };
 
   const putInSlotWith = (slot: number, id: number) => {
@@ -238,10 +228,7 @@ function TrainingInner() {
     if (hasIncompatibleSlot) {
       setToast({
         kind: "error",
-        text:
-          focusDraft === "goalkeeper"
-            ? t("training.focusGkOnly")
-            : t("training.focusOutfieldOnly"),
+        text: t("training.focusIncompatible"),
       });
       return;
     }

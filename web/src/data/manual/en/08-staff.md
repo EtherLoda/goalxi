@@ -112,7 +112,7 @@ Staff page → click any empty slot → choose a role.
 
 ## How to use a specialised coach (assigning players)
 
-Each specialised coach can take **up to 3 players**. The detailed mechanics are in [chapter 7](07-training.md); here are the **coach-side** facts:
+Each outfield specialised coach can take **up to 3 players** (goalkeeper coach: **up to 2 players**). The detailed mechanics are in [chapter 7](07-training.md); here are the **coach-side** facts:
 
 - A coach can pick **1 "main trained skill"** (from the technical / mental / set piece / GK skill set)
 - On the weekly tick, the coach trains their assigned players: main skill first → if at potential, switch to random

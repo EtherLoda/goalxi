@@ -711,15 +711,15 @@
         "focusDefendingGkHint": "门将参与防守意识时仅训练跑位与冷静",
         "focuses": {
           "physical": "身体",
-          "attacking": "进攻技术",
-          "defending": "防守意识",
-          "goalkeeper": "门将专项"
+          "technical": "技术",
+          "mental": "心理",
+          "setPieces": "定位球"
         },
         "focusSkills": {
           "physical": "速度 / 力量",
-          "attacking": "射门 / 传球 / 盘带",
-          "defending": "防守 / 跑位 / 冷静（门将仅跑位 / 冷静）",
-          "goalkeeper": "反应 / 手型 / 防空（仅门将）"
+          "technical": "外场：射门 / 传球 / 盘带 / 防守 · 门将：反应 / 扑救 / 空中",
+          "mental": "位置感 / 冷静",
+          "setPieces": "任意球 / 点球"
         }
       },
       "levelShort": "Lv{level}",

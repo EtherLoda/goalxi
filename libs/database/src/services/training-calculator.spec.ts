@@ -19,6 +19,7 @@ import {
 } from "../constants/training.constants";
 import { GAME_SETTINGS } from "../constants/game.constants";
 import { StaffEntity, StaffLevel, StaffRole } from "../entities/staff.entity";
+import { getMaxPlayersForRole } from "../entities/coach-player-assignment.entity";
 import { PlayerSkills, TrainingCategory } from "../entities/player.entity";
 
 describe("TrainingCalculator", () => {
@@ -539,15 +540,33 @@ describe("TrainingCalculator", () => {
       expect(calculateMatchExposure(0)).toBeCloseTo(0.2, 5);
     });
 
-    it("scales linearly to 100% at 180 minutes", () => {
+    it("scales linearly to 100% at 180 minutes for outfielders", () => {
       expect(calculateMatchExposure(90)).toBeCloseTo(0.6, 5);
       expect(calculateMatchExposure(180)).toBeCloseTo(1.0, 5);
       expect(calculateMatchExposure(250)).toBeCloseTo(1.0, 5);
     });
 
+    it("scales linearly to 100% at 90 minutes for goalkeepers", () => {
+      expect(calculateMatchExposure(0, true)).toBeCloseTo(0.2, 5);
+      expect(calculateMatchExposure(45, true)).toBeCloseTo(0.6, 5);
+      expect(calculateMatchExposure(90, true)).toBeCloseTo(1.0, 5);
+      expect(calculateMatchExposure(180, true)).toBeCloseTo(1.0, 5);
+    });
+
     it("treats missing / negative minutes as no minutes", () => {
       expect(calculateMatchExposure(undefined as unknown as number)).toBeCloseTo(0.2, 5);
       expect(calculateMatchExposure(-10)).toBeCloseTo(0.2, 5);
+    });
+  });
+
+  describe("getMaxPlayersForRole", () => {
+    it("caps goalkeeper coach at 2 players and outfield coaches at 3", () => {
+      expect(getMaxPlayersForRole(StaffRole.GOALKEEPER_COACH)).toBe(2);
+      expect(getMaxPlayersForRole(StaffRole.TECHNICAL_COACH)).toBe(3);
+      expect(getMaxPlayersForRole(StaffRole.STRENGTH_COACH)).toBe(3);
+      expect(getMaxPlayersForRole(StaffRole.PSYCHOLOGY_COACH)).toBe(3);
+      expect(getMaxPlayersForRole(StaffRole.SET_PIECE_COACH)).toBe(3);
+      expect(getMaxPlayersForRole(StaffRole.TEAM_DOCTOR)).toBe(5);
     });
   });
 

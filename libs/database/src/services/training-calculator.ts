@@ -11,7 +11,7 @@
  * Coach limits:
  * - Max 2 specialized coaches per team (strength/psychology/technical/
  *   set-piece/goalkeeper; FITNESS_COACH and TEAM_DOCTOR are not assignable)
- * - Each specialized coach can train max 3 players
+ * - Each outfield specialized coach can train max 3 players; goalkeeper coach max 2 players
  * - A player can be assigned to at most one coach
  * - Fitness coach provides stamina recovery bonus
  */
@@ -85,18 +85,36 @@ export function calculateAssignedCoachBonus(
     return 1 + assignedBonus;
 }
 
+export const SENIOR_OUTFIELD_FULL_EXPOSURE_MINUTES = 180;
+export const SENIOR_GK_FULL_EXPOSURE_MINUTES = 90;
+
+/**
+ * Minutes of official senior matches required for 100% weekly training exposure.
+ * Goalkeepers only occupy 1 pitch slot per match (270 min/week across 3 league matches),
+ * so 90 minutes (1 full match) grants full exposure; outfielders require 180 minutes.
+ */
+export function getSeniorFullExposureMinutes(isGoalkeeper: boolean = false): number {
+    return isGoalkeeper
+        ? SENIOR_GK_FULL_EXPOSURE_MINUTES
+        : SENIOR_OUTFIELD_FULL_EXPOSURE_MINUTES;
+}
+
 /**
  * Appearance exposure for a training week.
  *
- * `0.2 + 0.8 × min(1, minutes / 180)`: a player with no recent minutes
- * still trains at 20% effectiveness; 180+ minutes in the window is the
- * full 100%.
+ * `0.2 + 0.8 × min(1, minutes / fullMinutes)`: a player with no recent minutes
+ * still trains at 20% effectiveness; 180+ minutes (outfield) or 90+ minutes
+ * (goalkeeper) in the window is the full 100%.
  */
-export function calculateMatchExposure(recentMatchMinutes: number): number {
+export function calculateMatchExposure(
+    recentMatchMinutes: number,
+    isGoalkeeper: boolean = false,
+): number {
     const minutes = Number.isFinite(recentMatchMinutes)
         ? Math.max(0, recentMatchMinutes)
         : 0;
-    return 0.2 + 0.8 * Math.min(1, minutes / 180);
+    const fullMinutes = getSeniorFullExposureMinutes(isGoalkeeper);
+    return 0.2 + 0.8 * Math.min(1, minutes / fullMinutes);
 }
 
 /**
@@ -136,8 +154,9 @@ export function computeWeeklyTrainingPoints(
     staminaIntensity: number,
     assignments: CoachAssignmentInput[],
     recentMatchMinutes: number = 0,
+    isGoalkeeper: boolean = false,
 ): number {
-    const exposure = calculateMatchExposure(recentMatchMinutes);
+    const exposure = calculateMatchExposure(recentMatchMinutes, isGoalkeeper);
     let total = 0;
     for (const a of assignments) {
         const bonus =

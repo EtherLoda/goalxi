@@ -528,8 +528,13 @@ export class YouthSettlementProcessor extends WorkerHost implements OnModuleInit
         exposure: exposureMinutes / FULL_MATCH_MINUTES,
       });
 
-      // Roll one skill from the academy's chosen weekly training focus category.
-      const skillKey = rollFocusTrainingSkill(trainingFocus, player.isGoalkeeper);
+      // Roll one skill from the academy's chosen weekly training focus category,
+      // weighted by the player's position group.
+      const skillKey = rollFocusTrainingSkill(
+        trainingFocus,
+        player.isGoalkeeper,
+        player.position,
+      );
       const gain = applyYouthTp(player.currentSkills, player.potentialSkills, skillKey, tp.tp);
 
       const trainingFog =

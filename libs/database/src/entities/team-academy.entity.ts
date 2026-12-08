@@ -76,8 +76,8 @@ export class TeamAcademyEntity extends AbstractEntity {
     slotPlayerIds!: number[];
 
     /**
-     * Academy-wide weekly training category (`physical` | `attacking` |
-     * `defending` | `goalkeeper`), independent of whether a youth coach is
+     * Academy-wide weekly training category (`physical` | `technical` |
+     * `mental` | `setPieces`), independent of whether a youth coach is
      * hired. Defaults to `physical`.
      */
     @Column({ name: 'training_focus', type: 'varchar', length: 20, default: 'physical' })

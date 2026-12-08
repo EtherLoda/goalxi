@@ -82,7 +82,7 @@ export interface AcademyTrainingSlotRow {
   reason: string | null;
 }
 
-export type YouthTrainingFocus = "physical" | "attacking" | "defending" | "goalkeeper";
+export type YouthTrainingFocus = "physical" | "technical" | "mental" | "setPieces";
 
 export interface AcademyTrainingRevealItem {
   skill: string;

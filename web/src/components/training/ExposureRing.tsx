@@ -14,7 +14,7 @@ interface ExposureRingProps {
   exposure: number;
   /** Match minutes logged this week (shown in hover tooltip). */
   minutes: number;
-  /** Minutes needed for 100% exposure (180 senior, 90 youth). */
+  /** Minutes needed for 100% exposure (180 senior outfield, 90 senior GK / youth). */
   maxMinutes?: number;
   /** Short caption under the ring (e.g. "进度" / "Progress"). */
   label: string;

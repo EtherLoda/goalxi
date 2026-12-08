@@ -75,5 +75,8 @@ export function getMaxPlayersForRole(role: StaffRole): number {
     if (role === StaffRole.TEAM_DOCTOR) {
         return 5; // 队医可以负责更多球员
     }
-    return 3; // 其他教练最多带3人
+    if (role === StaffRole.GOALKEEPER_COACH) {
+        return 2; // 门将教练最多带2人（贴合每周3场联赛的1主力+1替补轮换）
+    }
+    return 3; // 其他专项教练最多带3人
 }

@@ -312,7 +312,10 @@ export class TrainingProcessor extends WorkerHost implements OnModuleInit {
       // wasted on a player who can't play next match anyway.
       const trainingAllowed = player.injuryState !== 'severe';
       const exposure = trainingAllowed
-        ? calculateMatchExposure(player.recentMatchMinutes ?? 0)
+        ? calculateMatchExposure(
+            player.recentMatchMinutes ?? 0,
+            player.isGoalkeeper,
+          )
         : 0;
       let levelsGained = 0;
       let totalPointsSpent = 0;

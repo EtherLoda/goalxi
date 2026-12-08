@@ -711,15 +711,15 @@
         "focusDefendingGkHint": "Goalkeepers train positioning & composure only",
         "focuses": {
           "physical": "Physical",
-          "attacking": "Attacking",
-          "defending": "Defending & Mental",
-          "goalkeeper": "Goalkeeper"
+          "technical": "Technical",
+          "mental": "Mental",
+          "setPieces": "Set Pieces"
         },
         "focusSkills": {
           "physical": "Pace / Strength",
-          "attacking": "Finishing / Passing / Dribbling",
-          "defending": "Defending / Positioning / Composure (GK: Positioning / Composure)",
-          "goalkeeper": "Reflexes / Handling / Aerial (GK only)"
+          "technical": "Outfield: Finishing / Passing / Dribbling / Defending · GK: Reflexes / Handling / Aerial",
+          "mental": "Positioning / Composure",
+          "setPieces": "Free Kicks / Penalties"
         }
       },
       "levelShort": "Lv{level}",

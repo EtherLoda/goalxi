@@ -69,7 +69,7 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 
 **How many players per coach**:
 - **Fitness coach**: not assigned to players; whole-team stamina recovery
-- **Specialised coach** (strength / technical / psychology / set piece / GK): **max 3 players each**
+- **Specialised coach** (strength / technical / psychology / set piece): **max 3 players each**; **Goalkeeper coach: max 2 players**
 - **Total specialised coaches per team**: **2 max** (excludes fitness coach and team doctor)
 - **Each player can follow at most 1 coach**
 
@@ -83,7 +83,7 @@ This chapter covers **how to set training**, **how to hire coaches**, **how to a
 
 ## How to assign players (drag)
 
-Each specialised coach can take **up to 3 players**. Assignment flow:
+Each outfield specialised coach can take **up to 3 players** (GK coach: **up to 2 players**). Assignment flow:
 
 1. Training page → pick a specialised coach card
 2. **Drag a player** onto the coach (from the "unassigned players" area)
@@ -92,8 +92,8 @@ Each specialised coach can take **up to 3 players**. Assignment flow:
 
 **Rules**:
 - **Each player can follow only 1 coach**; assigning a new coach replaces the old one
-- **Goalkeepers can only go to a GK coach**
-- Coach full at 3 → no more additions
+- **Goalkeepers cannot join the technical coach** (they may join GK, strength, psychology, or set-piece coaches)
+- Coach full (3 outfield / 2 GK) → no more additions
 - Training page shows "coaches full" → can't hire a 3rd specialised coach
 - Assignments changed **after Wednesday 22:00 UTC** do not affect this week's locked roster
 
@@ -141,11 +141,12 @@ At the Thursday tick, an assigned player gets **specialised training points**, s
 
 Specialised training points are not paid out in full. They are multiplied by an **appearance coefficient** based on **minutes played in official matches since the previous training tick**:
 
-| Recent match minutes | Appearance coefficient |
-|---|---|
-| 0 minutes | **20%** |
-| 90 minutes | **60%** |
-| 180 minutes or more | **100%** |
+| Recent match minutes | Outfield coefficient | GK coefficient |
+|---|---|---|
+| 0 minutes | **20%** | **20%** |
+| 45 minutes | **40%** | **60%** |
+| 90 minutes | **60%** | **100%** |
+| 180 minutes or more | **100%** | **100%** |
 
 **Rules**:
 - It counts minutes in the **most recent training cycle**, not the whole season
@@ -194,7 +195,7 @@ At the bottom of the Training page, there's a **weekly training update** list:
 1. Set stamina intensity on the **Medical & Fitness** page → Save (once per week)
 2. **Hire coaches** (if you don't have any, or want to upgrade)
 3. **Upgrade coaches** (level up for bigger bonuses)
-4. **Assign players** to coaches (drag-and-drop, max 3 per coach)
+4. **Assign players** to coaches (drag-and-drop, max 3 per outfield coach / max 2 per GK coach)
 5. **Set the coach's "main trained skill"** (optional)
 6. **Finish before Wednesday 22:00 UTC** — after the lock, this week's roster is fixed
 7. **Wait for the Thursday tick**

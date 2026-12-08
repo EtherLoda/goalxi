@@ -80,14 +80,21 @@ export function youthAgeFactor(age: number): number {
 
 export const YOUTH_TRAINING_FOCUSES = [
   'physical',
-  'attacking',
-  'defending',
-  'goalkeeper',
+  'technical',
+  'mental',
+  'setPieces',
 ] as const;
 
 export type YouthTrainingFocus = (typeof YOUTH_TRAINING_FOCUSES)[number];
 
 export const DEFAULT_YOUTH_TRAINING_FOCUS: YouthTrainingFocus = 'physical';
+
+const LEGACY_YOUTH_TRAINING_FOCUS_MAP: Readonly<Record<string, YouthTrainingFocus>> =
+  Object.freeze({
+    attacking: 'technical',
+    defending: 'technical',
+    goalkeeper: 'technical',
+  });
 
 const YOUTH_FOCUS_SKILLS: Readonly<
   Record<YouthTrainingFocus, { outfield: readonly YouthSkillKey[]; gk: readonly YouthSkillKey[] }>
@@ -96,17 +103,17 @@ const YOUTH_FOCUS_SKILLS: Readonly<
     outfield: ['pace', 'strength'],
     gk: ['pace', 'strength'],
   },
-  attacking: {
-    outfield: ['finishing', 'passing', 'dribbling'],
-    gk: [],
+  technical: {
+    outfield: ['finishing', 'passing', 'dribbling', 'defending'],
+    gk: ['reflexes', 'handling', 'aerial'],
   },
-  defending: {
-    outfield: ['defending', 'positioning', 'composure'],
+  mental: {
+    outfield: ['positioning', 'composure'],
     gk: ['positioning', 'composure'],
   },
-  goalkeeper: {
-    outfield: [],
-    gk: ['reflexes', 'handling', 'aerial'],
+  setPieces: {
+    outfield: ['freeKicks', 'penalties'],
+    gk: ['freeKicks', 'penalties'],
   },
 });
 
@@ -118,15 +125,19 @@ export function isYouthTrainingFocus(value: unknown): value is YouthTrainingFocu
 }
 
 export function normalizeYouthTrainingFocus(value: unknown): YouthTrainingFocus {
-  return isYouthTrainingFocus(value) ? value : DEFAULT_YOUTH_TRAINING_FOCUS;
+  if (isYouthTrainingFocus(value)) return value;
+  if (typeof value === 'string' && value in LEGACY_YOUTH_TRAINING_FOCUS_MAP) {
+    return LEGACY_YOUTH_TRAINING_FOCUS_MAP[value];
+  }
+  return DEFAULT_YOUTH_TRAINING_FOCUS;
 }
 
 /**
  * Skill pool trained under a given youth academy focus category:
  * - physical: pace, strength (outfield + GK)
- * - attacking: finishing, passing, dribbling (outfield only)
- * - defending: defending, positioning, composure (outfield) / positioning, composure (GK)
- * - goalkeeper: reflexes, handling, aerial (GK only)
+ * - technical: finishing, passing, dribbling, defending (outfield) / reflexes, handling, aerial (GK)
+ * - mental: positioning, composure (outfield + GK)
+ * - setPieces: freeKicks, penalties (outfield + GK)
  */
 export function youthTrainingFocusSkills(
   focus: YouthTrainingFocus,
@@ -143,14 +154,33 @@ export function canYouthPlayerTrainFocus(
   return youthTrainingFocusSkills(focus, isGoalkeeper).length > 0;
 }
 
+/**
+ * Draw this week's training skill within the academy's chosen focus category,
+ * weighted by the player's position group (`YOUTH_POSITION_WEIGHTS`).
+ */
 export function rollFocusTrainingSkill(
   focus: YouthTrainingFocus,
   isGoalkeeper: boolean,
+  position?: string | null,
   random: () => number = Math.random,
 ): YouthSkillKey {
   const pool = youthTrainingFocusSkills(focus, isGoalkeeper);
   if (pool.length === 0) {
-    return rollTrainingSkill(isGoalkeeper ? 'GK' : null, random);
+    return rollTrainingSkill(isGoalkeeper ? 'GK' : position, random);
+  }
+  const weights = trainingWeightsForPosition(isGoalkeeper ? 'GK' : position);
+  let total = 0;
+  for (const key of pool) {
+    total += Math.max(0, weights[key] ?? 0);
+  }
+  if (total > 0) {
+    let roll = Math.max(0, Math.min(0.9999999, random())) * total;
+    for (const key of pool) {
+      const weight = Math.max(0, weights[key] ?? 0);
+      if (weight <= 0) continue;
+      roll -= weight;
+      if (roll <= 0) return key;
+    }
   }
   const index = Math.floor(Math.max(0, Math.min(0.9999999, random())) * pool.length);
   return pool[index];

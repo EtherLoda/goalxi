@@ -97,8 +97,17 @@ const COACH_SKILLS: Record<string, { value: string; label: string; labelEn: stri
   ],
 };
 
-const MAX_PLAYERS_PER_COACH = 3;
+const MAX_PLAYERS_PER_OUTFIELD_COACH = 3;
+const MAX_PLAYERS_PER_GK_COACH = 2;
 const MAX_SPECIALIZED_COACHES = 2;
+const SENIOR_OUTFIELD_FULL_EXPOSURE_MINUTES = 180;
+const SENIOR_GK_FULL_EXPOSURE_MINUTES = 90;
+
+function getMaxPlayersForCoachRole(role: string): number {
+  return role === "goalkeeper_coach"
+    ? MAX_PLAYERS_PER_GK_COACH
+    : MAX_PLAYERS_PER_OUTFIELD_COACH;
+}
 
 const ROLE_THEME: Record<
   string,
@@ -500,7 +509,10 @@ function TrainingPageContent() {
       .sort((a, b) => a.coachName.localeCompare(b.coachName) || a.playerName.localeCompare(b.playerName));
   }, [playerCoachMap, players, trainingPreview]);
 
-  const totalSlots = specializedCoaches.length * MAX_PLAYERS_PER_COACH;
+  const totalSlots = specializedCoaches.reduce(
+    (sum, coach) => sum + getMaxPlayersForCoachRole(coach.role),
+    0,
+  );
 
   const getDisplayedPlayers = useCallback(
     (coachId: number): CoachPlayerWithGK[] => {
@@ -604,7 +616,7 @@ function TrainingPageContent() {
       return;
     }
 
-    if (displayed.length >= MAX_PLAYERS_PER_COACH) {
+    if (displayed.length >= getMaxPlayersForCoachRole(coach.role)) {
       setNotification({ type: "error", message: t("training.slotFull") });
       return;
     }
@@ -974,7 +986,8 @@ function TrainingPageContent() {
                   const theme = ROLE_THEME[coach.role] ?? ROLE_THEME.technical_coach;
                   const roleLabel = STAFF_ROLE_LABELS[coach.role] ?? { label: coach.role, labelEn: coach.role };
                   const displayedPlayers = getDisplayedPlayers(coach.id);
-                  const remainingSlots = MAX_PLAYERS_PER_COACH - displayedPlayers.length;
+                  const coachMaxPlayers = getMaxPlayersForCoachRole(coach.role);
+                  const remainingSlots = Math.max(0, coachMaxPlayers - displayedPlayers.length);
                   const portrait = staffPortraitUrl(coach);
                   const isDragOver = dragOverCoachId === coach.id;
 
@@ -1078,11 +1091,15 @@ function TrainingPageContent() {
                           )}
                         </div>
                         <span className="shrink-0 font-label text-[10px] tabular-nums text-on-surface-variant">
-                          {displayedPlayers.length}/{MAX_PLAYERS_PER_COACH}
+                          {displayedPlayers.length}/{coachMaxPlayers}
                         </span>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-3 gap-2">
+                      <div
+                        className={`mt-3 grid gap-2 ${
+                          coachMaxPlayers === 2 ? "grid-cols-2" : "grid-cols-3"
+                        }`}
+                      >
                         {displayedPlayers.map((player) => {
                           const pendingRemoval = pendingRemovals.has(pendingKey(coach.id, player.playerId));
                           return (
@@ -1111,6 +1128,11 @@ function TrainingPageContent() {
                               <ExposureRing
                                 exposure={player.exposure ?? 0.2}
                                 minutes={player.recentMatchMinutes ?? 0}
+                                maxMinutes={
+                                  player.isGoalkeeper
+                                    ? SENIOR_GK_FULL_EXPOSURE_MINUTES
+                                    : SENIOR_OUTFIELD_FULL_EXPOSURE_MINUTES
+                                }
                                 label={t("training.progressShort")}
                               />
                               <button
