@@ -50,9 +50,10 @@ import {
 import { MatchPlayerMarker, type PitchMarkerMode } from './MatchPlayerMarker';
 import {
   PITCH_ASPECT_CLASS,
-  PITCH_TURF_BACKGROUND,
+  PITCH_GRID_SCRIM_CLASS,
   PitchDirectionHeader,
   PitchMarkings,
+  PitchTurfBackdrop,
 } from './MatchPitchSurface';
 import { PitchStatsOverlay } from './PitchStatsOverlay';
 import { useRailCardOptional } from './rail-card-context';
@@ -154,7 +155,7 @@ interface HalfPitchProps {
  * LM, LW) and three bottom positions (RB, RM, RW) render in clean
  * horizontal rails.
  */
-const MATCH_MARKER_SCALE = 0.8;
+const MATCH_MARKER_SCALE = 0.88;
 
 function HalfPitch({
   side,
@@ -198,8 +199,8 @@ function HalfPitch({
             key={`${side}-${card.playerId}`}
             className="absolute z-10"
             style={{
-              left: `clamp(26px, ${coords.x}%, calc(100% - 26px))`,
-              top: `clamp(30px, ${coords.y}%, calc(100% - 30px))`,
+              left: `clamp(32px, ${coords.x}%, calc(100% - 32px))`,
+              top: `clamp(34px, ${coords.y}%, calc(100% - 34px))`,
               transform: 'translate(-50%, -50%)',
             }}
           >
@@ -217,6 +218,7 @@ function HalfPitch({
               >
                 <MatchPlayerMarker
                   mode={mode}
+                  side={side}
                   player={player}
                   slot={slotKey}
                   isGkSlot={slotKey === 'GK'}
@@ -307,20 +309,31 @@ export function MatchPitch({
       />
 
       <div
-        className={`@container relative w-full ${PITCH_ASPECT_CLASS} overflow-hidden`}
-        style={{ background: PITCH_TURF_BACKGROUND }}
+        className={`@container relative w-full ${PITCH_ASPECT_CLASS} overflow-hidden bg-ink-750 shadow-[inset_0_0_60px_rgba(0,0,0,0.35)]`}
       >
-        {/* In grid mode, zone tints sit at auto z-index so PitchMarkings (z-10)
-            draws cleanly above the tints and below the zone labels (z-20). */}
-        {mode === 'grid' && activeSnapshot && (
-          <PitchStatsOverlay
-            snapshot={activeSnapshot}
-            homeTeamName={homeTeamName}
-            awayTeamName={awayTeamName}
-          />
+        <PitchTurfBackdrop />
+
+        {/* In grid mode, dim the brighter turf beneath the 3×3 heat map so
+            home green and away gold tints keep high contrast. Zone tints sit
+            at auto z-index so PitchMarkings (z-10) draws cleanly above the
+            tints and below the zone labels (z-20). */}
+        {mode === 'grid' && (
+          <>
+            <div
+              aria-hidden
+              className={`pointer-events-none absolute inset-0 ${PITCH_GRID_SCRIM_CLASS}`}
+            />
+            {activeSnapshot && (
+              <PitchStatsOverlay
+                snapshot={activeSnapshot}
+                homeTeamName={homeTeamName}
+                awayTeamName={awayTeamName}
+              />
+            )}
+          </>
         )}
 
-        <PitchMarkings />
+        <PitchMarkings tone={mode === 'grid' ? 'grid' : 'pitch'} />
 
         {mode !== 'grid' && (
           <>

@@ -19,8 +19,33 @@ import { useTranslations } from 'next-intl';
 
 export const PITCH_HEADER_HEIGHT_CLASS = 'h-9';
 export const PITCH_ASPECT_CLASS = 'aspect-[105/68]';
-export const PITCH_TURF_BACKGROUND =
-  'repeating-linear-gradient(90deg, #0a1a11 0 10%, #0d2016 10% 20%)';
+/** Auto-darkening scrim under the 3×3 heat map so zone tints stay high-contrast. */
+export const PITCH_GRID_SCRIM_CLASS = 'bg-[#04100a]/35';
+
+/**
+ * Shared turf backdrop matching the tactics editor's `PitchField` layers:
+ * - Emerald-teal `--color-pitch-*` gradient over `bg-ink-750`
+ * - 10 equal alternating mowing bands (5 per half, meeting on the halfway line)
+ * - Soft radial vignette pulling focus toward the centre of the pitch
+ */
+export function PitchTurfBackdrop() {
+  return (
+    <>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-pitch-deep/50 via-pitch-mid/35 to-pitch-dark/55"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.55] bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.028)_0%,rgba(255,255,255,0.028)_10%,rgba(0,0,0,0.10)_10%,rgba(0,0,0,0.10)_20%)]"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.35)_100%)]"
+      />
+    </>
+  );
+}
 
 const HOME = 'var(--color-primary)';
 const AWAY = 'var(--color-secondary)';
@@ -94,10 +119,21 @@ export function PitchDirectionHeader({
 
 /**
  * FIFA 105:68 pitch markings drawn at `z-10`:
- * - In `grid` mode: sits above the zone tints (auto z) and below zone text (`z-20`).
- * - In `lineup` / `rating` mode: sits above the turf stripes and below player markers (`z-20`).
+ * - In `pitch` (`lineup` / `rating`) mode: bold crisp white lines (`2.2px`,
+ *   `0.42` opacity) matching the tactics board's full linework (outer
+ *   touchline/goal-line frame, halfway line, centre circle/spot, penalty &
+ *   goal areas, penalty spots, penalty arcs, and all four corner arcs).
+ * - In `grid` mode: softer, thinner lines (`1.5px`, `0.16` opacity) above the
+ *   zone tints (auto z) and below zone numbers (`z-20`).
  */
-export function PitchMarkings() {
+export function PitchMarkings({ tone = 'pitch' }: { tone?: 'pitch' | 'grid' }) {
+  const isGrid = tone === 'grid';
+  const stroke = isGrid ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.42)';
+  const subStroke = isGrid ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.32)';
+  const spotFill = isGrid ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.48)';
+  const strokeWidth = isGrid ? 1.5 : 2.2;
+  const subStrokeWidth = isGrid ? 1.2 : 1.7;
+
   return (
     <svg
       aria-hidden
@@ -105,22 +141,48 @@ export function PitchMarkings() {
       viewBox="0 0 105 68"
       preserveAspectRatio="none"
     >
+      {/* Primary markings: touchlines, halfway line, centre circle, penalty boxes */}
       <g
         fill="none"
-        stroke="rgba(255,255,255,0.14)"
-        strokeWidth={1.5}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
         vectorEffect="non-scaling-stroke"
       >
-        <line x1={52.5} y1={0} x2={52.5} y2={68} vectorEffect="non-scaling-stroke" />
+        {/* Outer touchline & goal-line boundary */}
+        <rect x={2} y={2} width={101} height={64} vectorEffect="non-scaling-stroke" />
+        {/* Halfway line */}
+        <line x1={52.5} y1={2} x2={52.5} y2={66} vectorEffect="non-scaling-stroke" />
+        {/* Centre circle */}
         <circle cx={52.5} cy={34} r={9.15} vectorEffect="non-scaling-stroke" />
-        <rect x={0} y={13.85} width={16.5} height={40.3} vectorEffect="non-scaling-stroke" />
-        <rect x={88.5} y={13.85} width={16.5} height={40.3} vectorEffect="non-scaling-stroke" />
-        <rect x={0} y={24.84} width={5.5} height={18.32} vectorEffect="non-scaling-stroke" />
-        <rect x={99.5} y={24.84} width={5.5} height={18.32} vectorEffect="non-scaling-stroke" />
-        <path d="M16.5 26.69 A9.15 9.15 0 0 1 16.5 41.31" vectorEffect="non-scaling-stroke" />
-        <path d="M88.5 26.69 A9.15 9.15 0 0 0 88.5 41.31" vectorEffect="non-scaling-stroke" />
+        {/* Penalty areas */}
+        <rect x={2} y={13.84} width={16.5} height={40.32} vectorEffect="non-scaling-stroke" />
+        <rect x={86.5} y={13.84} width={16.5} height={40.32} vectorEffect="non-scaling-stroke" />
       </g>
-      <circle cx={52.5} cy={34} r={0.5} fill="rgba(255,255,255,0.14)" />
+
+      {/* Secondary markings: goal areas, penalty arcs, and four corner arcs */}
+      <g
+        fill="none"
+        stroke={subStroke}
+        strokeWidth={subStrokeWidth}
+        vectorEffect="non-scaling-stroke"
+      >
+        {/* Goal areas (6-yard boxes) */}
+        <rect x={2} y={24.84} width={5.5} height={18.32} vectorEffect="non-scaling-stroke" />
+        <rect x={97.5} y={24.84} width={5.5} height={18.32} vectorEffect="non-scaling-stroke" />
+        {/* Penalty arcs (D) */}
+        <path d="M18.5 26.69 A9.15 9.15 0 0 1 18.5 41.31" vectorEffect="non-scaling-stroke" />
+        <path d="M86.5 26.69 A9.15 9.15 0 0 0 86.5 41.31" vectorEffect="non-scaling-stroke" />
+        {/* Corner arcs */}
+        <path d="M2 4.2 A2.2 2.2 0 0 0 4.2 2" vectorEffect="non-scaling-stroke" />
+        <path d="M103 4.2 A2.2 2.2 0 0 1 100.8 2" vectorEffect="non-scaling-stroke" />
+        <path d="M2 63.8 A2.2 2.2 0 0 1 4.2 66" vectorEffect="non-scaling-stroke" />
+        <path d="M103 63.8 A2.2 2.2 0 0 0 100.8 66" vectorEffect="non-scaling-stroke" />
+      </g>
+
+      {/* Centre spot & penalty spots */}
+      <circle cx={52.5} cy={34} r={0.65} fill={spotFill} />
+      <circle cx={13} cy={34} r={0.55} fill={spotFill} />
+      <circle cx={92} cy={34} r={0.55} fill={spotFill} />
     </svg>
   );
 }

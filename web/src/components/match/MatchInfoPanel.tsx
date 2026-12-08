@@ -31,7 +31,7 @@ import { AppIcon, type MaterialIconName } from "@/components/icons/AppIcon";
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import React from 'react';
-import type { FanExpectationValue } from '@/lib/api';
+import { MATCH_STATUS, type FanExpectationValue } from '@/lib/api';
 import {
   FAN_EXPECTATION_ACCENT,
   getMoraleTierInfo,
@@ -41,6 +41,7 @@ import { weatherLabel } from '@/lib/weather-labels';
 /** The subset of `Match` this card reads. */
 export interface MatchInfoSource {
   type?: string | null;
+  status?: string | null;
   /** Competition row id — league table / bracket target for the title link. */
   leagueId?: number | null;
   /** Cup bracket id, present on single-match fetches of cup ties. */
@@ -146,10 +147,13 @@ function FactRow({
 export function MatchInfoPanel({
   match,
   showPowerRating = false,
+  showPreMatchContext = false,
 }: {
   match?: MatchInfoSource | null;
   /** Pre-match view shows both teams' Power Rating; hidden once live/completed. */
   showPowerRating?: boolean;
+  /** Pre-match view shows team morale & fan expectation; hidden once match starts. */
+  showPreMatchContext?: boolean;
 }) {
   const t = useTranslations('matchInfo');
   const tCommon = useTranslations('common');
@@ -333,26 +337,34 @@ export function MatchInfoPanel({
       )}
 
       {/* ---------- pre-match Power Rating, morale & fan expectation ---- */}
-      {((showPowerRating &&
-        (match.homeTeam?.powerRating != null ||
-          match.awayTeam?.powerRating != null)) ||
-        match.homeTeam?.moraleLevel != null ||
-        match.awayTeam?.moraleLevel != null ||
-        match.homeFanExpectation != null ||
-        match.awayFanExpectation != null) && (() => {
-        const lang = locale === 'zh' ? 'zh' : 'en';
+      {(() => {
+        const isStarted =
+          match.status === MATCH_STATUS.IN_PROGRESS ||
+          match.status === MATCH_STATUS.COMPLETED;
         const showPower =
           showPowerRating &&
+          !isStarted &&
           (match.homeTeam?.powerRating != null ||
             match.awayTeam?.powerRating != null);
+        const allowPreMatch = showPreMatchContext && !isStarted;
         const homeMorale =
-          match.homeTeam?.moraleLevel != null
+          allowPreMatch && match.homeTeam?.moraleLevel != null
             ? getMoraleTierInfo(match.homeTeam.moraleLevel)
             : null;
         const awayMorale =
-          match.awayTeam?.moraleLevel != null
+          allowPreMatch && match.awayTeam?.moraleLevel != null
             ? getMoraleTierInfo(match.awayTeam.moraleLevel)
             : null;
+        const showExpectation =
+          allowPreMatch &&
+          (match.homeFanExpectation != null ||
+            match.awayFanExpectation != null);
+
+        if (!showPower && !homeMorale && !awayMorale && !showExpectation) {
+          return null;
+        }
+
+        const lang = locale === 'zh' ? 'zh' : 'en';
         return (
           <div className="mt-3 border-t border-white/[0.07] pt-2.5 space-y-2.5">
             {showPower && (
@@ -420,7 +432,7 @@ export function MatchInfoPanel({
               </div>
             )}
 
-            {(match.homeFanExpectation || match.awayFanExpectation) && (
+            {showExpectation && (
               <div className="space-y-1">
                 <div className={KICKER}>{t('fanExpectation')}</div>
                 <div className="grid grid-cols-2 gap-1.5">

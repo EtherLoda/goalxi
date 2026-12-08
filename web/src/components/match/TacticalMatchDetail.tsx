@@ -512,6 +512,7 @@ export function TacticalMatchDetail({
                   crowd. */}
               <MatchInfoPanel
                 showPowerRating={!isYouthMatch}
+                showPreMatchContext={match.status !== MATCH_STATUS.CANCELLED}
                 match={{
                   ...match,
                   weather: resolvedWeather,

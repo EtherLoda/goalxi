@@ -4,10 +4,12 @@ import React from 'react';
 import { useLocale } from 'next-intl';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { MatchRatingStars } from '@/components/player/MatchRatingStars';
+import { SpecialtyIcon } from '@/components/player/SpecialtyIcon';
 import type { Player } from '@/lib/api';
 import { displayPlayerName, playerInitials } from '@/lib/player-name';
 import { positionShortLabel } from '../tactics/shared/position-legend';
 import type { PitchSlot } from '../tactics/types';
+import type { Side } from './pitch-coords';
 
 /**
  * How a player is drawn on the match pitch.
@@ -28,6 +30,8 @@ interface MatchPlayerMarkerProps {
   player: Player;
   slot: PitchSlot;
   isGkSlot: boolean;
+  /** Team side driving home (emerald) vs away (amber-gold) translucent token styling. */
+  side?: Side;
   mode?: PitchMarkerMode;
   isSelected?: boolean;
   /**
@@ -51,22 +55,84 @@ interface MatchPlayerMarkerProps {
   hideCondition?: boolean;
 }
 
-const DRAG_MIME = 'application/x-goalxi-player';
-const AVATAR_SIZE = 46;
+const AVATAR_SIZE = 52;
+/** Inner content diameter of the 52px avatar (`52 - 2*2px border = 48`). */
+const INNER_RING_BOX = AVATAR_SIZE - 4;
 
-/** Condition band, matching the club-colour semantics used elsewhere. */
-function conditionTone(fitness: number): string {
-  if (fitness >= 0.9) return '#22c55e';
-  if (fitness >= 0.7) return '#84cc16';
-  if (fitness >= 0.5) return '#eab308';
-  if (fitness >= 0.3) return '#f97316';
-  return '#ef4444';
+/**
+ * Three-band flat stamina colour — crisp, no glow/gradient blur:
+ *   ≥ 80%  → deep green
+ *   60–79% → yellow
+ *   < 60%  → orange-red
+ */
+function conditionColor(pct: number): string {
+  if (pct >= 80) return '#1db954';
+  if (pct >= 60) return '#f5c518';
+  return '#f45d22';
+}
+
+interface TranslucentDiscPalette {
+  bg: string;
+  border: string;
+  text: string;
+  haloBg: string;
+  haloRing: string;
+  haloShadow: string;
+  highlightText: string;
+}
+
+/**
+ * Translucent glass-on-turf palette inspired by the tactics editor's `PlayerMarker`:
+ * - Home outfield: emerald (`--color-primary`)
+ * - Away outfield: warm amber-gold (`--color-secondary`)
+ * - Goalkeepers (both sides): luminous violet
+ */
+function discPalette(side: Side, isGkSlot: boolean): TranslucentDiscPalette {
+  if (isGkSlot) {
+    return {
+      bg: 'rgba(167, 139, 250, 0.20)',
+      border: '#a78bfa',
+      text: '#ddd6fe',
+      haloBg:
+        side === 'away' ? 'rgba(255, 219, 157, 0.16)' : 'rgba(0, 228, 121, 0.16)',
+      haloRing:
+        side === 'away' ? 'rgba(255, 219, 157, 0.72)' : 'rgba(0, 228, 121, 0.72)',
+      haloShadow:
+        side === 'away'
+          ? '0 0 18px 4px rgba(255, 219, 157, 0.32)'
+          : '0 0 18px 4px rgba(0, 228, 121, 0.32)',
+      highlightText: side === 'away' ? 'var(--color-secondary)' : 'var(--color-primary)',
+    };
+  }
+
+  if (side === 'away') {
+    return {
+      bg: 'rgba(255, 219, 157, 0.16)',
+      border: 'var(--color-secondary)',
+      text: 'var(--color-secondary)',
+      haloBg: 'rgba(255, 219, 157, 0.16)',
+      haloRing: 'rgba(255, 219, 157, 0.75)',
+      haloShadow: '0 0 18px 4px rgba(255, 219, 157, 0.34)',
+      highlightText: 'var(--color-secondary)',
+    };
+  }
+
+  return {
+    bg: 'rgba(0, 228, 121, 0.16)',
+    border: 'var(--color-primary)',
+    text: 'var(--color-primary)',
+    haloBg: 'rgba(0, 228, 121, 0.16)',
+    haloRing: 'rgba(0, 228, 121, 0.75)',
+    haloShadow: '0 0 18px 4px rgba(0, 228, 121, 0.34)',
+    highlightText: 'var(--color-primary)',
+  };
 }
 
 export function MatchPlayerMarker({
   player,
   slot,
   isGkSlot,
+  side = 'home',
   mode = 'lineup',
   isSelected = false,
   isHighlighted = false,
@@ -87,15 +153,14 @@ export function MatchPlayerMarker({
       ? Math.max(0, Math.min(1, snapshotFitness))
       : Math.max(0, Math.min(1, player.stamina / 8));
 
-  const tone = conditionTone(fitness);
-  // 体能 is shown as the share of the tank still in the player, not the
-  // 1-5 integer the squad page uses: on the pitch the interesting question
-  // is "how much is left", and a ring answers it without reading a number.
+  const isRating = mode === 'rating';
   const pct = Math.round(fitness * 100);
-  const ringPad = 5;
-  const ringBox = AVATAR_SIZE + ringPad * 2;
-  const ringCenter = ringBox / 2;
-  const ringRadius = AVATAR_SIZE / 2 + ringPad - 1.5;
+  const staminaColor = conditionColor(pct);
+  const palette = discPalette(side, isGkSlot);
+  // Inner stamina ring geometry inside the 48x48 avatar interior:
+  // ~2px breathing inset from the 2px outer border, 3.2px crisp flat vector arc.
+  const ringCenter = INNER_RING_BOX / 2;
+  const ringRadius = 20.2;
   const ringLength = 2 * Math.PI * ringRadius;
   return (
     <div
@@ -131,76 +196,99 @@ export function MatchPlayerMarker({
       }
       title={mode === 'rating' && !hideCondition ? `${player.name} · 体能剩余 ${pct}%` : player.name}
     >
-      <div className="relative" style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}>
-        {/* Selected-event halo. The reader picked a commentary line and the
-            pitch answers "which of these 22 is it" — a slow pulse so the eye
-            finds it without the marker shouting over the scoreline. Behind
-            the avatar (z-10) so initials and the stamina ring stay legible.
-            Always mounted: the live feed lights a player for a few seconds
-            while the remark types out, and the fade is part of telling the
-            reader that window closed (pulse only while lit, otherwise the
-            animation and `opacity-0` fight each other). */}
+      <div
+        className={`relative ${
+          onClick ? 'transition-transform duration-150 group-hover:scale-105' : ''
+        }`}
+        style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+      >
+        {/* Selected-event halo. Team-tinted so spotlighted home/away players
+            stay effortless to locate on grass. */}
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute -inset-1.5 rounded-full bg-primary/15 ring-2 ring-primary/70 transition-opacity duration-500 ${
+          className={`pointer-events-none absolute -inset-1.5 rounded-full transition-opacity duration-500 ${
             isHighlighted ? 'opacity-100 animate-pulse motion-reduce:animate-none' : 'opacity-0'
           }`}
           style={{
             animationDuration: '2.4s',
-            boxShadow: '0 0 18px 4px rgba(0, 228, 121, 0.3)',
+            background: palette.haloBg,
+            boxShadow: `inset 0 0 0 2px ${palette.haloRing}, ${palette.haloShadow}`,
           }}
         />
         <div
-          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full font-headline text-[15px] font-extrabold leading-none tracking-wide uppercase ${
+          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full font-headline font-extrabold leading-none tracking-wide uppercase backdrop-blur-[1.5px] ${
+            isRating && !hideCondition ? 'text-[14px]' : 'text-base'
+          } ${
             isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-ink-750' : ''
           }`}
           style={{
-            background: '#0d1f17',
-            border: `2px solid ${mode === 'rating' ? 'rgba(255,255,255,0.14)' : 'rgba(0,228,121,0.45)'}`,
-            color: isGkSlot ? 'rgba(168,85,247,0.95)' : 'rgba(226,232,240,0.92)',
+            background: palette.bg,
+            border: `2px solid ${palette.border}`,
+            color: palette.text,
+            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.28)',
           }}
         >
-          {playerInitials(player.name, player.latinName)}
+          {/* Crisp flat inner stamina arc (no grey empty track, no glow blur).
+              Hidden on youth matches. */}
+          {isRating && !hideCondition && fitness > 0.005 && (
+            <svg
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              viewBox={`0 0 ${INNER_RING_BOX} ${INNER_RING_BOX}`}
+              shapeRendering="geometricPrecision"
+              aria-hidden="true"
+            >
+              <circle
+                cx={ringCenter}
+                cy={ringCenter}
+                r={ringRadius}
+                fill="none"
+                stroke={staminaColor}
+                strokeWidth={3.2}
+                strokeLinecap="butt"
+                strokeDasharray={ringLength}
+                strokeDashoffset={ringLength * (1 - fitness)}
+                transform={`rotate(-90 ${ringCenter} ${ringCenter})`}
+              />
+            </svg>
+          )}
+          <span className="relative z-10">{playerInitials(player.name, player.latinName)}</span>
         </div>
 
-        {onRemove && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove();
-          }}
-          className="absolute -right-1 -top-1 z-30 hidden h-4 w-4 items-center justify-center rounded-full border border-white/20 bg-float text-on-surface/70 group-hover:flex"
-          aria-label="Remove player"
-        >
-          <AppIcon name="close" className="text-[10px]" />
-        </button>
-      )}
+        {/* Bottom-right core specialty icon (bare glyph, no circular backing) */}
+        {player.coreSpecialty && (
+          <span className="absolute -bottom-1 -right-1 z-30 inline-flex items-center justify-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+            <SpecialtyIcon
+              code={player.coreSpecialty}
+              tier={player.coreSpecialtyTier ?? undefined}
+              size="sm"
+              tooltipSide="bottom"
+            />
+          </span>
+        )}
 
-        {/* Remaining-stamina ring: hidden for youth matches (fixed stamina, never shown). */}
-        {mode === 'rating' && !hideCondition && (
-          <svg
-            className="pointer-events-none absolute left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
-            width={ringBox}
-            height={ringBox}
-            viewBox={`0 0 ${ringBox} ${ringBox}`}
-            aria-hidden="true"
+        {onRemove && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
+            className="absolute -right-1 -top-1 z-30 hidden h-4 w-4 items-center justify-center rounded-full border border-white/20 bg-float text-on-surface/70 group-hover:flex"
+            aria-label="Remove player"
           >
-            <circle cx={ringCenter} cy={ringCenter} r={ringRadius} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth={3} />
-            <circle cx={ringCenter} cy={ringCenter} r={ringRadius} fill="none" stroke={tone} strokeWidth={3} strokeLinecap="round" strokeDasharray={ringLength} strokeDashoffset={ringLength * (1 - fitness)} transform={`rotate(-90 ${ringCenter} ${ringCenter})`} />
-          </svg>
+            <AppIcon name="close" className="text-[10px]" />
+          </button>
         )}
       </div>
 
       <div className="mt-1 flex w-full flex-col items-center leading-tight">
         <span
-          className={`max-w-[102px] truncate text-center font-headline text-[13px] font-semibold ${
-            isHighlighted ? 'text-primary' : 'text-on-surface/90'
-          }`}
+          className="max-w-[104px] truncate text-center font-headline text-[13px] font-semibold [text-shadow:0_1px_3px_rgba(0,0,0,0.85)]"
+          style={{ color: isHighlighted ? palette.highlightText : 'rgba(235, 245, 240, 0.95)' }}
         >
           {shownName}
         </span>
-        {mode === 'rating' && <MatchRatingStars rating={snapshotStarRating ?? null} variant="pitch" />}
+        {isRating && <MatchRatingStars rating={snapshotStarRating ?? null} variant="pitch" />}
       </div>
     </div>
   );
