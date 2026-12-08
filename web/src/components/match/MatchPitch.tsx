@@ -48,6 +48,12 @@ import {
   type MatchSnapshot,
 } from './match-pitch-data';
 import { MatchPlayerMarker, type PitchMarkerMode } from './MatchPlayerMarker';
+import {
+  PITCH_ASPECT_CLASS,
+  PITCH_TURF_BACKGROUND,
+  PitchDirectionHeader,
+  PitchMarkings,
+} from './MatchPitchSurface';
 import { PitchStatsOverlay } from './PitchStatsOverlay';
 import { useRailCardOptional } from './rail-card-context';
 
@@ -181,7 +187,7 @@ function HalfPitch({
 
   return (
     <div
-      className={`absolute inset-0 pointer-events-none transition-transform duration-deliberate ease-standard`}
+      className="absolute inset-0 z-20 pointer-events-none transition-transform duration-deliberate ease-standard"
       style={wrapperStyle}
       data-side={side}
     >
@@ -289,132 +295,77 @@ export function MatchPitch({
   const homeWidth = homeTactics?.pitchWidth ?? 'balanced';
   const awayWidth = awayTactics?.pitchWidth ?? 'balanced';
 
-  // The grid read replaces the pitch entirely — it is a map of duels, not
-  // an overlay on players, so showing both at once would invite the reader
-  // to read a number as a position on the pitch.
-  if (mode === 'grid') {
-    return (
-      <div className="relative w-full aspect-video rounded-none overflow-hidden border border-white/5 bg-ink-750">
-        {activeSnapshot ? (
+  // All three pitch modes (lineup, rating, grid) share the exact same direction
+  // header and edge-to-edge 105:68 turf canvas so switching reads never shifts
+  // layout or pitch geometry.
+  return (
+    <div className="relative w-full overflow-hidden bg-[#07130c]">
+      <PitchDirectionHeader
+        homeTeamName={homeTeamName}
+        awayTeamName={awayTeamName}
+        showLegend={mode === 'grid'}
+      />
+
+      <div
+        className={`@container relative w-full ${PITCH_ASPECT_CLASS} overflow-hidden`}
+        style={{ background: PITCH_TURF_BACKGROUND }}
+      >
+        {/* In grid mode, zone tints sit at auto z-index so PitchMarkings (z-10)
+            draws cleanly above the tints and below the zone labels (z-20). */}
+        {mode === 'grid' && activeSnapshot && (
           <PitchStatsOverlay
             snapshot={activeSnapshot}
             homeTeamName={homeTeamName}
             awayTeamName={awayTeamName}
           />
-        ) : null}
+        )}
+
+        <PitchMarkings />
+
+        {mode !== 'grid' && (
+          <>
+            {/* Home half — LEFT, defends left goal */}
+            <HalfPitch
+              mode={mode}
+              side="home"
+              cards={homeCards}
+              rosterById={rosterById}
+              defensiveLine={homeLine}
+              pitchWidth={homeWidth}
+              highlightedPlayerIds={highlightedPlayerIds}
+              onPlayerClick={onPlayerClick}
+              hideCondition={hideCondition}
+            />
+
+            {/* Away half — RIGHT, defends right goal */}
+            <HalfPitch
+              mode={mode}
+              side="away"
+              cards={awayCards}
+              rosterById={rosterById}
+              defensiveLine={awayLine}
+              pitchWidth={awayWidth}
+              highlightedPlayerIds={highlightedPlayerIds}
+              onPlayerClick={onPlayerClick}
+              hideCondition={hideCondition}
+            />
+
+            {/* Forfeit chip — sits at the top of the pitch as a banner,
+                NOT a full-pitch replacement. Player dots and pitch
+                markings stay visible underneath; the chip just surfaces
+                the result + reason so the reader doesn't mistake the
+                rendered lineups for a real match. */}
+            {isForfeit && (
+              <ForfeitBanner
+                homeForfeit={homeForfeit}
+                awayForfeit={awayForfeit}
+                homeTeamName={homeTeamName ?? 'Home'}
+                awayTeamName={awayTeamName ?? 'Away'}
+              />
+            )}
+          </>
+        )}
       </div>
-    );
-  }
-  return (
-    <div className="relative w-full aspect-video rounded-none overflow-hidden border border-white/5 bg-ink-750">
-          {/* Single SVG: pitch markings span the whole pitch. The viewBox is
-              100 x 56.25 — the container's 16:9 ratio, NOT 100 x 100 — because
-              `preserveAspectRatio="none"` stretches the box onto the element;
-              with a square viewBox every circle rendered as a wide ellipse. */}
-          <svg
-            className="absolute inset-0 w-full h-full"
-            viewBox="0 0 100 56.25"
-            preserveAspectRatio="none"
-          >
-            {/* Outer rectangle */}
-            <rect
-              x="2"
-              y="3.375"
-              width="96"
-              height="49.5"
-              fill="none"
-              stroke="rgba(0,228,121,0.18)"
-              strokeWidth="0.3"
-            />
-            {/* Halfway line (vertical at x=50) */}
-            <line
-              x1="50"
-              y1="3.375"
-              x2="50"
-              y2="52.875"
-              stroke="rgba(0,228,121,0.18)"
-              strokeWidth="0.3"
-            />
-            {/* Center circle */}
-            <circle
-              cx="50"
-              cy="28.125"
-              r="6"
-              fill="none"
-              stroke="rgba(0,228,121,0.18)"
-              strokeWidth="0.3"
-            />
-            <circle cx="50" cy="28.125" r="0.4" fill="rgba(0,228,121,0.4)" />
-
-            {/* Home penalty area (left goal) */}
-            <path
-              d="M 4 16.875 L 16 16.875 L 16 39.375 L 4 39.375"
-              fill="none"
-              stroke="rgba(0,228,121,0.18)"
-              strokeWidth="0.3"
-            />
-            {/* Away penalty area (right goal) */}
-            <path
-              d="M 96 16.875 L 84 16.875 L 84 39.375 L 96 39.375"
-              fill="none"
-              stroke="rgba(0,228,121,0.18)"
-              strokeWidth="0.3"
-            />
-            {/* Home goal area (small box) */}
-            <path
-              d="M 4 21.375 L 10 21.375 L 10 34.875 L 4 34.875"
-              fill="none"
-              stroke="rgba(0,228,121,0.12)"
-              strokeWidth="0.3"
-            />
-            {/* Away goal area (small box) */}
-            <path
-              d="M 96 21.375 L 90 21.375 L 90 34.875 L 96 34.875"
-              fill="none"
-              stroke="rgba(0,228,121,0.12)"
-              strokeWidth="0.3"
-            />
-          </svg>
-
-          {/* Home half — LEFT, defends left goal */}
-          <HalfPitch
-            mode={mode}
-            side="home"
-            cards={homeCards}
-            rosterById={rosterById}
-            defensiveLine={homeLine}
-            pitchWidth={homeWidth}
-            highlightedPlayerIds={highlightedPlayerIds}
-            onPlayerClick={onPlayerClick}
-            hideCondition={hideCondition}
-          />
-
-          {/* Away half — RIGHT, defends right goal */}
-          <HalfPitch
-            mode={mode}
-            side="away"
-            cards={awayCards}
-            rosterById={rosterById}
-            defensiveLine={awayLine}
-            pitchWidth={awayWidth}
-            highlightedPlayerIds={highlightedPlayerIds}
-            onPlayerClick={onPlayerClick}
-            hideCondition={hideCondition}
-          />
-
-          {/* Forfeit chip — sits at the top of the pitch as a banner,
-              NOT a full-pitch replacement. Player dots and pitch
-              markings stay visible underneath; the chip just surfaces
-              the result + reason so the reader doesn't mistake the
-              rendered lineups for a real match. */}
-          {isForfeit && (
-            <ForfeitBanner
-              homeForfeit={homeForfeit}
-              awayForfeit={awayForfeit}
-              homeTeamName={homeTeamName ?? 'Home'}
-              awayTeamName={awayTeamName ?? 'Away'}
-            />
-          )}
     </div>
   );
 }

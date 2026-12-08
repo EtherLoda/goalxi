@@ -934,7 +934,14 @@
       "poss": "POSS",
       "possessionShare": "Possession Share",
       "pushSuccess": "Push Success Rate",
-      "snapshotHint": "drag the timeline above"
+      "snapshotHint": "drag the timeline above",
+      "attackDirection": "Attacking",
+      "homeDominates": "Home on top",
+      "awayDominates": "Away on top",
+      "even": "Even",
+      "bestZone": "Biggest edge",
+      "worstZone": "Biggest threat",
+      "versus": "vs"
     },
     "timeline": {
       "title": "Match Timeline",

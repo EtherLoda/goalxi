@@ -1095,17 +1095,13 @@ function TrainingPageContent() {
                         </span>
                       </div>
 
-                      <div
-                        className={`mt-3 grid gap-2 ${
-                          coachMaxPlayers === 2 ? "grid-cols-2" : "grid-cols-3"
-                        }`}
-                      >
+                      <div className="mt-3 flex justify-center gap-2">
                         {displayedPlayers.map((player) => {
                           const pendingRemoval = pendingRemovals.has(pendingKey(coach.id, player.playerId));
                           return (
                             <div
                               key={player.id}
-                              className={`group relative flex min-h-[120px] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
+                              className={`group relative flex min-h-[120px] w-[calc((100%-1rem)/3)] shrink-0 flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
                                 pendingRemoval
                                   ? "border-error/40 bg-error/10 opacity-60"
                                   : player.pending
@@ -1150,7 +1146,7 @@ function TrainingPageContent() {
                           <button
                             key={`empty-${index}`}
                             onClick={() => handleAssignSelected(coach)}
-                            className="flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
+                            className="flex min-h-[120px] w-[calc((100%-1rem)/3)] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/55 transition-colors hover:border-accent/35 hover:bg-accent/[0.03] hover:text-accent"
                           >
                             <AppIcon name="add" className="text-lg" />
                             <span className="px-1 text-[9px] leading-tight">

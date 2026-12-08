@@ -6,8 +6,8 @@
  * The three existing reads (lineup / rating / grid) all describe the eleven on
  * the pitch. This one describes the *occasion*: the ground the fixture is
  * played at, with both clubs' crests and names laid over it. It replaces the
- * pitch inside the same stage frame, so it books the same 16:9 box the pitch
- * occupies and switching tabs cannot reflow the page.
+ * pitch inside the same stage frame, so it uses `MatchStageHeightSizer` to book
+ * the exact same box the pitch occupies and switching tabs cannot reflow the page.
  *
  * The art comes from `STADIUM_LEVEL_ART` — the same five tier renders the
  * club's stadium page uses — picked by the venue row's `level`. The renders
@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { STADIUM_LEVEL_ART } from '@/components/club/StadiumStage';
+import { MatchStageHeightSizer } from './MatchPitchSurface';
 import { TeamCrest } from './TeamCrest';
 
 export interface MatchOverviewProps {
@@ -87,14 +88,17 @@ export function MatchOverview({
   return (
     <div
       data-match-overview
-      className="relative aspect-video w-full overflow-hidden bg-ink-900"
+      className="relative w-full overflow-hidden bg-ink-900"
     >
+      {/* Keeps the overview poster locked to the exact height of MatchPitch
+          (direction header + edge-to-edge 105:68 pitch) across every width. */}
+      <MatchStageHeightSizer />
+
       {/* Bundled WebP art at its drawn size — same reasoning as
           `StadiumStage`: the optimizer would only re-encode it.
-          `object-contain`, not `cover`: the render is 16:10 in a 16:9 box, and
-          cropping it (or letting it fill the frame) cut the near stand off and
-          turned the ground into a wall of turf. The art carries its own dark
-          backdrop, so the letterboxing is invisible. */}
+          `object-contain`, not `cover`: cropping the stadium render cuts the
+          near stand off and turns the ground into a wall of turf. The art
+          carries its own dark backdrop, so letterboxing blends in cleanly. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={art.src}
@@ -115,7 +119,7 @@ export function MatchOverview({
         }}
       />
 
-      <div className="relative flex h-full flex-col justify-end p-4 sm:p-5">
+      <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-5">
         {/* Flex, not a 1fr | auto | 1fr grid: the centre column has to hold the
             scoreline at its natural width. In the grid version the auto column
             collapsed to the smallest thing that fit and the score broke into

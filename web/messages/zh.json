@@ -934,7 +934,14 @@
       "poss": "控球",
       "possessionShare": "控球率",
       "pushSuccess": "推进成功率",
-      "snapshotHint": "拖动上方时间轴"
+      "snapshotHint": "拖动上方时间轴",
+      "attackDirection": "进攻方向",
+      "homeDominates": "主队压制",
+      "awayDominates": "客队压制",
+      "even": "均势",
+      "bestZone": "最大优势",
+      "worstZone": "最大威胁",
+      "versus": "vs"
     },
     "timeline": {
       "title": "比赛时间轴",

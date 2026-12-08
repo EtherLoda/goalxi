@@ -75,6 +75,58 @@ export function mirrorLane(lane: Lane): Lane {
   return MIRROR[lane];
 }
 
+/** Within this many share points of 50% a zone reads as "even". */
+export const EVEN_THRESHOLD = 0.03;
+/** Share advantage at which the zone tint reaches full strength. */
+export const FULL_DOMINANCE = 0.15;
+
+export interface ZoneDominance {
+  /** Who holds the zone; `null` inside the even band. */
+  side: "home" | "away" | null;
+  /** 0–1 tint strength: |share − 0.5| scaled to `FULL_DOMINANCE`. */
+  strength: number;
+  /** The winning side's share as a whole percentage (50 when even). */
+  pct: number;
+  /** Arrow count, 1–3, for a held zone; 0 when even. */
+  chevrons: 0 | 1 | 2 | 3;
+}
+
+/**
+ * How one zone should be painted on the heat map: a single colour (the
+ * side that holds it) whose depth is the size of the edge, so 51/49 is
+ * nearly clear and 63/37 glows.
+ */
+export function zoneDominance(zone: Pick<DuelZone, "homeShare">): ZoneDominance {
+  const adv = zone.homeShare - 0.5;
+  const abs = Math.abs(adv);
+  if (abs < EVEN_THRESHOLD) return { side: null, strength: 0, pct: 50, chevrons: 0 };
+  const strength = Math.min(abs / FULL_DOMINANCE, 1);
+  return {
+    side: adv > 0 ? "home" : "away",
+    strength,
+    pct: Math.round(Math.max(zone.homeShare, 1 - zone.homeShare) * 100),
+    chevrons: strength > 2 / 3 ? 3 : strength > 1 / 3 ? 2 : 1,
+  };
+}
+
+/**
+ * The two zones worth pointing at: where home is strongest and where the
+ * away side is strongest. Either is `null` when that side holds nothing
+ * beyond the even band.
+ */
+export function keyZones(zones: readonly DuelZone[]): {
+  best: DuelZone | null;
+  worst: DuelZone | null;
+} {
+  let best: DuelZone | null = null;
+  let worst: DuelZone | null = null;
+  for (const zone of zones) {
+    if (zone.homeShare >= 0.5 + EVEN_THRESHOLD && (!best || zone.homeShare > best.homeShare)) best = zone;
+    if (zone.homeShare <= 0.5 - EVEN_THRESHOLD && (!worst || zone.homeShare < worst.homeShare)) worst = zone;
+  }
+  return { best, worst };
+}
+
 /**
  * Nine duels in row-major order, so a CSS `grid-cols-3` fills the map the
  * way it is drawn: top band left→right, then the middle band, then the

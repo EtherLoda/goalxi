@@ -1,4 +1,4 @@
-import { buildDuels, mirrorLane } from "./pitch-duels";
+import { buildDuels, keyZones, mirrorLane, zoneDominance } from "./pitch-duels";
 import type { MatchSnapshot } from "./match-pitch-data";
 
 function snapshotWith(
@@ -119,5 +119,47 @@ describe("buildDuels", () => {
       expect(zone.away).toBe(0);
       expect(zone.homeShare).toBe(0.5);
     }
+  });
+});
+
+describe("zoneDominance", () => {
+  it("reads a near-even zone as nobody's", () => {
+    expect(zoneDominance({ homeShare: 0.51 })).toEqual({ side: null, strength: 0, pct: 50, chevrons: 0 });
+    expect(zoneDominance({ homeShare: 0.49 }).side).toBeNull();
+  });
+
+  it("gives the zone to the side with the larger share", () => {
+    const home = zoneDominance({ homeShare: 8.8 / 14 });
+    expect(home.side).toBe("home");
+    expect(home.pct).toBe(63);
+    const away = zoneDominance({ homeShare: 3.8 / 10 });
+    expect(away.side).toBe("away");
+    expect(away.pct).toBe(62);
+  });
+
+  it("scales tint and arrows with the size of the edge", () => {
+    expect(zoneDominance({ homeShare: 0.54 }).chevrons).toBe(1);
+    expect(zoneDominance({ homeShare: 0.59 }).chevrons).toBe(2);
+    expect(zoneDominance({ homeShare: 0.63 }).chevrons).toBe(3);
+    expect(zoneDominance({ homeShare: 0.8 }).strength).toBe(1);
+    expect(zoneDominance({ homeShare: 0.425 }).strength).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("keyZones", () => {
+  it("picks home's strongest and away's strongest zone", () => {
+    const zones = buildDuels(snapshotWith({}, {}));
+    const { best, worst } = keyZones(
+      zones.map((z, i) => ({ ...z, homeShare: [0.6, 0.5, 0.7, 0.4, 0.5, 0.5, 0.3, 0.5, 0.5][i] })),
+    );
+    expect(best?.homeShare).toBe(0.7);
+    expect(worst?.homeShare).toBe(0.3);
+  });
+
+  it("returns null for a side that holds nothing", () => {
+    const zones = buildDuels(snapshotWith({}, {})).map((z) => ({ ...z, homeShare: 0.6 }));
+    const { best, worst } = keyZones(zones);
+    expect(best).not.toBeNull();
+    expect(worst).toBeNull();
   });
 });
