@@ -97,6 +97,12 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
   const { team } = useAuth();
   const teamId = team?.id ?? 0;
   const isYouth = Boolean(match.isYouth);
+  const myMoraleLevel =
+    match.homeTeamId === teamId
+      ? (match.homeTeam?.moraleLevel ?? team?.moraleLevel ?? 5)
+      : match.awayTeamId === teamId
+        ? (match.awayTeam?.moraleLevel ?? team?.moraleLevel ?? 5)
+        : (team?.moraleLevel ?? 5);
   const maxEventMinute =
     Boolean(match.requiresWinner) ||
     match.type === "cup" ||
@@ -923,6 +929,7 @@ export function TacticsEditor({ matchId, match }: TacticsEditorProps) {
           pitchWidth={state.draft.pitchWidth}
           defensiveLine={state.draft.defensiveLine}
           matchAttitude={state.draft.matchAttitude}
+          moraleLevel={myMoraleLevel}
           attitudeRestricted={isAttitudeRestricted}
           onMatchAttitudeChange={handleMatchAttitudeChange}
           teamTactic={state.draft.teamTactic}

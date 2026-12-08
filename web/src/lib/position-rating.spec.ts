@@ -144,7 +144,7 @@ describe('calculateFullStaminaLaneStrengths', () => {
     expect(s.center.attack).toBe(0);
   });
 
-  it('applies matchAttitude strength multipliers (relaxed 0.88, normal 1.0, all_out 1.12)', () => {
+  it('applies matchAttitude and moraleLevel ONLY to attack & possession, leaving defense untouched', () => {
     const players = Array.from({ length: 10 }, (_, idx) => makePlayer({ id: idx + 1 }));
     const map = new Map<number, Player>(players.map((p) => [p.id, p]));
     const lineup = {
@@ -162,19 +162,37 @@ describe('calculateFullStaminaLaneStrengths', () => {
 
     const relaxed = calculateFullStaminaLaneStrengths(lineup, map, {
       matchAttitude: 'relaxed',
+      moraleLevel: 5,
     });
     const normal = calculateFullStaminaLaneStrengths(lineup, map, {
       matchAttitude: 'normal',
+      moraleLevel: 5,
     });
     const allOut = calculateFullStaminaLaneStrengths(lineup, map, {
       matchAttitude: 'all_out',
+      moraleLevel: 5,
+    });
+    const lowMorale = calculateFullStaminaLaneStrengths(lineup, map, {
+      matchAttitude: 'normal',
+      moraleLevel: 2,
+    });
+    const highMorale = calculateFullStaminaLaneStrengths(lineup, map, {
+      matchAttitude: 'normal',
+      moraleLevel: 9,
     });
 
     for (const lane of ['left', 'center', 'right'] as const) {
-      for (const phase of ['attack', 'possession', 'defense'] as const) {
+      for (const phase of ['attack', 'possession'] as const) {
         expect(relaxed[lane][phase]).toBeLessThan(normal[lane][phase]);
         expect(allOut[lane][phase]).toBeGreaterThan(normal[lane][phase]);
+        expect(lowMorale[lane][phase]).toBeLessThan(normal[lane][phase]);
+        expect(highMorale[lane][phase]).toBeGreaterThan(normal[lane][phase]);
       }
+      // Defense is strictly unaffected by morale & match attitude
+      expect(relaxed[lane].defense).toBe(normal[lane].defense);
+      expect(allOut[lane].defense).toBe(normal[lane].defense);
+      expect(lowMorale[lane].defense).toBe(normal[lane].defense);
+      expect(highMorale[lane].defense).toBe(normal[lane].defense);
     }
   });
 });

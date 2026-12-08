@@ -26,8 +26,9 @@ import { CronLockService } from '../common/cron-lock/cron-lock.service';
 /**
  * Scheduled maintenance for Team Morale and Team Power Rating:
  *
- *  - Daily (`00:00 UTC`): reverts every non-BOT team's `morale` toward 5.50,
- *    modulated by active `StaffRole.PSYCHOLOGY_EXPERT` level (Lv 1–5).
+ *  - 4x weekly (Sun/Mon/Wed/Fri `00:00 UTC`): reverts every non-BOT team's
+ *    `morale` toward 5.50 using a distance-dependent rate (faster near 0/10,
+ *    slower near 5.50), modulated by active `StaffRole.PSYCHOLOGY_EXPERT` (Lv 1–5).
  *  - Weekly (Friday `12:05 UTC`): refreshes `rosterPower` (Best-11 instant
  *    strength, 0–1,000+ scale) for all teams after weekly training & form
  *    settlement.

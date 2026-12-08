@@ -87,7 +87,7 @@ describe('Team morale wiring', () => {
     expect(explicit.getSnapshot()).toEqual(neutral.getSnapshot());
   });
 
-  it('scales all 9 lane strengths by laneMult and GK rating by conversionMult', () => {
+  it('scales ONLY attack & possession lanes by attackPossMult, leaving defense and GK untouched', () => {
     const base = buildTeam('Base', 12, 300);
     const boosted = buildTeam('Boost', 12, 400);
     const mods = resolveMoraleModifiers(10.5, MatchAttitude.ALL_OUT);
@@ -99,24 +99,26 @@ describe('Team morale wiring', () => {
     const bSnap = base.getSnapshot()!;
     const hSnap = boosted.getSnapshot()!;
 
-    // Lane strengths are quantized to 24-unit (0.2-tier) steps in Team.updateSnapshot,
-    // so ratios carry small quantization step rounding (~0.02–0.05).
-    expect(hSnap.laneStrengths.center.attack / bSnap.laneStrengths.center.attack).toBeCloseTo(
-      mods.laneMult,
-      1,
+    // Attack and possession scale by attackPossMult
+    expect(
+      hSnap.laneStrengths.center.attack / bSnap.laneStrengths.center.attack,
+    ).toBeCloseTo(mods.attackPossMult, 1);
+    expect(
+      hSnap.laneStrengths.right.possession / bSnap.laneStrengths.right.possession,
+    ).toBeCloseTo(mods.attackPossMult, 1);
+
+    // Defense (all 3 lanes) and GK save rating are strictly untouched by morale
+    expect(hSnap.laneStrengths.left.defense).toBe(bSnap.laneStrengths.left.defense);
+    expect(hSnap.laneStrengths.center.defense).toBe(
+      bSnap.laneStrengths.center.defense,
     );
-    expect(hSnap.laneStrengths.left.defense / bSnap.laneStrengths.left.defense).toBeCloseTo(
-      mods.laneMult,
-      1,
+    expect(hSnap.laneStrengths.right.defense).toBe(
+      bSnap.laneStrengths.right.defense,
     );
-    expect(hSnap.laneStrengths.right.possession / bSnap.laneStrengths.right.possession).toBeCloseTo(
-      mods.laneMult,
-      1,
-    );
-    expect(hSnap.gkRating / bSnap.gkRating).toBeCloseTo(mods.conversionMult, 2);
+    expect(hSnap.gkRating).toBe(bSnap.gkRating);
   });
 
-  it('applies attitude fitnessDecay in updateCondition', () => {
+  it('does NOT alter stamina decay across RELAXED / NORMAL / ALL_OUT attitudes', () => {
     const normal = buildTeam('Norm', 12, 500);
     const allOut = buildTeam('AllOut', 12, 600);
     const relaxed = buildTeam('Relaxed', 12, 700);
@@ -130,7 +132,7 @@ describe('Team morale wiring', () => {
       relaxed.updateCondition(1, false);
     }
 
-    expect(allOut.playerFitness[1]).toBeLessThan(normal.playerFitness[1]);
-    expect(relaxed.playerFitness[1]).toBeGreaterThan(normal.playerFitness[1]);
+    expect(allOut.playerFitness[1]).toBe(normal.playerFitness[1]);
+    expect(relaxed.playerFitness[1]).toBe(normal.playerFitness[1]);
   });
 });

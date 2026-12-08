@@ -13,6 +13,7 @@ import {
   type PhaseKey,
 } from "@/lib/position-rating";
 import { laneStrengthTier } from "@/lib/strength-tier";
+import { getMoraleTierInfo } from "@/lib/morale";
 import { SubTierDots } from "@/components/ui/SubTierDots";
 import type {
   LineupMap,
@@ -27,6 +28,8 @@ interface LaneStrengthPreviewProps {
   pitchWidth: PitchWidthValue;
   teamTactic: TeamTacticCodeValue | null;
   matchAttitude?: MatchAttitudeValue;
+  /** Team morale integer tier (0..10, neutral = 5). */
+  moraleLevel?: number;
 }
 
 const LANES: readonly LaneKey[] = ["left", "center", "right"];
@@ -63,6 +66,7 @@ export function LaneStrengthPreview({
   pitchWidth,
   teamTactic,
   matchAttitude = "normal",
+  moraleLevel = 5,
 }: LaneStrengthPreviewProps) {
   const locale = (useLocale() === "zh" ? "zh" : "en") as "zh" | "en";
   const t = useTranslations("tactics.lanePreview");
@@ -98,8 +102,9 @@ export function LaneStrengthPreview({
         pitchWidth,
         teamTactic,
         matchAttitude,
+        moraleLevel,
       }),
-    [lineup, playersById, pitchWidth, teamTactic, matchAttitude],
+    [lineup, playersById, pitchWidth, teamTactic, matchAttitude, moraleLevel],
   );
 
   const peakValue = useMemo(() => {
@@ -125,6 +130,14 @@ export function LaneStrengthPreview({
   if (pitchWidth !== "balanced") activeModifiers.push(tWidth(pitchWidth));
   if (teamTactic) activeModifiers.push(tTactic(teamTactic));
   if (matchAttitude !== "normal") activeModifiers.push(tAttitude(matchAttitude));
+  if (moraleLevel !== 5) {
+    const moraleInfo = getMoraleTierInfo(moraleLevel);
+    activeModifiers.push(
+      locale === "zh"
+        ? `士气${moraleInfo.level}`
+        : `Morale ${moraleInfo.level}`,
+    );
+  }
 
   const infoModal =
     infoOpen && typeof document !== "undefined"
@@ -246,7 +259,7 @@ export function LaneStrengthPreview({
         data-testid="lane-strength-preview"
       >
         {/* Header */}
-        <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <AppIcon name="analytics" className="shrink-0 text-[15px] text-primary" />
             <KickerLabel>{t("title")}</KickerLabel>

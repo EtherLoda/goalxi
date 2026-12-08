@@ -7,15 +7,16 @@ import {
     calculateDailyMoraleReversion,
     calculateEffectiveMorale,
     calculateHomeMoraleBonus,
+    calculateMoraleEquilibrium,
+    calculateMoraleReversionRate,
     calculatePostMatchMorale,
     getMoraleDisplayLevel,
     getMoraleTierLabel,
     isMatchAttitude,
     resolveMoraleModifiers,
-    upperMoraleDamping,
 } from './morale-calculator';
 
-describe('morale-calculator', () => {
+describe('morale-calculator (v2)', () => {
     describe('display level and labels', () => {
         it('floors fractional values into 0..10 tiers', () => {
             expect(getMoraleDisplayLevel(0)).toBe(0);
@@ -50,31 +51,33 @@ describe('morale-calculator', () => {
         it('returns exact 1.0 across all fields at neutral baseline (zero-regression invariant)', () => {
             const mods = resolveMoraleModifiers(MORALE_NEUTRAL, MatchAttitude.NORMAL);
             expect(mods).toEqual(NEUTRAL_MORALE_MODIFIERS);
-            expect(mods.laneMult).toBe(1);
+            expect(mods.attackPossMult).toBe(1);
             expect(mods.conversionMult).toBe(1);
             expect(mods.fitnessDecay).toBe(1);
             expect(mods.foulRate).toBe(1);
         });
 
-        it('scales monotonically with morale and attitude', () => {
-            const low = resolveMoraleModifiers(2.0, MatchAttitude.NORMAL);
+        it('scales attack & possession linearly around 5.5 (±6%/level) and decouples stamina/foul/conversion', () => {
+            const low = resolveMoraleModifiers(0.5, MatchAttitude.NORMAL);
             const mid = resolveMoraleModifiers(5.5, MatchAttitude.NORMAL);
             const high = resolveMoraleModifiers(10.5, MatchAttitude.NORMAL);
             const peak = resolveMoraleModifiers(10.5, MatchAttitude.ALL_OUT);
             const relaxed = resolveMoraleModifiers(5.5, MatchAttitude.RELAXED);
 
-            expect(low.laneMult).toBeLessThan(mid.laneMult);
-            expect(mid.laneMult).toBeLessThan(high.laneMult);
-            expect(high.laneMult).toBeLessThan(peak.laneMult);
-            expect(relaxed.laneMult).toBeLessThan(mid.laneMult);
-            expect(peak.fitnessDecay).toBeGreaterThan(1);
-            expect(peak.foulRate).toBeGreaterThan(1);
-            expect(relaxed.fitnessDecay).toBeLessThan(1);
-            expect(relaxed.foulRate).toBeLessThan(1);
+            expect(low.attackPossMult).toBeCloseTo(0.7, 4);
+            expect(mid.attackPossMult).toBe(1);
+            expect(high.attackPossMult).toBeCloseTo(1.3, 4);
+            expect(peak.attackPossMult).toBeCloseTo(1.3 * 1.15, 4);
+            expect(relaxed.attackPossMult).toBeCloseTo(0.85, 4);
+
+            for (const m of [low, mid, high, peak, relaxed]) {
+                expect(m.conversionMult).toBe(1);
+                expect(m.fitnessDecay).toBe(1);
+                expect(m.foulRate).toBe(1);
+            }
         });
 
-        it('punishes back-to-back ALL_OUT spam mathematically', () => {
-            // 5.5 -> ALL_OUT halves to 2.75; second ALL_OUT at 2.75 has combined laneMult < 1.0
+        it('keeps repeated ALL_OUT spam self-limiting via -40% post-match morale', () => {
             const afterFirst = calculatePostMatchMorale({
                 currentMorale: 5.5,
                 attitude: MatchAttitude.ALL_OUT,
@@ -82,12 +85,23 @@ describe('morale-calculator', () => {
                 expectedScore: 0.5,
                 goalDiff: 0,
             });
-            expect(afterFirst.moraleAfter).toBeCloseTo(2.75, 2);
-            const secondAllOut = resolveMoraleModifiers(
-                afterFirst.moraleAfter,
+            // 5.5 * 0.60 = 3.30
+            expect(afterFirst.moraleAfter).toBeCloseTo(3.3, 2);
+
+            const afterSecond = calculatePostMatchMorale({
+                currentMorale: afterFirst.moraleAfter,
+                attitude: MatchAttitude.ALL_OUT,
+                actualScore: 0.5,
+                expectedScore: 0.5,
+                goalDiff: 0,
+            });
+            // 3.3 * 0.60 = 1.98 -> below 2.0, second ALL_OUT loses advantage
+            expect(afterSecond.moraleAfter).toBeCloseTo(1.98, 2);
+            const thirdAllOut = resolveMoraleModifiers(
+                afterSecond.moraleAfter,
                 MatchAttitude.ALL_OUT,
             );
-            expect(secondAllOut.laneMult).toBeLessThan(1.0);
+            expect(thirdAllOut.attackPossMult).toBeLessThan(1.0);
         });
     });
 
@@ -102,7 +116,7 @@ describe('morale-calculator', () => {
             ).toBe(0);
         });
 
-        it('increases monotonically with fanEmotion and attendance without capacity penalty', () => {
+        it('increases monotonically with fanEmotion and attendance', () => {
             const cold = calculateHomeMoraleBonus({
                 isNeutralVenue: false,
                 fanEmotion: 10,
@@ -134,7 +148,38 @@ describe('morale-calculator', () => {
     });
 
     describe('calculatePostMatchMorale', () => {
-        it('gives tiny morale gain when a heavy favorite crushes a minnow, and large gain when underdog draws/wins', () => {
+        it('applies pure +20% for RELAXED (no floor) and -40% for ALL_OUT', () => {
+            const relaxedLow = calculatePostMatchMorale({
+                currentMorale: 1.0,
+                attitude: MatchAttitude.RELAXED,
+                actualScore: 0.5,
+                expectedScore: 0.5,
+                goalDiff: 0,
+            });
+            expect(relaxedLow.moraleAfter).toBeCloseTo(1.2, 3);
+            expect(relaxedLow.attitudeDelta).toBeCloseTo(0.2, 3);
+
+            const relaxedMid = calculatePostMatchMorale({
+                currentMorale: 6.0,
+                attitude: MatchAttitude.RELAXED,
+                actualScore: 0.5,
+                expectedScore: 0.5,
+                goalDiff: 0,
+            });
+            expect(relaxedMid.moraleAfter).toBeCloseTo(7.2, 3);
+
+            const allOutHigh = calculatePostMatchMorale({
+                currentMorale: 10.0,
+                attitude: MatchAttitude.ALL_OUT,
+                actualScore: 0.5,
+                expectedScore: 0.5,
+                goalDiff: 0,
+            });
+            expect(allOutHigh.moraleAfter).toBeCloseTo(6.0, 3);
+            expect(allOutHigh.attitudeDelta).toBeCloseTo(-4.0, 3);
+        });
+
+        it('applies gentle fan-expectation-driven result feedback', () => {
             const giantCrushesMinnow = calculatePostMatchMorale({
                 currentMorale: 5.5,
                 attitude: MatchAttitude.NORMAL,
@@ -156,21 +201,12 @@ describe('morale-calculator', () => {
                 expectedScore: 0.13,
                 goalDiff: 1,
             });
-            const minnowLosesBigToGiant = calculatePostMatchMorale({
-                currentMorale: 5.5,
-                attitude: MatchAttitude.NORMAL,
-                actualScore: 0,
-                expectedScore: 0.13,
-                goalDiff: -4,
-            });
 
-            expect(giantCrushesMinnow.resultDelta).toBeCloseTo(0.137, 2);
-            expect(minnowDrawsGiant.resultDelta).toBeCloseTo(0.315, 2);
-            expect(minnowDrawsGiant.resultDelta).toBeGreaterThan(
-                giantCrushesMinnow.resultDelta * 2,
-            );
-            expect(minnowBeatsGiant.resultDelta).toBeCloseTo(0.74, 2);
-            expect(minnowLosesBigToGiant.resultDelta).toBeCloseTo(-0.137, 2);
+            expect(giantCrushesMinnow.resultDelta).toBeCloseTo(0.065, 2);
+            expect(minnowDrawsGiant.resultDelta).toBeCloseTo(0.148, 2);
+            expect(minnowBeatsGiant.resultDelta).toBeCloseTo(0.348, 2);
+            // Gentle: even a huge underdog win moves morale well under 0.5
+            expect(minnowBeatsGiant.resultDelta).toBeLessThan(0.5);
         });
 
         it('applies attitude BEFORE match result so winning an ALL_OUT cushions the drop', () => {
@@ -189,51 +225,9 @@ describe('morale-calculator', () => {
                 goalDiff: -1,
             });
 
-            // 10 * 0.5 = 5.0; then +0.425 vs -0.425
-            expect(winAllOut.moraleAfter).toBeCloseTo(5.425, 2);
-            expect(loseAllOut.moraleAfter).toBeCloseTo(4.575, 2);
-        });
-
-        it('applies upper damping for RELAXED above 6.5 and low protection below 2.5', () => {
-            expect(upperMoraleDamping(5.5)).toBe(1.0);
-            expect(upperMoraleDamping(9.0)).toBeLessThan(0.6);
-
-            const relaxedFromMid = calculatePostMatchMorale({
-                currentMorale: 5.5,
-                attitude: MatchAttitude.RELAXED,
-                actualScore: 0.5,
-                expectedScore: 0.5,
-                goalDiff: 0,
-            });
-            const relaxedFromHigh = calculatePostMatchMorale({
-                currentMorale: 9.0,
-                attitude: MatchAttitude.RELAXED,
-                actualScore: 0.5,
-                expectedScore: 0.5,
-                goalDiff: 0,
-            });
-            expect(relaxedFromHigh.attitudeDelta).toBeLessThan(
-                relaxedFromMid.attitudeDelta,
-            );
-
-            const lossAtLow = calculatePostMatchMorale({
-                currentMorale: 2.0,
-                attitude: MatchAttitude.NORMAL,
-                actualScore: 0,
-                expectedScore: 0.5,
-                goalDiff: -1,
-            });
-            const lossAtMid = calculatePostMatchMorale({
-                currentMorale: 5.5,
-                attitude: MatchAttitude.NORMAL,
-                actualScore: 0,
-                expectedScore: 0.5,
-                goalDiff: -1,
-            });
-            expect(Math.abs(lossAtLow.resultDelta)).toBeCloseTo(
-                Math.abs(lossAtMid.resultDelta) * 0.5,
-                2,
-            );
+            // 10 * 0.60 = 6.0; then +0.20 vs -0.20
+            expect(winAllOut.moraleAfter).toBeCloseTo(6.2, 2);
+            expect(loseAllOut.moraleAfter).toBeCloseTo(5.8, 2);
         });
 
         it('clamps results strictly inside [MORALE_MIN, MORALE_MAX]', () => {
@@ -257,25 +251,42 @@ describe('morale-calculator', () => {
         });
     });
 
-    describe('calculateDailyMoraleReversion', () => {
-        it('keeps 5.50 unchanged', () => {
+    describe('distance-dependent periodic reversion', () => {
+        it('keeps each psychologist level equilibrium unchanged', () => {
+            expect(calculateMoraleEquilibrium(0)).toBe(5.5);
+            expect(calculateMoraleEquilibrium(1)).toBe(5.7);
+            expect(calculateMoraleEquilibrium(5)).toBe(6.5);
+            expect(calculateMoraleReversionRate(5.5)).toBe(0);
             expect(calculateDailyMoraleReversion(5.5, 0)).toBe(5.5);
-            expect(calculateDailyMoraleReversion(5.5, 5)).toBe(5.5);
+            expect(calculateDailyMoraleReversion(6.5, 5)).toBe(6.5);
+            // At 5.5, a Lv 5 psychologist gently lifts morale toward 6.5
+            expect(calculateDailyMoraleReversion(5.5, 5)).toBeGreaterThan(5.5);
         });
 
-        it('slows high-morale decay and accelerates low-morale recovery with PSYCHOLOGY_EXPERT', () => {
+        it('uses higher reversion rates near extremes (15% at 0.5/10.5) while keeping mid-range lively (~11-12%)', () => {
+            const rNear = calculateMoraleReversionRate(6.0);
+            const rMid = calculateMoraleReversionRate(7.5);
+            const rExtremeLow = calculateMoraleReversionRate(0.5);
+            const rExtremeHigh = calculateMoraleReversionRate(10.5);
+
+            expect(rNear).toBeCloseTo(0.0885, 3);
+            expect(rMid).toBeCloseTo(0.1169, 3);
+            expect(rExtremeLow).toBeCloseTo(0.15, 4);
+            expect(rExtremeHigh).toBeCloseTo(0.15, 4);
+
+            expect(rNear).toBeLessThan(rMid);
+            expect(rMid).toBeLessThan(rExtremeHigh);
+        });
+
+        it('lifts equilibrium with PSYCHOLOGY_EXPERT so both high and low morale settle higher', () => {
             const highLv0 = calculateDailyMoraleReversion(9.5, 0);
             const highLv5 = calculateDailyMoraleReversion(9.5, 5);
-            // 9.5 + (5.5 - 9.5) * 0.12 = 9.02; Lv5 uses 0.06 -> 9.26
-            expect(highLv0).toBeCloseTo(9.02, 2);
-            expect(highLv5).toBeCloseTo(9.26, 2);
+            expect(highLv0).toBeLessThan(9.5);
             expect(highLv5).toBeGreaterThan(highLv0);
 
-            const lowLv0 = calculateDailyMoraleReversion(2.5, 0);
-            const lowLv5 = calculateDailyMoraleReversion(2.5, 5);
-            // 2.5 + (5.5 - 2.5) * 0.12 = 2.86; Lv5 uses 0.192 -> 3.076
-            expect(lowLv0).toBeCloseTo(2.86, 2);
-            expect(lowLv5).toBeCloseTo(3.076, 2);
+            const lowLv0 = calculateDailyMoraleReversion(1.5, 0);
+            const lowLv5 = calculateDailyMoraleReversion(1.5, 5);
+            expect(lowLv0).toBeGreaterThan(1.5);
             expect(lowLv5).toBeGreaterThan(lowLv0);
         });
     });

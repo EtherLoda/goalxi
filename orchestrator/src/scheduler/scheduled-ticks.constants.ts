@@ -116,10 +116,10 @@ export const SCHEDULED_TICKS: readonly ScheduledTickDefinition[] = [
   },
   {
     id: 'morale.daily',
-    pattern: '0 0 * * *',
+    pattern: '0 0 * * 0,1,3,5',
     tz: GAME_SETTINGS.CRON_TIME_ZONE,
     attempts: 1,
-    description: 'Revert non-bot team morale toward neutral daily (00:00 UTC)',
+    description: 'Revert non-bot team morale toward neutral 4x weekly (Sun/Mon/Wed/Fri 00:00 UTC)',
   },
   {
     id: 'player-wage.birthday',

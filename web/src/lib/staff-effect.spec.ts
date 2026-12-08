@@ -30,8 +30,13 @@ describe("staff-effect", () => {
     });
     expect(getSeniorStaffEffect("psychology_expert", 2)).toEqual({
       kind: "psychology_expert",
-      decayPercent: 20,
-      recoveryPercent: 24,
+      equilibriumBonus: 0.4,
+      equilibriumTarget: 5.9,
+    });
+    expect(getSeniorStaffEffect("psychology_expert", 5)).toEqual({
+      kind: "psychology_expert",
+      equilibriumBonus: 1.0,
+      equilibriumTarget: 6.5,
     });
     expect(getSeniorStaffEffect("tactical_assistant", 5)).toEqual({
       kind: "none",

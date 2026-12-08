@@ -647,11 +647,14 @@ const TEAM_TACTIC_LANE_PHASE_MODIFIERS: Record<TeamTacticCodeValue, LanePhaseMul
   },
 };
 
-/** Mirrors `libs/database/src/services/morale-calculator.ts` MORALE_ENGINE_TUNING.attitude.strengthMult. */
+/** Mirrors `libs/database/src/services/morale-calculator.ts` MORALE_ENGINE_TUNING (v2: attack & possession only). */
+const MORALE_PER_LEVEL_RATE = 0.06;
+const MORALE_NEUTRAL_LEVEL = 5;
+
 const ATTITUDE_STRENGTH_MODIFIERS: Record<MatchAttitudeValue, number> = {
-  relaxed: 0.88,
+  relaxed: 0.85,
   normal: 1.0,
-  all_out: 1.12,
+  all_out: 1.15,
 };
 
 const LANES: readonly LaneKey[] = ['left', 'center', 'right'];
@@ -687,6 +690,8 @@ export function calculateFullStaminaLaneStrengths(
     pitchWidth?: PitchWidthValue;
     teamTactic?: TeamTacticCodeValue | null;
     matchAttitude?: MatchAttitudeValue;
+    /** Team morale integer tier (0..10, neutral = 5). Scales attack & possession only. */
+    moraleLevel?: number;
   } = {},
 ): TeamLaneStrengths {
   const raw: TeamLaneStrengths = {
@@ -723,8 +728,17 @@ export function calculateFullStaminaLaneStrengths(
   const tacticMults = options.teamTactic
     ? TEAM_TACTIC_LANE_PHASE_MODIFIERS[options.teamTactic]
     : null;
+  const safeMoraleLevel =
+    typeof options.moraleLevel === 'number' && Number.isFinite(options.moraleLevel)
+      ? Math.max(0, Math.min(10, Math.floor(options.moraleLevel)))
+      : MORALE_NEUTRAL_LEVEL;
+  const moraleBaseMult = Math.max(
+    0.5,
+    1 + (safeMoraleLevel - MORALE_NEUTRAL_LEVEL) * MORALE_PER_LEVEL_RATE,
+  );
   const attitudeMult =
     ATTITUDE_STRENGTH_MODIFIERS[options.matchAttitude ?? 'normal'];
+  const attackPossMult = moraleBaseMult * attitudeMult;
 
   const result: TeamLaneStrengths = {
     left: { attack: 0, possession: 0, defense: 0 },
@@ -736,8 +750,9 @@ export function calculateFullStaminaLaneStrengths(
     const wm = widthMults[lane];
     const tm = tacticMults?.[lane];
     for (const phase of PHASES) {
+      const moralePhaseMult = phase === 'defense' ? 1 : attackPossMult;
       const scaled =
-        raw[lane][phase] * wm * (tm ? tm[phase] : 1) * attitudeMult;
+        raw[lane][phase] * wm * (tm ? tm[phase] : 1) * moralePhaseMult;
       // Match Team.updateSnapshot() /120 scale + 0.2 floor step (.0/.2/.4/.6/.8)
       const inScale = Math.max(0, scaled / 120);
       result[lane][phase] = Math.round(Math.floor((inScale + 1e-6) * 5) * 2) / 10;

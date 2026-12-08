@@ -43,6 +43,7 @@ interface EditorWorkspaceProps {
   pitchWidth: PitchWidthValue;
   defensiveLine: DefensiveLineValue;
   matchAttitude: MatchAttitudeValue;
+  moraleLevel?: number;
   attitudeRestricted: boolean;
   onMatchAttitudeChange: (attitude: MatchAttitudeValue) => void;
   // Team tactic
@@ -135,6 +136,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     pitchWidth,
     defensiveLine,
     matchAttitude,
+    moraleLevel = 5,
     attitudeRestricted,
     onMatchAttitudeChange,
     teamTactic,
@@ -279,6 +281,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
   const effectiveAttitude: MatchAttitudeValue = attitudeRestricted
     ? "normal"
     : matchAttitude;
+  const effectiveMoraleLevel = attitudeRestricted || isYouth ? 5 : moraleLevel;
 
   const lanePreview = !isYouth ? (
     <LaneStrengthPreview
@@ -287,6 +290,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
       pitchWidth={pitchWidth}
       teamTactic={teamTactic}
       matchAttitude={effectiveAttitude}
+      moraleLevel={effectiveMoraleLevel}
     />
   ) : null;
 

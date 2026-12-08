@@ -149,7 +149,6 @@ export class Team {
         current -=
           ConditionSystem.calculateFitnessDecay(minutesDelta) *
           this.style.fitnessDecay *
-          this.morale.fitnessDecay *
           lateDecayMult *
           positionDecayMult;
       }
@@ -250,13 +249,12 @@ export class Team {
       }
     }
 
-    // 球队士气 + 比赛态度 + 主场临场氛围修正（团队级后乘，绝不写入
-    // AttributeCalculator 缓存；中性时 laneMult === 1，逐位无变化）。
-    if (this.morale.laneMult !== 1) {
+    // 球队士气 + 比赛态度 + 主场临场氛围修正（v2：仅影响进攻与控球 6 条车道，
+    // 不影响防守与门将扑救；中性时 attackPossMult === 1，逐位无变化）。
+    if (this.morale.attackPossMult !== 1) {
       for (const lane of lanes) {
-        laneStrengths[lane].attack *= this.morale.laneMult;
-        laneStrengths[lane].defense *= this.morale.laneMult;
-        laneStrengths[lane].possession *= this.morale.laneMult;
+        laneStrengths[lane].attack *= this.morale.attackPossMult;
+        laneStrengths[lane].possession *= this.morale.attackPossMult;
       }
     }
 
@@ -303,9 +301,7 @@ export class Team {
 
       const rawRating =
         AttributeCalculator.calculateAndCacheGKSaveRating(player);
-      gkRating = parseFloat(
-        (rawRating * multiplier * this.morale.conversionMult).toFixed(2),
-      );
+      gkRating = parseFloat((rawRating * multiplier).toFixed(2));
     }
 
     this.snapshot = {

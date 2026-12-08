@@ -3545,7 +3545,6 @@ export class MatchEngine {
         const baseShoot =
           this.calculateLongShotRating(player) *
           shooterCond *
-          this.possessionTeam.morale.conversionMult *
           (0.8 + shotVariance * 0.4);
 
         const gk = this.defendingTeam.getGoalkeeper();
@@ -3778,10 +3777,6 @@ export class MatchEngine {
         rawShootRating *=
           this.possessionTeam.getPlayerConditionMultiplier(player);
 
-        if (this.possessionTeam.morale.conversionMult !== 1) {
-          rawShootRating *= this.possessionTeam.morale.conversionMult;
-        }
-
         shotVariance = Math.random();
         const baseShootRating = rawShootRating * (0.75 + shotVariance * 0.5);
 
@@ -3930,10 +3925,8 @@ export class MatchEngine {
     // 犯规总数（总数由每分钟的独立 roll 和 key moment 的 0.3 入口决定）。
     // 默认两队都是 1.0 ⇒ 与原来的 50/50 完全等价。高压 / 凶狠打法拉高
     // 自己的系数，代价是同时吃到更多定位球判罚和更多牌。
-    const homeFoulWeight =
-      this.homeTeam.style.foulRate * this.homeTeam.morale.foulRate;
-    const awayFoulWeight =
-      this.awayTeam.style.foulRate * this.awayTeam.morale.foulRate;
+    const homeFoulWeight = this.homeTeam.style.foulRate;
+    const awayFoulWeight = this.awayTeam.style.foulRate;
     const foulingTeam =
       Math.random() < homeFoulWeight / (homeFoulWeight + awayFoulWeight)
         ? this.homeTeam
@@ -5584,10 +5577,8 @@ export class MatchEngine {
 
     if (!kicker) return;
 
-    const attCond =
-      attackingTeam.getTeamConditionAvg() * attackingTeam.morale.conversionMult;
-    const defCond =
-      defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
+    const attCond = attackingTeam.getTeamConditionAvg();
+    const defCond = defendingTeam.getTeamConditionAvg();
 
     const kickerAttrs = (kicker.player as Player).attributes;
     const kickerDelivery =
@@ -5714,10 +5705,8 @@ export class MatchEngine {
 
     if (!kicker) return;
 
-    const attCond =
-      attackingTeam.getTeamConditionAvg() * attackingTeam.morale.conversionMult;
-    const defCond =
-      defendingTeam.getTeamConditionAvg() * defendingTeam.morale.conversionMult;
+    const attCond = attackingTeam.getTeamConditionAvg();
+    const defCond = defendingTeam.getTeamConditionAvg();
 
     const kickerAttrs = (kicker.player as Player).attributes;
     const kickerDelivery =
@@ -5844,18 +5833,14 @@ export class MatchEngine {
     const kickerP = kicker.player as Player;
     const gkP = gk.player as Player;
 
-    const fkAttCond =
-      attackingTeam.getPlayerConditionMultiplier(kickerP) *
-      attackingTeam.morale.conversionMult;
+    const fkAttCond = attackingTeam.getPlayerConditionMultiplier(kickerP);
     const baseAttackScore =
       ((kickerP.attributes.freeKicks ?? 10) * 0.55 +
         (kickerP.attributes.finishing ?? 10) * 0.25 +
         (kickerP.attributes.composure ?? 10) * 0.2) *
       fkAttCond;
 
-    const fkDefCond =
-      defendingTeam.getPlayerConditionMultiplier(gkP) *
-      defendingTeam.morale.conversionMult;
+    const fkDefCond = defendingTeam.getPlayerConditionMultiplier(gkP);
     const baseDefenseScore =
       ((gkP.attributes.gk_reflexes ?? 10) * 0.35 +
         (gkP.attributes.positioning ?? 10) * 0.25 +
@@ -5973,8 +5958,7 @@ export class MatchEngine {
         kickerP.form,
         kickerP.experience,
       ) *
-      ((kickerP as any).injuryPenalty ?? 1.0) *
-      attackingTeam.morale.conversionMult;
+      ((kickerP as any).injuryPenalty ?? 1.0);
 
     const baseAttackScore =
       ((kickerP.attributes.penalties ?? 10) * 0.55 +
@@ -5984,8 +5968,7 @@ export class MatchEngine {
 
     const gkPenCond =
       ConditionSystem.calculatePenaltyMultiplier(gkP.form, gkP.experience) *
-      ((gkP as any).injuryPenalty ?? 1.0) *
-      foulingTeam.morale.conversionMult;
+      ((gkP as any).injuryPenalty ?? 1.0);
     const baseDefenseScore =
       ((gkP.attributes.gk_reflexes ?? 10) * 0.45 +
         (gkP.attributes.gk_handling ?? 10) * 0.15 +
@@ -6340,7 +6323,6 @@ export class MatchEngine {
     const baseShoot =
       this.calculateReboundRating(poacherPlayer) *
       attackingTeam.getPlayerConditionMultiplier(poacherPlayer) *
-      attackingTeam.morale.conversionMult *
       (0.85 + shotVariance * 0.4);
 
     // Check GK counter (WALL / COMPOSED second-reaction save)
@@ -6507,7 +6489,6 @@ export class MatchEngine {
         raw *
         boostFactor *
         team.getPlayerConditionMultiplier(shooterP) *
-        team.morale.conversionMult *
         (0.78 + shotVariance * 0.44);
 
       if (kind === 'combo' && assisterTp) {

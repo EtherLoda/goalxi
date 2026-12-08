@@ -1,8 +1,8 @@
 export const SENIOR_COACH_BONUS_PCT_PER_LEVEL = 5;
 export const FITNESS_COACH_INJURY_REDUCTION_PCT_PER_LEVEL = 8;
 export const TEAM_DOCTOR_BONUS_PCT_PER_LEVEL = 20;
-export const PSYCHOLOGY_EXPERT_DECAY_REDUCTION_PCT_PER_LEVEL = 10;
-export const PSYCHOLOGY_EXPERT_RECOVERY_BOOST_PCT_PER_LEVEL = 12;
+export const PSYCHOLOGY_EXPERT_EQUILIBRIUM_BONUS_PER_LEVEL = 0.2;
+export const MORALE_BASE_EQUILIBRIUM = 5.5;
 export const MARKETING_DIRECTOR_SPONSOR_BONUS_PCT_PER_LEVEL = 4;
 export const MARKETING_DIRECTOR_FANS_PER_TICK_PER_LEVEL = 20;
 
@@ -26,8 +26,8 @@ export type SeniorStaffEffect =
   | { kind: "team_doctor"; percent: number }
   | {
       kind: "psychology_expert";
-      decayPercent: number;
-      recoveryPercent: number;
+      equilibriumBonus: number;
+      equilibriumTarget: number;
     }
   | {
       kind: "finance_director";
@@ -87,11 +87,13 @@ export function getSeniorStaffEffect(
   }
 
   if (role === "psychology_expert") {
+    const equilibriumBonus =
+      Math.round(safeLevel * PSYCHOLOGY_EXPERT_EQUILIBRIUM_BONUS_PER_LEVEL * 10) / 10;
     return {
       kind: "psychology_expert",
-      decayPercent: safeLevel * PSYCHOLOGY_EXPERT_DECAY_REDUCTION_PCT_PER_LEVEL,
-      recoveryPercent:
-        safeLevel * PSYCHOLOGY_EXPERT_RECOVERY_BOOST_PCT_PER_LEVEL,
+      equilibriumBonus,
+      equilibriumTarget:
+        Math.round((MORALE_BASE_EQUILIBRIUM + equilibriumBonus) * 10) / 10,
     };
   }
 

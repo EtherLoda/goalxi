@@ -2029,7 +2029,7 @@
       "team_doctor": "Speeds up injury recovery.",
       "tactical_assistant": "This role has no gameplay effect yet.",
       "finance_director": "Boosts weekly sponsorship income and recruits extra supporters on every fan settlement.",
-      "psychology_expert": "Helps maintain high team morale and speeds recovery when morale is low."
+      "psychology_expert": "Raises the club's natural morale equilibrium so team spirit settles at a higher baseline."
     },
     "effectLabel": "Current effect",
     "effectValues": {
@@ -2040,8 +2040,7 @@
       "set_piece_coach": "Set-piece training +{percent}%",
       "goalkeeper_coach": "GK training +{percent}%",
       "team_doctor": "Injury recovery +{percent}%",
-      "psychology_expert_decay": "High-morale decay -{percent}%",
-      "psychology_expert_recovery": "Low-morale recovery +{percent}%",
+      "psychology_expert_equilibrium": "Morale equilibrium +{bonus}",
       "finance_director_sponsorship": "Weekly sponsorship +{percent}%",
       "finance_director_fans": "Extra supporters recruited +{fans} / update",
       "none": "No effect yet",
@@ -2805,9 +2804,9 @@
         "all_out": "All Out",
         "restrictedHint": "Fixed at Normal for friendlies and youth matches.",
         "hint": {
-          "relaxed": "Conserve energy and lift team morale for tougher fixtures ahead, at the cost of lower match intensity.",
-          "normal": "Balanced intensity with standard stamina drain and no extra morale cost.",
-          "all_out": "Push for maximum on-pitch edge at the cost of higher stamina drain, more fouls, and post-match morale drop."
+          "relaxed": "Ease off in attack and possession to lift team morale after the match for bigger fixtures ahead.",
+          "normal": "Play at your team's current morale level with no extra post-match morale shift.",
+          "all_out": "Push harder in attack and possession (defense unchanged) at the cost of a noticeable post-match morale drop."
         }
       }
     },

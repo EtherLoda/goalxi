@@ -192,11 +192,8 @@ function StaffPageContent() {
       case "psychology_expert":
         return {
           lines: [
-            t("effectValues.psychology_expert_decay", {
-              percent: effect.decayPercent,
-            }),
-            t("effectValues.psychology_expert_recovery", {
-              percent: effect.recoveryPercent,
+            t("effectValues.psychology_expert_equilibrium", {
+              bonus: effect.equilibriumBonus.toFixed(1),
             }),
           ],
           isNone: false,

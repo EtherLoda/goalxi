@@ -2029,7 +2029,7 @@
       "team_doctor": "加快伤病恢复。",
       "tactical_assistant": "该岗位暂未实装游戏效果。",
       "finance_director": "提升每周赞助收入，并在每次球迷结算时额外招揽新球迷。",
-      "psychology_expert": "减缓高士气自然回落，并在低士气时加快每日恢复。"
+      "psychology_expert": "提升球队士气的自然平衡点，让球队平时能稳定维持在更高的士气水平。"
     },
     "effectLabel": "当前效果",
     "effectValues": {
@@ -2040,8 +2040,7 @@
       "set_piece_coach": "定位球训练效率 +{percent}%",
       "goalkeeper_coach": "门将训练效率 +{percent}%",
       "team_doctor": "伤病恢复速度 +{percent}%",
-      "psychology_expert_decay": "高士气衰减 -{percent}%",
-      "psychology_expert_recovery": "低士气恢复 +{percent}%",
+      "psychology_expert_equilibrium": "士气平衡点 +{bonus}",
       "finance_director_sponsorship": "每周赞助收入 +{percent}%",
       "finance_director_fans": "每次球迷结算额外招揽 +{fans} 名球迷",
       "none": "暂未实装",
@@ -2805,9 +2804,9 @@
         "all_out": "全力以赴",
         "restrictedHint": "友谊赛与青训赛固定为「正常出战」。",
         "hint": {
-          "relaxed": "放低比赛强度以节省体能并积蓄士气，为关键硬仗留力。",
-          "normal": "标准比赛强度与体能消耗，无额外士气代价。",
-          "all_out": "倾力一战换取更强临场发挥，但体能消耗、犯规风险与赛后士气损耗更高。"
+          "relaxed": "适度收力，本场进攻与控球表现有所回落，换取赛后士气明显提升，为硬仗蓄力。",
+          "normal": "按球队当前士气正常发挥进攻与控球，无额外赛后士气变化。",
+          "all_out": "倾力猛攻换取更强的进攻与控球压制（不影响防守），但赛后会明显消耗士气。"
         }
       }
     },

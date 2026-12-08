@@ -2,7 +2,21 @@
  * Morale Calculator — Pure team morale, match attitude & home advantage math.
  *
  * No DB or NestJS dependencies; shared by `api`, `engine`, and `orchestrator`.
- * See `docs/design/morale-system.md` (v0.3) for the full design rationale.
+ *
+ * Design v2 rules:
+ * - Morale & match attitude ONLY scale team attack and possession (6 lane cells).
+ *   Defense, GK save rating, stamina decay, and foul rate are completely unaffected.
+ * - Baseline is 5.50 (centre of tier 5 "Calm"): linear ±6% per level above/below 5.50.
+ * - Match attitude applies an extra attack/possession multiplier:
+ *     - RELAXED: -15% in-match, post-match morale ×1.20 (pure percentage, capped at 10.99)
+ *     - NORMAL:   0%  in-match, no attitude morale change
+ *     - ALL_OUT: +15% in-match, post-match morale ×0.60 (pure percentage, clamped at 0)
+ * - Gentle expectation-based post-match result feedback tied to fan expectation (`expectedScore`).
+ * - 4x weekly mean reversion toward equilibrium with distance-dependent rate:
+ *   up to 12% at extreme distance (d=5.0), gentler in mid-range (~7% at d=2.5),
+ *   and very slow near equilibrium (~2–3%).
+ * - `PSYCHOLOGY_EXPERT` (Lv 1–5) raises the equilibrium target by +0.2 per level
+ *   (from 5.50 at Lv 0 up to 6.50 at Lv 5).
  */
 
 export enum MatchAttitude {
@@ -72,19 +86,24 @@ export function getMoraleTierLabel(
 /**
  * Engine-facing team-level morale & attitude modifiers.
  * All fields equal 1.0 when neutral (morale=5.5, attitude=normal, homeBonus=0).
+ *
+ * In v2, only `attackPossMult` varies; defense, GK, stamina, and fouls are decoupled.
  */
 export interface MoraleModifiers {
-    /** Multiplier on all 9 lane strengths (left/center/right × att/def/pos). */
+    /** Multiplier on attack & possession lane strengths (6 cells: L/C/R × attack/possession). */
+    readonly attackPossMult: number;
+    /** Alias of `attackPossMult` kept for compatibility. */
     readonly laneMult: number;
-    /** Symmetric multiplier on open-play shot rating and GK save rating. */
+    /** Always 1.0 in v2 (shot conversion & GK save are not multiplied by morale). */
     readonly conversionMult: number;
-    /** In-match stamina decay multiplier (attitude-driven). */
+    /** Always 1.0 in v2 (stamina decay is decoupled from match attitude). */
     readonly fitnessDecay: number;
-    /** Foul weight multiplier (attitude-driven). */
+    /** Always 1.0 in v2 (foul rate is decoupled from match attitude). */
     readonly foulRate: number;
 }
 
 export const NEUTRAL_MORALE_MODIFIERS: Readonly<MoraleModifiers> = Object.freeze({
+    attackPossMult: 1,
     laneMult: 1,
     conversionMult: 1,
     fitnessDecay: 1,
@@ -95,15 +114,13 @@ export const NEUTRAL_MORALE_MODIFIERS: Readonly<MoraleModifiers> = Object.freeze
  * Central tuning surface for Monte Carlo calibration (`debug-morale-calibration.spec.ts`).
  */
 export const MORALE_ENGINE_TUNING = {
-    positiveSpan: 0.2,
-    negativeSpan: 0.21,
-    curveExponent: 0.9,
-    conversionAlpha: 1.0,
+    /** Linear attack/possession percentage change per 1.0 morale level away from 5.50. */
+    perLevelRate: 0.06,
     attitude: {
         [MatchAttitude.RELAXED]: {
-            strengthMult: 0.88,
-            fitnessDecay: 0.92,
-            foulRate: 0.97,
+            strengthMult: 0.85,
+            fitnessDecay: 1.0,
+            foulRate: 1.0,
         },
         [MatchAttitude.NORMAL]: {
             strengthMult: 1.0,
@@ -111,9 +128,9 @@ export const MORALE_ENGINE_TUNING = {
             foulRate: 1.0,
         },
         [MatchAttitude.ALL_OUT]: {
-            strengthMult: 1.12,
-            fitnessDecay: 1.1,
-            foulRate: 1.05,
+            strengthMult: 1.15,
+            fitnessDecay: 1.0,
+            foulRate: 1.0,
         },
     },
 } as const;
@@ -126,21 +143,33 @@ export const HOME_MORALE_CONSTANTS = {
 } as const;
 
 export const MORALE_DYNAMICS = {
-    relaxedBaseGain: 1.6,
-    allOutFactor: 0.5,
-    allOutFloor: 0.5,
-    upperDampingStart: 6.5,
-    upperDampingSpan: 4.5,
-    upperDampingMin: 0.35,
+    /** Pure post-match multiplier for RELAXED (+20%). */
+    relaxedFactor: 1.2,
+    /** Pure post-match multiplier for ALL_OUT (-40%). */
+    allOutFactor: 0.6,
+    /** Gentle expectation-driven match result feedback (tied to pre-match fan expectation). */
+    resultSurpriseWeight: 0.4,
+    blowoutMarginWeight: 0.1,
+    blowoutGoalDiff: 3,
+    winResultFloor: 0.03,
     lowProtectionThreshold: 2.5,
     lowProtectionFactor: 0.5,
-    resultSurpriseWeight: 0.85,
-    blowoutMarginWeight: 0.2,
-    blowoutGoalDiff: 3,
-    winResultFloor: 0.05,
-    dailyBaseReversion: 0.12,
-    psychologistHighDecayReductionPerLevel: 0.1,
-    psychologistLowRecoveryBoostPerLevel: 0.12,
+    /**
+     * Distance-dependent 4x-weekly reversion rate toward equilibrium (concave sqrt
+     * curve so mid-range morale keeps drifting back instead of stalling):
+     *   r(dist) = reversionMinRate + (reversionMaxRate - reversionMinRate) * sqrt(min(1, dist / reversionRefSpan))
+     * Sampled rates (equilibrium = 5.50):
+     *   m = 5.0 / 6.0 (d=0.5) →  8.8%
+     *   m = 3.5 / 7.5 (d=2.0) → 11.7%
+     *   m = 2.5 / 8.5 (d=3.0) → 13.0%
+     *   m = 0.5 / 10.5 (d=5.0) → 15.0%
+     */
+    reversionMinRate: 0.06,
+    reversionMaxRate: 0.15,
+    reversionRefSpan: 5.0,
+    reversionCurveExponent: 0.5,
+    /** Psychology Expert lifts natural equilibrium by +0.2 per level (Lv 5: 5.5 -> 6.5). */
+    psychologistEquilibriumBonusPerLevel: 0.2,
 } as const;
 
 function clamp(value: number, min: number, max: number): number {
@@ -158,11 +187,9 @@ export function calculateHomeMoraleBonus(input: {
 }): number {
     if (input.isNeutralVenue) return 0;
 
-    const emotionRatio = clamp(
-        Number.isFinite(input.fanEmotion) ? input.fanEmotion : 50,
-        0,
-        100,
-    ) / 100;
+    const emotionRatio =
+        clamp(Number.isFinite(input.fanEmotion) ? input.fanEmotion : 50, 0, 100) /
+        100;
     const attendanceRatio = clamp(
         (Number.isFinite(input.attendance) ? input.attendance : 0) /
             HOME_MORALE_CONSTANTS.attendanceCap,
@@ -187,8 +214,12 @@ export function calculateEffectiveMorale(
     morale: number,
     homeMoraleBonus: number = 0,
 ): number {
-    const base = Number.isFinite(morale) ? clamp(morale, MORALE_MIN, MORALE_MAX) : MORALE_NEUTRAL;
-    const bonus = Number.isFinite(homeMoraleBonus) ? Math.max(0, homeMoraleBonus) : 0;
+    const base = Number.isFinite(morale)
+        ? clamp(morale, MORALE_MIN, MORALE_MAX)
+        : MORALE_NEUTRAL;
+    const bonus = Number.isFinite(homeMoraleBonus)
+        ? Math.max(0, homeMoraleBonus)
+        : 0;
     return clamp(base + bonus, MORALE_MIN, EFFECTIVE_MORALE_MAX);
 }
 
@@ -200,52 +231,82 @@ export function resolveMoraleModifiers(
     effectiveMorale: number = MORALE_NEUTRAL,
     attitude: MatchAttitude = MatchAttitude.NORMAL,
     overrides?: {
-        positiveSpan?: number;
-        negativeSpan?: number;
-        conversionAlpha?: number;
+        perLevelRate?: number;
     },
 ): MoraleModifiers {
     const safeMorale = Number.isFinite(effectiveMorale)
         ? clamp(effectiveMorale, MORALE_MIN, EFFECTIVE_MORALE_MAX)
         : MORALE_NEUTRAL;
-    const safeAttitude = isMatchAttitude(attitude) ? attitude : MatchAttitude.NORMAL;
+    const safeAttitude = isMatchAttitude(attitude)
+        ? attitude
+        : MatchAttitude.NORMAL;
 
     const d = safeMorale - MORALE_NEUTRAL;
-    const posSpan = overrides?.positiveSpan ?? MORALE_ENGINE_TUNING.positiveSpan;
-    const negSpan = overrides?.negativeSpan ?? MORALE_ENGINE_TUNING.negativeSpan;
-    const alpha = overrides?.conversionAlpha ?? MORALE_ENGINE_TUNING.conversionAlpha;
-
-    let baseMult = 1;
-    if (d > 0) {
-        baseMult = 1 + posSpan * Math.pow(d / 5.0, MORALE_ENGINE_TUNING.curveExponent);
-    } else if (d < 0) {
-        baseMult = 1 - negSpan * Math.pow(Math.abs(d) / 5.0, MORALE_ENGINE_TUNING.curveExponent);
-    }
-
-    const att = MORALE_ENGINE_TUNING.attitude[safeAttitude];
-    const laneMult = baseMult * att.strengthMult;
-    const conversionMult = 1 + (laneMult - 1) * alpha;
-
-    // Preserve exact 1.0 when both base and attitude are neutral.
     if (d === 0 && safeAttitude === MatchAttitude.NORMAL) {
         return { ...NEUTRAL_MORALE_MODIFIERS };
     }
 
+    const rate = overrides?.perLevelRate ?? MORALE_ENGINE_TUNING.perLevelRate;
+    const baseMult = Math.max(0.5, 1 + d * rate);
+    const att = MORALE_ENGINE_TUNING.attitude[safeAttitude];
+    const attackPossMult = Math.round(baseMult * att.strengthMult * 10000) / 10000;
+
     return {
-        laneMult: Math.round(laneMult * 10000) / 10000,
-        conversionMult: Math.round(conversionMult * 10000) / 10000,
-        fitnessDecay: att.fitnessDecay,
-        foulRate: att.foulRate,
+        attackPossMult,
+        laneMult: attackPossMult,
+        conversionMult: 1,
+        fitnessDecay: 1,
+        foulRate: 1,
     };
 }
 
 /**
- * Diminishing-returns damping for positive morale gains above 6.5.
+ * Natural morale equilibrium for a club based on its active `PSYCHOLOGY_EXPERT`
+ * level (0..5): 5.50 at Lv 0, +0.20 per level, up to 6.50 at Lv 5.
  */
-export function upperMoraleDamping(morale: number): number {
-    if (morale <= MORALE_DYNAMICS.upperDampingStart) return 1.0;
-    const ratio = (11.0 - morale) / MORALE_DYNAMICS.upperDampingSpan;
-    return clamp(ratio, MORALE_DYNAMICS.upperDampingMin, 1.0);
+export function calculateMoraleEquilibrium(psychologistLevel: number = 0): number {
+    const level = clamp(
+        Number.isFinite(psychologistLevel) ? Math.floor(psychologistLevel) : 0,
+        0,
+        5,
+    );
+    return (
+        Math.round(
+            (MORALE_NEUTRAL +
+                level * MORALE_DYNAMICS.psychologistEquilibriumBonusPerLevel) *
+                1000,
+        ) / 1000
+    );
+}
+
+/**
+ * Distance-dependent base reversion rate toward `equilibrium`.
+ * Faster near the extremes (up to 12% at d >= 5.0), gentler in mid-range
+ * (~7% at d = 2.5), and very slow close to equilibrium.
+ */
+export function calculateMoraleReversionRate(
+    morale: number,
+    equilibrium: number = MORALE_NEUTRAL,
+): number {
+    const m = clamp(
+        Number.isFinite(morale) ? morale : MORALE_NEUTRAL,
+        MORALE_MIN,
+        MORALE_MAX,
+    );
+    const target = clamp(
+        Number.isFinite(equilibrium) ? equilibrium : MORALE_NEUTRAL,
+        MORALE_MIN,
+        MORALE_MAX,
+    );
+    const dist = Math.abs(m - target);
+    if (dist < 1e-6) return 0;
+
+    const ratio = Math.min(1, dist / MORALE_DYNAMICS.reversionRefSpan);
+    const rate =
+        MORALE_DYNAMICS.reversionMinRate +
+        (MORALE_DYNAMICS.reversionMaxRate - MORALE_DYNAMICS.reversionMinRate) *
+            Math.pow(ratio, MORALE_DYNAMICS.reversionCurveExponent);
+    return Math.round(rate * 10000) / 10000;
 }
 
 export interface PostMatchMoraleInput {
@@ -253,7 +314,7 @@ export interface PostMatchMoraleInput {
     attitude: MatchAttitude;
     /** 1 = win, 0.5 = draw, 0 = loss */
     actualScore: 0 | 0.5 | 1;
-    /** Expected score E in (0, 1) derived from TeamPowerRating. */
+    /** Expected score E in (0, 1) derived from TeamPowerRating (same basis as FanExpectation). */
     expectedScore: number;
     /** myGoals - oppGoals */
     goalDiff: number;
@@ -267,9 +328,13 @@ export interface PostMatchMoraleResult {
 }
 
 /**
- * Post-match morale settlement:
- *   1. Apply active match-attitude change first (RELAXED gain / ALL_OUT halving).
- *   2. Apply expectation-based match-result feedback (with upper damping / low protection).
+ * Post-match morale settlement (v2):
+ *   1. Apply pure percentage attitude change first:
+ *      - RELAXED: ×1.20 (+20%, capped at 10.99, no artificial floor)
+ *      - ALL_OUT: ×0.60 (-40%)
+ *      - NORMAL:  unchanged
+ *   2. Apply gentle expectation-based match result feedback tied to pre-match
+ *      fan expectation (`expectedScore`).
  *   3. Clamp to [0.00, 10.99].
  */
 export function calculatePostMatchMorale(
@@ -289,16 +354,16 @@ export function calculatePostMatchMorale(
         0.99,
     );
 
-    // Step 1: Active attitude delta
+    // Step 1: Pure percentage attitude delta
     let m1 = m0;
     if (attitude === MatchAttitude.RELAXED) {
-        m1 = m0 + MORALE_DYNAMICS.relaxedBaseGain * upperMoraleDamping(m0);
+        m1 = clamp(m0 * MORALE_DYNAMICS.relaxedFactor, MORALE_MIN, MORALE_MAX);
     } else if (attitude === MatchAttitude.ALL_OUT) {
-        m1 = Math.max(MORALE_DYNAMICS.allOutFloor, m0 * MORALE_DYNAMICS.allOutFactor);
+        m1 = clamp(m0 * MORALE_DYNAMICS.allOutFactor, MORALE_MIN, MORALE_MAX);
     }
     const attitudeDelta = m1 - m0;
 
-    // Step 2: Passive surprise-driven result delta
+    // Step 2: Gentle fan-expectation-driven result delta
     const surprise = input.actualScore - expected;
     let margin = 0;
     if (input.goalDiff >= MORALE_DYNAMICS.blowoutGoalDiff) {
@@ -314,26 +379,27 @@ export function calculatePostMatchMorale(
         rawResult = Math.min(0, rawResult);
     }
 
-    let dampedResult = rawResult;
-    if (rawResult > 0) {
-        dampedResult = rawResult * upperMoraleDamping(m1);
-    } else if (rawResult < 0 && m1 < MORALE_DYNAMICS.lowProtectionThreshold) {
-        dampedResult = rawResult * MORALE_DYNAMICS.lowProtectionFactor;
+    let finalResult = rawResult;
+    if (rawResult < 0 && m1 < MORALE_DYNAMICS.lowProtectionThreshold) {
+        finalResult = rawResult * MORALE_DYNAMICS.lowProtectionFactor;
     }
 
     const moraleAfter =
-        Math.round(clamp(m1 + dampedResult, MORALE_MIN, MORALE_MAX) * 1000) / 1000;
+        Math.round(clamp(m1 + finalResult, MORALE_MIN, MORALE_MAX) * 1000) / 1000;
 
     return {
         moraleBefore: m0,
         moraleAfter,
         attitudeDelta: Math.round(attitudeDelta * 1000) / 1000,
-        resultDelta: Math.round(dampedResult * 1000) / 1000,
+        resultDelta: Math.round(finalResult * 1000) / 1000,
     };
 }
 
 /**
- * Daily mean reversion toward 5.50, modulated by active PSYCHOLOGY_EXPERT level (0..5).
+ * Periodic mean reversion toward the team's morale equilibrium (executed 4x
+ * weekly by orchestrator), using a distance-dependent rate (up to 12% at
+ * extremes, slower near equilibrium). Active `PSYCHOLOGY_EXPERT` (Lv 1–5)
+ * shifts the equilibrium upward by +0.2 per level (5.5 -> 6.5 at Lv 5).
  */
 export function calculateDailyMoraleReversion(
     currentMorale: number,
@@ -344,23 +410,13 @@ export function calculateDailyMoraleReversion(
         MORALE_MIN,
         MORALE_MAX,
     );
-    const level = clamp(
-        Number.isFinite(psychologistLevel) ? Math.floor(psychologistLevel) : 0,
-        0,
-        5,
-    );
+    const target = calculateMoraleEquilibrium(psychologistLevel);
 
-    if (Math.abs(m - MORALE_NEUTRAL) < 1e-6) {
-        return MORALE_NEUTRAL;
+    if (Math.abs(m - target) < 1e-6) {
+        return target;
     }
 
-    const rate =
-        m > MORALE_NEUTRAL
-            ? MORALE_DYNAMICS.dailyBaseReversion *
-              (1 - MORALE_DYNAMICS.psychologistHighDecayReductionPerLevel * level)
-            : MORALE_DYNAMICS.dailyBaseReversion *
-              (1 + MORALE_DYNAMICS.psychologistLowRecoveryBoostPerLevel * level);
-
-    const next = m + (MORALE_NEUTRAL - m) * rate;
+    const rate = calculateMoraleReversionRate(m, target);
+    const next = m + (target - m) * rate;
     return Math.round(clamp(next, MORALE_MIN, MORALE_MAX) * 1000) / 1000;
 }
