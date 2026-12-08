@@ -594,9 +594,10 @@ export function TacticalMatchDetail({
                   selectedMinute={allSnapshots[clampedSnapshotIndex]?.minute}
                   selectedEventId={selectedEventId}
                   onSelectEvent={selectEvent}
-                  onSelectMinute={(minute) =>
-                    setActiveSnapshotIndex(closestSnapshotIndex(allSnapshots, minute))
-                  }
+                  onSelectMinute={(minute) => {
+                    setSelectedEventId(null);
+                    setActiveSnapshotIndex(closestSnapshotIndex(allSnapshots, minute));
+                  }}
                 />
               }
               footer={

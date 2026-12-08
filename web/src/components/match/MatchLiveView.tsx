@@ -355,9 +355,10 @@ export function MatchLiveView({
                   selectedMinute={snapshots[activeSnapshotIndex]?.minute}
                   selectedEventId={selectedEventId}
                   onSelectEvent={selectEvent}
-                  onSelectMinute={(minute) =>
-                    setActiveSnapshotIndex(closestSnapshotIndex(snapshots, minute))
-                  }
+                  onSelectMinute={(minute) => {
+                    setSelectedEventId(null);
+                    setActiveSnapshotIndex(closestSnapshotIndex(snapshots, minute));
+                  }}
                 />
               }
               footer={

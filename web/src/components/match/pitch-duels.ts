@@ -75,8 +75,12 @@ export function mirrorLane(lane: Lane): Lane {
   return MIRROR[lane];
 }
 
-/** Within this many share points of 50% a zone reads as "even". */
-export const EVEN_THRESHOLD = 0.03;
+/**
+ * Within this many share points of 50% a zone reads as "even" — 0.015 aligns
+ * with whole-percentage rounding so 49%–51% is even while 48%/52% and wider
+ * are awarded to the stronger side.
+ */
+export const EVEN_THRESHOLD = 0.015;
 /** Share advantage at which the zone tint reaches full strength. */
 export const FULL_DOMINANCE = 0.15;
 

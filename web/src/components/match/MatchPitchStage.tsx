@@ -124,7 +124,7 @@ export function MatchPitchStage({
       {open && progress && (
         <div
           id="match-progress-strip"
-          className="border-b border-white/5 px-2 pb-2 pt-1.5"
+          className="relative z-30 border-b border-white/5 px-2 pb-2 pt-1.5"
         >
           {progress}
         </div>

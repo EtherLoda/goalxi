@@ -123,9 +123,11 @@ describe("buildDuels", () => {
 });
 
 describe("zoneDominance", () => {
-  it("reads a near-even zone as nobody's", () => {
+  it("treats 49%–51% as even, but awards 48%/52% to the stronger side", () => {
     expect(zoneDominance({ homeShare: 0.51 })).toEqual({ side: null, strength: 0, pct: 50, chevrons: 0 });
     expect(zoneDominance({ homeShare: 0.49 }).side).toBeNull();
+    expect(zoneDominance({ homeShare: 0.52 })).toMatchObject({ side: "home", pct: 52, chevrons: 1 });
+    expect(zoneDominance({ homeShare: 0.48 })).toMatchObject({ side: "away", pct: 52, chevrons: 1 });
   });
 
   it("gives the zone to the side with the larger share", () => {

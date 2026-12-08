@@ -56,19 +56,18 @@ interface MatchPlayerMarkerProps {
 }
 
 const AVATAR_SIZE = 52;
-/** Inner content diameter of the 52px avatar (`52 - 2*2px border = 48`). */
-const INNER_RING_BOX = AVATAR_SIZE - 4;
 
 /**
- * Three-band flat stamina colour — crisp, no glow/gradient blur:
+ * Three-band flat stamina colour calibrated for crisp contrast on the white
+ * rating badge — no glow/gradient blur:
  *   ≥ 80%  → deep green
  *   60–79% → yellow
  *   < 60%  → orange-red
  */
 function conditionColor(pct: number): string {
-  if (pct >= 80) return '#1db954';
-  if (pct >= 60) return '#f5c518';
-  return '#f45d22';
+  if (pct >= 80) return '#16803c';
+  if (pct >= 60) return '#f0b90b';
+  return '#f28552';
 }
 
 interface TranslucentDiscPalette {
@@ -157,10 +156,10 @@ export function MatchPlayerMarker({
   const pct = Math.round(fitness * 100);
   const staminaColor = conditionColor(pct);
   const palette = discPalette(side, isGkSlot);
-  // Inner stamina ring geometry inside the 48x48 avatar interior:
-  // ~2px breathing inset from the 2px outer border, 3.2px crisp flat vector arc.
-  const ringCenter = INNER_RING_BOX / 2;
-  const ringRadius = 20.2;
+  // Inner stamina ring geometry inside the borderless 52x52 white rating disc:
+  // ~3px clean white outer rim + 4.2px crisp flat vector arc.
+  const ringCenter = AVATAR_SIZE / 2;
+  const ringRadius = 20.9;
   const ringLength = 2 * Math.PI * ringRadius;
   return (
     <div
@@ -216,24 +215,33 @@ export function MatchPlayerMarker({
           }}
         />
         <div
-          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full font-headline font-extrabold leading-none tracking-wide uppercase backdrop-blur-[1.5px] ${
-            isRating && !hideCondition ? 'text-[14px]' : 'text-base'
+          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full font-headline font-extrabold leading-none tracking-wide uppercase ${
+            isRating ? 'text-[14px]' : 'text-base backdrop-blur-[1.5px]'
           } ${
             isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-ink-750' : ''
           }`}
-          style={{
-            background: palette.bg,
-            border: `2px solid ${palette.border}`,
-            color: palette.text,
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.28)',
-          }}
+          style={
+            isRating
+              ? {
+                  background: '#ffffff',
+                  border: 'none',
+                  color: '#1e293b',
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.38)',
+                }
+              : {
+                  background: palette.bg,
+                  border: `2px solid ${palette.border}`,
+                  color: palette.text,
+                  boxShadow: '0 2px 10px rgba(0, 0, 0, 0.28)',
+                }
+          }
         >
           {/* Crisp flat inner stamina arc (no grey empty track, no glow blur).
               Hidden on youth matches. */}
           {isRating && !hideCondition && fitness > 0.005 && (
             <svg
               className="pointer-events-none absolute inset-0 h-full w-full"
-              viewBox={`0 0 ${INNER_RING_BOX} ${INNER_RING_BOX}`}
+              viewBox={`0 0 ${AVATAR_SIZE} ${AVATAR_SIZE}`}
               shapeRendering="geometricPrecision"
               aria-hidden="true"
             >
@@ -243,7 +251,7 @@ export function MatchPlayerMarker({
                 r={ringRadius}
                 fill="none"
                 stroke={staminaColor}
-                strokeWidth={3.2}
+                strokeWidth={4.2}
                 strokeLinecap="butt"
                 strokeDasharray={ringLength}
                 strokeDashoffset={ringLength * (1 - fitness)}

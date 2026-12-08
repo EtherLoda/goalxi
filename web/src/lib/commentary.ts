@@ -1527,22 +1527,23 @@ function applyV3SpecialtyCommentary(
     ? resolveTranslatedSpecialtyName(partnerSpec.specialtyCode, t, locale)
     : '';
 
+  const scenarioParams = {
+    specialty,
+    player,
+    partner: partnerName,
+    partnerSpecialty,
+  };
   const scenarioKey = primary.scenarioCode
     ? `specialtyV3.${primary.scenarioCode}`
     : null;
-  const raw = scenarioKey ? t(scenarioKey) : '';
+  const raw = scenarioKey ? t(scenarioKey, scenarioParams) : '';
   const hasTemplate =
     Boolean(raw) &&
     raw !== scenarioKey &&
     raw !== `commentary.${scenarioKey}`;
 
   if (hasTemplate) {
-    const line = interpolate(raw, {
-      specialty,
-      player,
-      partner: partnerName,
-      partnerSpecialty,
-    });
+    const line = interpolate(raw, scenarioParams);
     if (
       isStandaloneScenario(primary.scenarioCode) &&
       V3_STANDALONE_TYPES.has(canonicalType)
