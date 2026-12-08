@@ -16,6 +16,7 @@ import { laneStrengthTier } from "@/lib/strength-tier";
 import { SubTierDots } from "@/components/ui/SubTierDots";
 import type {
   LineupMap,
+  MatchAttitudeValue,
   PitchWidthValue,
   TeamTacticCodeValue,
 } from "../types";
@@ -25,6 +26,7 @@ interface LaneStrengthPreviewProps {
   playersById: Map<number, Player>;
   pitchWidth: PitchWidthValue;
   teamTactic: TeamTacticCodeValue | null;
+  matchAttitude?: MatchAttitudeValue;
 }
 
 const LANES: readonly LaneKey[] = ["left", "center", "right"];
@@ -60,10 +62,12 @@ export function LaneStrengthPreview({
   playersById,
   pitchWidth,
   teamTactic,
+  matchAttitude = "normal",
 }: LaneStrengthPreviewProps) {
   const locale = (useLocale() === "zh" ? "zh" : "en") as "zh" | "en";
   const t = useTranslations("tactics.lanePreview");
   const tWidth = useTranslations("tactics.dimensions.pitchWidth");
+  const tAttitude = useTranslations("tactics.dimensions.matchAttitude");
   const tTactic = useTranslations("tactics.teamTactic.codes");
   const [infoOpen, setInfoOpen] = useState(false);
   const [displayMode, setDisplayMode] = useState<PreviewDisplayMode>("numeric");
@@ -93,8 +97,9 @@ export function LaneStrengthPreview({
       calculateFullStaminaLaneStrengths(lineup, playersById, {
         pitchWidth,
         teamTactic,
+        matchAttitude,
       }),
-    [lineup, playersById, pitchWidth, teamTactic],
+    [lineup, playersById, pitchWidth, teamTactic, matchAttitude],
   );
 
   const peakValue = useMemo(() => {
@@ -119,6 +124,7 @@ export function LaneStrengthPreview({
   const activeModifiers: string[] = [];
   if (pitchWidth !== "balanced") activeModifiers.push(tWidth(pitchWidth));
   if (teamTactic) activeModifiers.push(tTactic(teamTactic));
+  if (matchAttitude !== "normal") activeModifiers.push(tAttitude(matchAttitude));
 
   const infoModal =
     infoOpen && typeof document !== "undefined"

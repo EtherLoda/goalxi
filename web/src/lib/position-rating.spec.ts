@@ -138,8 +138,43 @@ describe('calculateFullStaminaLaneStrengths', () => {
     const m = calculateFullStaminaLaneStrengths({ CF: 2, CAM: 5 }, map);
     const s = calculateFullStaminaLaneStrengths({ CF: 3, CAM: 6 }, map);
 
+    expect(h.center.attack).toBeGreaterThan(0);
     expect(m.center.attack).toBeLessThan(h.center.attack);
     expect(m.center.attack).toBeGreaterThan(0);
     expect(s.center.attack).toBe(0);
+  });
+
+  it('applies matchAttitude strength multipliers (relaxed 0.88, normal 1.0, all_out 1.12)', () => {
+    const players = Array.from({ length: 10 }, (_, idx) => makePlayer({ id: idx + 1 }));
+    const map = new Map<number, Player>(players.map((p) => [p.id, p]));
+    const lineup = {
+      LB: 1,
+      CBL: 2,
+      CBR: 3,
+      RB: 4,
+      LM: 5,
+      CML: 6,
+      CMR: 7,
+      RM: 8,
+      CFL: 9,
+      CFR: 10,
+    };
+
+    const relaxed = calculateFullStaminaLaneStrengths(lineup, map, {
+      matchAttitude: 'relaxed',
+    });
+    const normal = calculateFullStaminaLaneStrengths(lineup, map, {
+      matchAttitude: 'normal',
+    });
+    const allOut = calculateFullStaminaLaneStrengths(lineup, map, {
+      matchAttitude: 'all_out',
+    });
+
+    for (const lane of ['left', 'center', 'right'] as const) {
+      for (const phase of ['attack', 'possession', 'defense'] as const) {
+        expect(relaxed[lane][phase]).toBeLessThan(normal[lane][phase]);
+        expect(allOut[lane][phase]).toBeGreaterThan(normal[lane][phase]);
+      }
+    }
   });
 });

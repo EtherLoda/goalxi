@@ -13,6 +13,7 @@
 import type { Player } from '@/lib/api';
 import type {
   LineupMap,
+  MatchAttitudeValue,
   PitchSlot,
   PitchWidthValue,
   TeamTacticCodeValue,
@@ -646,6 +647,13 @@ const TEAM_TACTIC_LANE_PHASE_MODIFIERS: Record<TeamTacticCodeValue, LanePhaseMul
   },
 };
 
+/** Mirrors `libs/database/src/services/morale-calculator.ts` MORALE_ENGINE_TUNING.attitude.strengthMult. */
+const ATTITUDE_STRENGTH_MODIFIERS: Record<MatchAttitudeValue, number> = {
+  relaxed: 0.88,
+  normal: 1.0,
+  all_out: 1.12,
+};
+
 const LANES: readonly LaneKey[] = ['left', 'center', 'right'];
 const PHASES: readonly PhaseKey[] = ['attack', 'possession', 'defense'];
 
@@ -678,6 +686,7 @@ export function calculateFullStaminaLaneStrengths(
   options: {
     pitchWidth?: PitchWidthValue;
     teamTactic?: TeamTacticCodeValue | null;
+    matchAttitude?: MatchAttitudeValue;
   } = {},
 ): TeamLaneStrengths {
   const raw: TeamLaneStrengths = {
@@ -714,6 +723,8 @@ export function calculateFullStaminaLaneStrengths(
   const tacticMults = options.teamTactic
     ? TEAM_TACTIC_LANE_PHASE_MODIFIERS[options.teamTactic]
     : null;
+  const attitudeMult =
+    ATTITUDE_STRENGTH_MODIFIERS[options.matchAttitude ?? 'normal'];
 
   const result: TeamLaneStrengths = {
     left: { attack: 0, possession: 0, defense: 0 },
@@ -725,7 +736,8 @@ export function calculateFullStaminaLaneStrengths(
     const wm = widthMults[lane];
     const tm = tacticMults?.[lane];
     for (const phase of PHASES) {
-      const scaled = raw[lane][phase] * wm * (tm ? tm[phase] : 1);
+      const scaled =
+        raw[lane][phase] * wm * (tm ? tm[phase] : 1) * attitudeMult;
       // Match Team.updateSnapshot() /120 scale + 0.2 floor step (.0/.2/.4/.6/.8)
       const inScale = Math.max(0, scaled / 120);
       result[lane][phase] = Math.round(Math.floor((inScale + 1e-6) * 5) * 2) / 10;

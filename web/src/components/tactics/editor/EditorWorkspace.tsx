@@ -276,16 +276,23 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
     </div>
   );
 
+  const effectiveAttitude: MatchAttitudeValue = attitudeRestricted
+    ? "normal"
+    : matchAttitude;
+
+  const lanePreview = !isYouth ? (
+    <LaneStrengthPreview
+      lineup={lineup}
+      playersById={playersById}
+      pitchWidth={pitchWidth}
+      teamTactic={teamTactic}
+      matchAttitude={effectiveAttitude}
+    />
+  ) : null;
+
   const lineupRail = (
     <div className="flex flex-col gap-gutter lg:max-h-[calc(100vh-2rem)]">
-      {!isYouth && (
-        <LaneStrengthPreview
-          lineup={lineup}
-          playersById={playersById}
-          pitchWidth={pitchWidth}
-          teamTactic={teamTactic}
-        />
-      )}
+      {lanePreview}
       <PlayerRoster
         players={players}
         assignedPlayerIds={assignedPlayerIds}
@@ -302,6 +309,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps) {
 
   const reviewColumn = (
     <div className="flex flex-col gap-gutter">
+      {lanePreview}
       {tacticPanel}
       {reviewPanel}
     </div>
